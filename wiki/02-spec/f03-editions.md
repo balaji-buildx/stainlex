@@ -1,0 +1,112 @@
+---
+id: F3
+title: Editions and generator pinning
+status: specified
+area: core
+phase: 1
+depends_on: [F2, F4]
+stainless_keys: [edition, "targets.*.edition"]
+---
+
+# F3 — Editions and generator pinning
+
+**Area: core · Phase 1 · Stainless parity: full · Generator pinning free in stainlex (P10)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. An **edition** is a dated opt-in to a breaking change in generator defaults. This feature
+resolves the top-level edition and each target's edition, then exposes the resulting behaviour switches
+to every other stage. It also lets a project pin the exact generator version, so that a build is
+reproducible (P3).
+
+**Must do**
+- **Resolve two independent editions** (glossary: *edition*):
+  - The top-level `edition` governs how the config is interpreted.
+  - Each `targets.<lang>.edition` (form `<lang>.<YYYY-MM-DD>`, e.g. `typescript.2025-10-10`) governs one
+    target writer.
+  - They never cascade. A target with no edition gets that target's **oldest** edition, never the
+    top-level one.
+- **A missing edition means the oldest**, `2025-10-08`, never the newest (P9).
+  - `stainlex init` ([F9](f09-config-bootstrap.md)) writes the newest editions explicitly, so new
+    projects start current.
+- **An unknown edition is `Config/UnknownEdition` (Error).**
+  - The message lists the valid editions for that scope.
+  - A target edition with the wrong language prefix is the same Error.
+- **Hold the edition registry as data.** There is one table: edition → list of behaviour switches → the
+  key that opts out of each switch. Every feature reads a switch through that registry and never
+  compares dates itself, so each switch is declared once.
+- **Every switch has a per-setting opt-out**, owned by the feature whose behaviour it changes, and the
+  opt-out always wins over the edition. The documented opt-outs are:
+
+| Edition | Behaviour switched on | Opt-out | Owner |
+|---|---|---|---|
+| `2025-10-08` | Original behaviour (the default when `edition` is absent) | — | — |
+| `2025-10-10` | No functional change. This was Stainless's default for new projects | — | — |
+| `2026-01-30` | Per-endpoint security | `settings.per_endpoint_security: false` | [F11](f11-authentication.md) |
+| `2026-02-23` | Union variant names prefer the schema `title` | top-level `prefer_title_over_refnames: false` | [F7](f07-models-and-naming.md) |
+| `2026-05-06` | V2 normalizer | `settings.normalizer: v1` | [F7](f07-models-and-naming.md) |
+| `typescript.2025-10-08` | Initial TypeScript edition | — | [F21](f21-typescript.md) |
+| `typescript.2025-10-10` | Default package manager changes from yarn to pnpm | `targets.typescript.options.package_manager: yarn` | [F21](f21-typescript.md) |
+| `python.2025-10-08` | Initial Python edition | — | [F22](f22-python.md) |
+| `python.2025-11-20` | Default package manager changes from Rye to uv. This is a prerequisite for PyPI OIDC | `targets.python.options.use_uv: false` | [F22](f22-python.md) |
+
+- **Other target editions:**
+  - Editions for Go (e.g. `go.2026-04-15`), Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, OpenAPI and MCP
+    exist, but their changes are UNCONFIRMED.
+  - They must be recorded on [editions](../03-stainless-reference/editions.md) before the owning target
+    ships.
+  - Until then, stainlex accepts the edition string and emits a Warning naming the unverified edition.
+    It does not reject the edition.
+- **Report the resolved editions.**
+  - Every build prints the resolved edition per scope and the active switches.
+  - The preview diff ([F40](f40-preview-builds-and-ci.md)) shows an edition bump as its own change.
+- **Generator pinning.**
+  - A project can pin the exact stainlex version. A build under a different version stops with an Error
+    before any output is written.
+  - The pin lives outside `stainless.yml`, in the workspace file ([F2](f02-config-file.md)), as a
+    **stainlex addition**: Stainless had no such key, because its generator version was pinned in the
+    hosted Studio. The key is `generator_version` in `.stainlex/workspace.json`, a stainlex addition ([D18](../06-decisions/decision-log.md)).
+  - The generator version used is also recorded in the generated commit's trailer, so any SDK commit can
+    be traced to the generator that produced it.
+- **Stainlex's own future editions** continue the dated scheme and never reuse a date Stainless
+  published. Every new edition gets a row in the registry table, on its documentation page, with its
+  opt-out.
+
+**Stainless behaviour honoured**
+- Five top-level editions, their changes and opt-outs, the oldest-by-default rule and the no-cascade rule
+  (S10).
+- The placement of `prefer_title_over_refnames` is **top-level**, per S10. This resolves raw 01's
+  UNCONFIRMED placement.
+- TypeScript editions come from S17. Python editions come from S16.
+- `Config/UnknownEdition` is an Error (S9).
+- Generator version pinning lived in the Studio Settings tab and was Enterprise-only. It was not a
+  `stainless.yml` key ([raw 03 §1](../99-method/raw/03-platform-and-workflow.md)).
+- Reference: [editions](../03-stainless-reference/editions.md),
+  [pricing and tiers](../03-stainless-reference/pricing-and-tiers.md).
+
+**Beyond Stainless**
+- Pinning is free and local (P10, [D6](../06-decisions/decision-log.md)). It also works without a hosted
+  Settings page (P8).
+
+**Out of scope**
+- What each switch does. That is specified on the owning feature's page.
+- Upgrading a project's editions automatically. `stainlex migrate` may suggest it ([F46](f46-stainless-migration.md)).
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S10: https://www.stainless.com/docs/reference/editions/, retrieved 2026-10-28.
+- S16: https://www.stainless.com/docs/sdks/python/, retrieved 2026-10-28.
+- S17: https://www.stainless.com/docs/sdks/typescript/, retrieved 2026-10-28.
+- S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+- Pinning: https://www.stainless.com/docs/enterprise/pin-sdk-versions/, retrieved 2026-10-28.
+
+**Acceptance**
+1. A config with `edition: 2026-01-30` and no `targets.typescript.edition` resolves to per-endpoint
+   security on, and to TypeScript edition `typescript.2025-10-08`, so yarn is the package manager.
+2. `edition: 2026-05-06` plus `settings.normalizer: v1` produces output identical to `edition:
+   2026-02-23` for a spec whose names v1 and v2 disagree on.
+3. `edition: 2026-13-01` fails with `Config/UnknownEdition` listing the five valid dates.
+4. A workspace pinned to version X, built with version Y, stops before writing any file.
+
+---
+
+**Depends on:** [F2](f02-config-file.md), [F4](f04-diagnostics.md)
+**Applies:** [P3, P9, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

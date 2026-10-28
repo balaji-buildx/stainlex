@@ -1,0 +1,141 @@
+---
+id: F21
+title: TypeScript target
+status: specified
+area: target
+phase: 1
+depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20]
+stainless_keys: [targets.typescript, targets.typescript.package_name, targets.typescript.options.browser, targets.typescript.options.browser.state, targets.typescript.options.browser.message, targets.typescript.options.browser.headers, targets.typescript.options.node_migration, targets.typescript.options.node_migration.previous_version, targets.typescript.options.node_migration.migrated_version, targets.typescript.options.enable_treeshaking, targets.typescript.options.package_manager, targets.node, targets.node.package_name, targets.node.options.browser.state, x-stainless-typescript-use-array-suffix]
+---
+
+# F21 — TypeScript target
+
+**Area: target · Phase 1 · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature is the TypeScript target writer: it turns the SDK model into a TypeScript SDK that runs on
+Node, Deno, Bun and edge runtimes with **zero runtime dependencies** and native `fetch`
+([P4](../01-principles/principles.md)). It is the first target to ship, so it is also the reference
+implementation of the [target contract](f20-target-contract.md).
+
+**Must do**
+- **Supported runtimes.** Emit code that runs on Node 18+, Deno 1.28+, Bun 1.0+, Cloudflare Workers,
+  Vercel Edge and Nitro 2.6+, and compiles under TypeScript 4.9+ with `moduleResolution` `bundler` or
+  `NodeNext`, as Stainless documented ([TS docs](https://www.stainless.com/docs/sdks/typescript/)).
+  Stainless-generated SDKs in the wild state Node 20+ (lithic-node, anthropic-sdk-typescript) or 22+
+  (openai-node), so the floor stainlex emits for a migrated SDK is the floor that SDK already
+  advertises; the documented 18+ is the default for new SDKs.
+- **Zero dependencies.** The SDK depends on nothing at runtime, with two conditional exceptions:
+  - `standardwebhooks`, only when a `webhook_unwrap` method exists ([F17](f17-webhooks.md)), as
+    Stainless output did ([lithic-node](https://github.com/lithic-com/lithic-node));
+  - `ws` as an optional peer dependency, only when a `websocket` method exists ([D23](../06-decisions/decision-log-phase-1.md)).
+- **Formatting.** Output is formatted with Prettier 3, run in-process at a pinned version, which is the
+  formatter Stainless's own TypeScript SDKs use ([D24](../06-decisions/decision-log-phase-1.md)).
+- **Package layout**, matching lithic-node at v0.143.0:
+  - `src/client.ts` (the client class), `src/index.ts`, `src/resources/**` (one file or folder per
+    resource), `src/core/*` (public runtime pieces: API promise, errors, pagination, uploads),
+    `src/internal/*` (private helpers), `src/lib/` (custom code, never written by the generator).
+  - `api.md`, `README.md` and repo scaffolding from [F34](f34-readme-and-repo-scaffolding.md); tests from
+    [F35](f35-tests-and-mock-server.md).
+  - Dual ESM (`.mjs`) and CommonJS (`.js`) output with an `exports` map, and a Deno tsconfig.
+- **Idioms.**
+  - `new Client({ apiKey, environment })`; each option falls back to its environment variable.
+  - Every method takes its params object, then an optional per-call options object (`maxRetries`,
+    `timeout`, `signal`, headers). `client.withOptions({...})` returns a configured copy.
+  - Models are **types only** (interfaces and discriminated unions), never runtime classes. Property
+    names keep their wire casing ([TS docs](https://www.stainless.com/docs/sdks/typescript/)).
+  - Methods return an `APIPromise` that resolves to the parsed body and also exposes
+    `.asResponse()` and `.withResponse()`.
+- **Browser use.** `options.browser.state` controls browser support. `disallow` throws on construction in
+  a browser. `dangerous_allow` requires the caller to pass `dangerouslyAllowBrowser: true`. `allow`
+  permits it. `options.browser.message` customises the error text and `options.browser.headers` adds
+  headers to browser requests.
+- **Tree-shaking.** `options.enable_treeshaking: true` adds per-resource subpath imports and a
+  `src/tree-shakable.ts` entry point. It is off unless set.
+- **Package manager.** `options.package_manager` selects pnpm or yarn for the repo scripts. The default
+  is yarn under `typescript.2025-10-08` and pnpm from `typescript.2025-10-10`
+  ([F3](f03-editions.md)).
+- **Migration from `node`.** `targets.node` is read as `targets.typescript` and raises
+  `Migration/DeprecatedTarget` (Warning); setting both is Fatal. `options.node_migration.previous_version` and
+  `migrated_version` generate `MIGRATION.md` describing the move.
+- **Legacy naming.** The `x-stainless-typescript-use-array-suffix` extension, owned by
+  [F8](f08-openapi-extensions.md), must be honoured exactly here, because SDKs that used it already
+  export those names.
+- **MCP server.** `options.mcp_server` adds `packages/mcp-server`; it is specified by
+  [F31](f31-mcp-server.md).
+
+**Runtime features in TypeScript**
+
+| Feature | How it surfaces |
+|---|---|
+| [F10](f10-client-and-environments.md) Client and environments | Constructor options object; `environment: 'sandbox'`; `baseURL` and `<PREFIX>_BASE_URL` |
+| [F11](f11-authentication.md) Authentication | `apiKey`-style options read from `<PREFIX>_API_KEY` and friends; OAuth client credentials cached in the client |
+| [F12](f12-retries-timeouts-idempotency.md) Retries, timeouts, idempotency | `maxRetries`, `timeout` (ms) on client and call; idempotency header generated automatically when configured; per-call `idempotencyKey` (confirmed in lithic-node `RequestOptions`, [D24](../06-decisions/decision-log-phase-1.md)) |
+| [F13](f13-pagination.md) Pagination | `for await (const item of client.x.list())`; `page.hasNextPage()`, `page.getNextPage()` |
+| [F14](f14-streaming-and-websockets.md) Streaming and WebSockets | `stream: true` overload returns an async-iterable `Stream`; `break` or `AbortSignal` cancels |
+| [F15](f15-file-uploads.md) Uploads | `toFile()`, `File`, `fetch` `Response`, `fs.ReadStream` |
+| [F16](f16-errors.md) Errors | `APIError` with `BadRequestError` … `InternalServerError`, `ConflictError` for 409, `APIConnectionError`, `APIConnectionTimeoutError` |
+| [F17](f17-webhooks.md) Webhooks | `client.webhooks.unwrap(body, headers)` and a verify-only method; names follow config |
+| [F18](f18-escape-hatches.md) Escape hatches | `.asResponse()`, `.withResponse()`, `client.get/post(path, opts)`, `fetch` and `fetchOptions`, `logLevel` and `<PREFIX>_LOG` |
+| [F19](f19-serialisation-and-presence.md) Serialisation | `undefined` omits, `null` sends null; unknown response fields kept on the object |
+
+**Stainless behaviour honoured**
+- `targets.typescript.package_name` (required) is the npm name, which is public surface
+  ([config reference](https://www.stainless.com/docs/reference/config/)).
+- `options.browser.{state, message, headers}`, `options.node_migration.{previous_version,
+  migrated_version}`, `options.enable_treeshaking` and `options.package_manager` behave as above
+  ([TS docs](https://www.stainless.com/docs/sdks/typescript/)).
+- **Conflict, UNCONFIRMED:** the config reference allows only `pnpm` and `yarn` for `package_manager`,
+  while the TypeScript page also mentions `npm`. Stainlex accepts all three and raises a Note for `npm`.
+- **Conflict, UNCONFIRMED:** the TypeScript page calls `disallow` the default browser state for most
+  SDKs, while anthropic-sdk-typescript behaves as `dangerous_allow`. Stainlex defaults to `disallow`;
+  a migrated config states its value explicitly.
+- Publishing to npm and JSR (`publish.npm`, `publish.jsr` and their sub-keys) is owned by
+  [F39](f39-publishing.md).
+- References: [TypeScript target](../03-stainless-reference/targets/typescript.md),
+  [config reference](../03-stainless-reference/config-reference.md),
+  [key mapping — targets](../04-migration/key-mapping-targets.md).
+- `targets.node.package_name` and `targets.node.options.browser.state` are read as their
+  `targets.typescript` equivalents ([machine schema](https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json)).
+
+**Known divergences** — none recorded for TypeScript. It is the baseline the
+[F20 divergence table](f20-target-contract.md) compares the other targets against.
+
+**Out of scope**
+- React Native support beyond what polyfills allow, which Stainless also left to the user.
+- A runtime validation layer (Zod or similar). Stainless SDKs did not validate responses at runtime.
+
+**Evidence**
+- https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json (Stainless's machine config schema, Wayback capture of 2026-05-17), retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/typescript/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/editions/, retrieved 2026-10-28.
+- https://github.com/lithic-com/lithic-node (tag v0.143.0), retrieved 2026-10-28.
+- https://github.com/anthropics/anthropic-sdk-typescript, retrieved 2026-10-28.
+- Notes: [raw 06 §2](../99-method/raw/06-spec-targets-workflow-research.md),
+  [raw 02 §2](../99-method/raw/02-sdk-runtime-and-targets.md).
+
+**Acceptance**
+1. The generated SDK passes the [F20](f20-target-contract.md) conformance suite on Node 18, Node 22,
+   Deno and Bun.
+2. `npm ls --prod` on the built package lists no dependencies when no webhook method is configured.
+3. **Public-surface parity, structural checklist** against lithic-node v0.143.0 and
+   anthropic-sdk-typescript: the same `src/` layout; a default-exported client class taking one
+   options object with `apiKey` read from `<PREFIX>_API_KEY`; the same error class names; `for await`
+   auto-paging plus `hasNextPage()`/`getNextPage()`; `.asResponse()`/`.withResponse()`; a per-call
+   options second argument.
+4. The output-parity check ([output parity](../04-migration/output-parity.md)) passes against the last
+   Stainless build of a migrated TypeScript SDK.
+5. A config with `targets.node` alone builds the same output as the equivalent `targets.typescript` and
+   raises `Migration/DeprecatedTarget`.
+6. With `options.browser.state: disallow`, constructing the client in a browser-like environment throws
+   the configured `message`.
+
+---
+
+**Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),
+[F11](f11-authentication.md), [F12](f12-retries-timeouts-idempotency.md), [F13](f13-pagination.md),
+[F14](f14-streaming-and-websockets.md), [F15](f15-file-uploads.md), [F16](f16-errors.md),
+[F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md),
+[F20](f20-target-contract.md)
+**Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

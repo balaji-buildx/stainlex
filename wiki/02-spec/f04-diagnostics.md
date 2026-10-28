@@ -1,0 +1,172 @@
+---
+id: F4
+title: Diagnostics
+status: specified
+area: core
+phase: 1
+depends_on: [F2]
+stainless_keys: [diagnostics, diagnostics.ignored, "diagnostics.ignored.*", "diagnostics.ignored.*[].reason", "diagnostics.ignored.*[].location", "diagnostics.ignored.*[].target"]
+---
+
+# F4 — Diagnostics
+
+**Area: core · Phase 1 · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. A **diagnostic** is a coded finding about the spec, the config or the build. This feature
+defines the diagnostic object, how every stage reports one, how a user suppresses one, and how a build
+decides to fail. The CLI ([F42](f42-stainlex-cli.md)), the Studio ([F43](f43-studio.md)) and the language
+server ([F44](f44-language-server.md)) all show the same diagnostics, produced by this one mechanism (P8).
+
+**Must do**
+- **One diagnostic shape.** Each diagnostic carries:
+  - `code`: `Category/Name`, e.g. `Endpoint/NotConfigured`.
+  - `severity`.
+  - `message`: one sentence, in the user's terms.
+  - `location`: one or more of a spec location and a config location. A spec location is a file, line,
+    column and JSON pointer, taken from [F1](f01-openapi-ingestion.md). A config location is a file,
+    line, column and key path.
+  - `target`: the language, when the finding applies to one target only.
+  - `fix`: a suggested edit, and where possible a machine-applicable patch.
+- **Four severities**, in decreasing order:
+  - **Fatal**: stops the run, and nothing is written.
+  - **Error**: Stainless's guidance is to resolve it before a 0.0.1 release.
+  - **Warning**: resolve before 1.0.0.
+  - **Note**: investigate before 1.0.0.
+- **Stable codes.**
+  - Every Stainless code is kept with its spelling and severity, so a `diagnostics.ignored` entry
+    written for Stainless still matches.
+  - Stainless's Misc codes (`OpenAPISpecFatalError`, `NoHTTPMethodFound`, `FormatterCommandError`,
+    `LinterCommandError`, `TestCommandError`) have no category prefix, and keep that spelling.
+  - Stainlex-only codes always use the `Category/Name` form. Every one of them is listed in
+    [Stainlex-only codes](#stainlex-only-codes) below; the
+    [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md) lists only Stainless's own.
+  - A code, once published, is never renamed or reused.
+- **Suppression only by explicit entry (P6).**
+  - `diagnostics.ignored.<Code>: true` silences every instance of that code.
+  - A list form silences specific instances. Each entry is `{location, reason}` or `{target, reason}`.
+  - Stainlex requires a `reason` on list entries and warns when one is missing. Whether Stainless required
+    it is UNCONFIRMED.
+  - Fatal diagnostics cannot be suppressed.
+  - A suppression that matches nothing is a Note, so stale ignores are surfaced.
+  - The `location` format inside `ignored` is UNCONFIRMED: Stainless messages mention `oas_path` and
+    `config_path` (S9). Stainlex accepts a JSON pointer into the spec, a config key path, or an
+    `<verb> <path>` endpoint string. The [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md)
+    must confirm the Stainless form.
+- **`fail_on` threshold.**
+  - The run exits non-zero when any unsuppressed diagnostic is at or above the threshold.
+  - The threshold is `never`, `note`, `warning`, `error` or `fatal`, and the default is `error`, as in the
+    Stainless GitHub Action.
+  - It is a CLI flag and a CI-action input ([F40](f40-preview-builds-and-ci.md)), not a `stainless.yml`
+    key.
+- **Collect, don't stop.**
+  - Every stage reports all its findings, then the run continues unless one of them is Fatal.
+  - Output order is deterministic: by severity, then file, line and code (P3).
+- **Machine-readable output.**
+  - `--format json` emits the diagnostic list.
+  - The same JSON is what the language server and Studio consume.
+- **Nothing falls back silently (P6).**
+  - Whenever a stage substitutes a default, renames something or skips something, it must emit a
+    diagnostic.
+  - Examples from the Stainless catalogue: `Name/Collision` (Warning), `Schema/CannotInferName` (Warning)
+    and `Endpoint/NotConfigured` (Note).
+- **Unhonoured keys.** A documented key that stainlex parses but does not yet honour is a diagnostic
+  (`Config/NotYetHonoured`), never a silent drop (P1; [F2](f02-config-file.md)).
+
+**Stainless behaviour honoured**
+- The four severities and their release guidance (S9).
+- 37 categories plus the Misc fatals (S9). A few of the codes that F1–F19 depend on:
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `Endpoint/NotConfigured` | Note | An endpoint is in the spec but not in the config, so it is skipped |
+| `Endpoint/BothSpecifiedAndUnspecified` | Error | An endpoint is in both `resources` and `unspecified_endpoints` |
+| `Model/Recommended` | Note | A schema should be declared as a model |
+| `Method/PaginatedWithoutMatchingScheme` | Warning | No pagination scheme matches, so pagination is skipped |
+| `Transform/Failed` | Error | A transform step failed |
+| `OpenAPISpecFatalError` | Fatal | The spec cannot be parsed |
+
+- `diagnostics.ignored` maps a code to `true` or to a list of `{location|target, reason}` (S3).
+- The Action's `fail_on` takes `never`, `note`, `warning`, `error` or `fatal`, default `error`
+  ([raw 03 §2](../99-method/raw/03-platform-and-workflow.md)).
+- Studio showed details and a fix for each diagnostic. The language server offered quick fixes and an
+  "ignore warning" action ([raw 03 §1](../99-method/raw/03-platform-and-workflow.md)).
+- Reference: [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md).
+
+**Beyond Stainless**
+- Diagnostics include machine-applicable fix patches.
+- Unmatched ignores are reported.
+- A reason is required on instance-level ignores.
+
+### Stainlex-only codes
+
+These codes do not exist in Stainless. They are the complete set used anywhere in this wiki; a new one is
+added here before any page uses it. Each is suppressible through `diagnostics.ignored` like a Stainless
+code, except at Fatal severity.
+
+| Code | Severity | Raised when | Specified on |
+|---|---|---|---|
+| `Config/NotYetHonoured` | Warning if it enables a target not yet shipped (target skipped); Error if it changes a generated target's output; Note otherwise | A documented key's owning feature has not shipped | [F2](f02-config-file.md), [key mapping](../04-migration/key-mapping.md) |
+| `Config/UndocumentedKey` | Warning; **Error** for an unknown target name ([D18](../06-decisions/decision-log.md)) | A config key or `x-stainless-*` extension appears in no documented Stainless source | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
+| `Migration/AmbiguousConfigFile` | Fatal | More than one candidate config file is found | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
+| `Migration/AmbiguousPlacement` | Note | A key with an ambiguous documented placement is read at one of its candidate locations | [key mapping](../04-migration/key-mapping.md) |
+| `Migration/DeprecatedTarget` | Warning; Fatal if `targets.typescript` is also present | `targets.node` is present | [F21](f21-typescript.md), [compatibility mode](../04-migration/compatibility-mode.md) |
+| `Migration/HostedServiceKey` | Note | A key tied to a hosted Stainless service is given its local meaning | [key mapping](../04-migration/key-mapping.md) |
+| `Adoption/NotStainlessLayout` | Fatal | No `generated` branch, or no integrated branch | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/ForeignGenerator` | Fatal | Another generator's markers are present | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/StainlessBotActive` | Error | `generated` moved after the freeze, or the Stainless App still has write access | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/GeneratedNotIntegrated` | Fatal | Generated commits have not reached the integrated branch | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/InputsUnpinned` | Error | The spec and config of the last Stainless build cannot be established | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/InputHashMismatch` | Error | A `.stats.yml` hash or endpoint count disagrees with the pinned inputs | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/PublicSurfaceDrift` | Error | Generator drift touches the public surface | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/CustomCodeChanged` | Fatal | The custom-code invariant does not hold | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/StaleReleasePr` | Warning | The open release PR is more than 60 days old | [repo adoption](../04-migration/repo-adoption.md) |
+| `Parity/PublicSurfaceChanged` | Error | One public-surface item differs from the baseline | [output parity](../04-migration/output-parity.md) |
+| `Parity/BaselineMissing` | Error | The parity baseline cannot be found | [output parity](../04-migration/output-parity.md) |
+| `OAS/Swagger2Upgraded` | Note | A Swagger 2.0 document is upgraded to OpenAPI 3.0 in-process | [F1](f01-openapi-ingestion.md) |
+| `OAS/DuplicateOperation` | Fatal | Two combined root specs define the same `method + path` | [F1](f01-openapi-ingestion.md) |
+| `OAS/ConflictingComponent` | Error | Two combined root specs define one component name with different content | [F1](f01-openapi-ingestion.md) |
+| `OAS/DuplicateKey` | Error | A mapping key appears twice in the spec | [F1](f01-openapi-ingestion.md) |
+| `OAS/ExtensionMisplaced` | Warning | An `x-stainless-*` extension sits outside its documented placement | [F8](f08-openapi-extensions.md) |
+| `Unsupported/EmptyAdditionalProperties` | Warning | A schema uses `additionalProperties: {}` | [F1](f01-openapi-ingestion.md) |
+| `Unsupported/PropertyNames` | Warning | A schema uses `propertyNames` | [F1](f01-openapi-ingestion.md) |
+| `Config/SchemaViolation` | Error | A config value fails the bundled JSON schema | [F2](f02-config-file.md) |
+| `Config/DuplicateKey` | Error | A mapping key appears twice in the config | [F2](f02-config-file.md) |
+| `Config/DefaultApplied` | Note | A missing `environments`, `resources` or `readme` is filled with its documented default ([D21](../06-decisions/decision-log-phase-1.md)) | [F2](f02-config-file.md) |
+| `Config/IgnoreWithoutReason` | Warning | A list-form `diagnostics.ignored` entry has no `reason` | [F4](f04-diagnostics.md) |
+| `Config/UnusedIgnore` | Note | A `diagnostics.ignored` entry matches nothing | [F4](f04-diagnostics.md) |
+| `Config/FatalNotSuppressible` | Error | A `diagnostics.ignored` entry names a Fatal code | [F4](f04-diagnostics.md) |
+| `Config/UnverifiedEdition` | Warning | A target edition stainlex has no verified behaviour for is used | [F3](f03-editions.md) |
+| `Config/GeneratorVersionMismatch` | Error | The running generator differs from the pinned `generator_version` | [F3](f03-editions.md) |
+| `Config/TargetDependencyMissing` | Error | `terraform` or `cli` is enabled without `go`, or `sql` without `python` | [F20](f20-target-contract.md) |
+| `Config/InvalidDuration` | Error | A timeout is neither milliseconds nor ISO 8601 | [F12](f12-retries-timeouts-idempotency.md) |
+| `Config/MockServerSubstituted` | Note | `settings.mock_server: steady` runs upstream Prism instead ([D11](../06-decisions/decision-log.md)) | [F35](f35-tests-and-mock-server.md) |
+| `Transform/MissingCommand` | Error | An `openapi.transforms` entry has no `command` | [F5](f05-openapi-transforms.md) |
+| `Streaming/NoYieldHandler` | Warning | A `streaming.on_event` list has no `yield` handler | [F14](f14-streaming-and-websockets.md) |
+| `Method/FormUrlEncodedBody` | Note | A form-urlencoded body is encoded with the query rules | [F15](f15-file-uploads.md) |
+| `TypeScript/NpmPackageManager` | Note | `package_manager: npm` is used | [F21](f21-typescript.md) |
+| `ReadmeExample/TypeCheckFailed` | Error | A generated README example fails to type-check | [F34](f34-readme-and-repo-scaffolding.md) |
+| `Readme/MissingPaginationExample` | Warning | Pagination is configured but `readme.example_requests.pagination` is missing | [F34](f34-readme-and-repo-scaffolding.md) |
+
+**Out of scope**
+- The meaning of each individual code. Each code is specified by the feature that raises it.
+- Severity overrides. A user cannot promote a Note to an Error in config, except through `fail_on`.
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- `fail_on`: https://github.com/stainless-api/upload-openapi-spec-action, retrieved 2026-10-28.
+
+**Acceptance**
+1. A config with `diagnostics: { ignored: { Model/Recommended: true } }` copied from a Stainless project
+   suppresses exactly those Notes, and no others.
+2. A list-form ignore with a `location` that no longer matches produces one Note naming the stale entry.
+3. With `--fail-on warning`, a build with one unsuppressed Warning exits non-zero and still writes its
+   output. With the default threshold, the same build exits zero.
+4. `--format json` output for the same inputs is byte-identical across two runs.
+5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
+
+---
+
+**Depends on:** [F2](f02-config-file.md) · **Used by:** every stage
+**Applies:** [P1, P3, P6](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

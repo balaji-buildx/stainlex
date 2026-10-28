@@ -1,0 +1,38 @@
+---
+title: Method and raw evidence
+---
+
+# Method and raw evidence
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless and native
+`stainless.yml` migration. Its specification rests on research into what Stainless actually did. This
+folder is that research's working record: how it was run, whether it covered everything, and the
+paraphrased notes it produced.
+
+It exists so the research can be **re-run or challenged**. If a requirement looks unjustified, the evidence
+for it is here.
+
+| Page | What it covers |
+|---|---|
+| [Research method](research-method.md) | Sources in order of authority, the three research rounds, the rules every researcher followed, and the known limits. |
+| [Coverage](coverage.md) | Proof that every documented Stainless key, extension, target and workflow feature maps to a reference page, a stainlex feature and a migration row, and the gaps that remain. |
+| [`raw/`](#the-raw-evidence) | Eight research records. Immutable. |
+
+---
+
+## The raw evidence
+
+**Do not read these end to end.** Grep them for a key, extension or feature. Every file is paraphrased
+(no Stainless documentation is copied) and every source carries its retrieval date. Archive copies are at
+`https://web.archive.org/web/2026*/<url>`.
+
+| File | Round | What it holds |
+|---|---|---|
+| [01-config-schema.md](raw/01-config-schema.md) | 1 | The `stainless.yml` schema from the public config reference, plus the record of attempts to recover the machine schema |
+| [02-sdk-runtime-and-targets.md](raw/02-sdk-runtime-and-targets.md) | 1 | Runtime features shared by every generated SDK, and the per-target options |
+| [03-platform-and-workflow.md](raw/03-platform-and-workflow.md) | 1 | Studio, CLI, GitHub Action, repo model, release, OpenAPI handling, docs platform, pricing |
+| [04-wind-down-and-prior-art.md](raw/04-wind-down-and-prior-art.md) | 1b | The 2026-05-18 wind-down, Cloudflare Forge, stainful, Scalar and other alternatives |
+| [05-spec-runtime-research.md](raw/05-spec-runtime-research.md) | 2 | Research behind F1–F19: config semantics, extensions, and runtime behaviour confirmed from generated SDK source |
+| [06-spec-targets-workflow-research.md](raw/06-spec-targets-workflow-research.md) | 2 | Research behind F20–F46: per-language targets, artefacts, workflow and platform |
+| [07-reference-research.md](raw/07-reference-research.md) | 2 | Research behind the Stainless reference, including the **machine config schema recovered from a 2026-05-17 Wayback capture** |
+| [08-migration-research.md](raw/08-migration-research.md) | 2 | Research behind migration: export, repo adoption on real Stainless repos, publishing handover |

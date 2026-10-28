@@ -1,0 +1,138 @@
+---
+id: F7
+title: Models, naming and normalisation
+status: specified
+area: core
+phase: 1
+depends_on: [F1, F3, F5]
+stainless_keys: ["resources.*.models", "resources.*.models.*.type", "resources.*.models.*.openapi_uri", "resources.*.models.*.deduplicate", "resources.*.models.*.force_generation", "resources.*.models.*.force_params_generation", "resources.*.models.*.param_model", "resources.*.models.*.skip", "resources.*.models.*.only", "resources.*.models.*.deprecated", "resources.*.models.*.to", "resources.*.use_namespace_in_type_names", custom_casings, constants, constants.package, settings.normalizer, prefer_title_over_refnames, settings.prefer_title_over_refnames, settings.suggest_all_potential_models, "custom_casings.*", "custom_casings.*.initialism", "custom_casings.*.snake", "custom_casings.*.pascal", "custom_casings.*.capital", "custom_casings.*.camel", "custom_casings.*.singular", "custom_casings.*.plural", "resources.$shared", "resources.*.models.*", x-stainless-model, x-stainless-model.path, x-stainless-skip, x-stainless-model-skip, x-stainless-model-only, x-stainless-param, x-stainless-any, x-stainless-naming, "x-stainless-naming.*.type_name", x-stainless-variantName, x-stainless-renameMap, x-stainless-const, x-stainless-enum-deprecations, x-enum-descriptions]
+---
+
+# F7 — Models, naming and normalisation
+
+**Area: core · Phase 1 · Stainless parity: full (v1 naming parity is the main risk)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. The **normalizer** is the stage that names every schema, deduplicates shared shapes, resolves
+unions and discriminators, and applies casing rules. It runs after [transforms (F5)](f05-openapi-transforms.md).
+Type names are the largest part of an SDK's **public surface**, so this feature is where
+[P2](../01-principles/principles.md) is won or lost. A Stainless customer's regenerated SDK must keep
+every type name it had ([output parity](../04-migration/output-parity.md)).
+
+**Must do**
+- **Declared models.** `resources.<r>.models.<name>` binds a name to one schema. Every method that uses
+  the schema then shares that one type, instead of each getting its own inline copy.
+  - The value is a schema string: `"#/components/schemas/Card"`, the bare `Card`, or a JSONPath/JMESPath
+    query that matches exactly one schema.
+  - Alternatively, the value is a model object with `openapi_uri` (required), `deduplicate`,
+    `force_generation` (default false), `force_params_generation`, `param_model`, `skip`, `only` and
+    `deprecated`.
+  - `$shared` models are for types used across resources ([F6](f06-resources-and-methods.md)).
+  - Declaring a model fixes its name, so moving a schema between `$ref` and inline in the spec never
+    renames it.
+- **Alias models.** `type: alias, to: <resource>.<model>` re-exports a model under a second name, and
+  the target may be in another resource. Targets that cannot express an alias raise their own code, such
+  as `Java/UnsupportedAliasModel` (Error).
+- **Deduplication.**
+  - `deduplicate` lists schemas that render as this model even when they are not `$ref`-identical.
+  - `force_generation` emits a model no endpoint uses.
+  - `force_params_generation` does the same for the params form.
+  - `param_model: <resource>.<model>` links a response model to its params counterpart and generates
+    conversion helpers.
+- **Recommendations, not silent sharing.**
+  - A structurally repeated schema that is not declared raises `Model/Recommended` (Note).
+  - `settings.suggest_all_potential_models: true` widens the set of candidates reported. The exact
+    widening is UNCONFIRMED.
+  - Name conflicts are diagnosed:
+    - `Model/DuplicateName` (Error)
+    - `Model/GeneratedNameClash` (Error)
+    - `Name/Collision` (Warning, a fallback name is used)
+    - `Schema/PropertyNameCollision` (Error)
+- **Inferred names.**
+  - Undeclared request and response types are named from their position:
+    - resource path + method + role (params, response)
+    - nested types under their parent
+  - The exact Stainless derivation is UNCONFIRMED. It is observed in generated `api.md` files, e.g.
+    `CompletionCreateParams`.
+  - `standalone_api: true` drops resource and ancestor prefixes from a resource's type names.
+  - `use_namespace_in_type_names` controls ancestor prefixes on params and unnamed response types.
+  - When no name can be inferred, a placeholder is used and `Schema/CannotInferName` (Warning) is
+    raised.
+- **Unions and composition.**
+  - `oneOf` and `anyOf` both become a union.
+  - `discriminator.propertyName` selects the variant at runtime. A variant missing the property raises
+    `Schema/DiscriminatedUnionVariantMissingProperty` (Warning).
+  - `allOf` flattens into one object unless an entry is a `$ref` model, in which case that model is used
+    for composition.
+  - Variant names come from `x-stainless-variantName`, then (from edition `2026-02-23`) the schema
+    `title`, then the ref name.
+  - Top-level `prefer_title_over_refnames: false` restores ref-name-first. The same key under
+    `settings` is honoured too, with `Migration/AmbiguousPlacement` (Note), because the Stainless docs
+    never stated its section; the top-level value wins if both are set.
+  - Unnameable variants raise `Schema/CannotInferUnionVariantName` (Warning).
+- **Recursion.** A recursive schema must be a declared model. Otherwise it raises
+  `Schema/RecursiveMustBeModel` (Error).
+- **Enums are open** and are covered at runtime by [F19](f19-serialisation-and-presence.md).
+  - `x-stainless-renameMap` renames members.
+  - `x-stainless-const` marks a single-value enum that the SDK fills in automatically.
+  - `x-enum-descriptions` documents members.
+  - Inconsistent member types raise `Schema/InconsistentEnumMembers` (Error).
+- **Casing.**
+  - Config names are snake_case. Each target writer converts them to its language's casings.
+  - `custom_casings.<word>` overrides one word, in one of three forms:
+    - `{initialism: true|false}`. `false` removes a default initialism.
+    - `{snake, pascal, capital, camel}`.
+    - `{singular, plural}`.
+  - The default initialism set is the documented one: 3ds, ach, acl, ai, api, ats, cpu, crm, db, dns,
+    e2e, eeoc, gb, gpu, hd, hris, html, http, https, id, ip, iso, jsonl, kb, kyb, kyc, lfs, mb, mp3, mp4,
+    nft, saml, sdk, sku, sms, ss, ssh, sso, url.
+- **Normalizer versions.**
+  - Two normalizers are implemented: **v1**, and **v2** from edition `2026-05-06`.
+  - v2 shares `$ref`'d types instead of duplicating them, and fixes several v1 bugs.
+  - `settings.normalizer: v1` keeps v1 under the newer edition.
+  - The full list of v1/v2 differences is UNCONFIRMED.
+  - Reproducing v1 exactly is required for migrating existing customers, who are on the older editions.
+    The method is reverse-engineering from published SDKs, checked by
+    [output parity](../04-migration/output-parity.md). Parity is judged on the public surface ([D15](../06-decisions/decision-log.md)).
+- **Constants.**
+  - `constants.package` exports named values from the root package.
+  - This works in Python and TypeScript only. Other targets raise a Note that the constant was not
+    emitted.
+- **Determinism (P3).** The name of a type depends only on the spec, the config and the edition. It
+  never depends on traversal order or hash order.
+
+**Stainless behaviour honoured**
+- The model, alias, casing and constants keys come from S3.
+- The model guidance (one per resource, consider a model at 3+ uses) comes from S15.
+- The union and `allOf` rules come from S11, the edition switches from S10 and the codes from S9.
+- `prefer_title_over_refnames` is top-level (S10). It is not in the config reference, which raw 01 noted
+  ([raw 01 §2](../99-method/raw/01-config-schema.md)).
+- Reference: [config reference](../03-stainless-reference/config-reference.md),
+  [editions](../03-stainless-reference/editions.md).
+
+**Out of scope**
+- Per-language reserved-word renames such as `Python/NameNotAllowed`. Each target page specifies its own.
+- Spec-side naming extensions, which are catalogued in [F8](f08-openapi-extensions.md). This page only
+  consumes them.
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+- S10: https://www.stainless.com/docs/reference/editions/, retrieved 2026-10-28.
+- S11: https://www.stainless.com/docs/openapi/requirements/, retrieved 2026-10-28.
+- S15: https://www.stainless.com/docs/sdks/configure/, retrieved 2026-10-28.
+
+**Acceptance**
+1. Declaring `accounts.models.account: Account` makes `retrieve`, `create` and `list` all return the
+   same `Account` type in every target.
+2. Inlining `Account` in the spec, with no config change, produces byte-identical output.
+3. `custom_casings: {acme: {pascal: ACME}}` renders `AcmeClient` as `ACMEClient`.
+4. A union whose variants carry `title: Card` and `title: Bank` gets variants named `Card` and `Bank`
+   under edition `2026-02-23`, and the ref names under `prefer_title_over_refnames: false`.
+5. For three published Stainless SDKs on edition `2025-10-08`, stainlex's v1 normalizer reproduces every
+   exported type name listed in their `api.md`.
+
+---
+
+**Depends on:** [F1](f01-openapi-ingestion.md), [F3](f03-editions.md), [F5](f05-openapi-transforms.md)
+**Applies:** [P2, P3, P6, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

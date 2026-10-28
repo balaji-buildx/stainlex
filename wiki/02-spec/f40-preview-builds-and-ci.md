@@ -1,0 +1,110 @@
+---
+id: F40
+title: Preview builds, config branches and CI
+status: specified
+area: workflow
+phase: 2
+depends_on: [F4, F37, F38, F41, F42]
+stainless_keys: []
+---
+
+# F40 — Preview builds, config branches and CI
+
+**Area: workflow · Phase 2 · Stainless parity: full · Unlimited preview builds free in stainlex (P10)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature shows an API team **what a spec change does to every SDK before it merges**. A
+pull request that touches the spec or config triggers a preview build in the team's own CI: base and
+head are generated, diffed, tested and packaged, and one PR comment reports the result. Merging the PR
+builds the release from the same preview. It replaces Stainless's GitHub Action and hosted preview
+packages with a CI action that runs the local pipeline ([P8](../01-principles/principles.md)).
+
+**Must do**
+- **Config branches.** A branch of the spec and config, such as `preview/<head-ref>`, is built in isolation
+  onto the `codegen/<B>` → `integrated/<B>` → `<B>` layering of [F37](f37-custom-code-preservation.md),
+  so it never touches `next`. The base of a PR is built as `preview/base/<head-ref>`
+  ([preview builds](https://www.stainless.com/docs/sdks/test/preview-builds/),
+  [branches](https://www.stainless.com/docs/sdks/test/branches/)).
+- **Preview build on a spec PR.** For each enabled target:
+  - build base and head, run diagnostics, formatter, linter and tests ([F35](f35-tests-and-mock-server.md));
+  - compute the SDK diff and the public-surface diff, and run breaking-change detection
+    ([F41](f41-breaking-change-detection.md));
+  - package installable artefacts: an npm tarball, a Python wheel and sdist, a Go module commit, and the
+    equivalent for every other target.
+- **One PR comment**, updated in place on every push: per-target result; diagnostics introduced or fixed
+  by the PR; the SDK diff (or a link to it when large); detected breaking changes; install instructions
+  pointing at the CI artefacts; and the proposed commit message per SDK, editable in the comment
+  ([preview-builds blog](https://www.stainless.com/blog/ship-api-changes-without-breaking-sdks-preview-builds-show-you-exactly-what-will-happen/)).
+- **Merge.** When the PR merges, the action builds from the merged preview branch, commits to `generated`
+  and integrates ([F37](f37-custom-code-preservation.md)), using the commit message from the comment.
+- **The CI action.** A stainlex action with `build`, `preview` and `merge` modes, accepting the input names
+  of Stainless's `upload-openapi-spec-action` so an existing workflow needs only its `uses:` line changed
+  ([upload-openapi-spec-action](https://github.com/stainless-api/upload-openapi-spec-action)):
+  - honoured: `oas_path`, `config_path`, `commit_message`, `fail_on` (`never`, `note`, `warning`, `error`,
+    `fatal`; default `error`), `make_comment`, `multiple_commit_messages`, `github_token`, `branch`,
+    `merge_branch`, `base_revision`, `base_branch`, `default_branch`, `output_dir`,
+    `documented_spec_path` (the decorated spec of [F36](f36-code-samples.md)), `log_level`;
+  - accepted and ignored with a Note, because there is no hosted service: `stainless_api_key`, `org`,
+    `project`;
+  - `guess_config` (an LLM-drafted config) uses the optional assist plugin only if the user enabled it
+    ([D13](../06-decisions/decision-log.md)); otherwise it falls back to `stainlex init`'s deterministic bootstrap ([F9](f09-config-bootstrap.md));
+  - outputs: `outcomes` (per target: result, commit, artefact location), `base_outcomes`,
+    `documented_spec_path`.
+- **Spec preparation.** The action can combine several specs into one and upgrade Swagger 2, as
+  Stainless's `prepare/combine` and `prepare/swagger` did; both delegate to [F1](f01-openapi-ingestion.md).
+- **GitLab.** A CI template with the same modes and inputs as upper-case variables, commenting on merge
+  requests with a `GITLAB_TOKEN`. Stainless's GitLab path needed an API key because GitLab had no OIDC to
+  its service; stainlex needs neither.
+- **Spec polling.** Stainless could poll a spec URL hourly ([automate builds](https://www.stainless.com/docs/sdks/publish/automate-builds/)).
+  Stainlex generates an optional scheduled workflow that fetches the URL and opens a spec PR when it
+  changes, which then gets a normal preview build.
+- **Safety.** Preview builds on PRs from forks run without write tokens or secrets; the comment is posted
+  by a separate, privileged job that only reads the artefacts.
+- **No telemetry.** Stainless's action reported telemetry unless `STAINLESS_DISABLE_TELEMETRY` was set.
+  Stainlex's action reports nothing ([D7](../06-decisions/decision-log.md)).
+
+**Hosted Stainless pieces and their replacement** ([P8](../01-principles/principles.md))
+
+| Stainless piece | Stainlex replacement |
+|---|---|
+| Builds on Stainless servers, triggered by the action | The pipeline runs inside the CI job |
+| Preview packages on `pkg.stainless.com` | CI artefacts, or a pre-release published by the user's own workflow |
+| Staging repos receiving preview branches | Preview branches in the production repo, or artefacts only |
+| Hourly spec-URL sync in the dashboard | A scheduled workflow in the user's repo |
+| Studio and code links in the comment | Links to the user's self-hosted Studio when configured ([F43](f43-studio.md)) |
+
+**Stainless behaviour honoured**
+- Preview branches, the comment's contents, editable commit messages, merge-from-preview and the
+  action's inputs and outputs, from the sources above. Stainless's Free tier capped CI preview builds at
+  100 a month; unlimited here ([P10](../01-principles/principles.md)).
+- References: [platform workflow](../03-stainless-reference/platform-workflow.md),
+  [repo and release](../03-stainless-reference/repo-and-release.md),
+  [pricing and tiers](../03-stainless-reference/pricing-and-tiers.md).
+
+**Out of scope**
+- Hosting artefacts beyond the user's CI.
+
+**Evidence**
+- https://www.stainless.com/docs/sdks/test/preview-builds/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/test/branches/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/publish/automate-builds/, retrieved 2026-10-28.
+- https://github.com/stainless-api/upload-openapi-spec-action, retrieved 2026-10-28.
+- https://www.stainless.com/blog/ship-api-changes-without-breaking-sdks-preview-builds-show-you-exactly-what-will-happen/, retrieved 2026-10-28.
+- Notes: [raw 06 §16, §19](../99-method/raw/06-spec-targets-workflow-research.md),
+  [raw 03 §2](../99-method/raw/03-platform-and-workflow.md).
+
+**Acceptance**
+1. A PR adding one endpoint gets one comment listing, per v1 target, success, one new method in the SDK
+   diff, no breaking change, and an install command that works from the CI artefact.
+2. Replacing `stainless-api/upload-openapi-spec-action/preview@v1` with the stainlex action, inputs
+   unchanged, produces a working preview with a Note for each ignored input.
+3. `fail_on: warning` fails the job when the PR introduces a Warning; `fail_on: never` never fails it.
+4. A PR from a fork gets a preview comment without the build job holding any write token.
+5. After merge, `generated` and `next` receive the commit message as edited in the comment.
+
+---
+
+**Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),
+[F38](f38-versioning-and-release.md), [F41](f41-breaking-change-detection.md),
+[F42](f42-stainlex-cli.md)
+**Applies:** [P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

@@ -1,0 +1,19 @@
+---
+title: Implementation
+---
+
+# Implementation
+
+This folder covers how **stainlex**, the open-source SDK generator with the full functionality of
+Stainless and native `stainless.yml` migration, is built. Pages are **versioned**: a revision becomes
+`-v2` and the earlier version is kept, never overwritten.
+
+| Page | What it covers |
+|---|---|
+| [Phase 1 plan v1](phase-1-plan-v1.md) | **Current.** Milestones M0–M3 (walking skeleton, pipeline to spec, runtime contract plus the TypeScript target, close the phase), engineering standards, verification, risks, names awaiting confirmation, and the spec corrections made alongside it. |
+| [Phase 1 task plans](phase-1/index.md) | The task-level, test-first plans for M0: foundations (tasks 1–5) and generation (tasks 6–11). |
+| [Conventions](conventions/index.md) | Code and naming conventions adopted from Amethyst. They govern the generator's source, not the SDKs it writes. |
+| [Architecture v2](architecture-v2.md) | **Current.** Packages and the downward dependency rule, the composition root, the writer registry, the ports, hashes versus cache keys, and the failure modes designed out. |
+| [Stack decisions v2](stack-decisions-v2.md) | **Current.** S1–S8, all settled: Node 24, pnpm 11, the OpenAPI tooling, Vitest, release-please, the Vue 3 Studio, `commander`, and Prettier. |
+| [Architecture v1](architecture-v1.md) | Superseded by v2. Kept for the record; it used "IR" and "emitter". |
+| [Stack decisions v1](stack-decisions-v1.md) | Superseded by v2. Kept for the record. |

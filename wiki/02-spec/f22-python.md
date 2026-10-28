@@ -1,0 +1,125 @@
+---
+id: F22
+title: Python target
+status: specified
+area: target
+phase: 2
+depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35]
+stainless_keys: [targets.python, targets.python.package_name, targets.python.project_name, targets.python.options.use_uv, targets.python.options.python_version_range, targets.python.options.websockets_extra_name, targets.python.options.standardwebhooks_extra_name, client_settings.python.default_http_limits, client_settings.python.default_http_limits.max_connections, client_settings.python.default_http_limits.max_keepalive_connections, client_settings.python.default_http_limits.keepalive_expiry, settings.python.license_classifier, targets.python.options.use_eager_iterables, readme.example_requests.python.raw_streaming_response]
+---
+
+# F22 — Python target
+
+**Area: target · Phase 2 · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature is the Python target writer: it turns the SDK model into a typed Python package built on
+**httpx** and **Pydantic**, with a synchronous and an asynchronous client
+([P4](../01-principles/principles.md)). It is one of the three v1 SDK targets
+([D3](../06-decisions/decision-log.md)).
+
+**Must do**
+- **Supported Python.** Emit `requires-python` from `options.python_version_range` when set. Stainless
+  did not document its default range (**UNCONFIRMED**); baseline repos show `>=3.9` (lithic-python,
+  older Rye-based output) and `>=3.10` (openai-python, uv-based). Stainlex defaults to the lower bound
+  the migrated SDK already declares, and to `>=3.9` for a new SDK until the Stainless default is
+  confirmed.
+- **Dependencies:** httpx, pydantic (v1.9 to below v3, both majors supported), anyio, distro, sniffio and
+  typing-extensions. Optional extras: `aiohttp` (an aiohttp-backed async transport) and a webhooks extra
+  when a `webhook_unwrap` method exists ([lithic-python](https://github.com/lithic-com/lithic-python)).
+- **Package layout**, matching lithic-python:
+  - `src/<package_name>/` with `_client.py`, `_base_client.py`, `_models.py`, `_types.py`,
+    `_exceptions.py`, `_streaming.py`, `_files.py`, `_response.py`, `_qs.py`, `_utils/`, `pagination.py`,
+    `py.typed`, `resources/`, `types/`, and `lib/` (custom code, never written by the generator).
+  - Hatchling build; wheel contains `src/<package_name>`.
+- **Tooling.** `options.use_uv` forces uv on or off. Without it, the edition decides: Rye under
+  `python.2025-10-08`, uv from `python.2025-11-20` ([F3](f03-editions.md),
+  [Python docs](https://www.stainless.com/docs/sdks/python/)).
+- **Idioms.**
+  - `Client()` and `AsyncClient()`, with identical method sets; `client.with_options(...)` returns a
+    configured copy.
+  - Request params are `TypedDict`s; responses are Pydantic models with `to_dict()` and `to_json()`.
+  - Enums are `Literal` types, not `Enum` classes, so new server values do not break old clients
+    ([Python docs](https://www.stainless.com/docs/sdks/python/)).
+  - Omitted arguments use the `NOT_GIVEN` / `omit` sentinels; `None` sends an explicit null.
+- **Connection limits.** `client_settings.python.default_http_limits.{max_connections,
+  max_keepalive_connections, keepalive_expiry}` set the httpx connection-pool defaults.
+- **Licence classifier.** `settings.python.license_classifier` sets the PyPI trove classifier written to
+  `pyproject.toml`.
+- **README.** `readme.example_requests.raw_streaming_response` is the Python-only README example for
+  `.with_streaming_response` ([F34](f34-readme-and-repo-scaffolding.md)).
+- **Extras names.** `options.websockets_extra_name` and `options.standardwebhooks_extra_name` name the
+  optional extras. The extra's name is public surface (`pip install pkg[name]`).
+
+**Runtime features in Python**
+
+| Feature | How it surfaces |
+|---|---|
+| [F10](f10-client-and-environments.md) Client and environments | Keyword arguments to `Client(...)`; `environment="sandbox"`; `base_url` and `<PREFIX>_BASE_URL` |
+| [F11](f11-authentication.md) Authentication | `api_key=` and friends, read from environment variables; OAuth token cached on the client |
+| [F12](f12-retries-timeouts-idempotency.md) Retries, timeouts, idempotency | `max_retries`, `timeout` (float or `httpx.Timeout`) on client, `with_options` or per call |
+| [F13](f13-pagination.md) Pagination | Iterating the page auto-paginates (`for x in client.x.list()`, `async for` on async); `has_next_page()`, `get_next_page()` |
+| [F14](f14-streaming-and-websockets.md) Streaming and WebSockets | `stream=True` returns `Stream` / `AsyncStream`; separate streaming methods where the endpoint always streams |
+| [F15](f15-file-uploads.md) Uploads | `bytes`, `PathLike`, file objects, or `(filename, contents, media_type)` tuples |
+| [F16](f16-errors.md) Errors | `APIError` → `APIConnectionError` (`APITimeoutError`) and `APIStatusError` with per-status subclasses incl. `ConflictError` |
+| [F17](f17-webhooks.md) Webhooks | `client.webhooks.unwrap(body, headers)` and a verify-only method, names from config |
+| [F18](f18-escape-hatches.md) Escape hatches | `.with_raw_response`, `.with_streaming_response`, `client.get/post(..., cast_to=)`, `extra_headers`/`extra_query`/`extra_body`, `http_client=`, `<PREFIX>_LOG` |
+| [F19](f19-serialisation-and-presence.md) Serialisation | `model_fields_set` distinguishes null from missing; unknown fields in `model_extra` |
+
+**Stainless behaviour honoured**
+- `package_name` (required) is the import name; `project_name` is the distribution name and defaults to
+  `package_name` ([config reference](https://www.stainless.com/docs/reference/config/)).
+- `options.use_uv`, `options.python_version_range`, `options.websockets_extra_name`,
+  `options.standardwebhooks_extra_name` as above ([Python docs](https://www.stainless.com/docs/sdks/python/)).
+- `client_settings.python.default_http_limits` and `settings.python.license_classifier` come from the
+  [config reference](https://www.stainless.com/docs/reference/config/).
+- PyPI publishing (`publish.pypi` and its sub-keys, including the OIDC requirement for uv and
+  `python.2025-11-20`) is owned by [F39](f39-publishing.md).
+- References: [Python target](../03-stainless-reference/targets/python.md),
+  [config reference](../03-stainless-reference/config-reference.md),
+  [key mapping — targets](../04-migration/key-mapping-targets.md).
+- `options.use_eager_iterables` generates an eager iterable type so that Pydantic validates list
+  items up front. It appears only in the [machine schema](https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json), so its exact effect is **UNCONFIRMED**;
+  stainlex accepts it and implements that description.
+
+**Known divergences** — none recorded for Python in the [F20 divergence table](f20-target-contract.md).
+
+**Out of scope**
+- Customer-specific additions seen in openai-python (a custom HTTP stack, cloud-provider clients).
+  They are custom code, not generator features ([raw 06](../99-method/raw/06-spec-targets-workflow-research.md)).
+- Strict response validation; whether Stainless offered it in Python is **UNCONFIRMED**.
+
+**Evidence**
+- https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json (Stainless's machine config schema, Wayback capture of 2026-05-17), retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/python/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/editions/, retrieved 2026-10-28.
+- https://github.com/lithic-com/lithic-python, retrieved 2026-10-28.
+- https://github.com/anthropics/anthropic-sdk-python, retrieved 2026-10-28.
+- https://github.com/openai/openai-python (customised; used only for idioms), retrieved 2026-10-28.
+- Notes: [raw 06 §3](../99-method/raw/06-spec-targets-workflow-research.md),
+  [raw 02 §2](../99-method/raw/02-sdk-runtime-and-targets.md).
+
+**Acceptance**
+1. The generated SDK passes the [F20](f20-target-contract.md) conformance suite with both the sync and
+   the async client, on the lowest and highest Python version in its declared range, and with Pydantic
+   v1 and v2.
+2. **Public-surface parity, structural checklist** against lithic-python and anthropic-sdk-python: the
+   same `src/<pkg>/` module names; `Client` and `AsyncClient` reading `<PREFIX>_API_KEY`; the same
+   exception class names; iteration auto-paging; `.with_raw_response` and `.with_streaming_response`;
+   `with_options` and the `extra_*` keyword arguments.
+3. The output-parity check ([output parity](../04-migration/output-parity.md)) passes against the last
+   Stainless build of a migrated Python SDK.
+4. With no `edition` and no `use_uv`, the repo scripts use Rye; with `edition: python.2025-11-20` they
+   use uv.
+5. `pyright` and `mypy` report no errors on the generated package.
+
+---
+
+**Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),
+[F11](f11-authentication.md), [F12](f12-retries-timeouts-idempotency.md), [F13](f13-pagination.md),
+[F14](f14-streaming-and-websockets.md), [F15](f15-file-uploads.md), [F16](f16-errors.md),
+[F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md),
+[F20](f20-target-contract.md), [F34](f34-readme-and-repo-scaffolding.md),
+[F35](f35-tests-and-mock-server.md)
+**Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

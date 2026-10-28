@@ -1,0 +1,141 @@
+---
+id: F11
+title: Authentication
+status: specified
+area: runtime
+phase: 1
+depends_on: [F3, F10, F12]
+stainless_keys: [security, security_schemes, x-stainless-auth, "security_schemes.*.x-stainless-auth.scheme_keyword", "security_schemes.*.x-stainless-auth.disable_base64", "client_settings.opts.*.auth", "client_settings.opts.*.auth.security_scheme", "client_settings.opts.*.auth.role", settings.per_endpoint_security, "security[]", "security_schemes.*", "security_schemes.*.type", "security_schemes.*.description", "security_schemes.*.scheme", "security_schemes.*.bearerFormat", "security_schemes.*.in", "security_schemes.*.name", "security_schemes.*.flows", "security_schemes.*.flows.*.authorizationUrl", "security_schemes.*.flows.*.tokenUrl", "security_schemes.*.flows.*.refreshUrl", "security_schemes.*.flows.*.scopes", x-stainless-auth.scheme_keyword, x-stainless-auth.disable_base64]
+---
+
+# F11 — Authentication
+
+**Area: runtime · Phase 1 · Stainless parity: full · OAuth2 client credentials free in stainlex (P10)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature attaches credentials to requests. It covers:
+- bearer tokens, API keys and HTTP Basic;
+- OAuth2 client credentials, where the SDK fetches and refreshes its own token;
+- per-endpoint security, which sends only the credentials an operation declares.
+
+Credentials are client options ([F10](f10-client-and-environments.md)) that are linked to a security
+scheme.
+
+**Must do**
+- **Scheme sources.**
+  - Read `components.securitySchemes` and the spec's `security` lists.
+  - The config's `security_schemes` replaces individual schemes by name, and the config's top-level
+    `security` replaces the spec's top-level list.
+- **Linking options to schemes.**
+  - `client_settings.opts.<opt>.auth: {security_scheme, role}` binds an option to a scheme.
+  - `role` is one of `value` (the default), `username`, `password`, `client_id` or `client_secret`.
+  - Basic auth needs exactly one `username` and one `password` option. OAuth2 client credentials needs
+    exactly one `client_id` and one `client_secret` option.
+- **Configuration diagnostics** (S9):
+  - a reference to an undefined scheme is `Security/SchemeNotFound` (Error);
+  - a bad role is `Security/InvalidSchemeRole` (Error);
+  - an invalid scheme is `Security/SchemeNotValid` (Warning);
+  - a spec with no usable root `security` is `Security/MissingConfiguration` (Note);
+  - a non-nullable option that only some security alternatives need is `ClientOpt/UnnecessarilyRequired`
+    (Warning).
+- **OAuth2 authorization-code and implicit flows** generate nothing. The user obtains a token
+  themselves and passes it as a bearer token, as in Stainless.
+
+**Target contract** (tested by [F20](f20-target-contract.md))
+1. **Bearer** (`http`, `scheme: bearer`).
+   - The SDK sends `Authorization: Bearer <value>`.
+   - `x-stainless-auth.scheme_keyword` replaces the word `Bearer`, e.g. with `Token`.
+2. **API key** (`apiKey`). The value goes in the header or query parameter named by `name`, according
+   to `in`.
+   - The query placement is in the scheme schema (S3). Runtime behaviour for it was UNCONFIRMED in
+     raw 02, so the conformance suite pins it.
+3. **Basic** (`http`, `scheme: basic`).
+   - The SDK sends `Authorization: Basic base64(username:password)`.
+   - `x-stainless-auth.disable_base64: true` sends `username:password` unencoded.
+   - `scheme_keyword` replaces `Basic`.
+4. **Several schemes without per-endpoint security.** Every credential the user supplied is sent on
+   every request. This is the Stainless default before edition `2026-01-30`.
+5. **Per-endpoint security.** It is on from edition `2026-01-30` ([F3](f03-editions.md)), and
+   `settings.per_endpoint_security: false` turns it off.
+   - An operation's own `security` list overrides the global one.
+   - The list is a set of alternatives (OR), each a set of schemes (AND). The SDK picks the **first
+     alternative, in listed order**, whose credentials are all present, and sends only those.
+   - An empty alternative `{}` permits an unauthenticated call.
+   - If no alternative can be satisfied and `{}` is absent, the SDK raises a client-side authentication
+     error before sending. The error names the options that would satisfy the operation.
+   - The selection order and the pre-send error are stainlex decisions, because Stainless's behaviour
+     here is UNCONFIRMED.
+6. **OAuth2 client credentials** (`oauth2` with a `clientCredentials` flow).
+   - **Token URL.** It comes from `flows.clientCredentials.tokenUrl`, or from the config's
+     `security_schemes` override when the spec lacks it.
+   - **Lazy fetch.** The token is fetched on the first request that needs it, never at construction.
+   - **Caching.** The token is cached per client instance and reused until it expires. On expiry, a new
+     token is fetched automatically.
+   - **Refresh.** Concurrent requests share one in-flight token fetch (single-flight). Stainlex
+     refreshes 30 s before the `expires_in` deadline. The skew is a stainlex choice, UNCONFIRMED in
+     Stainless.
+   - **Token request.**
+     - It is a form-encoded `POST` with `grant_type=client_credentials`.
+     - The client authenticates with HTTP Basic, per RFC 6749 §2.3.1.
+     - Scopes come from the operation's security requirement.
+     - The request format is UNCONFIRMED in Stainless, and the conformance fixture pins it.
+   - **Failures.** Token requests follow the retry policy of [F12](f12-retries-timeouts-idempotency.md).
+     When retries are exhausted, the SDK raises the normal error hierarchy
+     ([F16](f16-errors.md)) for the token call.
+   - **Rejected token.** A 401 on an API call made with a cached token invalidates the token, and the
+     call is retried once with a fresh one. This is a stainlex decision.
+7. **Redaction.** No credential value ever appears in logs, error messages or raw-response dumps
+   ([F18](f18-escape-hatches.md)).
+
+**Per-language surface**
+- **TypeScript:** `new Acme({ apiKey })`, or `{ clientId, clientSecret }` for OAuth2.
+- **Python:** `Acme(api_key=...)`, or `client_id=` / `client_secret=` for OAuth2.
+- **Go:** `option.WithAPIKey(...)`, or one `option.With<Opt>` per credential.
+- Digest auth: Stainless skipped it on unsupported targets with `Security/DigestAuthNotSupported`
+  (Warning). Which targets supported it is UNCONFIRMED. Stainlex v1 emits that Warning on every target
+  until a target page specifies digest.
+
+**Stainless behaviour honoured**
+- The roles, the OAuth2 token lifecycle, retry of token requests, `- {}`, and sending all credentials
+  when there are multiple keys: S2.
+- The scheme shapes and `x-stainless-auth`: S3.
+- Per-endpoint security: S19 (changelog, 2026-02-04) and S10.
+- **Discrepancy.** The changelog (S19) names no opt-out, while S10 and S3 give
+  `settings.per_endpoint_security: false`. Stainlex honours the opt-out.
+- **Conflict.** A Stainless support article (S20) says SDKs generate no OAuth token management and
+  recommends a pre-request hook. The client-settings guide (S2), which is the canonical docs page,
+  documents generated client-credentials handling. Stainlex follows S2.
+- OAuth2 client credentials was a paid Stainless feature. In stainlex it is free (P10,
+  [D6](../06-decisions/decision-log.md); [pricing and tiers](../03-stainless-reference/pricing-and-tiers.md)).
+- Reference: [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
+
+**Out of scope**
+- Workload-identity federation, AWS SigV4 and similar customer-specific schemes. In Stainless SDKs these
+  were custom code ([raw 02 §1](../99-method/raw/02-sdk-runtime-and-targets.md)).
+- WebSocket auth, which is [F14](f14-streaming-and-websockets.md).
+- Webhook keys, which is [F17](f17-webhooks.md).
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S2: https://www.stainless.com/docs/sdks/configure/client/, retrieved 2026-10-28.
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+- S10: https://www.stainless.com/docs/reference/editions/, retrieved 2026-10-28.
+- S19: https://www.stainless.com/changelog/codegen-support-for-per-endpoint-security, retrieved 2026-10-28.
+- S20: https://support.stainless.com/articles/4983677245-how-does-stainless-handle-oauth-2-0-authentication, retrieved 2026-10-28.
+- RFC 6749 §2.3.1 and §4.4: https://www.rfc-editor.org/rfc/rfc6749, retrieved 2026-10-28.
+
+**Acceptance** (conformance scenarios)
+1. A bearer scheme with `scheme_keyword: Token` sends `Authorization: Token abc`.
+2. With edition `2025-10-08` and both `api_key` and `bearer_token` set, a request to an operation whose
+   security lists only `BearerAuth` carries both headers. With edition `2026-01-30`, it carries only
+   `Authorization`.
+3. An operation with `security: [{}, {ApiKey: []}]` succeeds with no key and sends no auth header.
+4. In the OAuth2 client-credentials flow, ten concurrent first requests cause exactly one token request.
+   After a mock clock passes `expires_in`, the next request fetches a new token.
+5. A token endpoint returning 503 twice and then 200 succeeds, after two retries spaced by the F12
+   backoff.
+
+---
+
+**Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
+**Applies:** [P6, P7, P9, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

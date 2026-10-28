@@ -1,0 +1,102 @@
+---
+id: F9
+title: Config bootstrap (stainlex init)
+status: specified
+area: core
+phase: 2
+depends_on: [F1, F2, F3, F4, F6, F7, F10, F11, F13]
+stainless_keys: []
+---
+
+# F9 — Config bootstrap (`stainlex init`)
+
+**Area: core · Phase 2 · Stainless parity: functional (deterministic in place of LLM-drafted)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. Someone starting from a bare OpenAPI spec needs a first config. This feature writes one:
+`stainlex init` reads the spec and proposes the resources, methods, models, pagination, auth and
+environments. The user then refines the result with diagnostics. Stainless customers who are migrating
+already have a config and use [F46](f46-stainless-migration.md) instead.
+
+F9 owns no config key. It *writes* keys that other features own.
+
+**Must do**
+- **Deterministic guess (P3).** The same spec always produces the same config, byte for byte. No network
+  call is made and no model is consulted, unless the user has explicitly enabled the optional LLM
+  assist plugin, which is off by default ([D13](../06-decisions/decision-log.md)).
+- **Resources and methods** ([F6](f06-resources-and-methods.md)):
+  - Group operations by their first non-parameter path segment. Fall back to the first tag when paths
+    are flat.
+  - Nest further segments as `subresources`.
+  - Name methods by REST shape:
+    - `get` on a collection becomes `list`
+    - `get` on an item becomes `retrieve`
+    - `post` on a collection becomes `create`
+    - `put`/`patch` on an item becomes `update`
+    - `delete` becomes `delete`
+    - anything else uses the snake_cased `operationId`
+  - Name collisions are resolved deterministically and each is reported as a Note.
+- **Models** ([F7](f07-models-and-naming.md)):
+  - Declare one model per resource from the item schema its `retrieve`/`create` returns.
+  - Also declare a model for every component schema referenced from three or more places.
+  - Put cross-resource models in `$shared`.
+  - Every other candidate is left to `Model/Recommended`.
+- **Pagination** ([F13](f13-pagination.md)): for `list` methods, match response shapes against the six
+  scheme types and propose one named scheme per distinct shape, with its purposes filled in. A shape
+  that matches no type is left out and reported, not guessed.
+- **Auth and client options** ([F10](f10-client-and-environments.md), [F11](f11-authentication.md)):
+  - Turn each `components.securitySchemes` entry into a client option with `auth.security_scheme`.
+  - Basic auth gets `username`/`password` roles. OAuth2 client credentials gets `client_id`/`client_secret`
+    roles.
+  - Each option gets `read_env: <ORG>_<NAME>`.
+- **Environments:** one entry per `servers[]` URL, named from its `description` where there is one. The
+  first server becomes the default.
+- **Editions:** write the newest top-level edition and the newest edition for each enabled target
+  ([F3](f03-editions.md)). Unlike a missing edition, which means the oldest, a new project starts
+  current.
+- **Explain itself.**
+  - Every guessed block carries a YAML comment saying which rule produced it.
+  - `init` then runs a full diagnostic pass and prints the result, so the user starts from a known list
+    of things to refine.
+- **Never overwrite.** If a config already exists, `init` writes `stainlex.init.yml` alongside it and
+  prints a diff. It never replaces the existing file.
+- **Workspace.** `init` also writes the stainlex workspace file ([F2](f02-config-file.md)), with the spec
+  path, the config path and one `output_path` per target.
+
+**Stainless behaviour honoured**
+- Stainless drafted the first config with an LLM on first generation. The same capability was exposed as
+  the `Configs Guess` API and the GitHub Action's `guess_config` input. `stl init` was a wizard that
+  created or linked a project ([raw 03 §1–2](../99-method/raw/03-platform-and-workflow.md)).
+- The model guidance (one model per resource, consider a model at three or more uses) comes from S15.
+- Reference: [platform workflow](../03-stainless-reference/platform-workflow.md).
+
+**Beyond Stainless**
+- The guess runs offline and is reproducible.
+- Each guessed block is annotated with its reason.
+
+**Out of scope**
+- LLM-drafted configs and naming suggestions in the default path. They exist only through the optional
+  assist plugin ([D13](../06-decisions/decision-log.md)): opt-in, user-supplied key, never run in CI by default.
+- Interactive wizards for project linking. Stainlex has no hosted projects (P8).
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- `Configs Guess` and `guess_config`: https://www.stainless.com/docs/llms.txt and
+  https://github.com/stainless-api/upload-openapi-spec-action, retrieved 2026-10-28.
+- `stl init`: https://www.stainless.com/docs/quickstart-cli/, retrieved 2026-10-28.
+- S15: https://www.stainless.com/docs/sdks/configure/, retrieved 2026-10-28.
+
+**Acceptance**
+1. `stainlex init` on the Petstore spec writes a config that builds with zero Errors. Running `init`
+   twice gives byte-identical files.
+2. A spec with `GET /accounts`, `GET /accounts/{id}` and `POST /accounts` produces
+   `accounts.methods.{list, retrieve, create}` and an `accounts.models.account` model.
+3. A cursor-paginated list response with `data` and `next_cursor` produces a `cursor` scheme with the
+   `items` and `next_cursor_field` purposes.
+4. Running `init` where `stainless.yml` exists leaves it untouched and writes `stainlex.init.yml`.
+
+---
+
+**Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
+[F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
+[F10](f10-client-and-environments.md), [F11](f11-authentication.md), [F13](f13-pagination.md)
+**Applies:** [P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

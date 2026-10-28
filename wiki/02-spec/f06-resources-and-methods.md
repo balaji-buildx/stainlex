@@ -1,0 +1,135 @@
+---
+id: F6
+title: Resources and methods
+status: specified
+area: core
+phase: 1
+depends_on: [F1, F2, F4, F7]
+stainless_keys: [resources, "resources.$client", "resources.*.methods", "resources.*.subresources", "resources.*.description", "resources.*.custom", "resources.*.skip", "resources.*.only", "resources.*.deprecated", "resources.*.methods.*.type", "resources.*.methods.*.endpoint", "resources.*.methods.*.positional_params", "resources.*.methods.*.unwrap_response", "resources.*.methods.*.body_param_name", "resources.*.methods.*.skip", "resources.*.methods.*.only", "resources.*.methods.*.deprecated", "resources.*.methods.*.to", unspecified_endpoints, settings.unwrap_response_fields, settings.unwrap_multiproperty_response_fields, settings.positional_params, "unspecified_endpoints[]", "resources.*", "resources.*.standalone_api", "resources.*.methods.*", x-stainless-method, x-stainless-method.path, x-stainless-method.deprecated, x-stainless-deprecation-message, x-stainless-soft-required]
+---
+
+# F6 — Resources and methods
+
+**Area: core · Phase 1 · Stainless parity: full · Unlimited endpoints, free in stainlex (P10)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature builds the **shape of the SDK**: which **resources** exist (`client.accounts`,
+`client.accounts.cards`), which **methods** each resource has, and how each method binds to one spec
+endpoint. Its output is the resource tree of the SDK model, which every target writer renders in its own idiom.
+Method *types* other than `http` are specified by their own features:
+- `websocket` in [F14](f14-streaming-and-websockets.md)
+- `webhook_unwrap` in [F17](f17-webhooks.md)
+
+**Must do**
+- **Resource tree.** `resources` maps a snake_case name to a resource with:
+  - `methods`
+  - `models` (owned by [F7](f07-models-and-naming.md))
+  - `subresources`, nested to any depth
+  - `description`, the resource's docstring
+- **Reserved resources:**
+  - `$client` holds methods that sit directly on the client, such as `client.health()`.
+  - `$shared` holds only models. A method under `$shared` is an Error.
+- **Method declaration.**
+  - A method is either the shorthand string `"<verb> <path>"` or an object.
+  - `type` defaults to `http`. The other types are `websocket`, `webhook_unwrap` and `alias`.
+  - An `http` method needs `endpoint`: a lowercase verb, a space, then a path beginning `/`.
+  - Method names must be unique within their resource. Clashes are `Method/NameNotValid` (Error).
+  - Target writers may map conventional names idiomatically. Stainless's Go output, for example, renders
+    `create`/`retrieve` as `New`/`Get`. That mapping belongs to the target page, not to the SDK model.
+- **Alias methods.**
+  - `type: alias` with `to` points at another `http` method in the same resource.
+  - The alias exists so that a renamed method keeps its old name working.
+  - An alias pointing at a non-HTTP method, or at a method in another resource, is an Error.
+- **Endpoint accounting.** Every spec operation ends in exactly one of three states:
+  - **Configured.** It is bound to one method, either in config or through `x-stainless-method`
+    ([F8](f08-openapi-extensions.md)).
+  - **Deliberately excluded.** It is listed in `unspecified_endpoints`, which raises
+    `Endpoint/IsIgnored` (Note).
+  - **Not configured.** It is neither of the above, which raises `Endpoint/NotConfigured` (Note) and
+    generates no code.
+
+  Further rules:
+  - A config endpoint that is not in the spec is `Endpoint/NotFound` (Error).
+  - An endpoint that is both configured and listed in `unspecified_endpoints` is
+    `Endpoint/BothSpecifiedAndUnspecified` (Error).
+  - The configured count is written to `.stats.yml` as `configured_endpoints`.
+- **Positional parameters.**
+  - By default, the last path parameter is positional and every other parameter goes in the params
+    object.
+  - `positional_params` replaces the default with an ordered list of names. An unknown name is
+    `Parameter/NotFound` (Warning).
+  - `settings.positional_params: false`, the only valid value, disables positional parameters
+    SDK-wide.
+- **Response envelope unwrapping.**
+  - `settings.unwrap_response_fields` (e.g. `["data"]`) lists envelope properties to unwrap
+    automatically.
+  - `settings.unwrap_multiproperty_response_fields: true` also unwraps envelopes that have other
+    top-level properties.
+  - Per method, `unwrap_response` names the property to unwrap, or `false` turns unwrapping off.
+  - Envelope failures are diagnosed, not guessed:
+    - `Method/MissingEnvelopeUnwrap` (Warning)
+    - `Method/AmbiguousEnvelopeUnwrap` (Warning)
+    - `Response/TypeNotObjectForEnvelope` (Error)
+- **Body parameter name.**
+  - When the request body is not an object (an array, for example), `body_param_name` names the
+    argument.
+  - Without it, a fallback name is used and `Method/BodyRootParamUnnamed` (Note) is raised.
+- **Per-language inclusion.**
+  - `skip` is `true` or a list of languages. `only` is a list of languages. Both work on resources and on
+    methods.
+  - Language values are `node`, `typescript`, `python`, `go`, `java`, `kotlin`, `ruby`, `terraform`,
+    `cli`, `php`, `csharp`, `sql`, `http` and `openapi`.
+  - If both are set, `skip` wins and `Unsupported/SkipAndOnly` (Warning) is raised.
+- **Deprecation and docs.**
+  - `deprecated` is a message string, or a per-language map with a `default`. Each target writer marks the
+    method or resource deprecated in its idiom.
+  - `document: false` suppresses the method's snippet docs.
+- **`custom: true` on a resource** hands that resource to custom code. The generator emits no
+  implementation for it. Stainless's exact semantics are UNCONFIRMED, so stainlex treats the resource's
+  files as `keep_files` ([F37](f37-custom-code-preservation.md)) until the semantics are verified.
+- **No endpoint limit.** Stainless's free tier capped a project at 25 endpoints. Stainlex has no cap
+  (P10, [D6](../06-decisions/decision-log.md)).
+
+**Stainless behaviour honoured**
+- Every key above, with its type and default, comes from S3.
+- The `$client`/`$shared` rules, naming guidance and the Go `New`/`Get` mapping come from S15. Aliases
+  for endpoint migration come from S18. The diagnostics come from S9.
+- `Endpoint/NotSpecified` (Error) also exists in S9 with a description that overlaps `Endpoint/IsIgnored`.
+  Which one Stainless raised for a `unspecified_endpoints` entry is UNCONFIRMED. Stainlex raises
+  `IsIgnored` and reserves `NotSpecified`.
+- Unstable endpoints were handled by convention (a `beta` resource, a separate SDK, or raw requests), not
+  by a key (S8).
+- Reference: [config reference](../03-stainless-reference/config-reference.md).
+
+**Out of scope**
+- Models and naming, which is [F7](f07-models-and-naming.md).
+- Pagination (`paginated`, [F13](f13-pagination.md)), streaming (`streaming`, [F14](f14-streaming-and-websockets.md))
+  and `default_request_options` ([F12](f12-retries-timeouts-idempotency.md)).
+- `skip_test_reason`, which is [F35](f35-tests-and-mock-server.md).
+- `docs.response_property`, which is [F34](f34-readme-and-repo-scaffolding.md).
+- `mcp`, `cli` and `terraform`, which are [F31](f31-mcp-server.md), [F30](f30-cli-target.md) and
+  [F29](f29-terraform.md).
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- S15: https://www.stainless.com/docs/sdks/configure/, retrieved 2026-10-28.
+- S18: https://www.stainless.com/docs/sdks/configure/migrate-endpoints/, retrieved 2026-10-28.
+- S8: https://www.stainless.com/docs/sdks/configure/unstable-or-undocumented-endpoints/, retrieved 2026-10-28.
+- S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+
+**Acceptance**
+1. `accounts: {methods: {retrieve: "get /accounts/{id}"}}` produces `client.accounts.retrieve(id)` with
+   `id` positional.
+2. A spec with 40 operations, 30 configured and 5 listed in `unspecified_endpoints`, reports 5
+   `Endpoint/NotConfigured` Notes, 5 `Endpoint/IsIgnored` Notes, and `configured_endpoints: 30`.
+3. `create: {type: alias, to: create_v2}` makes `create` and `create_v2` call the same endpoint, with the
+   same parameter and return types.
+4. `skip: [go]` on a method removes it from the Go SDK only, and the build stays clean.
+5. With `settings.unwrap_response_fields: [data]`, `GET /accounts/{id}` returning `{data: Account}`
+   returns an `Account`.
+
+---
+
+**Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F4](f04-diagnostics.md),
+[F7](f07-models-and-naming.md)
+**Applies:** [P1, P2, P6, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

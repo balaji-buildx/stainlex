@@ -1,0 +1,143 @@
+---
+id: F13
+title: Pagination
+status: specified
+area: runtime
+phase: 1
+depends_on: [F6, F7, F10]
+stainless_keys: [pagination, "pagination[].name", "pagination[].type", "pagination[].description", "pagination[].request", "pagination[].response", "pagination[].param_location", "pagination[].continue_on_empty_items", "resources.*.methods.*.paginated", x-stainless-pagination-property, x-stainless-pagination-property.purpose, x-stainless-pagination-property.from_header, x-stainless-pagination-property.is_top_level_array, x-stainless-pagination-property.required]
+---
+
+# F13 — Pagination
+
+**Area: runtime · Phase 1 · Stainless parity: full (`fake_page` UNCONFIRMED)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. A **pagination scheme** is a named page shape. It maps request and response fields to
+**purposes** so that the SDK knows how to fetch the next page. List methods then return a typed page that
+the user can iterate item by item across every page, or step through by hand.
+
+**Must do**
+- **Declare schemes.** `pagination` is one scheme or a list of them. Each scheme has:
+  - `name`
+  - `type`: `offset`, `cursor`, `cursor_id`, `cursor_url`, `page_number` or `fake_page`
+  - `request` and `response`, written as OpenAPI-style property maps
+  - optional `param_location` (`query`, the default, or `body`)
+  - optional `description`
+  - optional `continue_on_empty_items` (default false)
+- **Assign purposes.** Each property's role comes from its `x-stainless-pagination-property` block,
+  which can hold `purpose`, `from_header`, `is_top_level_array` and `required`. Valid purposes by type:
+
+| Type | Request purposes | Response purposes |
+|---|---|---|
+| all | — | `items` (required), `has_next_page`, `max_per_page` |
+| `offset` | `offset_count_param` | `offset_total_count_field`, `offset_count_start_field` |
+| `cursor` | `next_cursor_param`, `previous_cursor_param` | `next_cursor_field` |
+| `cursor_id` | `next_cursor_id_param`, `previous_cursor_id_param` | `cursor_item_id` (on the item) |
+| `cursor_url` | — | `cursor_url_field` |
+| `page_number` | `page_number_param` | `current_page_number_field`, `total_page_count_field` |
+
+  - A purpose used on the wrong type is `Pagination/UnusedPurposeConfig` (Error).
+  - A duplicated purpose is `Pagination/DuplicatePurpose` (Error).
+  - A non-array `items` is `Pagination/UnsupportedItemsSchemaType` (Error).
+  - A non-boolean `has_next_page` is `Pagination/ExpectedHasNextPageToBeBoolean` (Error).
+  - An ambiguous property is `Pagination/MissingProperty` (Error).
+- **Match methods to schemes.**
+  - A method named `list_*` is paginated automatically when exactly one scheme matches its request
+    parameters and response fields by name and type.
+  - Whether a method named plain `list` is matched too is UNCONFIRMED. Stainlex matches it.
+  - `paginated: true` opts any other method in. `paginated: <name>` pins one scheme.
+  - Matching outcomes:
+    - several schemes match: `Method/MatchedMultiplePages` (Warning)
+    - `paginated` set but nothing matches: `Method/PaginatedWithoutMatchingScheme` (Warning)
+    - a pinned scheme that does not fit: `Method/ExpectedMatchPaginationScheme` (Warning)
+    - no scheme configured at all: `Pagination/NotConfigured` (Note)
+  - APIs whose items key varies need one scheme per key.
+- **Locate fields anywhere.**
+  - Fields may be nested inside response objects.
+  - `from_header` reads a value from a response header, such as `Link` for `cursor_url`.
+  - `is_top_level_array` marks a response body that is itself the item array.
+
+**Target contract** (tested by [F20](f20-target-contract.md))
+1. **Iteration is lazy.**
+   - The first page is fetched by the call.
+   - The next page is fetched only when the user iterates past the last item already received.
+   - An error on any page fetch is raised at that point of iteration ([F16](f16-errors.md)), and every
+     page fetch is retried under [F12](f12-retries-timeouts-idempotency.md).
+2. **Next-page rules.** "Stop" means `has_next_page()` returns false. The general rules apply to every
+   type:
+   - An empty `items` array stops, unless `continue_on_empty_items: true`.
+   - A `has_next_page` field equal to `false` stops.
+
+   Then, by type:
+   - **cursor.** Stop when `next_cursor_field` is null or empty. Otherwise resend the original request
+     with `next_cursor_param` set to that cursor.
+   - **cursor_id.** Resend with `next_cursor_id_param` set to the last item's `cursor_item_id`.
+     - If the original request set `previous_cursor_id_param`, page backwards from the first item
+       instead.
+     - This behaviour is confirmed in lithic-node (S26).
+   - **cursor_url.** Stop when the URL from the field or header is absent. Otherwise fetch that URL,
+     whose query is authoritative.
+   - **offset.** The next offset is the start offset plus the number of items received. The start offset
+     is `offset_count_start_field` when present, otherwise the request's offset. Stop when
+     `offset_total_count_field` is present and has been reached.
+   - **page_number.** The next page is the current page plus one. The current page is
+     `current_page_number_field` when present, otherwise the request's page. Stop when
+     `total_page_count_field` is present and has been reached.
+   - The per-type stop rules for offset and page_number are a stainlex contract. Stainless's exact rules
+     are UNCONFIRMED; only the empty-items and `has_more` rules are confirmed in code (S21, S26).
+3. **Parameter placement.** With `param_location: body`, the next-page parameters are written into the
+   JSON body rather than the query.
+4. **Manual control.** Every page exposes:
+   - its items;
+   - `has_next_page()`;
+   - `get_next_page()`, which raises a client error when there is no next page;
+   - the raw response.
+5. **No duplicate or skipped items.** On an unchanged dataset, auto-iteration yields exactly the items
+   that manual page-by-page fetching yields, in the same order.
+6. **`fake_page`** is listed in Stainless's config reference but never described. Stainlex treats it
+   ([D18](../06-decisions/decision-log.md)) as a single page that never has a next page. That mirrors lithic-node's `SinglePage` class
+   (S26), and the treatment is UNCONFIRMED.
+
+**Per-language surface**
+- **TypeScript:** `for await (const a of client.accounts.list())`. The page has `hasNextPage()`,
+  `getNextPage()` and `iterPages()`. An unawaited list call is itself async-iterable.
+- **Python:** `for a in client.accounts.list()` (`async for` on the async client). The page has
+  `has_next_page()`, `get_next_page()`, `next_page_info()` and `iter_pages()`.
+- **Go:** a separate auto-paging method returning an iterator. The name is specified by [F23](f23-go.md).
+
+**Stainless behaviour honoured**
+- The scheme keys, purposes and `continue_on_empty_items` come from S3. Type descriptions, matching,
+  `from_header`, `is_top_level_array` and `param_location` come from S4. Codes come from S9.
+- The empty-items-stops rule, `has_more`, and backward `ending_before` paging were confirmed in
+  lithic-node and lithic-python (S21, S26).
+- Raw 02 calls `cursor_id` the recommended default.
+- The guide (S4) lists five types. The reference (S3) adds `fake_page`.
+- `max_per_page` is a documented purpose (S3), but its runtime effect is UNCONFIRMED. Stainlex records
+  it in the SDK model, and target writers use it only in docs until it is confirmed.
+- Reference: [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
+
+**Out of scope**
+- GraphQL-style connection pagination.
+- Server-side cursors that need a session.
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- S4: https://www.stainless.com/docs/sdks/configure/pagination/, retrieved 2026-10-28.
+- S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+- S21, S26: lithic-python `_base_client.py` and lithic-node `src/core/pagination.ts`, retrieved 2026-10-28.
+
+**Acceptance** (conformance scenarios)
+1. A `cursor_id` list over 25 items with a page size of 10 yields 25 items after exactly 3 requests,
+   using `starting_after=<id of item 10>` and then `<id of item 20>`.
+2. A cursor page with `has_more: false` and 10 items stops after one request.
+3. A `cursor_url` scheme with `from_header: Link` follows the header URL, and stops when it is absent.
+4. An empty first page stops immediately. With `continue_on_empty_items: true`, it fetches the next page.
+5. A method `list_cards` with no `paginated` key, whose response matches the only scheme, is paginated
+   in every target.
+
+---
+
+**Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
+[F10](f10-client-and-environments.md)
+**Applies:** [P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

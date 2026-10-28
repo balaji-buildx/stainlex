@@ -1,0 +1,15 @@
+---
+title: Roadmap
+---
+
+# Roadmap
+
+This folder covers when each part of **stainlex** gets built, what "done" means, and what is deliberately
+left out. Stainlex is an open-source SDK generator with the full functionality of Stainless and native
+`stainless.yml` migration.
+
+| Page | What it covers |
+|---|---|
+| [Build order](build-order.md) | Five phases. Phases 1–3 make up v1.0: foundation and TypeScript, then Python, Go and migration, then Studio. Phase 4 adds the remaining SDK languages and phase 5 the non-SDK targets and docs. Also four sequencing rules. |
+| [Success criteria](success-criteria.md) | The ten conditions for shipping v1.0, led by zero breaking changes for migrated users. |
+| [Non-goals](non-goals.md) | What stainlex will not do (hosted SaaS, byte parity, other vendors' configs, new languages before parity, LLM in the critical path), and why. |

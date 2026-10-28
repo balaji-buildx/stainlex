@@ -1,0 +1,90 @@
+---
+id: F41
+title: Breaking-change detection
+status: specified
+area: workflow
+phase: 2
+depends_on: [F20, F35]
+stainless_keys: [codeflow.detect_breaking_changes]
+---
+
+# F41 — Breaking-change detection
+
+**Area: workflow · Phase 2 · Stainless parity: full · Free in stainlex (P10); Stainless reserved it for Enterprise**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature tells an SDK owner, before release, **whether a regeneration would break code
+their users have already written**. It keeps Stainless's definition of "breaking" — the previous SDK's
+public-API tests no longer compile against the new SDK — and adds a precise surface diff that names each
+change ([P2](../01-principles/principles.md)).
+
+**Must do**
+- **Enable.** `codeflow.detect_breaking_changes: true` turns detection on for every SDK target
+  ([config reference](https://www.stainless.com/docs/reference/config/)).
+- **The compile check (Stainless's mechanism).** Take the generated public-API tests from the baseline:
+  the `breaking-change-baseline` tag if present, else the release branch. Place them against the new
+  output and run the target's type-check step. Any failure is a probable breaking change, reported with
+  the failing test and symbol ([breaking-change detection](https://www.stainless.com/docs/enterprise/breaking-change-detection/),
+  [anthropic-sdk-python](https://github.com/anthropics/anthropic-sdk-python) `scripts/detect-breaking-changes`).
+  The type-check step per target:
+
+| Target | Check |
+|---|---|
+| TypeScript | `tsc --noEmit` |
+| Python | pyright and mypy |
+| Go | `go vet` and `go build` of the test package |
+| Java / Kotlin | compile the test source set |
+| Ruby | Sorbet over the RBI signatures, and the RBS checker |
+| PHP | PHPStan |
+| C# | build the test project |
+
+- **The surface diff (Beyond Stainless).** Compare the old and new SDK model public surface and classify each
+  change: removed or renamed method, type, field or error class; parameter made required; type narrowed;
+  enum value removed; default behaviour changed. This names the change even where a test happens not to
+  cover it. Additive changes (new optional parameter, new method, new enum value under open enums) are not
+  breaking.
+- **Where results go.**
+  - The preview PR comment ([F40](f40-preview-builds-and-ci.md)).
+  - The release PR: a detected break marks the release breaking, so from `1.0.0` it bumps major
+    ([F38](f38-versioning-and-release.md)).
+  - The Studio's build view ([F43](f43-studio.md)) and `stainlex diff` ([F42](f42-stainlex-cli.md)).
+  - A generated `detect-breaking-changes` CI workflow that works on any forge.
+- **Acknowledgement.** An owner can accept a detected break with a reason, recorded in the release PR,
+  so a deliberate break is declared rather than silent.
+- **Migration use.** The same compile check against the last Stainless build is the output-parity proof
+  of [F46](f46-stainless-migration.md) and [output parity](../04-migration/output-parity.md). Parity is
+  judged on the public surface ([D15](../06-decisions/decision-log.md)).
+
+**Stainless behaviour honoured**
+- The definition, the baseline and the compile mechanism, as above. Stainless ran it only in CI, only on
+  GitHub, with Studio support "planned", and only on Enterprise. Stainlex runs it locally, in any CI and
+  in the Studio, free ([P10](../01-principles/principles.md)).
+- References: [repo and release](../03-stainless-reference/repo-and-release.md),
+  [pricing and tiers](../03-stainless-reference/pricing-and-tiers.md),
+  [key mapping — config](../04-migration/key-mapping-config.md).
+
+**Out of scope**
+- Detecting breaks in custom code; only generated public surface is compared.
+- Wire-level API breaks in the spec itself (for example a changed response status); those are diagnostics
+  ([F4](f04-diagnostics.md)) where they affect the SDK.
+
+**Evidence**
+- https://www.stainless.com/docs/enterprise/breaking-change-detection/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- https://github.com/anthropics/anthropic-sdk-python (`ci.yml`, `scripts/detect-breaking-changes`), retrieved 2026-10-28.
+- Notes: [raw 06 §16](../99-method/raw/06-spec-targets-workflow-research.md),
+  [raw 03 §5](../99-method/raw/03-platform-and-workflow.md).
+
+**Acceptance**
+1. Renaming a model in the config is reported as breaking by both the compile check and the surface diff,
+   naming the old and new type.
+2. Adding an optional parameter is reported as not breaking.
+3. On an SDK at `1.3.0`, a detected break turns the next release PR into `release: 2.0.0` and lists the
+   break in its body.
+4. Detection runs offline with `stainlex diff --breaking` and gives the same result as in CI.
+5. An acknowledged break no longer fails the check and appears in the release notes with its reason.
+
+---
+
+**Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)
+**Applies:** [P2, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

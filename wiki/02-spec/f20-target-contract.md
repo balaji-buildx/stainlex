@@ -1,0 +1,165 @@
+---
+id: F20
+title: Target contract and conformance suite
+status: specified
+area: target
+phase: 1
+depends_on: [F3, F4, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19]
+stainless_keys: [targets, "targets.*.skip"]
+---
+
+# F20 — Target contract and conformance suite
+
+**Area: target · Phase 1 · Stainless parity: full, with a declared divergence policy**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature defines the **target contract**: the runtime behaviours that every SDK target writer
+must implement identically, whatever the language ([P7](../01-principles/principles.md)). It also
+defines the **conformance suite**, a set of shared, language-neutral scenarios that every SDK target
+runs to prove it meets the contract. No SDK target ships until it passes the suite. The suite also
+records, per target, the places where Stainless's own SDKs behaved differently, so that a migrated SDK
+keeps the behaviour its users already rely on ([P2](../01-principles/principles.md)).
+
+**Must do**
+- **`targets` map.** Each key under `targets` enables one target: `typescript`, `python`, `go`, `java`,
+  `kotlin`, `ruby`, `php`, `csharp`, `terraform`, `cli`, `openapi` or `sql`.
+  - `node` is read as `typescript` and raises `Migration/DeprecatedTarget` (Warning). Setting both is Fatal.
+    Owned by [F21](f21-typescript.md).
+  - An unknown target name raises `Config/UndocumentedKey` as an **Error** ([D18](../06-decisions/decision-log.md)) naming the key, and no output is
+    produced for it ([P1](../01-principles/principles.md), [F2](f02-config-file.md)).
+  - Enabling a target whose writer has not shipped yet raises `Config/NotYetHonoured` as a
+    **Warning** naming the owning feature and phase. That target is skipped and every other target
+    still builds. It never silently produces no output
+    ([key mapping — targets](../04-migration/key-mapping-targets.md)).
+  - `targets.<name>.skip: true` keeps the target's config valid but emits nothing for it.
+  - Target dependencies are checked up front: `terraform` and `cli` need `go`, and `sql` needs `python`.
+    A missing dependency is an Error.
+- **The contract is behaviour, not shape.** Two layers are kept apart.
+  - **Behaviour** is what can be observed on the wire or by the caller's control flow: which requests are
+    sent, with which headers and bodies; when they are retried and after what delay; when a call times
+    out; how pages are followed; how streams end; which status maps to which error *kind*; and how
+    webhooks are verified. This is identical in every SDK target.
+  - **Shape** is the idiomatic surface: names, casing, sync or async, builders or keyword arguments,
+    iterators or channels. This follows each language ([P4](../01-principles/principles.md)) and is
+    specified on each target page.
+- **Contract clauses.** Each clause is specified in detail by its runtime feature. The contract binds
+  every target writer to that specification:
+
+| Clause | Contract (defaults as numbers) | Specified in |
+|---|---|---|
+| Client and environments | Options from constructor, then environment variable, then default. First environment is the default. `*_BASE_URL` overrides. | [F10](f10-client-and-environments.md) |
+| Authentication | Each security scheme becomes client options. Credentials are applied per request, or per endpoint under per-endpoint security. OAuth2 client credentials fetch, cache and refresh a token. | [F11](f11-authentication.md) |
+| Retries | 2 retries (3 attempts). Retry connection errors, timeouts, 408, 409, 429 and ≥500. `x-should-retry` overrides. Honour `retry-after-ms`, then `retry-after`, when 0–60 s. Otherwise exponential from 0.5 s, capped at 8 s, with up to 25 % downward jitter. | [F12](f12-retries-timeouts-idempotency.md) |
+| Timeouts | 60 s per attempt by default, configurable on the client and per call. A timeout is retried. | [F12](f12-retries-timeouts-idempotency.md) |
+| Idempotency | When configured, one key per logical call, stable across its retries, sent on non-GET requests. | [F12](f12-retries-timeouts-idempotency.md) |
+| Pagination | Auto-iteration across pages plus manual next-page access, for every scheme type. | [F13](f13-pagination.md) |
+| Streaming | SSE and JSONL decoding. `streaming.on_event` handlers in order, first match wins. Closing a stream releases the connection. | [F14](f14-streaming-and-websockets.md) |
+| Uploads and binary | Multipart encoding including arrays; binary responses delivered unparsed. | [F15](f15-file-uploads.md) |
+| Errors | Connection error, timeout error and status error kinds. Status maps to 400, 401, 403, 404, 409, 422, 429, ≥500, other. A request id is exposed. | [F16](f16-errors.md) |
+| Webhooks | Standard Webhooks HMAC-SHA256 verification, timestamp tolerance, `whsec_` prefix, typed unwrap. | [F17](f17-webhooks.md) |
+| Escape hatches | Raw response, undocumented endpoint and parameter, extra headers/query/body, custom HTTP client, logging via `<PREFIX>_LOG`, platform headers unless omitted. | [F18](f18-escape-hatches.md) |
+| Serialisation | Query `nested_format`/`array_format`, multipart `array_format`, explicit null vs omitted, unknown fields preserved, open enums. | [F19](f19-serialisation-and-presence.md) |
+
+- **The conformance suite.**
+  - **Scenarios are data, not code.** Each scenario is one file holding a small fixture spec and
+    config, a scripted sequence of server responses, the calls to make, and the expected outcome: the
+    request log (method, path, query, headers, body) plus the result or error kind.
+  - **One scripted server.** A deterministic HTTP server replays the scripted responses and records
+    every request. It is separate from the spec-driven mock server of
+    [F35](f35-tests-and-mock-server.md), because conformance needs exact failure injection (connection
+    reset, delay, malformed SSE) that a spec mock cannot express.
+  - **One thin driver per target.** Each SDK target generates the fixture SDK and a small adapter that
+    maps a scenario's calls onto that SDK's idiomatic API. Only the adapter is language-specific; the
+    scenarios and their expectations are shared.
+  - **Time is measured, not slept.** Backoff is checked from the server's request timestamps, within the
+    jitter band. A scenario never depends on wall-clock sleeps for correctness.
+  - **Coverage.** Every row of the contract table has at least one scenario. Every documented error
+    status, pagination type, streaming handler action and serialisation format has its own scenario.
+  - **Running it.** `stainlex conformance --target <name>` ([F42](f42-stainlex-cli.md)) runs the suite
+    locally and in CI with no network access beyond localhost ([P8](../01-principles/principles.md)).
+- **Divergence policy (proposal).** Stainless's own SDKs did not all behave identically. A migrated SDK
+  must keep what its users rely on ([P2](../01-principles/principles.md)), changes to defaults go
+  behind editions ([P9](../01-principles/principles.md)), and the contract says identical
+  ([P7](../01-principles/principles.md)). These pull against each other, so the rule is:
+  1. **Every known Stainless divergence is listed** in the table below, with its source.
+  2. **Under every Stainless-defined edition of a target** (for example `go.2025-10-08` through
+     `go.2026-04-15`; a migrated config with no edition gets the oldest, [F3](f03-editions.md)), the
+     target writer reproduces the Stainless behaviour. The conformance suite accepts it as a declared
+     exception for that target under those editions only.
+  3. **A stainlex-defined target edition**, dated after every Stainless edition of that target, switches
+     the target to the contract behaviour. Its edition notes list each change ([F3](f03-editions.md)).
+  4. **Bugs are not divergences.** Behaviour that contradicts the SDK's own README or is plainly wrong
+     (an inverted date calculation, for example) is fixed in every edition. It is recorded as a `fix`
+     in the changelog ([F38](f38-versioning-and-release.md)).
+  5. **Shape differences are not divergences.** An idiomatic difference, such as Go returning one error
+     type with a status code rather than a class per status, satisfies the contract if the error *kind*
+     and status are reachable.
+
+  Parity is judged at public-surface level ([D15](../06-decisions/decision-log.md)), and this divergence policy is decided as
+  [D17](../06-decisions/decision-log.md); C# retries timeouts.
+
+**Known Stainless divergences** (sources in [raw 06 §1](../99-method/raw/06-spec-targets-workflow-research.md))
+
+| Target | Divergence from the contract | Class | Behaviour under Stainless-defined editions |
+|---|---|---|---|
+| Ruby | 409 is not retried | divergence | not retried |
+| Ruby | First backoff is 0 s (quadratic formula `0.5·n²`) | divergence | reproduced |
+| Go | No default timeout; the caller's `context` deadline governs | divergence | reproduced |
+| PHP | Timeout is declared but enforced only by the PSR-18 transport | divergence | reproduced, documented |
+| PHP (older output) | Connection errors not retried; `retry-after` HTTP-date sign inverted | **bug** | fixed |
+| C# | Whether a timeout is retried varied by generator vintage | divergence, **UNCONFIRMED** which is canonical | contract (retried) — an exception to rule 2, **pending decision**, because no single Stainless behaviour exists to reproduce |
+| Kotlin | The async client exposes no streaming methods | divergence | reproduced; the stainlex-defined edition adds them |
+| Go, Java, Kotlin, C# | No dedicated 409 error class | shape | allowed (status reachable) |
+
+**Stainless behaviour honoured**
+- The contract defaults (2 retries, 0.5 s initial delay, 8 s cap, 60 s timeout, retryable statuses,
+  `x-should-retry`, `Retry-After` bounds) come from
+  [client settings](https://www.stainless.com/docs/sdks/configure/client/) and the SDK READMEs inventoried in
+  [raw 02 §1](../99-method/raw/02-sdk-runtime-and-targets.md). Reference:
+  [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
+- `targets` and `targets.*.skip` come from the
+  [config reference](https://www.stainless.com/docs/reference/config/). Reference:
+  [config reference](../03-stainless-reference/config-reference.md).
+- Stainless had no published conformance suite. Its cross-language consistency is inferred from its
+  identical documented defaults ([P7](../01-principles/principles.md)).
+
+**Beyond Stainless**
+- A public, runnable conformance suite. A third-party target writer can prove itself against it.
+
+**Out of scope**
+- The detailed behaviour of each clause, which is owned by [F10](f10-client-and-environments.md)–[F19](f19-serialisation-and-presence.md).
+- Generated per-endpoint tests against a spec mock, which is [F35](f35-tests-and-mock-server.md).
+- Non-SDK targets (Terraform, CLI, MCP, OpenAPI, SQL). They inherit the contract through the SDK they
+  wrap and are not run against the suite directly.
+
+**Evidence**
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/configure/client/, retrieved 2026-10-28.
+- Divergence sources, each retrieved 2026-10-28: https://github.com/Increase/increase-ruby (Ruby retry and
+  backoff), https://github.com/dodopayments/dodopayments-php and
+  https://github.com/anthropics/anthropic-sdk-php (PHP timeout and retry), https://github.com/lithic-com/lithic-go
+  (Go timeout), https://github.com/trycourier/courier-csharp (C# timeout), https://github.com/lithic-com/lithic-kotlin,
+  https://github.com/dedalus-labs/dedalus-kotlin (Kotlin async streaming). Notes in
+  [raw 06](../99-method/raw/06-spec-targets-workflow-research.md).
+
+**Acceptance**
+1. Every contract row has at least one scenario, and `stainlex conformance --target typescript` passes
+   with no network access beyond localhost.
+2. A scenario scripting `503, 503, 200` produces exactly three requests, carrying the same idempotency
+   key and `x-stainless-retry-count` of 0, 1 and 2, with gaps inside the 0.5 s and 1 s jitter bands.
+3. A scenario scripting `409` then `200` passes for every target under the contract, and passes for Ruby
+   under its Stainless-defined editions (today only `ruby.2025-10-08`) only because the divergence
+   table declares it.
+4. A Go SDK pinned to `go.2026-04-15` keeps having no default timeout; only the stainlex-defined Go
+   edition introduces the 60 s default.
+5. Adding a scenario changes no target's driver code except its adapter, when a new call shape is needed.
+6. A config with `targets: {typescript: {...}, kotlin: {...}}` before F25 ships builds the TypeScript
+   SDK and reports `Config/NotYetHonoured` (Warning) naming F25 and phase 4. No Kotlin output is written.
+
+---
+
+**Depends on:** [F3](f03-editions.md), [F4](f04-diagnostics.md), [F10](f10-client-and-environments.md),
+[F11](f11-authentication.md), [F12](f12-retries-timeouts-idempotency.md), [F13](f13-pagination.md),
+[F14](f14-streaming-and-websockets.md), [F15](f15-file-uploads.md), [F16](f16-errors.md),
+[F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md)
+**Applies:** [P2, P4, P7, P8, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

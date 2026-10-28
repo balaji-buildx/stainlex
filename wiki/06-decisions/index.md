@@ -1,0 +1,15 @@
+---
+title: Decisions
+---
+
+# Decisions
+
+This folder records what has been decided about **stainlex**, the open-source SDK generator with the full
+functionality of Stainless and native `stainless.yml` migration, and how each open question was resolved.
+
+| Page | What it covers |
+|---|---|
+| [Build vs buy](build-vs-buy.md) | Forge, stainful, Scalar, Speakeasy, Fern, liblab, APIMatic, oagen and OpenAPI Generator compared against what a migrating Stainless customer needs, why stainlex is built standalone, and what would change that. |
+| [Decision log](decision-log.md) | D1–D18. The founding decisions are location, TypeScript implementation, v1 targets, Studio in v1, `stainless.yml` superset, no paywalls, self-hosted with no telemetry, and standalone rather than built on Forge. Then the answers to Q1–Q10: Apache-2.0, working title, Prism, hybrid target writers, an optional LLM plugin, a Postgres-backed Studio, surface parity, the schema capture, the divergence policy, and confirmed provisional choices. |
+| [Decision log — phase 1](decision-log-phase-1.md) | D19–D25: phase 1 inputs (Node 24, the stack, the git repo, fixtures), plain-word vocabulary, lenient required keys, Warnings for unknown-effect keys, `ws` as a peer dependency, Prettier and MD5 hashes, and the confirmed names with per-task commits. |
+| [Open questions](open-questions.md) | None open. The trail of how Q1–Q10 were resolved on 2026-10-28, and where new questions go. |

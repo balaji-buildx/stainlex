@@ -1,0 +1,110 @@
+---
+id: F8
+title: x-stainless-* OpenAPI extensions
+status: specified
+area: core
+phase: 1
+depends_on: [F1, F6, F7]
+stainless_keys: [x-stainless-override-schema, x-stainless-only]
+---
+
+# F8 — `x-stainless-*` OpenAPI extensions
+
+**Area: core · Phase 1 · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. An **`x-stainless-*` extension** is a vendor key placed in the OpenAPI spec rather than in the
+config. API teams use these keys to keep SDK decisions next to the schema they affect. This feature reads
+every documented extension, validates where it is placed and what shape it has, and hands it to the
+feature that acts on it. Stainless customers' specs already carry these keys. Stainlex must honour them
+unchanged, because many customers cannot edit an upstream spec (P1).
+
+**Must do**
+- **Read every extension in the catalogue below**, at its documented placement only.
+  - The same extension at an undocumented placement is a Warning naming the valid placements.
+  - Extensions survive [transforms (F5)](f05-openapi-transforms.md), so a transform can add or remove
+    them.
+- **Config wins over spec.**
+  - When config and an extension both configure the same thing, the config wins and a diagnostic is
+    raised.
+  - For methods, an extension on an already-configured operation is `Method/XStainlessAlreadyConfigured`
+    (Warning).
+  - The same `x-stainless-method` value on two operations is `Method/XStainlessDuplicate` (Warning).
+  - A malformed value is `Method/XStainlessInvalidSyntax` (Warning) or `Method/XStainlessInvalid`
+    (Error). Models get the matching `Model/XStainless*` codes.
+- **Unknown extensions are never dropped silently (P1).** An `x-stainless-*` key that is not in the
+  catalogue raises `Config/UndocumentedKey` (Warning, [F4](f04-diagnostics.md)) naming the key and the
+  closest documented one.
+- **Strip extensions from emitted artefacts** that are not meant to carry them. The decorated spec of
+  [F32](f32-openapi-target.md) keeps them only when configured to.
+
+**Catalogue.** Placement and shape follow S1. The **Owner** column names the feature that acts on the
+extension; it matches the [key mapping](../04-migration/key-mapping-extensions.md), which is canonical.
+
+| Extension | Placement | Shape | Effect | Owner |
+|---|---|---|---|---|
+| `x-stainless-method` | Operation | `"res.sub.method"` / `"$client.x"`, or `{path, …method options}` | Binds the operation to a resource method from the spec side | [F6](f06-resources-and-methods.md) |
+| `x-stainless-deprecation-message` | Operation, Schema | string | Message shown with `deprecated: true` | F6 (schema placement applied by [F7](f07-models-and-naming.md)) |
+| `x-stainless-model` | Schema | `"res.model"` / `"$shared.x"`, or `{path}` | Declares a model from the spec side | F7 |
+| `x-stainless-skip` | Schema | bool or language list | Skips generating the schema | F7 |
+| `x-stainless-model-skip` | Schema | bool or language list | No named model; the type is still generated inline | F7 |
+| `x-stainless-model-only` | Schema | language list | Generates the named model only in the listed languages | F7 |
+| `x-stainless-override-schema` | Schema | Schema Object | Replaces the schema for generation only | F8 |
+| `x-stainless-param` | Request-body schema, Parameter | bool or string | `false`: no named params type; string: names it | F7 |
+| `x-stainless-empty-object` | Schema, Parameter | bool | An empty object, not an unknown type | [F19](f19-serialisation-and-presence.md) |
+| `x-stainless-any` | Schema | `true` | Accepts any JSON; silences the bare-`{}` note | F7 |
+| `x-stainless-naming` | Schema / operation (placement UNCONFIRMED) | language → category (e.g. `type_name`) → name | Per-language name override | F7 |
+| `x-stainless-variantName` | `oneOf`/`anyOf` variant | string | Names a variant without making it a model | F7 |
+| `x-stainless-renameMap` | Enum schema | new name → original value | Renames enum members, including non-identifier values | F7 |
+| `x-stainless-const` | Single-value enum | bool | The value never widens; the SDK sets it automatically | F7 |
+| `x-stainless-nominal` | Enum schema | bool | A distinct type rather than an alias (Go only today) | [F23](f23-go.md) |
+| `x-stainless-enum-deprecations` | Enum schema | array parallel to `enum`: `false`, `true` or a message | Per-member deprecation | F7 |
+| `x-stainless-pagination-property` | Property in a pagination scheme | `{purpose, from_header?, is_top_level_array?, required?}` | Assigns a pagination purpose | [F13](f13-pagination.md) |
+| `x-stainless-useDefault` | Parameter (top-level) | bool | Sends the schema `default` when the caller omits the value | F19 |
+| `x-stainless-soft-required` | Parameter | bool | Required in the signature, not enforced on the wire | F6 |
+| `x-stainless-typescript-use-array-suffix` | Schema | `true` | Legacy: appends `Item` to a type used in an array | [F21](f21-typescript.md) |
+| `x-stainless-go-rename-response-model` | Schema | `true` | Keeps a model's earlier Go name once it appears in responses; advised by `Go/AddedParamsSuffix` (S9) | [F23](f23-go.md) |
+| `x-stainless-only` | Media Type Object | language list | Restricts that content type to the listed languages | F8 |
+| `x-stainless-snippets` | Operation | language → snippet | Hand-written snippets override the generated docs examples | [F36](f36-code-samples.md) |
+| `x-stainless-examples` | Operation | `{title, request (per-language), response}` | Custom examples | [F45](f45-docs-site.md) |
+| `x-stainless-terraform-configurability` | Property | `required`, `computed`, `optional`, `computed_optional` | Whether a Terraform user can set the attribute | [F29](f29-terraform.md) |
+| `x-stainless-collection-type` | Array property | `list` (default) or `set` | Terraform collection kind | F29 |
+| `x-stainless-terraform-always-send` | Property | bool | Always sent on update (computed attributes only) | F29 |
+| `x-stainless-auth` | `security_schemes` entry | `{scheme_keyword?, disable_base64?}` | Auth prefix keyword and Basic encoding | [F11](f11-authentication.md) |
+| `x-enum-descriptions` | Enum schema | array of strings | Member descriptions (not a Stainless-prefixed key) | F7 |
+
+- S1 also has a Webhooks section, and it is empty.
+- S1 documents no extension on security schemes or at the document root.
+  - `x-stainless-auth` is documented only inside the config's `security_schemes` (S3).
+  - Whether it is also read from `components.securitySchemes` is UNCONFIRMED. Stainlex reads it in both
+    places, with config winning.
+
+**Stainless behaviour honoured**
+- The catalogue, placements and shapes come from S1. `x-enum-descriptions` comes from S11, and
+  `x-stainless-go-rename-response-model` and the diagnostic codes from S9.
+- S1's purpose list for `x-stainless-pagination-property` omits `has_next_page`, `max_per_page` and
+  `previous_cursor_param`, which S3 lists. Stainlex accepts the union of the two lists.
+- Reference: [OpenAPI extensions](../03-stainless-reference/openapi-extensions.md).
+
+**Out of scope**
+- The behaviour each extension triggers. That is specified on its owner's page.
+- Extensions from other generators (`x-speakeasy-*`, `x-fern-*`). Importing them is not planned.
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S1: https://www.stainless.com/docs/openapi/extensions/, retrieved 2026-10-28.
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+- S11: https://www.stainless.com/docs/openapi/requirements/, retrieved 2026-10-28.
+
+**Acceptance**
+1. A spec using every catalogue extension at its documented placement builds with no extension
+   diagnostics, and each extension changes the output as its owner page specifies.
+2. `x-stainless-method: accounts.list` on an operation that the config already binds raises exactly one
+   `Method/XStainlessAlreadyConfigured`, and the config binding is used.
+3. `x-stainless-modle` (a typo) raises a Warning suggesting `x-stainless-model`.
+4. `x-stainless-skip: [go]` on a schema removes it from the Go SDK only.
+
+---
+
+**Depends on:** [F1](f01-openapi-ingestion.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md)
+**Applies:** [P1, P6](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

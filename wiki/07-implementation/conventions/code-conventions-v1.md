@@ -1,0 +1,192 @@
+---
+title: Code conventions (v1)
+status: enforced from M0 (phase 1)
+derived_from: Amethyst/wiki/07-implementation/conventions/code-conventions-v1.md
+---
+
+# Code conventions
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless and native
+`stainless.yml` migration. **Read this page before writing a file.** It answers three questions
+mechanically: *where does this go*, *how big may it get*, and *what will fail if I get it wrong*.
+
+These conventions are adopted from Amethyst, the role-model project in this workspace, and adapted for
+a CLI and library rather than a NestJS service. Every rule is checked by `pnpm check`. None of them is a
+preference.
+
+> **The one rule behind all of it.** When a check fails, the fix is to **extract a well-named unit**.
+> Never an `eslint-disable`, never a raised threshold. A suppressed cap is a file nobody will ever split.
+
+---
+
+## 0. Two kinds of TypeScript live in this repository
+
+| Kind | Where | Rules |
+|---|---|---|
+| **Generator source** | every `packages/*/src/**` and `apps/*/src/**` | **This page**, in full |
+| **SDK runtime files** | `packages/targets/*/runtime/**` | **Not this page.** These files are copied verbatim into customers' SDKs, so they follow the shape of Stainless's published SDKs (lithic-node v0.143.0 for TypeScript). Their names, file sizes and layout are part of the public surface that parity protects ([P2](../../01-principles/principles.md), [D15](../../06-decisions/decision-log.md)). |
+
+Applying generator rules to runtime files would break users. For example, renaming `ClientOptions` to
+`IClientOptions` would change a public type, and splitting `core/` to meet the 300-line cap would move a
+public import path. So the runtime trees get their **own ESLint block**:
+- correctness rules stay on: no `any`, `no-floating-promises`, `strict-boolean-expressions`;
+- naming and size rules are off;
+- they are excluded from the placement checker.
+
+Generated output (an SDK written to an `output_path`) is not in this repository at all, and is checked
+only by the target's own `scripts/lint`.
+
+---
+
+## 1. Where a file goes
+
+Placement follows from the filename. `tools/check-file-placement.mjs` enforces it inside every
+`packages/*/src` and `apps/*/src`. The table below **is** the rule; the checker only reads it back.
+
+| Filename | Folder | Holds |
+|---|---|---|
+| `*.service.ts` | `services/` | logic |
+| `*.<role>.ts` implementing a port, e.g. `typescript.writer.ts`, `prism.mock-server.ts` | `services/` | an adapter. Its suffix is the port's role noun, as in Amethyst's `env-secret.provider.ts` |
+| `*.port.ts` | `ports/` | adapter interfaces. The file name is the interface minus `I`, kebab-cased: `ITargetWriter` → `target-writer.port.ts` |
+| `i-*.ts` | `interfaces/` | `I`-prefixed interfaces |
+| `*.enum.ts` | `enums/` | enumerations |
+| `*.exception.ts` | `exceptions/` | typed domain exceptions |
+| `*.schema.ts` | `schemas/` | JSON Schemas, bound to their interface with Ajv's `JSONSchemaType<I…>` |
+| `*.constant.ts` | `constants/` | shared constants, declared once |
+| `*.module.ts` | the package's `src/` root | the package's wiring: one function that constructs its services with constructor injection |
+| `*.spec.ts` | beside its subject | tests |
+| `index.ts` | the package's `src/` root | the package's public exports. Nothing else is importable from another package |
+
+**Create a folder only when you have a file for it.** Adding a suffix means adding a row to the checker's
+table, not inventing a folder in a pull request.
+
+**There is no dependency-injection framework.** Amethyst gets its wiring from Nest. Stainlex is a CLI, so
+each package's `*.module.ts` exports a `create…Module()` function that builds its services, and
+`packages/core` has the one **composition root** that joins them. Services receive collaborators through
+their constructor, typed by interface. They never construct them.
+
+## 2. How big it may get
+
+These are the same numbers as Amethyst, from the `budget` object at the top of `eslint.config.mjs`. Blank
+lines and comments do not count.
+
+| Limit | Production | Tests |
+|---|---|---|
+| Lines per file | **300** | 800 |
+| Lines per function | **60** | 400 |
+| Statements per function | **15** | 60 |
+| Cyclomatic complexity | **8** | — |
+| **Cognitive complexity** | **10** | — |
+| Nested block depth | **3** | — |
+| Nested callbacks | **3** | 6 |
+| Parameters | **4** | — |
+
+| Cap you hit | What it usually means | Fix |
+|---|---|---|
+| Lines per file | the class does more than its name says | split it by responsibility |
+| Lines per function or statements | several steps in one place | extract each step as a named method |
+| Cognitive complexity | nesting | guard clauses and early returns |
+| Parameters | the arguments travel together | give them an `I`-prefixed interface |
+
+## 3. Rules that change what you write
+
+- **Interfaces are `IPascalCase`; enums and type aliases are `PascalCase`.** This is enforced by
+  `naming-convention`.
+- **No `any`, and no unsafe member access, assignment, return or argument.** A shape that crosses a
+  boundary gets an `I`-prefixed interface.
+  - `unknown` is legitimate only when it is narrowed immediately. Parsed YAML and JSON are `unknown`
+    until Ajv validates them against a `JSONSchemaType<I…>`, and after that they are typed.
+  - No unnecessary `as`.
+- **`strict-boolean-expressions`, `no-unnecessary-condition`, `switch-exhaustiveness-check` and
+  `no-floating-promises`** are all on, for the same reasons Amethyst gives.
+- **No `console.*` and no direct `process.stdout` / `process.stderr`**, except in
+  `apps/cli/src/services/*reporter*`. Diagnostics are data, and one reporter renders them
+  ([P6](../../01-principles/principles.md)).
+- **No `process.env` outside `packages/core/src/schemas/env.schema.ts` and its `EnvService`.**
+  Configuration arrives typed and validated. The CLI's environment variables are declared there with
+  their defaults.
+- **No clock, randomness, locale or OS-path leak into output** ([P3](../../01-principles/principles.md)).
+  - Time and randomness reach services only through the injected `IClock` and `IRandom` ports.
+  - Output paths are POSIX inside the pipeline. The file writer is the only place that converts them for
+    the operating system.
+  - Collections in the SDK model are ordered arrays, never `Map` iteration order or object-key order.
+- **No hosted-Stainless identifiers in product source or emitted output**: `stainless-sdks`,
+  `pkg.stainless.com`, `STAINLESS_API_KEY`, `stainless-app[bot]`. This is checked by
+  `tools/check-no-hosted-stainless.mjs`, the same way Amethyst greps for customer terms. Header names
+  such as `X-Stainless-*` are wire-protocol parity and are exempt by an explicit allow-list
+  ([F18](../../02-spec/f18-escape-hatches.md)).
+- **`eslint-disable` is itself an error** when it suppresses nothing.
+
+## 4. Errors
+
+These follow Amethyst's `DomainException` pattern, with CLI exit codes standing in for HTTP status.
+
+- **Diagnostics are not exceptions.** A finding about the user's spec or config is an `IDiagnostic`
+  added to the collector, and the run continues ([F4](../../02-spec/f04-diagnostics.md)).
+- **A Fatal diagnostic stops the run.** The stage that raises it throws `PipelineStoppedException`,
+  which carries that diagnostic. The CLI renders it and exits `1`.
+- **Every deliberate failure extends `DomainException`.** That means a stable `code` and an `exitCode`
+  (`1` diagnostic or failed step, `2` invalid usage). The message is resolved before it is thrown.
+  - No bare `Error` and no inline error strings scattered through the code.
+  - New exceptions live in `exceptions/`, one per file.
+- **Anything else is an internal fault and exits `3`** ([F42](../../02-spec/f42-stainlex-cli.md)). This
+  is the CLI's equivalent of Amethyst's "internal errors are 500, never 502/503". A bug in stainlex must
+  never be reported as a problem with the user's input.
+
+## 5. Formatting, comments, logging
+
+- **Formatting.** Prettier owns it, and `eslint-config-prettier` is loaded last. Two-space indent, single
+  quotes, trailing commas, semicolons, LF endings, 100 columns. `.gitattributes` forces `eol=lf`, so a
+  Windows checkout cannot change the bytes stainlex writes.
+- **Comments.** Comment the **why**, never the what.
+  - Every exported class, method and interface gets detailed JSDoc: a description, `@param`,
+    `@returns`, and `@remarks` wherever a caller needs a constraint or the reason a decision went this
+    way.
+  - A rule without its reason gets deleted by the next person.
+- **Logging.**
+  - The generator logs **anomalies only**, as diagnostics.
+  - Progress output is the reporter's job, and only under `--format pretty`.
+  - `--debug` adds stack traces for exit `3`; it never adds noise to a successful run.
+
+## 6. Compilation and tests
+
+- Each package compiles with `tsc -b` from `tsconfig.base.json`, which is Amethyst's base with `target`
+  and `lib` set to ES2024 for Node 24 ([D19](../../06-decisions/decision-log-phase-1.md)).
+- **Tests are Vitest.** Unit tests sit beside their subject as `*.spec.ts`.
+- **End-to-end tests** live in `test/e2e/`. They run the CLI against fixtures in `test/fixtures/`.
+- Fixture names may be realistic; product source may not hard-code them.
+- **The generated SDK's tests run with the toolchain pinned in this repo's root `devDependencies`**, at
+  the same versions the SDK's own `package.json` declares. The end-to-end suite therefore needs no network
+  after one `pnpm install`.
+
+## 7. Supply chain
+
+`pnpm-workspace.yaml` carries Amethyst's four settings unchanged, because stainlex writes code that ships
+into other companies' products:
+
+| Setting | Effect |
+|---|---|
+| `minimumReleaseAge: 10080` | no version published within the last seven days |
+| `trustPolicy: no-downgrade` | fails when a package's provenance is weaker than its last release |
+| `blockExoticSubdeps: true` | transitive dependencies come from the registry only |
+| `allowBuilds` | an install script runs only if the package is named there |
+
+## 8. The gates
+
+| Command | Catches |
+|---|---|
+| `pnpm harness` | misplaced files; hosted-Stainless identifiers; a runtime file importing generator code |
+| `pnpm lint` | every rule and cap in §2–§3 (runs `harness` first) |
+| `pnpm typecheck` | types |
+| `pnpm test` | unit behaviour |
+| `pnpm test:e2e` | the CLI end to end on fixtures, including the generated SDK's own tests against the mock server |
+| `pnpm check` | all of the above. **Run it before asking for review** |
+
+`pre-commit` runs `lint-staged`, which is fast enough that nobody bypasses it. `pre-push` runs
+`pnpm check`.
+
+## Related
+
+- [Naming conventions](naming-conventions-v1.md): what to call things, once you know where they go
+- [Phase 1 plan](../phase-1-plan-v1.md): §5, the engineering-standards table these conventions implement
+- [Architecture v2](../architecture-v2.md): the packages and their ports

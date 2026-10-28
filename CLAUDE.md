@@ -1,0 +1,77 @@
+# stainlex — engineering guidelines
+
+**Stainlex is an open-source SDK generator with the full functionality of Stainless.** It reads an
+unchanged `stainless.yml` natively, and it adopts existing Stainless-generated SDK repositories with their
+custom code intact.
+
+## Read before you write anything
+
+| Order | Page | Why |
+|---|---|---|
+| 1 | [`wiki/README.md`](wiki/README.md) | Map of everything |
+| 2 | [`wiki/00-orientation/what-we-are-building.md`](wiki/00-orientation/what-we-are-building.md) | The product in three minutes |
+| 3 | [`wiki/01-principles/principles.md`](wiki/01-principles/principles.md) | **P1–P10: the constraints on every feature** |
+| 4 | [`wiki/02-spec/index.md`](wiki/02-spec/index.md) | The 46 features. The index doubles as the build tracker |
+| 5 | [`wiki/07-implementation/conventions/code-conventions-v1.md`](wiki/07-implementation/conventions/code-conventions-v1.md) | **Where a file goes, how big it may get, what fails if you get it wrong.** Adopted from Amethyst |
+| 6 | [`wiki/07-implementation/conventions/naming-conventions-v1.md`](wiki/07-implementation/conventions/naming-conventions-v1.md) | Plain words (SDK model, target writer), verbs, exempt abbreviations |
+| 7 | [`wiki/07-implementation/phase-1-plan-v1.md`](wiki/07-implementation/phase-1-plan-v1.md) | The current plan, and §7, the engineering standards |
+| 8 | [`wiki/07-implementation/architecture-v2.md`](wiki/07-implementation/architecture-v2.md) | Packages, ports, the composition root |
+
+**Status: phase 1 is planned and awaiting approval. No generator code exists yet.** Decisions D1–D24 are
+in the [decision log](wiki/06-decisions/decision-log.md). Names in the phase 1 plan's §10 are proposals
+awaiting confirmation.
+
+---
+
+## This project is standalone
+
+Stainlex sits inside the Atoa multi-repo workspace, so the parent `CLAUDE.md` loads alongside this file.
+**None of its host-specific bindings apply here.** That means none of these:
+
+- `@atoa/payment-lib` or any shared schema or DTO library;
+- `atoa-env-schema`, `PaymentException` or `BNPLException`;
+- `ServiceUrlManager` or the InternalService auth;
+- the AtoaPaymentProcessor logging quirk (`.warn` suppressed in prod);
+- TypeORM migrations;
+- any payment, BNPL or merchant business rule.
+
+If a parent instruction names a package, class or service that is not in stainlex's own tree, it does not
+apply.
+
+What *does* carry over is generic craft, already restated in the conventions pages:
+
+- `I`-prefixed interfaces in `interfaces/`;
+- no `any` and no inline object types;
+- typed domain exceptions;
+- no `eslint-disable`;
+- detailed JSDoc;
+- surgical changes;
+- never committing or pushing without the user's say-so.
+
+**Stainlex contains no Atoa-specific code, names or configuration.** It is an independent open-source
+project ([D1](wiki/06-decisions/decision-log.md)).
+
+---
+
+## Rules specific to this project
+
+- **Never invent a Stainless key, default or diagnostic.** Every Stainless behaviour stainlex honours
+  must trace to a cited source in `wiki/03-stainless-reference/` or `wiki/99-method/raw/`. Anything
+  unverified is labelled UNCONFIRMED.
+- **Paraphrase Stainless docs, never copy them.** Cite the URL with its retrieval date.
+- **No config key is silently ignored** (P1). A key not yet honoured raises `Config/NotYetHonoured`.
+- **Output is deterministic** (P3). Time and randomness come only through `IClock` and `IRandom`. LF
+  only. No unordered iteration.
+- **Custom code is never overwritten** (P5). Writers write to an output path or `generated`, never to the
+  integrated branch.
+- **No hosted service, no telemetry** (P8). No `stainless-sdks`, `pkg.stainless.com` or
+  `STAINLESS_API_KEY` in source or output.
+- **SDK runtime files (`packages/targets/*/runtime/`) follow the published Stainless SDK shape**, not
+  generator conventions, because they ship into customers' SDKs.
+
+## Wiki conventions
+
+- Edit pages, never `wiki/_exports/`. Never modify `wiki/99-method/raw/`.
+- Update the folder `index.md` whenever you add or remove a page. Run `python tools/verify-wiki.py`
+  before finishing.
+- Implementation pages are versioned (`-v1`, `-v2`). Never overwrite a version.

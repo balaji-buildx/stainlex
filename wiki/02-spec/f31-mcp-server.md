@@ -1,0 +1,123 @@
+---
+id: F31
+title: MCP server
+status: specified
+area: target
+phase: 5
+depends_on: [F6, F20, F21, F34, F38, F39, F45]
+stainless_keys: [targets.typescript.options.mcp_server, targets.typescript.options.mcp_server.package_name, targets.typescript.options.mcp_server.enable_code_tool, targets.typescript.options.mcp_server.enable_docs_tool, targets.typescript.options.mcp_server.generate_cloudflare_worker, targets.typescript.options.mcp_server.instructions, targets.typescript.options.mcp_server.oauth_resource_metadata, targets.typescript.options.mcp_server.oauth_resource_metadata.authorization_servers, targets.typescript.options.mcp_server.oauth_resource_metadata.scopes_supported, targets.typescript.options.mcp_server.code_exec_permissions, targets.typescript.options.mcp_server.code_exec_permissions.allow_http_gets, targets.typescript.options.mcp_server.code_exec_permissions.allowed_methods, targets.typescript.options.mcp_server.code_exec_permissions.blocked_methods, targets.typescript.options.mcp_server.oauth_authorization_flow, targets.typescript.options.mcp_server.oauth_authorization_flow.token_url, targets.typescript.options.mcp_server.oauth_authorization_flow.authorization_url, targets.typescript.options.mcp_server.oauth_authorization_flow.scopes, "resources.*.mcp", "resources.*.mcp.tags", "resources.*.methods.*.mcp", "resources.*.methods.*.mcp.tags", "resources.*.methods.*.mcp.tool_name", "resources.*.methods.*.mcp.description", targets.typescript.options.mcp_server.enable_get_agentic_help_tool, targets.typescript.options.mcp_server.host.stainless, targets.typescript.options.mcp_server.publish.github.release_assets, targets.typescript.options.mcp_server.publish.release.branch, targets.typescript.options.mcp_server.publish.release.prerelease, targets.node.options.mcp_server]
+---
+
+# F31 — MCP server
+
+**Area: target · Phase 5 · Stainless parity: full · Remote hosting free in stainlex (P10)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature generates a **Model Context Protocol server** that lets AI agents call the API
+through the [TypeScript SDK](f21-typescript.md). It is an option of the TypeScript target, not a target
+of its own: setting `targets.typescript.options.mcp_server` adds `packages/mcp-server`, published to npm
+next to the SDK at the same version.
+
+**Must do**
+- **Package.** `packages/mcp-server` inside the TypeScript SDK repo; npm name from `package_name`
+  (default `<sdk-package>-mcp`); versioned with the SDK; an MCPB bundle attached to each GitHub release;
+  install deeplinks for common MCP clients in its README ([MCP docs](https://www.stainless.com/docs/mcp/)).
+- **Two tools ("code mode").**
+  - **Code tool** (`enable_code_tool`): the agent submits TypeScript that runs against the SDK.
+  - **Docs tool** (`enable_docs_tool`): searches the SDK's documentation in LLM-friendly Markdown.
+  - Disabling both is `MCP/NoToolsEnabled` (Error).
+- **Code execution runs locally by default.** Stainless's generated server defaulted to a hosted
+  sandbox at `api.stainless.com`, which its own docs now describe as deprecated and returning HTTP 410
+  ([MCP docs](https://www.stainless.com/docs/mcp/),
+  [stainless-api-typescript](https://github.com/stainless-api/stainless-api-typescript)). Stainlex has
+  no hosted sandbox ([P8](../01-principles/principles.md)): the only execution mode is a local Deno
+  subprocess with read access limited to the SDK's files, network access limited to the API host, and
+  no write or subprocess permissions.
+- **Docs search runs locally.** The docs index is built at generation time from the SDK's
+  [SDKJSON](f45-docs-site.md) and shipped inside the package. No request leaves the machine except calls
+  to the API itself.
+- **Method permissions.** `code_exec_permissions.{allow_http_gets, allowed_methods, blocked_methods}`
+  restrict which SDK methods submitted code may call. `allowed_methods` and `blocked_methods` are
+  regular expressions over dotted method names (`users.messages.list`). The allowed set is the allowed
+  methods plus GET methods if enabled, minus blocked ones; with neither allow option set, everything not
+  blocked is allowed. Checks are static analysis of the submitted code and are **not a security
+  boundary**; the generated README says so ([MCP permissions](https://www.stainless.com/docs/mcp/permissions/)).
+  These keys appear only on that guide page, not in the config reference.
+- **Instructions.** `instructions` is sent to the client at MCP initialisation.
+- **Transports.** stdio by default; Streamable HTTP with `--transport=http --port <n>` (or a Unix
+  socket). Over HTTP, the client authenticates with the same headers as the SDK, or the server holds a
+  key from its environment ([MCP remote](https://www.stainless.com/docs/mcp/remote/)).
+- **OAuth.** `oauth_resource_metadata.{authorization_servers, scopes_supported}` publishes OAuth
+  protected-resource metadata over HTTP. `oauth_authorization_flow.{token_url, authorization_url,
+  scopes}` supports providers without dynamic client registration; the server runs the code exchange
+  and refreshes tokens ([MCP OAuth](https://www.stainless.com/docs/mcp/oauth/), a guide-only key). Where
+  Stainless stored those tokens is **UNCONFIRMED**; stainlex stores them only in memory unless the
+  operator configures a store.
+- **Docker.** A `Dockerfile` and image workflow when `publish.docker` is set (owned by
+  [F39](f39-publishing.md)). The Docker image is the supported way to run code execution remotely.
+- **Cloudflare Worker.** `generate_cloudflare_worker: true` adds `packages/mcp-server/cloudflare-worker/`:
+  a Worker that acts as its own OAuth server, with a consent page that collects the user's API
+  credentials. It has no code execution ([MCP remote](https://www.stainless.com/docs/mcp/remote/)).
+- **Resource and method tags.** `resources.*.mcp` and `resources.*.methods.*.mcp` (bool or `{tags,
+  tool_name, description}`) are accepted. Under code mode their effect is **UNCONFIRMED**; stainlex uses
+  `false` to exclude a method from the code tool's permitted set and from the docs index, and keeps
+  `tags`, `tool_name` and `description` as docs-index metadata.
+- **Runtime behaviour** follows the [target contract](f20-target-contract.md) through the TypeScript SDK.
+
+**Hosted Stainless pieces and their replacement** ([P8](../01-principles/principles.md))
+
+| Stainless piece | Stainlex replacement |
+|---|---|
+| Hosted code sandbox (`api.stainless.com/api/ai/code-tool`) | Local Deno subprocess, the only mode |
+| Hosted docs search (`api.stainless.com/api/projects/<p>/docs/search`) | Index bundled in the package |
+| Hosted servers at `*.stlmcp.com` (paid, deprecated) | The user runs the Docker image, the HTTP server or the Cloudflare Worker |
+| Install redirector `vscode.stainless.com` | Direct client deeplinks in the README |
+
+**Stainless behaviour honoured**
+- Every key in the front-matter, as above. Maturity: experimental
+  ([MCP docs](https://www.stainless.com/docs/mcp/)).
+- `options.mcp_server.publish.github` and `publish.release` follow [F38](f38-versioning-and-release.md)
+  and [F39](f39-publishing.md).
+- References: [MCP target](../03-stainless-reference/targets/mcp.md),
+  [config reference](../03-stainless-reference/config-reference.md),
+  [publishing handover](../04-migration/publishing-handover.md),
+  [key mapping — targets](../04-migration/key-mapping-targets.md).
+- Schema-only, deprecated keys: `enable_get_agentic_help_tool` (the tool was removed) and
+  `host.stainless` (Stainless hosting) raise a Warning naming their replacement and have no effect
+  ([P1](../01-principles/principles.md)). `targets.node.options.mcp_server` is read as the TypeScript
+  key. `options.mcp_server.publish.github.release_assets` and `publish.release.{branch, prerelease}`
+  behave as for any target ([machine schema](https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json)).
+
+**Out of scope**
+- The legacy one-tool-per-endpoint server and its client-capability schema rewriting
+  ([changelog](https://www.stainless.com/changelog/mcp-server-supports-client-capabilities)). Current
+  Stainless output no longer generates them.
+- Any LLM inside the server; the agent is the client's ([D13](../06-decisions/decision-log.md)).
+
+**Evidence**
+- https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json (Stainless's machine config schema, Wayback capture of 2026-05-17), retrieved 2026-10-28.
+- https://www.stainless.com/docs/mcp/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/mcp/remote/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/mcp/permissions/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/mcp/oauth/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/mcp/docker/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- https://github.com/stainless-api/stainless-api-typescript (packages/mcp-server), retrieved 2026-10-28.
+- Notes: [raw 06 §11, §19](../99-method/raw/06-spec-targets-workflow-research.md).
+
+**Acceptance**
+1. With networking disabled except to the fixture API, an MCP client lists exactly two tools, runs a
+   code-tool script that calls `client.accounts.list()`, and gets a docs-search result.
+2. With `blocked_methods: ["accounts\\.delete"]`, a script calling `accounts.delete` is rejected before
+   execution.
+3. `enable_code_tool: false` and `enable_docs_tool: false` together fail the build with `MCP/NoToolsEnabled`.
+4. The server works over stdio and over `--transport=http`, and `/.well-known/oauth-protected-resource`
+   returns the configured metadata.
+5. No generated file references `stainless.com`, `stlmcp.com` or `api.stainless.com`.
+
+---
+
+**Depends on:** [F6](f06-resources-and-methods.md), [F20](f20-target-contract.md), [F21](f21-typescript.md),
+[F34](f34-readme-and-repo-scaffolding.md), [F38](f38-versioning-and-release.md), [F39](f39-publishing.md),
+[F45](f45-docs-site.md)
+**Applies:** [P1, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

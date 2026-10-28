@@ -1,0 +1,36 @@
+---
+title: Stainless reference
+---
+
+# Stainless reference — everything Stainless provided
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless and native
+`stainless.yml` migration. This folder records exactly what Stainless did: every config key, OpenAPI
+extension, runtime feature, target, diagnostic, edition, workflow, docs capability and pricing tier.
+"Full functionality" is measured against it.
+
+The pages are written in our own words. Every claim cites the Stainless documentation URL and the date it
+was retrieved. The Stainless docs may disappear with the wind-down, so each source also has an archive
+copy at `https://web.archive.org/web/2026*/<url>`. Anything not verified against a source is marked
+**UNCONFIRMED**.
+
+Each page maps what it documents onto the stainlex feature that implements it
+([specification](../02-spec/index.md)).
+
+| Page | What it covers |
+|---|---|
+| [Overview](overview.md) | Stainless as a product: inputs, outputs, hosted pieces, customers, and its wind-down status. |
+| [Config reference](config-reference.md) | Every `stainless.yml` key at every nesting level: type, default, meaning, and the stainlex feature that owns it. |
+| ↳ [Resources, methods and models](config-reference-resources.md) | Every key under `resources.*`, all four method types, and model objects. |
+| ↳ [Client and runtime](config-reference-client-and-runtime.md) | `client_settings`, `environments`, `security`, `pagination`, `streaming`, `query_settings`, `multipart_settings`. |
+| ↳ [Targets](config-reference-targets.md) | Every `targets.<lang>` key for all 13 targets, with schema defaults. |
+| ↳ [README, OpenAPI and settings](config-reference-readme-openapi-settings.md) | `readme`, `openapi`, `settings`, `codeflow`, `custom_casings`, `diagnostics` and the other global keys. |
+| [OpenAPI extensions](openapi-extensions.md) | The full `x-stainless-*` catalogue: where each goes in the spec, and what it does. |
+| [SDK runtime features](sdk-runtime-features.md) | Behaviour shared by every generated SDK: auth, retries, timeouts, idempotency, pagination, streaming, uploads, errors, webhooks, escape hatches, headers, logging. |
+| [Targets](targets/index.md) | One page per target: TypeScript, Python, Go, Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, MCP server, OpenAPI, SQL. |
+| [Diagnostics catalogue](diagnostics-catalogue.md) | Severities, the ignore mechanism, and every documented diagnostic code by category. |
+| [Editions](editions.md) | Top-level and per-target editions, what each one changed, defaults and opt-outs. |
+| [Platform workflow](platform-workflow.md) | Studio, the `stl` CLI, the workspace file, the GitHub Action, config branches, preview builds, AI helpers, the language server. |
+| [Repo and release](repo-and-release.md) | Staging vs production repos, the branch model, the custom-code merge algorithm, release PRs, changelogs, and publishing to each registry. |
+| [Docs platform](docs-platform.md) | The Astro-based docs site, SDKJSON, the API reference, third-party docs integrations, and code samples. |
+| [Pricing and tiers](pricing-and-tiers.md) | What was free, paid and Enterprise-only, each of which is free in stainlex. |

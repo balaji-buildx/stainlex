@@ -1,0 +1,122 @@
+---
+id: F34
+title: README, api.md and repo scaffolding
+status: specified
+area: artefact
+phase: 1
+depends_on: [F6, F10, F20, F21]
+stainless_keys: [client_settings.default_client_example_name, readme, readme.example_requests, readme.example_requests.default, readme.example_requests.headline, readme.example_requests.pagination, readme.example_requests.errors, readme.example_requests.retries, readme.example_requests.nested_params, readme.example_requests.http_agent, readme.example_requests.raw_response, readme.example_requests.timeouts, readme.example_requests.default_headers, readme.example_requests.streaming, readme.example_requests.file_uploads, "readme.example_requests.*.type", "readme.example_requests.*.endpoint", "readme.example_requests.*.params", "readme.example_requests.*.response_property", "readme.example_requests.*.assign_to", readme.example_types, readme.include_stainless_attribution, "targets.*.readme_title", "targets.*.screencast", settings.license, settings.license.name, settings.license.contents, settings.license.extension, settings.file_header, organization.contact, organization.docs, organization.security_contact, organization.security_policy_url, organization.security_policy_terms, "resources.*.methods.*.docs.response_property", codeflow.code_owners, readme.example_requests.errors.example_properties, readme.example_requests.file_uploads.file_param, readme.example_requests.file_uploads.file_path, readme.example_types.object, readme.example_types.nullable, readme.example_types.enum, readme.example_types.union, readme.example_types.intersection, "readme.example_types.*.model", "readme.example_types.*.property", "readme.example_types.*.option", "resources.*.document", "resources.*.methods.*.document"]
+---
+
+# F34 — README, `api.md` and repo scaffolding
+
+**Area: artefact · Phase 1 · Stainless parity: full · Removing attribution free in stainlex (P10)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature writes everything in an SDK repository that is not SDK code: the README with
+runnable examples, `api.md`, the contributor and security documents, the licence, the developer scripts,
+the CI workflows, and `.stats.yml`. Every file is generated deterministically and lands on the
+`generated` branch ([F37](f37-custom-code-preservation.md)).
+
+**Must do**
+- **README.**
+  - Title from `targets.<lang>.readme_title` (rendered as "<Title> API Library"); an optional video from
+    `targets.<lang>.screencast` (mp4, webm or mov under 10 MB)
+    ([config reference](https://www.stainless.com/docs/reference/config/)).
+  - Sections for installation, usage, every runtime feature the SDK has (errors, retries, timeouts,
+    pagination, streaming, uploads, raw responses, logging, undocumented requests), requirements and
+    versioning.
+  - Every code example is rendered from `readme.example_requests`
+    ([README docs](https://www.stainless.com/docs/sdks/configure/readme/)). Each entry is `{type: request,
+    endpoint, params, response_property, assign_to}`; `file_uploads` also takes `file_param` and
+    `file_path`; `errors` also takes `example_properties`. The slots are `default` (inherited by the
+    others), `headline`, `pagination` (required when pagination is configured), `errors`, `retries`,
+    `nested_params`, `http_agent`, `raw_response`, `timeouts`, `default_headers`, `streaming` and
+    `file_uploads`. The Python-only `raw_streaming_response` is owned by [F22](f22-python.md).
+  - Per-language overrides under `readme.<lang>` are accepted; their exact shape is **UNCONFIRMED**.
+  - `readme.example_types` names models used to show building and reading types.
+  - The client variable name in examples is `client_settings.default_client_example_name` (default
+    `client`).
+  - `readme.include_stainless_attribution` controls the attribution line. Stainless required a paid plan
+    to turn it off; that is free in stainlex ([P10](../01-principles/principles.md)). Its default is
+    **UNCONFIRMED**. A migrated config keeps whatever the SDK's README already shows; stainlex never adds
+    a Stainless or stainlex attribution line to a migrated SDK unless the config asks for one.
+  - Every example is type-checked against the generated SDK during the build; a failing example is a
+    diagnostic, never a broken README ([P6](../01-principles/principles.md)).
+- **`api.md`.** Grouped by resource and sub-resource. Each group lists its types, then its methods; each
+  method line shows the HTTP verb and path and links to its source file
+  ([openai-python api.md](https://raw.githubusercontent.com/openai/openai-python/main/api.md)).
+  `resources.*.methods.*.docs.response_property` documents a method as returning one property of its
+  response. The `document: false` flags on resources and methods (owned by
+  [F6](f06-resources-and-methods.md)) remove entries.
+- **Organisation documents.** `CONTRIBUTING.md`; `SECURITY.md` from `organization.security_contact`
+  (defaults to `organization.contact`), `security_policy_url` and `security_policy_terms`; documentation
+  links from `organization.docs`.
+- **Licence.** `settings.license` is `Apache-2.0` (default), `MIT`, or a custom `{name, contents,
+  extension}`, written to `LICENSE`. `settings.file_header` is a comment placed at the top of every
+  generated source file.
+- **Developer scripts.** `scripts/bootstrap`, `scripts/format`, `scripts/lint`, `scripts/build`,
+  `scripts/test` and `scripts/mock` ([F35](f35-tests-and-mock-server.md)), each working on a fresh clone
+  with only the language toolchain installed. Optional `.devcontainer/` and `Brewfile`.
+- **CI workflows.** `.github/workflows/ci.yml` (lint, build, test), plus the publish, release-doctor and
+  breaking-change workflows whose content is owned by [F39](f39-publishing.md) and
+  [F41](f41-breaking-change-detection.md). CI never references the `stainless-sdks` staging org,
+  `pkg.stainless.com` or `STAINLESS_API_KEY` ([P8](../01-principles/principles.md)).
+- **CODEOWNERS.** `codeflow.code_owners` (a map of path to owners) is rendered into `CODEOWNERS`.
+- **`.stats.yml`.** Records `configured_endpoints`, `openapi_spec_url`, `openapi_spec_hash` and
+  `config_hash`. The hashes are MD5 hex digests of the input files' raw bytes, taken before transforms
+  ([D24](../06-decisions/decision-log-phase-1.md)), so they are stable across machines
+  ([P3](../01-principles/principles.md)). Several customer repos now carry only `configured_endpoints`;
+  whether Stainless itself shrank the file is **UNCONFIRMED**. `openapi_spec_url` is written only when the
+  config names a spec URL the user controls.
+- **Files never touched.** `examples/`, `src/lib`-style custom directories, and anything listed in
+  `keep_files` ([F37](f37-custom-code-preservation.md)). Release-please files are owned by
+  [F38](f38-versioning-and-release.md); `MIGRATION.md` for the TypeScript move from `node` by
+  [F21](f21-typescript.md).
+
+**Stainless behaviour honoured**
+- Every key in the front-matter, as above. References:
+  [config reference](../03-stainless-reference/config-reference.md),
+  [repo and release](../03-stainless-reference/repo-and-release.md),
+  [pricing and tiers](../03-stainless-reference/pricing-and-tiers.md),
+  [key mapping — config](../04-migration/key-mapping-config.md).
+- Repository layout observed in lithic-node at v0.143.0: `.devcontainer/`, `Brewfile`, `CHANGELOG.md`,
+  `CONTRIBUTING.md`, `LICENSE`, `SECURITY.md`, `README.md`, `api.md`, `.stats.yml`, release-please files,
+  `bin/`, `scripts/`, `examples/`, `tests/` ([lithic-node](https://github.com/lithic-com/lithic-node)).
+- Generated commits that change only metadata are titled "codegen metadata", and CI lint and build skip
+  them (lithic-node).
+- `readme.example_types.{object, nullable, enum, union, intersection}` each name a `model` (a dotted
+  path) and a `property`, or for `enum` an `option`. `readme.example_requests.python.raw_streaming_response`
+  is the per-language form of the Python example also described in [F22](f22-python.md).
+  Stainlex requires only `organization.name` at the top level ([D21](../06-decisions/decision-log-phase-1.md)); the
+  [machine schema](https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json)
+  also required `environments`, `resources` and `readme`.
+
+**Out of scope**
+- `CHANGELOG.md` content ([F38](f38-versioning-and-release.md)).
+- Code samples written into the spec ([F36](f36-code-samples.md)) and the docs site ([F45](f45-docs-site.md)).
+
+**Evidence**
+- https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json (Stainless's machine config schema, Wayback capture of 2026-05-17), retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/configure/readme/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/configure/custom-code/, retrieved 2026-10-28.
+- https://github.com/lithic-com/lithic-node (tag v0.143.0), retrieved 2026-10-28.
+- https://raw.githubusercontent.com/openai/openai-python/main/api.md, retrieved 2026-10-28.
+- Notes: [raw 06 §14](../99-method/raw/06-spec-targets-workflow-research.md),
+  [raw 02 §3](../99-method/raw/02-sdk-runtime-and-targets.md).
+
+**Acceptance**
+1. Every README code block for every enabled target compiles or type-checks against the generated SDK.
+2. Omitting `readme.example_requests.pagination` while pagination is configured raises a diagnostic.
+3. `settings.license: MIT` writes the MIT text to `LICENSE`, and `settings.file_header` appears at the top
+   of every generated source file and nowhere else.
+4. Two builds from the same inputs produce byte-identical scaffolding, including `.stats.yml`.
+5. `scripts/bootstrap && scripts/lint && scripts/test` succeed on a fresh clone of each shipped target's repo (TypeScript in phase 1).
+6. No generated file contains `stainless-sdks`, `pkg.stainless.com` or `STAINLESS_API_KEY`.
+
+---
+
+**Depends on:** [F6](f06-resources-and-methods.md), [F10](f10-client-and-environments.md),
+[F20](f20-target-contract.md), [F21](f21-typescript.md)
+**Applies:** [P3, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

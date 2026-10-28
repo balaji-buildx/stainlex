@@ -1,0 +1,129 @@
+---
+id: F10
+title: Client options and environments
+status: specified
+area: runtime
+phase: 1
+depends_on: [F2, F6]
+stainless_keys: [environments, client_settings, client_settings.opts, "client_settings.opts.*.type", "client_settings.opts.*.description", "client_settings.opts.*.example", "client_settings.opts.*.default", "client_settings.opts.*.nullable", "client_settings.opts.*.read_env", "client_settings.opts.*.server_variable", "client_settings.opts.*.send_in_header", "client_settings.opts.*.send_as_query_param", "client_settings.opts.*.send_as_body_param", "client_settings.opts.*.send_as_path_param", client_settings.default_client_name, client_settings.default_env_prefix, client_settings.default_headers, "resources.*.default_request_options.headers", organization.name, "environments.*"]
+---
+
+# F10 — Client options and environments
+
+**Area: runtime · Phase 1 · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature defines the generated client's constructor and three things it controls:
+- **client options** (`client_settings.opts`), named constructor arguments that can read environment
+  variables and are sent on requests;
+- **environments**, the named base URLs;
+- **default headers**.
+
+Every other runtime feature reads its settings from the client this feature builds.
+
+**Must do**
+- Generate one client class, named `client_settings.default_client_name`, which defaults to
+  `organization.name`.
+- Generate an async variant where the language has one ([F18](f18-escape-hatches.md)).
+- Generate one constructor argument per `opts` entry, typed by `type` (`boolean`, `number`, `string` or
+  `integer`) and documented by `description`.
+- Use `example` in generated tests and snippets.
+- Use `client_settings.default_client_example_name` (default `client`) as the variable name in every
+  snippet.
+- Generate the environments as a language-native enumeration plus a base-URL override.
+
+**Target contract** (identical in every SDK; tested by the [conformance suite (F20)](f20-target-contract.md))
+1. **Option resolution.** Each option resolves from the explicit constructor argument, then the
+   environment variable named in `read_env`, then `default`.
+2. **Required options.**
+   - A required option with no resolved value fails at construction, with a client-side error naming the
+     argument and its environment variable. It never fails later, at request time.
+   - Stainless's guide treats `nullable: false` as required. The config reference's wording is ambiguous,
+     so the exact rule is UNCONFIRMED.
+3. **Base URL resolution.**
+   - The order is: explicit base-URL argument, then `<PREFIX>_BASE_URL`, then the explicitly chosen
+     environment, then the **first** entry of `environments`.
+   - `<PREFIX>` is `client_settings.default_env_prefix`. It defaults to the organization name, converted
+     to upper snake case.
+4. **Ambiguous URL.** If the caller sets an environment *and* a base URL is present, whether by argument
+   or by `<PREFIX>_BASE_URL`, construction fails with an error saying the two conflict. The caller can
+   explicitly clear the base URL to use the environment.
+5. **Server variables.**
+   - An option with `server_variable: <var>` fills `{var}` in the chosen environment URL. The value is
+     percent-encoded.
+   - An unfilled variable fails at construction.
+   - An invalid URL template is `Environment/InvalidURL` (Error) at generation time.
+6. **Option transport.** An option's resolved value is sent on every request as:
+   - the named header (`send_in_header`);
+   - a query parameter (`send_as_query_param`);
+   - a JSON body property (`send_as_body_param`);
+   - a path parameter (`send_as_path_param`).
+
+   A per-request value of the same name overrides it.
+7. **Default headers.**
+   - `client_settings.default_headers` are sent on every request.
+   - Resource-level `default_request_options.headers` are sent on that resource's methods.
+   - A per-request header overrides both. A per-request *removal* (TS `null`, Python `Omit`, Go
+     `WithHeaderDel`) removes the header entirely.
+   - Merge precedence: client defaults, then resource defaults, then auth ([F11](f11-authentication.md)),
+     then platform headers ([F18](f18-escape-hatches.md)), then per-request.
+8. **Copy with options.**
+   - The client offers a copy with overridden options, so the original is never mutated.
+   - Setting an environment on the copy clears an inherited base URL.
+9. **Construction is pure.** It never performs network I/O. Auth token fetching is lazy
+   ([F11](f11-authentication.md)).
+
+**Per-language surface**
+- **TypeScript:** `new Acme({ apiKey, environment: 'sandbox', baseURL, defaultHeaders, defaultQuery })`;
+  `client.withOptions({...})`.
+- **Python:** `Acme(api_key=..., environment="sandbox", base_url=..., default_headers=..., default_query=...)`;
+  `client.with_options(...)`.
+  - The httpx pool is set by `client_settings.python.default_http_limits`, which is owned by
+    [F22](f22-python.md). The defaults are 100 connections and 20 keep-alive.
+- **Go:** `acme.NewClient(option.WithAPIKey(...), option.WithEnvironmentSandbox(), option.WithBaseURL(...),
+  option.WithHeader(...))`.
+
+**Stainless behaviour honoured**
+- `environments` is a name → URL map, and the first entry is the default. Raw 02 marked this
+  UNCONFIRMED; S3 settles it.
+- The option sub-keys, `server_variable`, `default_env_prefix`, `default_client_name` and
+  `default_client_example_name`, with their defaults, come from S2 and S3.
+- The Ambiguous URL error and `withOptions` clearing the base URL come from lithic-node (S24).
+  `defaultHeaders`/`defaultQuery` and their removal semantics come from openai-node (S23). This resolves
+  raw 02's UNCONFIRMED item.
+- The Python pool defaults come from S22. `Environment/InvalidURL` and `Environment/ProtocolRelativeURL`
+  come from S9.
+- **UNCONFIRMED:** `client_settings.response_headers` is a string map with no documented purpose (S3).
+  Stainlex parses it and raises a Warning that it is not yet honoured (P1) until its meaning is
+  established.
+- Reference: [config reference](../03-stainless-reference/config-reference.md),
+  [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
+
+**Out of scope**
+- How credentials are attached, which is [F11](f11-authentication.md).
+- Timeouts and retries, which is [F12](f12-retries-timeouts-idempotency.md).
+- Custom HTTP clients, which is [F18](f18-escape-hatches.md).
+- `opts.*.required_in_tests`, which is [F35](f35-tests-and-mock-server.md).
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S2: https://www.stainless.com/docs/sdks/configure/client/, retrieved 2026-10-28.
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+- S22, S23, S24: lithic-python `_constants.py`, openai-node and lithic-node `src/client.ts` on GitHub,
+  retrieved 2026-10-28.
+
+**Acceptance** (conformance scenarios, run against every SDK target)
+1. With `ACME_API_KEY` set and no argument, the client sends that key. With both set, the argument wins.
+2. A client built with no `apiKey` and no environment variable fails at construction, naming
+   `ACME_API_KEY`.
+3. With `environments: {production: …, sandbox: …}` and no choice, requests go to production. With
+   `environment: sandbox`, they go to sandbox.
+4. With `ACME_BASE_URL` set and `environment: sandbox` passed, construction fails with the ambiguous-URL
+   error.
+5. An option with `send_in_header: Acme-Version` and `default: v3` sends `Acme-Version: v3` on every
+   request. A per-request removal sends no such header.
+
+---
+
+**Depends on:** [F2](f02-config-file.md), [F6](f06-resources-and-methods.md)
+**Applies:** [P4, P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

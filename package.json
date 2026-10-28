@@ -1,0 +1,11 @@
+{
+  "name": "stainlex",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "docs": "node tools/serve-wiki.js"
+  },
+  "devDependencies": {
+    "marked": "^12.0.0"
+  }
+}

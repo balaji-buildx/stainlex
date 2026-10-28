@@ -1,0 +1,32 @@
+---
+title: Migration from Stainless
+---
+
+# Migration from Stainless
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless. Its headline feature is
+easy migration: an unchanged `stainless.yml` is a valid stainlex config, and stainlex can adopt an existing
+Stainless-generated SDK repository with its custom code intact. This folder describes how a Stainless
+customer moves across **without a breaking change for their users**.
+
+Three things migrate:
+
+1. **The config**: `stainless.yml`.
+2. **The spec extensions**: `x-stainless-*`.
+3. **The repositories**: production SDK repos, including their branches, custom code and release state.
+
+The feature that ties these together is [F46](../02-spec/f46-stainless-migration.md).
+
+| Page | What it covers |
+|---|---|
+| [Overview](overview.md) | What migrates, in what order, what the customer must export from Stainless before access ends, and how success is proven. |
+| [Key mapping](key-mapping.md) | **Every** documented `stainless.yml` key and every `x-stainless-*` extension, each classified as honoured, renamed or unsupported (with its diagnostic), plus its owning feature. |
+| ↳ [Config top level and global sections](key-mapping-config.md) | `edition`, `organization`, `environments`, `client_settings`, `pagination`, `streaming`, `readme`, `settings`, `openapi`, `codeflow`, `diagnostics` and the other global keys. |
+| ↳ [Resources, methods and models](key-mapping-resources.md) | Every key under `resources.*`: resources, `$client` and `$shared`, all four method types, and model objects. |
+| ↳ [Targets](key-mapping-targets.md) | Every `targets.<lang>` key for all 13 targets, including publishing and options. |
+| ↳ [OpenAPI extensions](key-mapping-extensions.md) | Every `x-stainless-*` extension. |
+| [Compatibility mode](compatibility-mode.md) | How stainlex reads `stainless.yml` as-is: file discovery, schema URL, editions, unknown keys, and the migration report. |
+| [Repo adoption](repo-adoption.md) | Taking over a production repo: detecting the Stainless layout, rebuilding the `generated` baseline so `generated..next` is exactly the custom code, and carrying release-please state across. |
+| [Output parity](output-parity.md) | Proving the regenerated public surface matches the last Stainless build: the public-API compile test, surface diffing, and what counts as acceptable drift. |
+| [Publishing handover](publishing-handover.md) | Replacing every hosted Stainless piece: the GitHub App and bot, staging repos, OIDC trusted publishers, secrets, preview packages, docs hosting and MCP hosting. |
+| [Runbook](runbook.md) | The step-by-step checklist for one customer, from export to first stainlex release. |

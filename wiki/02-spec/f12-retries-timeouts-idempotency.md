@@ -1,0 +1,127 @@
+---
+id: F12
+title: Retries, timeouts and idempotency
+status: specified
+area: runtime
+phase: 1
+depends_on: [F10]
+stainless_keys: [client_settings.default_timeout, client_settings.default_retries, client_settings.default_retries.max_retries, client_settings.default_retries.initial_delay_seconds, client_settings.default_retries.max_delay_seconds, client_settings.idempotency, client_settings.idempotency.header, "resources.*.methods.*.default_request_options", "resources.*.methods.*.default_request_options.timeout", "resources.*.methods.*.default_request_options.max_retries"]
+---
+
+# F12 — Retries, timeouts and idempotency
+
+**Area: runtime · Phase 1 · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. Every generated SDK retries transient failures with exponential backoff, bounds each attempt
+with a timeout, and can send an idempotency key that stays the same across retries. A user switching
+languages must get exactly the same retry behaviour, so the numbers below are a contract, not a
+suggestion (P7).
+
+**Must do**
+- **Config values.**
+  - Read `client_settings.default_retries` (`max_retries`, `initial_delay_seconds`, `max_delay_seconds`)
+    and `client_settings.default_timeout` (milliseconds or an ISO 8601 duration such as `PT60S`).
+  - Read the per-method `default_request_options` (`timeout`, `max_retries`).
+  - An unparsable duration is a config Error.
+- **Generated defaults.**
+  - Bake the resolved config values into the client as its defaults.
+  - Expose all of them as constructor options and per-request options.
+
+**Target contract** (tested by [F20](f20-target-contract.md))
+1. **Defaults.**
+   - 2 retries (3 attempts in total), 0.5 s initial delay, 8 s maximum delay.
+   - A 60 s timeout. Python also uses a 5 s connect timeout.
+   - `max_retries: 0` means exactly one attempt.
+2. **Precedence.** A per-request option beats the method's `default_request_options`, which beats a
+   constructor option, which beats the config default.
+3. **What is retried.**
+   - Connection failures and timeouts are retried.
+   - Responses with status 408, 409, 429 or ≥ 500 are retried.
+   - Nothing else is retried.
+   - A response header `x-should-retry: true` forces a retry, and `false` forbids one. Either value
+     overrides the status rule.
+   - A request whose body is a non-replayable stream is not retried.
+4. **Server-directed delay.**
+   - Read `retry-after-ms` (milliseconds) first, then `retry-after` as seconds, then `retry-after` as an
+     HTTP date.
+   - Use the value when it is between 0 and 60 s inclusive. It is **not** capped by
+     `max_delay_seconds`.
+   - Otherwise fall back to backoff.
+   - Stainless's two codebases disagree at 0: Node honours `0`, Python does not. Stainlex picks
+     "honour 0".
+5. **Backoff.**
+   - The delay before retry *n* (0-based) is `min(initial × 2ⁿ, max) × (1 − 0.25 × U)`, where `U` is
+     uniform in [0, 1).
+   - The jitter is subtractive, so delays fall between 0.75 and 1.0 of the base: 0.375–0.5 s, then
+     0.75–1 s, and so on.
+   - The conformance suite injects `U` and the clock, and asserts exact delays.
+6. **Timeout scope.**
+   - A timeout bounds one attempt, not the whole call.
+   - A timed-out attempt raises the timeout error ([F16](f16-errors.md)) only after retries are
+     exhausted. Until then, it counts as a retryable failure.
+7. **Idempotency key.** When `client_settings.idempotency.header` is set:
+   - Every non-GET request carries that header.
+   - The value is generated **once per logical call, before the first attempt**, and resent unchanged on
+     every retry.
+   - A key supplied by the caller, through a per-request option or an explicit header, is never
+     overwritten.
+   - The value is `stainless-<lang>-retry-<uuid4>`, e.g. `stainless-node-retry-…` or
+     `stainless-python-retry-…`, matching existing SDKs byte-for-byte in format. The Go prefix is
+     UNCONFIRMED.
+8. **Retry visibility.** Every attempt carries `X-Stainless-Retry-Count` (0 on the first attempt) and its
+   timeout header, unless the caller set them or `omit_stainless_headers` is on
+   ([F18](f18-escape-hatches.md)).
+9. **Auth token requests** ([F11](f11-authentication.md)) follow the same policy.
+
+**Per-language surface**
+- **TypeScript:** `maxRetries` and `timeout` (ms) in the constructor and per request; `idempotencyKey`
+  per request.
+- **Python:** `max_retries`, and `timeout` as a float or `httpx.Timeout`; per call through
+  `client.with_options(...)` or the `timeout=` argument.
+- **Go:**
+  - `option.WithMaxRetries(n)`, `option.WithRequestTimeout(d)` (per attempt) and
+    `option.WithMaxRetryDelay(d)`.
+  - **Known divergence:** Stainless's Go SDKs have no default timeout. They rely on `context` deadlines.
+    Stainlex keeps that behaviour, for public-surface parity (P2), and records it as a documented
+    per-language exception to the contract. [F23](f23-go.md) owns it.
+
+**Stainless behaviour honoured**
+- The defaults 2 / 0.5 s / 8 s / 60 s, the 25 % jitter, the idempotency header and the
+  key format come from S2. Generated SDK source shows the format as `stainless-<lang>-retry-<uuid4>`
+  (lithic-node: `stainless-node-retry-`). The keys come from S3.
+- The exact retry decision, the server-delay parsing, the 60 s bound, the jitter formula and stable keys
+  across retries were confirmed in lithic-python (S21, S22), openai-node (S23) and lithic-node (S24).
+- Python's in-code comment calls the jitter "plus or minus half a second", which its own formula
+  contradicts. Stainlex follows the formula.
+- OpenAI's 600 s timeout is that customer's override, not the generator default (S23).
+- Reference: [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
+
+**Out of scope**
+- Circuit breakers, rate-limit token buckets and hedged requests. Stainless has none of these.
+- Retrying streamed responses after the first byte, which is [F14](f14-streaming-and-websockets.md).
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S2: https://www.stainless.com/docs/sdks/configure/client/, retrieved 2026-10-28.
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- S21, S22: lithic-python `_base_client.py` and `_constants.py`, retrieved 2026-10-28.
+- S23, S24: openai-node and lithic-node `src/client.ts`, retrieved 2026-10-28.
+- Go timeout behaviour: https://github.com/lithic-com/lithic-go, retrieved 2026-10-28
+  ([raw 02 §1](../99-method/raw/02-sdk-runtime-and-targets.md)).
+
+**Acceptance** (conformance scenarios)
+1. A mock server returns 503, 503, 200. The call succeeds after exactly 3 attempts, with injected-jitter
+   delays of 0.5 s and 1.0 s at `U=0`.
+2. A mock server returns 400. Exactly one attempt is made.
+3. `429` with `retry-after-ms: 1500` waits 1.5 s. `retry-after: 120` is ignored, and backoff is used
+   instead.
+4. `500` with `x-should-retry: false` is not retried. `400` with `x-should-retry: true` is retried.
+5. With `idempotency.header: Idempotency-Key`, a `POST` retried twice sends the same key on all three
+   attempts, and a `GET` sends none.
+6. A method with `default_request_options: {timeout: 2000}` times out at 2 s, while a sibling method
+   uses 60 s.
+
+---
+
+**Depends on:** [F10](f10-client-and-environments.md)
+**Applies:** [P2, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

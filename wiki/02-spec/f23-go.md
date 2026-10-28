@@ -1,0 +1,130 @@
+---
+id: F23
+title: Go target
+status: specified
+area: target
+phase: 2
+depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35]
+stainless_keys: [targets.go, targets.go.package_name, targets.go.module_path, targets.go.options.go_module_path_override, targets.go.options.option_package_name, targets.go.options.client_name, targets.go.options.go_language_version, targets.go.options.code_style, targets.go.options.enable_v2, targets.go.options.union_property_getters, targets.go.options.subtle_union_naming, targets.go.options.remove_params_suffix, targets.go.options.path_param_encoding, targets.go.options.escape_html_in_json, targets.go.options.nullable_map_items, targets.go.options.back_compat_options_field_name, x-stainless-go-rename-response-model, x-stainless-nominal]
+---
+
+# F23 — Go target
+
+**Area: target · Phase 2 · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature is the Go target writer: it turns the SDK model into a Go module that uses functional options,
+`context.Context` on every call, and iterators for pages and streams ([P4](../01-principles/principles.md)).
+It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), and the
+[Terraform](f29-terraform.md) and [CLI](f30-cli-target.md) targets are built on its output.
+
+**Must do**
+- **Supported Go.** Emit the `go` directive from `options.go_language_version` when set. Stainless did
+  not document a default on its Go page (**UNCONFIRMED**); lithic-go declares `go 1.22`, openai-go
+  `go 1.26` under its own policy. Stainlex defaults to the version the migrated SDK already declares,
+  and to `1.22` for a new SDK.
+- **Module path.** `options.go_module_path_override` sets the module path; otherwise it is derived from
+  the production repo URL. From major version 2 the `/vN` suffix is appended
+  ([Go docs](https://www.stainless.com/docs/sdks/go/)). The Go docs' examples also show a
+  `module_path` key that the config reference does not list (**UNCONFIRMED**). Stainlex accepts both;
+  if both are set they must agree, otherwise it is an Error.
+- **Two surface generations.** Stainless shipped a v1 and a v2 Go surface
+  ([Go changelog](https://www.stainless.com/changelog/products/go)). Both must be reproducible exactly,
+  because existing SDKs export one or the other:
+  - **v1** (lithic-go): request fields wrapped as `param.Field[T]` set with `F()`, `Null[T]()`, `Raw[T]()`;
+    response metadata via `.JSON.X.IsNull()` / `IsMissing()`.
+  - **v2** (openai-go): optional fields as `param.Opt[T]` with `omitzero`; unions as structs with
+    `OfX` fields and `AsAny()`; `.JSON.X.Valid()`.
+  - `options.enable_v2` (default false) and `options.code_style` (`v1`, `v2_migration`, `v2`) select
+    the generation. Their exact interaction is not documented; the mapping is inferred from the two
+    baseline repos (**UNCONFIRMED**).
+- **Package layout**, matching lithic-go: a flat root package (`client.go`, `aliases.go`, `field.go`, one
+  `<resource>.go` with `<resource>_test.go` per resource), plus `option/`, `internal/`, `shared/`,
+  `packages/pagination/`, `lib/` (custom code) and `examples/`. The v2 surface adds
+  `packages/{param,respjson,ssestream}`.
+- **Other options** (all from the [config reference](https://www.stainless.com/docs/reference/config/)):
+  - `option_package_name` renames the `option` package; `client_name` renames `Client` and `NewClient`.
+  - `union_property_getters` adds getters on unions; `subtle_union_naming` drops the `Union` suffix and
+    `Of` prefix.
+  - `remove_params_suffix` (v2 only) drops `Params` from parameter type names.
+  - `path_param_encoding` controls escaping of path parameters.
+  - `escape_html_in_json` (default true) controls HTML escaping in encoded JSON.
+  - `nullable_map_items` makes nullable map and array items pointers; it defaults to true from
+    `go.2026-04-15` ([F3](f03-editions.md)).
+  - `back_compat_options_field_name: false` makes the legacy options field private.
+- **Editions.** Accept every documented Go edition string verbatim, including `go.2026-2-3`, which the
+  config reference spells that way and which looks malformed. Stainlex does not normalise it. What
+  `go.2026-2-3` and `go.2026-03-10` changed is **UNCONFIRMED**.
+- **Enum nominal types.** `x-stainless-nominal`, owned here and parsed by [F8](f08-openapi-extensions.md), makes an
+  enum a distinct Go type.
+
+**Runtime features in Go**
+
+| Feature | How it surfaces |
+|---|---|
+| [F10](f10-client-and-environments.md) Client and environments | `NewClient(opts ...option.RequestOption)`; `option.WithEnvironmentSandbox()`; `option.WithBaseURL` and `<PREFIX>_BASE_URL` |
+| [F11](f11-authentication.md) Authentication | `option.WithAPIKey(...)` and friends, read from environment variables by default |
+| [F12](f12-retries-timeouts-idempotency.md) Retries, timeouts, idempotency | `option.WithMaxRetries`, `option.WithRequestTimeout` (per attempt); **no default timeout**, the `context` deadline governs |
+| [F13](f13-pagination.md) Pagination | `iter := client.X.ListAutoPaging(ctx, p); for iter.Next() { iter.Current() }; iter.Err()`; `page.GetNextPage()` |
+| [F14](f14-streaming-and-websockets.md) Streaming and WebSockets | `stream := client.X.NewStreaming(ctx, p)` with the same `Next/Current/Err` shape |
+| [F15](f15-file-uploads.md) Uploads | `io.Reader`, plus a `File(reader, name, contentType)` helper |
+| [F16](f16-errors.md) Errors | One `*Error` type (via `errors.As`) carrying `StatusCode`, `DumpRequest`, `DumpResponse`; transport errors returned as is |
+| [F17](f17-webhooks.md) Webhooks | `client.Webhooks.Unwrap(body, header)` (or the configured names) |
+| [F18](f18-escape-hatches.md) Escape hatches | `option.WithResponseInto`, `client.Get/Post`, `option.WithJSONSet`/`WithQuerySet`/`WithHeader`, `option.WithHTTPClient`, `option.WithMiddleware` (applied left to right) |
+| [F19](f19-serialisation-and-presence.md) Serialisation | v1 `Null[T]()` / v2 `param.Null`; unknown response fields in `ExtraFields` |
+
+**Stainless behaviour honoured**
+- `package_name` (required) names the root package ([config reference](https://www.stainless.com/docs/reference/config/)).
+- Every `options.*` key above, with its documented default.
+- Go has no registry: merging the release PR creates a `vX.Y.Z` tag and the module proxy serves it
+  ([Go docs](https://www.stainless.com/docs/sdks/go/)). Tagging is owned by
+  [F38](f38-versioning-and-release.md).
+- References: [Go target](../03-stainless-reference/targets/go.md),
+  [config reference](../03-stainless-reference/config-reference.md),
+  [key mapping — targets](../04-migration/key-mapping-targets.md).
+- `x-stainless-go-rename-response-model` (on a schema) keeps a param-only model's previous Go name
+  once the model also appears in responses. It is advised by the `Go/AddedParamsSuffix` Warning and
+  documented only on the [diagnostics page](https://www.stainless.com/docs/reference/diagnostics/),
+  so its exact semantics are **UNCONFIRMED** ([OpenAPI extensions](../03-stainless-reference/openapi-extensions.md)).
+
+**Known divergences** — the [F20 divergence table](f20-target-contract.md) records two for Go:
+- no default timeout (reproduced under every Stainless-defined Go edition, `go.2025-10-08` through
+  `go.2026-04-15`);
+- no dedicated 409 error type (a shape difference; the status is reachable on `*Error`).
+
+**Out of scope**
+- A "V3" Go generator, mentioned only inside one option's description in the config reference
+  (**UNCONFIRMED** that it existed).
+
+**Evidence**
+- https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/go/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- https://www.stainless.com/changelog/products/go, retrieved 2026-10-28.
+- https://github.com/lithic-com/lithic-go, retrieved 2026-10-28.
+- https://github.com/openai/openai-go, retrieved 2026-10-28.
+- Notes: [raw 06 §4](../99-method/raw/06-spec-targets-workflow-research.md),
+  [raw 02 §2](../99-method/raw/02-sdk-runtime-and-targets.md).
+
+**Acceptance**
+1. The generated SDK passes the [F20](f20-target-contract.md) conformance suite in both the v1 and the
+   v2 surface, on the declared Go version and the latest Go release.
+2. **Public-surface parity, structural checklist:** with the v1 surface against lithic-go, and with the
+   v2 surface against openai-go. The same package layout; `NewClient` with functional options reading
+   `<PREFIX>_API_KEY`; the `*Error` type with `DumpRequest`/`DumpResponse`; `ListAutoPaging` iterators;
+   `option.WithResponseInto`; per-call `option.*` arguments.
+3. The output-parity check ([output parity](../04-migration/output-parity.md)) passes against the last
+   Stainless build of a migrated Go SDK.
+4. `go vet ./...` and `go build ./...` succeed with no warnings.
+5. Setting `module_path` and `go_module_path_override` to different values fails with an Error naming
+   both keys.
+
+---
+
+**Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),
+[F11](f11-authentication.md), [F12](f12-retries-timeouts-idempotency.md), [F13](f13-pagination.md),
+[F14](f14-streaming-and-websockets.md), [F15](f15-file-uploads.md), [F16](f16-errors.md),
+[F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md),
+[F20](f20-target-contract.md), [F34](f34-readme-and-repo-scaffolding.md),
+[F35](f35-tests-and-mock-server.md)
+**Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

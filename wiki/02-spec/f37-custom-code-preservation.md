@@ -1,0 +1,106 @@
+---
+id: F37
+title: Repo model and custom-code preservation
+status: specified
+area: workflow
+phase: 2
+depends_on: [F4, F34, F42]
+stainless_keys: ["targets.*.production_repo", "targets.*.keep_files", organization.github_org]
+---
+
+# F37 — Repo model and custom-code preservation
+
+**Area: workflow · Phase 2 · Stainless parity: full · Unlimited custom code free in stainlex (P10)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature defines **where generated code goes and how hand-written code survives
+regeneration**. Generated output is committed to a `generated` branch that nobody edits; it is then
+carried onto the integrated branch, where SDK owners keep their customisations, by cherry-pick, then an
+AST-aware merge, then a conflict pull request for a human. Custom code is never lost
+([P5](../01-principles/principles.md)).
+
+**Must do**
+- **One repo per target, owned by the user.** `targets.<lang>.production_repo` is `org/repo`, optionally
+  `org/repo#branch` to set the release branch (default `main`), or `null` for a target with no repo yet.
+  `organization.github_org` is the default org. There is **no staging repo**: Stainless's
+  `stainless-sdks` copies have no stainlex equivalent ([P8](../01-principles/principles.md)), so the
+  `generated` branch lives in the production repo itself.
+- **Branches** ([custom code](https://www.stainless.com/docs/sdks/configure/custom-code/)):
+
+| Branch | Holds |
+|---|---|
+| `generated` | Pure generator output. Never edited by hand |
+| `next` | Integrated: generated plus custom code. Before a first release, `main` plays this role |
+| `main` (or the `#branch`) | Release target ([F38](f38-versioning-and-release.md)) |
+| `codegen/<B>` | Generated output for config branch `<B>` ([F40](f40-preview-builds-and-ci.md)) |
+| `integrated/<B>` | `codegen/<B>` plus the custom code inherited from `next` |
+| `<B>` | `integrated/<B>` plus custom code specific to that branch |
+| `generated--merge-conflict`, `integrated--merge-conflict` | Exist only while a conflict PR is open |
+
+- **The merge chain.** When a build's output differs from `generated`:
+  1. commit it to `generated`, with a trailer naming the spec hash, config hash and generator version;
+  2. cherry-pick that commit onto the integrated branch;
+  3. if the cherry-pick conflicts, try an **AST-aware merge** per file;
+  4. if that fails, push the two conflict branches and open a **conflict PR**, whose body explains how to
+     resolve it in the forge UI or locally.
+- **AST merge coverage.** Stainless's semantic merge resolved "repetitive, low-risk" conflicts and listed
+  no languages ([changelog](https://www.stainless.com/changelog/semantic-custom-code-conflict-resolution)).
+  Stainlex specifies AST merge per target, starting with the v1 targets, and falls back to a conflict PR
+  for any file type it does not support. It never resolves a conflict by dropping either side.
+- **Pause semantics.** Generated commits apply in order. While a conflict PR is open, integration and
+  release-PR updates for that repo stop, and each new generated commit queues on `generated`. Merging the
+  conflict PR resumes integration and cherry-picks the queue. A second pause trigger, a release PR open
+  more than 60 days, comes only from a bot note seen in one SDK repo (**UNCONFIRMED**); stainlex does not
+  implement it unless confirmed.
+- **Replay on branch merge.** When a config branch merges into its parent, earlier conflict resolutions
+  are replayed with git's rerere so the same conflict is never resolved twice.
+- **The invariant.** `git diff generated..next` always equals exactly the custom code. Stainlex checks it
+  after every integration and refuses to continue if it does not hold.
+- **Never force-push** the integrated branch. Never write to `examples/` or to paths in
+  `targets.<lang>.keep_files` (repo-relative paths that regeneration never deletes or overwrites).
+- **Codegen identity.** Commits and PRs are made by whatever identity the user's CI runs as: a
+  user-owned GitHub App, a bot account, or a token. Stainless's `stainless-app[bot]` has no equivalent.
+
+**Stainless behaviour honoured**
+- The branch model, the merge order, the conflict-PR pause, the rerere replay, the guidance to keep
+  custom code in new files, and `keep_files`, all from the
+  [custom code](https://www.stainless.com/docs/sdks/configure/custom-code/) and
+  [publish](https://www.stainless.com/docs/sdks/publish/) docs.
+- Stainless limited custom code to some files on its free tier; unlimited here ([P10](../01-principles/principles.md)).
+- References: [repo and release](../03-stainless-reference/repo-and-release.md),
+  [repo adoption](../04-migration/repo-adoption.md), [key mapping — targets](../04-migration/key-mapping-targets.md).
+
+**Beyond Stainless**
+- **Loop guard.** The generated-commit trailer lets CI recognise its own commits and avoid trigger loops.
+  The same idea was used by one customer's post-wind-down pipeline (raw 06 §20); the trailer name is a
+  stainlex choice.
+- **LLM-assisted conflict resolution** is not part of v1. It could only ever come through the optional,
+  off-by-default assist plugin, always behind human review ([D13](../06-decisions/decision-log.md)).
+
+**Out of scope**
+- Releasing ([F38](f38-versioning-and-release.md)) and adopting an existing Stainless repo
+  ([F46](f46-stainless-migration.md), [repo adoption](../04-migration/repo-adoption.md)).
+
+**Evidence**
+- https://www.stainless.com/docs/sdks/configure/custom-code/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/publish/, retrieved 2026-10-28.
+- https://www.stainless.com/changelog/semantic-custom-code-conflict-resolution, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- Notes: [raw 06 §15, §20](../99-method/raw/06-spec-targets-workflow-research.md),
+  [raw 03 §3](../99-method/raw/03-platform-and-workflow.md).
+
+**Acceptance**
+1. A custom method added in `src/lib/` survives ten regenerations with spec changes, and
+   `git diff generated..next` shows only it.
+2. Editing a generated line on `next` that the next build also changes produces a conflict PR; until it
+   merges, two further builds land on `generated` only; after it merges, both reach `next` in order.
+3. A path in `keep_files` that the generator would delete is left untouched.
+4. Resolving a conflict on config branch `feature-x`, then merging that branch, does not reopen the same
+   conflict on `next`.
+5. No stainlex command ever force-pushes `next` or `main`.
+
+---
+
+**Depends on:** [F4](f04-diagnostics.md), [F34](f34-readme-and-repo-scaffolding.md),
+[F42](f42-stainlex-cli.md)
+**Applies:** [P3, P5, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

@@ -1,0 +1,136 @@
+---
+id: F18
+title: "Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers"
+status: specified
+area: runtime
+phase: 1
+depends_on: [F10, F12, F16]
+stainless_keys: [client_settings.omit_stainless_headers, client_settings.response_headers]
+---
+
+# F18 — Escape hatches
+
+**Area: runtime · Phase 1 · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. An **escape hatch** is any SDK facility that reaches beyond the typed surface. Escape hatches
+mean users never have to abandon the SDK when the spec lags the API. This feature specifies:
+- raw responses;
+- undocumented endpoints and parameters;
+- retention of unknown response fields;
+- per-request options;
+- custom HTTP clients and middleware;
+- logging;
+- async clients;
+- the `X-Stainless-*` platform headers.
+
+**Target contract** (tested by [F20](f20-target-contract.md))
+1. **Raw response.** Every method can return the raw HTTP response alongside, or instead of, the parsed
+   value. That includes status, headers and body, and the body can still be parsed afterwards. A
+   streamed raw response does not buffer the body.
+2. **Request ID.** Parsed responses expose the `x-request-id` header value.
+3. **Undocumented endpoints.**
+   - The client offers generic verb methods (get, post, put, patch, delete).
+   - They accept a path, a body, a query and options, and return a caller-chosen type or raw JSON.
+   - They go through the same auth, retry, timeout, header and error pipeline as generated methods.
+4. **Undocumented parameters.**
+   - Every method accepts extra headers, extra query parameters and extra body properties.
+   - The extras are merged last, so they override generated values.
+   - A typed field can be force-omitted, or replaced with an arbitrary JSON value.
+5. **Extra fields retained.** Unknown response properties are kept and readable, never dropped
+   ([F19](f19-serialisation-and-presence.md)). Re-serialising a response round-trips them.
+6. **Per-request options.** Each call can override `timeout`, `max_retries`, headers, query, the
+   idempotency key ([F12](f12-retries-timeouts-idempotency.md)) and, where the language allows it, the
+   HTTP client. Per-request options never mutate the client.
+7. **Custom HTTP client.**
+   - The transport is replaceable: a fetch function, an httpx client, `*http.Client` and so on.
+   - Proxies and TLS settings go through that transport, never through generated code.
+   - Middleware, where the language offers it (Go), runs in the order given and sees every attempt,
+     including retries.
+8. **Logging.**
+   - The `<PREFIX>_LOG` environment variable accepts `debug`, `info`, `warn` and `error`, plus `off` in
+     languages that have it. A logger option overrides the variable.
+   - Debug logs include method, URL, status, retry decisions and timing.
+   - Values of `Authorization`, cookies, API-key headers and any header or field bound to an auth option
+     ([F11](f11-authentication.md)) are always redacted.
+   - Nothing is logged by default above `warn`.
+9. **Platform headers.** Unless disabled, every request carries:
+   - `X-Stainless-Lang`
+   - `X-Stainless-Package-Version`
+   - `X-Stainless-OS`
+   - `X-Stainless-Arch`
+   - `X-Stainless-Runtime`
+   - `X-Stainless-Runtime-Version`
+
+   Every attempt also carries `X-Stainless-Retry-Count`, plus the timeout header for the language
+   (`X-Stainless-Timeout` in whole seconds, or `X-Stainless-Read-Timeout`). A caller-supplied value for
+   any of these is never overwritten.
+
+   The `User-Agent` is `<ClientClass>/<Lang> <version>`, e.g. `Acme/JS 1.2.3`.
+
+   The value vocabularies match existing SDKs exactly, because API owners may already parse them:
+   - OS: `MacOS`, `Linux`, `Windows`, `FreeBSD`, `OpenBSD`, `iOS`, `Android`, `Other:<x>`, `Unknown`
+   - Arch: `x32`, `x64`, `arm`, `arm64`, `other:<x>`, `unknown`
+   - Runtime: `node`, `deno`, `edge`, `browser:<name>`, `unknown`
+10. **`client_settings.omit_stainless_headers: true`** removes every `X-Stainless-*` header from
+    generated SDKs. The header *names* stay `X-Stainless-*`, never `X-Stainlex-*`, so API owners'
+    analytics keep working (P2).
+11. **Async clients.** Where the language distinguishes them, an async client mirrors the sync client
+    method for method, with identical behaviour for every item above.
+
+**Per-language surface**
+
+| Facility | TypeScript | Python | Go |
+|---|---|---|---|
+| Raw response | `.asResponse()`, `.withResponse()` | `.with_raw_response`, `.with_streaming_response` | `option.WithResponseInto(&r)` |
+| Undocumented call | `client.get/post(...)` | `client.get/post(..., cast_to=...)` | `client.Get/Post(ctx, path, params, &res)` |
+| Extra params | per-request `headers`/`query`/`body` | `extra_headers`, `extra_query`, `extra_body` | `WithHeader`, `WithQuery`, `WithJSONSet`/`WithJSONDel` |
+| Extra fields | properties on the object | `model_extra` | `.JSON.ExtraFields` |
+| Per-request | options argument, `withOptions` | `with_options()` | functional `option.*` |
+| HTTP client | `fetch`, `fetchOptions` | `DefaultHttpxClient`, `DefaultAioHttpClient` | `WithHTTPClient`, `WithMiddleware` |
+| Logging | `logLevel`, `logger` | stdlib `logging` | `<PREFIX>_LOG` (UNCONFIRMED for Go) |
+| Async | native | `Async<Client>` (+ `[aiohttp]` extra) | n/a (goroutines) |
+
+Java, Kotlin, Ruby, PHP and C# equivalents are listed in [raw 02 §1](../99-method/raw/02-sdk-runtime-and-targets.md)
+and specified on each target page.
+
+**Stainless behaviour honoured**
+- The per-language facilities come from [raw 02 §1](../99-method/raw/02-sdk-runtime-and-targets.md),
+  confirmed in code:
+  - the Python retry, read-timeout and internal raw-response headers (S21, S22);
+  - `logLevel`/`logger`, redaction, `defaultHeaders`/`defaultQuery`, `fetchOptions` and
+    `X-Stainless-Timeout` (S23);
+  - the platform-header value vocabularies (S28);
+  - Go options (S31), Java (S32) and Python (S33, S34).
+- `omit_stainless_headers` comes from S2 and S3. Its default is not stated. Stainlex defaults it to
+  `false`, the behaviour of every SDK observed.
+- **UNCONFIRMED:** `X-Stainless-Async`, listed in raw 02, does not appear in lithic-python's base client.
+  It is emitted only once verified.
+- Reference: [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
+
+**Out of scope**
+- OpenTelemetry instrumentation. In Stainless SDKs this was customer code ([raw 02 §1](../99-method/raw/02-sdk-runtime-and-targets.md)).
+- Phoning home of any kind. Platform headers go only to the user's own API (P8).
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S2: https://www.stainless.com/docs/sdks/configure/client/, retrieved 2026-10-28.
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- S21, S22, S33, S34: lithic-python source and README, openai-python README, retrieved 2026-10-28.
+- S23, S28: openai-node `client.ts`, lithic-node `detect-platform.ts`, retrieved 2026-10-28.
+- S31: openai-go `option/requestoption.go`. S32: lithic-java README. Both retrieved 2026-10-28.
+
+**Acceptance** (conformance scenarios)
+1. A raw-response call to a 200 endpoint exposes status 200, the `x-request-id` header and a body that
+   parses into the typed model.
+2. `client.post("/undocumented", body)` against a mock that fails once with 503 is retried and
+   authenticated like a generated method.
+3. A response with an unknown property `foo` exposes `foo` through the language's extra-fields accessor.
+4. With `debug` logging, an authenticated request's log contains no credential value.
+5. With `omit_stainless_headers: true`, the mock sees no `X-Stainless-*` header. Without it, the mock
+   sees all six platform headers plus the retry count.
+
+---
+
+**Depends on:** [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md),
+[F16](f16-errors.md)
+**Applies:** [P2, P4, P7, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

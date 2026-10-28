@@ -1,0 +1,155 @@
+---
+id: F19
+title: Serialisation and field presence (query, multipart, nullable vs omitted)
+status: specified
+area: runtime
+phase: 1
+depends_on: [F1, F7, F8, F16]
+stainless_keys: [query_settings, query_settings.nested_format, query_settings.array_format, multipart_settings, multipart_settings.array_format, x-stainless-empty-object, x-stainless-useDefault]
+---
+
+# F19 — Serialisation and field presence
+
+**Area: runtime · Phase 1 · Stainless parity: full (response-validation defaults partly UNCONFIRMED)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature defines exactly what goes on the wire and what comes back. It covers:
+- how query strings encode arrays and nested objects;
+- the difference between a field set to `null` and a field left out;
+- which schema fields are never sent;
+- how unknown enum values and response shapes are tolerated;
+- when responses are validated.
+
+The `multipart_settings` keys are owned here, beside `query_settings`, because both pick from the same
+array-format vocabulary ([key mapping](../04-migration/key-mapping-config.md)).
+[F15](f15-file-uploads.md) applies the chosen format when it builds multipart bodies.
+
+**Target contract** (tested by [F20](f20-target-contract.md))
+1. **Query arrays.** `query_settings.array_format` sets how arrays are encoded:
+   - `comma` (default): `ids=a,b`
+   - `repeat`: `ids=a&ids=b`
+   - `indices`: `ids[0]=a&ids[1]=b`
+   - `brackets`: `ids[]=a&ids[]=b`
+2. **Query nesting.** `query_settings.nested_format` sets how nested objects are encoded:
+   - `brackets` (default): `filter[status]=open`
+   - `dots`: `filter.status=open`
+3. **Query details.**
+   - Booleans are serialised as `true`/`false` and dates as ISO 8601.
+   - A query value that is null or omitted is not sent.
+   - Keys appear in schema property order (P3).
+   - Bracket-named spec parameters such as `ids[]` are diagnosed:
+     - mixing bracket and non-bracket forms: `Parameter/MissingBrackets` (Error)
+     - a `[]` name without the brackets format: `Parameter/BracketsFormatNotSet` (Warning)
+     - a trailing `[]` stripped from the SDK name: `Parameter/NameHasBrackets` (Note)
+4. **Omitted vs null in requests.** These are three distinct states in every language:
+   - **omitted:** the key is absent from the JSON;
+   - **explicit null:** `"key": null`, allowed only where the schema is nullable;
+   - **value.**
+
+   No language may collapse omitted into null or null into omitted.
+5. **Omitted vs null in responses.**
+   - A missing key and an explicit `null` are distinguishable on every response model.
+   - Path parameters marked optional or nullable are treated as required and non-nullable
+     (`Parameter/PathIsOptional`, `Parameter/PathIsNullable`, Notes).
+   - Nullable header parameters are treated as non-nullable (`Parameter/HeaderIsNullable`, Note).
+6. **Defaults are never sent.** A schema `default` is treated as a server-side default:
+   - The SDK does not fill it in. An omitted field stays omitted.
+   - Exceptions:
+     - `x-stainless-useDefault: true` on a top-level parameter sends the default when the caller omits
+       the value ([F8](f08-openapi-extensions.md));
+     - `x-stainless-const` single-value enums are filled automatically;
+     - header defaults come from `client_settings.default_headers` ([F10](f10-client-and-environments.md)).
+   - Defaults in response schemas are ignored.
+7. **`readOnly` fields** are dropped from request types and kept in response types.
+   - For `writeOnly`, Stainless's handling is UNCONFIRMED. Stainlex mirrors it: the field is kept in
+     requests and dropped from responses.
+8. **`x-stainless-soft-required`.** The parameter is required in the method signature, but the wire
+   format does not enforce it.
+9. **Open enums.**
+   - An enum value the SDK does not know is accepted in responses and passed through unchanged, never
+     rejected. That way, a server adding a value never breaks a deployed SDK.
+   - Request types offer the known values but accept any value of the base type, through the language's
+     escape hatch.
+   - Unknown union variants, and unknown discriminators ([F17](f17-webhooks.md)), are likewise kept as
+     raw data.
+10. **Unknown fields** in responses are retained ([F18](f18-escape-hatches.md)).
+11. **Response validation is lenient by default.**
+    - A response that does not match its schema is still returned. Every field the SDK *can* read is
+      readable.
+    - A mismatch surfaces only when the user reads the mismatched field, in languages that type it
+      strictly (Java and Kotlin), or not at all (TypeScript).
+    - An opt-in strict mode validates the whole response eagerly. A failure raises a dedicated
+      response-validation error ([F16](f16-errors.md)) carrying the response.
+    - Strict mode is documented as not forwards-compatible.
+
+**Per-language surface**
+- **TypeScript:**
+  - Omitted means the property is absent or `undefined`. Null is `null`.
+  - Enums are string-literal unions widened with `string & {}`. Whether that is the generator default is
+    UNCONFIRMED.
+  - There is no runtime validation.
+- **Python:**
+  - Omitted means "not passed": a `NotGiven` sentinel default, with `Omit` to remove a default.
+  - Response `None` covers both null and absent. `model_fields_set` tells them apart.
+  - Enums are `Literal[...]`, which pass unknown values through.
+  - Strict mode is the client flag `_strict_response_validation=True`, raising
+    `APIResponseValidationError`. This is confirmed in code (S21) but undocumented by Stainless.
+- **Go** (v2 generator):
+  - Request optionals are `param.Opt[T]` with `omitzero`. Explicit null is `param.Null[T]()`.
+  - Responses expose `.JSON.<Field>.Valid()` / `.Raw()` for presence.
+  - Earlier Lithic-style SDKs used `F()`/`Null()`/`Raw()`. [F23](f23-go.md) decides which generation to
+    emit per edition.
+- **Java/Kotlin:** `JsonField` with `isMissing()`/`isNull()`, `JsonValue`, `JsonMissing`. Validation is
+  lazy, with `validate()` or `responseValidation(true)` per request or per client.
+
+**Stainless behaviour honoured**
+- The query formats and their defaults come from S3.
+- "Defaults never sent", header defaults through `default_headers`, response defaults ignored, and
+  `readOnly` handling come from S11.
+- `x-stainless-useDefault`, `x-stainless-soft-required` and `x-stainless-const` come from S1.
+- Parameter codes come from S9.
+- Open enums: Python `Literal` (S16), Ruby symbols ([raw 02 §1](../99-method/raw/02-sdk-runtime-and-targets.md)).
+- Java lazy validation and its forwards-compatibility warning come from S32. Python strict mode comes from
+  S21.
+- The presence models per language are in [raw 02 §1](../99-method/raw/02-sdk-runtime-and-targets.md).
+- Reference: [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md),
+  [config reference](../03-stainless-reference/config-reference.md).
+
+**Beyond Stainless (proposal, not contract)**
+- *Large-integer fidelity.* Stainless's TypeScript SDKs parse JSON with the platform parser, which rounds
+  integers outside the IEEE-754 safe range. Changing that would alter runtime behaviour for migrated
+  users (P2), and would need a custom parser that still keeps TypeScript at zero dependencies. If it is
+  adopted at all, it must ship behind an edition (P9).
+
+**Out of scope**
+- Client-side request validation, such as checking `minLength` or `pattern` before sending. Stainless did
+  not do this, and adding it would change runtime behaviour (P2).
+- The XML and form-urlencoded body formats beyond the Note in [F15](f15-file-uploads.md).
+
+**Evidence** — S-numbers refer to [raw 05](../99-method/raw/05-spec-runtime-research.md).
+- S1: https://www.stainless.com/docs/openapi/extensions/, retrieved 2026-10-28.
+- S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
+- S11: https://www.stainless.com/docs/openapi/requirements/, retrieved 2026-10-28.
+- S16: https://www.stainless.com/docs/sdks/python/, retrieved 2026-10-28.
+- S21: lithic-python `_base_client.py`, retrieved 2026-10-28.
+- S32: https://github.com/lithic-com/lithic-java, retrieved 2026-10-28.
+
+**Acceptance** (conformance scenarios)
+1. With the default settings, `ids: ["a","b"]` and `filter: {status: "open"}` produce
+   `ids=a,b&filter[status]=open` in every target. With `repeat` and `dots`, they produce
+   `ids=a&ids=b&filter.status=open`.
+2. An update call with `nickname` omitted sends no `nickname` key. With an explicit null, it sends
+   `"nickname": null`. Both behave identically in every target.
+3. A parameter with `default: 10` and no caller value is not sent. With `x-stainless-useDefault: true`,
+   `10` is sent.
+4. A response enum value `"frozen"` that is not in the spec is returned as-is, without error, in every
+   target.
+5. A response missing a required field parses leniently by default. In strict mode it raises the
+   response-validation error.
+
+---
+
+**Depends on:** [F1](f01-openapi-ingestion.md), [F7](f07-models-and-naming.md), [F8](f08-openapi-extensions.md),
+[F16](f16-errors.md)
+**Applies:** [P2, P3, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

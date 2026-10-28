@@ -1,0 +1,85 @@
+---
+id: F30
+title: CLI target
+status: specified
+area: target
+phase: 5
+depends_on: [F6, F20, F23, F34, F38, F39]
+stainless_keys: [targets.cli, targets.cli.binary_name, targets.cli.default_format, targets.cli.default_json_get_format, targets.cli.default_error_format, targets.cli.options.go_module_path_override, targets.cli.options.go_sdk_package, targets.cli.options.go_sdk_version, targets.cli.options.go_language_version, "resources.*.methods.*.cli", "resources.*.methods.*.cli.enabled", "resources.*.methods.*.cli.filter", "resources.*.methods.*.cli.format"]
+---
+
+# F30 — CLI target
+
+**Area: target · Phase 5 · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature generates an **end-user command-line tool** for the API: a Go binary that wraps
+the [Go SDK](f23-go.md), with one command per method, JSON or YAML input, several output formats, an
+interactive explorer, shell completion and man pages. It is distinct from the generator's own CLI,
+[F42](f42-stainlex-cli.md).
+
+**Must do**
+- **Prerequisites.** The `go` target must be enabled, with a public production repo
+  ([CLI docs](https://www.stainless.com/docs/cli/)).
+- **Command shape.** `<binary> <resource> [<subresource> ...] <method> --flag value`, kebab-cased.
+  `$client` methods become top-level commands.
+- **Input.** Flags for parameters; a JSON or YAML body on stdin; `@path` loads a file (also inside
+  JSON/YAML values), `@file://` forces text and `@data://` forces base64; `\@` escapes a literal `@`.
+- **Output.** `--format` is `auto`, `json`, `jsonl`, `yaml`, `raw`, `pretty` or `explore` (a terminal UI
+  with vim-style keys). `--transform` applies a GJSON expression. Errors have their own format and
+  transform flags. Lists paginate lazily into the pager, honouring 429 and rate-limit headers.
+- **Defaults.** `default_format`, `default_json_get_format` and `default_error_format` take the same
+  enum and set the default output for normal output, single-object reads and errors
+  ([config reference](https://www.stainless.com/docs/reference/config/)).
+- **Per-method control.** `resources.*.methods.*.cli.enabled` hides a method; `cli.filter` (GJSON)
+  pre-filters its output; `cli.format` sets its default format.
+- **Name.** `binary_name` defaults to the repo name; it is public surface.
+- **Global flags:** `--help`, `--version`, `--base-url`, `--format`, `--transform`, `--debug`.
+  Credentials come from the same environment variables as the SDK (`client_settings.opts.*.read_env`,
+  owned by [F10](f10-client-and-environments.md)).
+- **Extras.** bash, zsh and fish completion; man pages under `man/man1/`; both produced at build time.
+- **Layout:** `cmd/<binary>/` (so `go install .../cmd/<binary>@latest` works), `pkg/cmd/` with one file
+  per resource, `scripts/run`, `.goreleaser.yml`.
+- **Go plumbing.** `options.go_sdk_package`, `go_sdk_version`, `go_module_path_override` and
+  `go_language_version`, as for [Terraform](f29-terraform.md).
+- **Runtime behaviour** follows the [target contract](f20-target-contract.md) through the Go SDK.
+
+**Stainless behaviour honoured**
+- Every key listed in the front-matter, as above ([CLI docs](https://www.stainless.com/docs/cli/)).
+- **Conflicts, each UNCONFIRMED:**
+  - The method-level `cli.format` enum lacks `jsonl`, which the target-level enum includes. Stainlex
+    accepts `jsonl` at both levels.
+  - The docs name the error-transform flag `--transform-error`, while the config reference mentions
+    `--format-error` and a `--filter` flag. Stainlex provides `--format-error` and `--transform-error`,
+    and documents `--filter` as an alias of the method's `cli.filter`.
+  - The config reference describes a Homebrew formula; the published Stainless CLI uses a Homebrew cask.
+    Owned by [F39](f39-publishing.md), which emits a cask.
+- Publishing (`publish.homebrew.*`, `publish.macos`, `publish.release_environment`, GoReleaser to GitHub
+  Releases) is owned by [F39](f39-publishing.md).
+- References: [CLI target](../03-stainless-reference/targets/cli.md),
+  [config reference](../03-stainless-reference/config-reference.md),
+  [key mapping — targets](../04-migration/key-mapping-targets.md).
+
+**Out of scope**
+- Linux packaging (deb, rpm, apk). Seen in Stainless's own `stl` CLI but **UNCONFIRMED** as generator
+  output ([stainless-api-cli](https://github.com/stainless-api/stainless-api-cli)).
+
+**Evidence**
+- https://www.stainless.com/docs/cli/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- https://github.com/stainless-api/stainless-api-cli, retrieved 2026-10-28.
+- Notes: [raw 06 §10](../99-method/raw/06-spec-targets-workflow-research.md).
+
+**Acceptance**
+1. `<binary> accounts list --format jsonl` against the F35 mock server prints one JSON object per line
+   across several pages.
+2. `echo '{"name":"Jane"}' | <binary> accounts create` sends that body.
+3. `<binary> files create --file @./a.png` uploads the file as multipart.
+4. A method with `cli.enabled: false` has no command, and `--help` does not list it.
+5. Completion scripts and man pages are generated and identical across two runs ([P3](../01-principles/principles.md)).
+
+---
+
+**Depends on:** [F6](f06-resources-and-methods.md), [F20](f20-target-contract.md), [F23](f23-go.md),
+[F34](f34-readme-and-repo-scaffolding.md), [F38](f38-versioning-and-release.md), [F39](f39-publishing.md)
+**Applies:** [P1, P3, P4](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

@@ -1,0 +1,99 @@
+---
+id: F46
+title: Stainless migration
+status: specified
+area: platform
+phase: 2
+depends_on: [F2, F3, F4, F8, F20, F37, F38, F39, F41, F42]
+stainless_keys: []
+---
+
+# F46 — Stainless migration
+
+**Area: platform · Phase 2 · The headline feature**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature moves a **Stainless customer onto stainlex without a breaking change for their
+users**. It ties together three steps: `stainlex migrate` reads the existing config and spec and reports
+how every key is handled; `stainlex adopt` takes over each production SDK repository with its custom code
+and release state intact; and the parity check proves the regenerated public surface matches the last
+Stainless build. The detail of each step lives in [the migration folder](../04-migration/overview.md);
+this page specifies the feature and its acceptance.
+
+**Must do**
+- **Export first.** Before Stainless access ends, the customer needs: the `stainless.yml` (from the
+  Studio or the config repo), the OpenAPI spec as Stainless last built it, each production repo with its
+  `generated`, `next` and `main` branches and tags, and the release-please state. The
+  [runbook](../04-migration/runbook.md) lists every item; `stainlex migrate --check-export` verifies the
+  local copies are complete.
+- **`stainlex migrate`** (config):
+  - Reads the unchanged `stainless.yml` in compatibility mode ([compatibility mode](../04-migration/compatibility-mode.md),
+    [F2](f02-config-file.md)).
+  - Classifies **every** documented key and every `x-stainless-*` extension found in the spec as
+    honoured, renamed or unsupported, using the [key mapping](../04-migration/key-mapping.md). An
+    unsupported key raises an Error and a not-yet-honoured key raises `Config/NotYetHonoured`, each naming
+    the key and its owning feature, never a silent drop ([P1](../01-principles/principles.md)).
+  - Resolves editions exactly as Stainless did: a missing edition means the oldest, top-level and target
+    editions do not cascade ([F3](f03-editions.md)).
+  - Writes a migration report (Markdown and JSON) and changes no file unless `--write` is given; the
+    config itself never needs editing to build.
+- **`stainlex adopt <repo>`** (repositories):
+  - Detects the Stainless layout: branches, `.stats.yml`, release-please files, generated workflows
+    ([repo adoption](../04-migration/repo-adoption.md)).
+  - Rebuilds the `generated` baseline from the same spec and config so that `git diff generated..next`
+    still equals exactly the customer's custom code ([F37](f37-custom-code-preservation.md),
+    [P5](../01-principles/principles.md)). Any generated-code difference is reported, not hidden.
+  - Carries release state across: the release-please manifest version, open release PR and tags, so the
+    next release continues the existing version line ([F38](f38-versioning-and-release.md)).
+  - Rewrites generated workflows to drop the `stainless-sdks` staging org, `pkg.stainless.com`,
+    `STAINLESS_API_KEY` and the Stainless GitHub App, and keeps the customer's trusted publishers and
+    registry secrets working ([F39](f39-publishing.md),
+    [publishing handover](../04-migration/publishing-handover.md)).
+  - Changes are proposed as a pull request; adoption never force-pushes.
+- **Parity check:**
+  - Compile the last Stainless build's public-API tests against the new output with the
+    [breaking-change detection](f41-breaking-change-detection.md) mechanism, and add the surface diff.
+  - Zero failures is the migration's success criterion ([output parity](../04-migration/output-parity.md)).
+    Known Stainless runtime divergences are kept under the oldest target edition
+    ([F20](f20-target-contract.md)), so behaviour does not change either.
+  - Parity is judged at public-surface level ([D15](../06-decisions/decision-log.md)). The check reports byte differences too,
+    but only surface differences fail it.
+
+**Hosted Stainless pieces and their replacement** — the full table, one row per hosted piece (GitHub
+App, staging repos, preview packages, docs hosting, MCP hosting, spec sync, Studio), is in
+[publishing handover](../04-migration/publishing-handover.md).
+
+**Stainless behaviour honoured**
+- The wind-down left customers owning their SDKs and free to modify them, with no regeneration path
+  ([wind-down announcement](https://www.stainless.com/blog/stainless-is-joining-anthropic)).
+- Every key and extension handled here is owned by another feature and mapped in the
+  [key mapping](../04-migration/key-mapping.md); this page owns none.
+
+**Out of scope**
+- Migrating from generators other than Stainless.
+- Migrating a Stainless docs site beyond what [F45](f45-docs-site.md) states.
+
+**Evidence**
+- https://www.stainless.com/blog/stainless-is-joining-anthropic, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/configure/custom-code/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/enterprise/breaking-change-detection/, retrieved 2026-10-28.
+- Notes: [raw 04](../99-method/raw/04-wind-down-and-prior-art.md),
+  [raw 06 §15, §19](../99-method/raw/06-spec-targets-workflow-research.md).
+
+**Acceptance**
+1. An unchanged `stainless.yml` using only documented keys builds with `stainlex build`, and
+   `stainlex migrate` lists every key in it with a status and owning feature.
+2. After `stainlex adopt` on a fixture Stainless repo, `git diff generated..next` equals the custom-code
+   diff measured before adoption, line for line.
+3. The parity check against that repo's last Stainless build reports zero public-API test failures.
+4. The adopted repo's next release PR continues from its manifest version.
+5. No workflow in the adopted repo references a Stainless host, the staging org or `STAINLESS_API_KEY`.
+
+---
+
+**Depends on:** [F2](f02-config-file.md), [F3](f03-editions.md), [F4](f04-diagnostics.md),
+[F8](f08-openapi-extensions.md), [F20](f20-target-contract.md), [F37](f37-custom-code-preservation.md),
+[F38](f38-versioning-and-release.md), [F39](f39-publishing.md), [F41](f41-breaking-change-detection.md),
+[F42](f42-stainlex-cli.md)
+**Applies:** [P1, P2, P5, P8, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

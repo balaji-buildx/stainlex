@@ -1,0 +1,103 @@
+---
+id: F39
+title: Publishing to registries
+status: specified
+area: workflow
+phase: 2
+depends_on: [F21, F22, F23, F34, F38]
+stainless_keys: [targets.typescript.publish.npm, targets.typescript.publish.npm.auth_method, targets.typescript.publish.npm.release_environment, targets.typescript.publish.jsr, targets.typescript.publish.jsr.package_name, targets.typescript.publish.jsr.use_access_token, targets.typescript.publish.jsr.release_environment, targets.python.publish.pypi, targets.python.publish.pypi.auth_method, targets.python.publish.pypi.package_name, targets.python.publish.pypi.release_environment, targets.java.publish.maven, targets.java.publish.maven.group_id, targets.java.publish.maven.artifact_id, targets.java.publish.maven.sonatype_platform, targets.java.publish.maven.sonatype_host, targets.kotlin.publish.maven, targets.kotlin.publish.maven.group_id, targets.kotlin.publish.maven.artifact_id, targets.kotlin.publish.maven.sonatype_platform, targets.kotlin.publish.maven.sonatype_host, targets.ruby.publish.rubygems, targets.php.publish.packagist, targets.csharp.publish.nuget, targets.terraform.publish.hashicorp_registry, targets.cli.publish.homebrew, targets.cli.publish.homebrew.tap_repo, targets.cli.publish.homebrew.homepage, targets.cli.publish.homebrew.description, targets.cli.publish.macos, targets.cli.publish.release_environment, targets.sql.publish.pgxn, targets.typescript.options.mcp_server.publish.docker, "targets.*.publish.github.release_assets", codeflow.publish_packages, codeflow.release_environment, "targets.*.publish.github.release_assets[].name", "targets.*.publish.github.release_assets[].path", targets.node.publish.npm, targets.typescript.options.mcp_server.publish.docker.image_name, targets.typescript.options.mcp_server.publish.docker.registry, targets.typescript.options.mcp_server.publish.docker.release_environment]
+---
+
+# F39 — Publishing to registries
+
+**Area: workflow · Phase 2 (each registry ships with its target) · Stainless parity: full**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature generates the **publish workflows** that push each release to its registry —
+npm, JSR, PyPI, Maven Central, RubyGems, Packagist, NuGet, the Terraform Registry, Homebrew, Docker Hub
+and PGXN — and the **release doctor** that checks credentials before a release is attempted. Everything
+runs in the user's own CI with the user's own credentials ([P8](../01-principles/principles.md)).
+
+**Must do**
+- **Trigger.** A publish workflow per registry runs when a release is published ([F38](f38-versioning-and-release.md))
+  and can be run by hand. `codeflow.publish_packages: false` generates releases without registry
+  publishing.
+- **OIDC where the registry supports it, tokens otherwise.** `codeflow.release_environment` names the
+  CI environment the publish jobs run in (and that trusted publishers are bound to);
+  `publish.<registry>.release_environment` overrides it per registry.
+- **Per registry** (keys and secrets from the [config reference](https://www.stainless.com/docs/reference/config/)
+  and each target's docs page):
+
+| Registry | Keys | Auth | Notes |
+|---|---|---|---|
+| npm | `publish.npm` (bool or `{auth_method: access-token\|oidc, release_environment}`) | OIDC trusted publishing (`publish-npm.yml`) or `NPM_TOKEN` | First release is manual: the package must exist before a trusted publisher can be set. Granular tokens expire after 90 days. Dist-tag `latest`, or the pre-release word when a stable version already exists ([TS docs](https://www.stainless.com/docs/sdks/typescript/)) |
+| JSR | `publish.jsr` (bool or `{package_name, use_access_token, release_environment}`) | OIDC by default; `JSR_TOKEN` with `use_access_token` | `package_name` is `@scope/name` |
+| PyPI | `publish.pypi` (bool or `{auth_method: api-token\|oidc, package_name, release_environment}`) | OIDC (`publish-pypi.yml`) or `PYPI_TOKEN` | OIDC needs uv, so edition `python.2025-11-20` or `use_uv` ([Python docs](https://www.stainless.com/docs/sdks/python/)) |
+| Maven Central | `publish.maven.{group_id, artifact_id, sonatype_platform: portal\|ossrh, sonatype_host}` (Java and Kotlin) | `SONATYPE_USERNAME`, `SONATYPE_PASSWORD`, `GPG_SIGNING_KEY`, `GPG_SIGNING_PASSWORD` | `group_id` defaults to `reverse_domain`. The SDK pages give `ossrh` as the `sonatype_platform` default; the config reference gives none (**UNCONFIRMED**) ([Java docs](https://www.stainless.com/docs/sdks/java/)) |
+| Go | none | none | The release tag is the publication; the module proxy picks it up ([Go docs](https://www.stainless.com/docs/sdks/go/)) |
+| RubyGems | `publish.rubygems` | `GEM_HOST_API_KEY` | One customer repo uses RubyGems trusted publishing instead; generic support **UNCONFIRMED** ([Ruby docs](https://www.stainless.com/docs/sdks/ruby/)) |
+| Packagist | `publish.packagist` | `PACKAGIST_USERNAME`, `PACKAGIST_SAFE_KEY` | Repo must be public ([PHP docs](https://www.stainless.com/docs/sdks/php/)) |
+| NuGet | `publish.nuget` | `NUGET_API_KEY` | ([C# docs](https://www.stainless.com/docs/sdks/csharp/)) |
+| Terraform Registry | `publish.hashicorp_registry` | `GPG_SIGNING_KEY`, `GPG_SIGNING_PASSWORD` (RSA or DSA only) | GoReleaser builds; the registry's own GitHub integration imports the release ([Terraform docs](https://www.stainless.com/docs/terraform/)) |
+| Homebrew (CLI) | `publish.homebrew.{tap_repo, homepage, description}`, `publish.macos`, `publish.release_environment` | `HOMEBREW_TAP_GITHUB_TOKEN`; notarisation `MACOS_SIGN_P12`, `MACOS_SIGN_PASSWORD`, `MACOS_NOTARY_KEY`, `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` | GoReleaser to GitHub Releases plus a cask in the tap ([CLI docs](https://www.stainless.com/docs/cli/)) |
+| Docker (MCP) | `options.mcp_server.publish.docker` (false, an image name, or `{image_name, registry, release_environment}`) | `DOCKERHUB_TOKEN` secret, `DOCKERHUB_USERNAME` variable | Tags: the version, `latest`, and the pre-release word ([MCP Docker](https://www.stainless.com/docs/mcp/docker/)) |
+| PGXN | `publish.pgxn` | **UNCONFIRMED** (undocumented) | ([SQL docs](https://www.stainless.com/docs/sdks/sql/)) |
+
+- **Release assets.** `targets.<lang>.publish.github.release_assets` (a path, or `{name, path}`) attaches
+  extra files to the forge release.
+- **Release doctor.** A `release-doctor` workflow runs `bin/check-release-environment`, which lists every
+  missing secret for the token-based registries this SDK publishes to and fails if any is missing.
+  Registries on OIDC need no check. The one-check-per-token-registry rule is inferred from generated
+  repos (**UNCONFIRMED**) ([anthropic-sdk-python v0.50.0](https://github.com/anthropics/anthropic-sdk-python)).
+- **Idempotent publishing.** Re-running a publish for a version already on the registry succeeds without
+  re-uploading.
+
+**Hosted Stainless pieces and their replacement** ([P8](../01-principles/principles.md))
+
+| Stainless piece | Stainlex replacement |
+|---|---|
+| Stainless GitHub App running release automation (`stainless-app[bot]`) | Workflows in the user's repo, run by the user's CI identity |
+| `STAINLESS_API_KEY` in release workflows | Not needed |
+| Preview packages on `pkg.stainless.com` | CI artefacts ([F40](f40-preview-builds-and-ci.md)) |
+
+Moving trusted publishers and secrets from a Stainless setup is covered in
+[publishing handover](../04-migration/publishing-handover.md).
+
+**Stainless behaviour honoured**
+- Every key in the front-matter, as above. References:
+  [repo and release](../03-stainless-reference/repo-and-release.md),
+  [config reference](../03-stainless-reference/config-reference.md),
+  [key mapping — targets](../04-migration/key-mapping-targets.md).
+- Maven, NuGet and Packagist OIDC support in Stainless is **UNCONFIRMED**; stainlex uses tokens for them.
+- `release_assets` entries are a path string or `{name, path}`; `targets.node.publish.npm` (boolean
+  only) is read as `targets.typescript.publish.npm`; the object form of `publish.docker` is
+  `{image_name, registry, release_environment}` ([machine schema](https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json)).
+
+**Out of scope**
+- Creating registry accounts, namespaces or signing keys; the generated README walks the owner through it.
+
+**Evidence**
+- https://web.archive.org/web/20260517213612/https://app.stainless.com/config.schema.json (Stainless's machine config schema, Wayback capture of 2026-05-17), retrieved 2026-10-28.
+- https://www.stainless.com/docs/sdks/publish/, retrieved 2026-10-28.
+- https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
+- Each target docs page linked in the table, retrieved 2026-10-28.
+- https://github.com/lithic-com/lithic-node (`publish-npm.yml`, `bin/publish-npm`, tag v0.143.0), retrieved 2026-10-28.
+- https://github.com/anthropics/anthropic-sdk-python (tag v0.50.0, `release-doctor.yml`), retrieved 2026-10-28.
+- Notes: [raw 06 §15, §19](../99-method/raw/06-spec-targets-workflow-research.md),
+  [raw 03 §4](../99-method/raw/03-platform-and-workflow.md).
+
+**Acceptance**
+1. With `publish.npm: {auth_method: oidc}`, the generated workflow requests `id-token: write`, uses no
+   `NPM_TOKEN`, and the release doctor has no npm check.
+2. With `publish.pypi: true` and no `PYPI_TOKEN` secret, the release doctor fails and names
+   `PYPI_TOKEN`.
+3. Publishing `1.2.0-beta.1` to npm when `1.1.0` exists uses dist-tag `beta`; publishing `1.2.0` uses
+   `latest`.
+4. `codeflow.publish_packages: false` produces a forge release and no registry publish job.
+5. No generated workflow references `STAINLESS_API_KEY` or a Stainless endpoint.
+
+---
+
+**Depends on:** [F21](f21-typescript.md), [F22](f22-python.md), [F23](f23-go.md),
+[F34](f34-readme-and-repo-scaffolding.md), [F38](f38-versioning-and-release.md)
+**Applies:** [P1, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

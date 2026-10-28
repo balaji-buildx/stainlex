@@ -1,0 +1,134 @@
+---
+title: Specification index — all 46 features
+count: 46
+---
+
+# Stainlex specification — all 46 features
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless and native
+`stainless.yml` migration. Each feature below has its own self-contained page. Every page lists:
+
+- the exact `stainless.yml` keys and `x-stainless-*` extensions the feature must honour;
+- its requirements;
+- the Stainless evidence behind it;
+- its acceptance criteria.
+
+**New here?** Read [what we are building](../00-orientation/what-we-are-building.md) first, then
+[the design principles](../01-principles/principles.md). Those ten rules constrain every feature on this
+page.
+
+**Area** groups features by layer:
+
+| Area | Meaning |
+|---|---|
+| `core` | The generation pipeline |
+| `runtime` | Behaviour inside every generated SDK |
+| `target` | One output kind |
+| `artefact` | Generated files around the code |
+| `workflow` | Repos, releases and CI |
+| `platform` | Interfaces and migration |
+
+**Phase** is defined in [build order](../05-roadmap/build-order.md); phases 1–3 together are v1.0.
+
+**Status** doubles as the build tracker. Every page's front-matter carries `status: specified | in-progress | built`.
+
+**The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
+Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
+documented key at exactly one owning feature.
+
+---
+
+## All features
+
+| # | Feature | Area | Phase | Status |
+|---|---|---|---|---|
+| **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | specified |
+| **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | specified |
+| **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | specified |
+| **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | specified |
+| **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | specified |
+| **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | specified |
+| **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | specified |
+| **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | specified |
+| **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
+| **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | specified |
+| **F11** | [Authentication](f11-authentication.md) | runtime | 1 | specified |
+| **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | specified |
+| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | specified |
+| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | specified |
+| **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | specified |
+| **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | specified |
+| **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | specified |
+| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | specified |
+| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | specified |
+| **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | specified |
+| **F21** | [TypeScript target](f21-typescript.md) | target | 1 | specified |
+| **F22** | [Python target](f22-python.md) | target | 2 | specified |
+| **F23** | [Go target](f23-go.md) | target | 2 | specified |
+| **F24** | [Java target](f24-java.md) | target | 4 | specified |
+| **F25** | [Kotlin target](f25-kotlin.md) | target | 4 | specified |
+| **F26** | [Ruby target](f26-ruby.md) | target | 4 | specified |
+| **F27** | [PHP target](f27-php.md) | target | 4 | specified |
+| **F28** | [C# target](f28-csharp.md) | target | 4 | specified |
+| **F29** | [Terraform provider target](f29-terraform.md) | target | 5 | specified |
+| **F30** | [CLI target](f30-cli-target.md) | target | 5 | specified |
+| **F31** | [MCP server](f31-mcp-server.md) | target | 5 | specified |
+| **F32** | [OpenAPI target (decorated spec)](f32-openapi-target.md) | target | 4 | specified |
+| **F33** | [SQL target (Postgres extension)](f33-sql-target.md) | target | 5 | specified |
+| **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | specified |
+| **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | specified |
+| **F36** | [Code samples and docs integrations](f36-code-samples.md) | artefact | 4 | specified |
+| **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | specified |
+| **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | specified |
+| **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | specified |
+| **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | specified |
+| **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | specified |
+| **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | specified |
+| **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 3 | specified |
+| **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
+| **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 5 | specified |
+| **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | specified |
+
+---
+
+## By build phase
+
+The sequencing rationale is in [build order](../05-roadmap/build-order.md).
+
+**Phase 1 — Foundation and TypeScript** (23 features)
+[F1](f01-openapi-ingestion.md) [F2](f02-config-file.md) [F3](f03-editions.md) [F4](f04-diagnostics.md)
+[F5](f05-openapi-transforms.md) [F6](f06-resources-and-methods.md) [F7](f07-models-and-naming.md)
+[F8](f08-openapi-extensions.md) [F10](f10-client-and-environments.md) [F11](f11-authentication.md)
+[F12](f12-retries-timeouts-idempotency.md) [F13](f13-pagination.md) [F14](f14-streaming-and-websockets.md)
+[F15](f15-file-uploads.md) [F16](f16-errors.md) [F17](f17-webhooks.md) [F18](f18-escape-hatches.md)
+[F19](f19-serialisation-and-presence.md) [F20](f20-target-contract.md) [F21](f21-typescript.md)
+[F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
+
+**Phase 2 — Python, Go and migration** (9 features)
+[F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
+[F38](f38-versioning-and-release.md) [F39](f39-publishing.md) [F40](f40-preview-builds-and-ci.md)
+[F41](f41-breaking-change-detection.md) [F46](f46-stainless-migration.md)
+
+**Phase 3 — Studio and language server** (2 features). **Phases 1–3 make up v1.0.**
+[F43](f43-studio.md) [F44](f44-language-server.md)
+
+**Phase 4 — Remaining SDK languages** (7 features)
+[F24](f24-java.md) [F25](f25-kotlin.md) [F26](f26-ruby.md) [F27](f27-php.md) [F28](f28-csharp.md)
+[F32](f32-openapi-target.md) [F36](f36-code-samples.md)
+
+**Phase 5 — Non-SDK targets and docs** (5 features)
+[F29](f29-terraform.md) [F30](f30-cli-target.md) [F31](f31-mcp-server.md) [F33](f33-sql-target.md)
+[F45](f45-docs-site.md)
+
+---
+
+## By area
+
+| Area | Features |
+|---|---|
+| core | F1–F9 |
+| runtime | F10–F19 |
+| target | F20–F33 |
+| artefact | F34–F36 |
+| workflow | F37–F41 |
+| platform | F42–F46 |
