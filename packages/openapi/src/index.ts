@@ -17,3 +17,4 @@ export { createOpenapiModule } from './openapi.module.js';
 export { InputHashService } from './services/input-hash.service.js';
 export { ReferenceResolverService } from './services/reference-resolver.service.js';
 export { SpecLoaderService } from './services/spec-loader.service.js';
+export { SpecPointerService } from './services/spec-pointer.service.js';

@@ -1,9 +1,8 @@
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { ISpecDocument } from '@stainlex/openapi';
+import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
-import type { JsonPointerService } from './json-pointer.service.js';
 
 /**
  * Accounts for every spec endpoint: each is bound to a method, or is reported as not configured
@@ -16,9 +15,9 @@ import type { JsonPointerService } from './json-pointer.service.js';
  */
 export class EndpointAccountingService {
   /**
-   * @param jsonPointerService - writes the pointer that locates each unbound operation.
+   * @param specPointerService - writes the pointer that locates each unbound operation.
    */
-  constructor(private readonly jsonPointerService: JsonPointerService) {}
+  constructor(private readonly specPointerService: SpecPointerService) {}
 
   /**
    * Writes an endpoint as the config shorthand names it.
@@ -77,7 +76,7 @@ export class EndpointAccountingService {
         message: `${endpoint.key} is not bound to any method in the config, so no code is generated for it.`,
         location: {
           spec: spec.positions.positionOf(
-            this.jsonPointerService.format(['paths', endpoint.path, endpoint.httpMethod]),
+            this.specPointerService.format(['paths', endpoint.path, endpoint.httpMethod]),
           ),
           config: null,
         },

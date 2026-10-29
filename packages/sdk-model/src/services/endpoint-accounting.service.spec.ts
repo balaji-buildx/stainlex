@@ -8,13 +8,12 @@ import { describe, expect, it } from 'vitest';
 
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
-import { JsonPointerService } from './json-pointer.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 const openapiModule = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
-const endpointAccountingService = new EndpointAccountingService(new JsonPointerService());
+const endpointAccountingService = new EndpointAccountingService(openapiModule.specPointerService);
 
 /**
  * Loads the acme M0 spec, failing the test if loading reported anything.

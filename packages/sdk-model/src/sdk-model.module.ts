@@ -5,7 +5,6 @@ import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 import { ClientModelService } from './services/client-model.service.js';
 import { ConfigKeyOrderService } from './services/config-key-order.service.js';
 import { EndpointAccountingService } from './services/endpoint-accounting.service.js';
-import { JsonPointerService } from './services/json-pointer.service.js';
 import { MethodParameterService } from './services/method-parameter.service.js';
 import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelNamingService } from './services/model-naming.service.js';
@@ -30,14 +29,13 @@ export function createSdkModelModule(
   openapiModule: IOpenapiModule,
 ): ISdkModelModule {
   const keyPathService = new KeyPathService();
-  const jsonPointerService = new JsonPointerService();
   const modelNamingService = new ModelNamingService();
   const typeReferenceService = new TypeReferenceService(openapiModule.referenceResolverService);
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
-    endpointAccountingService: new EndpointAccountingService(jsonPointerService),
+    endpointAccountingService: new EndpointAccountingService(openapiModule.specPointerService),
     modelDefinitionService: new ModelDefinitionService(
-      jsonPointerService,
+      openapiModule.specPointerService,
       modelNamingService,
       typeReferenceService,
     ),

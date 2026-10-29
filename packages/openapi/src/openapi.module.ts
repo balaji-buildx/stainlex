@@ -44,5 +44,6 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
       specDiagnosticService,
     ),
     inputHashService: new InputHashService(),
+    specPointerService,
   };
 }

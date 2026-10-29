@@ -1,11 +1,11 @@
 import type { IStainlessConfig } from '@stainlex/config';
+import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
-import type { JsonPointerService } from './json-pointer.service.js';
 import type { ModelNamingService } from './model-naming.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
 
@@ -26,12 +26,12 @@ const componentSchemasSegments = ['components', 'schemas'];
  */
 export class ModelDefinitionService {
   /**
-   * @param jsonPointerService - escapes a bare model name into a schema reference.
+   * @param specPointerService - escapes a bare model name into a schema reference.
    * @param modelNamingService - PascalCases each model's config name.
    * @param typeReferenceService - follows each declared reference chain and builds the properties.
    */
   constructor(
-    private readonly jsonPointerService: JsonPointerService,
+    private readonly specPointerService: SpecPointerService,
     private readonly modelNamingService: ModelNamingService,
     private readonly typeReferenceService: TypeReferenceService,
   ) {}
@@ -92,6 +92,6 @@ export class ModelDefinitionService {
     if (value.startsWith('#')) {
       return value;
     }
-    return `#${this.jsonPointerService.format([...componentSchemasSegments, value])}`;
+    return `#${this.specPointerService.format([...componentSchemasSegments, value])}`;
   }
 }

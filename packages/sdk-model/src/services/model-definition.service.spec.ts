@@ -14,7 +14,6 @@ import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
-import { JsonPointerService } from './json-pointer.service.js';
 import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { TypeReferenceService } from './type-reference.service.js';
@@ -30,7 +29,7 @@ const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
 const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const modelDefinitionService = new ModelDefinitionService(
-  new JsonPointerService(),
+  openapiModule.specPointerService,
   new ModelNamingService(),
   new TypeReferenceService(openapiModule.referenceResolverService),
 );
@@ -153,6 +152,14 @@ describe('ModelDefinitionService', () => {
     expect(definitions.map((definition) => [definition.name, definition.resourceName])).toEqual([
       ['Account', 'accounts'],
       ['LedgerAccount', 'ledgers'],
+    ]);
+  });
+
+  it('escapes ~ and / in a bare model name when it becomes a schema reference', () => {
+    const { diagnostics } = resolveModels("      odd: 'a~b/c'\n");
+
+    expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+      "The reference '#/components/schemas/a~0b~1c' points at nothing in this spec.",
     ]);
   });
 });
