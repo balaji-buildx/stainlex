@@ -1,0 +1,15 @@
+# Two spaces, everywhere, in every editor — so an agent or a contributor whose editor
+# defaults to four does not reindent a file it only meant to touch one line of.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+# Trailing spaces are a hard line break in Markdown.
+trim_trailing_whitespace = false

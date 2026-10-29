@@ -1,0 +1,4 @@
+# Fast feedback on staged files only: lint --fix and format. Deliberately not the full gate —
+# a commit hook that takes a minute gets bypassed with --no-verify, and a bypassed hook enforces
+# nothing. The full gate runs on pre-push.
+pnpm lint-staged

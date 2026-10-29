@@ -1,0 +1,17 @@
+dist
+coverage
+pnpm-lock.yaml
+node_modules
+
+# Prose is hand-wrapped and hand-aligned. Prettier's markdown printer rewrites tables,
+# emphasis markers and line breaks across every page, which buries real edits in churn.
+*.md
+wiki
+
+# Predates the workspace; not ours to reformat.
+tools/serve-wiki.js
+
+# Fixtures are deliberately malformed inputs for the checkers, and agent tooling state is not source.
+test/fixtures
+.superpowers
+.claude

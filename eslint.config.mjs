@@ -1,0 +1,323 @@
+import eslint from '@eslint/js';
+import prettierConfig from 'eslint-config-prettier';
+import sonarjs from 'eslint-plugin-sonarjs';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+/**
+ * ---------------------------------------------------------------------------
+ * The size and complexity budget
+ * ---------------------------------------------------------------------------
+ *
+ * These numbers exist to force extraction, not to punish. When you hit one, the fix is always
+ * the same: pull a well-named unit out. **Never** an `eslint-disable` — a suppressed cap is a
+ * file nobody will ever split, and the reference codebase this project replaces is what that
+ * looks like after three years.
+ *
+ * Blank lines and comments do not count, so documenting a function costs nothing.
+ *
+ * `cognitiveComplexity` is the one worth understanding: unlike cyclomatic `complexity`, it
+ * charges extra for *nesting*, so `if` inside `for` inside `try` scores far worse than three
+ * flat branches. It is the closest mechanical proxy for "hard to read", which is the thing we
+ * actually care about.
+ */
+const budget = {
+  fileLines: 300,
+  functionLines: 60,
+  statementsPerFunction: 15,
+  cyclomaticComplexity: 8,
+  cognitiveComplexity: 10,
+  nestedBlockDepth: 3,
+  nestedCallbacks: 3,
+  parameters: 4,
+};
+
+/** Tests describe scenarios, so they are allowed to be long. They are not allowed to be wrong. */
+const testBudget = {
+  fileLines: 800,
+  functionLines: 400,
+  statementsPerFunction: 60,
+  nestedCallbacks: 6,
+};
+
+/**
+ * The size and complexity rules, shared by production code so the numbers live in one place.
+ *
+ * @param {typeof budget} limits the budget to apply
+ * @returns {Record<string, unknown>} an ESLint rules object
+ */
+function sizeRules(limits) {
+  return {
+    'max-lines': ['error', { max: limits.fileLines, skipBlankLines: true, skipComments: true }],
+    'max-lines-per-function': [
+      'error',
+      { max: limits.functionLines, skipBlankLines: true, skipComments: true },
+    ],
+    'max-statements': ['error', limits.statementsPerFunction],
+    'max-nested-callbacks': ['error', limits.nestedCallbacks],
+    ...(limits.cyclomaticComplexity === undefined
+      ? {}
+      : {
+          complexity: ['error', limits.cyclomaticComplexity],
+          'max-depth': ['error', limits.nestedBlockDepth],
+          'max-params': ['error', limits.parameters],
+          'sonarjs/cognitive-complexity': ['error', limits.cognitiveComplexity],
+        }),
+  };
+}
+
+/**
+ * Every size and complexity rule from `sizeRules`, switched off, for the SDK runtime trees.
+ *
+ * @returns {Record<string, 'off'>} an ESLint rules object
+ */
+function sizeRulesOff() {
+  return Object.fromEntries(Object.keys(sizeRules(budget)).map((rule) => [rule, 'off']));
+}
+
+/**
+ * Rules that push towards less code rather than more. Every one of these has a single
+ * mechanical answer, so an agent hitting it is told what to write instead of left to guess.
+ *
+ * @returns {Record<string, unknown>} an ESLint rules object
+ */
+function simplicityRules() {
+  return {
+    // Prefer the shorter form the language already gives you.
+    '@typescript-eslint/prefer-optional-chain': 'error',
+    '@typescript-eslint/prefer-nullish-coalescing': 'error',
+    '@typescript-eslint/prefer-string-starts-ends-with': 'error',
+    '@typescript-eslint/prefer-includes': 'error',
+    'prefer-const': 'error',
+    'prefer-template': 'error',
+    'object-shorthand': ['error', 'always'],
+    'no-else-return': ['error', { allowElseIf: false }],
+    'no-lonely-if': 'error',
+    'no-useless-return': 'error',
+    'no-unneeded-ternary': 'error',
+
+    // Dead weight. Each of these is code that reads as if it does something and does not.
+    '@typescript-eslint/no-unnecessary-condition': 'error',
+    '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+    '@typescript-eslint/no-useless-constructor': 'error',
+    'no-useless-rename': 'error',
+    'no-duplicate-imports': 'error',
+
+    // Duplication, which is P8's whole subject. Extracted, not copied.
+    'sonarjs/no-identical-functions': 'error',
+    'sonarjs/no-collapsible-if': 'error',
+    'sonarjs/no-redundant-jump': 'error',
+    'sonarjs/prefer-immediate-return': 'error',
+    'sonarjs/no-inverted-boolean-check': 'error',
+    'sonarjs/no-redundant-boolean': 'error',
+    'sonarjs/no-small-switch': 'error',
+  };
+}
+
+/**
+ * The two ways generator code may not read its environment: `process.env` directly, and
+ * `process.stdout` / `process.stderr` directly. Kept as separate entries because each has its own
+ * exemption below.
+ */
+const processEnvRestriction = {
+  object: 'process',
+  property: 'env',
+  message:
+    'Read configuration through EnvService, never process.env directly (packages/core/src/schemas/env.schema.ts).',
+};
+const processStreamRestrictions = ['stdout', 'stderr'].map((property) => ({
+  object: 'process',
+  property,
+  message:
+    'Diagnostics are data and one reporter renders them (P6). Write through the reporter, not process streams.',
+}));
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      '**/node_modules/**',
+      // Agent tooling and, in particular, git worktrees checked out beneath it. A nested worktree is
+      // a second checkout of this repository, so without this every file in it is linted twice.
+      '.claude/**',
+      '.superpowers/**',
+      // Deliberately misplaced or leaking inputs for the harness checkers' own specs.
+      'test/fixtures/**',
+      // Prose and the wiki's Python scripts are not ESLint's.
+      'wiki/**',
+    ],
+  },
+
+  eslint.configs.recommended,
+
+  // -------------------------------------------------------------------------
+  // Generator source — the strict tier: every package, app and TypeScript tool.
+  //
+  // Type-aware linting, which is what makes the rules below possible at all: nullish, boolean
+  // and exhaustiveness checks all need the type checker. `projectService` resolves each file to
+  // its own tsconfig, which is how this works across a workspace.
+  // -------------------------------------------------------------------------
+  {
+    files: [
+      'apps/**/*.ts',
+      'packages/**/*.ts',
+      'tools/**/*.ts',
+      'test/**/*.ts',
+      'vitest.config.ts',
+    ],
+    extends: [tseslint.configs.recommendedTypeChecked, tseslint.configs.stylisticTypeChecked],
+    plugins: { sonarjs },
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+      globals: { ...globals.node },
+    },
+    rules: {
+      ...sizeRules(budget),
+      ...simplicityRules(),
+
+      // A shape crossing a boundary gets an I-prefixed interface in a types file. `unknown`
+      // narrowed immediately — a catch clause, parsed YAML awaiting Ajv — is the one legitimate
+      // use, which is why `any` is the error and `unknown` is left to review.
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
+      '@typescript-eslint/no-unsafe-argument': 'error',
+      '@typescript-eslint/no-non-null-assertion': 'error',
+
+      // Every interface is `IPascalCase`; every enum is `PascalCase`. Enforced rather than
+      // reviewed, because it is the naming rule most often forgotten in a hurry.
+      '@typescript-eslint/naming-convention': [
+        'error',
+        { selector: 'interface', format: ['PascalCase'], prefix: ['I'] },
+        { selector: 'enum', format: ['PascalCase'] },
+        { selector: 'typeAlias', format: ['PascalCase'] },
+      ],
+
+      '@typescript-eslint/explicit-function-return-type': [
+        'error',
+        { allowExpressions: false, allowTypedFunctionExpressions: true },
+      ],
+      '@typescript-eslint/consistent-type-imports': [
+        'error',
+        { prefer: 'type-imports', disallowTypeAnnotations: true },
+      ],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+
+      // Async correctness. A floating promise is a silently swallowed failure, which P6
+      // prohibits outright.
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/require-await': 'error',
+      'no-return-await': 'off',
+      '@typescript-eslint/return-await': ['error', 'in-try-catch'],
+
+      // `if (someString)` and `if (someNumber)` are the two most common sources of a bug that
+      // only appears on an empty string or a zero. Say what you mean.
+      '@typescript-eslint/strict-boolean-expressions': [
+        'error',
+        { allowString: false, allowNumber: false, allowNullableObject: true },
+      ],
+
+      // Adding an enum member should break every switch that has to handle it.
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+
+      '@typescript-eslint/only-throw-error': 'error',
+      '@typescript-eslint/array-type': ['error', { default: 'array-simple' }],
+      '@typescript-eslint/member-ordering': [
+        'error',
+        {
+          default: [
+            'static-field',
+            'instance-field',
+            'constructor',
+            'static-method',
+            'instance-method',
+          ],
+        },
+      ],
+
+      eqeqeq: ['error', 'always'],
+      curly: ['error', 'all'],
+      'no-template-curly-in-string': 'error',
+      'no-param-reassign': 'error',
+
+      // Diagnostics are data, and one reporter renders them (P6). A stray console.log or direct
+      // stream write is output no `--format` flag can control.
+      'no-console': 'error',
+
+      // Configuration reaches services through EnvService, the only reader of the process
+      // environment. A direct read bypasses validation and coercion, and is how a hardcoded
+      // `?? 'dev-secret'` gets in.
+      'no-restricted-properties': ['error', processEnvRestriction, ...processStreamRestrictions],
+    },
+  },
+
+  // The CLI's reporter is the one place that renders diagnostics, so it is where output belongs.
+  {
+    files: ['apps/cli/src/services/*reporter*.ts'],
+    rules: {
+      'no-console': 'off',
+      'no-restricted-properties': ['error', processEnvRestriction],
+    },
+  },
+
+  // The two files that legitimately read the process environment: the schema that validates it,
+  // and the EnvService that hands it out typed.
+  {
+    files: ['packages/core/src/schemas/env.schema.ts', 'packages/core/src/services/env.service.ts'],
+    rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
+  },
+
+  // SDK runtime files — see code-conventions-v1.md §0. They ship verbatim into customers' SDKs and
+  // follow the shape of Stainless's published SDKs, so renaming `ClientOptions` to `IClientOptions`
+  // or splitting `core/` to meet a file cap would break a public surface. Correctness stays on:
+  // every `no-unsafe-*`, `no-floating-promises` and `strict-boolean-expressions` rule above still
+  // applies here, because those protect the SDK's users rather than our taste. Must sit after the
+  // strict tier, because a flat config's later entry is the one that wins.
+  {
+    files: ['packages/targets/*/runtime/**/*.ts'],
+    rules: {
+      '@typescript-eslint/naming-convention': 'off',
+      ...sizeRulesOff(),
+    },
+  },
+
+  // Specs, both spellings of a test directory. A describe block is a scenario, and nesting is how a
+  // scenario reads, so the structural caps that would punish one are off.
+  {
+    files: ['**/*.spec.ts', 'test/e2e/**/*.ts'],
+    rules: {
+      ...sizeRules(testBudget),
+      complexity: 'off',
+      'max-depth': 'off',
+    },
+  },
+
+  // Tooling that runs on Node before any bundler: config files and the repository scripts.
+  // These print to a terminal, so `no-console` is their interface rather than a slip.
+  {
+    files: ['**/*.config.js', '**/*.cjs', 'tools/**/*.{js,mjs}', 'eslint.config.mjs'],
+    languageOptions: { globals: { ...globals.node } },
+    rules: { 'no-console': 'off', 'max-lines': 'off' },
+  },
+
+  // The wiki server predates the workspace and is plain CommonJS.
+  {
+    files: ['tools/**/*.js', '**/*.config.js'],
+    languageOptions: { sourceType: 'commonjs' },
+  },
+
+  // Switches off every rule Prettier already decides. Must stay last: it only removes rules, and
+  // anything after it could reintroduce a formatting rule that fights the formatter.
+  prettierConfig,
+
+  // An `eslint-disable` that suppresses nothing is itself an error, so a stale one cannot sit in
+  // the codebase pretending a rule was ever a problem.
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
+);

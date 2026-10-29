@@ -40,7 +40,7 @@ contract for every target · local-first with no telemetry · editions, not surp
 
 ## Tooling
 
-- `npm install && npm run docs` serves the wiki as a browsable site at http://localhost:3100.
+- `pnpm install && pnpm wiki:serve` serves the wiki as a browsable site at http://localhost:3100.
 - `python tools/verify-wiki.py` checks links, orphans, indexes, page budget, front-matter and migration
   key coverage.
 - `python tools/generate-exports.py` regenerates `wiki/_exports/`.

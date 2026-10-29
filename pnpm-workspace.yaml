@@ -1,0 +1,38 @@
+packages:
+  - 'packages/*'
+  - 'packages/targets/*'
+  - 'apps/*'
+
+# ---------------------------------------------------------------------------
+# Supply-chain settings
+#
+# Stainlex writes code that ships into other companies' products, so a compromised
+# transitive dependency here is a compromise of every SDK it generates. These are the
+# cheap defences, adopted unchanged from Amethyst, and they require pnpm 11 — see
+# `packageManager` in package.json. Rationale per setting:
+# wiki/07-implementation/conventions/code-conventions-v1.md §7.
+# ---------------------------------------------------------------------------
+
+# Refuse any version published less than seven days ago. Nearly every published
+# npm compromise is found and yanked within hours, so the wait absorbs that
+# window at the price of never being first to a new release. When a security fix
+# must land inside the window, exempt that one package through
+# minimumReleaseAgeExclude — do not lower this number.
+minimumReleaseAge: 10080
+
+# Fail when a package's trust level drops relative to its own earlier releases: a
+# version published without the trusted-publishing provenance its predecessors
+# had is the signature of a hijacked maintainer account.
+trustPolicy: no-downgrade
+
+# Transitive dependencies must resolve from the registry. A sub-dependency
+# pointing at a git ref or a tarball URL sidesteps the registry's own controls,
+# and it is not something a direct dependency should be able to impose on us.
+blockExoticSubdeps: true
+
+# An install script runs only if its package is listed here. Install scripts
+# execute with full developer privileges before a line of our own code is read,
+# which is exactly where a compromised package does its work. Add an entry only
+# for a package that cannot function without compiling or fetching a native binary.
+allowBuilds:
+  esbuild: true # native bundler binary, used by Vite under Vitest

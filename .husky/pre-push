@@ -1,0 +1,6 @@
+# The full gate, before anything leaves this machine. Steps run cheapest-first (harness, lint,
+# typecheck, unit, end to end) so a failure surfaces as fast as it can; `pnpm check` is that order.
+# If it is slow enough to tempt you into --no-verify, fix the slow step rather than skipping the hook.
+set -e
+
+pnpm check

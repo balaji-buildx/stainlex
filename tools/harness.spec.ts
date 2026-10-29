@@ -1,0 +1,176 @@
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+
+const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
+const fixturesRoot = join(repositoryRoot, 'test', 'fixtures', 'harness');
+const temporaryRoots: string[] = [];
+
+/**
+ * Runs one of the harness checkers as the gate does, in its own process.
+ *
+ * A process rather than an import, because the contract under test is the exit code and the text
+ * a developer reads, and both belong to the script as a whole.
+ *
+ * @param checker file name under `tools/`
+ * @param root directory the checker scans, passed as `--root`
+ * @returns the finished process, with stdout and stderr as strings
+ */
+function runChecker(checker: string, root: string): SpawnSyncReturns<string> {
+  return spawnSync(process.execPath, [join(repositoryRoot, 'tools', checker), '--root', root], {
+    encoding: 'utf8',
+  });
+}
+
+/**
+ * Builds a throwaway repository containing exactly one file.
+ *
+ * @param relativePath where the file lives, POSIX-separated, relative to the new root
+ * @param content what the file holds
+ * @returns the new repository root
+ */
+async function createRepositoryWith(relativePath: string, content: string): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), 'stainlex-harness-'));
+  temporaryRoots.push(root);
+  const file = join(root, ...relativePath.split('/'));
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, content);
+  return root;
+}
+
+afterEach(async () => {
+  await Promise.all(temporaryRoots.splice(0).map((root) => rm(root, { recursive: true })));
+});
+
+describe('check-file-placement', () => {
+  it('flags a service outside services/', () => {
+    const run = runChecker('check-file-placement.mjs', join(fixturesRoot, 'misplaced'));
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      'packages/demo/src/demo.service.ts: *.service.ts belongs in services/',
+    );
+  });
+
+  it('skips runtime/ trees', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/x/runtime/src/core/error.ts',
+      'export class StainlessError extends Error {}\n',
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it('flags an interface outside interfaces/', async () => {
+    const root = await createRepositoryWith('packages/demo/src/i-thing.ts', 'export {};\n');
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('packages/demo/src/i-thing.ts: i-*.ts belongs in interfaces/');
+  });
+
+  it('flags a module file that is not at the package root', async () => {
+    const root = await createRepositoryWith(
+      'packages/demo/src/services/demo.module.ts',
+      'export {};\n',
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "packages/demo/src/services/demo.module.ts: *.module.ts belongs in the package's src/ root",
+    );
+  });
+
+  it('accepts a service in services/', async () => {
+    const root = await createRepositoryWith(
+      'apps/cli/src/services/demo.service.ts',
+      'export {};\n',
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it('flags a target writer importing generator code', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/src/services/typescript.writer.ts',
+      "import { loadConfig } from '@stainlex/config';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "packages/targets/typescript/src/services/typescript.writer.ts: a target may import only @stainlex/sdk-model, @stainlex/writer-kit and node built-ins, not '@stainlex/config'",
+    );
+  });
+
+  it('lets a target import its allowed packages, built-ins and its own files', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/src/services/typescript.writer.ts',
+      [
+        "import type { ISdkModel } from '@stainlex/sdk-model';",
+        "import { join } from 'node:path';",
+        "import { readFile } from 'fs/promises';",
+        "import { WriterKit } from '@stainlex/writer-kit';",
+        "export * from '../interfaces/i-thing';",
+        '',
+      ].join('\n'),
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it('flags a target reaching outside its own package by a relative import', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/src/services/typescript.writer.ts',
+      "import { x } from '../../../../core/src/x';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "typescript.writer.ts: a target may not import outside its own package, not '../../../../core/src/x'",
+    );
+  });
+});
+
+describe('check-no-hosted-stainless', () => {
+  it('flags pkg.stainless.com', () => {
+    const run = runChecker('check-no-hosted-stainless.mjs', join(fixturesRoot, 'hosted'));
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain('leak.service.ts');
+    expect(run.stdout).toContain('pkg.stainless.com');
+  });
+
+  it('allows X-Stainless-Lang', async () => {
+    const root = await createRepositoryWith(
+      'packages/demo/src/headers.constant.ts',
+      "export const header = 'X-Stainless-Lang';\n",
+    );
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(0);
+  });
+
+  it.each(['stainless-sdks', 'STAINLESS_API_KEY', 'stainless-app[bot]'])(
+    'flags %s case-insensitively',
+    async (identifier) => {
+      const root = await createRepositoryWith(
+        'apps/cli/src/demo.ts',
+        `export const value = '${identifier.toUpperCase()}';\n`,
+      );
+
+      const run = runChecker('check-no-hosted-stainless.mjs', root);
+
+      expect(run.status).toBe(1);
+      expect(run.stdout).toContain(`apps/cli/src/demo.ts: contains '${identifier.toLowerCase()}'`);
+    },
+  );
+});

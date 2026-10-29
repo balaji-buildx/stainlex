@@ -1,11 +1,47 @@
 {
   "name": "stainlex",
+  "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
+  "packageManager": "pnpm@11.20.0",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "docs": "node tools/serve-wiki.js"
+    "check": "pnpm harness && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e",
+    "harness": "node tools/check-file-placement.mjs && node tools/check-no-hosted-stainless.mjs",
+    "lint": "pnpm harness && eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
+    "test": "vitest run --project unit",
+    "test:e2e": "vitest run --project e2e --passWithNoTests",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "wiki:serve": "node tools/serve-wiki.js",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,mjs}": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{json,yaml,yml}": [
+      "prettier --write"
+    ]
   },
   "devDependencies": {
-    "marked": "^12.0.0"
+    "@eslint/js": "^9.18.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.18.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-sonarjs": "^3.0.1",
+    "globals": "^15.14.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.4.1",
+    "marked": "^12.0.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "vitest": "^3.2.4"
   }
 }
