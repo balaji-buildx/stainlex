@@ -34,4 +34,14 @@ export interface IStainlexCore {
    * safety net, so no process stainlex started outlives it.
    */
   stop(): Promise<void>;
+
+  /**
+   * Kills, at once and synchronously, every process the pipeline started: each check command's
+   * whole process tree and every mock server, including one still starting.
+   *
+   * @remarks
+   * The emergency path for a repeated interrupt, when the front end is about to exit and cannot
+   * wait for {@link stop}'s grace period. Nothing stainlex started may outlive it.
+   */
+  kill(): void;
 }

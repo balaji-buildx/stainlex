@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,7 @@ import {
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
+import type { IHostProcess } from '../interfaces/i-host-process.js';
 import { CliProgramService } from './cli-program.service.js';
 import { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import { ExitCodeService } from './exit-code.service.js';
@@ -74,6 +76,39 @@ async function waitFor(condition: () => boolean): Promise<boolean> {
     await delay(100);
   }
   return condition();
+}
+
+/**
+ * A stand-in for a build whose check command hangs, the way Jest can: it runs the
+ * grandchild-starting child through the given service and reports the target as failed once that
+ * child has been killed.
+ *
+ * @param childProcessService - the service the fake pipeline runs its child through.
+ * @param pidFile - where the child records its grandchild's PID.
+ * @returns a failing outcome, once the child has ended.
+ */
+async function runHangingCheck(
+  childProcessService: ChildProcessService,
+  pidFile: string,
+): Promise<IBuildOutcome> {
+  await childProcessService.run({
+    command: process.execPath,
+    args: ['-e', parentOfGrandchildScript, pidFile],
+    cwd: temporaryRoot,
+    environment: {},
+    timeoutMs: 120_000,
+    outputLimitChars: 1_000,
+  });
+  return { ...passingOutcome, failedTargets: ['typescript'], isFailing: true };
+}
+
+/** The Node process as the CLI sees it, minus the real exit: exit codes are recorded instead. */
+class FakeHostProcess extends EventEmitter implements IHostProcess {
+  readonly exitCodes: number[] = [];
+
+  exit(code: number): void {
+    this.exitCodes.push(code);
+  }
 }
 
 /** A reporter that keeps what it would print, so a spec can read it. */
@@ -132,13 +167,14 @@ async function runCli(
     build: recordAndRun,
     lint: recordAndRun,
     stop: () => Promise.resolve(),
+    kill: () => undefined,
   };
   const reporter = new CapturingReporter();
   const exitCode = await new CliProgramService(
     () => stainlexCore,
     reporter,
     new ExitCodeService(),
-    new EventEmitter(),
+    new FakeHostProcess(),
   ).run(['node', 'stainlex', ...args], '/work');
   return { exitCode, reporter, requests };
 }
@@ -315,7 +351,7 @@ describe('CliProgramService', () => {
       failingFactory,
       reporter,
       new ExitCodeService(),
-      new EventEmitter(),
+      new FakeHostProcess(),
     ).run(['node', 'stainlex', 'build'], '/work');
 
     expect(exitCode).toBe(ExitCode.internal);
@@ -329,43 +365,85 @@ describe('CliProgramService', () => {
     'on %s, kills the check commands it started with their whole tree, then exits %i',
     { timeout: 60_000 },
     async (signal, expectedExitCode) => {
-      const signalSource = new EventEmitter();
+      const hostProcess = new FakeHostProcess();
       const childProcessService = new ChildProcessService(new EnvService(), 1_000);
       const pidFile = join(temporaryRoot, `grandchild-${signal}.pid`);
       // A stand-in for a check command such as Jest: it starts a worker that runs forever, and
       // ignores SIGTERM itself, so only the tree kill can end it.
-      const hangingBuild = async (): Promise<IBuildOutcome> => {
-        await childProcessService.run({
-          command: process.execPath,
-          args: ['-e', parentOfGrandchildScript, pidFile],
-          cwd: temporaryRoot,
-          environment: {},
-          timeoutMs: 120_000,
-          outputLimitChars: 1_000,
-        });
-        return { ...passingOutcome, failedTargets: ['typescript'], isFailing: true };
-      };
+      const hangingBuild = (): Promise<IBuildOutcome> =>
+        runHangingCheck(childProcessService, pidFile);
       const stainlexCore: IStainlexCore = {
         version: '9.9.9',
         build: hangingBuild,
         lint: hangingBuild,
         stop: () => childProcessService.stopAll(),
+        kill: () => {
+          childProcessService.killAllNow();
+        },
       };
 
       const running = new CliProgramService(
         () => stainlexCore,
         new CapturingReporter(),
         new ExitCodeService(),
-        signalSource,
+        hostProcess,
       ).run(['node', 'stainlex', 'build'], temporaryRoot);
       expect(await waitFor(() => existsSync(pidFile))).toBe(true);
       const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
       expect(isRunning(grandchildPid)).toBe(true);
-      signalSource.emit(signal);
+      hostProcess.emit(signal);
 
       expect(await running).toBe(expectedExitCode);
       expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
-      expect(signalSource.listenerCount('SIGINT') + signalSource.listenerCount('SIGTERM')).toBe(0);
+      expect(hostProcess.exitCodes).toEqual([]);
+      expect(hostProcess.listenerCount('SIGINT') + hostProcess.listenerCount('SIGTERM')).toBe(0);
+    },
+  );
+
+  it(
+    'on a repeat signal during the graceful stop, kills every child tree and the mock server at once, then exits',
+    { timeout: 60_000 },
+    async () => {
+      const hostProcess = new FakeHostProcess();
+      // A grace far longer than the test, so only the repeat signal's kill can end the child.
+      const childProcessService = new ChildProcessService(new EnvService(), 600_000);
+      const pidFile = join(temporaryRoot, 'grandchild-repeat.pid');
+      // A stand-in for Prism: a server process outside the child-process registry.
+      const mockServerStandIn = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+        stdio: 'ignore',
+      });
+      const hangingBuild = (): Promise<IBuildOutcome> =>
+        runHangingCheck(childProcessService, pidFile);
+      const stainlexCore: IStainlexCore = {
+        version: '9.9.9',
+        build: hangingBuild,
+        lint: hangingBuild,
+        stop: () => childProcessService.stopAll(),
+        kill: () => {
+          childProcessService.killAllNow();
+          mockServerStandIn.kill('SIGKILL');
+        },
+      };
+
+      const running = new CliProgramService(
+        () => stainlexCore,
+        new CapturingReporter(),
+        new ExitCodeService(),
+        hostProcess,
+      ).run(['node', 'stainlex', 'build'], temporaryRoot);
+      expect(await waitFor(() => existsSync(pidFile))).toBe(true);
+      const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+      const mockServerPid = mockServerStandIn.pid ?? 0;
+      expect(isRunning(grandchildPid) && isRunning(mockServerPid)).toBe(true);
+
+      hostProcess.emit('SIGTERM');
+      hostProcess.emit('SIGTERM');
+
+      expect(hostProcess.exitCodes).toEqual([ExitCode.terminated]);
+      expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+      expect(await waitFor(() => !isRunning(mockServerPid))).toBe(true);
+      expect(await running).toBe(ExitCode.terminated);
+      expect(hostProcess.listenerCount('SIGINT') + hostProcess.listenerCount('SIGTERM')).toBe(0);
     },
   );
 });

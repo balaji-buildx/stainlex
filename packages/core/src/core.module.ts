@@ -30,7 +30,8 @@ import { TargetBuildService } from './services/target-build.service.js';
  * @remarks
  * - Every child process (check commands) goes through one `ChildProcessService`, so `stop` can
  *   kill whatever is running. The mock server is stopped by the check that started it, in a
- *   `finally`, once `stop` has ended that check's test command.
+ *   `finally`, once `stop` has ended that check's test command. `kill` reaches both at once: the
+ *   check commands' trees and every Prism the mock-server adapter has running, starting ones too.
  * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
  *   Prism; `IClock` and `IRandom` to `options`. Nothing in M0 reads the clock yet; it is bound here
  *   so the first stage that needs time takes it from the port rather than from `Date`.
@@ -48,6 +49,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const writerKitModule = createWriterKitModule(writers, options.random);
   const version = readGeneratorVersion();
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
+  const { mockServer } = createMockServerModule();
   const targetBuildService = new TargetBuildService({
     writers,
     typeScriptWriter,
@@ -58,7 +60,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       childProcessService,
       checkCommandTimeoutMs,
     ),
-    mockServer: createMockServerModule().mockServer,
+    mockServer,
     generatorVersion: version,
   });
   const buildService = new BuildService({
@@ -74,6 +76,10 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     build: (request) => buildService.build(request),
     lint: (request) => buildService.lint(request),
     stop: () => childProcessService.stopAll(),
+    kill: (): void => {
+      childProcessService.killAllNow();
+      mockServer.killAll();
+    },
   };
 }
 

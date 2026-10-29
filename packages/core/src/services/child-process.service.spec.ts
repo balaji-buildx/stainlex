@@ -126,6 +126,26 @@ describe('ChildProcessService', () => {
     },
   );
 
+  it(
+    'killAllNow kills a child and its grandchild at once, even during a graceful stop',
+    { timeout: 60_000 },
+    async () => {
+      // A long grace, so only killAllNow can end the SIGTERM-ignoring child within the test.
+      const service = new ChildProcessService(new EnvService(), 600_000);
+      const pidFile = nextPidFile();
+      const running = service.run(nodeScript(parentOfGrandchildScript, pidFile));
+      expect(await waitFor(() => existsSync(pidFile))).toBe(true);
+      const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+      const stopping = service.stopAll();
+
+      service.killAllNow();
+
+      await running;
+      await stopping;
+      expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+    },
+  );
+
   it('a timeout kills the child and the grandchild it started', { timeout: 60_000 }, async () => {
     const service = new ChildProcessService(new EnvService(), 1_000);
     const pidFile = nextPidFile();

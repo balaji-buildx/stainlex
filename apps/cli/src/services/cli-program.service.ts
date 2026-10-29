@@ -7,7 +7,7 @@ import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-available.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
-import type { ISignalSource } from '../interfaces/i-signal-source.js';
+import type { IHostProcess } from '../interfaces/i-host-process.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 
@@ -26,23 +26,28 @@ import type { ExitCodeService } from './exit-code.service.js';
  * - The pipeline is created inside the run, so even a failure while wiring it is reported and exits
  *   `3`, rather than escaping as Node's own uncaught error.
  * - No process stainlex started may outlive it. A check command runs in its own process group,
- *   which a terminal's Ctrl+C does not reach, so on SIGINT or SIGTERM the pipeline is stopped: every
- *   child is killed with its tree, the run finishes with those steps failed, and the exit code is
- *   `130` or `143`. The pipeline is stopped again on the way out, whatever the exit path, as a
- *   safety net. A second Ctrl+C gets Node's default and ends stainlex at once.
+ *   which a terminal's Ctrl+C does not reach, and a mock server is not signalled at all when the
+ *   signal comes from `kill` or a supervisor. So:
+ *   - on the first SIGINT or SIGTERM the pipeline is stopped gracefully: every child is killed with
+ *     its tree, the run finishes with those steps failed, and the exit code is `130` or `143`;
+ *   - on a repeat signal, which may arrive during that grace period, every process the pipeline
+ *     started is killed at once and synchronously, and stainlex exits `130` or `143` straight away;
+ *   - on every exit path the pipeline is stopped again as a safety net, and the handlers stay in
+ *     place until that stop has finished, so a signal during it is still handled.
  */
 export class CliProgramService {
   /**
    * @param createStainlexCore - creates the pipeline; called once per run.
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
    * @param exitCodeService - maps outcomes and errors to exit codes.
-   * @param signalSource - where SIGINT and SIGTERM arrive: the process itself in production.
+   * @param hostProcess - where SIGINT and SIGTERM arrive and how to exit: the Node process in
+   *   production.
    */
   constructor(
     private readonly createStainlexCore: () => IStainlexCore,
     private readonly diagnosticsReporterService: DiagnosticsReporterService,
     private readonly exitCodeService: ExitCodeService,
-    private readonly signalSource: ISignalSource,
+    private readonly hostProcess: IHostProcess,
   ) {}
 
   /**
@@ -67,7 +72,8 @@ export class CliProgramService {
   }
 
   /**
-   * Runs the command, stopping the pipeline on SIGINT or SIGTERM and always on the way out.
+   * Runs the command, stopping the pipeline on SIGINT or SIGTERM, killing it outright on a repeat
+   * signal, and always stopping it on the way out.
    *
    * @returns the command's exit code, or `130` or `143` when a signal interrupted it.
    */
@@ -76,23 +82,26 @@ export class CliProgramService {
     runCommand: () => Promise<ExitCode>,
   ): Promise<ExitCode> {
     const interruptions: ExitCode[] = [];
-    const stopOnInterrupt = (): void => {
-      interruptions.push(ExitCode.interrupted);
-      void stainlexCore.stop();
+    const handleSignal = (exitCode: ExitCode): void => {
+      interruptions.push(exitCode);
+      if (interruptions.length === 1) {
+        void stainlexCore.stop();
+        return;
+      }
+      stainlexCore.kill();
+      this.hostProcess.exit(exitCode);
     };
-    const stopOnTerminate = (): void => {
-      interruptions.push(ExitCode.terminated);
-      void stainlexCore.stop();
-    };
-    this.signalSource.once('SIGINT', stopOnInterrupt);
-    this.signalSource.once('SIGTERM', stopOnTerminate);
+    const onInterrupt = (): void => handleSignal(ExitCode.interrupted);
+    const onTerminate = (): void => handleSignal(ExitCode.terminated);
+    this.hostProcess.on('SIGINT', onInterrupt);
+    this.hostProcess.on('SIGTERM', onTerminate);
     try {
       const exitCode = await runCommand();
       return interruptions[0] ?? exitCode;
     } finally {
-      this.signalSource.off('SIGINT', stopOnInterrupt);
-      this.signalSource.off('SIGTERM', stopOnTerminate);
       await stainlexCore.stop();
+      this.hostProcess.off('SIGINT', onInterrupt);
+      this.hostProcess.off('SIGTERM', onTerminate);
     }
   }
 

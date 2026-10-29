@@ -169,4 +169,19 @@ describe('PrismMockServer', () => {
       await expect(outcome).rejects.toThrow(/missing/);
     },
   );
+
+  it(
+    'killAll kills a running Prism synchronously, freeing its port',
+    { timeout: integrationTimeoutMs },
+    async () => {
+      const mockServer = new PrismMockServer();
+      const port = await findFreePort();
+      const handle = await mockServer.start(fixtureSpecPath, port);
+
+      mockServer.killAll();
+      await handle.stop();
+
+      await expect(fetch(`${handle.baseUrl}/accounts/acc_1`)).rejects.toThrow();
+    },
+  );
 });

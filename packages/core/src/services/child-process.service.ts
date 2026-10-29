@@ -1,4 +1,4 @@
-import { type ChildProcessByStdio, spawn } from 'node:child_process';
+import { type ChildProcessByStdio, spawn, spawnSync } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -27,8 +27,8 @@ const leadingLowSurrogatePattern = /^[\uDC00-\uDFFF]/;
  *     own work, and after a grace period everything left in its group is sent `SIGKILL`.
  *   - Windows: `taskkill /T /F` walks the tree; there is no polite signal to send first.
  * - Because a POSIX child leads its own group, a terminal's Ctrl+C does not reach it. Whoever owns
- *   the process (the CLI) must call {@link stopAll} when it is interrupted, so no child outlives
- *   stainlex.
+ *   the process (the CLI) must call {@link stopAll} when it is interrupted, and {@link killAllNow}
+ *   when it is interrupted again and about to exit, so no child outlives stainlex.
  */
 export class ChildProcessService {
   private readonly activeChildren = new Set<IActiveChildProcess>();
@@ -120,6 +120,34 @@ export class ChildProcessService {
   async stopAll(): Promise<void> {
     this.isStopping = true;
     await Promise.all([...this.activeChildren].map((activeChild) => this.killTree(activeChild)));
+  }
+
+  /**
+   * Kills every running child with its whole tree at once, synchronously, with no grace period,
+   * and refuses to start any more.
+   *
+   * @remarks
+   * The emergency path for a second interrupt, when stainlex is about to exit and cannot wait: on
+   * POSIX each child's process group is sent `SIGKILL`; on Windows `taskkill /T /F` is run to
+   * completion for each tree. A graceful {@link stopAll} still in its grace period is overtaken.
+   */
+  killAllNow(): void {
+    this.isStopping = true;
+    for (const { child } of this.activeChildren) {
+      const { pid } = child;
+      if (pid === undefined) {
+        continue;
+      }
+      if (isWindows) {
+        spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], {
+          stdio: 'ignore',
+          windowsHide: true,
+        });
+      } else {
+        this.signal(-pid, 'SIGKILL');
+      }
+      child.kill('SIGKILL');
+    }
   }
 
   /**

@@ -17,4 +17,14 @@ export interface IMockServer {
    * @throws MockServerStartException when it does not answer within the start-up limit.
    */
   start(specPath: string, port: number): Promise<IMockServerHandle>;
+
+  /**
+   * Kills, at once and synchronously, every server this adapter started that is still running,
+   * including one still starting up.
+   *
+   * @remarks
+   * The emergency path for a second interrupt, when stainlex is about to exit and cannot wait for
+   * {@link IMockServerHandle.stop}: no server may outlive stainlex holding its port.
+   */
+  killAll(): void;
 }

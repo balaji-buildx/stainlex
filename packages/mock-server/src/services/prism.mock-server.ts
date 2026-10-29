@@ -23,6 +23,9 @@ const probeTimeoutMs = 500;
 /** The line Prism prints once it is bound to its port, which an unrelated server never prints. */
 const listeningMessage = 'Prism is listening';
 
+/** How long Prism has to exit after `SIGTERM` before it is killed outright. */
+const stopGraceMs = 3_000;
+
 /** How much of Prism's output is kept for an error message. */
 const outputTailChars = 2000;
 
@@ -43,8 +46,13 @@ const prismBinSpecifier = '@stoplight/prism-cli/dist/index.js';
  * port, or one that took it between the check and the spawn, is never mistaken for the mock: Prism
  * exits on the clash and never prints the line. Prism's output is drained into a bounded buffer
  * from the first byte, because it logs every request and a full pipe would block it.
+ *
+ * Every Prism process is tracked from its spawn until it exits, so {@link killAll} reaches one that is
+ * still starting, and stopping one is bounded: `SIGTERM`, then `SIGKILL` after a grace period.
  */
 export class PrismMockServer implements IMockServer {
+  private readonly liveProcesses = new Set<IPrismProcess>();
+
   /**
    * Starts Prism for a spec and waits until it answers.
    *
@@ -74,6 +82,15 @@ export class PrismMockServer implements IMockServer {
         await this.terminate(prism);
       },
     };
+  }
+
+  /**
+   * Kills every Prism process that is still running, synchronously.
+   */
+  killAll(): void {
+    for (const prism of this.liveProcesses) {
+      prism.child.kill('SIGKILL');
+    }
   }
 
   /**
@@ -109,6 +126,7 @@ export class PrismMockServer implements IMockServer {
       exited: new Promise<void>((resolve) => {
         const markExited = (): void => {
           hasExited = true;
+          this.liveProcesses.delete(prism);
           resolve();
         };
         child.once('exit', markExited);
@@ -119,6 +137,7 @@ export class PrismMockServer implements IMockServer {
       }),
       readOutputTail: () => outputTail.trim(),
     };
+    this.liveProcesses.add(prism);
     return prism;
   }
 
@@ -193,10 +212,24 @@ export class PrismMockServer implements IMockServer {
 
   /**
    * Ends the process and waits for it to exit, so the port is free afterwards.
+   *
+   * @remarks
+   * Bounded, so the caller's `finally` can never hang: `SIGTERM` first, and `SIGKILL` once the grace
+   * period has passed without an exit.
    */
   private async terminate(prism: IPrismProcess): Promise<void> {
+    if (prism.hasExited()) {
+      return;
+    }
+    prism.child.kill('SIGTERM');
+    const grace = new AbortController();
+    await Promise.race([
+      prism.exited,
+      delay(stopGraceMs, undefined, { signal: grace.signal }).catch(() => undefined),
+    ]);
+    grace.abort();
     if (!prism.hasExited()) {
-      prism.child.kill();
+      prism.child.kill('SIGKILL');
     }
     await prism.exited;
   }
