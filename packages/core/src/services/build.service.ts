@@ -26,7 +26,8 @@ const noTargets: ITargetsOutcome = { writtenTargets: [], failedTargets: [], erro
  * - Every stage reports all of its findings and the run carries on (F4), with two stops before the
  *   SDK model is built and before anything is written:
  *   - a config that fails validation, or a spec that is not valid OpenAPI (rulings R12, R28). The
- *     run ends with the findings so far, and `--fail-on` decides the exit;
+ *     run ends with the findings so far. For `lint`, `--fail-on` decides the exit; for `build`,
+ *     which then writes nothing, the run fails whatever `--fail-on` says (ruling G45);
  *   - a Fatal. The stage that finds it throws `PipelineStoppedException`; this service turns that
  *     into a failing outcome holding every finding, the Fatal included, so none is lost.
  * - Diagnostics below the Fatal do not stop the build: with `--fail-on warning` a build with one
@@ -91,7 +92,10 @@ export class BuildService {
   ): Promise<IBuildOutcome> {
     const sources = this.loadSources(request, collector);
     if (sources === null) {
-      return this.toOutcome(request, collector, noTargets);
+      const outcome = this.toOutcome(request, collector, noTargets);
+      // A build that stops before the SDK model writes nothing: a failed build step (F42), so
+      // `--fail-on never` cannot turn it into a success (ruling G45).
+      return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
     }
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
     if (lastStage === BuildStage.buildSdkModel) {

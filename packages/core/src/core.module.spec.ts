@@ -100,7 +100,7 @@ describe('createStainlexCore', () => {
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
 
-  it('leaves the exit to --fail-on when it stops on an invalid config', async () => {
+  it('fails a build that stops on an invalid config even with --fail-on never, as nothing was written', async () => {
     const request = prepareFixture(
       'stainless.yml',
       (text) =>
@@ -110,8 +110,37 @@ describe('createStainlexCore', () => {
 
     const outcome = await core.build(request);
 
-    expect(outcome.isFailing).toBe(false);
+    expect(outcome).toMatchObject({ writtenTargets: [], error: null, isFailing: true });
     expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('fails a build on a spec that is not valid OpenAPI even with --fail-on never', async () => {
+    const request = prepareFixture(
+      'openapi.yml',
+      (text) => text.replace('title: Acme API', 'title: [Acme API]'),
+      FailOnThreshold.never,
+    );
+
+    const outcome = await core.build(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toContain('OAS/NotValid');
+    expect(outcome).toMatchObject({ writtenTargets: [], isFailing: true });
+  });
+
+  it('leaves the exit of lint to --fail-on when it stops on an invalid config', async () => {
+    const request = prepareFixture(
+      'stainless.yml',
+      (text) =>
+        text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+      FailOnThreshold.never,
+    );
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      'Config/SchemaViolation',
+    );
+    expect(outcome.isFailing).toBe(false);
   });
 
   it('turns a Fatal into a failing outcome holding it, with nothing written', async () => {
