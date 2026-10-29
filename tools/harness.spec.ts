@@ -126,6 +126,47 @@ describe('check-file-placement', () => {
     expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
   });
 
+  it('flags a runtime file importing generator code', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/runtime/src/core/error.ts',
+      "import type { ISdkModel } from '@stainlex/sdk-model';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "packages/targets/typescript/runtime/src/core/error.ts: a runtime file may not import generator code, not '@stainlex/sdk-model'",
+    );
+  });
+
+  it('lets a runtime file import its own files and third-party packages', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/runtime/src/client.ts',
+      [
+        "import { StainlessError } from './core/error';",
+        "import { fetch } from 'undici';",
+        '',
+      ].join('\n'),
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it('flags a runtime file reaching outside runtime/ by a relative import', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/runtime/src/client.ts',
+      "import { writeSdk } from '../../src/services/typescript.writer';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "client.ts: a runtime file may not import outside its own runtime/ tree, not '../../src/services/typescript.writer'",
+    );
+  });
+
   it('flags a target reaching outside its own package by a relative import', async () => {
     const root = await createRepositoryWith(
       'packages/targets/typescript/src/services/typescript.writer.ts',

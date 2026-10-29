@@ -16,34 +16,10 @@
 // Usage: node tools/check-no-hosted-stainless.mjs [--root <dir>]   (default: the repository)
 // Output: one `<relative path>: contains '<identifier>'` line per hit on stdout; exit 1 if any.
 
-import { readdir, readFile } from 'node:fs/promises';
-import { join, relative, sep } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
-
-/**
- * Reads `--root`, falling back to the repository this script lives in.
- *
- * The flag exists so the checker's own specs can point it at a fixture tree instead of the real one.
- *
- * @returns {string} absolute directory to scan
- */
-function resolveProjectRoot() {
-  const flagIndex = process.argv.indexOf('--root');
-
-  if (flagIndex === -1) {
-    return fileURLToPath(new URL('..', import.meta.url));
-  }
-
-  const value = process.argv[flagIndex + 1];
-
-  if (value === undefined) {
-    console.error('--root needs a directory.');
-    process.exit(2);
-  }
-
-  return value;
-}
+import { resolveProjectRoot, toRelativePath, walk } from './lib/source-walk.mjs';
 
 const projectRoot = resolveProjectRoot();
 
@@ -58,36 +34,10 @@ const hostedIdentifiers = [
   'stainless-app[bot]',
 ];
 
-/**
- * Yields every file under a directory, never entering a skipped one.
- *
- * @param {string} directory absolute path to walk
- * @returns {AsyncGenerator<string>} absolute file paths
- */
-async function* walk(directory) {
-  let entries;
-
-  try {
-    entries = await readdir(directory, { withFileTypes: true });
-  } catch {
-    return;
-  }
-
-  for (const entry of entries) {
-    const path = join(directory, entry.name);
-
-    if (!entry.isDirectory()) {
-      yield path;
-    } else if (!skippedDirectories.has(entry.name)) {
-      yield* walk(path);
-    }
-  }
-}
-
 const violations = [];
 
 for (const directory of scannedDirectories) {
-  for await (const absolutePath of walk(join(projectRoot, directory))) {
+  for await (const absolutePath of walk(join(projectRoot, directory), skippedDirectories)) {
     const buffer = await readFile(absolutePath);
 
     // A NUL byte means a binary file (an image, an archive) — nothing to read as text.
@@ -96,7 +46,7 @@ for (const directory of scannedDirectories) {
     }
 
     const text = buffer.toString('utf8').toLowerCase();
-    const path = relative(projectRoot, absolutePath).split(sep).join('/');
+    const path = toRelativePath(projectRoot, absolutePath);
 
     for (const identifier of hostedIdentifiers) {
       if (text.includes(identifier)) {
