@@ -7,13 +7,14 @@ import type { DiagnosticSeverity } from '@stainlex/diagnostics';
 export interface IEditionSwitchDefinition {
   /** The behaviour the switch turns on, as a sentence opening: `Per-endpoint security`. */
   behaviour: string;
-  /** The features that will honour it, as written in a finding: `F11`, `F21 and F34`. */
+  /** The features that will honour it, as written in a finding: `F11`, `F7`. */
   features: string;
   /**
    * The severity of the `Config/NotYetHonoured` raised while it is on and not honoured.
    *
    * @remarks
-   * Error when building anyway would be silently wrong output (G11), Warning otherwise (G43).
+   * F2's tier rule decides it: Error when the switch would change the output of a target stainlex
+   * is generating (G49), which every M0 switch does.
    */
   severity: DiagnosticSeverity;
 }

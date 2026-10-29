@@ -291,7 +291,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ]);
   });
 
-  it('edition 2026-05-06 and typescript.2025-10-10 raise one finding per switch, each naming its features', () => {
+  it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per switch, each naming its features', () => {
     const diagnostics = reportSwitches(
       'every-switch.yml',
       [
@@ -318,22 +318,22 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         'Per-endpoint security, which edition 2026-05-06 switches on, is not honoured yet (F11, phase 1).',
       ],
       [
-        DiagnosticSeverity.warning,
+        DiagnosticSeverity.error,
         'edition',
         null,
         'Union variant names that prefer the schema title, which edition 2026-05-06 switches on, is not honoured yet (F7, phase 1).',
       ],
       [
-        DiagnosticSeverity.warning,
+        DiagnosticSeverity.error,
         'edition',
         null,
         'The V2 normalizer, which edition 2026-05-06 switches on, is not honoured yet (F7, phase 1).',
       ],
       [
-        DiagnosticSeverity.warning,
+        DiagnosticSeverity.error,
         'targets.typescript.edition',
         'typescript',
-        'pnpm as the default package manager, which edition typescript.2025-10-10 switches on, is not honoured yet (F21 and F34, phase 1).',
+        'pnpm as the default package manager, which edition typescript.2025-10-10 switches on, is not honoured yet (F21, phase 1).',
       ],
     ]);
   });

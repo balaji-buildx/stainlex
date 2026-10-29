@@ -105,7 +105,7 @@ export class EditionService {
 
   /**
    * Reports every edition switch that is on, because no M0 feature honours one yet (rulings G11,
-   * G43; P1: never silently wrong output).
+   * G43, G49; P1: never silently wrong output).
    *
    * @param config - the validated config, which holds the opt-out keys.
    * @param editions - what `resolve` returned for this config.

@@ -80,8 +80,8 @@ describe('createStainlexCore', () => {
         .map((diagnostic) => [diagnostic.severity, diagnostic.message.slice(0, 22)]),
     ).toEqual([
       ['error', 'Per-endpoint security,'],
-      ['warning', 'Union variant names th'],
-      ['warning', 'The V2 normalizer, whi'],
+      ['error', 'Union variant names th'],
+      ['error', 'The V2 normalizer, whi'],
     ]);
     expect(outcome.isFailing).toBe(true);
   });

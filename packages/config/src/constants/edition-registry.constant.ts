@@ -9,15 +9,15 @@ export const topLevelEditionScope = 'topLevel';
 
 /**
  * What each edition switch changes and which features honour it, keyed by the switch so no switch
- * can be left out (F3's registry table, "Owner" column; rulings G11 and G43).
+ * can be left out (F3's registry table, "Owner" column; rulings G11, G43 and G49).
  *
  * @remarks
  * - No M0 feature honours a switch, so every switch that is on raises `Config/NotYetHonoured`
  *   naming its features (`EditionService.reportUnhonouredSwitches`), rather than building output
  *   that silently ignores the edition.
- * - Per-endpoint security is an Error (G11): building without it sends every credential on every
- *   request. The others are Warnings (G43).
- * - pnpm belongs to F21 (the edition) and F34 (the package scaffolding it changes).
+ * - Every switch is an Error, by F2's tier rule (G49): each would change the output of a target
+ *   stainlex is generating, so building without it is output that silently diverges (P2). A config
+ *   on a recent edition fails `build` until each switch is opted out or honoured.
  */
 export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSwitchDefinition>> = {
   [EditionSwitch.perEndpointSecurity]: {
@@ -28,17 +28,17 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
   [EditionSwitch.unionVariantNameFromTitle]: {
     behaviour: 'Union variant names that prefer the schema title',
     features: 'F7',
-    severity: DiagnosticSeverity.warning,
+    severity: DiagnosticSeverity.error,
   },
   [EditionSwitch.normalizerV2]: {
     behaviour: 'The V2 normalizer',
     features: 'F7',
-    severity: DiagnosticSeverity.warning,
+    severity: DiagnosticSeverity.error,
   },
   [EditionSwitch.typescriptPnpm]: {
     behaviour: 'pnpm as the default package manager',
-    features: 'F21 and F34',
-    severity: DiagnosticSeverity.warning,
+    features: 'F21',
+    severity: DiagnosticSeverity.error,
   },
 };
 
