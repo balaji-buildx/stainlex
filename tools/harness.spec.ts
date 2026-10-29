@@ -228,6 +228,18 @@ describe('check-no-hosted-stainless', () => {
     expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(0);
   });
 
+  it('scans the whole tree of a generated SDK with --sdk-output', async () => {
+    const root = await createRepositoryWith(
+      'src/client.ts',
+      "export const registry = 'https://pkg.stainless.com/acme';\n",
+    );
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(0);
+    const run = runChecker('check-no-hosted-stainless.mjs', root, '--sdk-output');
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain("src/client.ts: contains 'pkg.stainless.com'");
+  });
+
   it.each(['stainless-sdks', 'STAINLESS_API_KEY', 'stainless-app[bot]'])(
     'flags %s case-insensitively',
     async (identifier) => {

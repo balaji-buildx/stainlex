@@ -16,10 +16,14 @@
     "test": "vitest run --root ../.. --project unit packages/core/"
   },
   "dependencies": {
+    "@stainlex/artefacts": "workspace:*",
+    "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/mock-server": "workspace:*",
+    "@stainlex/openapi": "workspace:*",
+    "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/source-positions": "workspace:*",
+    "@stainlex/target-typescript": "workspace:*",
     "@stainlex/writer-kit": "workspace:*"
-  },
-  "devDependencies": {
-    "@stainlex/target-typescript": "workspace:*"
   }
 }

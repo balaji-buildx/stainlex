@@ -1,0 +1,83 @@
+import { readFileSync } from 'node:fs';
+
+import { createArtefactsModule } from '@stainlex/artefacts';
+import { createConfigModule } from '@stainlex/config';
+import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import { createMockServerModule } from '@stainlex/mock-server';
+import { createOpenapiModule } from '@stainlex/openapi';
+import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { createTypescriptModule } from '@stainlex/target-typescript';
+import { createWriterKitModule } from '@stainlex/writer-kit';
+
+import type { ICoreOptions } from './interfaces/i-core-options.js';
+import type { IPackageManifest } from './interfaces/i-package-manifest.js';
+import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import { BuildService } from './services/build.service.js';
+import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
+import { EnvService } from './services/env.service.js';
+import { TargetBuildService } from './services/target-build.service.js';
+
+/**
+ * The composition root: joins every package's module and binds each port to its adapter
+ * (architecture v2).
+ *
+ * @param options - the clock and randomness the front end binds.
+ * @returns the pipeline every front end calls.
+ * @remarks
+ * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
+ *   Prism; `IClock` and `IRandom` to `options`. Nothing in M0 reads the clock yet; it is bound here
+ *   so the first stage that needs time takes it from the port rather than from `Date`.
+ * - There is no dependency-injection framework. Each module is created once, so a stateless service
+ *   is shared by every stage that needs it.
+ */
+export function createStainlexCore(options: ICoreOptions): IStainlexCore {
+  const { yamlSourceService } = createSourcePositionsModule();
+  const diagnosticsModule = createDiagnosticsModule();
+  const configModule = createConfigModule(yamlSourceService);
+  const openapiModule = createOpenapiModule(yamlSourceService);
+  const { sdkModelBuilderService } = createSdkModelModule(configModule, openapiModule);
+  const { typeScriptWriter } = createTypescriptModule();
+  const writers = [typeScriptWriter];
+  const writerKitModule = createWriterKitModule(writers, options.random);
+  const version = readGeneratorVersion();
+  const targetBuildService = new TargetBuildService({
+    writers,
+    typeScriptWriter,
+    artefactsModule: createArtefactsModule(),
+    outputFileWriterService: writerKitModule.outputFileWriterService,
+    checkCommandRunnerService: new CheckCommandRunnerService(
+      writerKitModule.targetWriterRegistryService,
+      new EnvService(),
+    ),
+    mockServer: createMockServerModule().mockServer,
+    generatorVersion: version,
+  });
+  const buildService = new BuildService({
+    diagnosticsModule,
+    configModule,
+    openapiModule,
+    sdkModelBuilderService,
+    targetBuildService,
+    shippedTargets: writers.map((writer) => writer.target),
+  });
+  return {
+    version,
+    build: (request) => buildService.build(request),
+    lint: (request) => buildService.lint(request),
+  };
+}
+
+/**
+ * Reads the generator's version from `@stainlex/core`'s own `package.json`, its one declaration.
+ *
+ * @remarks
+ * The path is relative to this file, which sits one level below the package root both as source
+ * (`src/`) and as build output (`dist/`). The manifest is stainlex's own file, shipped beside this
+ * code and never user input, so it is typed rather than validated.
+ */
+function readGeneratorVersion(): string {
+  const manifestPath = new URL('../package.json', import.meta.url);
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IPackageManifest;
+  return manifest.version;
+}

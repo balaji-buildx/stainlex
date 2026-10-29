@@ -10,5 +10,5 @@
     "sourceMap": false
   },
   "include": ["tools/**/*.ts", "test/**/*.ts", "vitest.config.ts"],
-  "exclude": ["test/fixtures"]
+  "exclude": ["test/fixtures", "test/e2e/.tmp"]
 }

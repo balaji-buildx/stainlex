@@ -1,0 +1,15 @@
+import type { FailOnThreshold } from '@stainlex/diagnostics';
+
+/**
+ * What a front end asks the pipeline to build or lint.
+ */
+export interface IBuildRequest {
+  /** Where stainlex was run; the search for the workspace file and the config starts here. */
+  startDirectory: string;
+  /** The `--config` path, relative to `startDirectory`, or `null` to discover it. */
+  configOverride: string | null;
+  /** The `--spec` paths, relative to `startDirectory`. Empty to discover the spec. */
+  specOverrides: readonly string[];
+  /** The lowest severity that fails the run (`--fail-on`). */
+  failOn: FailOnThreshold;
+}

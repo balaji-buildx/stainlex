@@ -2,6 +2,7 @@ export {
   mockServerBaseUrl,
   mockServerHost,
   mockServerPort,
+  testBaseUrlVariable,
 } from './constants/mock-server-address.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';

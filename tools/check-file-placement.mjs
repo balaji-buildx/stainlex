@@ -36,13 +36,15 @@ const projectRoot = resolveProjectRoot();
  * Add a row here rather than inventing a folder in a pull request — this table is the definition.
  * The three adapter rows are the role nouns the conventions page names as examples
  * (`typescript.writer.ts`, `prism.mock-server.ts`, `env-secret.provider.ts`); a new role noun is a
- * new row.
+ * new row, as `system.clock.ts` and `crypto.random.ts` (the `IClock` and `IRandom` adapters) are.
  */
 const folderBySuffix = [
   { suffix: '.service.ts', folder: 'services' },
   { suffix: '.writer.ts', folder: 'services' },
   { suffix: '.mock-server.ts', folder: 'services' },
   { suffix: '.provider.ts', folder: 'services' },
+  { suffix: '.clock.ts', folder: 'services' },
+  { suffix: '.random.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },
   { suffix: '.exception.ts', folder: 'exceptions' },

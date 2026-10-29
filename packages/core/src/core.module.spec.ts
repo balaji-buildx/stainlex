@@ -1,0 +1,138 @@
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { FailOnThreshold } from '@stainlex/diagnostics';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createStainlexCore } from './core.module.js';
+import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
+import type { IBuildRequest } from './interfaces/i-build-request.js';
+
+const fixtureDirectory = fileURLToPath(new URL('../../../test/fixtures/acme/m0/', import.meta.url));
+
+/**
+ * The stop rules of the pipeline, through the real composition root. None of these runs reaches a
+ * target's lint or test step, so they need no toolchain and run from the OS temp directory; the full
+ * build is the end-to-end suite's.
+ */
+describe('createStainlexCore', () => {
+  const core = createStainlexCore({
+    clock: { now: () => new Date(0) },
+    random: { nextFloat: () => 0.5 },
+  });
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-core-'));
+  let counter = 0;
+
+  afterAll(() => {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  /**
+   * Copies the acme fixture and applies an edit to one of its files.
+   *
+   * @returns a request for the copy.
+   */
+  function prepareFixture(
+    file: string,
+    edit: (text: string) => string,
+    failOn: FailOnThreshold = FailOnThreshold.error,
+  ): IBuildRequest {
+    counter += 1;
+    const directory = join(temporaryRoot, `run-${counter}`);
+    cpSync(fixtureDirectory, directory, { recursive: true });
+    const path = join(directory, file);
+    writeFileSync(path, edit(readFileSync(path, 'utf8')));
+    return { startDirectory: directory, configOverride: null, specOverrides: [], failOn };
+  }
+
+  /** Where the fixture's workspace file sends the TypeScript output. */
+  function outputPathOf(request: IBuildRequest): string {
+    return join(request.startDirectory, 'out/typescript');
+  }
+
+  it('reads its version from its own package.json', () => {
+    expect(core.version).toBe('0.0.0');
+  });
+
+  it('lint reports the findings and writes nothing', async () => {
+    const request = prepareFixture('stainless.yml', (text) => text);
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Endpoint/NotConfigured',
+    ]);
+    expect(outcome).toMatchObject({ writtenTargets: [], isFailing: false });
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('stops before the SDK model on an invalid config: failing, nothing written', async () => {
+    const request = prepareFixture('stainless.yml', (text) =>
+      text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+    );
+
+    const outcome = await core.build(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      'Config/SchemaViolation',
+    );
+    expect(outcome).toMatchObject({ writtenTargets: [], isFailing: true });
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('leaves the exit to --fail-on when it stops on an invalid config', async () => {
+    const request = prepareFixture(
+      'stainless.yml',
+      (text) =>
+        text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+      FailOnThreshold.never,
+    );
+
+    const outcome = await core.build(request);
+
+    expect(outcome.isFailing).toBe(false);
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('turns a Fatal into a failing outcome holding it, with nothing written', async () => {
+    const request = prepareFixture('openapi.yml', () => 'openapi: [unclosed\n');
+
+    const outcome = await core.build(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.severity)).toContain('fatal');
+    expect(outcome).toMatchObject({ writtenTargets: [], isFailing: true });
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('fails a Fatal even with --fail-on never', async () => {
+    const request = prepareFixture(
+      'openapi.yml',
+      () => 'openapi: [unclosed\n',
+      FailOnThreshold.never,
+    );
+
+    expect((await core.build(request)).isFailing).toBe(true);
+  });
+
+  it('refuses to build a target with no output path, before writing anything', async () => {
+    const request = prepareFixture('.stainless/workspace.json', () =>
+      JSON.stringify({ openapi_spec: '../openapi.yml', stainless_config: '../stainless.yml' }),
+    );
+
+    await expect(core.build(request)).rejects.toBeInstanceOf(MissingOutputPathException);
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('writes nothing for a target with skip: true', async () => {
+    const request = prepareFixture('stainless.yml', (text) =>
+      text.replace('typescript: { package_name: acme }', 'typescript: { skip: true }'),
+    );
+
+    const outcome = await core.build(request);
+
+    expect(outcome.writtenTargets).toEqual([]);
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+});

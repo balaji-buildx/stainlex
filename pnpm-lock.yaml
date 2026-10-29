@@ -11,6 +11,12 @@ importers:
       '@eslint/js':
         specifier: ^9.18.0
         version: 9.39.5
+      '@stainlex/core':
+        specifier: workspace:*
+        version: link:packages/core
+      '@stainlex/mock-server':
+        specifier: workspace:*
+        version: link:packages/mock-server
       '@stoplight/prism-cli':
         specifier: 5.16.0
         version: 5.16.0(supports-color@8.1.1)
@@ -63,6 +69,18 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@24.19.2)(supports-color@8.1.1)(yaml@2.9.1)
 
+  apps/cli:
+    dependencies:
+      '@stainlex/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../../packages/diagnostics
+      commander:
+        specifier: 13.1.0
+        version: 13.1.0
+
   packages/artefacts:
     dependencies:
       '@stainlex/config':
@@ -101,16 +119,33 @@ importers:
 
   packages/core:
     dependencies:
+      '@stainlex/artefacts':
+        specifier: workspace:*
+        version: link:../artefacts
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
-      '@stainlex/writer-kit':
+      '@stainlex/mock-server':
         specifier: workspace:*
-        version: link:../writer-kit
-    devDependencies:
+        version: link:../mock-server
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../openapi
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
       '@stainlex/target-typescript':
         specifier: workspace:*
         version: link:../targets/typescript
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
 
   packages/diagnostics: {}
 

@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+import { createStainlexCore, CryptoRandom, SystemClock } from '@stainlex/core';
+import { createDiagnosticsModule } from '@stainlex/diagnostics';
+
+import { CliProgramService } from './services/cli-program.service.js';
+import { DiagnosticsReporterService } from './services/diagnostics-reporter.service.js';
+import { ExitCodeService } from './services/exit-code.service.js';
+
+// The `stainlex` entry point: binds the system clock and randomness, runs one command line, and
+// sets the exit code. `process.exitCode` rather than `process.exit()`, so piped output is flushed
+// before the process ends.
+const cliProgramService = new CliProgramService(
+  createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() }),
+  new DiagnosticsReporterService(createDiagnosticsModule().diagnosticJsonService),
+  new ExitCodeService(),
+);
+process.exitCode = await cliProgramService.run(process.argv, process.cwd());

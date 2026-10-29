@@ -8,6 +8,7 @@ import {
   type ISdkModel,
   mockServerBaseUrl,
   PrimitiveKind,
+  testBaseUrlVariable,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -85,7 +86,7 @@ export class EndpointTestFileService {
     return [
       `const client = new ${model.client.className}({`,
       ...options,
-      `baseURL: process.env['TEST_API_BASE_URL'] ?? '${mockServerBaseUrl}',`,
+      `baseURL: process.env['${testBaseUrlVariable}'] ?? '${mockServerBaseUrl}',`,
       '});',
     ].join('\n');
   }

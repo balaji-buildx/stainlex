@@ -1,3 +1,17 @@
+export { createStainlexCore } from './core.module.js';
+export { BuildStage } from './enums/build-stage.enum.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
+export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
+export { MultipleSpecsNotYetSupportedException } from './exceptions/multiple-specs-not-yet-supported.exception.js';
+export { SpecFileNotFoundException } from './exceptions/spec-file-not-found.exception.js';
+export type { IBuildOutcome } from './interfaces/i-build-outcome.js';
+export type { IBuildRequest } from './interfaces/i-build-request.js';
 export type { ICheckCommandOutcome } from './interfaces/i-check-command-outcome.js';
+export type { ICheckCommandRequest } from './interfaces/i-check-command-request.js';
+export type { ICoreOptions } from './interfaces/i-core-options.js';
+export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+export type { IWrittenTarget } from './interfaces/i-written-target.js';
 export { CheckCommandRunnerService } from './services/check-command-runner.service.js';
+export { CryptoRandom } from './services/crypto.random.js';
+export { EnvService } from './services/env.service.js';
+export { SystemClock } from './services/system.clock.js';

@@ -8,6 +8,8 @@ import { TargetCheckStep, type TargetWriterRegistryService } from '@stainlex/wri
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
+import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
+import type { EnvService } from './env.service.js';
 
 /**
  * The diagnostic code of each step's failure: Stainless's Misc codes, which carry no prefix (F35).
@@ -29,34 +31,33 @@ const outputTailChars = 2000;
  * Each command is a package bin specifier such as `typescript/bin/tsc`, declared by the target
  * writer. It is resolved from stainlex's own installation and run with `process.execPath`, never
  * through a shell, so the same code runs on Windows and Linux and the output path may contain
- * spaces. The working directory is the output path, and the environment is inherited unchanged.
+ * spaces. The working directory is the output path, and the environment is stainlex's own plus the
+ * request's variables, built by `EnvService`.
  */
 export class CheckCommandRunnerService {
   private readonly nodeRequire = createRequire(import.meta.url);
 
   /**
    * @param targetWriterRegistryService - finds the target writer that declares the commands.
+   * @param envService - builds each command's environment.
    */
-  constructor(private readonly targetWriterRegistryService: TargetWriterRegistryService) {}
+  constructor(
+    private readonly targetWriterRegistryService: TargetWriterRegistryService,
+    private readonly envService: EnvService,
+  ) {}
 
   /**
    * Runs one verification step of one target.
    *
-   * @param target - the target name, for example `typescript`.
-   * @param step - the step to run.
-   * @param outputPath - the directory holding the target's generated files.
+   * @param request - the target, the step, the output path and the extra environment variables.
    * @param collector - receives a `LinterCommandError` or `TestCommandError` when the step fails.
    * @returns `true` when the step passed or the target declares no command for it, `false` when it
    *   failed.
    * @throws CheckCommandUnavailableException when no writer is registered for the target or the
    *   command's package is not installed with stainlex.
    */
-  async run(
-    target: string,
-    step: TargetCheckStep,
-    outputPath: string,
-    collector: DiagnosticCollector,
-  ): Promise<boolean> {
+  async run(request: ICheckCommandRequest, collector: DiagnosticCollector): Promise<boolean> {
+    const { target, step } = request;
     const writer = this.targetWriterRegistryService.find(target);
     if (writer === null) {
       throw new CheckCommandUnavailableException(target, 'no target writer is registered for it');
@@ -68,7 +69,7 @@ export class CheckCommandRunnerService {
     const outcome = await this.execute(
       this.resolveCommandPath(target, checkCommand.command),
       checkCommand.args,
-      outputPath,
+      request,
     );
     if (outcome.succeeded) {
       return true;
@@ -112,7 +113,7 @@ export class CheckCommandRunnerService {
   private execute(
     commandPath: string,
     args: readonly string[],
-    outputPath: string,
+    request: ICheckCommandRequest,
   ): Promise<ICheckCommandOutcome> {
     return new Promise((resolve) => {
       let outputTail = '';
@@ -120,7 +121,8 @@ export class CheckCommandRunnerService {
         outputTail = `${outputTail}${chunk.toString('utf8')}`.slice(-outputTailChars);
       };
       const child = spawn(process.execPath, [commandPath, ...args], {
-        cwd: outputPath,
+        cwd: request.outputPath,
+        env: this.envService.resolveChildEnvironment(request.environment),
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
       });

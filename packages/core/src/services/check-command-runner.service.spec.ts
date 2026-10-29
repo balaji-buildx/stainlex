@@ -17,13 +17,17 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
+import { EnvService } from './env.service.js';
 
 /** tsc and Jest each start a toolchain, which takes a few seconds on a cold machine. */
 const toolchainTimeoutMs = 60_000;
 
 describe('CheckCommandRunnerService', () => {
   const { typeScriptWriter } = createTypescriptModule();
-  const runner = new CheckCommandRunnerService(new TargetWriterRegistryService([typeScriptWriter]));
+  const runner = new CheckCommandRunnerService(
+    new TargetWriterRegistryService([typeScriptWriter]),
+    new EnvService(),
+  );
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-check-runner-'));
   let outputPath: string;
   let collector: DiagnosticCollector;
@@ -76,7 +80,10 @@ describe('CheckCommandRunnerService', () => {
     async () => {
       writeTypeScriptProject('export const total: number = 1;\n');
 
-      const passed = await runner.run('typescript', TargetCheckStep.lint, outputPath, collector);
+      const passed = await runner.run(
+        { target: 'typescript', step: TargetCheckStep.lint, outputPath, environment: {} },
+        collector,
+      );
 
       expect(passed).toBe(true);
       expect(collector.list()).toEqual([]);
@@ -89,7 +96,10 @@ describe('CheckCommandRunnerService', () => {
     async () => {
       writeTypeScriptProject("export const total: number = 'text';\n");
 
-      const passed = await runner.run('typescript', TargetCheckStep.lint, outputPath, collector);
+      const passed = await runner.run(
+        { target: 'typescript', step: TargetCheckStep.lint, outputPath, environment: {} },
+        collector,
+      );
 
       expect(passed).toBe(false);
       expect(collector.list()).toEqual([
@@ -109,7 +119,10 @@ describe('CheckCommandRunnerService', () => {
     async () => {
       writeJestProject('expect(1 + 1).toBe(2);');
 
-      const passed = await runner.run('typescript', TargetCheckStep.test, outputPath, collector);
+      const passed = await runner.run(
+        { target: 'typescript', step: TargetCheckStep.test, outputPath, environment: {} },
+        collector,
+      );
 
       expect(passed).toBe(true);
       expect(collector.list()).toEqual([]);
@@ -122,7 +135,10 @@ describe('CheckCommandRunnerService', () => {
     async () => {
       writeJestProject('expect(1 + 1).toBe(3);');
 
-      const passed = await runner.run('typescript', TargetCheckStep.test, outputPath, collector);
+      const passed = await runner.run(
+        { target: 'typescript', step: TargetCheckStep.test, outputPath, environment: {} },
+        collector,
+      );
 
       expect(passed).toBe(false);
       expect(collector.list()).toEqual([
@@ -137,11 +153,35 @@ describe('CheckCommandRunnerService', () => {
     },
   );
 
+  it(
+    "passes the request's environment variables to the command",
+    { timeout: toolchainTimeoutMs },
+    async () => {
+      writeJestProject("expect(process.env['TEST_API_BASE_URL']).toBe('http://127.0.0.1:4999');");
+
+      const passed = await runner.run(
+        {
+          target: 'typescript',
+          step: TargetCheckStep.test,
+          outputPath,
+          environment: { TEST_API_BASE_URL: 'http://127.0.0.1:4999' },
+        },
+        collector,
+      );
+
+      expect(collector.list()).toEqual([]);
+      expect(passed).toBe(true);
+    },
+  );
+
   it('reports an output directory that does not exist as a failed step', async () => {
     const passed = await runner.run(
-      'typescript',
-      TargetCheckStep.lint,
-      join(outputPath, 'missing'),
+      {
+        target: 'typescript',
+        step: TargetCheckStep.lint,
+        outputPath: join(outputPath, 'missing'),
+        environment: {},
+      },
       collector,
     );
 
@@ -167,6 +207,7 @@ describe('CheckCommandRunnerService', () => {
       };
       const noisyRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([noisyWriter]),
+        new EnvService(),
       );
       const lines = Array.from(
         { length: 3000 },
@@ -174,7 +215,10 @@ describe('CheckCommandRunnerService', () => {
       );
       writeTypeScriptProject(`${lines.join('\n')}\n`);
 
-      await noisyRunner.run('noisy', TargetCheckStep.test, outputPath, collector);
+      await noisyRunner.run(
+        { target: 'noisy', step: TargetCheckStep.test, outputPath, environment: {} },
+        collector,
+      );
 
       const [diagnostic] = collector.list();
       expect(diagnostic?.message.length).toBeLessThan(5000);
@@ -184,7 +228,10 @@ describe('CheckCommandRunnerService', () => {
 
   it('is an internal fault, not a finding, when no writer is registered for the target', async () => {
     await expect(
-      runner.run('python', TargetCheckStep.lint, outputPath, collector),
+      runner.run(
+        { target: 'python', step: TargetCheckStep.lint, outputPath, environment: {} },
+        collector,
+      ),
     ).rejects.toBeInstanceOf(CheckCommandUnavailableException);
   });
 
@@ -199,12 +246,11 @@ describe('CheckCommandRunnerService', () => {
     };
     const lintOnlyRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([lintOnlyWriter]),
+      new EnvService(),
     );
 
     const passed = await lintOnlyRunner.run(
-      'lint-only',
-      TargetCheckStep.test,
-      outputPath,
+      { target: 'lint-only', step: TargetCheckStep.test, outputPath, environment: {} },
       collector,
     );
 
@@ -221,10 +267,14 @@ describe('CheckCommandRunnerService', () => {
     };
     const strangeRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([strangeWriter]),
+      new EnvService(),
     );
 
     await expect(
-      strangeRunner.run('strange', TargetCheckStep.lint, outputPath, collector),
+      strangeRunner.run(
+        { target: 'strange', step: TargetCheckStep.lint, outputPath, environment: {} },
+        collector,
+      ),
     ).rejects.toBeInstanceOf(CheckCommandUnavailableException);
   });
 });

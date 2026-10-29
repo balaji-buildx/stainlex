@@ -144,6 +144,9 @@ export default tseslint.config(
       '.superpowers/**',
       // Deliberately misplaced or leaking inputs for the harness checkers' own specs.
       'test/fixtures/**',
+      // Scratch copies of fixtures, and the SDKs built from them, made by the end-to-end suite. Normally
+      // removed after each run; ignored so an interrupted run cannot fail the lint.
+      'test/e2e/.tmp/**',
       // Prose and the wiki's Python scripts are not ESLint's.
       'wiki/**',
     ],

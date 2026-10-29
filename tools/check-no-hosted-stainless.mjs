@@ -13,7 +13,12 @@
 // purpose, `test/fixtures/` holds a deliberate leak for this checker's own spec, and `tools/` has to
 // name the terms in order to look for them — none of the three is ever walked.
 //
-// Usage: node tools/check-no-hosted-stainless.mjs [--root <dir>]   (default: the repository)
+// With `--sdk-output`, the root is a generated SDK instead of this repository. Emitted output must be
+// free of these identifiers too (conventions §3), and an SDK has no `packages/` or `apps/`, so its
+// whole tree is scanned.
+//
+// Usage: node tools/check-no-hosted-stainless.mjs [--root <dir>] [--sdk-output]
+//   (default root: the repository)
 // Output: one `<relative path>: contains '<identifier>'` line per hit on stdout; exit 1 if any.
 
 import { readFile } from 'node:fs/promises';
@@ -23,7 +28,7 @@ import { resolveProjectRoot, toRelativePath, walk } from './lib/source-walk.mjs'
 
 const projectRoot = resolveProjectRoot();
 
-const scannedDirectories = ['packages', 'apps'];
+const scannedDirectories = process.argv.includes('--sdk-output') ? ['.'] : ['packages', 'apps'];
 const skippedDirectories = new Set(['node_modules', 'dist', 'coverage']);
 
 /** Identifiers that mean the hosted Stainless service, matched case-insensitively. */

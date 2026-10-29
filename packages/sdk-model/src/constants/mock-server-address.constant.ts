@@ -19,3 +19,13 @@ export const mockServerPort = 4010;
  * writer, the artefacts and the mock server may all import.
  */
 export const mockServerBaseUrl = `http://${mockServerHost}:${mockServerPort}`;
+
+/**
+ * The environment variable that points the generated endpoint tests at a server other than
+ * {@link mockServerBaseUrl} (F35).
+ *
+ * @remarks
+ * The generated tests read it, and the pipeline sets it when it runs a target's tests against a
+ * mock server it started itself on a free port.
+ */
+export const testBaseUrlVariable = 'TEST_API_BASE_URL';
