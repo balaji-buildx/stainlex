@@ -1,0 +1,12 @@
+organization:
+  name: acme
+client_settings:
+  opts:
+    api_key:
+      type: string
+      read_env: ACME_API_KEY
+  response_headers:
+    request_id: x-request-id
+targets:
+  typescript:
+    package_name: acme-sdk

@@ -1,0 +1,15 @@
+organization:
+  name: acme
+resources:
+  accounts:
+    methods:
+      create:
+        type: http
+        endpoint: post /accounts
+    terraform:
+      name: acme_account
+targets:
+  typescript:
+    package_name: acme-sdk
+    options:
+      bogus_option: true

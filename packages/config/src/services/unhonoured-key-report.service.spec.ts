@@ -1,0 +1,152 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { describe, expect, it } from 'vitest';
+
+import { createConfigModule } from '../config.module.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/config/', import.meta.url),
+);
+const configModule = createConfigModule(createSourcePositionsModule().yamlSourceService);
+const shippedTargets = ['typescript'];
+
+/**
+ * Loads a fixture and reports its unhonoured and undocumented keys.
+ *
+ * @param fixtureName - file name under `test/fixtures/config/`.
+ * @param enabledTargets - the targets the config enables.
+ * @returns the diagnostics, in output order.
+ */
+function reportFixture(
+  fixtureName: string,
+  enabledTargets: readonly string[] = ['typescript'],
+): readonly IDiagnostic[] {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const document = configModule.configLoaderService.load(join(fixtureDirectory, fixtureName));
+  configModule.unhonouredKeyReportService.report(
+    document,
+    enabledTargets,
+    shippedTargets,
+    collector,
+  );
+  return collector.list();
+}
+
+/** Summarises diagnostics as `[code, severity, keyPath]`, for assertions about which keys fired. */
+function summarise(diagnostics: readonly IDiagnostic[]): Array<Array<string | undefined>> {
+  return diagnostics.map((diagnostic) => [
+    diagnostic.code,
+    diagnostic.severity,
+    diagnostic.location.config?.keyPath,
+  ]);
+}
+
+describe('UnhonouredKeyReportService', () => {
+  it('client_setings raises one Config/UndocumentedKey warning at its line suggesting client_settings', () => {
+    const fixtureName = 'misspelled-client-settings.yml';
+
+    expect(reportFixture(fixtureName)).toEqual([
+      {
+        code: 'Config/UndocumentedKey',
+        severity: DiagnosticSeverity.warning,
+        message: 'client_setings is not a documented Stainless config key.',
+        location: {
+          spec: null,
+          config: {
+            file: join(fixtureDirectory, fixtureName),
+            line: 3,
+            column: 1,
+            keyPath: 'client_setings',
+          },
+        },
+        target: null,
+        fix: 'Did you mean client_settings?',
+      },
+    ]);
+  });
+
+  it('targets.typscript raises Config/UndocumentedKey as an error', () => {
+    const [diagnostic, ...others] = reportFixture('misspelled-target.yml');
+
+    expect(others).toEqual([]);
+    expect(diagnostic).toMatchObject({
+      code: 'Config/UndocumentedKey',
+      severity: DiagnosticSeverity.error,
+      location: { config: { line: 4, column: 3, keyPath: 'targets.typscript' } },
+      target: 'typscript',
+      fix: 'Did you mean targets.typescript?',
+    });
+  });
+
+  it('pagination with typescript enabled raises Config/NotYetHonoured error naming F13 and phase 1', () => {
+    const [diagnostic, ...others] = reportFixture('pagination.yml');
+
+    expect(others).toEqual([]);
+    expect(diagnostic).toMatchObject({
+      code: 'Config/NotYetHonoured',
+      severity: DiagnosticSeverity.error,
+      location: { config: { line: 3, column: 1, keyPath: 'pagination' } },
+    });
+    expect(diagnostic?.message).toContain('F13');
+    expect(diagnostic?.message).toContain('phase 1');
+  });
+
+  it('pagination with no target being generated is a note', () => {
+    expect(summarise(reportFixture('pagination.yml', []))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'pagination'],
+    ]);
+  });
+
+  it('targets.kotlin raises Config/NotYetHonoured warning naming F25 and phase 4', () => {
+    const [diagnostic, ...others] = reportFixture('kotlin-target.yml', ['typescript', 'kotlin']);
+
+    expect(others).toEqual([]);
+    expect(diagnostic).toMatchObject({
+      code: 'Config/NotYetHonoured',
+      severity: DiagnosticSeverity.warning,
+      location: { config: { line: 6, column: 3, keyPath: 'targets.kotlin' } },
+      target: 'kotlin',
+    });
+    expect(diagnostic?.message).toContain('F25');
+    expect(diagnostic?.message).toContain('phase 4');
+  });
+
+  it('client_settings.response_headers raises Config/NotYetHonoured warning', () => {
+    expect(summarise(reportFixture('response-headers.yml'))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.warning, 'client_settings.response_headers'],
+    ]);
+  });
+
+  it('raises nothing for a config of honoured keys only, dotted map names included', () => {
+    expect(reportFixture('honoured-only.yml')).toEqual([]);
+  });
+
+  it('reports object-form method keys, keys of an unshipped target, and unknown target options', () => {
+    expect(summarise(reportFixture('mixed-unhonoured.yml'))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'resources.accounts.methods.create.type'],
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'resources.accounts.methods.create.endpoint',
+      ],
+      ['Config/NotYetHonoured', DiagnosticSeverity.warning, 'resources.accounts.terraform'],
+      [
+        'Config/UndocumentedKey',
+        DiagnosticSeverity.warning,
+        'targets.typescript.options.bogus_option',
+      ],
+    ]);
+  });
+
+  it('reports nothing for an empty document', () => {
+    expect(reportFixture('empty.yml')).toEqual([]);
+  });
+});

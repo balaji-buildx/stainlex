@@ -1,0 +1,14 @@
+organization:
+  name: acme
+pagination:
+  - name: page
+    type: offset
+    request:
+      page:
+        type: integer
+    response:
+      data:
+        type: array
+targets:
+  typescript:
+    package_name: acme-sdk

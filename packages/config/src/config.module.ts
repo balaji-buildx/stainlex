@@ -1,0 +1,41 @@
+import type { YamlSourceService } from '@stainlex/source-positions';
+import { Ajv } from 'ajv';
+
+import { keyOwnership } from './constants/key-ownership.constant.js';
+import { m0HonouredKeys } from './constants/m0-honoured-keys.constant.js';
+import { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
+import type { IConfigModule } from './interfaces/i-config-module.js';
+import { ConfigLoaderService } from './services/config-loader.service.js';
+import { ConfigValidationService } from './services/config-validation.service.js';
+import { KeyOwnershipRegistryService } from './services/key-ownership-registry.service.js';
+import { KeyPathService } from './services/key-path.service.js';
+import { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
+import { WorkspaceDiscoveryService } from './services/workspace-discovery.service.js';
+
+/**
+ * Wires the config package: constructs its services and hands them to the composition root.
+ *
+ * @param yamlSourceService - the shared YAML parser from `@stainlex/source-positions`.
+ * @returns the config services. All are stateless, so one instance serves the whole run.
+ * @remarks
+ * One Ajv instance compiles both schemas once, at wiring time, rather than on every validation.
+ * `allErrors` makes it report every violation instead of stopping at the first (F4 "collect,
+ * don't stop").
+ */
+export function createConfigModule(yamlSourceService: YamlSourceService): IConfigModule {
+  const ajv = new Ajv({ allErrors: true });
+  const keyPathService = new KeyPathService();
+  const keyOwnershipRegistryService = new KeyOwnershipRegistryService(keyOwnership, keyPathService);
+  return {
+    workspaceDiscoveryService: new WorkspaceDiscoveryService(yamlSourceService, ajv),
+    configLoaderService: new ConfigLoaderService(yamlSourceService, keyPathService),
+    configValidationService: new ConfigValidationService(ajv, keyPathService),
+    keyOwnershipRegistryService,
+    unhonouredKeyReportService: new UnhonouredKeyReportService(
+      keyOwnershipRegistryService,
+      keyPathService,
+      m0HonouredKeys,
+      undocumentedEffectKeys,
+    ),
+  };
+}

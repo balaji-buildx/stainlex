@@ -1,0 +1,7 @@
+organization:
+  name: acme
+targets:
+  typescript:
+    package_name: acme-sdk
+  kotlin:
+    reverse_domain: com.acme.api

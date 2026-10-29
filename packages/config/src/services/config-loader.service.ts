@@ -1,0 +1,92 @@
+import { existsSync, readFileSync } from 'node:fs';
+
+import type { IConfigLocation } from '@stainlex/diagnostics';
+import type { IParsedYaml, YamlSourceService } from '@stainlex/source-positions';
+
+import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
+import type { IConfigDocument } from '../interfaces/i-config-document.js';
+import type { IKeyPositionIndex } from '../interfaces/i-key-position-index.js';
+import type { KeyPathService } from './key-path.service.js';
+
+/**
+ * Reads a config file and indexes where each of its keys sits.
+ *
+ * @remarks
+ * Loading never judges the content: validation and the unhonoured-key report do that, with a
+ * collector. YAML and JSON are both read, by content rather than by file extension (F2).
+ */
+export class ConfigLoaderService {
+  /**
+   * @param yamlSourceService - parses the bytes and finds every node's position.
+   * @param keyPathService - writes the key path of each node.
+   */
+  constructor(
+    private readonly yamlSourceService: YamlSourceService,
+    private readonly keyPathService: KeyPathService,
+  ) {}
+
+  /**
+   * Loads one config file.
+   *
+   * @param path - the file, as discovery resolved it. Diagnostics report this exact string.
+   * @returns the raw bytes, the parsed data, the key-path index and any repeated keys.
+   * @throws ConfigFileNotFoundException when the file does not exist.
+   * @throws YamlSyntaxException when the file is not well-formed YAML.
+   */
+  load(path: string): IConfigDocument {
+    if (!existsSync(path)) {
+      throw new ConfigFileNotFoundException(path);
+    }
+    const rawBytes = readFileSync(path);
+    const parsed = this.yamlSourceService.parse(path, rawBytes);
+    const tokensBySegments = this.buildTokenIndex(parsed);
+    return {
+      path,
+      rawBytes,
+      data: parsed.data,
+      positions: this.buildPositionIndex(parsed, tokensBySegments),
+      duplicateKeys: parsed.duplicateKeys.map((duplicateKey) => {
+        const parentTokens = tokensBySegments.get(
+          JSON.stringify(duplicateKey.segments.slice(0, -1)),
+        );
+        const keyPath = this.keyPathService.format([
+          ...(parentTokens ?? []),
+          duplicateKey.segments.at(-1) ?? '',
+        ]);
+        return { ...duplicateKey.position, keyPath };
+      }),
+    };
+  }
+
+  /**
+   * Maps each node's plain segments to its key-path tokens. Entries arrive parent first, so a
+   * parent's tokens are always known when its children are reached.
+   */
+  private buildTokenIndex(parsed: IParsedYaml): ReadonlyMap<string, readonly string[]> {
+    const tokensBySegments = new Map<string, readonly string[]>([['[]', []]]);
+    for (const entry of parsed.entries) {
+      const parentTokens = tokensBySegments.get(JSON.stringify(entry.segments.slice(0, -1))) ?? [];
+      const token = this.keyPathService.toToken(entry.segments.at(-1) ?? '', entry.isSequenceItem);
+      tokensBySegments.set(JSON.stringify(entry.segments), [...parentTokens, token]);
+    }
+    return tokensBySegments;
+  }
+
+  private buildPositionIndex(
+    parsed: IParsedYaml,
+    tokensBySegments: ReadonlyMap<string, readonly string[]>,
+  ): IKeyPositionIndex {
+    const locationsByKeyPath = new Map<string, IConfigLocation>();
+    for (const entry of parsed.entries) {
+      const keyPath = this.keyPathService.format(
+        tokensBySegments.get(JSON.stringify(entry.segments)) ?? [],
+      );
+      locationsByKeyPath.set(keyPath, { ...entry.position, keyPath });
+    }
+    const keyPaths = [...locationsByKeyPath.keys()];
+    return {
+      positionOf: (keyPath) => locationsByKeyPath.get(keyPath) ?? null,
+      keyPaths: () => keyPaths,
+    };
+  }
+}

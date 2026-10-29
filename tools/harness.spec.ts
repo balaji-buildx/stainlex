@@ -1,5 +1,5 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,12 +17,19 @@ const temporaryRoots: string[] = [];
  *
  * @param checker file name under `tools/`
  * @param root directory the checker scans, passed as `--root`
+ * @param extraArguments further flags, such as `--check`
  * @returns the finished process, with stdout and stderr as strings
  */
-function runChecker(checker: string, root: string): SpawnSyncReturns<string> {
-  return spawnSync(process.execPath, [join(repositoryRoot, 'tools', checker), '--root', root], {
-    encoding: 'utf8',
-  });
+function runChecker(
+  checker: string,
+  root: string,
+  ...extraArguments: string[]
+): SpawnSyncReturns<string> {
+  return spawnSync(
+    process.execPath,
+    [join(repositoryRoot, 'tools', checker), '--root', root, ...extraArguments],
+    { encoding: 'utf8' },
+  );
 }
 
 /**
@@ -214,4 +221,37 @@ describe('check-no-hosted-stainless', () => {
       expect(run.stdout).toContain(`apps/cli/src/demo.ts: contains '${identifier.toLowerCase()}'`);
     },
   );
+});
+
+describe('generate-key-ownership', () => {
+  const constantPath = 'packages/config/src/constants/key-ownership.constant.ts';
+  const featurePage = [
+    '---',
+    'id: F13',
+    'phase: 1',
+    'stainless_keys: [pagination, "pagination[].name", x-stainless-pagination-property]',
+    '---',
+    '',
+  ].join('\n');
+
+  it('fails --check when the constant is missing or stale, and passes once regenerated', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f13-pagination.md', featurePage);
+
+    const staleRun = runChecker('generate-key-ownership.mjs', root, '--check');
+    expect(staleRun.status).toBe(1);
+    expect(staleRun.stdout).toContain(`${constantPath}: stale against wiki/02-spec front-matter`);
+
+    expect(runChecker('generate-key-ownership.mjs', root).status).toBe(0);
+    expect(runChecker('generate-key-ownership.mjs', root, '--check').status).toBe(0);
+  });
+
+  it('writes one row per feature and leaves out OpenAPI extensions', async () => {
+    const root = await createRepositoryWith('wiki/02-spec/f13-pagination.md', featurePage);
+
+    runChecker('generate-key-ownership.mjs', root);
+
+    expect(await readFile(join(root, ...constantPath.split('/')), 'utf8')).toContain(
+      "  { feature: 'F13', phase: 1, keyPatterns: ['pagination', 'pagination[].name'] },\n",
+    );
+  });
 });

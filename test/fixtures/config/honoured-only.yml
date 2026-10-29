@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://app.stainless.com/config.schema.json
+edition: 2026-01-30
+organization:
+  name: acme
+  docs: https://docs.acme.dev
+  contact: dev@acme.dev
+environments:
+  production: https://api.acme.dev
+  eu.sandbox: https://sandbox.eu.acme.dev
+client_settings:
+  opts:
+    api_key:
+      type: string
+      read_env: ACME_API_KEY
+      auth:
+        security_scheme: BearerAuth
+resources:
+  accounts:
+    models:
+      account: '#/components/schemas/Account'
+    methods:
+      list: get /accounts
+      retrieve: get /accounts/{account_id}
+readme:
+  example_requests:
+    default:
+      type: request
+      endpoint: get /accounts
+      params:
+        limit: 10
+settings:
+  per_endpoint_security: true
+targets:
+  typescript:
+    edition: typescript.2025-10-10
+    package_name: acme-sdk
+    options:
+      package_manager: pnpm

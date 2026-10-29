@@ -10,7 +10,7 @@
   "scripts": {
     "build": "pnpm -r --if-present build",
     "check": "pnpm harness && pnpm lint && pnpm typecheck && pnpm build && pnpm test && pnpm test:e2e",
-    "harness": "node tools/check-file-placement.mjs && node tools/check-no-hosted-stainless.mjs",
+    "harness": "node tools/check-file-placement.mjs && node tools/check-no-hosted-stainless.mjs && node tools/generate-key-ownership.mjs --check",
     "lint": "pnpm harness && eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",

@@ -1,0 +1,88 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { describe, expect, it } from 'vitest';
+
+import { createConfigModule } from '../config.module.js';
+import { m0HonouredKeys } from '../constants/m0-honoured-keys.constant.js';
+
+const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+const registry = createConfigModule(
+  createSourcePositionsModule().yamlSourceService,
+).keyOwnershipRegistryService;
+
+describe('KeyOwnershipRegistryService', () => {
+  it('key-ownership constant is up to date with wiki front-matter', () => {
+    const run = spawnSync(
+      process.execPath,
+      ['tools/generate-key-ownership.mjs', '--check', '--root', repositoryRoot],
+      { cwd: repositoryRoot, encoding: 'utf8' },
+    );
+
+    expect(run.stdout).toContain('matches the wiki front-matter');
+    expect(run.status).toBe(0);
+  });
+
+  it('finds the owner and phase of a documented key', () => {
+    expect(registry.ownerOf('pagination')).toEqual({
+      keyPattern: 'pagination',
+      feature: 'F13',
+      phase: 1,
+    });
+    expect(registry.ownerOf('pagination[0].name')?.keyPattern).toBe('pagination[].name');
+  });
+
+  it('prefers the most specific pattern', () => {
+    expect(registry.ownerOf('resources.$shared')?.feature).toBe('F7');
+    expect(registry.ownerOf('resources.accounts')).toEqual({
+      keyPattern: 'resources.*',
+      feature: 'F6',
+      phase: 1,
+    });
+  });
+
+  it('matches a sub-resource against the resource shape', () => {
+    expect(
+      registry.ownerOf('resources.accounts.subresources.balances.methods.retrieve')?.keyPattern,
+    ).toBe('resources.*.methods.*');
+  });
+
+  it('matches a key whose own name contains a dot', () => {
+    expect(registry.ownerOf('openapi.code_samples["bump.sh"]')?.feature).toBe('F36');
+    expect(registry.ownerOf('environments["eu.sandbox"]')?.keyPattern).toBe('environments.*');
+  });
+
+  it('owns a target by its target feature, and no unknown target name', () => {
+    expect(registry.ownerOf('targets.kotlin')).toEqual({
+      keyPattern: 'targets.kotlin',
+      feature: 'F25',
+      phase: 4,
+    });
+    expect(registry.ownerOf('targets.typscript')).toBeNull();
+  });
+
+  it('leaves OpenAPI extensions out of the config ownership table', () => {
+    expect(registry.ownerOf('x-stainless-model')).toBeNull();
+  });
+
+  it('suggests the nearest documented sibling within three edits', () => {
+    expect(registry.nearestDocumentedKey('client_setings')).toBe('client_settings');
+    expect(registry.nearestDocumentedKey('targets.typscript')).toBe('targets.typescript');
+    expect(registry.nearestDocumentedKey('resources.accounts.methodz')).toBe(
+      'resources.accounts.methods',
+    );
+    expect(registry.nearestDocumentedKey('completely_unrelated')).toBeNull();
+  });
+
+  it('lists the targets a target feature owns', () => {
+    expect(registry.listTargetsOwnedBy('F21')).toEqual(['typescript', 'node']);
+    expect(registry.listTargetsOwnedBy('F13')).toEqual([]);
+  });
+
+  it('has an owner for every M0 honoured key', () => {
+    const unowned = m0HonouredKeys.filter((keyPattern) => registry.ownerOf(keyPattern) === null);
+
+    expect(unowned).toEqual([]);
+  });
+});

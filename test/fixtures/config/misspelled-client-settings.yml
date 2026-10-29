@@ -1,0 +1,9 @@
+organization:
+  name: acme
+client_setings:
+  opts:
+    api_key:
+      type: string
+targets:
+  typescript:
+    package_name: acme-sdk

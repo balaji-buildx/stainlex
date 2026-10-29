@@ -1,0 +1,233 @@
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+
+import type { IConfigDocument } from '../interfaces/i-config-document.js';
+import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
+import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
+import type { IUnhonouredKeyReportScope } from '../interfaces/i-unhonoured-key-report-scope.js';
+import type { KeyOwnershipRegistryService } from './key-ownership-registry.service.js';
+import type { KeyPathService } from './key-path.service.js';
+
+/** The section whose direct children are target names. */
+const targetsSection = 'targets';
+
+/** What an undocumented key fails to be, completing `Config/UndocumentedKey`'s sentence. */
+const unknownConfigKeySubject = 'a documented Stainless config key';
+const unknownTargetSubject = 'a known Stainless target';
+
+/**
+ * Makes sure no config key is silently dropped (P1): every key stainlex does not honour, and every
+ * key nothing documents, becomes a diagnostic.
+ *
+ * @remarks
+ * Keys are inspected depth first in source order, and each decides whether its children are
+ * inspected too:
+ * 1. A name under `targets`: unknown is `Config/UndocumentedKey` at Error (D18, ruling R4); a target
+ *    with no writer is one `Config/NotYetHonoured` Warning and its whole block is skipped.
+ * 2. An honoured key, or a container above one (`client_settings`, `organization`), raises nothing;
+ *    the walk continues where documented keys lie beneath it.
+ * 3. A documented key that is not honoured raises one `Config/NotYetHonoured`, which covers its
+ *    whole block. F2's tiers set the severity, in order: a key of a target with no writer is a
+ *    Warning (the target is skipped); a key whose effect Stainless never documented is a Warning
+ *    (D22); a key that would change a generated target's output is an Error (P2); anything else
+ *    is a Note.
+ * 4. An undocumented container of documented keys raises nothing; any other undocumented key is a
+ *    `Config/UndocumentedKey` Warning naming the nearest documented key.
+ *
+ * Shipped targets come from the caller (core's writer registry), because config sits below the
+ * writer kit and must not import it.
+ */
+export class UnhonouredKeyReportService {
+  /**
+   * @param keyOwnershipRegistryService - says who owns a key and suggests corrections.
+   * @param keyPathService - reads key paths and matches them against patterns.
+   * @param honouredKeys - the patterns stainlex honours today.
+   * @param undocumentedEffectKeys - the D22 patterns, which stay Warnings.
+   */
+  constructor(
+    private readonly keyOwnershipRegistryService: KeyOwnershipRegistryService,
+    private readonly keyPathService: KeyPathService,
+    private readonly honouredKeys: readonly string[],
+    private readonly undocumentedEffectKeys: readonly string[],
+  ) {}
+
+  /**
+   * Reports every unhonoured and undocumented key of one config.
+   *
+   * @param document - the loaded config.
+   * @param enabledTargets - the targets the config enables.
+   * @param shippedTargets - the targets with a registered writer.
+   * @param collector - receives the findings.
+   */
+  report(
+    document: IConfigDocument,
+    enabledTargets: readonly string[],
+    shippedTargets: readonly string[],
+    collector: DiagnosticCollector,
+  ): void {
+    const scope: IUnhonouredKeyReportScope = {
+      document,
+      shippedTargets,
+      generatedTargets: enabledTargets.filter((target) => shippedTargets.includes(target)),
+      collector,
+    };
+    // Key paths come parent first, so a skipped block is the run of paths just after its root.
+    let skippedBlock: readonly string[] | null = null;
+    for (const keyPath of document.positions.keyPaths()) {
+      const tokens = this.keyPathService.parse(keyPath);
+      if (skippedBlock === null || !this.isWithin(tokens, skippedBlock)) {
+        skippedBlock = this.inspectKey(keyPath, tokens, scope) ? null : tokens;
+      }
+    }
+  }
+
+  /**
+   * Inspects one key.
+   *
+   * @returns `true` when its children must be inspected too.
+   */
+  private inspectKey(
+    keyPath: string,
+    tokens: readonly string[],
+    scope: IUnhonouredKeyReportScope,
+  ): boolean {
+    if (tokens.length === 2 && tokens[0] === targetsSection) {
+      return this.inspectTargetName(keyPath, tokens, scope);
+    }
+    if (this.honouredKeys.some((keyPattern) => this.keyPathService.matches(keyPattern, tokens))) {
+      return this.keyOwnershipRegistryService.hasDocumentedDescendants(keyPath);
+    }
+    if (
+      this.honouredKeys.some((keyPattern) => this.keyPathService.isAncestorOf(keyPattern, tokens))
+    ) {
+      return true;
+    }
+    const owner = this.keyOwnershipRegistryService.ownerOf(keyPath);
+    if (owner !== null) {
+      this.reportNotYetHonoured(keyPath, tokens, owner, scope);
+      return false;
+    }
+    if (this.keyOwnershipRegistryService.hasDocumentedDescendants(keyPath)) {
+      return true;
+    }
+    this.reportUndocumented(keyPath, DiagnosticSeverity.warning, unknownConfigKeySubject, scope);
+    return false;
+  }
+
+  private inspectTargetName(
+    keyPath: string,
+    tokens: readonly string[],
+    scope: IUnhonouredKeyReportScope,
+  ): boolean {
+    const owner = this.keyOwnershipRegistryService.ownerOf(keyPath);
+    if (owner === null) {
+      // A misspelt target would otherwise drop a whole SDK from the build without a word (D18).
+      this.reportUndocumented(keyPath, DiagnosticSeverity.error, unknownTargetSubject, scope);
+      return false;
+    }
+    if (!scope.shippedTargets.includes(tokens[1] ?? '')) {
+      this.reportNotYetHonoured(keyPath, tokens, owner, scope);
+      return false;
+    }
+    return true;
+  }
+
+  private reportNotYetHonoured(
+    keyPath: string,
+    tokens: readonly string[],
+    owner: IKeyOwnershipEntry,
+    scope: IUnhonouredKeyReportScope,
+  ): void {
+    const outcome = this.resolveTier(tokens, owner, scope);
+    scope.collector.add(
+      this.buildDiagnostic(scope.document, keyPath, {
+        code: 'Config/NotYetHonoured',
+        severity: outcome.severity,
+        message: `${keyPath} is not honoured yet (${owner.feature}, phase ${owner.phase}); ${outcome.reason}.`,
+        fix: null,
+      }),
+    );
+  }
+
+  /** Applies F2's tiers, in the order the brief fixes. */
+  private resolveTier(
+    tokens: readonly string[],
+    owner: IKeyOwnershipEntry,
+    scope: IUnhonouredKeyReportScope,
+  ): INotYetHonouredOutcome {
+    const ownerTargets =
+      tokens.length === 2 && tokens[0] === targetsSection
+        ? tokens.slice(1)
+        : this.keyOwnershipRegistryService.listTargetsOwnedBy(owner.feature);
+    if (
+      ownerTargets.length > 0 &&
+      !ownerTargets.some((target) => scope.shippedTargets.includes(target))
+    ) {
+      return {
+        severity: DiagnosticSeverity.warning,
+        reason: `the ${ownerTargets.join(' and ')} target has no writer yet, so it is skipped`,
+      };
+    }
+    if (
+      this.undocumentedEffectKeys.some((keyPattern) =>
+        this.keyPathService.matches(keyPattern, tokens),
+      )
+    ) {
+      return {
+        severity: DiagnosticSeverity.warning,
+        reason: 'Stainless never documented its effect, so the build continues',
+      };
+    }
+    if (scope.generatedTargets.length > 0) {
+      return {
+        severity: DiagnosticSeverity.error,
+        reason: `it would change the ${scope.generatedTargets.join(' and ')} output, which must match Stainless`,
+      };
+    }
+    return { severity: DiagnosticSeverity.note, reason: 'no target being generated depends on it' };
+  }
+
+  private reportUndocumented(
+    keyPath: string,
+    severity: DiagnosticSeverity,
+    subject: string,
+    scope: IUnhonouredKeyReportScope,
+  ): void {
+    const suggestion = this.keyOwnershipRegistryService.nearestDocumentedKey(keyPath);
+    scope.collector.add(
+      this.buildDiagnostic(scope.document, keyPath, {
+        code: 'Config/UndocumentedKey',
+        severity,
+        message: `${keyPath} is not ${subject}.`,
+        fix: suggestion === null ? null : `Did you mean ${suggestion}?`,
+      }),
+    );
+  }
+
+  /**
+   * Completes a finding with its config location and, for a key inside one target's block, that
+   * target.
+   */
+  private buildDiagnostic(
+    document: IConfigDocument,
+    keyPath: string,
+    finding: Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix'>,
+  ): IDiagnostic {
+    const [section, targetName] = this.keyPathService.parse(keyPath);
+    return {
+      ...finding,
+      location: { spec: null, config: document.positions.positionOf(keyPath) },
+      target: section === targetsSection && targetName !== undefined ? targetName : null,
+    };
+  }
+
+  private isWithin(tokens: readonly string[], ancestorTokens: readonly string[]): boolean {
+    return (
+      tokens.length > ancestorTokens.length &&
+      ancestorTokens.every((token, position) => tokens[position] === token)
+    );
+  }
+}

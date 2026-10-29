@@ -1,0 +1,5 @@
+organization:
+  name: acme
+targets:
+  typscript:
+    package_name: acme-sdk

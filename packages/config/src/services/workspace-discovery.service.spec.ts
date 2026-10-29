@@ -1,0 +1,172 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, sep } from 'node:path';
+
+import { DiagnosticSeverity, PipelineStoppedException } from '@stainlex/diagnostics';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { createConfigModule } from '../config.module.js';
+import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
+import { WorkspaceFileInvalidException } from '../exceptions/workspace-file-invalid.exception.js';
+
+const discovery = createConfigModule(
+  createSourcePositionsModule().yamlSourceService,
+).workspaceDiscoveryService;
+const temporaryRoots: string[] = [];
+
+/**
+ * Builds a throwaway directory tree.
+ *
+ * @param files - POSIX paths relative to the new root, mapped to their contents. A path ending in
+ *   `/` is created as an empty directory, which is how a test plants a `.git` marker.
+ * @returns the new root, an absolute OS path.
+ */
+function createTree(files: Readonly<Record<string, string>>): string {
+  const root = mkdtempSync(join(tmpdir(), 'stainlex-discovery-'));
+  temporaryRoots.push(root);
+  for (const [relativePath, content] of Object.entries(files)) {
+    const path = join(root, ...relativePath.split('/'));
+    if (relativePath.endsWith('/')) {
+      mkdirSync(path, { recursive: true });
+    } else {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content);
+    }
+  }
+  return root;
+}
+
+/** Converts an OS path to the POSIX form discovery reports. */
+function toPosixPath(path: string): string {
+  return path.split(sep).join('/');
+}
+
+/** Runs a call that must throw, and returns what it threw. */
+function captureError(call: () => void): Error {
+  try {
+    call();
+  } catch (error) {
+    if (error instanceof Error) {
+      return error;
+    }
+  }
+  throw new Error('Expected the call to throw an Error.');
+}
+
+afterEach(() => {
+  for (const root of temporaryRoots.splice(0)) {
+    rmSync(root, { recursive: true });
+  }
+});
+
+describe('WorkspaceDiscoveryService', () => {
+  it('finds .stainless/workspace.json two levels up and resolves openapi_spec relative to it', () => {
+    const root = createTree({
+      '.git/': '',
+      '.stainless/workspace.json': JSON.stringify({
+        project: 'acme',
+        openapi_spec: '../api/openapi.yml',
+        stainless_config: '../stainless.yml',
+        targets: { typescript: { output_path: '../sdks/typescript' } },
+      }),
+      'packages/app/': '',
+    });
+
+    const workspace = discovery.discover(join(root, 'packages', 'app'), null, []);
+
+    expect(workspace).toEqual({
+      rootDirectory: toPosixPath(root),
+      specPaths: [`${toPosixPath(root)}/api/openapi.yml`],
+      configPath: `${toPosixPath(root)}/stainless.yml`,
+      targetOutputPaths: [
+        { target: 'typescript', outputPath: `${toPosixPath(root)}/sdks/typescript` },
+      ],
+    });
+  });
+
+  it('stops discovery at the first directory containing .git', () => {
+    const root = createTree({
+      '.stainless/workspace.json': JSON.stringify({ openapi_spec: 'outer.yml' }),
+      'inner/.git/': '',
+      'inner/app/stainless.yml': 'organization:\n  name: acme\n',
+    });
+    const start = join(root, 'inner', 'app');
+
+    const workspace = discovery.discover(start, null, []);
+
+    expect(workspace).toEqual({
+      rootDirectory: toPosixPath(start),
+      specPaths: [],
+      configPath: `${toPosixPath(start)}/stainless.yml`,
+      targetOutputPaths: [],
+    });
+  });
+
+  it('stainlex.yml beside stainless.yml raises Migration/AmbiguousConfigFile and throws PipelineStoppedException', () => {
+    const root = createTree({ '.git/': '', 'stainlex.yml': '', 'stainless.yml': '' });
+
+    const raised = captureError(() => discovery.discover(root, null, []));
+
+    expect(raised).toBeInstanceOf(PipelineStoppedException);
+    if (raised instanceof PipelineStoppedException) {
+      expect(raised.diagnostic.code).toBe('Migration/AmbiguousConfigFile');
+      expect(raised.diagnostic.severity).toBe(DiagnosticSeverity.fatal);
+      expect(raised.diagnostic.message).toContain('stainless.yml, stainlex.yml');
+    }
+  });
+
+  it('finds a *.stainless.yml and openapi.yml in the current directory when there is no workspace file', () => {
+    const root = createTree({ '.git/': '', 'acme.stainless.yml': '', 'openapi.yml': '' });
+
+    const workspace = discovery.discover(root, null, []);
+
+    expect(workspace.configPath).toBe(`${toPosixPath(root)}/acme.stainless.yml`);
+    expect(workspace.specPaths).toEqual([`${toPosixPath(root)}/openapi.yml`]);
+  });
+
+  it('lets an explicit config and spec win over the workspace file', () => {
+    const root = createTree({
+      '.git/': '',
+      'stainless-workspace.json': JSON.stringify({
+        openapi_spec: 'from-workspace.yml',
+        stainless_config: 'from-workspace.stainless.yml',
+      }),
+    });
+
+    const workspace = discovery.discover(root, 'chosen.yml', ['specs/a.yml', 'specs/b.yml']);
+
+    expect(workspace).toMatchObject({
+      configPath: `${toPosixPath(root)}/chosen.yml`,
+      specPaths: [`${toPosixPath(root)}/specs/a.yml`, `${toPosixPath(root)}/specs/b.yml`],
+    });
+  });
+
+  it('reads the legacy stainless-workspace.json relative to its own directory', () => {
+    const root = createTree({
+      '.git/': '',
+      'stainless-workspace.json': JSON.stringify({ stainless_config: 'config/stainless.yml' }),
+      'sub/': '',
+    });
+
+    const workspace = discovery.discover(join(root, 'sub'), null, []);
+
+    expect(workspace.rootDirectory).toBe(toPosixPath(root));
+    expect(workspace.configPath).toBe(`${toPosixPath(root)}/config/stainless.yml`);
+  });
+
+  it('throws ConfigFileNotFoundException when no config file can be found', () => {
+    const root = createTree({ '.git/': '' });
+
+    expect(() => discovery.discover(root, null, [])).toThrow(ConfigFileNotFoundException);
+  });
+
+  it('throws WorkspaceFileInvalidException for a workspace file of the wrong shape', () => {
+    const root = createTree({
+      '.git/': '',
+      '.stainless/workspace.json': JSON.stringify({ openapi_spec: 5 }),
+    });
+
+    expect(() => discovery.discover(root, null, [])).toThrow(WorkspaceFileInvalidException);
+  });
+});

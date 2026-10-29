@@ -1,0 +1,21 @@
+import type { ConfigLoaderService } from '../services/config-loader.service.js';
+import type { ConfigValidationService } from '../services/config-validation.service.js';
+import type { KeyOwnershipRegistryService } from '../services/key-ownership-registry.service.js';
+import type { UnhonouredKeyReportService } from '../services/unhonoured-key-report.service.js';
+import type { WorkspaceDiscoveryService } from '../services/workspace-discovery.service.js';
+
+/**
+ * The services the config package wires up, handed to the composition root.
+ */
+export interface IConfigModule {
+  /** Finds the config, specs and output paths of a run. */
+  workspaceDiscoveryService: WorkspaceDiscoveryService;
+  /** Reads a config file and indexes its key positions. */
+  configLoaderService: ConfigLoaderService;
+  /** Validates a loaded config against the bundled schema. */
+  configValidationService: ConfigValidationService;
+  /** Says which feature owns a key, and suggests the key a typo meant. */
+  keyOwnershipRegistryService: KeyOwnershipRegistryService;
+  /** Reports every key stainlex does not honour or does not know (P1). */
+  unhonouredKeyReportService: UnhonouredKeyReportService;
+}

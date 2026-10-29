@@ -1,0 +1,8 @@
+export { YamlSyntaxException } from './exceptions/yaml-syntax.exception.js';
+export type { IDuplicateKey } from './interfaces/i-duplicate-key.js';
+export type { IParsedYaml } from './interfaces/i-parsed-yaml.js';
+export type { ISourceEntry } from './interfaces/i-source-entry.js';
+export type { ISourcePosition } from './interfaces/i-source-position.js';
+export type { ISourcePositionsModule } from './interfaces/i-source-positions-module.js';
+export { YamlSourceService } from './services/yaml-source.service.js';
+export { createSourcePositionsModule } from './source-positions.module.js';
