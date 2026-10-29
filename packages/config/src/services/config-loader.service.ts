@@ -1,9 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 
 import type { IConfigLocation } from '@stainlex/diagnostics';
-import type { IParsedYaml, YamlSourceService } from '@stainlex/source-positions';
+import {
+  type IParsedYaml,
+  type YamlSourceService,
+  YamlSyntaxException,
+} from '@stainlex/source-positions';
 
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
+import { ConfigSyntaxException } from '../exceptions/config-syntax.exception.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyPositionIndex } from '../interfaces/i-key-position-index.js';
 import type { KeyPathService } from './key-path.service.js';
@@ -31,14 +36,14 @@ export class ConfigLoaderService {
    * @param path - the file, as discovery resolved it. Diagnostics report this exact string.
    * @returns the raw bytes, the parsed data, the key-path index and any repeated keys.
    * @throws ConfigFileNotFoundException when the file does not exist.
-   * @throws YamlSyntaxException when the file is not well-formed YAML.
+   * @throws ConfigSyntaxException when the file is not well-formed YAML or JSON.
    */
   load(path: string): IConfigDocument {
     if (!existsSync(path)) {
       throw new ConfigFileNotFoundException(path);
     }
     const rawBytes = readFileSync(path);
-    const parsed = this.yamlSourceService.parse(path, rawBytes);
+    const parsed = this.parseConfig(path, rawBytes);
     const tokensBySegments = this.buildTokenIndex(parsed);
     return {
       path,
@@ -56,6 +61,20 @@ export class ConfigLoaderService {
         return { ...duplicateKey.position, keyPath };
       }),
     };
+  }
+
+  /**
+   * Parses the file, turning the parser's plain syntax error into the config's own typed exception.
+   */
+  private parseConfig(path: string, rawBytes: Uint8Array): IParsedYaml {
+    try {
+      return this.yamlSourceService.parse(path, rawBytes);
+    } catch (error) {
+      if (error instanceof YamlSyntaxException) {
+        throw new ConfigSyntaxException(error.position, error.reason);
+      }
+      throw error;
+    }
   }
 
   /**

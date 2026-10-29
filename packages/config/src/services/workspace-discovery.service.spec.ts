@@ -169,4 +169,30 @@ describe('WorkspaceDiscoveryService', () => {
 
     expect(() => discovery.discover(root, null, [])).toThrow(WorkspaceFileInvalidException);
   });
+
+  it.each([
+    ['openapi_spec', { openapi_spec: null }],
+    ['stainless_config', { stainless_config: null }],
+    ['project', { project: null }],
+    ['targets', { targets: null }],
+    ['a target entry', { targets: { typescript: null } }],
+    ['output_path', { targets: { typescript: { output_path: null } } }],
+  ])('throws WorkspaceFileInvalidException for a null %s', (_key, workspaceFile) => {
+    const root = createTree({
+      '.git/': '',
+      'stainless.yml': '',
+      '.stainless/workspace.json': JSON.stringify(workspaceFile),
+    });
+
+    expect(() => discovery.discover(root, null, [])).toThrow(WorkspaceFileInvalidException);
+  });
+
+  it('throws WorkspaceFileInvalidException at the position of a malformed workspace file', () => {
+    const root = createTree({ '.git/': '', 'stainless-workspace.json': '{\n  "project": [\n' });
+
+    const raised = captureError(() => discovery.discover(root, null, []));
+
+    expect(raised).toBeInstanceOf(WorkspaceFileInvalidException);
+    expect(raised.message).toContain(`${toPosixPath(root)}/stainless-workspace.json:`);
+  });
 });

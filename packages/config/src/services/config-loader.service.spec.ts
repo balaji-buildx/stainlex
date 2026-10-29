@@ -2,11 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { DomainException } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
+import { ConfigSyntaxException } from '../exceptions/config-syntax.exception.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 
 const loader = createConfigModule(
@@ -44,6 +46,18 @@ function summarisePositions(document: IConfigDocument): Array<Array<string | num
     const location = document.positions.positionOf(keyPath);
     return [keyPath, location?.line, location?.column];
   });
+}
+
+/** Runs a call that must throw, and returns what it threw. */
+function captureError(call: () => void): Error {
+  try {
+    call();
+  } catch (error) {
+    if (error instanceof Error) {
+      return error;
+    }
+  }
+  throw new Error('Expected the call to throw an Error.');
 }
 
 afterAll(() => {
@@ -107,6 +121,23 @@ describe('ConfigLoaderService', () => {
         keyPath: 'organization.name',
       },
     ]);
+  });
+
+  it('throws ConfigSyntaxException, a DomainException, at the first syntax error', () => {
+    const raised = captureError(() =>
+      loadBytes('broken.yml', new TextEncoder().encode('organization: [acme\nname: x\n')),
+    );
+
+    expect(raised).toBeInstanceOf(ConfigSyntaxException);
+    expect(raised).toBeInstanceOf(DomainException);
+    if (raised instanceof ConfigSyntaxException) {
+      expect(raised.exitCode).toBe(1);
+      expect(raised.position).toEqual({
+        file: join(temporaryDirectory, 'broken.yml'),
+        line: 2,
+        column: 1,
+      });
+    }
   });
 
   it('throws ConfigFileNotFoundException for a missing file', () => {

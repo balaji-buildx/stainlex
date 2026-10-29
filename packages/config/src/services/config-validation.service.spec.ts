@@ -66,6 +66,19 @@ function expectOnlyMissingOrganization(fixtureName: string): void {
   ]);
 }
 
+/**
+ * Validates data in place of a fixture's own, keeping that fixture's (empty) positions.
+ *
+ * @param data - the parsed config to validate.
+ * @returns the validated config (or `null`) and every diagnostic raised.
+ */
+function validateData(data: unknown): IValidationOutcome {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const document = configModule.configLoaderService.load(join(fixtureDirectory, 'empty.yml'));
+  const config = configModule.configValidationService.validate({ ...document, data }, collector);
+  return { config, diagnostics: collector.list() };
+}
+
 describe('ConfigValidationService', () => {
   it('an empty stainless.yml yields one schema error for organization and no exception', () => {
     expectOnlyMissingOrganization('empty.yml');
@@ -83,6 +96,56 @@ describe('ConfigValidationService', () => {
     expect(config?.targets?.typescript?.package_name).toBe('acme-sdk');
     expect(Object.isFrozen(config)).toBe(true);
     expect(Object.isFrozen(config?.organization)).toBe(true);
+  });
+
+  it.each([
+    ['organization.docs', { organization: { name: 'acme', docs: null } }],
+    ['organization.contact', { organization: { name: 'acme', contact: null } }],
+    ['targets', { organization: { name: 'acme' }, targets: null }],
+    ['targets.typescript', { organization: { name: 'acme' }, targets: { typescript: null } }],
+    [
+      'targets.typescript.package_name',
+      { organization: { name: 'acme' }, targets: { typescript: { package_name: null } } },
+    ],
+    [
+      'targets.typescript.skip',
+      {
+        organization: { name: 'acme' },
+        targets: { typescript: { skip: null, package_name: 'x' } },
+      },
+    ],
+  ])('rejects a null %s instead of typing it as present', (keyPath, data) => {
+    const { config, diagnostics } = validateData(data);
+
+    expect(config).toBeNull();
+    expect(
+      diagnostics.map((diagnostic) => [
+        diagnostic.code,
+        diagnostic.location.config?.keyPath,
+        diagnostic.message,
+      ]),
+    ).toEqual([['Config/SchemaViolation', keyPath, `${keyPath}: must not be empty or null.`]]);
+  });
+
+  it('accepts a skipped target with no package_name, because only an enabled target needs one', () => {
+    const { config, diagnostics } = validateData({
+      organization: { name: 'acme' },
+      targets: { typescript: { skip: true } },
+    });
+
+    expect(diagnostics).toEqual([]);
+    expect(config?.targets?.typescript?.skip).toBe(true);
+  });
+
+  it('requires package_name of an enabled target, with one finding', () => {
+    const { diagnostics } = validateData({
+      organization: { name: 'acme' },
+      targets: { typescript: { skip: false } },
+    });
+
+    expect(
+      diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.location.config?.keyPath]),
+    ).toEqual([['Config/SchemaViolation', 'targets.typescript.package_name']]);
   });
 
   it('places a violation at the offending key', () => {

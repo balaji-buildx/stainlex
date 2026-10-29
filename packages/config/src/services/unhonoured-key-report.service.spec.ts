@@ -146,6 +146,22 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('resources.*.methods.*.streaming.synthesize_event_and_data_properties gets the D22 warning tier', () => {
+    expect(summarise(reportFixture('streaming-synthesize.yml'))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'resources.chat.methods.stream.endpoint'],
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'resources.chat.methods.stream.streaming',
+      ],
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.warning,
+        'resources.chat.methods.stream.streaming.synthesize_event_and_data_properties',
+      ],
+    ]);
+  });
+
   it('reports nothing for an empty document', () => {
     expect(reportFixture('empty.yml')).toEqual([]);
   });

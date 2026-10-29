@@ -3,6 +3,7 @@ export { keyOwnership } from './constants/key-ownership.constant.js';
 export { m0HonouredKeys } from './constants/m0-honoured-keys.constant.js';
 export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 export { ConfigFileNotFoundException } from './exceptions/config-file-not-found.exception.js';
+export { ConfigSyntaxException } from './exceptions/config-syntax.exception.js';
 export { WorkspaceFileInvalidException } from './exceptions/workspace-file-invalid.exception.js';
 export type { IConfigDocument } from './interfaces/i-config-document.js';
 export type { IConfigModule } from './interfaces/i-config-module.js';

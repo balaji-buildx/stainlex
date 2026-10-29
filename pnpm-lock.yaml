@@ -64,9 +64,6 @@ importers:
 
   packages/source-positions:
     dependencies:
-      '@stainlex/diagnostics':
-        specifier: workspace:*
-        version: link:../diagnostics
       yaml:
         specifier: ^2.9.1
         version: 2.9.1

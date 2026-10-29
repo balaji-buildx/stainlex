@@ -1,0 +1,12 @@
+organization:
+  name: acme
+resources:
+  chat:
+    methods:
+      stream:
+        endpoint: post /chat
+        streaming:
+          synthesize_event_and_data_properties: true
+targets:
+  typescript:
+    package_name: acme-sdk

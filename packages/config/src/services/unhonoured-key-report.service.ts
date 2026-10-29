@@ -29,11 +29,14 @@ const unknownTargetSubject = 'a known Stainless target';
  *    with no writer is one `Config/NotYetHonoured` Warning and its whole block is skipped.
  * 2. An honoured key, or a container above one (`client_settings`, `organization`), raises nothing;
  *    the walk continues where documented keys lie beneath it.
- * 3. A documented key that is not honoured raises one `Config/NotYetHonoured`, which covers its
- *    whole block. F2's tiers set the severity, in order: a key of a target with no writer is a
- *    Warning (the target is skipped); a key whose effect Stainless never documented is a Warning
- *    (D22); a key that would change a generated target's output is an Error (P2); anything else
- *    is a Note.
+ * 3. A documented key that is not honoured raises `Config/NotYetHonoured`. F2's tiers set the
+ *    severity, in order: a key of a target with no writer is a Warning (the target is skipped); a
+ *    key whose effect Stainless never documented is a Warning (D22); a key that would change a
+ *    generated target's output is an Error (P2); anything else is a Note. The walk continues into
+ *    its documented keys, but a descendant is reported only when no reported ancestor already
+ *    covers it with the same feature and severity. So one `pagination` block is one Error, while a
+ *    D22 key inside an unhonoured block (`…streaming.synthesize_event_and_data_properties`) still
+ *    gets its own Warning, and a sub-key owned by a different feature names that feature.
  * 4. An undocumented container of documented keys raises nothing; any other undocumented key is a
  *    `Config/UndocumentedKey` Warning naming the nearest documented key.
  *
@@ -73,6 +76,7 @@ export class UnhonouredKeyReportService {
       shippedTargets,
       generatedTargets: enabledTargets.filter((target) => shippedTargets.includes(target)),
       collector,
+      reportedBlocks: [],
     };
     // Key paths come parent first, so a skipped block is the run of paths just after its root.
     let skippedBlock: readonly string[] | null = null;
@@ -108,12 +112,13 @@ export class UnhonouredKeyReportService {
     const owner = this.keyOwnershipRegistryService.ownerOf(keyPath);
     if (owner !== null) {
       this.reportNotYetHonoured(keyPath, tokens, owner, scope);
-      return false;
     }
     if (this.keyOwnershipRegistryService.hasDocumentedDescendants(keyPath)) {
       return true;
     }
-    this.reportUndocumented(keyPath, DiagnosticSeverity.warning, unknownConfigKeySubject, scope);
+    if (owner === null) {
+      this.reportUndocumented(keyPath, DiagnosticSeverity.warning, unknownConfigKeySubject, scope);
+    }
     return false;
   }
 
@@ -142,6 +147,16 @@ export class UnhonouredKeyReportService {
     scope: IUnhonouredKeyReportScope,
   ): void {
     const outcome = this.resolveTier(tokens, owner, scope);
+    const isCovered = scope.reportedBlocks.some(
+      (block) =>
+        block.feature === owner.feature &&
+        block.severity === outcome.severity &&
+        this.isWithin(tokens, block.tokens),
+    );
+    if (isCovered) {
+      return;
+    }
+    scope.reportedBlocks.push({ tokens, feature: owner.feature, severity: outcome.severity });
     scope.collector.add(
       this.buildDiagnostic(scope.document, keyPath, {
         code: 'Config/NotYetHonoured',

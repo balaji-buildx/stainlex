@@ -16,7 +16,6 @@
     "test": "vitest run --root ../.. --project unit packages/source-positions/"
   },
   "dependencies": {
-    "@stainlex/diagnostics": "workspace:*",
     "yaml": "^2.9.1"
   }
 }

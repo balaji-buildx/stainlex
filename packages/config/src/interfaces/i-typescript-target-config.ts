@@ -2,6 +2,11 @@
  * The `targets.typescript` section of `stainless.yml`: the M0 subset stainlex validates.
  */
 export interface ITypeScriptTargetConfig {
-  /** The npm package name. Required for an enabled target (D21). */
-  readonly package_name: string;
+  /**
+   * The npm package name. Optional in the type because only an enabled target needs one (D21); the
+   * schema requires it unless `skip` is `true`.
+   */
+  readonly package_name?: string;
+  /** `true` when the target is listed but not generated (F20). */
+  readonly skip?: boolean;
 }

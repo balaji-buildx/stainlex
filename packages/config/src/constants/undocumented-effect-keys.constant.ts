@@ -6,13 +6,12 @@
  * an Error, and the build continues: nothing says the key changes output, and the output-parity
  * check surfaces it if it does. Same pattern syntax as the key-ownership constant.
  *
- * `streaming.synthesize_event_and_data_properties` is D22's own spelling. The wiki documents the key
- * only under a method, as `resources.*.methods.*.streaming.synthesize_event_and_data_properties`,
- * so this entry matches nothing until the two are reconciled.
+ * D22's prose shortens one key to `streaming.synthesize_event_and_data_properties`. The wiki owns it
+ * only under a method (F14), so it is listed here by that documented path.
  */
 export const undocumentedEffectKeys: readonly string[] = [
   'client_settings.response_headers',
-  'streaming.synthesize_event_and_data_properties',
+  'resources.*.methods.*.streaming.synthesize_event_and_data_properties',
   'resources.*.custom',
   'resources.*.standalone_api',
   'settings.suggest_all_potential_models',

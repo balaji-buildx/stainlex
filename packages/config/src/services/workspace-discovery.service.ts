@@ -2,9 +2,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 
 import { DiagnosticSeverity, PipelineStoppedException } from '@stainlex/diagnostics';
-import type { YamlSourceService } from '@stainlex/source-positions';
+import {
+  type IParsedYaml,
+  type YamlSourceService,
+  YamlSyntaxException,
+} from '@stainlex/source-positions';
 import type { Ajv, ValidateFunction } from 'ajv';
 
+import { schemaErrorMessages } from '../constants/schema-error-messages.constant.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import { WorkspaceFileInvalidException } from '../exceptions/workspace-file-invalid.exception.js';
 import type { ITargetOutputPath } from '../interfaces/i-target-output-path.js';
@@ -107,19 +112,31 @@ export class WorkspaceDiscoveryService {
 
   private readWorkspaceFile(workspaceFilePath: string): IWorkspaceFile {
     const file = this.toPosixPath(workspaceFilePath);
-    const { data } = this.yamlSourceService.parse(file, readFileSync(workspaceFilePath));
+    const { data } = this.parseWorkspaceFile(file, readFileSync(workspaceFilePath));
     if (!this.validateWorkspaceFile(data)) {
       throw new WorkspaceFileInvalidException(
         file,
         this.validateWorkspaceFile.errors
           ?.map(
             (error) =>
-              `${error.instancePath === '' ? '/' : error.instancePath} ${error.message ?? 'is not valid'}`,
+              `${error.instancePath === '' ? '/' : error.instancePath} ${schemaErrorMessages[error.keyword] ?? error.message ?? 'is not valid'}`,
           )
           .join('; ') ?? 'unknown shape',
       );
     }
     return data;
+  }
+
+  /** Parses the file, turning the parser's plain syntax error into the workspace's own exception. */
+  private parseWorkspaceFile(file: string, rawBytes: Uint8Array): IParsedYaml {
+    try {
+      return this.yamlSourceService.parse(file, rawBytes);
+    } catch (error) {
+      if (error instanceof YamlSyntaxException) {
+        throw new WorkspaceFileInvalidException(file, error.message);
+      }
+      throw error;
+    }
   }
 
   /** `.stainless/workspace.json` describes its parent directory; the legacy file, its own. */

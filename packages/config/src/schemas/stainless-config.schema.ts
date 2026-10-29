@@ -7,10 +7,14 @@ import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
  * cannot drift.
  *
  * @remarks
- * `additionalProperties: true` at every level (ruling R3). The schema only checks the keys it
- * models; an unmodelled key is never a schema error, because a real customer file must validate
- * (F2 acceptance 1) and whether a key is documented is the key-ownership registry's call. Optional
- * keys carry `nullable: true` because Ajv's `JSONSchemaType` requires it of optional properties.
+ * - `additionalProperties: true` at every level (ruling R3). The schema only checks the keys it
+ *   models; an unmodelled key is never a schema error, because a real customer file must validate
+ *   (F2 acceptance 1) and whether a key is documented is the key-ownership registry's call.
+ * - Every optional key carries `nullable: true`, because `JSONSchemaType` requires it, and
+ *   `not: { type: 'null' }`, because the interfaces do not admit `null`. An empty YAML value is a
+ *   finding, not a silently absent key.
+ * - `package_name` is required only of an enabled target, so a target with `skip: true` needs none
+ *   (D21).
  */
 export const stainlessConfigSchema: JSONSchemaType<IStainlessConfig> = {
   type: 'object',
@@ -23,22 +27,29 @@ export const stainlessConfigSchema: JSONSchemaType<IStainlessConfig> = {
       required: ['name'],
       properties: {
         name: { type: 'string' },
-        docs: { type: 'string', nullable: true },
-        contact: { type: 'string', nullable: true },
+        docs: { type: 'string', nullable: true, not: { type: 'null' } },
+        contact: { type: 'string', nullable: true, not: { type: 'null' } },
       },
     },
     targets: {
       type: 'object',
       nullable: true,
+      not: { type: 'null' },
       additionalProperties: true,
       required: [],
       properties: {
         typescript: {
           type: 'object',
           nullable: true,
+          not: { type: 'null' },
           additionalProperties: true,
-          required: ['package_name'],
-          properties: { package_name: { type: 'string' } },
+          required: [],
+          properties: {
+            package_name: { type: 'string', nullable: true, not: { type: 'null' } },
+            skip: { type: 'boolean', nullable: true, not: { type: 'null' } },
+          },
+          if: { properties: { skip: { const: true } }, required: ['skip'] },
+          else: { required: ['package_name'] },
         },
       },
     },

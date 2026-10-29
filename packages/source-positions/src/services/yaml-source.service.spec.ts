@@ -1,4 +1,3 @@
-import { DomainException } from '@stainlex/diagnostics';
 import { describe, expect, it } from 'vitest';
 
 import { YamlSyntaxException } from '../exceptions/yaml-syntax.exception.js';
@@ -125,11 +124,14 @@ describe('YamlSourceService', () => {
     expect(parsed.positionOf(['organization', 'name'])).toEqual({ file, line: 2, column: 21 });
   });
 
-  it('throws YamlSyntaxException, a DomainException, at the first syntax error', () => {
+  it('throws YamlSyntaxException carrying the position of the first syntax error', () => {
     const raised = captureError(() => service.parse(file, toBytes('a: [1, 2\nb: 3\n')));
 
     expect(raised).toBeInstanceOf(YamlSyntaxException);
-    expect(raised).toBeInstanceOf(DomainException);
     expect(raised.message).toMatch(/^stainless\.yml:2:1: /);
+    if (raised instanceof YamlSyntaxException) {
+      expect(raised.position).toEqual({ file, line: 2, column: 1 });
+      expect(raised.reason).not.toBe('');
+    }
   });
 });

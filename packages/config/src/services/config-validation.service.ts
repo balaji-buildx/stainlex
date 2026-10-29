@@ -6,6 +6,7 @@ import {
 } from '@stainlex/diagnostics';
 import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 
+import { schemaErrorMessages } from '../constants/schema-error-messages.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
 import { stainlessConfigSchema } from '../schemas/stainless-config.schema.js';
@@ -13,6 +14,12 @@ import type { KeyPathService } from './key-path.service.js';
 
 /** Where a finding goes when neither the key nor any ancestor of it is in the file. */
 const documentStart = { line: 1, column: 1 };
+
+/**
+ * Ajv adds an `if` error ("must match else schema") beside the error that actually failed inside
+ * the branch, so it only restates a finding already reported.
+ */
+const branchSummaryKeyword = 'if';
 
 /**
  * Validates a loaded config against the bundled schema, before any generation work starts (F2).
@@ -57,7 +64,9 @@ export class ConfigValidationService {
       return data;
     }
     for (const error of this.validateConfig.errors ?? []) {
-      collector.add(this.toSchemaViolation(document, data, error));
+      if (error.keyword !== branchSummaryKeyword) {
+        collector.add(this.toSchemaViolation(document, data, error));
+      }
     }
     return null;
   }
@@ -83,7 +92,7 @@ export class ConfigValidationService {
     return {
       code: 'Config/SchemaViolation',
       severity: DiagnosticSeverity.error,
-      message: `${keyPath === '' ? 'The config' : keyPath}: ${error.message ?? 'is not valid'}.`,
+      message: `${keyPath === '' ? 'The config' : keyPath}: ${schemaErrorMessages[error.keyword] ?? error.message ?? 'is not valid'}.`,
       location: { spec: null, config: this.resolveLocation(document, tokens, keyPath) },
       target: null,
       fix: null,
