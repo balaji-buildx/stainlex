@@ -87,6 +87,7 @@ export class CheckCommandRunnerService {
         cwd: request.outputPath,
         environment: { ...plainOutputEnvironment, ...request.environment },
         timeoutMs: this.timeoutMs,
+        outputLimitChars: outputTailChars,
       }),
     );
     if (outcome.succeeded) {
@@ -132,7 +133,7 @@ export class CheckCommandRunnerService {
     return {
       succeeded: childOutcome.exitCode === 0 && !childOutcome.timedOut,
       summary: this.describeEnding(childOutcome),
-      outputTail: childOutcome.output.slice(-outputTailChars).trim(),
+      outputTail: childOutcome.output.trim(),
     };
   }
 

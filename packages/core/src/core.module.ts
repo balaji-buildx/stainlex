@@ -11,6 +11,7 @@ import { createTypescriptModule } from '@stainlex/target-typescript';
 import { createWriterKitModule } from '@stainlex/writer-kit';
 
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
+import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
@@ -27,6 +28,9 @@ import { TargetBuildService } from './services/target-build.service.js';
  * @param options - the clock and randomness the front end binds.
  * @returns the pipeline every front end calls.
  * @remarks
+ * - Every child process (check commands) goes through one `ChildProcessService`, so `stop` can
+ *   kill whatever is running. The mock server is stopped by the check that started it, in a
+ *   `finally`, once `stop` has ended that check's test command.
  * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
  *   Prism; `IClock` and `IRandom` to `options`. Nothing in M0 reads the clock yet; it is bound here
  *   so the first stage that needs time takes it from the port rather than from `Date`.
@@ -43,6 +47,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const writers = [typeScriptWriter];
   const writerKitModule = createWriterKitModule(writers, options.random);
   const version = readGeneratorVersion();
+  const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
   const targetBuildService = new TargetBuildService({
     writers,
     typeScriptWriter,
@@ -50,7 +55,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     checkCommandRunnerService: new CheckCommandRunnerService(
       writerKitModule.targetWriterRegistryService,
-      new ChildProcessService(new EnvService()),
+      childProcessService,
       checkCommandTimeoutMs,
     ),
     mockServer: createMockServerModule().mockServer,
@@ -68,6 +73,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     version,
     build: (request) => buildService.build(request),
     lint: (request) => buildService.lint(request),
+    stop: () => childProcessService.stopAll(),
   };
 }
 

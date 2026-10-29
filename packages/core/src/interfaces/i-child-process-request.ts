@@ -12,4 +12,10 @@ export interface IChildProcessRequest {
   environment: Readonly<Record<string, string>>;
   /** How long it may run before it and every process it started are killed. */
   timeoutMs: number;
+  /**
+   * The most characters kept of each of stdout, stderr and their combination, from the end. Output
+   * is never held in full: a caller that needs a complete result reads it from a file the command
+   * writes, or states a cap large enough for it.
+   */
+  outputLimitChars: number;
 }

@@ -26,7 +26,7 @@ const toolchainTimeoutMs = 60_000;
 /** The runners' own command limit: far above a passing command, well below the spec's timeout. */
 const commandTimeoutMs = 45_000;
 
-const childProcessService = new ChildProcessService(new EnvService());
+const childProcessService = new ChildProcessService(new EnvService(), 1_000);
 
 describe('CheckCommandRunnerService', () => {
   const { typeScriptWriter } = createTypescriptModule();

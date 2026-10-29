@@ -23,4 +23,15 @@ export interface IStainlexCore {
    * @returns the findings and whether the run failed.
    */
   lint(request: IBuildRequest): Promise<IBuildOutcome>;
+
+  /**
+   * Kills every child process the pipeline is running, with its whole process tree, and refuses to
+   * start more. A run in progress then finishes promptly, its interrupted steps reported as failed.
+   *
+   * @returns once every child has exited. It never rejects.
+   * @remarks
+   * A front end calls it when it is interrupted (SIGINT, SIGTERM), and again on its way out as a
+   * safety net, so no process stainlex started outlives it.
+   */
+  stop(): Promise<void>;
 }

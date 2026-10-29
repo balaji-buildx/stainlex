@@ -1,4 +1,5 @@
 export { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
+export { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 export { createStainlexCore } from './core.module.js';
 export { BuildStage } from './enums/build-stage.enum.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';

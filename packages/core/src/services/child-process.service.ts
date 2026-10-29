@@ -1,5 +1,8 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcessByStdio, spawn } from 'node:child_process';
+import type { Readable } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
 
+import type { IActiveChildProcess } from '../interfaces/i-active-child-process.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import type { EnvService } from './env.service.js';
@@ -7,96 +10,175 @@ import type { EnvService } from './env.service.js';
 /** Windows has no process groups to signal, so its process tree is killed with `taskkill /T`. */
 const isWindows = process.platform === 'win32';
 
+/** A UTF-16 low surrogate: a tail that starts with one has cut a character in half. */
+const leadingLowSurrogatePattern = /^[\uDC00-\uDFFF]/;
+
 /**
  * Runs child processes to completion, never past a time limit, and never leaves one behind.
  *
  * @remarks
  * - The executable is spawned directly, never through a shell, so arguments are passed as given
  *   on every platform and paths may contain spaces.
- * - Output is read asynchronously as it arrives, so a child that prints a lot can never block on a
- *   full pipe.
- * - On timeout the whole process tree is killed, not just the child: a test runner such as Jest
- *   starts workers, and killing only the parent would orphan them. On POSIX the child leads its own
- *   process group, which is signalled as a whole; on Windows `taskkill /T /F` walks the tree.
+ * - Output is decoded as UTF-8 by the stream itself, so a character split across chunks is never
+ *   mangled, and only a bounded tail of it is kept, so a chatty child cannot grow memory.
+ * - A timeout, and {@link stopAll}, kill the whole process tree, not just the child: a test runner
+ *   such as Jest starts workers, and killing only the parent would orphan them.
+ *   - POSIX: the child leads its own process group. It is sent `SIGTERM` first, so it can stop its
+ *     own work, and after a grace period everything left in its group is sent `SIGKILL`.
+ *   - Windows: `taskkill /T /F` walks the tree; there is no polite signal to send first.
+ * - Because a POSIX child leads its own group, a terminal's Ctrl+C does not reach it. Whoever owns
+ *   the process (the CLI) must call {@link stopAll} when it is interrupted, so no child outlives
+ *   stainlex.
  */
 export class ChildProcessService {
+  private readonly activeChildren = new Set<IActiveChildProcess>();
+
+  private isStopping = false;
+
   /**
    * @param envService - builds each child's environment.
+   * @param killGraceMs - how long a child has to stop after `SIGTERM` before its group is killed.
    */
-  constructor(private readonly envService: EnvService) {}
+  constructor(
+    private readonly envService: EnvService,
+    private readonly killGraceMs: number,
+  ) {}
 
   /**
    * Runs one child process.
    *
-   * @param request - the executable, its arguments, directory, environment and time limit.
-   * @returns how it ended and everything it printed. It never rejects: a child that cannot start
-   *   resolves with `spawnError` set.
+   * @param request - the executable, its arguments, directory, environment, time limit and output
+   *   cap.
+   * @returns how it ended and the tail of what it printed. It never rejects: a child that cannot
+   *   start, or is refused because {@link stopAll} was called, resolves with `spawnError` set.
    */
-  run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
-    return new Promise((resolve) => {
-      const child = spawn(request.command, [...request.args], {
-        cwd: request.cwd,
-        env: this.envService.resolveChildEnvironment(request.environment),
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-        detached: !isWindows,
-      });
-      const outcome: IChildProcessOutcome = {
-        exitCode: null,
-        signal: null,
-        timedOut: false,
-        spawnError: null,
-        stdout: '',
-        stderr: '',
-        output: '',
-      };
-      child.stdout.on('data', (chunk: Buffer) => {
-        outcome.stdout += chunk.toString('utf8');
-        outcome.output += chunk.toString('utf8');
-      });
-      child.stderr.on('data', (chunk: Buffer) => {
-        outcome.stderr += chunk.toString('utf8');
-        outcome.output += chunk.toString('utf8');
-      });
-      const timer = setTimeout(() => {
-        outcome.timedOut = true;
-        this.killTree(child);
-      }, request.timeoutMs);
-      child.once('error', (error: Error) => {
-        clearTimeout(timer);
-        resolve({ ...outcome, spawnError: error.message });
-      });
-      child.once('close', (exitCode, signal) => {
-        clearTimeout(timer);
-        resolve({ ...outcome, exitCode, signal });
-      });
+  async run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    const outcome: IChildProcessOutcome = {
+      exitCode: null,
+      signal: null,
+      timedOut: false,
+      spawnError: null,
+      stdout: '',
+      stderr: '',
+      output: '',
+    };
+    if (this.isStopping) {
+      return { ...outcome, spawnError: 'stainlex is stopping, so no new command is started' };
+    }
+    const child = spawn(request.command, [...request.args], {
+      cwd: request.cwd,
+      env: this.envService.resolveChildEnvironment(request.environment),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      detached: !isWindows,
     });
+    this.captureOutputTails(child, outcome, request.outputLimitChars);
+    const ended = new Promise<IChildProcessOutcome>((resolve) => {
+      child.once('error', (error: Error) => resolve({ ...outcome, spawnError: error.message }));
+      child.once('close', (exitCode, signal) => resolve({ ...outcome, exitCode, signal }));
+    });
+    const activeChild: IActiveChildProcess = { child, closed: ended.then(() => undefined) };
+    this.activeChildren.add(activeChild);
+    const timer = setTimeout(() => {
+      outcome.timedOut = true;
+      void this.killTree(activeChild);
+    }, request.timeoutMs);
+    try {
+      return await ended;
+    } finally {
+      clearTimeout(timer);
+      this.activeChildren.delete(activeChild);
+    }
+  }
+
+  /**
+   * Keeps the tail of each stream in `outcome` as the child writes, decoding UTF-8 in the stream so
+   * a character split across chunks arrives whole.
+   */
+  private captureOutputTails(
+    child: ChildProcessByStdio<null, Readable, Readable>,
+    outcome: IChildProcessOutcome,
+    limitChars: number,
+  ): void {
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      outcome.stdout = this.keepTail(outcome.stdout + chunk, limitChars);
+      outcome.output = this.keepTail(outcome.output + chunk, limitChars);
+    });
+    child.stderr.on('data', (chunk: string) => {
+      outcome.stderr = this.keepTail(outcome.stderr + chunk, limitChars);
+      outcome.output = this.keepTail(outcome.output + chunk, limitChars);
+    });
+  }
+
+  /**
+   * Kills every running child with its whole tree, and refuses to start any more.
+   *
+   * @returns once every child has exited. It never rejects.
+   */
+  async stopAll(): Promise<void> {
+    this.isStopping = true;
+    await Promise.all([...this.activeChildren].map((activeChild) => this.killTree(activeChild)));
   }
 
   /**
    * Kills a child and every process it started.
    *
-   * @remarks
-   * On Windows `taskkill` needs the parent alive to find its descendants, so the child itself is
-   * killed only once `taskkill` has finished, as a fallback. A process that has already exited is
-   * not an error.
+   * @returns once the child has exited.
    */
-  private killTree(child: ChildProcess): void {
-    const { pid } = child;
+  private async killTree(activeChild: IActiveChildProcess): Promise<void> {
+    const { pid } = activeChild.child;
     if (pid === undefined) {
       return;
     }
     if (isWindows) {
-      const killFallback = (): boolean => child.kill('SIGKILL');
+      await this.runTaskkill(pid);
+      activeChild.child.kill('SIGKILL');
+    } else {
+      this.signal(pid, 'SIGTERM');
+      const grace = new AbortController();
+      await Promise.race([
+        activeChild.closed,
+        delay(this.killGraceMs, undefined, { signal: grace.signal }).catch(() => undefined),
+      ]);
+      grace.abort();
+      // Always, even when the child exited in time: its workers may still be running in its group.
+      this.signal(-pid, 'SIGKILL');
+    }
+    await activeChild.closed;
+  }
+
+  /**
+   * Runs `taskkill /T /F` on a process tree and waits for it to finish.
+   */
+  private runTaskkill(pid: number): Promise<void> {
+    return new Promise((resolve) => {
       spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
-        .once('error', killFallback)
-        .once('close', killFallback);
-      return;
-    }
+        .once('error', () => resolve())
+        .once('close', () => resolve());
+    });
+  }
+
+  /**
+   * Sends a signal to a process, or to a process group when `pid` is negative.
+   *
+   * @remarks
+   * A process or group that has already exited is the outcome wanted, not an error.
+   */
+  private signal(pid: number, signal: NodeJS.Signals): void {
     try {
-      process.kill(-pid, 'SIGKILL');
+      process.kill(pid, signal);
     } catch {
-      child.kill('SIGKILL');
+      // Already gone.
     }
+  }
+
+  /**
+   * Keeps the end of a text, never starting it with half a character.
+   */
+  private keepTail(text: string, limitChars: number): string {
+    const tail = text.slice(-limitChars);
+    return leadingLowSurrogatePattern.test(tail) ? tail.slice(1) : tail;
   }
 }

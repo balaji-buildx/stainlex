@@ -1,4 +1,12 @@
+import { EventEmitter } from 'node:events';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
 import {
+  ChildProcessService,
+  EnvService,
   type IBuildOutcome,
   type IBuildRequest,
   type IStainlexCore,
@@ -10,12 +18,63 @@ import {
   FailOnThreshold,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { CliProgramService } from './cli-program.service.js';
 import { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import { ExitCodeService } from './exit-code.service.js';
+
+/**
+ * A child that starts a long-running grandchild, records the grandchild's PID in the file named by
+ * its first argument, ignores SIGTERM and runs forever.
+ */
+const parentOfGrandchildScript = [
+  "const { spawn } = require('node:child_process');",
+  "const { writeFileSync } = require('node:fs');",
+  "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+  'writeFileSync(process.argv[1], String(grandchild.pid));',
+  "process.on('SIGTERM', () => {});",
+  'setInterval(() => {}, 1000);',
+].join('\n');
+
+const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-cli-'));
+
+afterAll(() => {
+  rmSync(temporaryRoot, { recursive: true, force: true });
+});
+
+/**
+ * Says whether a process is still running.
+ *
+ * @param pid - the process.
+ * @returns `false` once it has gone.
+ */
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Waits up to 15 s for a condition.
+ *
+ * @param condition - what to wait for.
+ * @returns whether it held in time.
+ */
+async function waitFor(condition: () => boolean): Promise<boolean> {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    if (condition()) {
+      return true;
+    }
+    await delay(100);
+  }
+  return condition();
+}
 
 /** A reporter that keeps what it would print, so a spec can read it. */
 class CapturingReporter extends DiagnosticsReporterService {
@@ -68,12 +127,18 @@ async function runCli(
     requests.push(request);
     return runPipeline(request);
   };
-  const stainlexCore: IStainlexCore = { version: '9.9.9', build: recordAndRun, lint: recordAndRun };
+  const stainlexCore: IStainlexCore = {
+    version: '9.9.9',
+    build: recordAndRun,
+    lint: recordAndRun,
+    stop: () => Promise.resolve(),
+  };
   const reporter = new CapturingReporter();
   const exitCode = await new CliProgramService(
     () => stainlexCore,
     reporter,
     new ExitCodeService(),
+    new EventEmitter(),
   ).run(['node', 'stainlex', ...args], '/work');
   return { exitCode, reporter, requests };
 }
@@ -250,9 +315,57 @@ describe('CliProgramService', () => {
       failingFactory,
       reporter,
       new ExitCodeService(),
+      new EventEmitter(),
     ).run(['node', 'stainlex', 'build'], '/work');
 
     expect(exitCode).toBe(ExitCode.internal);
     expect(reporter.stderr).toContain('internal error: cannot read package.json');
   });
+
+  it.each([
+    ['SIGTERM', ExitCode.terminated],
+    ['SIGINT', ExitCode.interrupted],
+  ] as const)(
+    'on %s, kills the check commands it started with their whole tree, then exits %i',
+    { timeout: 60_000 },
+    async (signal, expectedExitCode) => {
+      const signalSource = new EventEmitter();
+      const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+      const pidFile = join(temporaryRoot, `grandchild-${signal}.pid`);
+      // A stand-in for a check command such as Jest: it starts a worker that runs forever, and
+      // ignores SIGTERM itself, so only the tree kill can end it.
+      const hangingBuild = async (): Promise<IBuildOutcome> => {
+        await childProcessService.run({
+          command: process.execPath,
+          args: ['-e', parentOfGrandchildScript, pidFile],
+          cwd: temporaryRoot,
+          environment: {},
+          timeoutMs: 120_000,
+          outputLimitChars: 1_000,
+        });
+        return { ...passingOutcome, failedTargets: ['typescript'], isFailing: true };
+      };
+      const stainlexCore: IStainlexCore = {
+        version: '9.9.9',
+        build: hangingBuild,
+        lint: hangingBuild,
+        stop: () => childProcessService.stopAll(),
+      };
+
+      const running = new CliProgramService(
+        () => stainlexCore,
+        new CapturingReporter(),
+        new ExitCodeService(),
+        signalSource,
+      ).run(['node', 'stainlex', 'build'], temporaryRoot);
+      expect(await waitFor(() => existsSync(pidFile))).toBe(true);
+      const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+      expect(isRunning(grandchildPid)).toBe(true);
+      signalSource.emit(signal);
+
+      expect(await running).toBe(expectedExitCode);
+      expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+      expect(signalSource.listenerCount('SIGINT') + signalSource.listenerCount('SIGTERM')).toBe(0);
+    },
+  );
 });

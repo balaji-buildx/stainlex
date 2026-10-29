@@ -1,0 +1,141 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+import { afterAll, describe, expect, it } from 'vitest';
+
+import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
+import { ChildProcessService } from './child-process.service.js';
+import { EnvService } from './env.service.js';
+
+/**
+ * A child that starts a long-running grandchild, records the grandchild's PID in the file named by
+ * its first argument, ignores `SIGTERM` (the worst case: only the group `SIGKILL` stops it on POSIX)
+ * and then runs forever.
+ */
+const parentOfGrandchildScript = [
+  "const { spawn } = require('node:child_process');",
+  "const { writeFileSync } = require('node:fs');",
+  "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+  'writeFileSync(process.argv[1], String(grandchild.pid));',
+  "process.on('SIGTERM', () => {});",
+  'setInterval(() => {}, 1000);',
+].join('\n');
+
+/** Generous for a Node start, far below the spec's own timeout. */
+const settleTimeoutMs = 15_000;
+
+/**
+ * Says whether a process is still running.
+ *
+ * @param pid - the process.
+ * @returns `false` once it has gone.
+ */
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Waits until a condition holds, or the time runs out.
+ *
+ * @param condition - what to wait for.
+ * @returns whether it held in time.
+ */
+async function waitFor(condition: () => boolean): Promise<boolean> {
+  const deadline = Date.now() + settleTimeoutMs;
+  while (Date.now() < deadline) {
+    if (condition()) {
+      return true;
+    }
+    await delay(100);
+  }
+  return condition();
+}
+
+describe('ChildProcessService', () => {
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-child-process-'));
+  let counter = 0;
+
+  afterAll(() => {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  /** A request to run a Node script with one argument. */
+  function nodeScript(
+    script: string,
+    argument: string,
+    overrides: Partial<IChildProcessRequest> = {},
+  ): IChildProcessRequest {
+    return {
+      command: process.execPath,
+      args: ['-e', script, argument],
+      cwd: temporaryRoot,
+      environment: {},
+      timeoutMs: 60_000,
+      outputLimitChars: 1_000,
+      ...overrides,
+    };
+  }
+
+  /** A fresh path for a child to write its grandchild's PID to. */
+  function nextPidFile(): string {
+    counter += 1;
+    return join(temporaryRoot, `grandchild-${counter}.pid`);
+  }
+
+  it('keeps only a bounded tail of each stream, never splitting a character', async () => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const script =
+      "process.stdout.write('é'.repeat(50000) + '😀'.repeat(50000) + 'END'); process.stderr.write('warn');";
+
+    const outcome = await service.run(nodeScript(script, '', { outputLimitChars: 101 }));
+
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.stdout.length).toBeLessThanOrEqual(101);
+    expect(outcome.stdout.endsWith('😀END')).toBe(true);
+    expect(outcome.stdout).not.toContain('�');
+    expect(outcome.stdout).not.toMatch(/^[\uDC00-\uDFFF]/);
+    expect(outcome.stderr).toBe('warn');
+    expect(outcome.output.length).toBeLessThanOrEqual(101);
+  });
+
+  it(
+    'stopAll kills a running child and the grandchild it started, and refuses new children',
+    { timeout: 60_000 },
+    async () => {
+      const service = new ChildProcessService(new EnvService(), 1_000);
+      const pidFile = nextPidFile();
+      const running = service.run(nodeScript(parentOfGrandchildScript, pidFile));
+      expect(await waitFor(() => existsSync(pidFile))).toBe(true);
+      const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+      expect(isRunning(grandchildPid)).toBe(true);
+
+      await service.stopAll();
+      const outcome = await running;
+
+      expect(outcome.exitCode).not.toBe(0);
+      expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+      const refused = await service.run(nodeScript('', ''));
+      expect(refused.spawnError).toContain('stopping');
+    },
+  );
+
+  it('a timeout kills the child and the grandchild it started', { timeout: 60_000 }, async () => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const pidFile = nextPidFile();
+
+    const outcome = await service.run(
+      nodeScript(parentOfGrandchildScript, pidFile, { timeoutMs: 3_000 }),
+    );
+
+    expect(outcome.timedOut).toBe(true);
+    const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+    expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+  });
+});

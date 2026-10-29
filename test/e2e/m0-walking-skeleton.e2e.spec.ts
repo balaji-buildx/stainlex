@@ -13,7 +13,12 @@ import { createServer } from 'node:net';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ChildProcessService, EnvService, type IChildProcessOutcome } from '@stainlex/core';
+import {
+  ChildProcessService,
+  childProcessKillGraceMs,
+  EnvService,
+  type IChildProcessOutcome,
+} from '@stainlex/core';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -32,7 +37,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  *
  * Every child process runs asynchronously through `ChildProcessService`, with a time limit that
  * kills its whole process tree. A blocking spawn would stop the event loop that drains Prism's
- * output, and a hung Jest or Prism would hang the suite instead of failing it.
+ * output, and a hung Jest or Prism would hang the suite instead of failing it. A timed-out CLI is
+ * sent SIGTERM first and given a longer grace than its own, so it can kill its own check commands
+ * (which run in their own process groups) before its group is killed.
  */
 
 const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -42,13 +49,22 @@ const scratchRoot = join(repositoryRoot, 'test/e2e/.tmp');
 const hostedCheckerPath = join(repositoryRoot, 'tools/check-no-hosted-stainless.mjs');
 const outputRelativePath = 'out/typescript';
 const nodeRequire = createRequire(import.meta.url);
-const childProcessService = new ChildProcessService(new EnvService());
+const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs * 5);
 
 /** How long one child process may run before its tree is killed and the test fails. */
 const childTimeoutMs = 240_000;
 
-/** A test's own limit: above one child's, so the child's timeout is what reports a hang. */
+/** A test's own limit: above one child's and its kill grace, so the child's timeout reports a hang. */
 const testTimeoutMs = 300_000;
+
+/**
+ * The cap on the CLI's kept output: its `--format json` document, a few KB for this fixture. A
+ * document cut by the cap would fail `JSON.parse` loudly rather than pass silently.
+ */
+const cliOutputLimitChars = 1_000_000;
+
+/** The cap on other commands' kept output: enough to read a failure. */
+const toolOutputLimitChars = 20_000;
 
 /**
  * Copies the acme fixture, workspace file included, into a fresh scratch directory.
@@ -77,6 +93,7 @@ function runCli(cwd: string, args: readonly string[]): Promise<IChildProcessOutc
     cwd,
     environment: {},
     timeoutMs: childTimeoutMs,
+    outputLimitChars: cliOutputLimitChars,
   });
 }
 
@@ -101,6 +118,7 @@ function runBin(
     cwd,
     environment,
     timeoutMs: childTimeoutMs,
+    outputLimitChars: toolOutputLimitChars,
   });
 }
 
@@ -117,6 +135,7 @@ function runHostedCheck(sdkPath: string): Promise<IChildProcessOutcome> {
     cwd: repositoryRoot,
     environment: {},
     timeoutMs: childTimeoutMs,
+    outputLimitChars: toolOutputLimitChars,
   });
 }
 
@@ -255,12 +274,17 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
         await findFreePort(),
       );
       try {
-        const run = await runBin('jest/bin/jest', ['--ci', '--json', 'tests'], outputPath, {
-          TEST_API_BASE_URL: handle.baseUrl,
-        });
+        // The full result is read from a file: only a bounded tail of a child's output is kept.
+        const resultPath = join(mainDirectory, 'jest-result.json');
+        const run = await runBin(
+          'jest/bin/jest',
+          ['--ci', '--json', `--outputFile=${resultPath}`, 'tests'],
+          outputPath,
+          { TEST_API_BASE_URL: handle.baseUrl },
+        );
         expect(run.timedOut).toBe(false);
         expect(run.exitCode).toBe(0);
-        const report: unknown = JSON.parse(run.stdout);
+        const report: unknown = JSON.parse(readFileSync(resultPath, 'utf8'));
         expect(report).toMatchObject({
           success: true,
           numTotalTests: 4,

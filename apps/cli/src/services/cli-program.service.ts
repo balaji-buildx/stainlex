@@ -7,6 +7,7 @@ import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-available.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
+import type { ISignalSource } from '../interfaces/i-signal-source.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 
@@ -24,17 +25,24 @@ import type { ExitCodeService } from './exit-code.service.js';
  *   into errors this service maps to exit codes, and its output goes through the reporter.
  * - The pipeline is created inside the run, so even a failure while wiring it is reported and exits
  *   `3`, rather than escaping as Node's own uncaught error.
+ * - No process stainlex started may outlive it. A check command runs in its own process group,
+ *   which a terminal's Ctrl+C does not reach, so on SIGINT or SIGTERM the pipeline is stopped: every
+ *   child is killed with its tree, the run finishes with those steps failed, and the exit code is
+ *   `130` or `143`. The pipeline is stopped again on the way out, whatever the exit path, as a
+ *   safety net. A second Ctrl+C gets Node's default and ends stainlex at once.
  */
 export class CliProgramService {
   /**
    * @param createStainlexCore - creates the pipeline; called once per run.
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
    * @param exitCodeService - maps outcomes and errors to exit codes.
+   * @param signalSource - where SIGINT and SIGTERM arrive: the process itself in production.
    */
   constructor(
     private readonly createStainlexCore: () => IStainlexCore,
     private readonly diagnosticsReporterService: DiagnosticsReporterService,
     private readonly exitCodeService: ExitCodeService,
+    private readonly signalSource: ISignalSource,
   ) {}
 
   /**
@@ -53,7 +61,39 @@ export class CliProgramService {
       this.diagnosticsReporterService.reportError(error, argv.includes('--debug'));
       return this.exitCodeService.resolveErrorExitCode(error);
     }
-    return this.runProgram(stainlexCore, argv, startDirectory);
+    return this.runStoppingOnSignals(stainlexCore, () =>
+      this.runProgram(stainlexCore, argv, startDirectory),
+    );
+  }
+
+  /**
+   * Runs the command, stopping the pipeline on SIGINT or SIGTERM and always on the way out.
+   *
+   * @returns the command's exit code, or `130` or `143` when a signal interrupted it.
+   */
+  private async runStoppingOnSignals(
+    stainlexCore: IStainlexCore,
+    runCommand: () => Promise<ExitCode>,
+  ): Promise<ExitCode> {
+    const interruptions: ExitCode[] = [];
+    const stopOnInterrupt = (): void => {
+      interruptions.push(ExitCode.interrupted);
+      void stainlexCore.stop();
+    };
+    const stopOnTerminate = (): void => {
+      interruptions.push(ExitCode.terminated);
+      void stainlexCore.stop();
+    };
+    this.signalSource.once('SIGINT', stopOnInterrupt);
+    this.signalSource.once('SIGTERM', stopOnTerminate);
+    try {
+      const exitCode = await runCommand();
+      return interruptions[0] ?? exitCode;
+    } finally {
+      this.signalSource.off('SIGINT', stopOnInterrupt);
+      this.signalSource.off('SIGTERM', stopOnTerminate);
+      await stainlexCore.stop();
+    }
   }
 
   /**

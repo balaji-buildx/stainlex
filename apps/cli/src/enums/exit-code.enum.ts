@@ -10,4 +10,8 @@ export enum ExitCode {
   usage = 2,
   /** An internal fault in stainlex itself, never a problem with the user's input. */
   internal = 3,
+  /** Interrupted by SIGINT (Ctrl+C): the shell convention, 128 + 2. */
+  interrupted = 130,
+  /** Terminated by SIGTERM: the shell convention, 128 + 15. */
+  terminated = 143,
 }
