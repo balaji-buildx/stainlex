@@ -132,21 +132,49 @@ export class WorkspaceDiscoveryService {
     workspace: IWorkspace,
     protectedPaths: readonly IProtectedPath[],
   ): void {
-    for (const { target, outputPath } of workspace.targetOutputPaths) {
-      const outputRealPath = this.resolveRealPath(outputPath);
-      const overlapped = [
+    for (const targetOutputPath of workspace.targetOutputPaths) {
+      const overlapped = this.findOverlappedPath(targetOutputPath, protectedPaths);
+      if (overlapped !== undefined) {
+        throw new OutputPathOverlapException(
+          targetOutputPath.target,
+          targetOutputPath.outputPath,
+          `which is or contains ${overlapped.description} ${this.toPosixPath(overlapped.path)}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Finds the first protected path an output path is, or contains.
+   *
+   * @param targetOutputPath - the target and its output path.
+   * @param protectedPaths - the paths it must not be or contain; a filesystem root is added.
+   * @returns the protected path it overlaps, or `undefined` when it overlaps none.
+   * @throws OutputPathOverlapException when the operating system refuses to resolve a real path
+   *   (no permission, a link loop): an output path that cannot be checked is not written to, and the
+   *   paths are the user's input, so this is not a stainlex fault.
+   */
+  private findOverlappedPath(
+    targetOutputPath: ITargetOutputPath,
+    protectedPaths: readonly IProtectedPath[],
+  ): IProtectedPath | undefined {
+    try {
+      const outputRealPath = this.resolveRealPath(targetOutputPath.outputPath);
+      return [
         { description: 'a filesystem root', path: parse(outputRealPath).root },
         ...protectedPaths,
       ].find((candidate) =>
         this.isSameOrInside(this.resolveRealPath(candidate.path), outputRealPath),
       );
-      if (overlapped !== undefined) {
-        throw new OutputPathOverlapException(
-          target,
-          outputPath,
-          `${overlapped.description} ${this.toPosixPath(overlapped.path)}`,
-        );
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error)) {
+        throw error;
       }
+      throw new OutputPathOverlapException(
+        targetOutputPath.target,
+        targetOutputPath.outputPath,
+        `which cannot be checked against the run's inputs, because a real path cannot be resolved (${error.message})`,
+      );
     }
   }
 

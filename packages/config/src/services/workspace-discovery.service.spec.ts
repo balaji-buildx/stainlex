@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, parse, sep } from 'node:path';
 
 import { DiagnosticSeverity, PipelineStoppedException } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
@@ -265,6 +265,27 @@ describe('WorkspaceDiscoveryService output path guard', () => {
     expect(captureError(() => discovery.discover(root, null, [])).message).toContain(
       `is or contains ${overlapped}`,
     );
+  });
+
+  it('refuses with exit 2, not an internal fault, when a real path cannot be resolved', () => {
+    const root = createProject('../sdks/typescript');
+    const refusal = Object.assign(new Error('EACCES: permission denied, realpath'), {
+      code: 'EACCES',
+    });
+    vi.spyOn(realpathSync, 'native').mockImplementation(() => {
+      throw refusal;
+    });
+
+    try {
+      const raised = captureError(() => discovery.discover(root, null, []));
+
+      expect(raised).toBeInstanceOf(OutputPathOverlapException);
+      expect(raised).toMatchObject({ exitCode: 2, target: 'typescript' });
+      expect(raised.message).toContain('cannot be checked against');
+      expect(raised.message).toContain('EACCES');
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('compares real paths, so a link to the project is refused', () => {
