@@ -5,6 +5,7 @@ import {
   type IDiagnostic,
 } from '@stainlex/diagnostics';
 
+import { targetsSection } from '../constants/config-sections.constant.js';
 import { topLevelEditionScope } from '../constants/edition-registry.constant.js';
 import type { EditionSwitch } from '../enums/edition-switch.enum.js';
 import type { IEditionDefinition } from '../interfaces/i-edition-definition.js';
@@ -15,7 +16,6 @@ import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
 import type { KeyPathService } from './key-path.service.js';
 
 const editionKey = 'edition';
-const targetsSection = 'targets';
 
 /**
  * Resolves the top-level and per-target editions of a config, and answers which edition switches are

@@ -1,24 +1,11 @@
-import {
-  HttpMethod,
-  type IMethodModel,
-  type IParameterModel,
-  ParameterLocation,
-} from '@stainlex/sdk-model';
+import { type IMethodModel, type IParameterModel, ParameterLocation } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
-
-/** The HTTP methods the generated client has a helper for: `this._client.get(…)` and so on. */
-const clientHelperByHttpMethod: ReadonlyMap<HttpMethod, string> = new Map([
-  [HttpMethod.get, 'get'],
-  [HttpMethod.post, 'post'],
-  [HttpMethod.put, 'put'],
-  [HttpMethod.patch, 'patch'],
-  [HttpMethod.delete, 'delete'],
-]);
 
 /** The params argument's name, by where its fields travel, as Stainless SDKs name it. */
 const paramsArgumentByLocation: ReadonlyMap<ParameterLocation, string> = new Map([
@@ -61,8 +48,7 @@ export class ResourceMethodService {
    */
   buildMethodMember(resourceName: string, method: IMethodModel): ITypeScriptMember {
     const subject = `method ${resourceName}.${method.name}`;
-    const clientHelper = clientHelperByHttpMethod.get(method.httpMethod);
-    if (clientHelper === undefined) {
+    if (!clientHttpHelperMethods.includes(method.httpMethod)) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         subject,
@@ -93,7 +79,7 @@ export class ResourceMethodService {
       docComment: null,
       code: [
         `${methodName}(${signature.join(', ')}): APIPromise<${responseType}> {`,
-        `return this._client.${clientHelper}(${this.renderPath(method.path)}, ${requestOptions});`,
+        `return this._client.${method.httpMethod}(${this.renderPath(method.path)}, ${requestOptions});`,
         '}',
       ].join('\n'),
     };

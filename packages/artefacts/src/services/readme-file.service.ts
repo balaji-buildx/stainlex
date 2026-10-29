@@ -4,9 +4,9 @@ import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { exampleClientName } from '../constants/readme-example.constant.js';
-import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
+import type { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 /** The fence that opens a TypeScript code block in the README. */
 const typeScriptFence = '```ts';
@@ -32,10 +32,12 @@ export class ReadmeFileService {
   /**
    * @param typeScriptNamingService - cases client option names the way the writer does.
    * @param readmeExampleCallService - renders the config's example request as a call.
+   * @param typeScriptPackageFilesService - reads the package name the README installs.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly readmeExampleCallService: ReadmeExampleCallService,
+    private readonly typeScriptPackageFilesService: TypeScriptPackageFilesService,
   ) {}
 
   /**
@@ -52,10 +54,7 @@ export class ReadmeFileService {
    * its arguments.
    */
   build(model: ISdkModel, config: IStainlessConfig): IOutputFile {
-    const packageName = config.targets?.typescript?.package_name;
-    if (packageName === undefined) {
-      throw new MissingPackageNameException('typescript');
-    }
+    const packageName = this.typeScriptPackageFilesService.requirePackageName(config);
     const defaultRequest = config.readme?.example_requests?.default;
     const call =
       defaultRequest === undefined

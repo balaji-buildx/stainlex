@@ -4,15 +4,13 @@ import {
   type IDiagnostic,
 } from '@stainlex/diagnostics';
 
+import { targetsSection } from '../constants/config-sections.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
 import type { IUnhonouredKeyReportScope } from '../interfaces/i-unhonoured-key-report-scope.js';
 import type { KeyOwnershipRegistryService } from './key-ownership-registry.service.js';
 import type { KeyPathService } from './key-path.service.js';
-
-/** The section whose direct children are target names. */
-const targetsSection = 'targets';
 
 /** What an undocumented key fails to be, completing `Config/UndocumentedKey`'s sentence. */
 const unknownConfigKeySubject = 'a documented Stainless config key';

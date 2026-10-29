@@ -23,11 +23,16 @@ export function createArtefactsModule(): IArtefactsModule {
   const { yamlSourceService } = createSourcePositionsModule();
   const typeScriptNamingService = new TypeScriptNamingService();
   const readmeExampleCallService = new ReadmeExampleCallService(typeScriptNamingService);
+  const typeScriptPackageFilesService = new TypeScriptPackageFilesService();
   return {
     mockSpecFileService: new MockSpecFileService(yamlSourceService),
     readmeExampleCallService,
-    readmeFileService: new ReadmeFileService(typeScriptNamingService, readmeExampleCallService),
+    readmeFileService: new ReadmeFileService(
+      typeScriptNamingService,
+      readmeExampleCallService,
+      typeScriptPackageFilesService,
+    ),
     statsFileService: new StatsFileService(),
-    typeScriptPackageFilesService: new TypeScriptPackageFilesService(),
+    typeScriptPackageFilesService,
   };
 }

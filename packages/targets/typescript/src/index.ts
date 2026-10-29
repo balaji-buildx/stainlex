@@ -1,3 +1,4 @@
+export { typescriptTarget } from './constants/typescript-target.constant.js';
 export type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 export { PrettierFormatter } from './services/prettier.formatter.js';
 export { TypeScriptNamingService } from './services/typescript-naming.service.js';

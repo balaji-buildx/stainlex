@@ -9,15 +9,13 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
+import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
-
-/** The HTTP helpers every client has, in lithic-node's order: `client.get(path, options)` and so on. */
-const httpHelperNames = ['get', 'post', 'patch', 'put', 'delete'];
 
 /**
  * Builds the client class of `src/client.ts`: its constructor, authentication, HTTP helpers and
@@ -61,7 +59,7 @@ export class ClientClassService {
         { docComment: null, code: 'baseURL: string;\nmaxRetries: number;\ntimeout: number;' },
         this.buildConstructorMember(client),
         this.buildAuthHeadersMember(client),
-        ...httpHelperNames.map((verb) => this.buildHttpHelperMember(verb)),
+        ...clientHttpHelperMethods.map((verb) => this.buildHttpHelperMember(verb)),
         this.buildRequestMember(client),
         this.buildStaticsMember(client),
         ...model.resources.map((resource) => {

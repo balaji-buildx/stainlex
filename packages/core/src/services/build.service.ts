@@ -6,6 +6,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
+import { typescriptTarget } from '@stainlex/target-typescript';
 
 import { BuildStage } from '../enums/build-stage.enum.js';
 import { MultipleSpecsNotYetSupportedException } from '../exceptions/multiple-specs-not-yet-supported.exception.js';
@@ -196,7 +197,7 @@ export class BuildService {
    *   registry order.
    */
   private listEnabledTargets(config: IStainlessConfig): readonly string[] {
-    const skippedTargets = config.targets?.typescript?.skip === true ? ['typescript'] : [];
+    const skippedTargets = config.targets?.typescript?.skip === true ? [typescriptTarget] : [];
     return Object.keys(config.targets ?? {}).filter((target) => !skippedTargets.includes(target));
   }
 

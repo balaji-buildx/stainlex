@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 
 import type { IStainlessConfig } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
+import { typescriptTarget } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.js';
@@ -12,9 +13,6 @@ import { defaultSdkLicense, initialSdkVersion } from '../constants/sdk-package.c
 import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
-
-/** The target whose package this service describes; it names the config section and the failure. */
-const target = 'typescript';
 
 /** The directories the SDK's sources and tests live in, relative to the package root. */
 const sourceDirectories = ['src', 'tests', 'examples'];
@@ -217,14 +215,16 @@ export default config;
   }
 
   /**
+   * Reads the npm package name, which every TypeScript artefact names.
+   *
    * @param config - the validated config.
    * @returns `targets.typescript.package_name`.
    * @throws MissingPackageNameException when it is absent.
    */
-  private requirePackageName(config: IStainlessConfig): string {
+  requirePackageName(config: IStainlessConfig): string {
     const packageName = config.targets?.typescript?.package_name;
     if (packageName === undefined) {
-      throw new MissingPackageNameException(target);
+      throw new MissingPackageNameException(typescriptTarget);
     }
     return packageName;
   }

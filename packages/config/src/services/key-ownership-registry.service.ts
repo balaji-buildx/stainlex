@@ -1,12 +1,10 @@
+import { targetsSection } from '../constants/config-sections.constant.js';
 import type { IFeatureKeyOwnership } from '../interfaces/i-feature-key-ownership.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { KeyPathService } from './key-path.service.js';
 
 /** How far a misspelling may be from a documented key and still be suggested (brief, F2 acceptance 3). */
 const maximumSuggestionDistance = 3;
-
-/** The section whose direct children are target names. */
-const targetsSection = 'targets';
 
 /**
  * Answers which feature owns a `stainless.yml` key, and which documented key a typo was meant to be.
