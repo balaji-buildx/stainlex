@@ -9,11 +9,14 @@ import { TargetCheckStep, type TargetWriterRegistryService } from '@stainlex/wri
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
 
-/** The diagnostic code of each step's failure: Stainless's Misc codes, which carry no prefix (F35). */
-const failureCodeByStep: ReadonlyMap<TargetCheckStep, string> = new Map([
-  [TargetCheckStep.lint, 'LinterCommandError'],
-  [TargetCheckStep.test, 'TestCommandError'],
-]);
+/**
+ * The diagnostic code of each step's failure: Stainless's Misc codes, which carry no prefix (F35).
+ * A `Record` over the enum, so adding a step without a code does not compile.
+ */
+const failureCodeByStep: Record<TargetCheckStep, string> = {
+  [TargetCheckStep.lint]: 'LinterCommandError',
+  [TargetCheckStep.test]: 'TestCommandError',
+};
 
 /** How much of a failing command's output is put in the diagnostic: the end, where the cause is. */
 const outputTailChars = 2000;
@@ -71,7 +74,7 @@ export class CheckCommandRunnerService {
       return true;
     }
     collector.add({
-      code: failureCodeByStep.get(step) ?? '',
+      code: failureCodeByStep[step],
       severity: DiagnosticSeverity.error,
       message: `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}\n${outcome.outputTail}`,
       location: { spec: null, config: null },

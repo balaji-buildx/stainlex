@@ -1,6 +1,8 @@
+import { createServer as createHttpServer } from 'node:http';
 import { createServer, type Server, type Socket } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
+import { mockServerHost } from '@stainlex/sdk-model';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MockServerStartException } from '../exceptions/mock-server-start.exception.js';
@@ -13,12 +15,6 @@ const fixtureSpecPath = fileURLToPath(
 
 /** Prism takes a few seconds to load the spec; the integration tests are given room for it. */
 const integrationTimeoutMs = 20_000;
-
-/** The default port of `scripts/mock`, which the port-taken test occupies. */
-const defaultMockPort = 4010;
-
-/** A port the serving test uses, so it never meets whatever holds the default one. */
-const servingPort = 4011;
 
 describe('PrismMockServer', () => {
   const openHandles: IMockServerHandle[] = [];
@@ -41,11 +37,59 @@ describe('PrismMockServer', () => {
     );
   });
 
+  /**
+   * Starts a server on a port the operating system picks, so a mock already running on this machine
+   * (a developer's own, on 4010) can never clash with it, and keeps it as the port's occupier.
+   *
+   * @param server - a net or HTTP server, not yet listening.
+   * @returns the port it listens on.
+   */
+  async function occupyFreePort(server: Server): Promise<number> {
+    occupiers.push(server);
+    server.on('connection', (connection: Socket) => occupierConnections.push(connection));
+    return new Promise<number>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, mockServerHost, () => {
+        const address = server.address();
+        if (address === null || typeof address === 'string') {
+          reject(new Error('the occupier did not bind a TCP port'));
+          return;
+        }
+        resolve(address.port);
+      });
+    });
+  }
+
+  /**
+   * Finds a port that is free right now, by binding one and releasing it.
+   */
+  async function findFreePort(): Promise<number> {
+    const probe = createServer();
+    const port = await new Promise<number>((resolve, reject) => {
+      probe.once('error', reject);
+      probe.listen(0, mockServerHost, () => {
+        const address = probe.address();
+        if (address === null || typeof address === 'string') {
+          reject(new Error('the probe did not bind a TCP port'));
+          return;
+        }
+        resolve(address.port);
+      });
+    });
+    await new Promise<void>((resolve) => {
+      probe.close(() => {
+        resolve();
+      });
+    });
+    return port;
+  }
+
   it(
     'PrismMockServer serves GET /accounts/acc_1 with status 200',
     { timeout: integrationTimeoutMs },
     async () => {
-      const handle = await new PrismMockServer().start(fixtureSpecPath, servingPort);
+      const port = await findFreePort();
+      const handle = await new PrismMockServer().start(fixtureSpecPath, port);
       openHandles.push(handle);
 
       // The fixture's security scheme is bearer, which Prism enforces.
@@ -53,7 +97,7 @@ describe('PrismMockServer', () => {
         headers: { Authorization: 'Bearer test' },
       });
 
-      expect(handle.baseUrl).toBe(`http://127.0.0.1:${servingPort}`);
+      expect(handle.baseUrl).toBe(`http://${mockServerHost}:${port}`);
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({ id: expect.any(String) as string });
     },
@@ -63,7 +107,7 @@ describe('PrismMockServer', () => {
     'stops the process, so the port refuses connections afterwards',
     { timeout: integrationTimeoutMs },
     async () => {
-      const handle = await new PrismMockServer().start(fixtureSpecPath, servingPort);
+      const handle = await new PrismMockServer().start(fixtureSpecPath, await findFreePort());
 
       await handle.stop();
 
@@ -77,18 +121,38 @@ describe('PrismMockServer', () => {
     async () => {
       // A bare TCP server accepts the connection and never answers, which is the worst case for a
       // readiness poll: it must neither take the occupier for Prism nor wait on it forever.
-      const occupier = createServer((connection) => occupierConnections.push(connection));
-      occupiers.push(occupier);
-      await new Promise<void>((resolve) => {
-        occupier.listen(defaultMockPort, '127.0.0.1', resolve);
-      });
+      const port = await occupyFreePort(createServer());
       const startedAt = Date.now();
 
-      const outcome = new PrismMockServer().start(fixtureSpecPath, defaultMockPort);
+      const outcome = new PrismMockServer().start(fixtureSpecPath, port);
 
       await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
-      await expect(outcome).rejects.toMatchObject({ code: 'mockServerStart', exitCode: 1 });
+      await expect(outcome).rejects.toMatchObject({ code: 'mockServerStart', exitCode: 1, port });
+      await expect(outcome).rejects.toThrow(String(port));
       expect(Date.now() - startedAt).toBeLessThan(10_000);
+    },
+  );
+
+  it(
+    'rejects, and does not take the foreign server for the mock, when an HTTP server already answers 200 on the port',
+    { timeout: integrationTimeoutMs },
+    async () => {
+      let requestsSeen = 0;
+      const foreignServer = createHttpServer((_request, response) => {
+        requestsSeen += 1;
+        response.statusCode = 200;
+        response.end('not prism');
+      });
+      const port = await occupyFreePort(foreignServer);
+      const startedAt = Date.now();
+
+      const outcome = new PrismMockServer().start(fixtureSpecPath, port);
+
+      await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
+      await expect(outcome).rejects.toThrow(/already listening/);
+      expect(Date.now() - startedAt).toBeLessThan(10_000);
+      // It was refused before Prism was spawned, so nothing was ever asked of the foreign server.
+      expect(requestsSeen).toBe(0);
     },
   );
 
@@ -96,7 +160,10 @@ describe('PrismMockServer', () => {
     'rejects with the reason when the spec file does not exist',
     { timeout: integrationTimeoutMs },
     async () => {
-      const outcome = new PrismMockServer().start(`${fixtureSpecPath}.missing`, servingPort);
+      const outcome = new PrismMockServer().start(
+        `${fixtureSpecPath}.missing`,
+        await findFreePort(),
+      );
 
       await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
       await expect(outcome).rejects.toThrow(/missing/);

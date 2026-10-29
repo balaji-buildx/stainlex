@@ -16,6 +16,7 @@
     "test": "vitest run --root ../.. --project unit packages/mock-server/"
   },
   "dependencies": {
-    "@stainlex/diagnostics": "workspace:*"
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/sdk-model": "workspace:*"
   }
 }

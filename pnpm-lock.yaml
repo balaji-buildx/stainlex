@@ -119,6 +119,9 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
 
   packages/openapi:
     dependencies:

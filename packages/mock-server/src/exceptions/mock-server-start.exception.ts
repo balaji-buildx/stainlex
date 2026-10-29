@@ -1,4 +1,5 @@
 import { DomainException } from '@stainlex/diagnostics';
+import { mockServerHost } from '@stainlex/sdk-model';
 
 /**
  * Raised when the mock server cannot be started: the port is taken, the spec is unreadable or Prism
@@ -22,6 +23,6 @@ export class MockServerStartException extends DomainException {
     readonly port: number,
     reason: string,
   ) {
-    super(`The mock server could not start on 127.0.0.1:${port}: ${reason}`);
+    super(`The mock server could not start on ${mockServerHost}:${port}: ${reason}`);
   }
 }

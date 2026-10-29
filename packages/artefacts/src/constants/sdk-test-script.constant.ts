@@ -1,15 +1,17 @@
+import { mockServerBaseUrl } from '@stainlex/sdk-model';
+
 /**
  * The text of a generated SDK's `scripts/test`: runs Jest against a mock server (F35).
  *
  * @remarks
  * With `TEST_API_BASE_URL` set the tests go to that server and no mock is started. Otherwise a mock
- * already answering on `127.0.0.1:4010` is used, and if there is none `scripts/mock --daemon` starts
+ * already answering on the shared mock address (`127.0.0.1:4010`) is used, and if there is none `scripts/mock --daemon` starts
  * one, which is stopped again when the script exits by killing the PID `scripts/mock` recorded in
  * `.prism.pid`, so no `lsof` is needed and the stop works in Git Bash on Windows. Both scripts are run through `bash` rather than
  * executed, so they work whether or not the file writer can set an executable bit.
  *
- * The text is a template literal, so it must never contain the two characters that open a template
- * placeholder; the script reads its variables without braces for that reason.
+ * The text is a template literal, so the only placeholder in it is the mock address constant; the
+ * script reads its own variables without braces so it never contains another.
  */
 export const sdkTestScript = String.raw`#!/usr/bin/env bash
 
@@ -22,7 +24,7 @@ function print_in_colour() {
 }
 
 function mock_is_running() {
-  curl --silent "http://127.0.0.1:4010" >/dev/null 2>&1
+  curl --silent "${mockServerBaseUrl}" >/dev/null 2>&1
 }
 
 function stop_mock() {

@@ -1,15 +1,15 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { connect } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
+
+import { mockServerHost } from '@stainlex/sdk-model';
 
 import { MockServerStartException } from '../exceptions/mock-server-start.exception.js';
 import type { IMockServerHandle } from '../interfaces/i-mock-server-handle.js';
 import type { IPrismProcess } from '../interfaces/i-prism-process.js';
 import type { IMockServer } from '../ports/mock-server.port.js';
-
-/** The only address the mock listens on: a test server is never exposed beyond this machine. */
-const mockHost = '127.0.0.1';
 
 /** How long Prism has to answer a request before the start is given up. */
 const startLimitMs = 10_000;
@@ -19,6 +19,9 @@ const probeIntervalMs = 100;
 
 /** How long one readiness probe may wait, so a listener that never answers cannot stall the poll. */
 const probeTimeoutMs = 500;
+
+/** The line Prism prints once it is bound to its port, which an unrelated server never prints. */
+const listeningMessage = 'Prism is listening';
 
 /** How much of Prism's output is kept for an error message. */
 const outputTailChars = 2000;
@@ -34,10 +37,12 @@ const prismBinSpecifier = '@stoplight/prism-cli/dist/index.js';
  * installation, never through a shell or `npx`, so Windows and Linux behave the same and nothing is
  * downloaded (P8).
  *
- * The server counts as started only when an HTTP request to it is answered while Prism is still
- * running. If the port is already taken, Prism exits, and that exit is what fails the start:
- * whatever else answers on the port is never mistaken for the mock. Prism's output is drained into a
- * bounded buffer from the first byte, because it logs every request and a full pipe would block it.
+ * A start is refused up front when something already accepts connections on the port. After the
+ * spawn the server counts as started only when Prism has printed its own "listening" line, an HTTP
+ * request to the port is answered, and Prism is still running, so a server that was already on the
+ * port, or one that took it between the check and the spawn, is never mistaken for the mock: Prism
+ * exits on the clash and never prints the line. Prism's output is drained into a bounded buffer
+ * from the first byte, because it logs every request and a full pipe would block it.
  */
 export class PrismMockServer implements IMockServer {
   /**
@@ -46,15 +51,18 @@ export class PrismMockServer implements IMockServer {
    * @param specPath - the spec file, YAML or JSON.
    * @param port - the port, on `127.0.0.1`.
    * @returns a handle that stops the process.
-   * @throws MockServerStartException when the spec file is missing, Prism cannot be found, Prism
-   *   exits during start-up (for example because the port is taken) or does not answer within 10 s.
+   * @throws MockServerStartException when the spec file is missing, the port already accepts
+   *   connections, Prism cannot be found, Prism exits during start-up or does not answer within 10 s.
    */
   async start(specPath: string, port: number): Promise<IMockServerHandle> {
     if (!existsSync(specPath)) {
       throw new MockServerStartException(port, `the spec file ${specPath} does not exist`);
     }
+    if (await this.isPortInUse(port)) {
+      throw new MockServerStartException(port, 'something is already listening on that port');
+    }
     const prism = this.launch(specPath, port);
-    const baseUrl = `http://${mockHost}:${port}`;
+    const baseUrl = `http://${mockServerHost}:${port}`;
     const failure = await this.waitUntilAnswering(baseUrl, prism);
     if (failure !== null) {
       await this.terminate(prism);
@@ -74,19 +82,30 @@ export class PrismMockServer implements IMockServer {
   private launch(specPath: string, port: number): IPrismProcess {
     const child = spawn(
       process.execPath,
-      [this.resolvePrismBin(port), 'mock', specPath, '--host', mockHost, '--port', String(port)],
+      [
+        this.resolvePrismBin(port),
+        'mock',
+        specPath,
+        '--host',
+        mockServerHost,
+        '--port',
+        String(port),
+      ],
       { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
     );
     let outputTail = '';
     let hasExited = false;
+    let hasListened = false;
     const keepTail = (chunk: Buffer): void => {
       outputTail = `${outputTail}${chunk.toString('utf8')}`.slice(-outputTailChars);
+      hasListened = hasListened || outputTail.includes(listeningMessage);
     };
     child.stdout.on('data', keepTail);
     child.stderr.on('data', keepTail);
     const prism: IPrismProcess = {
       child,
       hasExited: () => hasExited,
+      hasListened: () => hasListened,
       exited: new Promise<void>((resolve) => {
         const markExited = (): void => {
           hasExited = true;
@@ -128,12 +147,35 @@ export class PrismMockServer implements IMockServer {
       if (prism.hasExited()) {
         return 'Prism exited during start-up.';
       }
-      if ((await this.isAnswering(baseUrl)) && !prism.hasExited()) {
+      if (prism.hasListened() && (await this.isAnswering(baseUrl)) && !prism.hasExited()) {
         return null;
       }
       await delay(probeIntervalMs);
     }
     return `Prism did not answer within ${startLimitMs / 1000} s.`;
+  }
+
+  /**
+   * Tells whether anything accepts a TCP connection on the port, which is how a server that is
+   * already running is told from a free port.
+   */
+  private isPortInUse(port: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const socket = connect({ host: mockServerHost, port });
+      const settle = (inUse: boolean): void => {
+        socket.destroy();
+        resolve(inUse);
+      };
+      socket.setTimeout(probeTimeoutMs, () => {
+        settle(false);
+      });
+      socket.once('connect', () => {
+        settle(true);
+      });
+      socket.once('error', () => {
+        settle(false);
+      });
+    });
   }
 
   /**

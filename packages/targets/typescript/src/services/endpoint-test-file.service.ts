@@ -6,6 +6,7 @@ import {
   type IPropertyModel,
   type IResourceModel,
   type ISdkModel,
+  mockServerBaseUrl,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -14,9 +15,6 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
-
-/** The address `scripts/mock` serves on, which the tests use unless `TEST_API_BASE_URL` says otherwise. */
-const mockServerBaseUrl = 'http://127.0.0.1:4010';
 
 /** The two tests every method gets, in order: the second sends every parameter, the first does not. */
 const testVariants = [

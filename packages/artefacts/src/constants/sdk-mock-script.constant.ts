@@ -1,6 +1,8 @@
+import { mockServerHost, mockServerPort } from '@stainlex/sdk-model';
+
 /**
- * The text of a generated SDK's `scripts/mock`: starts a Prism mock server on `127.0.0.1:4010` for
- * the OpenAPI spec (F35).
+ * The text of a generated SDK's `scripts/mock`: starts a Prism mock server on the shared mock address
+ * (`127.0.0.1:4010`, declared once in sdk-model) for the OpenAPI spec (F35).
  *
  * @remarks
  * The spec is the first argument, else the `scripts/mock-spec.json` that ships in the repository, so
@@ -12,8 +14,8 @@
  * process on every platform, Git Bash on Windows included, where there is no `lsof` and killing an
  * `npm` wrapper would leave Prism holding the port.
  *
- * The text is a template literal, so it must never contain the two characters that open a template
- * placeholder; the script reads its variables without braces for that reason.
+ * The text is a template literal, so the only placeholders in it are the two address constants; the
+ * script reads its own variables without braces so it never contains another.
  */
 export const sdkMockScript = String.raw`#!/usr/bin/env bash
 
@@ -21,8 +23,8 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-HOST="127.0.0.1"
-PORT="4010"
+HOST="${mockServerHost}"
+PORT="${mockServerPort}"
 PID_FILE=".prism.pid"
 LOG_FILE=".prism.log"
 

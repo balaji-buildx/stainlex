@@ -11,6 +11,8 @@ export interface IPrismProcess {
    * changes while the adapter awaits.
    */
   hasExited(): boolean;
+  /** Whether Prism has printed its "listening" line, which it does once bound to its port. */
+  hasListened(): boolean;
   /** Resolves once the process has exited. It never rejects. */
   exited: Promise<void>;
   /** The last part of Prism's stdout and stderr, for an error message. */
