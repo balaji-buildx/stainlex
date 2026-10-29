@@ -1,10 +1,15 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createConfigModule, KeyPathService, type IStainlessConfig } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
 import {
   createOpenapiModule,
   type IOpenApiSecurityScheme,
@@ -27,8 +32,9 @@ const fixtureDirectory = fileURLToPath(
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
-const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
-const clientModelService = new ClientModelService(new ModelNamingService());
+const keyPathService = new KeyPathService();
+const configKeyOrderService = new ConfigKeyOrderService(keyPathService);
+const clientModelService = new ClientModelService(new ModelNamingService(), keyPathService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-model-'));
 
 afterAll(() => {
@@ -66,30 +72,49 @@ function withSecuritySchemes(
 }
 
 /**
- * Builds the client model of a config file.
+ * Builds the client model of a config file, collecting what the build reports.
  *
  * @param configPath - the config to load; the acme M0 fixture's by default.
  * @param spec - the spec whose security schemes the options name; the acme M0 spec by default.
+ * @param findings - receives the build's diagnostics; a fresh collector by default.
  * @returns the client model.
  */
 function buildClient(
   configPath = join(fixtureDirectory, 'stainless.yml'),
   spec = loadSpec(),
+  findings = new DiagnosticCollector(diagnosticCatalogue),
 ): IClientModel {
-  const collector = new DiagnosticCollector(diagnosticCatalogue);
   const document = configModule.configLoaderService.load(configPath);
   const config: IStainlessConfig | null = configModule.configValidationService.validate(
     document,
-    collector,
+    new DiagnosticCollector(diagnosticCatalogue),
   );
   if (config === null) {
     throw new Error('stainless.yml did not validate');
   }
-  return clientModelService.buildClient(
-    config,
-    configKeyOrderService.index(document.positions),
+  return clientModelService.buildClient({
     spec,
-  );
+    collector: findings,
+    configDocument: document,
+    config,
+    keyOrder: configKeyOrderService.index(document.positions),
+    modelNamesByReference: new Map(),
+    endpointsByKey: new Map(),
+  });
+}
+
+/**
+ * Builds the acme M0 client with its config rewritten, and returns what the build reported.
+ *
+ * @param edit - turns the fixture's config text into the variant's.
+ * @returns the diagnostics.
+ */
+function reportClientFindings(edit: (text: string) => string): readonly IDiagnostic[] {
+  const configPath = join(temporaryDirectory, 'edited.yml');
+  writeFileSync(configPath, edit(readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')));
+  const findings = new DiagnosticCollector(diagnosticCatalogue);
+  buildClient(configPath, loadSpec(), findings);
+  return findings.list();
 }
 
 describe('ClientModelService', () => {
@@ -175,5 +200,33 @@ describe('ClientModelService', () => {
       'Missing',
       'KeyAuth',
     ]);
+  });
+
+  it('raises Security/SchemeNotFound at the key when auth.security_scheme names an undefined scheme', () => {
+    const diagnostics = reportClientFindings((text) => text.replace('BearerAuth', 'BearerAuht'));
+
+    expect(diagnostics).toEqual([
+      {
+        code: 'Security/SchemeNotFound',
+        severity: DiagnosticSeverity.error,
+        message:
+          "client_settings.opts.api_key.auth.security_scheme names the security scheme BearerAuht, which the spec's components.securitySchemes does not define.",
+        location: {
+          spec: null,
+          config: {
+            file: join(temporaryDirectory, 'edited.yml'),
+            line: 6,
+            column: 62,
+            keyPath: 'client_settings.opts.api_key.auth.security_scheme',
+          },
+        },
+        target: null,
+        fix: 'Name one of the schemes the spec defines: BearerAuth.',
+      },
+    ]);
+  });
+
+  it('raises nothing when every named scheme is defined', () => {
+    expect(reportClientFindings((text) => text)).toEqual([]);
   });
 });

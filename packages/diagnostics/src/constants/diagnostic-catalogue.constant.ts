@@ -62,6 +62,11 @@ export const diagnosticCatalogue: readonly IDiagnosticDefinition[] = [
   },
   { code: 'Method/NameNotValid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
   { code: 'Parameter/NotFound', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F6' },
+  {
+    code: 'Security/SchemeNotFound',
+    allowedSeverities: [DiagnosticSeverity.error],
+    owner: 'F11',
+  },
   { code: 'FormatterCommandError', allowedSeverities: [DiagnosticSeverity.error], owner: 'F35' },
   { code: 'LinterCommandError', allowedSeverities: [DiagnosticSeverity.error], owner: 'F35' },
   { code: 'TestCommandError', allowedSeverities: [DiagnosticSeverity.error], owner: 'F35' },

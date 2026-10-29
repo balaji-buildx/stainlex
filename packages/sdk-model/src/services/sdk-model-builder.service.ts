@@ -28,7 +28,8 @@ export class SdkModelBuilderService {
    *
    * @param source - the spec, the config document, the validated config and the editions.
    * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound`,
-   *   `OAS/ReferenceNotFound` and an edition switch's `Config/NotYetHonoured` findings.
+   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound` and an edition switch's
+   *   `Config/NotYetHonoured` findings.
    * @returns the SDK model.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
@@ -57,7 +58,7 @@ export class SdkModelBuilderService {
     };
     const resources = this.parts.resourceMappingService.mapResources(context);
     return {
-      client: this.parts.clientModelService.buildClient(config, keyOrder, spec),
+      client: this.parts.clientModelService.buildClient(context),
       resources,
       models: modelDefinitionService.buildModelDefinitions(declaredModels, context),
       configuredEndpointCount: endpointAccountingService.reportNotConfigured(

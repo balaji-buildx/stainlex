@@ -45,7 +45,7 @@ export function createSdkModelModule(
       typeReferenceService,
       new MethodParameterService(typeReferenceService),
     ),
-    clientModelService: new ClientModelService(modelNamingService),
+    clientModelService: new ClientModelService(modelNamingService, keyPathService),
     editionService: configModule.editionService,
     inputHashService: openapiModule.inputHashService,
   });

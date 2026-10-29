@@ -1,4 +1,5 @@
-import type { IClientOptionConfig, IStainlessConfig } from '@stainlex/config';
+import type { IClientOptionConfig, IStainlessConfig, KeyPathService } from '@stainlex/config';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme, ISpecDocument } from '@stainlex/openapi';
 
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
@@ -9,6 +10,7 @@ import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { IEnvironmentModel } from '../interfaces/i-environment-model.js';
+import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
 import type { ModelNamingService } from './model-naming.service.js';
 
@@ -45,37 +47,39 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
  * Reading any other key here would contradict the `Config/NotYetHonoured` the report raises for it.
  *
  * Each scheme an option names is described from the spec's `components.securitySchemes`, because a
- * target writer never reads the spec. A scheme the spec does not define (`Security/SchemeNotFound`
- * is not catalogued yet), one written as a `$ref`, and one of a kind not modelled get no entry.
+ * target writer never reads the spec. A scheme the spec does not define is a `Security/SchemeNotFound`
+ * error at the option's `auth.security_scheme` (F11, ruling G44); it, one written as a `$ref`, and
+ * one of a kind not modelled get no entry.
  */
 export class ClientModelService {
   /**
    * @param modelNamingService - PascalCases the organisation name.
+   * @param keyPathService - writes the key path a finding sits on.
    */
-  constructor(private readonly modelNamingService: ModelNamingService) {}
+  constructor(
+    private readonly modelNamingService: ModelNamingService,
+    private readonly keyPathService: KeyPathService,
+  ) {}
 
   /**
    * Builds the client model of one config.
    *
-   * @param config - the validated config.
-   * @param keyOrder - the config's key order, which options and environments follow.
-   * @param spec - the spec whose security schemes the options name.
+   * @param context - the validated config, its key order and positions, the spec whose security
+   *   schemes the options name, and the collector.
    * @returns the client model. The retry policy is a fresh copy, so no two models share it.
    */
-  buildClient(
-    config: IStainlessConfig,
-    keyOrder: IConfigKeyOrder,
-    spec: ISpecDocument,
-  ): IClientModel {
+  buildClient(context: ISdkModelBuildContext): IClientModel {
+    const { config, keyOrder } = context;
     const organizationName = config.organization.name;
     const options = this.buildOptions(config, keyOrder);
+    this.reportMissingSecuritySchemes(options, context);
     return {
       className: this.modelNamingService.resolveTypeName(organizationName),
       environmentVariablePrefix: organizationName
         .replace(environmentVariableSeparatorPattern, '_')
         .toUpperCase(),
       options,
-      securitySchemes: this.buildSecuritySchemes(options, spec),
+      securitySchemes: this.buildSecuritySchemes(options, context.spec),
       environments: this.buildEnvironments(config, keyOrder),
       retryPolicy: { ...retryDefaults },
       timeoutMs: timeoutDefaultMs,
@@ -117,6 +121,47 @@ export class ClientModelService {
       const baseUrl = environments[name];
       return baseUrl === undefined ? [] : [{ name, baseUrl }];
     });
+  }
+
+  /**
+   * Raises `Security/SchemeNotFound` for each option whose `auth.security_scheme` names a scheme the
+   * spec does not define, at that key (F11; ruling G44).
+   *
+   * @param options - the client options, in source order.
+   * @param context - the spec, the config positions and the collector.
+   * @remarks
+   * Without it, a misspelt scheme leaves the option sending no credential at all, silently (P1).
+   */
+  private reportMissingSecuritySchemes(
+    options: readonly IClientOptionModel[],
+    context: ISdkModelBuildContext,
+  ): void {
+    const schemes = context.spec.document.components?.securitySchemes ?? {};
+    const definedNames = Object.keys(schemes);
+    for (const option of options) {
+      const name = option.securitySchemeName;
+      if (name === null || schemes[name] !== undefined) {
+        continue;
+      }
+      const keyPath = this.keyPathService.format([
+        'client_settings',
+        'opts',
+        option.name,
+        'auth',
+        'security_scheme',
+      ]);
+      context.collector.add({
+        code: 'Security/SchemeNotFound',
+        severity: DiagnosticSeverity.error,
+        message: `${keyPath} names the security scheme ${name}, which the spec's components.securitySchemes does not define.`,
+        location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+        target: null,
+        fix:
+          definedNames.length === 0
+            ? 'Define the scheme under components.securitySchemes in the spec.'
+            : `Name one of the schemes the spec defines: ${definedNames.join(', ')}.`,
+      });
+    }
   }
 
   /**
