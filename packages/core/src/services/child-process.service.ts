@@ -61,6 +61,7 @@ export class ChildProcessService {
       stdout: '',
       stderr: '',
       output: '',
+      isOutputCut: false,
     };
     if (this.isStopping) {
       return { ...outcome, spawnError: 'stainlex is stopping, so no new command is started' };
@@ -104,12 +105,25 @@ export class ChildProcessService {
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
       outcome.stdout = this.keepTail(outcome.stdout + chunk, limitChars);
-      outcome.output = this.keepTail(outcome.output + chunk, limitChars);
+      this.appendOutput(outcome, chunk, limitChars);
     });
     child.stderr.on('data', (chunk: string) => {
       outcome.stderr = this.keepTail(outcome.stderr + chunk, limitChars);
-      outcome.output = this.keepTail(outcome.output + chunk, limitChars);
+      this.appendOutput(outcome, chunk, limitChars);
     });
+  }
+
+  /**
+   * Adds a chunk to the combined output's tail, and records whether anything was dropped.
+   *
+   * @param outcome - the outcome being filled.
+   * @param chunk - what the child just wrote, decoded.
+   * @param limitChars - how much of the combined output is kept.
+   */
+  private appendOutput(outcome: IChildProcessOutcome, chunk: string, limitChars: number): void {
+    const combined = outcome.output + chunk;
+    outcome.output = this.keepTail(combined, limitChars);
+    outcome.isOutputCut = outcome.isOutputCut || outcome.output.length < combined.length;
   }
 
   /**

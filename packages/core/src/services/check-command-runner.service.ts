@@ -145,13 +145,13 @@ export class CheckCommandRunnerService {
    */
   private toCheckCommandOutcome(childOutcome: IChildProcessOutcome): ICheckCommandOutcome {
     const output = childOutcome.output.replace(lineBreakPattern, '\n');
-    // The child process keeps the last `outputTailChars` characters, one fewer when that would
-    // split a surrogate pair, so output this long may have been cut.
-    const isCut = childOutcome.output.length >= outputTailChars - 1;
     return {
       succeeded: childOutcome.exitCode === 0 && !childOutcome.timedOut,
       summary: this.describeEnding(childOutcome),
-      outputTail: (isCut ? output.slice(output.indexOf('\n') + 1) : output).trim(),
+      outputTail: (childOutcome.isOutputCut
+        ? output.slice(output.indexOf('\n') + 1)
+        : output
+      ).trim(),
     };
   }
 

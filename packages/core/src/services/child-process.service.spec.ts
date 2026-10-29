@@ -89,6 +89,19 @@ describe('ChildProcessService', () => {
     return join(temporaryRoot, `grandchild-${counter}.pid`);
   }
 
+  it.each([
+    ['exactly fills the limit', 2_000, false],
+    ['is one character over the limit', 2_001, true],
+  ])('says the output was cut only when it was: output that %s', async (_label, length, isCut) => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const script = `process.stdout.write('first line\\n' + 'x'.repeat(${length - 11}));`;
+
+    const outcome = await service.run(nodeScript(script, '', { outputLimitChars: 2_000 }));
+
+    expect(outcome.isOutputCut).toBe(isCut);
+    expect(outcome.output.startsWith('first line\n')).toBe(!isCut);
+  });
+
   it('keeps only a bounded tail of each stream, never splitting a character', async () => {
     const service = new ChildProcessService(new EnvService(), 1_000);
     const script =

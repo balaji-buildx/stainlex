@@ -16,6 +16,7 @@ import {
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
+import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
@@ -261,6 +262,50 @@ describe('CheckCommandRunnerService', () => {
       expect(diagnostic?.message.split('\n')[1]).toMatch(/^sample\.ts\(\d+,\d+\): error TS2322/);
     },
   );
+
+  it.each([
+    ['keeps the first line of output that was not cut', false, 'line 1\n'],
+    ['drops the partial first line of output that was cut', true, 'line 2\n'],
+  ])('%s, even at the 2000-character limit', async (_label, isOutputCut, tailStart) => {
+    // Exactly 2000 characters, the runner's limit: only the child's own flag says whether it lost
+    // anything.
+    const output = `line 1\r\nline 2\r\n${'x'.repeat(2000 - 16)}`;
+    const failedOutcome: IChildProcessOutcome = {
+      exitCode: 1,
+      signal: null,
+      timedOut: false,
+      spawnError: null,
+      stdout: output,
+      stderr: '',
+      output,
+      isOutputCut,
+    };
+    /** Answers every run with the same failed outcome, so the boundary is exact. */
+    class FixedOutcomeChildProcessService extends ChildProcessService {
+      override run(): Promise<IChildProcessOutcome> {
+        return Promise.resolve(failedOutcome);
+      }
+    }
+    const fixedRunner = new CheckCommandRunnerService(
+      new TargetWriterRegistryService([typeScriptWriter]),
+      new FixedOutcomeChildProcessService(new EnvService(), 1_000),
+      commandTimeoutMs,
+    );
+
+    await fixedRunner.run(
+      {
+        target: 'typescript',
+        step: TargetCheckStep.lint,
+        workingDirectory: outputPath,
+        environment: {},
+      },
+      collector,
+    );
+
+    const [, tail = ''] = (collector.list()[0]?.message ?? '').split('typescript/bin/tsc\n');
+    expect(tail.startsWith(tailStart)).toBe(true);
+    expect(tail).not.toContain('\r');
+  });
 
   it(
     'kills a command that runs past the time limit and reports it as the step failing',
