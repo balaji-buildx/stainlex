@@ -1,0 +1,141 @@
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+import { DiagnosticSeverity, type DiagnosticCollector } from '@stainlex/diagnostics';
+import { TargetCheckStep, type TargetWriterRegistryService } from '@stainlex/writer-kit';
+
+import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
+import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
+
+/** The diagnostic code of each step's failure: Stainless's Misc codes, which carry no prefix (F35). */
+const failureCodeByStep: ReadonlyMap<TargetCheckStep, string> = new Map([
+  [TargetCheckStep.lint, 'LinterCommandError'],
+  [TargetCheckStep.test, 'TestCommandError'],
+]);
+
+/** How much of a failing command's output is put in the diagnostic: the end, where the cause is. */
+const outputTailChars = 2000;
+
+/**
+ * Runs a target's lint and test commands against its generated output, and turns a failure into a
+ * diagnostic (F35).
+ *
+ * @remarks
+ * Each command is a package bin specifier such as `typescript/bin/tsc`, declared by the target
+ * writer. It is resolved from stainlex's own installation and run with `process.execPath`, never
+ * through a shell, so the same code runs on Windows and Linux and the output path may contain
+ * spaces. The working directory is the output path, and the environment is inherited unchanged.
+ */
+export class CheckCommandRunnerService {
+  private readonly nodeRequire = createRequire(import.meta.url);
+
+  /**
+   * @param targetWriterRegistryService - finds the target writer that declares the commands.
+   */
+  constructor(private readonly targetWriterRegistryService: TargetWriterRegistryService) {}
+
+  /**
+   * Runs one verification step of one target.
+   *
+   * @param target - the target name, for example `typescript`.
+   * @param step - the step to run.
+   * @param outputPath - the directory holding the target's generated files.
+   * @param collector - receives a `LinterCommandError` or `TestCommandError` when the step fails.
+   * @returns `true` when the step passed or the target declares no command for it, `false` when it
+   *   failed.
+   * @throws CheckCommandUnavailableException when no writer is registered for the target or the
+   *   command's package is not installed with stainlex.
+   */
+  async run(
+    target: string,
+    step: TargetCheckStep,
+    outputPath: string,
+    collector: DiagnosticCollector,
+  ): Promise<boolean> {
+    const writer = this.targetWriterRegistryService.find(target);
+    if (writer === null) {
+      throw new CheckCommandUnavailableException(target, 'no target writer is registered for it');
+    }
+    const checkCommand = writer.checkCommands.find((candidate) => candidate.step === step);
+    if (checkCommand === undefined) {
+      return true;
+    }
+    const outcome = await this.execute(
+      this.resolveCommandPath(target, checkCommand.command),
+      checkCommand.args,
+      outputPath,
+    );
+    if (outcome.succeeded) {
+      return true;
+    }
+    collector.add({
+      code: failureCodeByStep.get(step) ?? '',
+      severity: DiagnosticSeverity.error,
+      message: `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}\n${outcome.outputTail}`,
+      location: { spec: null, config: null },
+      target,
+      fix: null,
+    });
+    return false;
+  }
+
+  /**
+   * Finds a package bin on disk by walking the `node_modules` directories above this file.
+   *
+   * @remarks
+   * Not `require.resolve` on the specifier itself: a package's `exports` map may hide a bin path
+   * (`jest/bin/jest.js` is exported only as `jest/bin/jest`), and a bin is a file to run, not a
+   * module to import.
+   */
+  private resolveCommandPath(target: string, command: string): string {
+    const searchDirectories = this.nodeRequire.resolve.paths(command) ?? [];
+    const found = searchDirectories
+      .map((directory) => join(directory, command))
+      .find((candidate) => existsSync(candidate));
+    if (found === undefined) {
+      throw new CheckCommandUnavailableException(
+        target,
+        `${command} is not installed with stainlex`,
+      );
+    }
+    return found;
+  }
+
+  /**
+   * Runs the command to completion, keeping the tail of everything it prints.
+   */
+  private execute(
+    commandPath: string,
+    args: readonly string[],
+    outputPath: string,
+  ): Promise<ICheckCommandOutcome> {
+    return new Promise((resolve) => {
+      let outputTail = '';
+      const keepTail = (chunk: Buffer): void => {
+        outputTail = `${outputTail}${chunk.toString('utf8')}`.slice(-outputTailChars);
+      };
+      const child = spawn(process.execPath, [commandPath, ...args], {
+        cwd: outputPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+      child.stdout.on('data', keepTail);
+      child.stderr.on('data', keepTail);
+      child.once('error', (error: Error) => {
+        resolve({ succeeded: false, summary: error.message, outputTail: outputTail.trim() });
+      });
+      child.once('close', (exitCode, signal) => {
+        resolve({
+          succeeded: exitCode === 0,
+          summary:
+            exitCode === null
+              ? `killed by ${signal ?? 'a signal'}`
+              : `exited with code ${exitCode}`,
+          outputTail: outputTail.trim(),
+        });
+      });
+    });
+  }
+}

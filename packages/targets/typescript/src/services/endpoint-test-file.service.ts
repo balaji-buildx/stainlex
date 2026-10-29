@@ -1,0 +1,238 @@
+import {
+  type IClientOptionModel,
+  type IMethodModel,
+  type IModelDefinition,
+  type IParameterModel,
+  type IPropertyModel,
+  type IResourceModel,
+  type ISdkModel,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import type { IOutputFile } from '@stainlex/writer-kit';
+
+import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/** The address `scripts/mock` serves on, which the tests use unless `TEST_API_BASE_URL` says otherwise. */
+const mockServerBaseUrl = 'http://127.0.0.1:4010';
+
+/** The two tests every method gets, in order: the second sends every parameter, the first does not. */
+const testVariants = [
+  { title: 'only required params', includesOptional: false },
+  { title: 'required and optional params', includesOptional: true },
+];
+
+/**
+ * Builds `tests/api-resources/<resource>.test.ts`: for every method, one test that calls it with
+ * only its required parameters and one that calls it with all of them, against the mock server
+ * (F35).
+ *
+ * @remarks
+ * The SDK model carries types, not the spec's examples, so every value is derived from the type
+ * alone: a string is its own parameter name, a number is `0`, a boolean is `true`, an array holds
+ * one item, and a model or object is filled from its properties. The same model always yields the
+ * same text (P3). A model that contains itself is cut at its second appearance, because a finite
+ * value cannot hold it.
+ *
+ * The client is imported from `../../src/index` rather than by package name, because a target
+ * writer reads only the SDK model and the model does not carry the package name.
+ */
+export class EndpointTestFileService {
+  /**
+   * @param typeScriptNamingService - cases the resource, method, option and argument names.
+   */
+  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
+
+  /**
+   * Builds one resource's test file.
+   *
+   * @param resource - the resource whose methods are tested.
+   * @param model - the SDK model, for the client's options and the models the parameters name.
+   * @returns the file, unformatted and without the generated-file header.
+   */
+  buildTestFile(resource: IResourceModel, model: ISdkModel): IOutputFile {
+    const { className } = model.client;
+    const clientProperty = this.typeScriptNamingService.toCamelCase(resource.name);
+    const tests = resource.methods.flatMap((method) =>
+      testVariants.map((variant) => this.buildTest(clientProperty, method, variant, model)),
+    );
+    return {
+      path: `tests/api-resources/${this.typeScriptNamingService.toFileName(resource.name)}.test.ts`,
+      content: [
+        `import ${className} from '../../src/index';`,
+        '',
+        this.buildClientConstant(model),
+        '',
+        `describe('resource ${resource.name}', () => {`,
+        tests.join('\n\n'),
+        '});',
+        '',
+      ].join('\n'),
+    };
+  }
+
+  /**
+   * Writes the client every test shares: required options with placeholder values, pointed at the
+   * mock server unless `TEST_API_BASE_URL` names another.
+   */
+  private buildClientConstant(model: ISdkModel): string {
+    const options = model.client.options
+      .filter((option) => option.isRequired)
+      .map(
+        (option) =>
+          `${this.typeScriptNamingService.toCamelCase(option.name)}: ${this.renderOptionValue(option)},`,
+      );
+    return [
+      `const client = new ${model.client.className}({`,
+      ...options,
+      `baseURL: process.env['TEST_API_BASE_URL'] ?? '${mockServerBaseUrl}',`,
+      '});',
+    ].join('\n');
+  }
+
+  /**
+   * Writes a placeholder for a required client option: `'My API Key'` for a string.
+   */
+  private renderOptionValue(option: IClientOptionModel): string {
+    return option.type === PrimitiveKind.string || option.type === PrimitiveKind.unknown
+      ? `'My ${this.typeScriptNamingService.toTitleWords(option.name)}'`
+      : this.renderPrimitive(option.type, option.name);
+  }
+
+  /**
+   * Writes one test: it calls the method and, when the method has a JSON response, checks that one
+   * came back.
+   */
+  private buildTest(
+    clientProperty: string,
+    method: IMethodModel,
+    variant: (typeof testVariants)[number],
+    model: ISdkModel,
+  ): string {
+    const methodName = this.typeScriptNamingService.toCamelCase(method.name);
+    const context: ITestValueContext = {
+      includesOptional: variant.includesOptional,
+      model,
+      modelsInProgress: [],
+    };
+    const call = `client.${clientProperty}.${methodName}(${this.buildArguments(method, context).join(', ')})`;
+    const body =
+      method.responseType === null
+        ? [`await ${call};`]
+        : [`const response = await ${call};`, 'expect(response).toBeDefined();'];
+    return [`test('${methodName}: ${variant.title}', async () => {`, ...body, '});'].join('\n');
+  }
+
+  /**
+   * Builds the call's arguments: every positional parameter, then the params object when it has any
+   * field to send. A params object with no required field is left out of the first test, as a
+   * caller would leave it out.
+   */
+  private buildArguments(method: IMethodModel, context: ITestValueContext): string[] {
+    const positional = method.parameters
+      .filter((parameter) => parameter.isPositional)
+      .map((parameter) => this.renderParameterValue(parameter, context));
+    const fields = method.parameters.filter(
+      (parameter) => !parameter.isPositional && (context.includesOptional || parameter.isRequired),
+    );
+    if (fields.length === 0) {
+      return positional;
+    }
+    const entries = fields.map(
+      (parameter) =>
+        `${this.typeScriptNamingService.toPropertyKey(parameter.wireName)}: ${this.renderParameterValue(parameter, context)}`,
+    );
+    return [...positional, `{ ${entries.join(', ')} }`];
+  }
+
+  /**
+   * Writes a parameter's value, named after the parameter.
+   */
+  private renderParameterValue(parameter: IParameterModel, context: ITestValueContext): string {
+    return this.renderValue(parameter.type, parameter.wireName, context) ?? '{}';
+  }
+
+  /**
+   * Derives a value for a type.
+   *
+   * @param type - the type to give a value.
+   * @param name - the property or parameter the value is for, which a string takes as its text.
+   * @param context - whether optional fields are filled, the SDK model, and the models in progress.
+   * @returns the value as TypeScript, or `null` when the type cannot hold a finite value, in which
+   *   case the property is left out.
+   */
+  private renderValue(
+    type: TypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): string | null {
+    switch (type.kind) {
+      case TypeReferenceKind.primitive:
+        return this.renderPrimitive(type.primitive, name);
+      case TypeReferenceKind.array: {
+        const item = this.renderValue(type.items, name, context);
+        return item === null ? '[]' : `[${item}]`;
+      }
+      case TypeReferenceKind.object:
+        return this.renderObject(type.properties, context);
+      case TypeReferenceKind.model:
+        return this.renderModel(type.name, type.isNullable, context);
+    }
+  }
+
+  /**
+   * Writes a primitive's value. A string is its own name, so two fields never share a value.
+   */
+  private renderPrimitive(primitive: PrimitiveKind, name: string): string {
+    switch (primitive) {
+      case PrimitiveKind.integer:
+      case PrimitiveKind.number:
+        return '0';
+      case PrimitiveKind.boolean:
+        return 'true';
+      case PrimitiveKind.string:
+      case PrimitiveKind.unknown:
+        return `'${name.replace(/[\\']/g, '\\$&')}'`;
+    }
+  }
+
+  /**
+   * Writes an object literal of the properties that are required, or all of them.
+   */
+  private renderObject(properties: readonly IPropertyModel[], context: ITestValueContext): string {
+    const entries = properties
+      .filter((property) => context.includesOptional || property.isRequired)
+      .flatMap((property) => {
+        const value = this.renderValue(property.type, property.wireName, context);
+        return value === null
+          ? []
+          : [`${this.typeScriptNamingService.toPropertyKey(property.wireName)}: ${value}`];
+      });
+    return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
+  }
+
+  /**
+   * Writes a declared model as an object literal. A model already being filled further out cannot be
+   * written again, so it is `null` (the value) when the reference allows that, else left out.
+   */
+  private renderModel(
+    name: string,
+    isNullable: boolean,
+    context: ITestValueContext,
+  ): string | null {
+    if (context.modelsInProgress.includes(name)) {
+      return isNullable ? 'null' : null;
+    }
+    const definition: IModelDefinition | undefined = context.model.models.find(
+      (candidate) => candidate.name === name,
+    );
+    return definition === undefined
+      ? '{}'
+      : this.renderObject(definition.properties, {
+          ...context,
+          modelsInProgress: [...context.modelsInProgress, name],
+        });
+  }
+}

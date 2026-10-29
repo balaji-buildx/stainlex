@@ -4,7 +4,8 @@
  * @remarks
  * With `TEST_API_BASE_URL` set the tests go to that server and no mock is started. Otherwise a mock
  * already answering on `127.0.0.1:4010` is used, and if there is none `scripts/mock --daemon` starts
- * one, which is stopped again when the script exits. Both scripts are run through `bash` rather than
+ * one, which is stopped again when the script exits by killing the PID `scripts/mock` recorded in
+ * `.prism.pid`, so no `lsof` is needed and the stop works in Git Bash on Windows. Both scripts are run through `bash` rather than
  * executed, so they work whether or not the file writer can set an executable bit.
  *
  * The text is a template literal, so it must never contain the two characters that open a template
@@ -24,11 +25,11 @@ function mock_is_running() {
   curl --silent "http://127.0.0.1:4010" >/dev/null 2>&1
 }
 
-function stop_mock_on_port() {
-  pids=$(lsof -t -i tcp:"$1" || echo "")
-  if [ "$pids" != "" ]; then
-    kill $pids
-    echo "Stopped $pids."
+function stop_mock() {
+  if [ -f .prism.pid ]; then
+    kill "$(cat .prism.pid)" 2>/dev/null || true
+    rm -f .prism.pid
+    echo "Stopped the mock server."
   fi
 }
 
@@ -38,7 +39,7 @@ function is_overriding_api_base_url() {
 
 if ! is_overriding_api_base_url && ! mock_is_running ; then
   # Whatever starts the mock stops it again when this script exits.
-  trap 'stop_mock_on_port 4010' EXIT
+  trap stop_mock EXIT
 
   bash ./scripts/mock --daemon
 fi

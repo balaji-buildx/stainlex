@@ -71,22 +71,21 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../openapi
       '@stainlex/sdk-model':
         specifier: workspace:*
         version: link:../sdk-model
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
       '@stainlex/target-typescript':
         specifier: workspace:*
         version: link:../targets/typescript
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit
-    devDependencies:
-      '@stainlex/openapi':
-        specifier: workspace:*
-        version: link:../openapi
-      '@stainlex/source-positions':
-        specifier: workspace:*
-        version: link:../source-positions
 
   packages/config:
     dependencies:
@@ -100,7 +99,26 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
 
+  packages/core:
+    dependencies:
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
+    devDependencies:
+      '@stainlex/target-typescript':
+        specifier: workspace:*
+        version: link:../targets/typescript
+
   packages/diagnostics: {}
+
+  packages/mock-server:
+    dependencies:
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
 
   packages/openapi:
     dependencies:

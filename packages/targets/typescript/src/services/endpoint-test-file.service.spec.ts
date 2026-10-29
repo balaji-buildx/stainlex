@@ -1,0 +1,264 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule } from '@stainlex/openapi';
+import {
+  createSdkModelModule,
+  HttpMethod,
+  type IMethodModel,
+  type IModelDefinition,
+  type IParameterModel,
+  type IResourceModel,
+  type ISdkModel,
+  ParameterLocation,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { describe, expect, it } from 'vitest';
+
+import { EndpointTestFileService } from './endpoint-test-file.service.js';
+import { TypeScriptNamingService } from './typescript-naming.service.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
+);
+
+const text: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  isNullable: false,
+};
+
+const nodeModelReference: TypeReference = {
+  kind: TypeReferenceKind.model,
+  name: 'Node',
+  isNullable: false,
+};
+
+/**
+ * Builds the SDK model of the acme M0 fixture through the real pipeline, so the service is tested
+ * against the wire names, positional flags and params type names the SDK model really produces.
+ *
+ * @returns the fixture's SDK model.
+ */
+function loadAcmeModel(): ISdkModel {
+  const { yamlSourceService } = createSourcePositionsModule();
+  const configModule = createConfigModule(yamlSourceService);
+  const openapiModule = createOpenapiModule(yamlSourceService);
+  const { sdkModelBuilderService } = createSdkModelModule(configModule, openapiModule);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(
+    join(fixtureDirectory, 'stainless.yml'),
+  );
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = openapiModule.specLoaderService.load(
+    join(fixtureDirectory, 'openapi.yml'),
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the acme M0 fixture did not load');
+  }
+  const editions = configModule.editionService.resolve(config, collector, configDocument.positions);
+  return sdkModelBuilderService.build({ spec, configDocument, config, editions }, collector);
+}
+
+/**
+ * Builds a parameter that travels in the given place and is not positional.
+ */
+function buildParameter(
+  wireName: string,
+  location: ParameterLocation,
+  type: TypeReference,
+  isRequired: boolean,
+): IParameterModel {
+  return { wireName, location, type, isRequired, isPositional: false };
+}
+
+/**
+ * Builds a method over the given parameters.
+ */
+function buildMethod(
+  name: string,
+  parameters: readonly IParameterModel[],
+  httpMethod: HttpMethod = HttpMethod.post,
+): IMethodModel {
+  return {
+    name,
+    httpMethod,
+    path: `/${name}`,
+    parameters,
+    paramsTypeName: parameters.length === 0 ? null : 'ThingParams',
+    responseType: null,
+  };
+}
+
+/**
+ * Builds the acme model with the `thing_items` resource, holding the given methods, in place of
+ * its resources.
+ */
+function buildThingsModel(
+  methods: readonly IMethodModel[],
+  models: readonly IModelDefinition[] = [],
+): { model: ISdkModel; resource: IResourceModel } {
+  const resource: IResourceModel = { name: 'thing_items', methods, subresources: [] };
+  return { model: { ...loadAcmeModel(), resources: [resource], models }, resource };
+}
+
+describe('EndpointTestFileService', () => {
+  const service = new EndpointTestFileService(new TypeScriptNamingService());
+  const acme = loadAcmeModel();
+  const [accounts] = acme.resources;
+  if (accounts === undefined) {
+    throw new Error('the acme M0 fixture has the accounts resource');
+  }
+  const accountsFile = service.buildTestFile(accounts, acme);
+
+  /**
+   * Splits a test file into the text of each of its tests, dropping what precedes the first.
+   */
+  function splitTests(content: string): string[] {
+    return content.split("test('").slice(1);
+  }
+
+  it('writes the resource tests to tests/api-resources/<kebab-name>.test.ts', () => {
+    expect(accountsFile.path).toBe('tests/api-resources/accounts.test.ts');
+    expect(service.buildTestFile({ ...accounts, name: 'account_holders' }, acme).path).toBe(
+      'tests/api-resources/account-holders.test.ts',
+    );
+  });
+
+  it('accounts.test.ts contains exactly 4 tests with those names', () => {
+    const names = [...accountsFile.content.matchAll(/\btest\('([^']+)'/g)].map((match) => match[1]);
+
+    expect(names).toEqual([
+      'retrieve: only required params',
+      'retrieve: required and optional params',
+      'create: only required params',
+      'create: required and optional params',
+    ]);
+  });
+
+  it('builds the client from the required options and the mock server address', () => {
+    expect(accountsFile.content).toContain("import Acme from '../../src/index';");
+    expect(accountsFile.content).toContain('const client = new Acme({');
+    expect(accountsFile.content).toContain("apiKey: 'My API Key',");
+    expect(accountsFile.content).toContain(
+      "baseURL: process.env['TEST_API_BASE_URL'] ?? 'http://127.0.0.1:4010',",
+    );
+  });
+
+  it('calls a positional path parameter with its own name as the value', () => {
+    expect(accountsFile.content).toContain("client.accounts.retrieve('account_id')");
+  });
+
+  it('sends only the required body fields in the first test and every field in the second', () => {
+    const [, , onlyRequired = '', requiredAndOptional = ''] = splitTests(accountsFile.content);
+
+    expect(onlyRequired).toContain("client.accounts.create({ name: 'name' })");
+    expect(onlyRequired).not.toContain('nickname');
+    expect(requiredAndOptional).toContain(
+      "client.accounts.create({ name: 'name', nickname: 'nickname' })",
+    );
+  });
+
+  it('asserts on the awaited response when the method has a JSON response', () => {
+    expect(accountsFile.content).toContain('expect(response).toBeDefined();');
+  });
+
+  it('writes the same bytes on a second run', () => {
+    expect(service.buildTestFile(accounts, acme)).toEqual(accountsFile);
+  });
+
+  it('calls a method with no required params with no argument, and sends the query when asked for all', () => {
+    const limit = buildParameter(
+      'limit',
+      ParameterLocation.query,
+      { ...text, primitive: PrimitiveKind.integer },
+      false,
+    );
+    const { model, resource } = buildThingsModel([buildMethod('list', [limit], HttpMethod.get)]);
+    const [onlyRequired = '', requiredAndOptional = ''] = splitTests(
+      service.buildTestFile(resource, model).content,
+    );
+
+    expect(onlyRequired).toContain('client.thingItems.list()');
+    expect(requiredAndOptional).toContain('client.thingItems.list({ limit: 0 })');
+  });
+
+  it('escapes a quote in a parameter name that becomes a string value', () => {
+    const { model, resource } = buildThingsModel([
+      buildMethod('make', [buildParameter("it's", ParameterLocation.body, text, true)]),
+    ]);
+
+    expect(service.buildTestFile(resource, model).content).toContain(
+      String.raw`client.thingItems.make({ 'it\'s': 'it\'s' })`,
+    );
+  });
+
+  it('derives deterministic values for booleans, arrays, objects and nullable fields', () => {
+    const address: TypeReference = {
+      kind: TypeReferenceKind.object,
+      properties: [
+        { wireName: 'city', type: text, isRequired: true, description: null },
+        { wireName: 'zip', type: text, isRequired: false, description: null },
+      ],
+      isNullable: true,
+    };
+    const { model, resource } = buildThingsModel([
+      buildMethod('make', [
+        buildParameter(
+          'active',
+          ParameterLocation.body,
+          { ...text, primitive: PrimitiveKind.boolean },
+          true,
+        ),
+        buildParameter(
+          'tags',
+          ParameterLocation.body,
+          { kind: TypeReferenceKind.array, items: text, isNullable: false },
+          true,
+        ),
+        buildParameter('address', ParameterLocation.body, address, true),
+      ]),
+    ]);
+    const [onlyRequired = '', requiredAndOptional = ''] = splitTests(
+      service.buildTestFile(resource, model).content,
+    );
+
+    expect(onlyRequired).toContain(
+      "client.thingItems.make({ active: true, tags: ['tags'], address: { city: 'city' } })",
+    );
+    expect(requiredAndOptional).toContain("address: { city: 'city', zip: 'zip' } })");
+  });
+
+  it('fills a referenced model from its properties and stops at a model that contains itself', () => {
+    const node: IModelDefinition = {
+      name: 'Node',
+      resourceName: 'thing_items',
+      description: null,
+      properties: [
+        { wireName: 'label', type: text, isRequired: true, description: null },
+        { wireName: 'parent', type: nodeModelReference, isRequired: false, description: null },
+      ],
+    };
+    const { model, resource } = buildThingsModel(
+      [
+        buildMethod('make', [
+          buildParameter('node', ParameterLocation.body, nodeModelReference, true),
+        ]),
+      ],
+      [node],
+    );
+    const [onlyRequired = '', requiredAndOptional = ''] = splitTests(
+      service.buildTestFile(resource, model).content,
+    );
+
+    expect(onlyRequired).toContain("client.thingItems.make({ node: { label: 'label' } })");
+    // `parent` would hold another Node, which would hold another: it is left out, not looped on.
+    expect(requiredAndOptional).toContain("client.thingItems.make({ node: { label: 'label' } })");
+  });
+});

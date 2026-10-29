@@ -1,6 +1,7 @@
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
+import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
@@ -31,6 +32,7 @@ export function createTypescriptModule(): ITypescriptModule {
       new ClientClassService(typeScriptNamingService, typeDeclarationService),
       sourceFileRendererService,
     ),
+    endpointTestFileService: new EndpointTestFileService(typeScriptNamingService),
     resourceFileService: new ResourceFileService(
       typeScriptNamingService,
       typeDeclarationService,

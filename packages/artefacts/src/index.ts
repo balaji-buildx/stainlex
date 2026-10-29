@@ -5,6 +5,7 @@ export { InvalidReadmeExampleException } from './exceptions/invalid-readme-examp
 export { MissingPackageNameException } from './exceptions/missing-package-name.exception.js';
 export type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
 export type { IReadmeExampleCall } from './interfaces/i-readme-example-call.js';
+export { MockSpecFileService } from './services/mock-spec-file.service.js';
 export { ReadmeExampleCallService } from './services/readme-example-call.service.js';
 export { ReadmeFileService } from './services/readme-file.service.js';
 export { StatsFileService } from './services/stats-file.service.js';

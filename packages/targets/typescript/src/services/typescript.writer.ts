@@ -15,8 +15,9 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * model alone (F21).
  *
  * @remarks
- * Only the client, the entry point and the resource files are generated; everything else in `src/`
- * is a runtime file copied from `runtime/src/`. Every file is stamped with the generator version and
+ * Only the client, the entry point and the resource files are generated in `src/`; everything else
+ * there is a runtime file copied from `runtime/src/`. Each resource also gets an endpoint test file
+ * under `tests/api-resources/` (F35). Every file is stamped with the generator version and
  * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
  *
  * The check commands are package bin specifiers, resolved from stainlex's own devDependencies and
@@ -48,19 +49,27 @@ export class TypeScriptWriter implements ITargetWriter {
    * @throws UnwritableSdkModelException when the model holds a shape M0 cannot write.
    */
   async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const { clientFileService, resourceFileService, sourceFileRendererService } = this.parts;
+    const {
+      clientFileService,
+      endpointTestFileService,
+      resourceFileService,
+      sourceFileRendererService,
+    } = this.parts;
     const generatedFiles = [
       clientFileService.buildClientFile(model),
       clientFileService.buildIndexFile(model),
       ...model.resources.map((resource) => resourceFileService.buildResourceFile(resource, model)),
       resourceFileService.buildResourceIndexFile(model),
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
+    const testFiles = model.resources.map((resource) =>
+      endpointTestFileService.buildTestFile(resource, model),
+    );
     const runtimeFiles = await this.parts.runtimeFilesService.readRuntimeFiles(
       model.client.className,
     );
     const header = `// File generated from our OpenAPI spec by stainlex ${context.generatorVersion}.\n\n`;
     return Promise.all(
-      [...generatedFiles, ...runtimeFiles].map((file) =>
+      [...generatedFiles, ...runtimeFiles, ...testFiles].map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),
       ),
     );

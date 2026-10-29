@@ -92,7 +92,7 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts', () => {
+  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual([
       'src/client.ts',
       'src/core/api-promise.ts',
@@ -105,6 +105,7 @@ describe('TypeScriptWriter', () => {
       'src/internal/retry.ts',
       'src/resources/accounts.ts',
       'src/resources/index.ts',
+      'tests/api-resources/accounts.test.ts',
     ]);
   });
 

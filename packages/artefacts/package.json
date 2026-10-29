@@ -18,12 +18,10 @@
   "dependencies": {
     "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/openapi": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/source-positions": "workspace:*",
     "@stainlex/target-typescript": "workspace:*",
     "@stainlex/writer-kit": "workspace:*"
-  },
-  "devDependencies": {
-    "@stainlex/openapi": "workspace:*",
-    "@stainlex/source-positions": "workspace:*"
   }
 }

@@ -1,3 +1,4 @@
+import type { MockSpecFileService } from '../services/mock-spec-file.service.js';
 import type { ReadmeExampleCallService } from '../services/readme-example-call.service.js';
 import type { ReadmeFileService } from '../services/readme-file.service.js';
 import type { StatsFileService } from '../services/stats-file.service.js';
@@ -7,6 +8,8 @@ import type { TypeScriptPackageFilesService } from '../services/typescript-packa
  * The services the artefacts package wires up, handed to the composition root.
  */
 export interface IArtefactsModule {
+  /** Writes `scripts/mock-spec.json`, the spec the SDK's mock server serves. */
+  mockSpecFileService: MockSpecFileService;
   /** Renders a config's example request as a call against the generated SDK. */
   readmeExampleCallService: ReadmeExampleCallService;
   /** Writes the SDK's `README.md`. */

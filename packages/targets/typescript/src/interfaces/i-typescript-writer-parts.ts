@@ -1,6 +1,7 @@
 import type { IFormatter } from '@stainlex/writer-kit';
 
 import type { ClientFileService } from '../services/client-file.service.js';
+import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
@@ -16,6 +17,8 @@ import type { SourceFileRendererService } from '../services/source-file-renderer
 export interface ITypeScriptWriterParts {
   /** Builds `src/client.ts` and `src/index.ts`. */
   clientFileService: ClientFileService;
+  /** Builds `tests/api-resources/*.test.ts`. */
+  endpointTestFileService: EndpointTestFileService;
   /** Builds `src/resources/*.ts`. */
   resourceFileService: ResourceFileService;
   /** Copies the SDK runtime files. */

@@ -39,5 +39,5 @@ export function loadAcmeFixture(): IAcmeFixture {
   }
   const editions = configModule.editionService.resolve(config, collector, configDocument.positions);
   const model = sdkModelBuilderService.build({ spec, configDocument, config, editions }, collector);
-  return { directory: fixtureDirectory, config, model };
+  return { directory: fixtureDirectory, config, spec, model };
 }

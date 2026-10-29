@@ -118,9 +118,31 @@ describe('TypeScriptPackageFilesService', () => {
     expect(testScript).toContain('./node_modules/.bin/jest "$@"');
     expect(mockScript).toContain('HOST="127.0.0.1"');
     expect(mockScript).toContain('PORT="4010"');
-    expect(mockScript).toContain(
-      `@stoplight/prism-cli@${sdkDevDependencies['@stoplight/prism-cli']}`,
-    );
+  });
+
+  it('scripts/mock serves the bundled scripts/mock-spec.json by default and never fetches anything', () => {
+    const mockScript = contentOf('scripts/mock');
+
+    expect(mockScript).toContain('SPEC="scripts/mock-spec.json"');
+    expect(mockScript).toContain("require.resolve('@stoplight/prism-cli/dist/index.js')");
+    expect(mockScript).not.toMatch(/npm exec|npx|openapi_spec_url|curl|http:\/\/(?!127\.0\.0\.1)/);
+    expect(sdkDevDependencies['@stoplight/prism-cli']).toBe('5.16.0');
+  });
+
+  it('scripts/mock starts Prism with node and records its PID, so scripts/test can stop exactly that process', () => {
+    const mockScript = contentOf('scripts/mock');
+
+    expect(mockScript).toContain('node "$PRISM_BIN" mock "$SPEC"');
+    expect(mockScript).toContain('echo $! > "$PID_FILE"');
+    expect(mockScript).toContain('kill -0');
+  });
+
+  it('scripts/test stops the mock by the recorded PID and does not need lsof', () => {
+    const testScript = contentOf('scripts/test');
+
+    expect(testScript).toContain('kill "$(cat .prism.pid)"');
+    expect(testScript).toContain('trap stop_mock EXIT');
+    expect(testScript).not.toContain('lsof');
   });
 
   it('writes the scripts as LF bash with no template placeholder left in them', () => {
