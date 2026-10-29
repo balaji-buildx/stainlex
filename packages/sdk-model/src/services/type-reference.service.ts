@@ -4,6 +4,7 @@ import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
+import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 
 /** The scalar each JSON Schema `type` names. A multi-type union is not resolved in M0. */
@@ -20,8 +21,10 @@ const primitiveKindBySchemaType: ReadonlyMap<string, PrimitiveKind> = new Map([
  * @remarks
  * Every `$ref` reached goes through `ReferenceResolverService`, so a dangling one is reported as
  * `OAS/ReferenceNotFound` rather than silently becoming a hole in the SDK (F1). A reference to a
- * declared model becomes a model reference without being opened, so models are shared (F7). An
- * undeclared reference is expanded inline; one met again while it is still being expanded is a
+ * declared model becomes a model reference without being opened, so models are shared (F7). A
+ * chain of references (`Alias` → `Account`) is followed hop by hop, so an alias of a declared model
+ * names that model and a dangling later hop is reported. An undeclared reference is expanded
+ * inline; one met again while it is still being expanded is a
  * cycle, and becomes `unknown` instead of recursing forever (`Schema/RecursiveMustBeModel` is not
  * catalogued yet).
  *
@@ -60,16 +63,25 @@ export class TypeReferenceService {
   }
 
   /**
-   * Follows a schema's `$ref`, if it has one.
+   * Follows a schema's `$ref` chain to the schema at its end.
    *
-   * @param schema - a schema that may be a bare reference.
-   * @param context - the spec and the collector, which receives a dangling reference.
-   * @returns the schema itself, the schema its reference points at, or `null` when it dangles.
+   * @param schema - a schema that may be a bare reference, possibly to another bare reference.
+   * @param context - the spec and the collector, which receives each dangling reference.
+   * @returns the first schema in the chain that is not a reference, or `null` when a hop dangles or
+   *   the chain loops back on itself.
+   * @remarks
+   * Declared models are not a stopping point here: this reads a schema's own content (a request
+   * body's properties, a model's definition), not the type a use of it should name.
    */
-  resolveSchema(schema: IOpenApiSchema, context: ISchemaContext): IOpenApiSchema | null {
-    return schema.$ref === undefined
-      ? schema
-      : this.referenceResolverService.resolve(context.spec, schema.$ref, context.collector);
+  resolveSchema(schema: IOpenApiSchema, context: ISpecContext): IOpenApiSchema | null {
+    const followedReferences: string[] = [];
+    let current: IOpenApiSchema | null = schema;
+    while (current?.$ref !== undefined) {
+      const reference: string = current.$ref;
+      current = this.followReference(reference, context, followedReferences);
+      followedReferences.push(reference);
+    }
+    return current;
   }
 
   private buildFrom(
@@ -101,19 +113,29 @@ export class TypeReferenceService {
     if (modelName !== undefined) {
       return { kind: TypeReferenceKind.model, name: modelName, isNullable };
     }
-    if (expandingReferences.includes(reference)) {
-      return this.toUnknown(isNullable);
-    }
-    const target = this.referenceResolverService.resolve(
-      context.spec,
-      reference,
-      context.collector,
-    );
+    const target = this.followReference(reference, context, expandingReferences);
     if (target === null) {
       return this.toUnknown(isNullable);
     }
-    const resolved = this.buildFromSchema(target, context, [...expandingReferences, reference]);
+    const resolved = this.buildFrom(target, context, [...expandingReferences, reference]);
     return isNullable ? { ...resolved, isNullable } : resolved;
+  }
+
+  /**
+   * Takes one hop along a reference chain: the one place a `$ref` is resolved and a cycle stopped.
+   *
+   * @returns the schema the reference points at, which may itself be a reference; `null` when the
+   *   reference is already being followed (a cycle) or dangles (reported by the resolver).
+   */
+  private followReference(
+    reference: string,
+    context: ISpecContext,
+    followedReferences: readonly string[],
+  ): IOpenApiSchema | null {
+    if (followedReferences.includes(reference)) {
+      return null;
+    }
+    return this.referenceResolverService.resolve(context.spec, reference, context.collector);
   }
 
   private buildFromSchema(

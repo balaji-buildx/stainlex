@@ -1,14 +1,9 @@
-import type { DiagnosticCollector } from '@stainlex/diagnostics';
-import type { ISpecDocument } from '@stainlex/openapi';
+import type { ISpecContext } from './i-spec-context.js';
 
 /**
  * The resolved inputs that turning a spec schema into a type reference needs.
  */
-export interface ISchemaContext {
-  /** The spec every `$ref` is resolved in. */
-  spec: ISpecDocument;
-  /** Receives `OAS/ReferenceNotFound` for a reference that resolves to nothing. */
-  collector: DiagnosticCollector;
+export interface ISchemaContext extends ISpecContext {
   /**
    * The declared models' type names, keyed by canonical reference (`#/components/schemas/Account`).
    *

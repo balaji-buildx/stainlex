@@ -3,6 +3,7 @@ import type { ISpecDocument } from '@stainlex/openapi';
 
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { JsonPointerService } from './json-pointer.service.js';
 
 /**
  * Accounts for every spec endpoint: each is bound to a method, or is reported as not configured
@@ -14,6 +15,23 @@ import type { IEndpoint } from '../interfaces/i-endpoint.js';
  * `Endpoint/BothSpecifiedAndUnspecified` are never raised here.
  */
 export class EndpointAccountingService {
+  /**
+   * @param jsonPointerService - writes the pointer that locates each unbound operation.
+   */
+  constructor(private readonly jsonPointerService: JsonPointerService) {}
+
+  /**
+   * Writes an endpoint as the config shorthand names it.
+   *
+   * @param httpMethod - the endpoint's HTTP method.
+   * @param path - the endpoint's path template.
+   * @returns `"<verb> <path>"`, for example `get /accounts/{account_id}`: the one spelling of an
+   *   endpoint key, shared by the spec's endpoints and the methods bound to them.
+   */
+  toEndpointKey(httpMethod: HttpMethod, path: string): string {
+    return `${httpMethod} ${path}`;
+  }
+
   /**
    * Lists every endpoint of a spec.
    *
@@ -27,7 +45,7 @@ export class EndpointAccountingService {
         const operation = pathItem[httpMethod];
         return operation === undefined
           ? []
-          : [{ httpMethod, path, key: `${httpMethod} ${path}`, pathItem, operation }];
+          : [{ httpMethod, path, key: this.toEndpointKey(httpMethod, path), pathItem, operation }];
       }),
     );
   }
@@ -57,19 +75,16 @@ export class EndpointAccountingService {
         code: 'Endpoint/NotConfigured',
         severity: DiagnosticSeverity.note,
         message: `${endpoint.key} is not bound to any method in the config, so no code is generated for it.`,
-        location: { spec: spec.positions.positionOf(this.toJsonPointer(endpoint)), config: null },
+        location: {
+          spec: spec.positions.positionOf(
+            this.jsonPointerService.format(['paths', endpoint.path, endpoint.httpMethod]),
+          ),
+          config: null,
+        },
         target: null,
         fix: null,
       });
     }
     return configuredEndpointCount;
-  }
-
-  /**
-   * Writes the RFC 6901 pointer of an operation, escaping `~` and `/` in the path.
-   */
-  private toJsonPointer(endpoint: IEndpoint): string {
-    const escapedPath = endpoint.path.replaceAll('~', '~0').replaceAll('/', '~1');
-    return `/paths/${escapedPath}/${endpoint.httpMethod}`;
   }
 }

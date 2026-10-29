@@ -1,8 +1,16 @@
-import type { IClientOptionConfig, IStainlessConfig } from '@stainlex/config';
+import {
+  EditionSwitch,
+  type EditionService,
+  type IClientOptionConfig,
+  type IConfigDocument,
+  type IResolvedEditions,
+  type IStainlessConfig,
+} from '@stainlex/config';
+import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme, ISpecDocument } from '@stainlex/openapi';
 
+import { parameterLocationByIn } from '../constants/openapi.constant.js';
 import { retryDefaults, timeoutDefaultMs } from '../constants/retry-defaults.constant.js';
-import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
@@ -26,12 +34,8 @@ const securitySchemeKindByHttpScheme: ReadonlyMap<string, SecuritySchemeKind> = 
   ['basic', SecuritySchemeKind.basic],
 ]);
 
-/** Where an `apiKey` scheme's `in` sends the key. */
-const apiKeyLocationByIn: ReadonlyMap<string, ParameterLocation> = new Map([
-  ['header', ParameterLocation.header],
-  ['query', ParameterLocation.query],
-  ['cookie', ParameterLocation.cookie],
-]);
+/** The opt-out key of per-endpoint security, and where its finding goes when it is set `true`. */
+const perEndpointSecurityKeyPath = 'settings.per_endpoint_security';
 
 /** Runs of characters that cannot appear in an environment variable name. */
 const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
@@ -58,8 +62,48 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
 export class ClientModelService {
   /**
    * @param modelNamingService - PascalCases the organisation name.
+   * @param editionService - says whether the edition switches per-endpoint security on.
    */
-  constructor(private readonly modelNamingService: ModelNamingService) {}
+  constructor(
+    private readonly modelNamingService: ModelNamingService,
+    private readonly editionService: EditionService,
+  ) {}
+
+  /**
+   * Reports per-endpoint security when the edition switches it on, because M0 does not model it.
+   *
+   * @param config - the validated config.
+   * @param configDocument - the loaded config, for the finding's position.
+   * @param editions - the resolved editions.
+   * @param collector - receives one `Config/NotYetHonoured` error when the switch is on.
+   * @remarks
+   * Edition `2026-01-30` makes each operation send only the credentials its own `security` lists
+   * (F11 target contract 5). The SDK model has no per-operation security yet, so an SDK built from
+   * it would send every credential on every request: silently wrong output, which P1 forbids. The
+   * finding sits on `settings.per_endpoint_security` when that key is written `true`, and on the
+   * `edition` key otherwise, because that is what switched the behaviour on.
+   */
+  reportPerEndpointSecurity(
+    config: IStainlessConfig,
+    configDocument: IConfigDocument,
+    editions: IResolvedEditions,
+    collector: DiagnosticCollector,
+  ): void {
+    const editionSwitch = EditionSwitch.perEndpointSecurity;
+    if (!this.editionService.isSwitchOn(editionSwitch, editions, config, null)) {
+      return;
+    }
+    const isSetExplicitly = config.settings?.per_endpoint_security === true;
+    const keyPath = isSetExplicitly ? perEndpointSecurityKeyPath : 'edition';
+    collector.add({
+      code: 'Config/NotYetHonoured',
+      severity: DiagnosticSeverity.error,
+      message: `Per-endpoint security, which edition ${editions.topLevel} switches on, is not honoured yet (F11, phase 1).`,
+      location: { spec: null, config: configDocument.positions.positionOf(keyPath) },
+      target: null,
+      fix: `Set ${perEndpointSecurityKeyPath}: false to keep sending every credential on every request.`,
+    });
+  }
 
   /**
    * Builds the client model of one config.
@@ -142,7 +186,7 @@ export class ClientModelService {
   }
 
   private toSecurityScheme(name: string, scheme: IOpenApiSecurityScheme): ISecuritySchemeModel[] {
-    const apiKeyLocation = apiKeyLocationByIn.get(scheme.in ?? '');
+    const apiKeyLocation = parameterLocationByIn.get(scheme.in ?? '');
     if (scheme.type === 'apiKey' && scheme.name !== undefined && apiKeyLocation !== undefined) {
       return [{ name, kind: SecuritySchemeKind.apiKey, apiKeyName: scheme.name, apiKeyLocation }];
     }

@@ -8,12 +8,13 @@ import { describe, expect, it } from 'vitest';
 
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
+import { JsonPointerService } from './json-pointer.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 const openapiModule = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
-const endpointAccountingService = new EndpointAccountingService();
+const endpointAccountingService = new EndpointAccountingService(new JsonPointerService());
 
 /**
  * Loads the acme M0 spec, failing the test if loading reported anything.
@@ -65,5 +66,11 @@ describe('EndpointAccountingService', () => {
       ['Endpoint/NotConfigured', '/paths/~1accounts/post'],
       ['Endpoint/NotConfigured', '/paths/~1internal~1health/get'],
     ]);
+  });
+
+  it('toEndpointKey writes the config shorthand of an endpoint', () => {
+    expect(endpointAccountingService.toEndpointKey(HttpMethod.post, '/accounts')).toBe(
+      'post /accounts',
+    );
   });
 });

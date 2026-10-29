@@ -1,21 +1,11 @@
 import type { IOpenApiParameter } from '@stainlex/openapi';
 
+import { jsonMediaType, parameterLocationByIn } from '../constants/openapi.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { TypeReferenceService } from './type-reference.service.js';
-
-/** The location each OpenAPI `in` value names. */
-const parameterLocationByIn: ReadonlyMap<string, ParameterLocation> = new Map([
-  ['path', ParameterLocation.path],
-  ['query', ParameterLocation.query],
-  ['header', ParameterLocation.header],
-  ['cookie', ParameterLocation.cookie],
-]);
-
-/** The one request-body media type M0 reads. */
-const jsonMediaType = 'application/json';
 
 /** A `{name}` placeholder in a path template. */
 const pathTemplatePlaceholderPattern = /\{([^{}]+)\}/g;

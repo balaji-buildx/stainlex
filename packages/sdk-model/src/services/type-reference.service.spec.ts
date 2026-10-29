@@ -118,4 +118,49 @@ describe('TypeReferenceService', () => {
     });
     expect(context.collector.list()).toEqual([]);
   });
+
+  it('an alias whose schema is a $ref to a declared model resolves to that model', () => {
+    const context = loadContext(
+      'sdk-model/reference-chain.yaml',
+      new Map([['#/components/schemas/Account', 'Account']]),
+    );
+
+    expect(
+      typeReferenceService.buildTypeReference(
+        { $ref: '#/components/schemas/AccountAlias' },
+        context,
+      ),
+    ).toEqual({ kind: TypeReferenceKind.model, name: 'Account', isNullable: false });
+    expect(context.collector.list()).toEqual([]);
+  });
+
+  it('a dangling second hop raises OAS/ReferenceNotFound and becomes unknown', () => {
+    const context = loadContext('sdk-model/reference-chain.yaml');
+
+    expect(
+      typeReferenceService.buildTypeReference(
+        { $ref: '#/components/schemas/BrokenAlias' },
+        context,
+      ),
+    ).toEqual(unknownType);
+    expect(
+      context.collector.list().map((diagnostic) => [diagnostic.code, diagnostic.message]),
+    ).toEqual([
+      [
+        'OAS/ReferenceNotFound',
+        "The reference '#/components/schemas/Nope' points at nothing in this spec.",
+      ],
+    ]);
+  });
+
+  it('resolveSchema follows a chain of references to the schema at its end', () => {
+    const context = loadContext('sdk-model/reference-chain.yaml');
+
+    expect(
+      typeReferenceService.resolveSchema(
+        { $ref: '#/components/schemas/AccountCreateBodyAlias' },
+        context,
+      )?.required,
+    ).toEqual(['name']);
+  });
 });

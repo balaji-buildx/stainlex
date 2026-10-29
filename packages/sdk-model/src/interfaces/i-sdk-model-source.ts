@@ -17,6 +17,9 @@ export interface ISdkModelSource {
   configDocument: IConfigDocument;
   /** The validated config. */
   config: IStainlessConfig;
-  /** The resolved editions. No M0 SDK-model behaviour depends on an edition switch yet. */
+  /**
+   * The resolved editions. M0 reads them only to report a switched-on behaviour the SDK model does
+   * not model yet (per-endpoint security), never to change the model.
+   */
   editions: IResolvedEditions;
 }

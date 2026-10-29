@@ -32,16 +32,20 @@ export class SdkModelBuilderService {
    * @returns the SDK model.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
-    const { spec, configDocument, config } = source;
+    const { spec, configDocument, config, editions } = source;
     const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
-    const endpoints = endpointAccountingService.listEndpoints(spec);
-    const declaredModels = modelDefinitionService.resolveDeclaredModels(
+    this.parts.clientModelService.reportPerEndpointSecurity(
       config,
-      keyOrder,
-      spec,
+      configDocument,
+      editions,
       collector,
     );
+    const endpoints = endpointAccountingService.listEndpoints(spec);
+    const declaredModels = modelDefinitionService.resolveDeclaredModels(config, keyOrder, {
+      spec,
+      collector,
+    });
     const context: ISdkModelBuildContext = {
       spec,
       collector,
@@ -74,7 +78,9 @@ export class SdkModelBuilderService {
     const keys = new Set<string>();
     for (const resource of resources) {
       for (const method of resource.methods) {
-        keys.add(`${method.httpMethod} ${method.path}`);
+        keys.add(
+          this.parts.endpointAccountingService.toEndpointKey(method.httpMethod, method.path),
+        );
       }
       for (const key of this.collectBoundEndpointKeys(resource.subresources)) {
         keys.add(key);

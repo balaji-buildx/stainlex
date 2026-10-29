@@ -28,7 +28,7 @@ const fixtureDirectory = fileURLToPath(
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+const { sdkModelBuilderService } = createSdkModelModule(configModule, openapiModule);
 
 interface IBuildOutcome {
   model: ISdkModel;
@@ -143,7 +143,9 @@ describe('SdkModelBuilderService', () => {
       accountReference,
       accountReference,
     ]);
-    expect(model.models.map((definition) => definition.name)).toEqual(['Account']);
+    expect(model.models.map((definition) => [definition.name, definition.resourceName])).toEqual([
+      ['Account', 'accounts'],
+    ]);
   });
 
   it('Account has id, name and nickname, all required, with nickname nullable', () => {

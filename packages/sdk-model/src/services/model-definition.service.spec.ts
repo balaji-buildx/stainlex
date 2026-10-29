@@ -9,21 +9,28 @@ import { createOpenapiModule } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
+import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
+import { JsonPointerService } from './json-pointer.service.js';
 import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { TypeReferenceService } from './type-reference.service.js';
 
-const fixtureDirectory = fileURLToPath(
-  new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
+const acmeSpecPath = fileURLToPath(
+  new URL('../../../../test/fixtures/acme/m0/openapi.yml', import.meta.url),
+);
+const referenceChainSpecPath = fileURLToPath(
+  new URL('../../../../test/fixtures/sdk-model/reference-chain.yaml', import.meta.url),
 );
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
 const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const modelDefinitionService = new ModelDefinitionService(
-  openapiModule.referenceResolverService,
+  new JsonPointerService(),
   new ModelNamingService(),
   new TypeReferenceService(openapiModule.referenceResolverService),
 );
@@ -31,6 +38,7 @@ const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition
 
 interface IResolveOutcome {
   declaredModels: readonly IDeclaredModel[];
+  definitions: readonly IModelDefinition[];
   diagnostics: readonly IDiagnostic[];
 }
 
@@ -39,34 +47,38 @@ afterAll(() => {
 });
 
 /**
- * Resolves the declared models of a config written against the acme M0 spec.
+ * Resolves and defines the declared models of a config written against a spec.
  *
  * @param modelLines - the `models:` entries of an `accounts` resource, already indented.
- * @returns the declared models and every diagnostic raised.
+ * @param specPath - the spec to resolve against; the acme M0 spec by default.
+ * @param otherResourceLines - further resources after `accounts`, already indented.
+ * @returns the declared models, their definitions and every diagnostic raised.
  */
-function resolveModels(modelLines: string): IResolveOutcome {
+function resolveModels(
+  modelLines: string,
+  specPath = acmeSpecPath,
+  otherResourceLines = '',
+): IResolveOutcome {
   const configPath = join(temporaryDirectory, 'stainless.yml');
   writeFileSync(
     configPath,
-    `organization: { name: acme }\nresources:\n  accounts:\n    models:\n${modelLines}`,
+    `organization: { name: acme }\nresources:\n  accounts:\n    models:\n${modelLines}${otherResourceLines}`,
   );
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const document = configModule.configLoaderService.load(configPath);
   const config = configModule.configValidationService.validate(document, collector);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
-    collector,
-  );
+  const spec = openapiModule.specLoaderService.load(specPath, collector);
   if (config === null || spec === null) {
     throw new Error('the inputs did not load');
   }
+  const context = { spec, collector, modelNamesByReference: new Map<string, string>() };
   const declaredModels = modelDefinitionService.resolveDeclaredModels(
     config,
     configKeyOrderService.index(document.positions),
-    spec,
-    collector,
+    context,
   );
-  return { declaredModels, diagnostics: collector.list() };
+  const definitions = modelDefinitionService.buildModelDefinitions(declaredModels, context);
+  return { declaredModels, definitions, diagnostics: collector.list() };
 }
 
 describe('ModelDefinitionService', () => {
@@ -101,5 +113,46 @@ describe('ModelDefinitionService', () => {
 
     expect(declaredModels).toEqual([]);
     expect(diagnostics).toEqual([]);
+  });
+
+  it('defines a declared model whose schema is a bare $ref from the schema at the end of the chain', () => {
+    const { definitions, diagnostics } = resolveModels(
+      '      account_alias: AccountAlias\n',
+      referenceChainSpecPath,
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect(definitions).toEqual([
+      {
+        name: 'AccountAlias',
+        resourceName: 'accounts',
+        description: null,
+        properties: [
+          {
+            wireName: 'id',
+            type: {
+              kind: TypeReferenceKind.primitive,
+              primitive: PrimitiveKind.string,
+              isNullable: false,
+            },
+            isRequired: true,
+            description: null,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('records the resource that declares each model', () => {
+    const { definitions } = resolveModels(
+      '      account: Account\n',
+      acmeSpecPath,
+      '  ledgers:\n    models:\n      ledger_account: Account\n',
+    );
+
+    expect(definitions.map((definition) => [definition.name, definition.resourceName])).toEqual([
+      ['Account', 'accounts'],
+      ['LedgerAccount', 'ledgers'],
+    ]);
   });
 });

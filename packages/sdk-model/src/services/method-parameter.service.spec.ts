@@ -22,18 +22,16 @@ const methodParameterService = new MethodParameterService(
 );
 
 /**
- * Builds a schema context over the acme M0 spec with no declared models.
+ * Builds a schema context over a spec with no declared models.
  *
+ * @param specPath - the spec to load; the acme M0 spec by default.
  * @returns the context.
  */
-function loadContext(): ISchemaContext {
+function loadContext(specPath = join(fixtureDirectory, 'openapi.yml')): ISchemaContext {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
-    collector,
-  );
+  const spec = openapiModule.specLoaderService.load(specPath, collector);
   if (spec === null) {
-    throw new Error('openapi.yml did not load');
+    throw new Error(`${specPath} did not load`);
   }
   return { spec, collector, modelNamesByReference: new Map() };
 }
@@ -97,5 +95,33 @@ describe('MethodParameterService', () => {
       ['name', true],
       ['nickname', false],
     ]);
+  });
+
+  it('flattens a request body whose schema is an alias of another schema', () => {
+    const context = loadContext(
+      fileURLToPath(
+        new URL('../../../../test/fixtures/sdk-model/reference-chain.yaml', import.meta.url),
+      ),
+    );
+    const createOperation = context.spec.document.paths?.['/accounts']?.post;
+    if (createOperation === undefined) {
+      throw new Error('post /accounts is missing from the fixture');
+    }
+
+    const parameters = methodParameterService.buildParameters(
+      {
+        httpMethod: HttpMethod.post,
+        path: '/accounts',
+        key: 'post /accounts',
+        pathItem: {},
+        operation: createOperation,
+      },
+      context,
+    );
+
+    expect(
+      parameters.map((parameter) => [parameter.wireName, parameter.location, parameter.isRequired]),
+    ).toEqual([['name', ParameterLocation.body, true]]);
+    expect(context.collector.list()).toEqual([]);
   });
 });

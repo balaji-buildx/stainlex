@@ -19,7 +19,7 @@ const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-resource-mapping
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+const { sdkModelBuilderService } = createSdkModelModule(configModule, openapiModule);
 const fixtureConfigText = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
 
 interface IBuildOutcome {

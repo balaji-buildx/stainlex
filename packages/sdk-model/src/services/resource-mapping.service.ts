@@ -1,6 +1,7 @@
 import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import { jsonMediaType } from '../constants/openapi.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
@@ -16,9 +17,6 @@ const methodShorthandPattern = new RegExp(`^(?:${Object.values(HttpMethod).join(
 
 /** A success status: `200`–`299`, or the `2XX` range. */
 const successStatusPattern = /^2(?:\d\d|XX)$/;
-
-/** The one response media type M0 reads. */
-const jsonMediaType = 'application/json';
 
 /**
  * Maps the config's resources and methods onto the spec's endpoints (F6).

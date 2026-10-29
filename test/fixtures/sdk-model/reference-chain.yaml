@@ -1,0 +1,42 @@
+openapi: 3.0.3
+info:
+  title: Reference Chain API
+  version: 1.0.0
+paths:
+  /accounts:
+    post:
+      operationId: createAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountCreateBodyAlias'
+      responses:
+        '200':
+          description: The created account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountAlias'
+components:
+  schemas:
+    Account:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+    AccountAlias:
+      $ref: '#/components/schemas/Account'
+    AccountCreateBody:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+    AccountCreateBodyAlias:
+      $ref: '#/components/schemas/AccountCreateBody'
+    BrokenAlias:
+      $ref: '#/components/schemas/Nope'
