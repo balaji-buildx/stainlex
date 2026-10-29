@@ -1,6 +1,10 @@
 import { dirname, join, posix, resolve } from 'node:path';
 
+import { DomainException } from '@stainlex/diagnostics';
+
+import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
+import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { IPreparedOutput } from '../interfaces/i-prepared-output.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
@@ -12,6 +16,9 @@ const suffixLength = 8;
 
 /** A Windows drive prefix such as `C:`, which `posix.isAbsolute` does not recognise. */
 const windowsDrivePattern = /^[A-Za-z]:/;
+
+/** The entry that makes a directory a Git repository or worktree: a directory, or a file. */
+const gitEntryName = '.git';
 
 /**
  * Commits a target's files to its `output_path` all at once, or not at all.
@@ -26,6 +33,11 @@ const windowsDrivePattern = /^[A-Za-z]:/;
  * target's lint and test steps inside the prepared directory and replace the output path only when
  * they pass. `commit` first deletes anything those steps left behind, so only the prepared files
  * are committed. `writeAtomically` is both steps with nothing in between.
+ *
+ * An output path that already holds anything this build would not write, a `.git` entry above
+ * all, is refused before anything is written and again just before the swap, because the swap
+ * replaces the whole directory (ruling G41). An unchanged rebuild into a directory a build wrote
+ * holds only files the build writes again, so it goes ahead.
  *
  * This is the only place a POSIX output path becomes an operating-system path, and the only place
  * line endings are enforced: every `\r\n` or lone `\r` becomes `\n` and a non-empty file ends in a
@@ -49,6 +61,8 @@ export class OutputFileWriterService {
    * @param files - the SDK's files, with POSIX paths relative to `outputPath`, in any order.
    * @throws {OutputWriteFailedException} when a path is absolute, escapes the output root or repeats,
    *   or when the file system refuses a step. The output path is then unchanged.
+   * @throws {OutputPathNotOwnedException} when the output path holds anything this build would not
+   *   write. The output path is then unchanged.
    */
   async writeAtomically(outputPath: string, files: readonly IOutputFile[]): Promise<void> {
     await this.commit(await this.prepare(outputPath, files));
@@ -63,10 +77,13 @@ export class OutputFileWriterService {
    * @returns the prepared output, whose `temporaryPath` holds the files.
    * @throws {OutputWriteFailedException} when a path is absolute, escapes the output root or repeats,
    *   or when the file system refuses a step. No temporary directory is left behind.
+   * @throws {OutputPathNotOwnedException} when the output path holds anything these files do not
+   *   include. Nothing is written.
    */
   async prepare(outputPath: string, files: readonly IOutputFile[]): Promise<IPreparedOutput> {
     const sortedFiles = this.requireSafeSortedFiles(outputPath, files);
     const rootPath = resolve(outputPath);
+    await this.assertOutputPathOwned(outputPath, rootPath, sortedFiles);
     const suffix = this.nextSuffix();
     const prepared: IPreparedOutput = {
       outputPath,
@@ -90,12 +107,16 @@ export class OutputFileWriterService {
    * @param prepared - what `prepare` returned.
    * @throws {OutputWriteFailedException} when the file system refuses a step. The output path is
    *   then unchanged and the temporary directory is gone.
+   * @throws {OutputPathNotOwnedException} when something this build would not write appeared in
+   *   the output path since `prepare`. The output path is then unchanged and the temporary
+   *   directory is gone.
    * @remarks
    * Anything in the temporary directory that `prepare` did not write, such as a build-info file,
    * a cache or a mock server's log left by a check, is deleted before the swap.
    */
   async commit(prepared: IPreparedOutput): Promise<void> {
     try {
+      await this.assertOutputPathOwned(prepared.outputPath, prepared.rootPath, prepared.files);
       await this.removeUnpreparedEntries(prepared);
       await this.swapIn(
         prepared.outputPath,
@@ -130,20 +151,56 @@ export class OutputFileWriterService {
   }
 
   /**
+   * Refuses an output path that holds anything the given files do not include (ruling G41).
+   *
+   * @param outputPath - the output path, for the exception message.
+   * @param rootPath - the absolute output path.
+   * @param files - the files the build writes.
+   * @throws {OutputPathNotOwnedException} naming a `.git` entry first, then the first other entry
+   *   in path order that is neither one of the files nor a directory holding one. An output path
+   *   that exists but cannot be listed as a directory is refused too.
+   * @remarks
+   * There is no ownership marker file: the build's own file set is the test, so an output path
+   * written by an earlier build of the same inputs passes, and a hand-written file, a Git
+   * repository or any other content stops the build before it is deleted (P5).
+   */
+  private async assertOutputPathOwned(
+    outputPath: string,
+    rootPath: string,
+    files: readonly IOutputFile[],
+  ): Promise<void> {
+    if (!(await this.fileSystem.exists(rootPath))) {
+      return;
+    }
+    const entries = await this.fileSystem.listEntries(rootPath).catch((error: unknown) => {
+      throw new OutputPathNotOwnedException(
+        outputPath,
+        `something that is not a directory stainlex can list (${this.describeError(error)})`,
+      );
+    });
+    if (entries.some((entry) => entry.path === gitEntryName)) {
+      throw new OutputPathNotOwnedException(outputPath, `'${gitEntryName}', a Git repository`);
+    }
+    const preparedEntryKeys = this.listPreparedEntryKeys(files);
+    const foreignEntry = entries.find((entry) => !preparedEntryKeys.has(this.toEntryKey(entry)));
+    if (foreignEntry !== undefined) {
+      throw new OutputPathNotOwnedException(
+        outputPath,
+        `'${foreignEntry.path}', which this build does not write`,
+      );
+    }
+  }
+
+  /**
    * Deletes every file and directory in the temporary directory that `prepare` did not write.
    *
    * @param prepared - the prepared output.
    */
   private async removeUnpreparedEntries(prepared: IPreparedOutput): Promise<void> {
-    const preparedPaths = new Set(prepared.files.map((file) => file.path));
-    const preparedDirectories = new Set(
-      prepared.files.flatMap((file) => this.listAncestorDirectories(file.path)),
-    );
+    const preparedEntryKeys = this.listPreparedEntryKeys(prepared.files);
     const removedDirectories: string[] = [];
     for (const entry of await this.fileSystem.listEntries(prepared.temporaryPath)) {
-      const isPrepared = entry.isDirectory
-        ? preparedDirectories.has(entry.path)
-        : preparedPaths.has(entry.path);
+      const isPrepared = preparedEntryKeys.has(this.toEntryKey(entry));
       const isInsideRemoved = removedDirectories.some((directory) =>
         entry.path.startsWith(`${directory}/`),
       );
@@ -152,6 +209,28 @@ export class OutputFileWriterService {
         removedDirectories.push(entry.path);
       }
     }
+  }
+
+  /**
+   * Lists what writing the files creates: each file, and each directory that holds one.
+   *
+   * @param files - the files a build writes.
+   * @returns the entry key of every file and directory, as {@link toEntryKey} spells it.
+   */
+  private listPreparedEntryKeys(files: readonly IOutputFile[]): ReadonlySet<string> {
+    const directoryKeys = files.flatMap((file) =>
+      this.listAncestorDirectories(file.path).map((directory) => `${directory}/`),
+    );
+    return new Set([...files.map((file) => file.path), ...directoryKeys]);
+  }
+
+  /**
+   * @param entry - a listed file or directory.
+   * @returns its path, with a trailing `/` for a directory, so a file and a directory of the same
+   *   name are told apart.
+   */
+  private toEntryKey(entry: IFileSystemEntry): string {
+    return entry.isDirectory ? `${entry.path}/` : entry.path;
   }
 
   /**
@@ -369,16 +448,17 @@ export class OutputFileWriterService {
    * @param outputPath - the output path, for the exception message.
    * @param temporaryPath - the directory this run created.
    * @param error - whatever made the write fail.
-   * @returns the exception to throw. The original failure is always kept in its message; a failed
-   *   cleanup is added to it rather than replacing it.
+   * @returns the exception to throw. A deliberate failure (a `DomainException`) is returned as it
+   *   is; anything else becomes an `OutputWriteFailedException` that keeps the original failure in
+   *   its message, with a failed cleanup added to it rather than replacing it.
    */
   private async abandonTemporaryDirectory(
     outputPath: string,
     temporaryPath: string,
     error: unknown,
-  ): Promise<OutputWriteFailedException> {
+  ): Promise<DomainException> {
     const cleanupFailure = await this.removeBestEffort(temporaryPath);
-    if (error instanceof OutputWriteFailedException) {
+    if (error instanceof DomainException) {
       return error;
     }
     const cleanupNote =

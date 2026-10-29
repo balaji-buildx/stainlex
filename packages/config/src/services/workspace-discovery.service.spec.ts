@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, sep } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join, parse, sep } from 'node:path';
 
 import { DiagnosticSeverity, PipelineStoppedException } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
+import { OutputPathOverlapException } from '../exceptions/output-path-overlap.exception.js';
 import { WorkspaceFileInvalidException } from '../exceptions/workspace-file-invalid.exception.js';
 
 const discovery = createConfigModule(
@@ -194,5 +195,92 @@ describe('WorkspaceDiscoveryService', () => {
 
     expect(raised).toBeInstanceOf(WorkspaceFileInvalidException);
     expect(raised.message).toContain(`${toPosixPath(root)}/stainless-workspace.json:`);
+  });
+});
+
+describe('WorkspaceDiscoveryService output path guard', () => {
+  /**
+   * Builds a project whose `.stainless/workspace.json` names one TypeScript output path, with the
+   * spec under `api/`.
+   *
+   * @param outputPath - the `output_path` as written, relative to `.stainless/`.
+   * @returns the project root.
+   */
+  function createProject(outputPath: string): string {
+    return createTree({
+      '.git/': '',
+      'stainless.yml': '',
+      'api/openapi.yml': '',
+      '.stainless/workspace.json': JSON.stringify({
+        openapi_spec: '../api/openapi.yml',
+        stainless_config: '../stainless.yml',
+        targets: { typescript: { output_path: outputPath } },
+      }),
+    });
+  }
+
+  it('lets an output path inside the current directory and the home directory through', () => {
+    const root = createProject('../sdks/typescript');
+
+    expect(discovery.discover(root, null, []).targetOutputPaths).toEqual([
+      { target: 'typescript', outputPath: `${toPosixPath(root)}/sdks/typescript` },
+    ]);
+  });
+
+  it.each([
+    ["'.', the workspace file's own directory", '.', 'api', "the workspace file's directory"],
+    ["'..', the project holding the workspace file", '..', 'api', 'the current directory'],
+    ['the directory holding the spec', '../api', '', 'the spec'],
+    ['the current directory', '../sdks/typescript', 'sdks/typescript', 'the current directory'],
+    ['a parent written with a detour', '../api/../../', '', 'the current directory'],
+  ])('refuses %s with exit 2', (_label, outputPath, startDirectory, overlapped) => {
+    const root = createProject(outputPath);
+    mkdirSync(join(root, ...startDirectory.split('/')), { recursive: true });
+
+    const raised = captureError(() =>
+      discovery.discover(join(root, ...startDirectory.split('/')), null, []),
+    );
+
+    expect(raised).toBeInstanceOf(OutputPathOverlapException);
+    expect(raised).toMatchObject({ code: 'outputPathOverlap', exitCode: 2, target: 'typescript' });
+    expect(raised.message).toContain(`is or contains ${overlapped}`);
+    expect(raised.message).toContain('empty or new directory');
+  });
+
+  it.each([
+    ['the home directory', toPosixPath(homedir())],
+    ['a filesystem root', toPosixPath(parse(tmpdir()).root)],
+  ])('refuses %s', (overlapped, outputPath) => {
+    const root = createProject(outputPath);
+
+    expect(captureError(() => discovery.discover(root, null, [])).message).toContain(
+      `is or contains ${overlapped}`,
+    );
+  });
+
+  it('compares real paths, so a link to the project is refused', () => {
+    const root = createProject('../link-to-project');
+    symlinkSync(root, join(root, 'link-to-project'), 'junction');
+
+    expect(captureError(() => discovery.discover(root, null, []))).toBeInstanceOf(
+      OutputPathOverlapException,
+    );
+  });
+
+  it.runIf(process.platform === 'win32')('ignores case on Windows', () => {
+    const root = createProject('../sdk');
+    const outputPath = `${toPosixPath(root).toUpperCase()}/API`;
+    writeFileSync(
+      join(root, '.stainless', 'workspace.json'),
+      JSON.stringify({
+        openapi_spec: '../api/openapi.yml',
+        stainless_config: '../stainless.yml',
+        targets: { typescript: { output_path: outputPath } },
+      }),
+    );
+
+    expect(captureError(() => discovery.discover(root, null, [])).message).toContain(
+      'is or contains the spec',
+    );
   });
 });

@@ -6,6 +6,7 @@ export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.con
 export { EditionSwitch } from './enums/edition-switch.enum.js';
 export { ConfigFileNotFoundException } from './exceptions/config-file-not-found.exception.js';
 export { ConfigSyntaxException } from './exceptions/config-syntax.exception.js';
+export { OutputPathOverlapException } from './exceptions/output-path-overlap.exception.js';
 export { WorkspaceFileInvalidException } from './exceptions/workspace-file-invalid.exception.js';
 export type { IClientOptionAuthConfig } from './interfaces/i-client-option-auth-config.js';
 export type { IClientOptionConfig } from './interfaces/i-client-option-config.js';

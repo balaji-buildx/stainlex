@@ -1,5 +1,6 @@
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
 export { DuplicateTargetWriterException } from './exceptions/duplicate-target-writer.exception.js';
+export { OutputPathNotOwnedException } from './exceptions/output-path-not-owned.exception.js';
 export { OutputWriteFailedException } from './exceptions/output-write-failed.exception.js';
 export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';

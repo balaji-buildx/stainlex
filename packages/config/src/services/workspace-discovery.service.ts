@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 
 import { DiagnosticSeverity, PipelineStoppedException } from '@stainlex/diagnostics';
 import {
@@ -11,7 +12,9 @@ import type { Ajv, ValidateFunction } from 'ajv';
 
 import { schemaErrorMessages } from '../constants/schema-error-messages.constant.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
+import { OutputPathOverlapException } from '../exceptions/output-path-overlap.exception.js';
 import { WorkspaceFileInvalidException } from '../exceptions/workspace-file-invalid.exception.js';
+import type { IProtectedPath } from '../interfaces/i-protected-path.js';
 import type { ITargetOutputPath } from '../interfaces/i-target-output-path.js';
 import type { IWorkspace } from '../interfaces/i-workspace.js';
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
@@ -67,7 +70,11 @@ export class WorkspaceDiscoveryService {
    *   current directory holds more than one config file and nothing chose one (P6: never pick
    *   silently).
    * @throws ConfigFileNotFoundException when no config file can be found.
-   * @throws WorkspaceFileInvalidException when the workspace file has the wrong shape.
+   * @throws WorkspaceFileInvalidException when the workspace file has the wrong shape or cannot be
+   *   read.
+   * @throws OutputPathOverlapException when an output path is, or contains, the workspace file's
+   *   directory, the config file, a spec, the current directory, the home directory or a
+   *   filesystem root.
    * @remarks
    * The search for a workspace file walks up from `startDirectory` and stops after the first
    * directory containing `.git`, so a parent project's workspace is never picked up.
@@ -84,7 +91,7 @@ export class WorkspaceDiscoveryService {
     // Paths in a workspace file are relative to the file itself (S14).
     const workspaceDirectory = workspaceFilePath === null ? start : dirname(workspaceFilePath);
     const configFromWorkspace = workspaceFile?.stainless_config;
-    return {
+    const workspace: IWorkspace = {
       rootDirectory: this.toPosixPath(
         workspaceFilePath === null ? start : this.resolveProjectRoot(workspaceFilePath),
       ),
@@ -96,6 +103,84 @@ export class WorkspaceDiscoveryService {
       ),
       targetOutputPaths: this.resolveTargetOutputPaths(workspaceDirectory, workspaceFile),
     };
+    // Widest first, so an output path overlapping several is named by the one that says most.
+    this.assertOutputPathsApart(workspace, [
+      { description: 'the home directory', path: homedir() },
+      { description: 'the current directory', path: start },
+      { description: "the workspace file's directory", path: workspaceDirectory },
+      { description: 'the config file', path: workspace.configPath },
+      ...workspace.specPaths.map((path) => ({ description: 'the spec', path })),
+    ]);
+    return workspace;
+  }
+
+  /**
+   * Refuses an output path that is, or contains, a path a build must never replace (ruling G41).
+   *
+   * @param workspace - the resolved workspace, whose output paths are checked.
+   * @param protectedPaths - the run's inputs and the directories no build may replace. A
+   *   filesystem root is added per output path.
+   * @throws OutputPathOverlapException naming the first protected path an output path overlaps.
+   * @remarks
+   * A build swaps a whole directory into the output path, so an output path of `.`, of the
+   * project, or of a parent of the spec would delete them. Being *inside* one of these is normal
+   * (`./sdks/typescript` sits inside the current directory) and is not refused. Paths are compared
+   * as real paths, so a symbolic link or `..` cannot hide an overlap, and without case on Windows,
+   * whose file system ignores it. The output's own contents are the output file writer's check.
+   */
+  private assertOutputPathsApart(
+    workspace: IWorkspace,
+    protectedPaths: readonly IProtectedPath[],
+  ): void {
+    for (const { target, outputPath } of workspace.targetOutputPaths) {
+      const outputRealPath = this.resolveRealPath(outputPath);
+      const overlapped = [
+        { description: 'a filesystem root', path: parse(outputRealPath).root },
+        ...protectedPaths,
+      ].find((candidate) =>
+        this.isSameOrInside(this.resolveRealPath(candidate.path), outputRealPath),
+      );
+      if (overlapped !== undefined) {
+        throw new OutputPathOverlapException(
+          target,
+          outputPath,
+          `${overlapped.description} ${this.toPosixPath(overlapped.path)}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Resolves symbolic links in the part of a path that exists, because an output path usually
+   * does not exist yet.
+   *
+   * @param path - an absolute path.
+   * @returns the real path of its nearest existing ancestor, with the rest appended, lower-cased on
+   *   Windows.
+   */
+  private resolveRealPath(path: string): string {
+    const absolutePath = resolve(path);
+    const parent = dirname(absolutePath);
+    let realPath = absolutePath;
+    if (existsSync(absolutePath)) {
+      realPath = realpathSync.native(absolutePath);
+    } else if (parent !== absolutePath) {
+      realPath = join(this.resolveRealPath(parent), basename(absolutePath));
+    }
+    return process.platform === 'win32' ? realPath.toLowerCase() : realPath;
+  }
+
+  /**
+   * @param path - a real path.
+   * @param directory - a real path.
+   * @returns whether `path` is `directory` or lies inside it.
+   */
+  private isSameOrInside(path: string, directory: string): boolean {
+    const relativePath = relative(directory, path);
+    return (
+      relativePath === '' ||
+      (relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
+    );
   }
 
   private findWorkspaceFile(directory: string): string | null {

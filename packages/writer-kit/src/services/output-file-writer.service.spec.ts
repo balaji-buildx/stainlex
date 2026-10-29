@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { IRandom } from '../ports/random.port.js';
@@ -86,17 +87,68 @@ describe('OutputFileWriterService', () => {
 
   it('replaces the previous output and leaves no temporary directory behind', async () => {
     await mkdir(outputPath);
-    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    await writeFile(join(outputPath, 'a.ts'), 'old');
 
-    await writer.writeAtomically(outputPath, [file('new.ts')]);
+    await writer.writeAtomically(outputPath, [file('a.ts', 'new\n')]);
 
-    expect(await readdir(outputPath)).toEqual(['new.ts']);
+    expect(await readdir(outputPath)).toEqual(['a.ts']);
+    expect(await readFile(join(outputPath, 'a.ts'), 'utf8')).toBe('new\n');
+    expect(await listSiblings()).toEqual(['sdk']);
+  });
+
+  it('an unchanged rebuild into a directory a build wrote goes ahead', async () => {
+    const files = [file('package.json'), file('src/index.ts'), file('src/core/error.ts')];
+    await writer.writeAtomically(outputPath, files);
+
+    await expect(writer.writeAtomically(outputPath, files)).resolves.toBeUndefined();
+
+    expect(await fileSystem.listEntries(outputPath)).toHaveLength(5);
+    expect(await listSiblings()).toEqual(['sdk']);
+  });
+
+  it.each([
+    ['a .git directory', '.git/HEAD', /holds '\.git', a Git repository/],
+    ['a .git file (a worktree)', '.git', /holds '\.git', a Git repository/],
+    ['a hand-written file', 'src/custom.ts', /holds 'src\/custom\.ts', which this build does not/],
+    ['a directory the build does not write', 'docs/', /holds 'docs', which this build does not/],
+  ])(
+    'refuses an output path holding %s, writing nothing (exit 2)',
+    async (_label, planted, message) => {
+      await mkdir(join(outputPath, 'src'), { recursive: true });
+      await writeFile(join(outputPath, 'src', 'index.ts'), 'old');
+      const plantedPath = join(outputPath, ...planted.split('/'));
+      if (planted.endsWith('/')) {
+        await mkdir(plantedPath);
+      } else {
+        await mkdir(join(plantedPath, '..'), { recursive: true });
+        await writeFile(plantedPath, 'mine');
+      }
+
+      const failure = writer.writeAtomically(outputPath, [file('src/index.ts')]);
+
+      await expect(failure).rejects.toBeInstanceOf(OutputPathNotOwnedException);
+      await expect(failure).rejects.toMatchObject({ code: 'outputPathNotOwned', exitCode: 2 });
+      await expect(failure).rejects.toThrow(message);
+      await expect(failure).rejects.toThrow(/F37.*empty or new directory/);
+      expect(await readFile(join(outputPath, 'src', 'index.ts'), 'utf8')).toBe('old');
+      expect(await listSiblings()).toEqual(['sdk']);
+    },
+  );
+
+  it('refuses an output path that is a file', async () => {
+    await writeFile(outputPath, 'not a directory');
+
+    await expect(writer.writeAtomically(outputPath, [file('a.ts')])).rejects.toBeInstanceOf(
+      OutputPathNotOwnedException,
+    );
+
+    expect(await readFile(outputPath, 'utf8')).toBe('not a directory');
     expect(await listSiblings()).toEqual(['sdk']);
   });
 
   it('a failing write leaves the previous output_path untouched', async () => {
     await mkdir(outputPath);
-    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    await writeFile(join(outputPath, 'a.ts'), 'old');
     const original = fileSystem.writeFile.bind(fileSystem);
     let writes = 0;
     vi.spyOn(fileSystem, 'writeFile').mockImplementation(async (path, content) => {
@@ -111,14 +163,14 @@ describe('OutputFileWriterService', () => {
 
     await expect(failure).rejects.toBeInstanceOf(OutputWriteFailedException);
     await expect(failure).rejects.toThrow('disk full');
-    expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
-    expect(await readFile(join(outputPath, 'sentinel.txt'), 'utf8')).toBe('old');
+    expect(await readdir(outputPath)).toEqual(['a.ts']);
+    expect(await readFile(join(outputPath, 'a.ts'), 'utf8')).toBe('old');
     expect(await listSiblings()).toEqual(['sdk']);
   });
 
   it('puts the previous output back when the swap itself fails', async () => {
     await mkdir(outputPath);
-    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    await writeFile(join(outputPath, 'a.ts'), 'old');
     const original = fileSystem.rename.bind(fileSystem);
     vi.spyOn(fileSystem, 'rename').mockImplementation(async (from, to) => {
       if (from.includes('.stainlex-tmp-')) {
@@ -131,13 +183,13 @@ describe('OutputFileWriterService', () => {
       OutputWriteFailedException,
     );
 
-    expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
+    expect(await readdir(outputPath)).toEqual(['a.ts']);
     expect(await listSiblings()).toEqual(['sdk']);
   });
 
   it('reports success when only the post-commit backup delete fails', async () => {
     await mkdir(outputPath);
-    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    await writeFile(join(outputPath, 'a.ts'), 'old');
     const original = fileSystem.remove.bind(fileSystem);
     vi.spyOn(fileSystem, 'remove').mockImplementation(async (path) => {
       if (path.includes('.stainlex-old-')) {
@@ -147,11 +199,11 @@ describe('OutputFileWriterService', () => {
     });
 
     await expect(
-      writer.writeAtomically(outputPath, [file('new.ts', 'n\n')]),
+      writer.writeAtomically(outputPath, [file('a.ts', 'n\n')]),
     ).resolves.toBeUndefined();
 
-    expect(await readdir(outputPath)).toEqual(['new.ts']);
-    expect(await readFile(join(outputPath, 'new.ts'), 'utf8')).toBe('n\n');
+    expect(await readdir(outputPath)).toEqual(['a.ts']);
+    expect(await readFile(join(outputPath, 'a.ts'), 'utf8')).toBe('n\n');
   });
 
   it('keeps the original failure when deleting the temporary directory also fails', async () => {
@@ -170,7 +222,7 @@ describe('OutputFileWriterService', () => {
 
   it('names the backup path when the previous output cannot be put back', async () => {
     await mkdir(outputPath);
-    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    await writeFile(join(outputPath, 'a.ts'), 'old');
     const original = fileSystem.rename.bind(fileSystem);
     vi.spyOn(fileSystem, 'rename').mockImplementation(async (from, to) => {
       if (from.includes('.stainlex-tmp-')) {
@@ -193,7 +245,7 @@ describe('OutputFileWriterService', () => {
   it('refuses a leftover temporary directory and never deletes or merges into it', async () => {
     const leftoverPath = `${outputPath}.stainlex-tmp-00000000`;
     await mkdir(outputPath);
-    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    await writeFile(join(outputPath, 'a.ts'), 'old');
     await mkdir(leftoverPath);
     await writeFile(join(leftoverPath, 'stale.txt'), 'stale');
     const collidingWriter = new OutputFileWriterService(fileSystem, zeroRandom);
@@ -203,7 +255,7 @@ describe('OutputFileWriterService', () => {
     await expect(failure).rejects.toBeInstanceOf(OutputWriteFailedException);
     await expect(failure).rejects.toThrow(leftoverPath);
     expect(await readdir(leftoverPath)).toEqual(['stale.txt']);
-    expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
+    expect(await readdir(outputPath)).toEqual(['a.ts']);
   });
 
   it('exposes a stable code and exit 1 on failure', async () => {
@@ -225,13 +277,13 @@ describe('OutputFileWriterService', () => {
     ['the output root itself', '.'],
   ])('rejects %s and writes nothing', async (_label, path) => {
     await mkdir(outputPath);
-    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    await writeFile(join(outputPath, 'a.ts'), 'old');
 
     await expect(
-      writer.writeAtomically(outputPath, [file('ok.ts'), file(path)]),
+      writer.writeAtomically(outputPath, [file('a.ts'), file(path)]),
     ).rejects.toBeInstanceOf(OutputWriteFailedException);
 
-    expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
+    expect(await readdir(outputPath)).toEqual(['a.ts']);
     expect(await listSiblings()).toEqual(['sdk']);
   });
 
@@ -246,24 +298,24 @@ describe('OutputFileWriterService', () => {
   describe('prepare, then commit or discard', () => {
     it('prepare writes only the temporary sibling and leaves the output path as it was', async () => {
       await mkdir(outputPath);
-      await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+      await writeFile(join(outputPath, 'a.ts'), 'old');
 
-      const prepared = await writer.prepare(outputPath, [file('src/a.ts', 'a\n')]);
+      const prepared = await writer.prepare(outputPath, [file('src/a.ts', 'a\n'), file('a.ts')]);
 
       expect(prepared.temporaryPath).toMatch(/sdk\.stainlex-tmp-\w+$/);
       expect(await readFile(join(prepared.temporaryPath, 'src', 'a.ts'), 'utf8')).toBe('a\n');
-      expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
+      expect(await readdir(outputPath)).toEqual(['a.ts']);
     });
 
     it('discard deletes the prepared files and leaves the previous output untouched', async () => {
       await mkdir(outputPath);
-      await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+      await writeFile(join(outputPath, 'a.ts'), 'old');
       const prepared = await writer.prepare(outputPath, [file('a.ts')]);
 
       await writer.discard(prepared);
 
-      expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
-      expect(await readFile(join(outputPath, 'sentinel.txt'), 'utf8')).toBe('old');
+      expect(await readdir(outputPath)).toEqual(['a.ts']);
+      expect(await readFile(join(outputPath, 'a.ts'), 'utf8')).toBe('old');
       expect(await listSiblings()).toEqual(['sdk']);
     });
 
@@ -275,6 +327,17 @@ describe('OutputFileWriterService', () => {
 
       await expect(failure).rejects.toBeInstanceOf(OutputWriteFailedException);
       await expect(failure).rejects.toThrow(/\.stainlex-tmp-.*locked/);
+    });
+
+    it('commit refuses a file that appeared in the output path since prepare', async () => {
+      await mkdir(outputPath);
+      const prepared = await writer.prepare(outputPath, [file('a.ts')]);
+      await writeFile(join(outputPath, 'custom.ts'), 'mine');
+
+      await expect(writer.commit(prepared)).rejects.toBeInstanceOf(OutputPathNotOwnedException);
+
+      expect(await readdir(outputPath)).toEqual(['custom.ts']);
+      expect(await listSiblings()).toEqual(['sdk']);
     });
 
     it('commit keeps only the prepared files, whatever a check left behind', async () => {
