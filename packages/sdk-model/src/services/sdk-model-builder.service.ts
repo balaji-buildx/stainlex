@@ -1,0 +1,85 @@
+import type { DiagnosticCollector } from '@stainlex/diagnostics';
+
+import type { IResourceModel } from '../interfaces/i-resource-model.js';
+import type { ISdkModel } from '../interfaces/i-sdk-model.js';
+import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { ISdkModelBuilderParts } from '../interfaces/i-sdk-model-builder-parts.js';
+import type { ISdkModelSource } from '../interfaces/i-sdk-model-source.js';
+
+/**
+ * Builds the SDK model from a validated config and a loaded spec: the one contract between the
+ * meaning of `stainless.yml` and the target writers (architecture v2, goal 2).
+ *
+ * @remarks
+ * The build collects rather than stops (F4): every finding goes to the collector, and the model
+ * holds whatever could be built. Deciding whether an Error ends the run is the caller's job.
+ *
+ * Order is the config's source order throughout, never alphabetical and never JavaScript object-key
+ * order (P3), so two builds of the same inputs are deep-equal with identical arrays.
+ */
+export class SdkModelBuilderService {
+  /**
+   * @param parts - the services that build each part of the model.
+   */
+  constructor(private readonly parts: ISdkModelBuilderParts) {}
+
+  /**
+   * Builds one SDK model.
+   *
+   * @param source - the spec, the config document, the validated config and the editions.
+   * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound` and
+   *   `OAS/ReferenceNotFound` findings.
+   * @returns the SDK model.
+   */
+  build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
+    const { spec, configDocument, config } = source;
+    const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
+    const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
+    const endpoints = endpointAccountingService.listEndpoints(spec);
+    const declaredModels = modelDefinitionService.resolveDeclaredModels(
+      config,
+      keyOrder,
+      spec,
+      collector,
+    );
+    const context: ISdkModelBuildContext = {
+      spec,
+      collector,
+      configDocument,
+      config,
+      keyOrder,
+      modelNamesByReference: new Map(declaredModels.map((model) => [model.reference, model.name])),
+      endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
+    };
+    const resources = this.parts.resourceMappingService.mapResources(context);
+    return {
+      client: this.parts.clientModelService.buildClient(config, keyOrder, spec),
+      resources,
+      models: modelDefinitionService.buildModelDefinitions(declaredModels, context),
+      configuredEndpointCount: endpointAccountingService.reportNotConfigured(
+        spec,
+        endpoints,
+        this.collectBoundEndpointKeys(resources),
+        collector,
+      ),
+      specHash: inputHashService.md5Hex(spec.rawBytes),
+      configHash: inputHashService.md5Hex(configDocument.rawBytes),
+    };
+  }
+
+  /**
+   * Collects the `"<verb> <path>"` of every endpoint a method is bound to, at any depth.
+   */
+  private collectBoundEndpointKeys(resources: readonly IResourceModel[]): Set<string> {
+    const keys = new Set<string>();
+    for (const resource of resources) {
+      for (const method of resource.methods) {
+        keys.add(`${method.httpMethod} ${method.path}`);
+      }
+      for (const key of this.collectBoundEndpointKeys(resource.subresources)) {
+        keys.add(key);
+      }
+    }
+    return keys;
+  }
+}

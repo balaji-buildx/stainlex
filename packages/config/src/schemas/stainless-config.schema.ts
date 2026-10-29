@@ -1,6 +1,89 @@
 import type { JSONSchemaType } from 'ajv';
 
+import type { IClientOptionConfig } from '../interfaces/i-client-option-config.js';
+import type { IMethodConfig } from '../interfaces/i-method-config.js';
+import type { IModelConfig } from '../interfaces/i-model-config.js';
+import type { IResourceConfig } from '../interfaces/i-resource-config.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
+
+/**
+ * One `client_settings.opts.<name>` entry. `type` is required, as the Stainless config reference
+ * says; `auth.security_scheme` is required whenever `auth` is written.
+ */
+const clientOptionSchema: JSONSchemaType<IClientOptionConfig> = {
+  type: 'object',
+  additionalProperties: true,
+  required: ['type'],
+  properties: {
+    type: { type: 'string', enum: ['boolean', 'number', 'string', 'integer'] },
+    read_env: { type: 'string', nullable: true, not: { type: 'null' } },
+    auth: {
+      type: 'object',
+      nullable: true,
+      not: { type: 'null' },
+      additionalProperties: true,
+      required: ['security_scheme'],
+      properties: { security_scheme: { type: 'string' } },
+    },
+  },
+};
+
+/**
+ * A method entry: the shorthand string, or the object form. `anyOf` rather than a type array,
+ * because the shared Ajv instance runs in strict mode without `allowUnionTypes`.
+ */
+const methodEntrySchema: JSONSchemaType<string | IMethodConfig> = {
+  anyOf: [
+    { type: 'string' },
+    {
+      type: 'object',
+      additionalProperties: true,
+      required: [],
+      properties: {
+        type: { type: 'string', nullable: true, not: { type: 'null' } },
+        endpoint: { type: 'string', nullable: true, not: { type: 'null' } },
+      },
+    },
+  ],
+};
+
+/** A model entry: a schema reference string, or the object form. */
+const modelEntrySchema: JSONSchemaType<string | IModelConfig> = {
+  anyOf: [
+    { type: 'string' },
+    {
+      type: 'object',
+      additionalProperties: true,
+      required: [],
+      properties: {
+        openapi_uri: { type: 'string', nullable: true, not: { type: 'null' } },
+      },
+    },
+  ],
+};
+
+/** One `resources.<name>` entry. Sub-resources and the other keys are left to the report. */
+const resourceSchema: JSONSchemaType<IResourceConfig> = {
+  type: 'object',
+  additionalProperties: true,
+  required: [],
+  properties: {
+    models: {
+      type: 'object',
+      nullable: true,
+      not: { type: 'null' },
+      required: [],
+      additionalProperties: modelEntrySchema,
+    },
+    methods: {
+      type: 'object',
+      nullable: true,
+      not: { type: 'null' },
+      required: [],
+      additionalProperties: methodEntrySchema,
+    },
+  },
+};
 
 /**
  * The JSON Schema for the M0 subset of `stainless.yml`, bound to `IStainlessConfig` so the two
@@ -33,6 +116,36 @@ export const stainlessConfigSchema: JSONSchemaType<IStainlessConfig> = {
     },
     edition: { type: 'string', nullable: true, not: { type: 'null' } },
     prefer_title_over_refnames: { type: 'boolean', nullable: true, not: { type: 'null' } },
+    environments: {
+      type: 'object',
+      nullable: true,
+      not: { type: 'null' },
+      required: [],
+      additionalProperties: { type: 'string' },
+    },
+    client_settings: {
+      type: 'object',
+      nullable: true,
+      not: { type: 'null' },
+      additionalProperties: true,
+      required: [],
+      properties: {
+        opts: {
+          type: 'object',
+          nullable: true,
+          not: { type: 'null' },
+          required: [],
+          additionalProperties: clientOptionSchema,
+        },
+      },
+    },
+    resources: {
+      type: 'object',
+      nullable: true,
+      not: { type: 'null' },
+      required: [],
+      additionalProperties: resourceSchema,
+    },
     settings: {
       type: 'object',
       nullable: true,

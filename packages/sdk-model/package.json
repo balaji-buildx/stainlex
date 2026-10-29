@@ -1,0 +1,26 @@
+{
+  "name": "@stainlex/sdk-model",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project unit packages/sdk-model/"
+  },
+  "dependencies": {
+    "@stainlex/config": "workspace:*",
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/openapi": "workspace:*"
+  },
+  "devDependencies": {
+    "@stainlex/source-positions": "workspace:*"
+  }
+}

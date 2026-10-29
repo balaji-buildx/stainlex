@@ -1,4 +1,6 @@
+import type { IClientSettingsConfig } from './i-client-settings-config.js';
 import type { IOrganizationConfig } from './i-organization-config.js';
+import type { IResourceConfig } from './i-resource-config.js';
 import type { ISettingsConfig } from './i-settings-config.js';
 import type { ITargetsConfig } from './i-targets-config.js';
 
@@ -21,6 +23,12 @@ export interface IStainlessConfig {
   readonly edition?: string;
   /** Union variant names prefer the schema `title`. `false` opts out of edition `2026-02-23` (F7). */
   readonly prefer_title_over_refnames?: boolean;
+  /** Named base URLs, by environment name. The first in source order is the default (F10). */
+  readonly environments?: Record<string, string>;
+  /** Client constructor options (F10, F11). */
+  readonly client_settings?: IClientSettingsConfig;
+  /** The SDK's resources, by snake_case name (F6). */
+  readonly resources?: Record<string, IResourceConfig>;
   /** Generator settings. */
   readonly settings?: ISettingsConfig;
   /** The SDKs to generate. */

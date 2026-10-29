@@ -203,4 +203,39 @@ describe('ConfigValidationService', () => {
       'targets.typescript.options.package_manager',
     ]);
   });
+
+  it('accepts methods and models in shorthand and object form, typing environments and opts', () => {
+    const { config, diagnostics } = validateData({
+      organization: { name: 'acme' },
+      environments: { production: 'https://api.acme.example' },
+      client_settings: { opts: { api_key: { type: 'string', read_env: 'ACME_API_KEY' } } },
+      resources: {
+        accounts: {
+          models: { account: 'Account', card: { openapi_uri: '#/components/schemas/Card' } },
+          methods: { retrieve: 'get /accounts/{id}', list: { endpoint: 'get /accounts' } },
+        },
+      },
+    });
+
+    expect(diagnostics).toEqual([]);
+    expect(config?.environments?.production).toBe('https://api.acme.example');
+    expect(config?.client_settings?.opts?.api_key?.read_env).toBe('ACME_API_KEY');
+    expect(config?.resources?.accounts?.methods?.retrieve).toBe('get /accounts/{id}');
+  });
+
+  it('rejects a client option with no type and a method that is neither a string nor an object', () => {
+    const { config, diagnostics } = validateData({
+      organization: { name: 'acme' },
+      client_settings: { opts: { api_key: { read_env: 'ACME_API_KEY' } } },
+      resources: { accounts: { methods: { retrieve: 42 } } },
+    });
+
+    expect(config).toBeNull();
+    expect(diagnostics.map((diagnostic) => diagnostic.location.config?.keyPath)).toEqual([
+      'client_settings.opts.api_key.type',
+      'resources.accounts.methods.retrieve',
+      'resources.accounts.methods.retrieve',
+      'resources.accounts.methods.retrieve',
+    ]);
+  });
 });

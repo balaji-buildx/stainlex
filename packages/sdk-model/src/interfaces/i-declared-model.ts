@@ -1,0 +1,13 @@
+import type { IOpenApiSchema } from '@stainlex/openapi';
+
+/**
+ * A model declared under `resources.<r>.models`, with the schema its reference resolved to.
+ */
+export interface IDeclaredModel {
+  /** The type name, PascalCase, for example `Account`. */
+  name: string;
+  /** The canonical schema reference, for example `#/components/schemas/Account`. */
+  reference: string;
+  /** The schema the reference points at. */
+  schema: IOpenApiSchema;
+}

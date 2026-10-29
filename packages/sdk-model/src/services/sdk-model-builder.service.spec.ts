@@ -1,0 +1,253 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+import { createOpenapiModule, InputHashService } from '@stainlex/openapi';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { describe, expect, it } from 'vitest';
+
+import { HttpMethod } from '../enums/http-method.enum.js';
+import { ParameterLocation } from '../enums/parameter-location.enum.js';
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { ISdkModel } from '../interfaces/i-sdk-model.js';
+import type { ISdkModelSource } from '../interfaces/i-sdk-model-source.js';
+import { createSdkModelModule } from '../sdk-model.module.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
+);
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService);
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+
+interface IBuildOutcome {
+  model: ISdkModel;
+  diagnostics: readonly IDiagnostic[];
+}
+
+/**
+ * Loads, validates and resolves the acme M0 fixture, failing the test if any of that reports.
+ *
+ * @param configPath - the config to load; the fixture's own `stainless.yml` by default.
+ * @returns everything the SDK model is built from.
+ */
+function loadSource(configPath = join(fixtureDirectory, 'stainless.yml')): ISdkModelSource {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(configPath);
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = openapiModule.specLoaderService.load(
+    join(fixtureDirectory, 'openapi.yml'),
+    collector,
+  );
+  expect(collector.list()).toEqual([]);
+  if (config === null || spec === null) {
+    throw new Error('the acme M0 fixture did not load');
+  }
+  const editions = configModule.editionService.resolve(config, collector, configDocument.positions);
+  return { spec, configDocument, config, editions };
+}
+
+/**
+ * Builds the SDK model of the acme M0 fixture.
+ *
+ * @returns the model and every diagnostic the build raised.
+ */
+function buildFixture(): IBuildOutcome {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const model = sdkModelBuilderService.build(loadSource(), collector);
+  return { model, diagnostics: collector.list() };
+}
+
+describe('the acme M0 fixture', () => {
+  it('stainless.yml raises no Config/NotYetHonoured and no Config/UndocumentedKey', () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(join(fixtureDirectory, 'stainless.yml'));
+
+    configModule.unhonouredKeyReportService.report(
+      document,
+      ['typescript'],
+      ['typescript'],
+      collector,
+    );
+
+    expect(collector.list()).toEqual([]);
+  });
+});
+
+describe('SdkModelBuilderService', () => {
+  it('retrieve binds get /accounts/{account_id} with account_id positional', () => {
+    const { model } = buildFixture();
+
+    const retrieve = model.resources[0]?.methods[0];
+    expect(model.resources.map((resource) => resource.name)).toEqual(['accounts']);
+    expect(retrieve).toMatchObject({
+      name: 'retrieve',
+      httpMethod: HttpMethod.get,
+      path: '/accounts/{account_id}',
+    });
+    expect(retrieve?.parameters).toEqual([
+      {
+        wireName: 'account_id',
+        location: ParameterLocation.path,
+        type: {
+          kind: TypeReferenceKind.primitive,
+          primitive: PrimitiveKind.string,
+          isNullable: false,
+        },
+        isRequired: true,
+        isPositional: true,
+      },
+    ]);
+  });
+
+  it('get /internal/health raises Endpoint/NotConfigured and configuredEndpointCount is 2', () => {
+    const { model, diagnostics } = buildFixture();
+
+    expect(model.configuredEndpointCount).toBe(2);
+    expect(diagnostics).toEqual([
+      {
+        code: 'Endpoint/NotConfigured',
+        severity: DiagnosticSeverity.note,
+        message:
+          'get /internal/health is not bound to any method in the config, so no code is generated for it.',
+        location: {
+          spec: {
+            file: join(fixtureDirectory, 'openapi.yml').replaceAll('\\', '/'),
+            line: 46,
+            column: 5,
+            jsonPointer: '/paths/~1internal~1health/get',
+          },
+          config: null,
+        },
+        target: null,
+        fix: null,
+      },
+    ]);
+  });
+
+  it('retrieve and create both return the declared model Account', () => {
+    const { model } = buildFixture();
+
+    const accountReference = { kind: TypeReferenceKind.model, name: 'Account', isNullable: false };
+    expect(model.resources[0]?.methods.map((method) => method.responseType)).toEqual([
+      accountReference,
+      accountReference,
+    ]);
+    expect(model.models.map((definition) => definition.name)).toEqual(['Account']);
+  });
+
+  it('Account has id, name and nickname, all required, with nickname nullable', () => {
+    const { model } = buildFixture();
+
+    const string = { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.string };
+    expect(model.models[0]?.properties).toEqual([
+      {
+        wireName: 'id',
+        type: { ...string, isNullable: false },
+        isRequired: true,
+        description: null,
+      },
+      {
+        wireName: 'name',
+        type: { ...string, isNullable: false },
+        isRequired: true,
+        description: null,
+      },
+      {
+        wireName: 'nickname',
+        type: { ...string, isNullable: true },
+        isRequired: true,
+        description: null,
+      },
+    ]);
+  });
+
+  it('create takes body name (required) and nickname (optional) in a params object', () => {
+    const { model } = buildFixture();
+
+    const create = model.resources[0]?.methods[1];
+    expect(create?.name).toBe('create');
+    expect(
+      create?.parameters.map((parameter) => [
+        parameter.wireName,
+        parameter.location,
+        parameter.isRequired,
+        parameter.isPositional,
+      ]),
+    ).toEqual([
+      ['name', ParameterLocation.body, true, false],
+      ['nickname', ParameterLocation.body, false, false],
+    ]);
+  });
+
+  it("resolveParamsTypeName('accounts','create') is AccountCreateParams; retrieve has paramsTypeName null", () => {
+    const { model } = buildFixture();
+
+    expect(model.resources[0]?.methods.map((method) => method.paramsTypeName)).toEqual([
+      null,
+      'AccountCreateParams',
+    ]);
+  });
+
+  it('client is Acme, prefix ACME, option api_key reads ACME_API_KEY bound to BearerAuth, first environment production', () => {
+    const { model } = buildFixture();
+
+    expect(model.client).toMatchObject({
+      className: 'Acme',
+      environmentVariablePrefix: 'ACME',
+      options: [
+        {
+          name: 'api_key',
+          type: PrimitiveKind.string,
+          environmentVariable: 'ACME_API_KEY',
+          securitySchemeName: 'BearerAuth',
+          isRequired: true,
+        },
+      ],
+      securitySchemes: [{ name: 'BearerAuth', kind: SecuritySchemeKind.bearer }],
+      environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
+    });
+  });
+
+  it('retry policy is 2 / 500 / 8000 and timeoutMs 60000', () => {
+    const { model } = buildFixture();
+
+    expect(model.client.retryPolicy).toEqual({
+      maxRetries: 2,
+      initialDelayMs: 500,
+      maxDelayMs: 8000,
+    });
+    expect(model.client.timeoutMs).toBe(60000);
+  });
+
+  it('specHash and configHash are the MD5 of the raw fixture bytes', () => {
+    const { model } = buildFixture();
+
+    const inputHashService = new InputHashService();
+    expect(model.specHash).toBe(
+      inputHashService.md5Hex(readFileSync(join(fixtureDirectory, 'openapi.yml'))),
+    );
+    expect(model.configHash).toBe(
+      inputHashService.md5Hex(readFileSync(join(fixtureDirectory, 'stainless.yml'))),
+    );
+  });
+
+  it('building twice yields deep-equal models with identical array order', () => {
+    const first = buildFixture();
+    const second = buildFixture();
+
+    expect(second.model).toEqual(first.model);
+    expect(JSON.stringify(second.model)).toBe(JSON.stringify(first.model));
+    expect(second.diagnostics).toEqual(first.diagnostics);
+  });
+});
