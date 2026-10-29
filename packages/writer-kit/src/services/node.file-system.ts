@@ -9,9 +9,13 @@ import type { IFileSystem } from '../ports/file-system.port.js';
  * It adds no behaviour of its own. Keeping it this thin is what lets the output file writer's tests
  * stand in a failing file system and still trust that the real one does what the port says.
  */
-export class NodeFileSystemService implements IFileSystem {
+export class NodeFileSystem implements IFileSystem {
   async makeDirectory(path: string): Promise<void> {
     await mkdir(path, { recursive: true });
+  }
+
+  async createExclusiveDirectory(path: string): Promise<void> {
+    await mkdir(path);
   }
 
   async writeFile(path: string, content: string): Promise<void> {

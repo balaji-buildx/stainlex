@@ -22,8 +22,8 @@ const windowsDrivePattern = /^[A-Za-z]:/;
  * The directory is a sibling so the rename stays on one volume, where it is atomic.
  *
  * This is the only place a POSIX output path becomes an operating-system path, and the only place
- * line endings are enforced: LF only, one trailing newline, so output bytes do not depend on the
- * machine (P3). Files are written sequentially in code-unit path order, so even a failure part-way
+ * line endings are enforced: every `\r\n` or lone `\r` becomes `\n` and a non-empty file ends in a
+ * newline, so output bytes do not depend on the machine (P3). Files are written sequentially in code-unit path order, so even a failure part-way
  * through is reproducible.
  */
 export class OutputFileWriterService {
@@ -50,12 +50,12 @@ export class OutputFileWriterService {
     const suffix = this.nextSuffix();
     const temporaryPath = `${rootPath}.stainlex-tmp-${suffix}`;
     const backupPath = `${rootPath}.stainlex-old-${suffix}`;
+    await this.createTemporaryDirectory(outputPath, temporaryPath);
     try {
       await this.writeFiles(temporaryPath, sortedFiles);
-      await this.swapIn(rootPath, temporaryPath, backupPath);
+      await this.swapIn(outputPath, rootPath, temporaryPath, backupPath);
     } catch (error) {
-      await this.fileSystem.remove(temporaryPath);
-      throw this.toWriteFailure(outputPath, error);
+      throw await this.abandonTemporaryDirectory(outputPath, temporaryPath, error);
     }
   }
 
@@ -125,13 +125,21 @@ export class OutputFileWriterService {
   }
 
   /**
-   * Enforces LF line endings and exactly one trailing newline.
+   * Enforces LF line endings and a final newline, and changes nothing else.
    *
    * @param content - the file text as produced.
-   * @returns the normalised text.
+   * @returns the text with `\r\n` and lone `\r` as `\n`. A non-empty file gains one `\n` only when it
+   *   does not already end in one, and an empty file stays empty.
+   * @remarks
+   * Trailing blank lines are kept: they are content the target writer chose, and dropping them would
+   * change bytes the writer did not ask to change.
    */
   private normaliseContent(content: string): string {
-    return `${content.replace(/\r\n/g, '\n').replace(/\n*$/, '')}\n`;
+    const lfContent = content.replace(/\r\n?/g, '\n');
+    if (lfContent === '' || lfContent.endsWith('\n')) {
+      return lfContent;
+    }
+    return `${lfContent}\n`;
   }
 
   /**
@@ -145,16 +153,15 @@ export class OutputFileWriterService {
   }
 
   /**
-   * Creates the temporary directory and writes every file into it, in order.
+   * Writes every file into the temporary directory, in order.
    *
-   * @param temporaryPath - the directory to fill.
+   * @param temporaryPath - the directory to fill, which already exists.
    * @param sortedFiles - the validated, normalised files.
    */
   private async writeFiles(
     temporaryPath: string,
     sortedFiles: readonly IOutputFile[],
   ): Promise<void> {
-    await this.fileSystem.makeDirectory(temporaryPath);
     const createdDirectories = new Set<string>([temporaryPath]);
     for (const file of sortedFiles) {
       const filePath = join(temporaryPath, ...file.path.split('/'));
@@ -168,17 +175,49 @@ export class OutputFileWriterService {
   }
 
   /**
+   * Creates the temporary directory, which must be new.
+   *
+   * @param outputPath - the output path, for the exception message.
+   * @param temporaryPath - the directory to create beside the output path.
+   * @throws {OutputWriteFailedException} when the directory already exists, or cannot be created.
+   * @remarks
+   * Exclusive, because with a deterministic `IRandom` a leftover directory from a crashed run has
+   * the same name, and merging into it would put that run's stale files in the new SDK. A directory
+   * this run did not create is never deleted, so nothing is cleaned up on this failure.
+   */
+  private async createTemporaryDirectory(outputPath: string, temporaryPath: string): Promise<void> {
+    try {
+      await this.fileSystem.makeDirectory(dirname(temporaryPath));
+      await this.fileSystem.createExclusiveDirectory(temporaryPath);
+    } catch (error) {
+      throw new OutputWriteFailedException(
+        outputPath,
+        `cannot create the temporary directory '${temporaryPath}' (it must not already exist; delete a leftover from an earlier run by hand): ${this.describeError(error)}`,
+      );
+    }
+  }
+
+  /**
    * Renames the finished directory over the output path.
    *
+   * @param outputPath - the output path, for the exception message.
    * @param rootPath - the absolute output path.
    * @param temporaryPath - the finished directory.
    * @param backupPath - where the previous output waits during the swap.
+   * @throws {OutputWriteFailedException} naming `backupPath` when the previous output could not be
+   *   put back, and any file-system error otherwise.
    * @remarks
-   * A non-empty directory cannot be renamed over, so the previous output is moved aside first and
-   * deleted only once the new one is in place. If the second rename fails, the previous output is
-   * moved back.
+   * A non-empty directory cannot be renamed over, so the previous output is moved aside first. If
+   * the second rename fails, the previous output is moved back. Once the new output is in place the
+   * write has committed, so deleting the backup is best effort: a committed write never surfaces
+   * as a failure, and a leftover backup is only clutter.
    */
-  private async swapIn(rootPath: string, temporaryPath: string, backupPath: string): Promise<void> {
+  private async swapIn(
+    outputPath: string,
+    rootPath: string,
+    temporaryPath: string,
+    backupPath: string,
+  ): Promise<void> {
     if (!(await this.fileSystem.exists(rootPath))) {
       await this.fileSystem.rename(temporaryPath, rootPath);
       return;
@@ -187,26 +226,84 @@ export class OutputFileWriterService {
     try {
       await this.fileSystem.rename(temporaryPath, rootPath);
     } catch (error) {
-      await this.fileSystem.rename(backupPath, rootPath);
+      await this.restorePreviousOutput(outputPath, rootPath, backupPath, error);
       throw error;
     }
-    await this.fileSystem.remove(backupPath);
+    await this.removeBestEffort(backupPath);
   }
 
   /**
-   * Wraps a file-system failure as a domain exception, and leaves one that already is one alone.
+   * Moves the previous output back after a failed swap.
    *
    * @param outputPath - the output path, for the exception message.
-   * @param error - whatever was thrown.
-   * @returns the exception to throw.
+   * @param rootPath - the absolute output path.
+   * @param backupPath - where the previous output is waiting.
+   * @param swapError - why the swap failed.
+   * @throws {OutputWriteFailedException} when the restore itself fails, telling the user where the
+   *   previous output is. When the restore works, nothing is thrown and the caller rethrows the swap
+   *   error.
    */
-  private toWriteFailure(outputPath: string, error: unknown): OutputWriteFailedException {
+  private async restorePreviousOutput(
+    outputPath: string,
+    rootPath: string,
+    backupPath: string,
+    swapError: unknown,
+  ): Promise<void> {
+    try {
+      await this.fileSystem.rename(backupPath, rootPath);
+    } catch (restoreError) {
+      throw new OutputWriteFailedException(
+        outputPath,
+        `${this.describeError(swapError)}; the previous output could not be put back (${this.describeError(restoreError)}) and is still at '${backupPath}'`,
+      );
+    }
+  }
+
+  /**
+   * Deletes the temporary directory this run created, and builds the exception to throw.
+   *
+   * @param outputPath - the output path, for the exception message.
+   * @param temporaryPath - the directory this run created.
+   * @param error - whatever made the write fail.
+   * @returns the exception to throw. The original failure is always kept in its message; a failed
+   *   cleanup is added to it rather than replacing it.
+   */
+  private async abandonTemporaryDirectory(
+    outputPath: string,
+    temporaryPath: string,
+    error: unknown,
+  ): Promise<OutputWriteFailedException> {
+    const cleanupFailure = await this.removeBestEffort(temporaryPath);
     if (error instanceof OutputWriteFailedException) {
       return error;
     }
-    return new OutputWriteFailedException(
-      outputPath,
-      error instanceof Error ? error.message : String(error),
-    );
+    const cleanupNote =
+      cleanupFailure === null
+        ? ''
+        : `; the temporary directory '${temporaryPath}' could not be deleted (${cleanupFailure})`;
+    return new OutputWriteFailedException(outputPath, `${this.describeError(error)}${cleanupNote}`);
+  }
+
+  /**
+   * Deletes a path and never throws.
+   *
+   * @param path - what to delete.
+   * @returns `null` when it was deleted, otherwise the reason it was not.
+   */
+  private async removeBestEffort(path: string): Promise<string | null> {
+    try {
+      await this.fileSystem.remove(path);
+      return null;
+    } catch (error) {
+      return this.describeError(error);
+    }
+  }
+
+  /**
+   * @param error - whatever was thrown.
+   * @returns its message when it is an `Error`, otherwise its string form.
+   */
+  private describeError(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
   }
 }

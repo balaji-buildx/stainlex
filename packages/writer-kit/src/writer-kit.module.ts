@@ -1,7 +1,7 @@
 import type { IWriterKitModule } from './interfaces/i-writer-kit-module.js';
 import type { ITargetWriter } from './ports/target-writer.port.js';
 import type { IRandom } from './ports/random.port.js';
-import { NodeFileSystemService } from './services/node-file-system.service.js';
+import { NodeFileSystem } from './services/node.file-system.js';
 import { OutputFileWriterService } from './services/output-file-writer.service.js';
 import { TargetWriterRegistryService } from './services/target-writer-registry.service.js';
 
@@ -20,7 +20,7 @@ export function createWriterKitModule(
   random: IRandom,
 ): IWriterKitModule {
   return {
-    outputFileWriterService: new OutputFileWriterService(new NodeFileSystemService(), random),
+    outputFileWriterService: new OutputFileWriterService(new NodeFileSystem(), random),
     targetWriterRegistryService: new TargetWriterRegistryService(writers),
   };
 }

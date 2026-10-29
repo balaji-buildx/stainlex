@@ -4,11 +4,11 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { NodeFileSystemService } from './node-file-system.service.js';
+import { NodeFileSystem } from './node.file-system.js';
 
-describe('NodeFileSystemService', () => {
+describe('NodeFileSystem', () => {
   let workDirectory: string;
-  const fileSystem = new NodeFileSystemService();
+  const fileSystem = new NodeFileSystem();
 
   beforeEach(async () => {
     workDirectory = await mkdtemp(join(tmpdir(), 'stainlex-node-fs-'));
@@ -40,5 +40,13 @@ describe('NodeFileSystemService', () => {
 
   it('removing a path that does not exist is not an error', async () => {
     await expect(fileSystem.remove(join(workDirectory, 'missing'))).resolves.toBeUndefined();
+  });
+
+  it('creates an exclusive directory only when nothing is there yet', async () => {
+    const directory = join(workDirectory, 'exclusive');
+
+    await fileSystem.createExclusiveDirectory(directory);
+
+    await expect(fileSystem.createExclusiveDirectory(directory)).rejects.toThrow();
   });
 });

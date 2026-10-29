@@ -1,5 +1,7 @@
+import { DomainException } from '@stainlex/diagnostics';
 import { describe, expect, it } from 'vitest';
 
+import { DuplicateTargetWriterException } from '../exceptions/duplicate-target-writer.exception.js';
 import { TargetCheckStep } from '../enums/target-check-step.enum.js';
 import type { ITargetWriter } from '../ports/target-writer.port.js';
 import { TargetWriterRegistryService } from './target-writer-registry.service.js';
@@ -12,6 +14,16 @@ const typescriptWriter: ITargetWriter = {
   ],
   write: () => Promise.resolve([]),
 };
+
+/** Runs a function expected to throw and returns what it threw. */
+function captureFailure(action: () => unknown): unknown {
+  try {
+    action();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
 
 describe('TargetWriterRegistryService', () => {
   const registry = new TargetWriterRegistryService([typescriptWriter]);
@@ -26,5 +38,14 @@ describe('TargetWriterRegistryService', () => {
       { step: TargetCheckStep.lint, command: 'tsc', args: ['--noEmit'] },
       { step: TargetCheckStep.test, command: 'jest', args: [] },
     ]);
+  });
+
+  it('refuses two writers for one target, as an internal fault rather than a domain exception', () => {
+    const construct = (): TargetWriterRegistryService =>
+      new TargetWriterRegistryService([typescriptWriter, { ...typescriptWriter }]);
+
+    expect(construct).toThrow(DuplicateTargetWriterException);
+    expect(construct).toThrow("'typescript'");
+    expect(captureFailure(construct)).not.toBeInstanceOf(DomainException);
   });
 });

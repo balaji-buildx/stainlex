@@ -7,21 +7,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { IRandom } from '../ports/random.port.js';
-import { NodeFileSystemService } from './node-file-system.service.js';
+import { NodeFileSystem } from './node.file-system.js';
 import { OutputFileWriterService } from './output-file-writer.service.js';
 
-const fixedRandom: IRandom = { nextFloat: () => 0.5 };
+const fixedRandom: IRandom = { nextFloat: (): number => 0.5 };
+const zeroRandom: IRandom = { nextFloat: (): number => 0 };
 
 describe('OutputFileWriterService', () => {
   let workDirectory: string;
   let outputPath: string;
-  let fileSystem: NodeFileSystemService;
+  let fileSystem: NodeFileSystem;
   let writer: OutputFileWriterService;
 
   beforeEach(async () => {
     workDirectory = await mkdtemp(join(tmpdir(), 'stainlex-writer-kit-'));
     outputPath = join(workDirectory, 'sdk');
-    fileSystem = new NodeFileSystemService();
+    fileSystem = new NodeFileSystem();
     writer = new OutputFileWriterService(fileSystem, fixedRandom);
   });
 
@@ -43,11 +44,17 @@ describe('OutputFileWriterService', () => {
       file('crlf.ts', 'a\r\nb\r\n'),
       file('bare.ts', 'a\nb'),
       file('many.ts', 'a\n\n\n'),
+      file('lone-cr.ts', 'a\rb\rc\r'),
+      file('mixed.ts', 'a\r\nb\rc'),
+      file('empty.ts', ''),
     ]);
 
     expect(await readFile(join(outputPath, 'crlf.ts'), 'utf8')).toBe('a\nb\n');
     expect(await readFile(join(outputPath, 'bare.ts'), 'utf8')).toBe('a\nb\n');
-    expect(await readFile(join(outputPath, 'many.ts'), 'utf8')).toBe('a\n');
+    expect(await readFile(join(outputPath, 'many.ts'), 'utf8')).toBe('a\n\n\n');
+    expect(await readFile(join(outputPath, 'lone-cr.ts'), 'utf8')).toBe('a\nb\nc\n');
+    expect(await readFile(join(outputPath, 'mixed.ts'), 'utf8')).toBe('a\nb\nc\n');
+    expect(await readFile(join(outputPath, 'empty.ts'), 'utf8')).toBe('');
   });
 
   it('writes nested files, creating their directories', async () => {
@@ -126,6 +133,77 @@ describe('OutputFileWriterService', () => {
 
     expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
     expect(await listSiblings()).toEqual(['sdk']);
+  });
+
+  it('reports success when only the post-commit backup delete fails', async () => {
+    await mkdir(outputPath);
+    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    const original = fileSystem.remove.bind(fileSystem);
+    vi.spyOn(fileSystem, 'remove').mockImplementation(async (path) => {
+      if (path.includes('.stainlex-old-')) {
+        throw new Error('backup is locked');
+      }
+      await original(path);
+    });
+
+    await expect(
+      writer.writeAtomically(outputPath, [file('new.ts', 'n\n')]),
+    ).resolves.toBeUndefined();
+
+    expect(await readdir(outputPath)).toEqual(['new.ts']);
+    expect(await readFile(join(outputPath, 'new.ts'), 'utf8')).toBe('n\n');
+  });
+
+  it('keeps the original failure when deleting the temporary directory also fails', async () => {
+    vi.spyOn(fileSystem, 'writeFile').mockImplementation(() =>
+      Promise.reject(new Error('disk full')),
+    );
+    vi.spyOn(fileSystem, 'remove').mockImplementation(() =>
+      Promise.reject(new Error('cleanup refused')),
+    );
+
+    const failure = writer.writeAtomically(outputPath, [file('a.ts')]);
+
+    await expect(failure).rejects.toBeInstanceOf(OutputWriteFailedException);
+    await expect(failure).rejects.toThrow(/disk full.*\.stainlex-tmp-.*cleanup refused/);
+  });
+
+  it('names the backup path when the previous output cannot be put back', async () => {
+    await mkdir(outputPath);
+    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    const original = fileSystem.rename.bind(fileSystem);
+    vi.spyOn(fileSystem, 'rename').mockImplementation(async (from, to) => {
+      if (from.includes('.stainlex-tmp-')) {
+        throw new Error('rename refused');
+      }
+      if (from.includes('.stainlex-old-')) {
+        throw new Error('restore refused');
+      }
+      await original(from, to);
+    });
+
+    const failure = writer.writeAtomically(outputPath, [file('a.ts')]);
+
+    await expect(failure).rejects.toBeInstanceOf(OutputWriteFailedException);
+    await expect(failure).rejects.toThrow(/rename refused.*restore refused.*\.stainlex-old-/);
+    const backups = (await listSiblings()).filter((name) => name.startsWith('sdk.stainlex-old-'));
+    expect(backups).toHaveLength(1);
+  });
+
+  it('refuses a leftover temporary directory and never deletes or merges into it', async () => {
+    const leftoverPath = `${outputPath}.stainlex-tmp-00000000`;
+    await mkdir(outputPath);
+    await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+    await mkdir(leftoverPath);
+    await writeFile(join(leftoverPath, 'stale.txt'), 'stale');
+    const collidingWriter = new OutputFileWriterService(fileSystem, zeroRandom);
+
+    const failure = collidingWriter.writeAtomically(outputPath, [file('a.ts')]);
+
+    await expect(failure).rejects.toBeInstanceOf(OutputWriteFailedException);
+    await expect(failure).rejects.toThrow(leftoverPath);
+    expect(await readdir(leftoverPath)).toEqual(['stale.txt']);
+    expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
   });
 
   it('exposes a stable code and exit 1 on failure', async () => {

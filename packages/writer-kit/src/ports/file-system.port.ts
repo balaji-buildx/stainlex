@@ -14,6 +14,13 @@ export interface IFileSystem {
    */
   makeDirectory(path: string): Promise<void>;
   /**
+   * Creates one directory that must not already exist, so a caller knows the directory is its own.
+   *
+   * @param path - the directory to create. Its parent must exist.
+   * @throws when something already exists at the path.
+   */
+  createExclusiveDirectory(path: string): Promise<void>;
+  /**
    * Writes a file as UTF-8, replacing any file at the path.
    *
    * @param path - the file to write. Its directory must exist.
