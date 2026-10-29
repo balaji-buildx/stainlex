@@ -1,0 +1,41 @@
+/**
+ * The file-system operations the output file writer needs.
+ *
+ * @remarks
+ * A port so a test can fail a write deterministically instead of relying on operating-system
+ * permissions, which differ between Windows and POSIX. Every path here is an OS path; converting a
+ * POSIX output path into one is the output file writer's job.
+ */
+export interface IFileSystem {
+  /**
+   * Creates a directory and any missing parents. An existing directory is not an error.
+   *
+   * @param path - the directory to create.
+   */
+  makeDirectory(path: string): Promise<void>;
+  /**
+   * Writes a file as UTF-8, replacing any file at the path.
+   *
+   * @param path - the file to write. Its directory must exist.
+   * @param content - the text to write.
+   */
+  writeFile(path: string, content: string): Promise<void>;
+  /**
+   * Renames a file or directory.
+   *
+   * @param from - the existing path.
+   * @param to - the new path. For a directory it must not exist, or must be empty.
+   */
+  rename(from: string, to: string): Promise<void>;
+  /**
+   * Deletes a file or directory tree. A path that does not exist is not an error.
+   *
+   * @param path - what to delete.
+   */
+  remove(path: string): Promise<void>;
+  /**
+   * @param path - the path to look for.
+   * @returns whether a file or directory exists there.
+   */
+  exists(path: string): Promise<boolean>;
+}

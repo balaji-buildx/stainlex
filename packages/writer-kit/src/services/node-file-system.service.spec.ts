@@ -1,0 +1,44 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { NodeFileSystemService } from './node-file-system.service.js';
+
+describe('NodeFileSystemService', () => {
+  let workDirectory: string;
+  const fileSystem = new NodeFileSystemService();
+
+  beforeEach(async () => {
+    workDirectory = await mkdtemp(join(tmpdir(), 'stainlex-node-fs-'));
+  });
+
+  afterEach(async () => {
+    await rm(workDirectory, { recursive: true, force: true });
+  });
+
+  it('creates nested directories, writes a file and reports it exists', async () => {
+    const directory = join(workDirectory, 'a', 'b');
+    await fileSystem.makeDirectory(directory);
+    await fileSystem.writeFile(join(directory, 'f.txt'), 'hello');
+
+    expect(await readFile(join(directory, 'f.txt'), 'utf8')).toBe('hello');
+    expect(await fileSystem.exists(directory)).toBe(true);
+  });
+
+  it('renames a directory and removes a tree', async () => {
+    await fileSystem.makeDirectory(join(workDirectory, 'from'));
+    await fileSystem.rename(join(workDirectory, 'from'), join(workDirectory, 'to'));
+
+    expect(await fileSystem.exists(join(workDirectory, 'from'))).toBe(false);
+    expect(await fileSystem.exists(join(workDirectory, 'to'))).toBe(true);
+
+    await fileSystem.remove(join(workDirectory, 'to'));
+    expect(await fileSystem.exists(join(workDirectory, 'to'))).toBe(false);
+  });
+
+  it('removing a path that does not exist is not an error', async () => {
+    await expect(fileSystem.remove(join(workDirectory, 'missing'))).resolves.toBeUndefined();
+  });
+});
