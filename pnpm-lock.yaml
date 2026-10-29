@@ -96,6 +96,31 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
 
+  packages/targets/typescript:
+    dependencies:
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../../sdk-model
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../../writer-kit
+      prettier:
+        specifier: 3.9.10
+        version: 3.9.10
+    devDependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../../diagnostics
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../../openapi
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../../source-positions
+
   packages/writer-kit:
     dependencies:
       '@stainlex/diagnostics':

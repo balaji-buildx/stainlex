@@ -1,0 +1,45 @@
+import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
+import { ClientClassService } from './services/client-class.service.js';
+import { ClientFileService } from './services/client-file.service.js';
+import { PrettierFormatter } from './services/prettier.formatter.js';
+import { ResourceFileService } from './services/resource-file.service.js';
+import { ResourceMethodService } from './services/resource-method.service.js';
+import { RuntimeFilesService } from './services/runtime-files.service.js';
+import { SourceFileRendererService } from './services/source-file-renderer.service.js';
+import { TypeDeclarationService } from './services/type-declaration.service.js';
+import { TypeScriptNamingService } from './services/typescript-naming.service.js';
+import { TypeScriptWriter } from './services/typescript.writer.js';
+
+/**
+ * Wires the target-typescript package: constructs its services and hands them to the composition
+ * root.
+ *
+ * @returns the TypeScript writer and its formatter. Every service is stateless apart from the
+ *   formatter's cached Prettier configuration, so one instance serves the whole run.
+ * @remarks
+ * Takes no collaborators: a target writer reads only the SDK model it is given at `write` time
+ * (architecture v2, goal 2), and its runtime files and Prettier configuration ship in this package.
+ */
+export function createTypescriptModule(): ITypescriptModule {
+  const typeScriptNamingService = new TypeScriptNamingService();
+  const typeDeclarationService = new TypeDeclarationService(typeScriptNamingService);
+  const sourceFileRendererService = new SourceFileRendererService();
+  const prettierFormatter = new PrettierFormatter();
+  const typeScriptWriter = new TypeScriptWriter({
+    clientFileService: new ClientFileService(
+      typeScriptNamingService,
+      new ClientClassService(typeScriptNamingService, typeDeclarationService),
+      sourceFileRendererService,
+    ),
+    resourceFileService: new ResourceFileService(
+      typeScriptNamingService,
+      typeDeclarationService,
+      new ResourceMethodService(typeScriptNamingService, typeDeclarationService),
+      sourceFileRendererService,
+    ),
+    runtimeFilesService: new RuntimeFilesService(),
+    sourceFileRendererService,
+    formatter: prettierFormatter,
+  });
+  return { typeScriptWriter, prettierFormatter };
+}

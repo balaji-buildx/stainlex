@@ -1,0 +1,232 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule } from '@stainlex/openapi';
+import {
+  createSdkModelModule,
+  type ISdkModel,
+  ParameterLocation,
+  SecuritySchemeKind,
+} from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { TargetCheckStep, type IOutputFile } from '@stainlex/writer-kit';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { UnwritableSdkModelException } from '../exceptions/unwritable-sdk-model.exception.js';
+import { createTypescriptModule } from '../typescript.module.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
+);
+const context = { generatorVersion: '0.0.0-test' };
+
+/**
+ * Builds the SDK model of the acme M0 fixture through the real pipeline, so the writer is tested
+ * against the wire names, positional flags and params type names the SDK model really produces.
+ *
+ * @returns the fixture's SDK model.
+ */
+function buildFixtureModel(): ISdkModel {
+  const { yamlSourceService } = createSourcePositionsModule();
+  const configModule = createConfigModule(yamlSourceService);
+  const openapiModule = createOpenapiModule(yamlSourceService);
+  const { sdkModelBuilderService } = createSdkModelModule(configModule, openapiModule);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(
+    join(fixtureDirectory, 'stainless.yml'),
+  );
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = openapiModule.specLoaderService.load(
+    join(fixtureDirectory, 'openapi.yml'),
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the acme M0 fixture did not load');
+  }
+  const editions = configModule.editionService.resolve(config, collector, configDocument.positions);
+  return sdkModelBuilderService.build({ spec, configDocument, config, editions }, collector);
+}
+
+/**
+ * Finds one output file by path.
+ *
+ * @param files - the writer's output.
+ * @param path - the POSIX path to find.
+ * @returns the file's content.
+ */
+function contentOf(files: readonly IOutputFile[], path: string): string {
+  const file = files.find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(`${path} was not written`);
+  }
+  return file.content;
+}
+
+describe('TypeScriptWriter', () => {
+  const { typeScriptWriter } = createTypescriptModule();
+  let model: ISdkModel;
+  let files: readonly IOutputFile[];
+
+  beforeAll(async () => {
+    model = buildFixtureModel();
+    files = await typeScriptWriter.write(model, context);
+  });
+
+  it('answers to the typescript target', () => {
+    expect(typeScriptWriter.target).toBe('typescript');
+  });
+
+  it('declares tsc as the lint step and jest as the test step, as package bin specifiers', () => {
+    expect(typeScriptWriter.checkCommands).toEqual([
+      {
+        step: TargetCheckStep.lint,
+        command: 'typescript/bin/tsc',
+        args: ['--noEmit', '-p', 'tsconfig.json'],
+      },
+      { step: TargetCheckStep.test, command: 'jest/bin/jest.js', args: ['--ci'] },
+    ]);
+  });
+
+  it('writes exactly: src/client.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts', () => {
+    expect(files.map((file) => file.path).sort()).toEqual([
+      'src/client.ts',
+      'src/core/error.ts',
+      'src/core/resource.ts',
+      'src/index.ts',
+      'src/internal/env.ts',
+      'src/internal/headers.ts',
+      'src/internal/request-options.ts',
+      'src/internal/retry.ts',
+      'src/resources/accounts.ts',
+      'src/resources/index.ts',
+    ]);
+  });
+
+  it('client.ts declares export class Acme with baseURL default https://api.acme.example', () => {
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).toContain('export class Acme {');
+    expect(client).toContain("production: 'https://api.acme.example'");
+    expect(client).toContain("readEnv('ACME_BASE_URL')");
+  });
+
+  it('client.ts reads ACME_API_KEY, names it when missing, and sends it as a bearer token', () => {
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).toContain("apiKey = readEnv('ACME_API_KEY')");
+    expect(client).toContain('The ACME_API_KEY environment variable is missing or empty');
+    expect(client).toMatch(/Authorization: `Bearer \$\{this\.apiKey\}`/);
+  });
+
+  it('client.ts bakes the retry policy and timeout from the SDK model', () => {
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).toContain('static DEFAULT_TIMEOUT = 60000;');
+    expect(client).toContain('this.maxRetries = opts.maxRetries ?? 2;');
+    expect(client).toContain('initialRetryDelayMs: 500');
+    expect(client).toContain('maxRetryDelayMs: 8000');
+  });
+
+  it('accounts.ts declares retrieve(accountID: string, options?: RequestOptions)', () => {
+    const accounts = contentOf(files, 'src/resources/accounts.ts');
+
+    expect(accounts).toContain(
+      'retrieve(accountID: string, options?: RequestOptions): APIPromise<Account> {',
+    );
+    expect(accounts).toMatch(/`\/accounts\/\$\{encodeURIComponent\(accountID\)\}`/);
+  });
+
+  it('accounts.ts declares create(body: AccountCreateParams, options?: RequestOptions)', () => {
+    const accounts = contentOf(files, 'src/resources/accounts.ts');
+
+    expect(accounts).toContain(
+      'create(body: AccountCreateParams, options?: RequestOptions): APIPromise<Account> {',
+    );
+    expect(accounts).toContain("this._client.post('/accounts', { body, ...options })");
+  });
+
+  it('accounts.ts declares the models with wire-cased properties and nullability', () => {
+    const accounts = contentOf(files, 'src/resources/accounts.ts');
+
+    expect(accounts).toMatch(
+      /export interface Account \{\n\s+id: string;\n\n\s+name: string;\n\n\s+nickname: string \| null;\n\}/,
+    );
+    expect(accounts).toMatch(
+      /export interface AccountCreateParams \{\n\s+name: string;\n\n\s+nickname\?: string;\n\}/,
+    );
+  });
+
+  it('roots the error hierarchy at AcmeError and leaves no runtime placeholder behind', () => {
+    expect(contentOf(files, 'src/core/error.ts')).toContain('export class AcmeError extends Error');
+    expect(contentOf(files, 'src/core/resource.ts')).toContain(
+      "import type { Acme } from '../client';",
+    );
+    expect(contentOf(files, 'src/index.ts')).toContain('AcmeError,');
+    for (const file of files) {
+      expect(file.content, file.path).not.toMatch(/Stainlex(Client|Error)/);
+    }
+  });
+
+  it('stamps every file with the generator version', () => {
+    for (const file of files) {
+      expect(file.content.split('\n')[0], file.path).toBe(
+        '// File generated from our OpenAPI spec by stainlex 0.0.0-test.',
+      );
+    }
+  });
+
+  it('no import specifier in any output file contains a backslash', () => {
+    const specifiers = files.flatMap((file) =>
+      [...file.content.matchAll(/\bfrom\s+'([^']*)'/g)].map((match) => match[1] ?? ''),
+    );
+
+    expect(specifiers.length).toBeGreaterThan(0);
+    expect(specifiers.filter((specifier) => specifier.includes('\\'))).toEqual([]);
+  });
+
+  it('writes byte-identical output on a second run', async () => {
+    expect(await typeScriptWriter.write(model, context)).toEqual(files);
+  });
+
+  it('refuses a security scheme it cannot write rather than dropping the credential', async () => {
+    const basicModel: ISdkModel = {
+      ...model,
+      client: {
+        ...model.client,
+        securitySchemes: model.client.securitySchemes.map((scheme) => ({
+          ...scheme,
+          kind: SecuritySchemeKind.basic,
+        })),
+      },
+    };
+
+    await expect(typeScriptWriter.write(basicModel, context)).rejects.toThrow(
+      new UnwritableSdkModelException(
+        'security scheme BearerAuth',
+        'basic credentials; M0 writes bearer tokens only',
+      ),
+    );
+  });
+
+  it('refuses a header parameter rather than dropping it', async () => {
+    const headerModel: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => ({
+          ...method,
+          parameters: method.parameters.map((parameter) => ({
+            ...parameter,
+            location: parameter.isPositional ? parameter.location : ParameterLocation.header,
+          })),
+        })),
+      })),
+    };
+
+    await expect(typeScriptWriter.write(headerModel, context)).rejects.toThrow(
+      'cannot write method accounts.create yet: params sent in header',
+    );
+  });
+});

@@ -18,7 +18,6 @@
 // Output: one `<relative path>: <rule>` line per violation on stdout; exit 1 if there are any.
 
 import { readFile } from 'node:fs/promises';
-import { builtinModules } from 'node:module';
 import { join } from 'node:path';
 import process from 'node:process';
 import {
@@ -61,15 +60,19 @@ const packageRootFiles = [
 const interfaceFolder = 'interfaces';
 
 /**
- * The only packages a target writer may import, besides node built-ins and its own files.
+ * The only stainlex packages a target writer may import. Third-party packages and node built-ins are
+ * allowed besides these, along with the target's own files.
  *
- * A target is the one place language-specific knowledge lives. If it could import the config
- * reader or the pipeline, language knowledge would leak back into the generator and every target
- * would drag the whole generator with it (architecture-v2).
+ * A target is the one place language-specific knowledge lives, and it reads only the SDK model. If it
+ * could import the config reader, the spec loader or the pipeline, it could read `stainless.yml` or
+ * the spec behind the SDK model's back, and every target would drag the whole generator with it
+ * (architecture-v2). A third-party package such as a formatter carries no generator knowledge, so it
+ * is the target's own business; it must still be declared in the target's package.json.
  */
 const targetAllowedPackages = ['@stainlex/sdk-model', '@stainlex/writer-kit'];
 
-const builtinNames = new Set(builtinModules);
+/** The scope every stainlex package is published under. */
+const generatorPackageScope = '@stainlex/';
 
 /** A package's source: `packages/<pkg>/src`, `packages/targets/<target>/src` or `apps/<app>/src`. */
 const sourcePathPattern = /^(?:packages\/targets\/[^/]+|packages\/[^/]+|apps\/[^/]+)\/src\/(.+)$/;
@@ -120,15 +123,15 @@ function findTargetImportViolation(specifier, importingPath, targetPackagePath) 
       : null;
   }
 
-  if (
-    targetAllowedPackages.includes(specifier) ||
-    specifier.startsWith('node:') ||
-    builtinNames.has(specifier)
-  ) {
+  if (!specifier.startsWith(generatorPackageScope)) {
     return null;
   }
 
-  return `a target may import only ${targetAllowedPackages.join(', ')} and node built-ins, not '${specifier}'`;
+  const packageName = specifier.split('/').slice(0, 2).join('/');
+
+  return targetAllowedPackages.includes(packageName)
+    ? null
+    : `a target may import only ${targetAllowedPackages.join(', ')} of the stainlex packages, not '${specifier}'`;
 }
 
 /**

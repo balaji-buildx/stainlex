@@ -113,8 +113,29 @@ describe('check-file-placement', () => {
 
     expect(run.status).toBe(1);
     expect(run.stdout).toContain(
-      "packages/targets/typescript/src/services/typescript.writer.ts: a target may import only @stainlex/sdk-model, @stainlex/writer-kit and node built-ins, not '@stainlex/config'",
+      "packages/targets/typescript/src/services/typescript.writer.ts: a target may import only @stainlex/sdk-model, @stainlex/writer-kit of the stainlex packages, not '@stainlex/config'",
     );
+  });
+
+  it('flags a target importing a subpath of a disallowed stainlex package', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/src/services/typescript.writer.ts',
+      "import { x } from '@stainlex/openapi/dist/index.js';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain("not '@stainlex/openapi/dist/index.js'");
+  });
+
+  it('lets a target import a third-party package such as prettier', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/src/services/prettier.formatter.ts',
+      "import { format } from 'prettier';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
   });
 
   it('lets a target import its allowed packages, built-ins and its own files', async () => {

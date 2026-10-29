@@ -285,6 +285,10 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/naming-convention': 'off',
       ...sizeRulesOff(),
+      // Stainless SDKs declare object shapes such as `RequestOptions` with `type X = { … }`, and a
+      // type alias cannot be swapped for an interface without changing how users can extend or merge
+      // it, so the public declaration form is kept as published.
+      '@typescript-eslint/consistent-type-definitions': 'off',
     },
   },
 

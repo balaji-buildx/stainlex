@@ -1,0 +1,145 @@
+import { StainlexError } from '../core/error';
+import { APIPromise } from '../core/resource';
+import { buildHeaders, type HeadersLike } from './headers';
+import { fetchWithRetries, type Fetch, type RetryPolicy } from './retry';
+
+export type HTTPMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
+
+export type FinalRequestOptions = RequestOptions & { method: HTTPMethod; path: string };
+
+export type RequestOptions = {
+  /**
+   * Values appended to the URL's query string. An array becomes one comma-separated value.
+   */
+  query?: object | undefined | null;
+
+  /**
+   * The request body, sent as JSON.
+   */
+  body?: unknown;
+
+  /**
+   * HTTP headers to include with the request. A `null` value removes a header the client would send.
+   */
+  headers?: HeadersLike;
+
+  /**
+   * Overrides the client's retry count for this call. Only transient failures are retried: a lost
+   * connection, a timeout, or a 408, 409, 429 or 5xx response.
+   */
+  maxRetries?: number;
+
+  /**
+   * Overrides the client's time limit, in milliseconds, on each attempt of this call. A retried call
+   * can therefore take longer than this in total.
+   *
+   * @unit milliseconds
+   */
+  timeout?: number;
+
+  /**
+   * Cancels the call when aborted. An aborted call is never retried.
+   */
+  signal?: AbortSignal | undefined | null;
+};
+
+/**
+ * What the client contributes to every request: where it is sent, the headers it always carries
+ * (authentication among them), and the retry and timeout defaults a request may override.
+ */
+export type ClientRequestDefaults = RetryPolicy & {
+  baseURL: string;
+  headers: HeadersLike;
+  timeout: number;
+  fetch?: Fetch | undefined;
+};
+
+/**
+ * Sends one logical request, with retries, and resolves to its parsed response body.
+ */
+export const makeRequest = <Rsp>(
+  options: FinalRequestOptions,
+  defaults: ClientRequestDefaults,
+): APIPromise<Rsp> =>
+  new APIPromise<Rsp>((resolve, reject) => {
+    sendRequest<Rsp>(options, defaults).then(resolve, reject);
+  });
+
+const sendRequest = async <Rsp>(
+  options: FinalRequestOptions,
+  defaults: ClientRequestDefaults,
+): Promise<Rsp> => {
+  const response = await fetchWithRetries(
+    buildURL(defaults.baseURL, options.path, options.query),
+    buildRequestInit(options, defaults),
+    {
+      // Wrapped rather than passed as is: called as a method of the options object, a bare `fetch` would
+      // get the wrong `this`, which browsers reject.
+      fetch: defaults.fetch ?? ((url: string, init?: RequestInit): Promise<Response> => fetch(url, init)),
+      maxRetries: options.maxRetries ?? defaults.maxRetries,
+      initialRetryDelayMs: defaults.initialRetryDelayMs,
+      maxRetryDelayMs: defaults.maxRetryDelayMs,
+      timeout: options.timeout ?? defaults.timeout,
+      signal: options.signal,
+    },
+  );
+  return parseResponse<Rsp>(response);
+};
+
+const buildURL = (baseURL: string, path: string, query: object | undefined | null): string => {
+  const url = new URL(baseURL + (baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
+  const entries: Array<[string, unknown]> = Object.entries(query ?? {});
+  for (const [name, value] of entries) {
+    const encoded = encodeQueryValue(name, value);
+    if (encoded !== undefined) {
+      url.searchParams.set(name, encoded);
+    }
+  }
+  return url.toString();
+};
+
+/**
+ * Encodes one query value as Stainless SDKs do (comma-separated arrays): `undefined` is left out and
+ * `null` is sent empty. Nested objects are not supported yet, so one is refused rather than dropped.
+ */
+const encodeQueryValue = (name: string, value: unknown): string | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null) {
+    return '';
+  }
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    const items: unknown[] = value;
+    return items.map((item) => encodeQueryValue(name, item) ?? '').join(',');
+  }
+  throw new StainlexError(`Cannot encode the query parameter ${name}: nested objects are not supported.`);
+};
+
+const buildRequestInit = (options: FinalRequestOptions, defaults: ClientRequestDefaults): RequestInit => {
+  const hasBody = options.body !== undefined;
+  const headers = buildHeaders([
+    { Accept: 'application/json', 'Content-Type': hasBody ? 'application/json' : undefined },
+    defaults.headers,
+    options.headers,
+  ]);
+  return {
+    method: options.method.toUpperCase(),
+    headers,
+    ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
+  };
+};
+
+const parseResponse = async <Rsp>(response: Response): Promise<Rsp> => {
+  if (response.status === 204) {
+    return undefined as Rsp;
+  }
+  const contentType = response.headers.get('content-type') ?? '';
+  if (/application\/(.*\+)?json/.test(contentType)) {
+    return (await response.json()) as Rsp;
+  }
+  return (await response.text()) as unknown as Rsp;
+};

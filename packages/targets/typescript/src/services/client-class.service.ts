@@ -1,0 +1,260 @@
+import {
+  type IClientModel,
+  type IClientOptionModel,
+  type ISdkModel,
+  type ISecuritySchemeModel,
+  SecuritySchemeKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+
+import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
+import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import { UnwritableSdkModelException } from '../exceptions/unwritable-sdk-model.exception.js';
+import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
+import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
+import type { TypeDeclarationService } from './type-declaration.service.js';
+import type { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/** The HTTP helpers every client has, in lithic-node's order: `client.get(path, options)` and so on. */
+const httpHelperNames = ['get', 'post', 'patch', 'put', 'delete'];
+
+/**
+ * Builds the client class of `src/client.ts`: its constructor, authentication, HTTP helpers and
+ * resources.
+ *
+ * @remarks
+ * Every default is baked in from the SDK model, never hard-coded here: the first environment, the
+ * retry policy and the timeout (F10, F12). Construction never touches the network, and a required
+ * option that resolves to nothing fails there, naming its environment variable (F10 contract 2).
+ */
+export class ClientClassService {
+  /**
+   * @param typeScriptNamingService - cases option and resource names.
+   * @param typeDeclarationService - writes option types.
+   */
+  constructor(
+    private readonly typeScriptNamingService: TypeScriptNamingService,
+    private readonly typeDeclarationService: TypeDeclarationService,
+  ) {}
+
+  /**
+   * Declares the client class.
+   *
+   * @param model - the SDK model.
+   * @returns the exported class declaration.
+   * @throws UnwritableSdkModelException for a security scheme other than bearer.
+   */
+  buildClientClassDeclaration(model: ISdkModel): ITypeScriptDeclaration {
+    const { client } = model;
+    return {
+      kind: TypeScriptDeclarationKind.class,
+      name: client.className,
+      isExported: true,
+      docComment: this.buildClassDocComment(client),
+      heritage: null,
+      members: [
+        ...client.options.map((option) => ({
+          docComment: null,
+          code: `${this.toOptionName(option)}: ${this.renderOptionType(option)}${option.isRequired ? '' : ' | null'};`,
+        })),
+        { docComment: null, code: 'baseURL: string;\nmaxRetries: number;\ntimeout: number;' },
+        this.buildConstructorMember(client),
+        this.buildAuthHeadersMember(client),
+        ...httpHelperNames.map((verb) => this.buildHttpHelperMember(verb)),
+        this.buildRequestMember(client),
+        this.buildStaticsMember(client),
+        ...model.resources.map((resource) => {
+          const className = this.typeScriptNamingService.toPascalCase(resource.name);
+          return {
+            docComment: null,
+            code: `${this.typeScriptNamingService.toCamelCase(resource.name)}: API.${className} = new API.${className}(this);`,
+          };
+        }),
+      ],
+      initializer: null,
+    };
+  }
+
+  /**
+   * Writes an option's value type, without `| null`.
+   *
+   * @param option - a client option.
+   * @returns the TypeScript type, for example `string`.
+   */
+  renderOptionType(option: IClientOptionModel): string {
+    return this.typeDeclarationService.renderType({
+      kind: TypeReferenceKind.primitive,
+      primitive: option.type,
+      isNullable: false,
+    });
+  }
+
+  /**
+   * The constructor: resolves each option from its argument, then its environment variable, and the
+   * base URL from `baseURL`, then `<PREFIX>_BASE_URL`, then the environment, then the first one.
+   */
+  private buildConstructorMember(client: IClientModel): ITypeScriptMember {
+    const prefix = client.environmentVariablePrefix;
+    const defaultEnvironment = client.environments[0]?.name ?? '';
+    const parameterDocs = [
+      ...client.options.map(
+        (option) =>
+          `@param {${this.renderOptionType(option)} | undefined} [opts.${this.toOptionName(option)}${option.environmentVariable === null ? '' : `=process.env['${option.environmentVariable}'] ?? undefined`}]`,
+      ),
+      `@param {Environment} [opts.environment=${defaultEnvironment}] - The named environment to send requests to.`,
+      `@param {string} [opts.baseURL=process.env['${prefix}_BASE_URL'] ?? ${client.environments[0]?.baseUrl ?? ''}] - A base URL to use instead of the environment's.`,
+      `@param {number} [opts.timeout=${client.timeoutMs}] - The time limit on each attempt, in milliseconds.`,
+      `@param {number} [opts.maxRetries=${client.retryPolicy.maxRetries}] - How many times a transient failure is retried.`,
+    ];
+    const ambiguousURL = JSON.stringify(
+      `Ambiguous URL; The \`baseURL\` option (or ${prefix}_BASE_URL env var) and the \`environment\` option are given. If you want to use the environment you must pass baseURL: null`,
+    );
+    const code = [
+      'constructor({',
+      `baseURL = readEnv('${prefix}_BASE_URL'),`,
+      ...client.options.map((option) => `${this.renderOptionBinding(option)},`),
+      '...opts',
+      '}: ClientOptions = {}) {',
+      ...client.options.flatMap((option) => this.renderRequiredCheck(client, option)),
+      'if (baseURL && opts.environment) {',
+      `throw new Errors.${client.className}Error(${ambiguousURL});`,
+      '}',
+      `this.baseURL = baseURL || environments[opts.environment || ${JSON.stringify(defaultEnvironment)}];`,
+      `this.timeout = opts.timeout ?? ${client.className}.DEFAULT_TIMEOUT;`,
+      `this.maxRetries = opts.maxRetries ?? ${client.retryPolicy.maxRetries};`,
+      ...client.options.map(
+        (option) => `this.${this.toOptionName(option)} = ${this.toOptionName(option)};`,
+      ),
+      '}',
+    ];
+    return {
+      docComment: `${this.buildClassDocComment(client)}\n\n${parameterDocs.join('\n')}`,
+      code: code.join('\n'),
+    };
+  }
+
+  /**
+   * Writes an option's destructuring binding, with its environment variable as the default.
+   */
+  private renderOptionBinding(option: IClientOptionModel): string {
+    const name = this.toOptionName(option);
+    if (option.environmentVariable === null) {
+      return option.isRequired ? name : `${name} = null`;
+    }
+    const readEnv = `readEnv('${option.environmentVariable}')`;
+    return option.isRequired ? `${name} = ${readEnv}` : `${name} = ${readEnv} ?? null`;
+  }
+
+  /**
+   * Writes the construction-time check of a required option, naming its environment variable.
+   */
+  private renderRequiredCheck(client: IClientModel, option: IClientOptionModel): string[] {
+    if (!option.isRequired) {
+      return [];
+    }
+    const name = this.toOptionName(option);
+    const example = `new ${client.className}({ ${name}: 'My ${client.className} ${this.typeScriptNamingService.toTitleWords(option.name)}' })`;
+    const message =
+      option.environmentVariable === null
+        ? `The ${name} option is missing; instantiate the ${client.className} client with it, like ${example}.`
+        : `The ${option.environmentVariable} environment variable is missing or empty; either provide it, or instantiate the ${client.className} client with an ${name} option, like ${example}.`;
+    return [
+      `if (${name} === undefined) {`,
+      `throw new Errors.${client.className}Error(${JSON.stringify(message)});`,
+      '}',
+    ];
+  }
+
+  /**
+   * Writes `authHeaders()`: the credentials each security scheme sends (F11).
+   */
+  private buildAuthHeadersMember(client: IClientModel): ITypeScriptMember {
+    const entries = client.securitySchemes.map((scheme) => this.renderAuthHeader(client, scheme));
+    return {
+      docComment: null,
+      code: `protected authHeaders(): HeadersLike {\nreturn { ${entries.join(', ')} };\n}`,
+    };
+  }
+
+  /**
+   * Writes the header one security scheme sends, from the option that supplies its credential.
+   */
+  private renderAuthHeader(client: IClientModel, scheme: ISecuritySchemeModel): string {
+    const option = client.options.find((candidate) => candidate.securitySchemeName === scheme.name);
+    if (scheme.kind !== SecuritySchemeKind.bearer || option === undefined) {
+      throw new UnwritableSdkModelException(
+        `security scheme ${scheme.name}`,
+        `${scheme.kind} credentials; M0 writes bearer tokens only`,
+      );
+    }
+    const field = `this.${this.toOptionName(option)}`;
+    const bearer = `\`Bearer \${${field}}\``;
+    return option.isRequired
+      ? `Authorization: ${bearer}`
+      : `Authorization: ${field} === null ? undefined : ${bearer}`;
+  }
+
+  /**
+   * Writes one HTTP helper, such as `get<Rsp>(path, opts)`, which resource methods call.
+   */
+  private buildHttpHelperMember(verb: string): ITypeScriptMember {
+    return {
+      docComment: null,
+      code: `${verb}<Rsp>(path: string, opts?: RequestOptions): APIPromise<Rsp> {\nreturn this.request<Rsp>({ method: '${verb}', path, ...opts });\n}`,
+    };
+  }
+
+  /**
+   * Writes `request()`, which hands a request and the client's defaults to the runtime.
+   */
+  private buildRequestMember(client: IClientModel): ITypeScriptMember {
+    const { initialDelayMs, maxDelayMs } = client.retryPolicy;
+    return {
+      docComment: null,
+      code: [
+        'request<Rsp>(options: FinalRequestOptions): APIPromise<Rsp> {',
+        'return makeRequest<Rsp>(options, {',
+        'baseURL: this.baseURL,',
+        'headers: this.authHeaders(),',
+        'maxRetries: this.maxRetries,',
+        `initialRetryDelayMs: ${initialDelayMs},`,
+        `maxRetryDelayMs: ${maxDelayMs},`,
+        'timeout: this.timeout,',
+        '});',
+        '}',
+      ].join('\n'),
+    };
+  }
+
+  /**
+   * Writes the static members: the class itself, the default timeout and every error class.
+   */
+  private buildStaticsMember(client: IClientModel): ITypeScriptMember {
+    const errorClassNames = [`${client.className}Error`, ...apiErrorClassNames];
+    return {
+      docComment: null,
+      code: [
+        `static ${client.className} = this;`,
+        `static DEFAULT_TIMEOUT = ${client.timeoutMs};`,
+        '',
+        ...errorClassNames.map(
+          (errorClassName) => `static ${errorClassName} = Errors.${errorClassName};`,
+        ),
+      ].join('\n'),
+    };
+  }
+
+  /**
+   * The class's own description, shared by the class and its constructor.
+   */
+  private buildClassDocComment(client: IClientModel): string {
+    return `The ${client.className} API client. Each resource of the API is a property of the client.`;
+  }
+
+  /**
+   * Cases an option's name for the options object and the client property.
+   */
+  private toOptionName(option: IClientOptionModel): string {
+    return this.typeScriptNamingService.toCamelCase(option.name);
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "//": "Checks the runtime as SDK code, under the compiler flags a Stainless-shaped SDK uses (lithic-node's tsconfig), not the generator's. Bundler resolution accepts the SDK's extensionless imports inside this ESM package.",
+  "compilerOptions": {
+    "target": "es2020",
+    "lib": ["es2020"],
+    "types": ["node"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "strict": true,
+    "noImplicitReturns": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.ts"]
+}

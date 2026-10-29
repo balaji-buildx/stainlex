@@ -1,0 +1,129 @@
+import type { IOutputFile } from '@stainlex/writer-kit';
+
+import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
+import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
+import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
+import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
+
+/**
+ * Renders the TypeScript source model to text: the one place that knows TypeScript's keywords and
+ * punctuation, including how an import statement is put together.
+ *
+ * @remarks
+ * The text is correct but not laid out; `PrettierFormatter` decides line breaks and indentation
+ * afterwards, so the renderer never needs to know the print width.
+ */
+export class SourceFileRendererService {
+  /**
+   * Describes `import { … } from '<specifier>'`.
+   *
+   * @param moduleSpecifier - the relative, extensionless specifier, for example `../core/resource`.
+   * @param namedBindings - the bindings as written, for example `APIResource` or `type Account`.
+   * @returns the import, neither type-only nor a re-export; spread it to change either.
+   */
+  buildNamedImport(moduleSpecifier: string, namedBindings: readonly string[]): ITypeScriptImport {
+    return {
+      moduleSpecifier,
+      namedBindings,
+      namespaceBinding: null,
+      isTypeOnly: false,
+      isReExport: false,
+    };
+  }
+
+  /**
+   * Describes `import * as <name> from '<specifier>'`.
+   *
+   * @param moduleSpecifier - the relative, extensionless specifier, for example `./core/error`.
+   * @param namespaceBinding - the namespace name, for example `Errors`.
+   * @returns the import.
+   */
+  buildNamespaceImport(moduleSpecifier: string, namespaceBinding: string): ITypeScriptImport {
+    return { ...this.buildNamedImport(moduleSpecifier, []), namespaceBinding };
+  }
+
+  /**
+   * Renders one file.
+   *
+   * @param sourceFile - the file's imports and declarations.
+   * @returns the output file, unformatted, without the generated-file header.
+   */
+  render(sourceFile: ITypeScriptSourceFile): IOutputFile {
+    const imports = sourceFile.imports.map((statement) => this.renderImport(statement)).join('\n');
+    const declarations = sourceFile.declarations.map((declaration) =>
+      this.renderDeclaration(declaration),
+    );
+    const sections = [imports, ...declarations].filter((section) => section !== '');
+    return { path: sourceFile.path, content: `${sections.join('\n\n')}\n` };
+  }
+
+  /**
+   * Renders an import or re-export statement.
+   */
+  private renderImport(statement: ITypeScriptImport): string {
+    const keyword = statement.isReExport ? 'export' : 'import';
+    const typeModifier = statement.isTypeOnly ? ' type' : '';
+    const bindings =
+      statement.namespaceBinding === null
+        ? `{ ${statement.namedBindings.join(', ')} }`
+        : `* as ${statement.namespaceBinding}`;
+    return `${keyword}${typeModifier} ${bindings} from '${statement.moduleSpecifier}';`;
+  }
+
+  /**
+   * Renders a top-level declaration, preceded by its doc comment.
+   */
+  private renderDeclaration(declaration: ITypeScriptDeclaration): string {
+    const exportKeyword = declaration.isExported ? 'export ' : '';
+    return `${this.renderDocComment(declaration.docComment)}${exportKeyword}${this.renderConstruct(declaration)}`;
+  }
+
+  /**
+   * Renders the declaration itself, after any `export` keyword.
+   */
+  private renderConstruct(declaration: ITypeScriptDeclaration): string {
+    const { name } = declaration;
+    const heritage = this.renderHeritage(declaration.heritage);
+    switch (declaration.kind) {
+      case TypeScriptDeclarationKind.interface:
+        return `interface ${name}${heritage} ${this.renderBody(declaration.members)}`;
+      case TypeScriptDeclarationKind.class:
+        return `class ${name}${heritage} ${this.renderBody(declaration.members)}`;
+      case TypeScriptDeclarationKind.namespace:
+        return `declare namespace ${name} ${this.renderBody(declaration.members)}`;
+      case TypeScriptDeclarationKind.typeAlias:
+        return `type ${name} = ${declaration.initializer ?? 'never'};`;
+      case TypeScriptDeclarationKind.constant:
+        return `const ${name} = ${declaration.initializer ?? 'undefined'};`;
+    }
+  }
+
+  /**
+   * Renders an `extends` clause, or nothing.
+   */
+  private renderHeritage(heritage: string | null): string {
+    return heritage === null ? '' : ` extends ${heritage}`;
+  }
+
+  /**
+   * Renders a body in braces, one member per paragraph, as Stainless SDKs space their members.
+   */
+  private renderBody(members: readonly ITypeScriptMember[]): string {
+    const rendered = members.map(
+      (member) => `${this.renderDocComment(member.docComment)}${member.code}`,
+    );
+    return `{\n${rendered.join('\n\n')}\n}`;
+  }
+
+  /**
+   * Renders a JSDoc block, or nothing when there is no text.
+   */
+  private renderDocComment(docComment: string | null): string {
+    if (docComment === null) {
+      return '';
+    }
+    const lines = docComment.replace(/\*\//g, '*\\/').split('\n');
+    return `/**\n${lines.map((line) => ` * ${line}`.trimEnd()).join('\n')}\n */\n`;
+  }
+}
