@@ -62,6 +62,18 @@ importers:
 
   packages/diagnostics: {}
 
+  packages/openapi:
+    dependencies:
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+
   packages/source-positions:
     dependencies:
       yaml:

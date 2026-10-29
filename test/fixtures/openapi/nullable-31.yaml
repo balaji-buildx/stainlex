@@ -1,0 +1,31 @@
+openapi: 3.1.0
+info:
+  title: Nullable API
+  version: 1.0.0
+paths:
+  /accounts:
+    get:
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: [object, 'null']
+                properties:
+                  closedAt:
+                    type: [string, 'null']
+                  tags:
+                    type: array
+                    items:
+                      type: ['null', string]
+components:
+  schemas:
+    Account:
+      type: [object, 'null']
+      required: [id]
+      properties:
+        id:
+          type: string
+        score:
+          type: [integer, number]

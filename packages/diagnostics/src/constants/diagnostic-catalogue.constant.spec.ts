@@ -15,6 +15,14 @@ describe('diagnosticCatalogue', () => {
       expect(definition.allowedSeverities.length).toBeGreaterThan(0);
     }
   });
+
+  it('catalogues OAS/DuplicateKey as an F1 error', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'OAS/DuplicateKey',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F1',
+    });
+  });
 });
 
 describe('severityRank', () => {

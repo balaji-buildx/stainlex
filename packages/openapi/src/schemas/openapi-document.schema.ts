@@ -1,0 +1,186 @@
+import type { SchemaObject } from 'ajv';
+
+/**
+ * The JSON Schema for an OpenAPI schema object, held by reference under `$defs/schema`.
+ *
+ * @remarks
+ * Recursive, with `$ref` back to itself, which Ajv's `JSONSchemaType` cannot express. It is
+ * therefore a plain `SchemaObject`, compiled as a type guard for `IOpenApiSchema`, and the two are
+ * kept aligned by hand: every key of `IOpenApiSchema` is listed here with the same type.
+ */
+const schemaDefinition: SchemaObject = {
+  type: 'object',
+  properties: {
+    $ref: { type: 'string' },
+    type: { type: ['string', 'array'], items: { type: 'string' } },
+    format: { type: 'string' },
+    nullable: { type: 'boolean' },
+    description: { type: 'string' },
+    enum: { type: 'array', items: { type: ['string', 'number', 'boolean', 'null'] } },
+    required: { type: 'array', items: { type: 'string' } },
+    properties: { type: 'object', additionalProperties: { $ref: '#/$defs/schema' } },
+    items: { $ref: '#/$defs/schema' },
+    additionalProperties: { anyOf: [{ type: 'boolean' }, { $ref: '#/$defs/schema' }] },
+    allOf: { type: 'array', items: { $ref: '#/$defs/schema' } },
+    anyOf: { type: 'array', items: { $ref: '#/$defs/schema' } },
+    oneOf: { type: 'array', items: { $ref: '#/$defs/schema' } },
+  },
+};
+
+const mediaTypeMapDefinition: SchemaObject = {
+  type: 'object',
+  additionalProperties: {
+    type: 'object',
+    properties: { schema: { $ref: '#/$defs/schema' } },
+  },
+};
+
+const parameterDefinition: SchemaObject = {
+  type: 'object',
+  properties: {
+    $ref: { type: 'string' },
+    name: { type: 'string' },
+    in: { type: 'string' },
+    required: { type: 'boolean' },
+    description: { type: 'string' },
+    schema: { $ref: '#/$defs/schema' },
+  },
+};
+
+const operationDefinition: SchemaObject = {
+  type: 'object',
+  properties: {
+    operationId: { type: 'string' },
+    summary: { type: 'string' },
+    description: { type: 'string' },
+    tags: { type: 'array', items: { type: 'string' } },
+    deprecated: { type: 'boolean' },
+    parameters: { type: 'array', items: { $ref: '#/$defs/parameter' } },
+    requestBody: {
+      type: 'object',
+      properties: {
+        $ref: { type: 'string' },
+        description: { type: 'string' },
+        required: { type: 'boolean' },
+        content: { $ref: '#/$defs/mediaTypeMap' },
+      },
+    },
+    responses: {
+      type: 'object',
+      additionalProperties: {
+        type: 'object',
+        properties: {
+          $ref: { type: 'string' },
+          description: { type: 'string' },
+          content: { $ref: '#/$defs/mediaTypeMap' },
+        },
+      },
+    },
+  },
+};
+
+const pathItemDefinition: SchemaObject = {
+  type: 'object',
+  properties: {
+    parameters: { type: 'array', items: { $ref: '#/$defs/parameter' } },
+    get: { $ref: '#/$defs/operation' },
+    put: { $ref: '#/$defs/operation' },
+    post: { $ref: '#/$defs/operation' },
+    delete: { $ref: '#/$defs/operation' },
+    options: { $ref: '#/$defs/operation' },
+    head: { $ref: '#/$defs/operation' },
+    patch: { $ref: '#/$defs/operation' },
+    trace: { $ref: '#/$defs/operation' },
+  },
+};
+
+const securitySchemeDefinition: SchemaObject = {
+  type: 'object',
+  required: ['type'],
+  properties: {
+    type: { type: 'string' },
+    description: { type: 'string' },
+    scheme: { type: 'string' },
+    bearerFormat: { type: 'string' },
+    name: { type: 'string' },
+    in: { type: 'string' },
+  },
+};
+
+/**
+ * Every definition the document schema refers to, shared with the schema-object guard.
+ */
+export const openApiDefinitions: SchemaObject = {
+  schema: schemaDefinition,
+  mediaTypeMap: mediaTypeMapDefinition,
+  parameter: parameterDefinition,
+  operation: operationDefinition,
+  pathItem: pathItemDefinition,
+  securityScheme: securitySchemeDefinition,
+};
+
+/**
+ * The JSON Schema for the typed subset of an OpenAPI 3.0 or 3.1 document (`IOpenApiDocument`).
+ *
+ * @remarks
+ * Open on purpose: keys outside the subset (`servers`, `webhooks`, `x-*`) are allowed, because the
+ * subset grows feature by feature. What it does check is that every key it does list has the type
+ * `IOpenApiDocument` claims, which is what lets Ajv narrow the parsed `unknown` without a cast.
+ * Unlike `JSONSchemaType`, a plain schema cannot be checked against the interface by the compiler,
+ * so the two must change together.
+ */
+export const openApiDocumentSchema: SchemaObject = {
+  type: 'object',
+  required: ['openapi', 'info', 'paths'],
+  properties: {
+    openapi: { type: 'string' },
+    info: {
+      type: 'object',
+      required: ['title', 'version'],
+      properties: {
+        title: { type: 'string' },
+        version: { type: 'string' },
+        description: { type: 'string' },
+      },
+    },
+    paths: { type: 'object', additionalProperties: { $ref: '#/$defs/pathItem' } },
+    components: {
+      type: 'object',
+      properties: {
+        schemas: { type: 'object', additionalProperties: { $ref: '#/$defs/schema' } },
+        securitySchemes: {
+          type: 'object',
+          additionalProperties: { $ref: '#/$defs/securityScheme' },
+        },
+      },
+    },
+    security: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+  $defs: openApiDefinitions,
+};
+
+/**
+ * The JSON Schema for one schema object, used as a type guard when a `$ref` is resolved.
+ */
+export const openApiSchemaObjectSchema: SchemaObject = {
+  $ref: '#/$defs/schema',
+  $defs: openApiDefinitions,
+};
+
+/**
+ * The JSON Schema for the two version fields, read before anything else so that a Swagger 2 file
+ * is told so instead of being rejected for lacking `openapi`.
+ */
+export const versionProbeSchema: SchemaObject = {
+  type: 'object',
+  properties: {
+    openapi: { type: ['string', 'number'] },
+    swagger: { type: ['string', 'number'] },
+  },
+};

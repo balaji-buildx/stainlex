@@ -1,0 +1,23 @@
+import type { IOpenApiComponents } from './i-openapi-components.js';
+import type { IOpenApiInfo } from './i-openapi-info.js';
+import type { IOpenApiPathItem } from './i-openapi-path-item.js';
+import type { OpenApiSecurityRequirement } from './i-openapi-security-requirement.js';
+
+/**
+ * An OpenAPI 3.0 or 3.1 document, as far as stainlex reads it.
+ *
+ * @remarks
+ * A typed subset: `openapi`, `info`, `paths`, `components.schemas`, `components.securitySchemes`
+ * and `security`. Keys outside it (`servers`, `tags`, `webhooks`, `x-*`) stay in the runtime
+ * object but are not typed, and are added here when the feature that reads them ships. Paths keep
+ * the order the user wrote them in.
+ */
+export interface IOpenApiDocument {
+  /** The exact version string, for example `3.0.3`. */
+  openapi: string;
+  info: IOpenApiInfo;
+  paths: Record<string, IOpenApiPathItem>;
+  components?: IOpenApiComponents;
+  /** Document-wide security requirements. */
+  security?: OpenApiSecurityRequirement[];
+}
