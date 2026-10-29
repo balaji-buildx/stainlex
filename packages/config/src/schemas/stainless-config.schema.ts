@@ -3,6 +3,7 @@ import type { JSONSchemaType } from 'ajv';
 import type { IClientOptionConfig } from '../interfaces/i-client-option-config.js';
 import type { IMethodConfig } from '../interfaces/i-method-config.js';
 import type { IModelConfig } from '../interfaces/i-model-config.js';
+import type { IReadmeConfig } from '../interfaces/i-readme-config.js';
 import type { IResourceConfig } from '../interfaces/i-resource-config.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
 
@@ -85,6 +86,42 @@ const resourceSchema: JSONSchemaType<IResourceConfig> = {
   },
 };
 
+/** The `readme` section: only `example_requests.default` is typed; every other key is left to the report. */
+const readmeSchema: JSONSchemaType<IReadmeConfig> = {
+  type: 'object',
+  additionalProperties: true,
+  required: [],
+  properties: {
+    example_requests: {
+      type: 'object',
+      nullable: true,
+      not: { type: 'null' },
+      additionalProperties: true,
+      required: [],
+      properties: {
+        default: {
+          type: 'object',
+          nullable: true,
+          not: { type: 'null' },
+          additionalProperties: true,
+          required: ['endpoint'],
+          properties: {
+            type: { type: 'string', enum: ['request'], nullable: true, not: { type: 'null' } },
+            endpoint: { type: 'string' },
+            params: {
+              type: 'object',
+              nullable: true,
+              not: { type: 'null' },
+              required: [],
+              additionalProperties: true,
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
 /**
  * The JSON Schema for the M0 subset of `stainless.yml`, bound to `IStainlessConfig` so the two
  * cannot drift.
@@ -139,6 +176,7 @@ export const stainlessConfigSchema: JSONSchemaType<IStainlessConfig> = {
         },
       },
     },
+    readme: { ...readmeSchema, nullable: true, not: { type: 'null' } },
     resources: {
       type: 'object',
       nullable: true,

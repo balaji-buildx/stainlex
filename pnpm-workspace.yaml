@@ -25,6 +25,14 @@ minimumReleaseAge: 10080
 # had is the signature of a hijacked maintainer account.
 trustPolicy: no-downgrade
 
+# Exempt one provenance false positive, nothing else. semver 6.3.1 is the July 2023 security
+# backport of the 6.x line, published after 7.5.x had gained provenance attestation, so a
+# date-ordered check reads it as a downgrade. Jest (the generated SDK's test runner, pinned in the
+# root devDependencies) reaches it through @babel/core. Amethyst carries the same exemption. Do not
+# widen this list for a package that has no such explanation.
+trustPolicyExclude:
+  - semver@6.3.1
+
 # Transitive dependencies must resolve from the registry. A sub-dependency
 # pointing at a git ref or a tarball URL sidesteps the registry's own controls,
 # and it is not something a direct dependency should be able to impose on us.
@@ -36,3 +44,5 @@ blockExoticSubdeps: true
 # for a package that cannot function without compiling or fetching a native binary.
 allowBuilds:
   esbuild: true # native bundler binary, used by Vite under Vitest
+  # Install-time telemetry pulled in via @stoplight/prism-cli. Explicitly denied: the script is never run.
+  '@scarf/scarf': false

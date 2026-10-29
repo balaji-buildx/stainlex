@@ -1,0 +1,18 @@
+import type { ReadmeExampleCallService } from '../services/readme-example-call.service.js';
+import type { ReadmeFileService } from '../services/readme-file.service.js';
+import type { StatsFileService } from '../services/stats-file.service.js';
+import type { TypeScriptPackageFilesService } from '../services/typescript-package-files.service.js';
+
+/**
+ * The services the artefacts package wires up, handed to the composition root.
+ */
+export interface IArtefactsModule {
+  /** Renders a config's example request as a call against the generated SDK. */
+  readmeExampleCallService: ReadmeExampleCallService;
+  /** Writes the SDK's `README.md`. */
+  readmeFileService: ReadmeFileService;
+  /** Writes the SDK's `.stats.yml`. */
+  statsFileService: StatsFileService;
+  /** Writes the SDK's `package.json`, tsconfigs, Jest config and test scripts. */
+  typeScriptPackageFilesService: TypeScriptPackageFilesService;
+}

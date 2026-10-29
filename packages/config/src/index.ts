@@ -19,6 +19,13 @@ export type { IMethodConfig } from './interfaces/i-method-config.js';
 export type { IModelConfig } from './interfaces/i-model-config.js';
 export type { IOrganizationConfig } from './interfaces/i-organization-config.js';
 export type { IPythonTargetConfig } from './interfaces/i-python-target-config.js';
+export type { IReadmeConfig } from './interfaces/i-readme-config.js';
+export type {
+  IReadmeExampleParamObject,
+  IReadmeExampleRequestConfig,
+  ReadmeExampleParamValue,
+} from './interfaces/i-readme-example-request-config.js';
+export type { IReadmeExampleRequestsConfig } from './interfaces/i-readme-example-requests-config.js';
 export type { IResolvedEditions } from './interfaces/i-resolved-editions.js';
 export type { IResourceConfig } from './interfaces/i-resource-config.js';
 export type { ISettingsConfig } from './interfaces/i-settings-config.js';

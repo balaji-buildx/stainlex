@@ -1,0 +1,141 @@
+import type { IStainlessConfig } from '@stainlex/config';
+import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IOutputFile } from '@stainlex/writer-kit';
+
+import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.js';
+import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
+import { sdkMockScript } from '../constants/sdk-mock-script.constant.js';
+import { defaultSdkLicense, initialSdkVersion } from '../constants/sdk-package.constant.js';
+import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
+import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
+
+/** The target whose package this service describes; it names the config section and the failure. */
+const target = 'typescript';
+
+/** The directories the SDK's sources and tests live in, relative to the package root. */
+const sourceDirectories = ['src', 'tests', 'examples'];
+
+/** Characters that mean something in a regular expression, which a package name may contain (`.`). */
+const regularExpressionSpecials = /[.*+?^$()|[\]\\{}]/g;
+
+/**
+ * Writes the files that turn a generated TypeScript source tree into an npm package that builds,
+ * type-checks and tests: `package.json`, the two tsconfigs, `jest.config.ts` and the test scripts.
+ *
+ * @remarks
+ * Shaped like a lithic-node v0.143.0 repository (F34). The package has no `dependencies`: the SDK
+ * runs on native `fetch` alone (P4). The test scripts are run through `bash` by `package.json`
+ * because `IOutputFile` cannot carry an executable bit, so they work from a fresh clone either way.
+ */
+export class TypeScriptPackageFilesService {
+  /**
+   * Builds the package files for one SDK.
+   *
+   * @param model - the SDK model, which names the client for the package description.
+   * @param config - the validated config, which names the package.
+   * @returns the files, in path order so the output is the same on every run (P3).
+   * @throws MissingPackageNameException when `targets.typescript.package_name` is absent.
+   */
+  build(model: ISdkModel, config: IStainlessConfig): readonly IOutputFile[] {
+    const packageName = config.targets?.typescript?.package_name;
+    if (packageName === undefined) {
+      throw new MissingPackageNameException(target);
+    }
+    return [
+      { path: 'jest.config.ts', content: this.buildJestConfig(packageName) },
+      { path: 'package.json', content: this.buildPackageJson(model, packageName) },
+      { path: 'scripts/mock', content: sdkMockScript },
+      { path: 'scripts/test', content: sdkTestScript },
+      { path: 'tsconfig.build.json', content: this.buildBuildTsconfig() },
+      { path: 'tsconfig.json', content: this.buildTsconfig(packageName) },
+    ];
+  }
+
+  /**
+   * Writes `package.json`.
+   *
+   * @param model - the SDK model, for the client's name.
+   * @param packageName - the npm package name.
+   */
+  private buildPackageJson(model: ISdkModel, packageName: string): string {
+    return toJson({
+      name: packageName,
+      version: initialSdkVersion,
+      description: `The ${model.client.className} TypeScript library`,
+      license: defaultSdkLicense,
+      type: 'commonjs',
+      main: 'dist/index.js',
+      types: 'dist/index.d.ts',
+      files: ['dist'],
+      scripts: {
+        build: 'tsc -p tsconfig.build.json',
+        lint: 'tsc --noEmit -p tsconfig.json',
+        mock: 'bash ./scripts/mock',
+        test: 'bash ./scripts/test',
+      },
+      devDependencies: sdkDevDependencies,
+    });
+  }
+
+  /**
+   * Writes `tsconfig.json`, which type-checks the sources and the tests and lets both import the
+   * package by its own name.
+   *
+   * @param packageName - the npm package name, mapped to `src/index.ts`.
+   */
+  private buildTsconfig(packageName: string): string {
+    return toJson({
+      include: sourceDirectories,
+      compilerOptions: {
+        ...sdkCompilerOptions,
+        paths: { [`${packageName}/*`]: ['./src/*'], [packageName]: ['./src/index.ts'] },
+      },
+    });
+  }
+
+  /**
+   * Writes `tsconfig.build.json`, which compiles `src` alone to `dist` with declarations.
+   */
+  private buildBuildTsconfig(): string {
+    return toJson({
+      extends: './tsconfig.json',
+      include: ['src'],
+      compilerOptions: { noEmit: false, declaration: true, rootDir: 'src', outDir: 'dist' },
+    });
+  }
+
+  /**
+   * Writes `jest.config.ts`: ts-jest, the Node environment, and a mapping so a test can import the
+   * package by name.
+   *
+   * @param packageName - the npm package name.
+   */
+  private buildJestConfig(packageName: string): string {
+    // The pattern sits inside a quoted string in the config, so each backslash is written twice.
+    const escapedName = packageName.replace(regularExpressionSpecials, '\\\\$&');
+    return `import type { JestConfigWithTsJest } from 'ts-jest';
+
+const config: JestConfigWithTsJest = {
+  preset: 'ts-jest/presets/default-esm',
+  testEnvironment: 'node',
+  moduleNameMapper: {
+    '^${escapedName}$': '<rootDir>/src/index.ts',
+    '^${escapedName}/(.*)$': '<rootDir>/src/$1',
+  },
+  modulePathIgnorePatterns: ['<rootDir>/dist/'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/scripts/'],
+};
+
+export default config;
+`;
+  }
+}
+
+/**
+ * Serialises a JSON file the way npm does: two-space indent and a final newline.
+ *
+ * @param value - the file's content.
+ */
+function toJson(value: object): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}

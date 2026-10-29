@@ -238,4 +238,29 @@ describe('ConfigValidationService', () => {
       'resources.accounts.methods.retrieve',
     ]);
   });
+  it('types readme.example_requests.default and rejects a request with no endpoint, at the endpoint key', () => {
+    const valid = validateData({
+      organization: { name: 'acme' },
+      readme: {
+        example_requests: {
+          default: {
+            type: 'request',
+            endpoint: 'post /accounts',
+            params: { name: 'Jane', address: { city: 'Leeds', lines: ['1', '2'] }, nickname: null },
+          },
+        },
+      },
+    });
+    const invalid = validateData({
+      organization: { name: 'acme' },
+      readme: { example_requests: { default: { type: 'request', params: { name: 'Jane' } } } },
+    });
+
+    expect(valid.diagnostics).toEqual([]);
+    expect(valid.config?.readme?.example_requests?.default?.endpoint).toBe('post /accounts');
+    expect(invalid.config).toBeNull();
+    expect(invalid.diagnostics.map((diagnostic) => diagnostic.location.config?.keyPath)).toEqual([
+      'readme.example_requests.default.endpoint',
+    ]);
+  });
 });

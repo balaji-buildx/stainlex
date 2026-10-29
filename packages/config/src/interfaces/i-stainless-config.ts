@@ -1,5 +1,6 @@
 import type { IClientSettingsConfig } from './i-client-settings-config.js';
 import type { IOrganizationConfig } from './i-organization-config.js';
+import type { IReadmeConfig } from './i-readme-config.js';
 import type { IResourceConfig } from './i-resource-config.js';
 import type { ISettingsConfig } from './i-settings-config.js';
 import type { ITargetsConfig } from './i-targets-config.js';
@@ -27,6 +28,8 @@ export interface IStainlessConfig {
   readonly environments?: Record<string, string>;
   /** Client constructor options (F10, F11). */
   readonly client_settings?: IClientSettingsConfig;
+  /** The README's code examples (F34). */
+  readonly readme?: IReadmeConfig;
   /** The SDK's resources, by snake_case name (F6). */
   readonly resources?: Record<string, IResourceConfig>;
   /** Generator settings. */

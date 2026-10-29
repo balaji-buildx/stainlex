@@ -1,0 +1,143 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
+import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
+import { loadAcmeFixture } from './acme-fixture.spec-support.js';
+import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
+
+interface IParsedPackageJson {
+  name: string;
+  version: string;
+  scripts: Record<string, string>;
+  devDependencies: Record<string, string>;
+}
+
+interface IParsedTsconfig {
+  compilerOptions: Record<string, string | boolean | string[] | Record<string, string[]>>;
+}
+
+const rootPackageJsonPath = fileURLToPath(new URL('../../../../package.json', import.meta.url));
+
+describe('TypeScriptPackageFilesService', () => {
+  const { config, model } = loadAcmeFixture();
+  const files = new TypeScriptPackageFilesService().build(model, config);
+
+  /**
+   * Finds one output file's content by path.
+   *
+   * @param path - the POSIX path to find.
+   */
+  function contentOf(path: string): string {
+    const file = files.find((candidate) => candidate.path === path);
+    if (file === undefined) {
+      throw new Error(`${path} was not written`);
+    }
+    return file.content;
+  }
+
+  it('writes the package files in path order', () => {
+    expect(files.map((file) => file.path)).toEqual([
+      'jest.config.ts',
+      'package.json',
+      'scripts/mock',
+      'scripts/test',
+      'tsconfig.build.json',
+      'tsconfig.json',
+    ]);
+  });
+
+  it('package.json name is acme, version 0.1.0-alpha.1, and has no dependencies entries', () => {
+    const packageJson = JSON.parse(contentOf('package.json')) as IParsedPackageJson;
+
+    expect(packageJson.name).toBe('acme');
+    expect(packageJson.version).toBe('0.1.0-alpha.1');
+    expect(packageJson).not.toHaveProperty('dependencies');
+    expect(packageJson).not.toHaveProperty('peerDependencies');
+    expect(packageJson).not.toHaveProperty('optionalDependencies');
+  });
+
+  it('declares exactly the devDependency versions stainlex runs the SDK with', () => {
+    const rootPackageJson = JSON.parse(
+      readFileSync(rootPackageJsonPath, 'utf8'),
+    ) as IParsedPackageJson;
+    const packageJson = JSON.parse(contentOf('package.json')) as IParsedPackageJson;
+
+    expect(Object.keys(packageJson.devDependencies)).toEqual(Object.keys(sdkDevDependencies));
+    for (const [name, version] of Object.entries(packageJson.devDependencies)) {
+      expect(rootPackageJson.devDependencies[name], name).toBe(version);
+    }
+  });
+
+  it('runs the test scripts through bash, because the file writer cannot set an executable bit', () => {
+    const { scripts } = JSON.parse(contentOf('package.json')) as IParsedPackageJson;
+
+    expect(scripts.test).toBe('bash ./scripts/test');
+    expect(scripts.mock).toBe('bash ./scripts/mock');
+    expect(scripts.lint).toBe('tsc --noEmit -p tsconfig.json');
+  });
+
+  it('tsconfig.json suits the writer output: not ES5, no isolatedModules, no verbatimModuleSyntax', () => {
+    const { compilerOptions } = JSON.parse(contentOf('tsconfig.json')) as IParsedTsconfig;
+
+    expect(compilerOptions.target).toBe('es2020');
+    expect(compilerOptions.isolatedModules).toBe(false);
+    expect(compilerOptions).not.toHaveProperty('verbatimModuleSyntax');
+    expect(compilerOptions).not.toHaveProperty('types');
+    expect(compilerOptions.paths).toEqual({ 'acme/*': ['./src/*'], acme: ['./src/index.ts'] });
+  });
+
+  it('jest.config.ts maps the package name to src and ignores scripts', () => {
+    const jestConfig = contentOf('jest.config.ts');
+
+    expect(jestConfig).toContain("'^acme$': '<rootDir>/src/index.ts'");
+    expect(jestConfig).toContain("'^acme/(.*)$': '<rootDir>/src/$1'");
+    expect(jestConfig).toContain("preset: 'ts-jest/presets/default-esm'");
+    expect(jestConfig).toContain("'<rootDir>/scripts/'");
+  });
+
+  it('jest.config.ts escapes a scoped, dotted package name in its module mapper', () => {
+    const scopedConfig = {
+      ...config,
+      targets: { typescript: { package_name: '@acme/sdk.node' } },
+    };
+    const scopedFiles = new TypeScriptPackageFilesService().build(model, scopedConfig);
+    const jestConfig = scopedFiles.find((file) => file.path === 'jest.config.ts')?.content;
+
+    expect(jestConfig).toContain("'^@acme/sdk\\\\.node$': '<rootDir>/src/index.ts'");
+  });
+
+  it('scripts/test skips the mock when TEST_API_BASE_URL is set and scripts/mock serves Prism on 127.0.0.1:4010', () => {
+    const testScript = contentOf('scripts/test');
+    const mockScript = contentOf('scripts/mock');
+
+    expect(testScript).toContain('is_overriding_api_base_url');
+    expect(testScript).toContain('[ -n "$TEST_API_BASE_URL" ]');
+    expect(testScript).toContain('./node_modules/.bin/jest "$@"');
+    expect(mockScript).toContain('HOST="127.0.0.1"');
+    expect(mockScript).toContain('PORT="4010"');
+    expect(mockScript).toContain(
+      `@stoplight/prism-cli@${sdkDevDependencies['@stoplight/prism-cli']}`,
+    );
+  });
+
+  it('writes the scripts as LF bash with no template placeholder left in them', () => {
+    for (const path of ['scripts/test', 'scripts/mock']) {
+      const script = contentOf(path);
+
+      expect(script.startsWith('#!/usr/bin/env bash\n')).toBe(true);
+      expect(script).not.toContain('\r');
+      expect(script).not.toContain('undefined');
+    }
+  });
+
+  it('fails clearly when the config names no package for the typescript target', () => {
+    const nameless = { ...config, targets: { typescript: { skip: true } } };
+
+    expect(() => new TypeScriptPackageFilesService().build(model, nameless)).toThrow(
+      MissingPackageNameException,
+    );
+  });
+});
