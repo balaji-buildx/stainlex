@@ -4,12 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createConfigModule, KeyPathService, type IStainlessConfig } from '@stainlex/config';
-import {
-  DiagnosticCollector,
-  diagnosticCatalogue,
-  DiagnosticSeverity,
-  type IDiagnostic,
-} from '@stainlex/diagnostics';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import {
   createOpenapiModule,
   type IOpenApiSecurityScheme,
@@ -33,10 +28,7 @@ const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
 const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
-const clientModelService = new ClientModelService(
-  new ModelNamingService(),
-  configModule.editionService,
-);
+const clientModelService = new ClientModelService(new ModelNamingService());
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-model-'));
 
 afterAll(() => {
@@ -184,75 +176,4 @@ describe('ClientModelService', () => {
       'KeyAuth',
     ]);
   });
-
-  it.each([
-    ['edition: 2026-01-30 raises Config/NotYetHonoured at error on the edition key', '', 1],
-    [
-      'settings.per_endpoint_security: false under 2026-01-30 raises nothing',
-      'settings: { per_endpoint_security: false }\n',
-      0,
-    ],
-  ])('per-endpoint security: %s', (_name, settingsLine, expectedCount) => {
-    const configPath = join(temporaryDirectory, 'per-endpoint-security.yml');
-    writeFileSync(configPath, `organization: { name: acme }\nedition: 2026-01-30\n${settingsLine}`);
-
-    const diagnostics = reportPerEndpointSecurity(configPath);
-
-    expect(diagnostics).toHaveLength(expectedCount);
-    expect(diagnostics.slice(0, 1)).toEqual(
-      expectedCount === 0
-        ? []
-        : [
-            {
-              code: 'Config/NotYetHonoured',
-              severity: DiagnosticSeverity.error,
-              message:
-                'Per-endpoint security, which edition 2026-01-30 switches on, is not honoured yet (F11, phase 1).',
-              location: {
-                spec: null,
-                config: { file: configPath, line: 2, column: 1, keyPath: 'edition' },
-              },
-              target: null,
-              fix: 'Set settings.per_endpoint_security: false to keep sending every credential on every request.',
-            },
-          ],
-    );
-  });
-
-  it('per-endpoint security turned on with settings.per_endpoint_security: true is reported at that key', () => {
-    const configPath = join(temporaryDirectory, 'per-endpoint-security-true.yml');
-    writeFileSync(
-      configPath,
-      'organization: { name: acme }\nedition: 2026-01-30\nsettings: { per_endpoint_security: true }\n',
-    );
-
-    expect(
-      reportPerEndpointSecurity(configPath).map(
-        (diagnostic) => diagnostic.location.config?.keyPath,
-      ),
-    ).toEqual(['settings.per_endpoint_security']);
-  });
-
-  it('the oldest edition reports nothing about per-endpoint security', () => {
-    expect(reportPerEndpointSecurity(join(fixtureDirectory, 'stainless.yml'))).toEqual([]);
-  });
 });
-
-/**
- * Reports per-endpoint security for one config file.
- *
- * @param configPath - the config to load.
- * @returns the diagnostics the report raised.
- */
-function reportPerEndpointSecurity(configPath: string): readonly IDiagnostic[] {
-  const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(configPath);
-  const config = configModule.configValidationService.validate(document, collector);
-  if (config === null) {
-    throw new Error(`${configPath} did not validate`);
-  }
-  const editions = configModule.editionService.resolve(config, collector, document.positions);
-  const findings = new DiagnosticCollector(diagnosticCatalogue);
-  clientModelService.reportPerEndpointSecurity(config, document, editions, findings);
-  return findings.list();
-}

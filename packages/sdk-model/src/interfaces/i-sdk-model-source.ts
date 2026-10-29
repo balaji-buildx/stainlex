@@ -18,8 +18,8 @@ export interface ISdkModelSource {
   /** The validated config. */
   config: IStainlessConfig;
   /**
-   * The resolved editions. M0 reads them only to report a switched-on behaviour the SDK model does
-   * not model yet (per-endpoint security), never to change the model.
+   * The resolved editions. M0 reads them only to report the switched-on behaviours the SDK model
+   * does not honour yet (rulings G11, G43), never to change the model.
    */
   editions: IResolvedEditions;
 }

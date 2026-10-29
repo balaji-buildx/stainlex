@@ -15,8 +15,8 @@ import { TypeReferenceService } from './services/type-reference.service.js';
 /**
  * Wires the sdk-model package: constructs its services and hands them to the composition root.
  *
- * @param configModule - the config services: the edition service, which says whether an edition
- *   switches on a behaviour the SDK model must report.
+ * @param configModule - the config services: the edition service, which reports the edition
+ *   switches the SDK model does not honour yet.
  * @param openapiModule - the openapi services: the reference resolver every `$ref` goes through,
  *   and the input hasher for `specHash` and `configHash`.
  * @returns the sdk-model services. All are stateless, so one instance serves the whole run.
@@ -45,7 +45,8 @@ export function createSdkModelModule(
       typeReferenceService,
       new MethodParameterService(typeReferenceService),
     ),
-    clientModelService: new ClientModelService(modelNamingService, configModule.editionService),
+    clientModelService: new ClientModelService(modelNamingService),
+    editionService: configModule.editionService,
     inputHashService: openapiModule.inputHashService,
   });
   return { sdkModelBuilderService, modelNamingService };

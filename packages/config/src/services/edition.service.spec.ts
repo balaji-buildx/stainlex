@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,7 +10,7 @@ import {
   type IDiagnostic,
 } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
 import { EditionSwitch } from '../enums/edition-switch.enum.js';
@@ -236,5 +238,130 @@ describe('EditionService', () => {
 
     expect(diagnostics).toEqual([]);
     expect(editions.byTarget).toEqual([{ target: 'python', edition: 'python.2025-11-20' }]);
+  });
+});
+
+describe('EditionService.reportUnhonouredSwitches', () => {
+  const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-editions-'));
+
+  afterAll(() => {
+    rmSync(temporaryDirectory, { recursive: true, force: true });
+  });
+
+  /**
+   * Writes a config, loads and validates it, resolves its editions and reports its switches.
+   *
+   * @param name - the file name.
+   * @param text - the config's text.
+   * @returns the switch findings alone.
+   */
+  function reportSwitches(name: string, text: string): readonly IDiagnostic[] {
+    const configPath = join(temporaryDirectory, name);
+    writeFileSync(configPath, text);
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(configPath);
+    const config = configModule.configValidationService.validate(document, collector);
+    if (config === null) {
+      throw new Error(`${name} did not validate`);
+    }
+    const editions = editionService.resolve(config, collector, document.positions);
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    editionService.reportUnhonouredSwitches(config, editions, document.positions, findings);
+    return findings.list();
+  }
+
+  it('edition 2026-01-30 raises one Error at the edition key naming F11', () => {
+    const configPath = join(temporaryDirectory, 'per-endpoint.yml');
+
+    expect(
+      reportSwitches('per-endpoint.yml', 'organization: { name: acme }\nedition: 2026-01-30\n'),
+    ).toEqual([
+      {
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.error,
+        message:
+          'Per-endpoint security, which edition 2026-01-30 switches on, is not honoured yet (F11, phase 1).',
+        location: {
+          spec: null,
+          config: { file: configPath, line: 2, column: 1, keyPath: 'edition' },
+        },
+        target: null,
+        fix: 'Set settings.per_endpoint_security: false to opt out until it is honoured.',
+      },
+    ]);
+  });
+
+  it('edition 2026-05-06 and typescript.2025-10-10 raise one finding per switch, each naming its features', () => {
+    const diagnostics = reportSwitches(
+      'every-switch.yml',
+      [
+        'organization: { name: acme }',
+        'edition: 2026-05-06',
+        'targets:',
+        '  typescript: { package_name: acme, edition: typescript.2025-10-10 }',
+        '',
+      ].join('\n'),
+    );
+
+    expect(
+      diagnostics.map((diagnostic) => [
+        diagnostic.severity,
+        diagnostic.location.config?.keyPath,
+        diagnostic.target,
+        diagnostic.message,
+      ]),
+    ).toEqual([
+      [
+        DiagnosticSeverity.error,
+        'edition',
+        null,
+        'Per-endpoint security, which edition 2026-05-06 switches on, is not honoured yet (F11, phase 1).',
+      ],
+      [
+        DiagnosticSeverity.warning,
+        'edition',
+        null,
+        'Union variant names that prefer the schema title, which edition 2026-05-06 switches on, is not honoured yet (F7, phase 1).',
+      ],
+      [
+        DiagnosticSeverity.warning,
+        'edition',
+        null,
+        'The V2 normalizer, which edition 2026-05-06 switches on, is not honoured yet (F7, phase 1).',
+      ],
+      [
+        DiagnosticSeverity.warning,
+        'targets.typescript.edition',
+        'typescript',
+        'pnpm as the default package manager, which edition typescript.2025-10-10 switches on, is not honoured yet (F21 and F34, phase 1).',
+      ],
+    ]);
+  });
+
+  it('puts the finding on the opt-out key when the config writes it without opting out', () => {
+    const diagnostics = reportSwitches(
+      'opt-out-written.yml',
+      'organization: { name: acme }\nedition: 2026-01-30\nsettings: { per_endpoint_security: true }\n',
+    );
+
+    expect(diagnostics.map((diagnostic) => diagnostic.location.config?.keyPath)).toEqual([
+      'settings.per_endpoint_security',
+    ]);
+  });
+
+  it('raises nothing under the oldest edition, or when every switch is opted out', () => {
+    expect(reportSwitches('oldest.yml', 'organization: { name: acme }\n')).toEqual([]);
+    expect(
+      reportSwitches(
+        'opted-out.yml',
+        [
+          'organization: { name: acme }',
+          'edition: 2026-05-06',
+          'prefer_title_over_refnames: false',
+          'settings: { per_endpoint_security: false, normalizer: v1 }',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
   });
 });

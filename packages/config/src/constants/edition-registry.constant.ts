@@ -1,8 +1,46 @@
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
+
 import { EditionSwitch } from '../enums/edition-switch.enum.js';
 import type { IEditionDefinition } from '../interfaces/i-edition-definition.js';
+import type { IEditionSwitchDefinition } from '../interfaces/i-edition-switch-definition.js';
 
 /** The `scope` of an edition written at the top of `stainless.yml`, as opposed to a target name. */
 export const topLevelEditionScope = 'topLevel';
+
+/**
+ * What each edition switch changes and which features honour it, keyed by the switch so no switch
+ * can be left out (F3's registry table, "Owner" column; rulings G11 and G43).
+ *
+ * @remarks
+ * - No M0 feature honours a switch, so every switch that is on raises `Config/NotYetHonoured`
+ *   naming its features (`EditionService.reportUnhonouredSwitches`), rather than building output
+ *   that silently ignores the edition.
+ * - Per-endpoint security is an Error (G11): building without it sends every credential on every
+ *   request. The others are Warnings (G43).
+ * - pnpm belongs to F21 (the edition) and F34 (the package scaffolding it changes).
+ */
+export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSwitchDefinition>> = {
+  [EditionSwitch.perEndpointSecurity]: {
+    behaviour: 'Per-endpoint security',
+    features: 'F11',
+    severity: DiagnosticSeverity.error,
+  },
+  [EditionSwitch.unionVariantNameFromTitle]: {
+    behaviour: 'Union variant names that prefer the schema title',
+    features: 'F7',
+    severity: DiagnosticSeverity.warning,
+  },
+  [EditionSwitch.normalizerV2]: {
+    behaviour: 'The V2 normalizer',
+    features: 'F7',
+    severity: DiagnosticSeverity.warning,
+  },
+  [EditionSwitch.typescriptPnpm]: {
+    behaviour: 'pnpm as the default package manager',
+    features: 'F21 and F34',
+    severity: DiagnosticSeverity.warning,
+  },
+};
 
 /**
  * Every edition stainlex knows, as one table: the edition, the behaviours it switches on, and the

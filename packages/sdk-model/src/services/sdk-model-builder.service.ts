@@ -27,18 +27,18 @@ export class SdkModelBuilderService {
    * Builds one SDK model.
    *
    * @param source - the spec, the config document, the validated config and the editions.
-   * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound` and
-   *   `OAS/ReferenceNotFound` findings.
+   * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound`,
+   *   `OAS/ReferenceNotFound` and an edition switch's `Config/NotYetHonoured` findings.
    * @returns the SDK model.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
     const { spec, configDocument, config, editions } = source;
     const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
-    this.parts.clientModelService.reportPerEndpointSecurity(
+    this.parts.editionService.reportUnhonouredSwitches(
       config,
-      configDocument,
       editions,
+      configDocument.positions,
       collector,
     );
     const endpoints = endpointAccountingService.listEndpoints(spec);

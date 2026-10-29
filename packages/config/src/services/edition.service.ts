@@ -8,6 +8,7 @@ import {
 import { topLevelEditionScope } from '../constants/edition-registry.constant.js';
 import type { EditionSwitch } from '../enums/edition-switch.enum.js';
 import type { IEditionDefinition } from '../interfaces/i-edition-definition.js';
+import type { IEditionSwitchDefinition } from '../interfaces/i-edition-switch-definition.js';
 import type { IKeyPositionIndex } from '../interfaces/i-key-position-index.js';
 import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
@@ -27,10 +28,14 @@ const targetsSection = 'targets';
 export class EditionService {
   /**
    * @param editionRegistry - every known edition, oldest first within each scope.
+   * @param editionSwitchDefinitions - what each switch changes and which features honour it.
    * @param keyPathService - reads the registry's opt-out key paths.
    */
   constructor(
     private readonly editionRegistry: readonly IEditionDefinition[],
+    private readonly editionSwitchDefinitions: Readonly<
+      Record<EditionSwitch, IEditionSwitchDefinition>
+    >,
     private readonly keyPathService: KeyPathService,
   ) {}
 
@@ -96,6 +101,78 @@ export class EditionService {
       this.isNotOlder(definition, activeEdition) &&
       !this.isOptedOut(definition, config)
     );
+  }
+
+  /**
+   * Reports every edition switch that is on, because no M0 feature honours one yet (rulings G11,
+   * G43; P1: never silently wrong output).
+   *
+   * @param config - the validated config, which holds the opt-out keys.
+   * @param editions - what `resolve` returned for this config.
+   * @param positions - where the config's keys sit.
+   * @param collector - receives one `Config/NotYetHonoured` per switch that is on, naming its
+   *   features, at the severity its definition gives.
+   * @remarks
+   * Driven by the registry: every row's switches are asked, a target switch for its own target.
+   * The finding sits on the opt-out key when the config writes it without opting out, and on the
+   * edition key otherwise, because that is what switched the behaviour on. A switch is on only
+   * under an edition newer than its scope's oldest, so the edition key is always written then.
+   */
+  reportUnhonouredSwitches(
+    config: IStainlessConfig,
+    editions: IResolvedEditions,
+    positions: IKeyPositionIndex,
+    collector: DiagnosticCollector,
+  ): void {
+    for (const definition of this.editionRegistry) {
+      const target = definition.scope === topLevelEditionScope ? null : definition.scope;
+      const activeEdition = this.findActiveEdition(definition.scope, editions, target) ?? '';
+      const location = positions.positionOf(this.resolveSwitchKeyPath(definition, config));
+      definition.switchesOn
+        .filter((editionSwitch) => this.isSwitchOn(editionSwitch, editions, config, target))
+        .forEach((editionSwitch) => {
+          collector.add(
+            this.toUnhonouredSwitchDiagnostic(editionSwitch, definition, activeEdition, location),
+          );
+        });
+    }
+  }
+
+  /**
+   * Picks the key a switch's finding sits on: the opt-out key when the config writes it, else the
+   * edition key of the switch's scope.
+   */
+  private resolveSwitchKeyPath(definition: IEditionDefinition, config: IStainlessConfig): string {
+    const { optOutKeyPath } = definition;
+    if (
+      optOutKeyPath !== null &&
+      this.readValue(config, this.keyPathService.parse(optOutKeyPath)) !== undefined
+    ) {
+      return optOutKeyPath;
+    }
+    return this.keyPathService.format(this.toEditionKeyTokens(definition.scope));
+  }
+
+  private toUnhonouredSwitchDiagnostic(
+    editionSwitch: EditionSwitch,
+    definition: IEditionDefinition,
+    activeEdition: string,
+    location: IConfigLocation | null,
+  ): IDiagnostic {
+    const { behaviour, features, severity } = this.editionSwitchDefinitions[editionSwitch];
+    const { optOutKeyPath, optOutValues, scope } = definition;
+    const [optOutValue] = optOutValues;
+    return {
+      code: 'Config/NotYetHonoured',
+      severity,
+      message: `${behaviour}, which edition ${activeEdition} switches on, is not honoured yet (${features}, phase 1).`,
+      location: { spec: null, config: location },
+      target: scope === topLevelEditionScope ? null : scope,
+      fix:
+        optOutKeyPath === null || optOutValue === undefined
+          ? null
+          : `Set ${optOutKeyPath}: ${String(optOutValue)} to opt out until it is honoured.`,
+    };
   }
 
   private resolveScope(

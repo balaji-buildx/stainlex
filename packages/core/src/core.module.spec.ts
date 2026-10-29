@@ -69,6 +69,23 @@ describe('createStainlexCore', () => {
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
 
+  it('lint under edition 2026-05-06 reports every switch it turns on as Config/NotYetHonoured', async () => {
+    const request = prepareFixture('stainless.yml', (text) => `edition: 2026-05-06\n${text}`);
+
+    const outcome = await core.lint(request);
+
+    expect(
+      outcome.diagnostics
+        .filter((diagnostic) => diagnostic.code === 'Config/NotYetHonoured')
+        .map((diagnostic) => [diagnostic.severity, diagnostic.message.slice(0, 22)]),
+    ).toEqual([
+      ['error', 'Per-endpoint security,'],
+      ['warning', 'Union variant names th'],
+      ['warning', 'The V2 normalizer, whi'],
+    ]);
+    expect(outcome.isFailing).toBe(true);
+  });
+
   it('stops before the SDK model on an invalid config: failing, nothing written', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
