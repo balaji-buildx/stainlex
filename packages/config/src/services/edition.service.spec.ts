@@ -253,9 +253,14 @@ describe('EditionService.reportUnhonouredSwitches', () => {
    *
    * @param name - the file name.
    * @param text - the config's text.
+   * @param generatedTargets - the targets being generated; TypeScript by default.
    * @returns the switch findings alone.
    */
-  function reportSwitches(name: string, text: string): readonly IDiagnostic[] {
+  function reportSwitches(
+    name: string,
+    text: string,
+    generatedTargets: readonly string[] = ['typescript'],
+  ): readonly IDiagnostic[] {
     const configPath = join(temporaryDirectory, name);
     writeFileSync(configPath, text);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
@@ -266,7 +271,10 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     }
     const editions = editionService.resolve(config, collector, document.positions);
     const findings = new DiagnosticCollector(diagnosticCatalogue);
-    editionService.reportUnhonouredSwitches(config, editions, document.positions, findings);
+    editionService.reportUnhonouredSwitches(
+      { config, editions, positions: document.positions, generatedTargets },
+      findings,
+    );
     return findings.list();
   }
 
@@ -363,5 +371,28 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         ].join('\n'),
       ),
     ).toEqual([]);
+  });
+
+  it('reports a switch as a Note when its target is not being generated', () => {
+    const text = [
+      'organization: { name: acme }',
+      'targets:',
+      '  typescript: { package_name: acme, skip: true, edition: typescript.2025-10-10 }',
+      '',
+    ].join('\n');
+
+    expect(
+      reportSwitches('skipped-target.yml', text, []).map((diagnostic) => diagnostic.severity),
+    ).toEqual([DiagnosticSeverity.note]);
+  });
+
+  it('reports a top-level switch as a Note when no target is being generated', () => {
+    expect(
+      reportSwitches(
+        'no-target.yml',
+        'organization: { name: acme }\nedition: 2026-01-30\n',
+        [],
+      ).map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
+    ).toEqual([[DiagnosticSeverity.note, 'edition']]);
   });
 });

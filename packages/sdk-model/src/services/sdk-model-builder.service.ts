@@ -26,22 +26,15 @@ export class SdkModelBuilderService {
   /**
    * Builds one SDK model.
    *
-   * @param source - the spec, the config document, the validated config and the editions.
+   * @param source - the spec, the config document and the validated config.
    * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound`,
-   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound` and an edition switch's
-   *   `Config/NotYetHonoured` findings.
+   *   `OAS/ReferenceNotFound` and `Security/SchemeNotFound` findings.
    * @returns the SDK model.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
-    const { spec, configDocument, config, editions } = source;
+    const { spec, configDocument, config } = source;
     const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
-    this.parts.editionService.reportUnhonouredSwitches(
-      config,
-      editions,
-      configDocument.positions,
-      collector,
-    );
     const endpoints = endpointAccountingService.listEndpoints(spec);
     const declaredModels = modelDefinitionService.resolveDeclaredModels(config, keyOrder, {
       spec,

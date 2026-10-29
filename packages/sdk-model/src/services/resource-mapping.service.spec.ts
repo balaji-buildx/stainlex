@@ -19,7 +19,7 @@ const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-resource-mapping
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
-const { sdkModelBuilderService } = createSdkModelModule(configModule, openapiModule);
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
 const fixtureConfigText = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
 
 interface IBuildOutcome {
@@ -53,8 +53,7 @@ function buildWithMethods(fileName: string, methodLines: string): IBuildOutcome 
   if (config === null || spec === null) {
     throw new Error(`${fileName} did not load`);
   }
-  const editions = configModule.editionService.resolve(config, collector, configDocument.positions);
-  const model = sdkModelBuilderService.build({ spec, configDocument, config, editions }, collector);
+  const model = sdkModelBuilderService.build({ spec, configDocument, config }, collector);
   return { model, diagnostics: collector.list(), configPath };
 }
 

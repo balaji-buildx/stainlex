@@ -1,4 +1,4 @@
-import type { IConfigDocument, IResolvedEditions, IStainlessConfig } from '@stainlex/config';
+import type { IConfigDocument, IStainlessConfig } from '@stainlex/config';
 import type { ISpecDocument } from '@stainlex/openapi';
 
 /**
@@ -17,9 +17,4 @@ export interface ISdkModelSource {
   configDocument: IConfigDocument;
   /** The validated config. */
   config: IStainlessConfig;
-  /**
-   * The resolved editions. M0 reads them only to report the switched-on behaviours the SDK model
-   * does not honour yet (rulings G11, G43), never to change the model.
-   */
-  editions: IResolvedEditions;
 }

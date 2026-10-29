@@ -1,4 +1,4 @@
-import { type IConfigModule, KeyPathService } from '@stainlex/config';
+import { KeyPathService } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
 
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
@@ -15,19 +15,14 @@ import { TypeReferenceService } from './services/type-reference.service.js';
 /**
  * Wires the sdk-model package: constructs its services and hands them to the composition root.
  *
- * @param configModule - the config services: the edition service, which reports the edition
- *   switches the SDK model does not honour yet.
  * @param openapiModule - the openapi services: the reference resolver every `$ref` goes through,
  *   and the input hasher for `specHash` and `configHash`.
  * @returns the sdk-model services. All are stateless, so one instance serves the whole run.
  * @remarks
  * `KeyPathService` is constructed here rather than taken from the config module, because it is
- * stateless apart from a pattern cache and `IConfigModule` does not expose it.
+ * stateless apart from a pattern cache and the config module does not expose it.
  */
-export function createSdkModelModule(
-  configModule: IConfigModule,
-  openapiModule: IOpenapiModule,
-): ISdkModelModule {
+export function createSdkModelModule(openapiModule: IOpenapiModule): ISdkModelModule {
   const keyPathService = new KeyPathService();
   const modelNamingService = new ModelNamingService();
   const typeReferenceService = new TypeReferenceService(openapiModule.referenceResolverService);
@@ -46,7 +41,6 @@ export function createSdkModelModule(
       new MethodParameterService(typeReferenceService),
     ),
     clientModelService: new ClientModelService(modelNamingService, keyPathService),
-    editionService: configModule.editionService,
     inputHashService: openapiModule.inputHashService,
   });
   return { sdkModelBuilderService, modelNamingService };

@@ -14,6 +14,7 @@ export type { IClientSettingsConfig } from './interfaces/i-client-settings-confi
 export type { IConfigDocument } from './interfaces/i-config-document.js';
 export type { IConfigModule } from './interfaces/i-config-module.js';
 export type { EditionOptOutValue, IEditionDefinition } from './interfaces/i-edition-definition.js';
+export type { IEditionSwitchReportScope } from './interfaces/i-edition-switch-report-scope.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';

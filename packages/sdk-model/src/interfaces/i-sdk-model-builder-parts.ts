@@ -1,4 +1,3 @@
-import type { EditionService } from '@stainlex/config';
 import type { InputHashService } from '@stainlex/openapi';
 
 import type { ClientModelService } from '../services/client-model.service.js';
@@ -25,8 +24,6 @@ export interface ISdkModelBuilderParts {
   resourceMappingService: ResourceMappingService;
   /** Builds the client. */
   clientModelService: ClientModelService;
-  /** Reports the edition switches that are on, none of which the SDK model honours yet. */
-  editionService: EditionService;
   /** Hashes the input files' raw bytes. */
   inputHashService: InputHashService;
 }

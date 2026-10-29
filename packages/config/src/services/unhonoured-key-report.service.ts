@@ -72,7 +72,7 @@ export class UnhonouredKeyReportService {
     const scope: IUnhonouredKeyReportScope = {
       document,
       shippedTargets,
-      generatedTargets: enabledTargets.filter((target) => shippedTargets.includes(target)),
+      generatedTargets: this.listGeneratedTargets(enabledTargets, shippedTargets),
       collector,
       reportedBlocks: [],
     };
@@ -84,6 +84,21 @@ export class UnhonouredKeyReportService {
         skippedBlock = this.inspectKey(keyPath, tokens, scope) ? null : tokens;
       }
     }
+  }
+
+  /**
+   * Decides which targets are generated: enabled and shipped (R16). Only their output an
+   * unhonoured key, or an edition switch, can change.
+   *
+   * @param enabledTargets - the targets the config enables.
+   * @param shippedTargets - the targets with a registered writer.
+   * @returns the enabled targets that are shipped, in the enabled order.
+   */
+  listGeneratedTargets(
+    enabledTargets: readonly string[],
+    shippedTargets: readonly string[],
+  ): readonly string[] {
+    return enabledTargets.filter((target) => shippedTargets.includes(target));
   }
 
   /**

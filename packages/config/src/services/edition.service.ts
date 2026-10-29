@@ -10,6 +10,7 @@ import { topLevelEditionScope } from '../constants/edition-registry.constant.js'
 import type { EditionSwitch } from '../enums/edition-switch.enum.js';
 import type { IEditionDefinition } from '../interfaces/i-edition-definition.js';
 import type { IEditionSwitchDefinition } from '../interfaces/i-edition-switch-definition.js';
+import type { IEditionSwitchReportScope } from '../interfaces/i-edition-switch-report-scope.js';
 import type { IKeyPositionIndex } from '../interfaces/i-key-position-index.js';
 import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
@@ -105,34 +106,37 @@ export class EditionService {
 
   /**
    * Reports every edition switch that is on, because no M0 feature honours one yet (rulings G11,
-   * G43, G49; P1: never silently wrong output).
+   * G43, G49, G51; P1: never silently wrong output).
    *
-   * @param config - the validated config, which holds the opt-out keys.
-   * @param editions - what `resolve` returned for this config.
-   * @param positions - where the config's keys sit.
+   * @param scope - the config, its editions and key positions, and the targets being generated.
    * @param collector - receives one `Config/NotYetHonoured` per switch that is on, naming its
-   *   features, at the severity its definition gives.
+   *   features: at the severity its definition gives when a generated target's output would
+   *   change, and a Note otherwise.
    * @remarks
    * Driven by the registry: every row's switches are asked, a target switch for its own target.
+   * A target switch changes generated output only when its target is generated, and a top-level
+   * switch only when some target is; otherwise nothing built differs, so it is F2's lowest tier,
+   * as the unhonoured-key report treats a skipped target's keys (G51).
    * The finding sits on the opt-out key when the config writes it without opting out, and on the
    * edition key otherwise, because that is what switched the behaviour on. A switch is on only
    * under an edition newer than its scope's oldest, so the edition key is always written then.
    */
-  reportUnhonouredSwitches(
-    config: IStainlessConfig,
-    editions: IResolvedEditions,
-    positions: IKeyPositionIndex,
-    collector: DiagnosticCollector,
-  ): void {
+  reportUnhonouredSwitches(scope: IEditionSwitchReportScope, collector: DiagnosticCollector): void {
+    const { config, editions, positions, generatedTargets } = scope;
     for (const definition of this.editionRegistry) {
       const target = definition.scope === topLevelEditionScope ? null : definition.scope;
       const activeEdition = this.findActiveEdition(definition.scope, editions, target) ?? '';
       const location = positions.positionOf(this.resolveSwitchKeyPath(definition, config));
+      const isOutputChanged =
+        target === null ? generatedTargets.length > 0 : generatedTargets.includes(target);
       definition.switchesOn
         .filter((editionSwitch) => this.isSwitchOn(editionSwitch, editions, config, target))
-        .forEach((editionSwitch) => {
+        .map((editionSwitch) =>
+          this.toUnhonouredSwitchDiagnostic(editionSwitch, definition, activeEdition, location),
+        )
+        .forEach((diagnostic) => {
           collector.add(
-            this.toUnhonouredSwitchDiagnostic(editionSwitch, definition, activeEdition, location),
+            isOutputChanged ? diagnostic : { ...diagnostic, severity: DiagnosticSeverity.note },
           );
         });
     }

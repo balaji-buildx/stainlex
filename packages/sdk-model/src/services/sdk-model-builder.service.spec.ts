@@ -28,7 +28,7 @@ const fixtureDirectory = fileURLToPath(
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
-const { sdkModelBuilderService } = createSdkModelModule(configModule, openapiModule);
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
 
 interface IBuildOutcome {
   model: ISdkModel;
@@ -53,8 +53,7 @@ function loadSource(configPath = join(fixtureDirectory, 'stainless.yml')): ISdkM
   if (config === null || spec === null) {
     throw new Error('the acme M0 fixture did not load');
   }
-  const editions = configModule.editionService.resolve(config, collector, configDocument.positions);
-  return { spec, configDocument, config, editions };
+  return { spec, configDocument, config };
 }
 
 /**

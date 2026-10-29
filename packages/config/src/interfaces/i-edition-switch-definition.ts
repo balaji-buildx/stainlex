@@ -10,7 +10,8 @@ export interface IEditionSwitchDefinition {
   /** The features that will honour it, as written in a finding: `F11`, `F7`. */
   features: string;
   /**
-   * The severity of the `Config/NotYetHonoured` raised while it is on and not honoured.
+   * The severity of the `Config/NotYetHonoured` raised while it is on, not honoured, and would
+   * change a generated target's output. It is a Note when no generated output would change (G51).
    *
    * @remarks
    * F2's tier rule decides it: Error when the switch would change the output of a target stainlex

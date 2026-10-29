@@ -9,6 +9,6 @@ export interface IBuildSources {
   workspace: IWorkspace;
   /** The targets the config lists without `skip: true`, in config source order. */
   enabledTargets: readonly string[];
-  /** What the SDK model is built from: the spec, the config document, the config and editions. */
+  /** What the SDK model is built from: the spec, the config document and the config. */
   modelSource: ISdkModelSource;
 }

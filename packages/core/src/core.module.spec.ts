@@ -86,6 +86,27 @@ describe('createStainlexCore', () => {
     expect(outcome.isFailing).toBe(true);
   });
 
+  it('lint reports a skipped target edition switch as a Note, like the skipped key, and passes', async () => {
+    const request = prepareFixture('stainless.yml', (text) =>
+      text.replace(
+        'typescript: { package_name: acme }',
+        'typescript: { package_name: acme, skip: true, edition: typescript.2025-10-10 }',
+      ),
+    );
+
+    const outcome = await core.lint(request);
+
+    expect(
+      outcome.diagnostics
+        .filter((diagnostic) => diagnostic.code === 'Config/NotYetHonoured')
+        .map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
+    ).toEqual([
+      ['note', 'targets.typescript.skip'],
+      ['note', 'targets.typescript.edition'],
+    ]);
+    expect(outcome.isFailing).toBe(false);
+  });
+
   it('stops before the SDK model on an invalid config: failing, nothing written', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),

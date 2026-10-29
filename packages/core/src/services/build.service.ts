@@ -1,4 +1,9 @@
-import type { IConfigDocument, IStainlessConfig, IWorkspace } from '@stainlex/config';
+import type {
+  IConfigDocument,
+  IResolvedEditions,
+  IStainlessConfig,
+  IWorkspace,
+} from '@stainlex/config';
 import {
   DiagnosticSeverity,
   type DiagnosticCollector,
@@ -138,13 +143,16 @@ export class BuildService {
         ? null
         : configModule.editionService.resolve(config, collector, configDocument.positions);
     const spec = this.loadSpec(workspace, collector);
-    const enabledTargets = config === null ? [] : this.listEnabledTargets(config);
-    this.reportUnhonouredKeys(configDocument, config, enabledTargets, collector);
+    this.reportUnhonouredKeys(configDocument, config, editions, collector);
     this.stopOnFatal(collector);
-    if (config === null || editions === null || spec === null) {
+    if (config === null || spec === null) {
       return null;
     }
-    return { workspace, enabledTargets, modelSource: { spec, configDocument, config, editions } };
+    return {
+      workspace,
+      enabledTargets: this.listEnabledTargets(config),
+      modelSource: { spec, configDocument, config },
+    };
   }
 
   /**
@@ -165,22 +173,37 @@ export class BuildService {
   }
 
   /**
-   * Stage 6, which needs the validated config to know which targets are generated. An invalid
-   * config is already a failing run, so its keys are not reported a second time.
+   * Stage 6: reports every unhonoured key and every edition switch that is on. It needs the
+   * validated config to know which targets are generated; an invalid config is already a failing
+   * run, so its keys are not reported a second time.
+   *
+   * @remarks
+   * Both reports judge severity by the same generated targets, decided once by the unhonoured-key
+   * report (R16), so a skipped target's keys and its edition switches agree (G51).
    */
   private reportUnhonouredKeys(
     configDocument: IConfigDocument,
     config: IStainlessConfig | null,
-    enabledTargets: readonly string[],
+    editions: IResolvedEditions | null,
     collector: DiagnosticCollector,
   ): void {
-    if (config === null) {
+    if (config === null || editions === null) {
       return;
     }
-    this.parts.configModule.unhonouredKeyReportService.report(
-      configDocument,
-      enabledTargets,
-      this.parts.shippedTargets,
+    const { editionService, unhonouredKeyReportService } = this.parts.configModule;
+    const { shippedTargets } = this.parts;
+    const enabledTargets = this.listEnabledTargets(config);
+    unhonouredKeyReportService.report(configDocument, enabledTargets, shippedTargets, collector);
+    editionService.reportUnhonouredSwitches(
+      {
+        config,
+        editions,
+        positions: configDocument.positions,
+        generatedTargets: unhonouredKeyReportService.listGeneratedTargets(
+          enabledTargets,
+          shippedTargets,
+        ),
+      },
       collector,
     );
   }

@@ -49,7 +49,7 @@ function loadAcmeModel(): ISdkModel {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService);
-  const { sdkModelBuilderService } = createSdkModelModule(configModule, openapiModule);
+  const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
     join(fixtureDirectory, 'stainless.yml'),
@@ -62,8 +62,7 @@ function loadAcmeModel(): ISdkModel {
   if (config === null || spec === null) {
     throw new Error('the acme M0 fixture did not load');
   }
-  const editions = configModule.editionService.resolve(config, collector, configDocument.positions);
-  return sdkModelBuilderService.build({ spec, configDocument, config, editions }, collector);
+  return sdkModelBuilderService.build({ spec, configDocument, config }, collector);
 }
 
 /**

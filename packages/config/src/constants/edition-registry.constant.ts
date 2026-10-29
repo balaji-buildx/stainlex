@@ -9,7 +9,7 @@ export const topLevelEditionScope = 'topLevel';
 
 /**
  * What each edition switch changes and which features honour it, keyed by the switch so no switch
- * can be left out (F3's registry table, "Owner" column; rulings G11, G43 and G49).
+ * can be left out (F3's registry table, "Owner" column; rulings G11, G43, G49 and G51).
  *
  * @remarks
  * - No M0 feature honours a switch, so every switch that is on raises `Config/NotYetHonoured`
@@ -18,6 +18,8 @@ export const topLevelEditionScope = 'topLevel';
  * - Every switch is an Error, by F2's tier rule (G49): each would change the output of a target
  *   stainlex is generating, so building without it is output that silently diverges (P2). A config
  *   on a recent edition fails `build` until each switch is opted out or honoured.
+ * - A switch whose target is not generated (skipped, or not shipped), or a top-level switch when no
+ *   target is generated, changes no output and is reported as a Note instead (G51).
  */
 export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSwitchDefinition>> = {
   [EditionSwitch.perEndpointSecurity]: {
