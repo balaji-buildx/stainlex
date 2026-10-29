@@ -1,9 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createDefaultEsmPreset } from 'ts-jest';
 import { describe, expect, it } from 'vitest';
 
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
+import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
@@ -153,6 +157,78 @@ describe('TypeScriptPackageFilesService', () => {
       expect(script).not.toContain('\r');
       expect(script).not.toContain('undefined');
     }
+  });
+
+  describe('buildCheckConfigFiles', () => {
+    const sdkPath = join(tmpdir(), 'acme sdk');
+    const configDirectory = join(tmpdir(), 'acme check');
+    const installed = new Map([
+      ['ts-jest', join(tmpdir(), 'toolchain', 'ts-jest')],
+      ['@types/jest', join(tmpdir(), 'toolchain', '@types', 'jest')],
+      ['@types/node', join(tmpdir(), 'toolchain', '@types', 'node')],
+    ]);
+    const checkFiles = new TypeScriptPackageFilesService().buildCheckConfigFiles(config, {
+      sdkPath,
+      configDirectory,
+      resolvePackageDirectory: (packageName) => installed.get(packageName) ?? '',
+    });
+
+    /**
+     * Parses one check config file.
+     *
+     * @param path - the file's path in the config directory.
+     */
+    function parseCheckFile(path: string): unknown {
+      const content = checkFiles.find((candidate) => candidate.path === path)?.content ?? '{}';
+      return JSON.parse(content);
+    }
+
+    it('writes jest.config.json and tsconfig.json, names Jest and tsc find on their own', () => {
+      expect(checkFiles.map((file) => file.path)).toEqual(['jest.config.json', 'tsconfig.json']);
+    });
+
+    it("extends the SDK's tsconfig and adds only where its @types devDependencies live", () => {
+      expect(parseCheckFile('tsconfig.json')).toEqual({
+        extends: join(sdkPath, 'tsconfig.json'),
+        compilerOptions: {
+          typeRoots: [join(tmpdir(), 'toolchain', '@types')],
+          types: ['jest', 'node'],
+        },
+      });
+    });
+
+    it("is the SDK's Jest config with its preset written out and ts-jest found by path", () => {
+      expect(parseCheckFile('jest.config.json')).toEqual({
+        rootDir: sdkPath,
+        testEnvironment: 'node',
+        extensionsToTreatAsEsm: ['.ts', '.tsx', '.mts'],
+        transform: {
+          '^.+\\.m?tsx?$': [
+            installed.get('ts-jest'),
+            { useESM: true, tsconfig: join(configDirectory, 'tsconfig.json') },
+          ],
+        },
+        moduleNameMapper: {
+          '^acme$': '<rootDir>/src/index.ts',
+          '^acme/(.*)$': '<rootDir>/src/$1',
+        },
+        modulePathIgnorePatterns: ['<rootDir>/dist/'],
+        testPathIgnorePatterns: ['/node_modules/', '<rootDir>/scripts/'],
+      });
+    });
+
+    it("writes out exactly what ts-jest's default ESM preset holds", () => {
+      const preset = createDefaultEsmPreset();
+
+      expect(preset.extensionsToTreatAsEsm).toEqual(sdkJestPresetExpansion.extensionsToTreatAsEsm);
+      expect(preset.transform).toEqual({
+        [sdkJestPresetExpansion.transformPattern]: [
+          'ts-jest',
+          sdkJestPresetExpansion.transformOptions,
+        ],
+      });
+      expect(contentOf('jest.config.ts')).toContain(`preset: '${sdkJestConfig.preset}'`);
+    });
   });
 
   it('fails clearly when the config names no package for the typescript target', () => {

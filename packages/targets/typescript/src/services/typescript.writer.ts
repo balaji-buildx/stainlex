@@ -20,8 +20,10 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * under `tests/api-resources/` (F35). Every file is stamped with the generator version and
  * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
  *
- * The check commands are package bin specifiers, resolved from stainlex's own devDependencies and
- * run with Node in the output directory, so checking an SDK needs no network and no shell.
+ * The check commands are package bin specifiers, resolved from stainlex's own installation and run
+ * with Node, so checking an SDK needs no network and no shell. They run from a directory holding
+ * check-only configs that point them at the output (ruling G42), so `tsconfig.json` and Jest's
+ * config there are those configs, not the SDK's own.
  */
 export class TypeScriptWriter implements ITargetWriter {
   readonly target = typescriptTarget;

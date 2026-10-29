@@ -11,7 +11,10 @@ import type { TargetCheckStep } from '../enums/target-check-step.enum.js';
 export interface ITargetCheckCommand {
   /** Which verification step this command performs. */
   step: TargetCheckStep;
-  /** The executable, resolved on the `PATH` of the output directory's toolchain. */
+  /**
+   * The executable, as a package bin specifier such as `typescript/bin/tsc`, resolved from
+   * stainlex's own installation, never from above the output directory.
+   */
   command: string;
   /** The arguments, passed as an array so no shell quoting is involved. */
   args: readonly string[];

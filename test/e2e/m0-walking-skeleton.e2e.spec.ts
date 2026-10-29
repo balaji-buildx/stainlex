@@ -3,6 +3,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -10,6 +11,7 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,10 +32,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * The CLI runs from its build output under plain Node (`apps/cli/dist/main.js`), exactly as a user
  * runs it; `pnpm check` builds before it runs this suite.
  *
- * Each scenario copies the fixture into `test/e2e/.tmp/<scenario>`, inside the repository tree, never
- * the operating system's temp directory: the SDK's lint and test steps resolve its devDependencies
- * (TypeScript, Jest, ts-jest, `@types/*`) from stainlex's root `node_modules`, which is only found by
- * walking up from inside the repository.
+ * Each scenario copies the fixture into `test/e2e/.tmp/<scenario>`, except 4c, which copies it under
+ * the operating system's temp directory, outside the repository with no `node_modules` above it: a
+ * build's lint and test steps take their toolchain from stainlex's own installation (ruling G42),
+ * so where the SDK is written must not matter. Steps 2 and 3 run tsc and Jest on the output
+ * directly, from stainlex's root `node_modules`, as a developer working inside the repository
+ * would.
  *
  * Every child process runs asynchronously through `ChildProcessService`, with a time limit that
  * kills its whole process tree. A blocking spawn would stop the event loop that drains Prism's
@@ -339,6 +343,24 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
       expect(run.stdout).not.toContain('"code": "LinterCommandError"');
       expect(hashTree(previousOutputPath)).toBe(firstHash);
       expect(listWriterLeftovers(previousOutputPath)).toEqual([]);
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    '4c. a build outside the repository, with no node_modules above it, gives the same SHA-256',
+    async () => {
+      const outsideRoot = mkdtempSync(join(tmpdir(), 'stainlex-e2e-outside-'));
+      try {
+        const directory = join(outsideRoot, 'acme');
+        cpSync(fixtureDirectory, directory, { recursive: true });
+        const run = await runCli(directory, ['build', '--format', 'json']);
+        expect(run.stdout).not.toMatch(/"code": "(LinterCommandError|TestCommandError)"/);
+        expect(run.exitCode).toBe(0);
+        expect(hashTree(join(directory, outputRelativePath))).toBe(firstHash);
+      } finally {
+        rmSync(outsideRoot, { recursive: true, force: true });
+      }
     },
     testTimeoutMs,
   );

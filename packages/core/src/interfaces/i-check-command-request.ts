@@ -8,8 +8,11 @@ export interface ICheckCommandRequest {
   target: string;
   /** The step to run. */
   step: TargetCheckStep;
-  /** The directory holding the target's generated files; the command runs there. */
-  outputPath: string;
+  /**
+   * The directory the command runs in: the target's check-only config directory, which points the
+   * command at the generated files, or the generated files themselves for a target with none.
+   */
+  workingDirectory: string;
   /**
    * Variables the command needs on top of stainlex's own environment, for example
    * `TEST_API_BASE_URL` for a test step that runs against the mock server. Empty when none.

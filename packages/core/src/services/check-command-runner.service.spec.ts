@@ -88,7 +88,12 @@ describe('CheckCommandRunnerService', () => {
       writeTypeScriptProject('export const total: number = 1;\n');
 
       const passed = await runner.run(
-        { target: 'typescript', step: TargetCheckStep.lint, outputPath, environment: {} },
+        {
+          target: 'typescript',
+          step: TargetCheckStep.lint,
+          workingDirectory: outputPath,
+          environment: {},
+        },
         collector,
       );
 
@@ -104,7 +109,12 @@ describe('CheckCommandRunnerService', () => {
       writeTypeScriptProject("export const total: number = 'text';\n");
 
       const passed = await runner.run(
-        { target: 'typescript', step: TargetCheckStep.lint, outputPath, environment: {} },
+        {
+          target: 'typescript',
+          step: TargetCheckStep.lint,
+          workingDirectory: outputPath,
+          environment: {},
+        },
         collector,
       );
 
@@ -127,7 +137,12 @@ describe('CheckCommandRunnerService', () => {
       writeJestProject('expect(1 + 1).toBe(2);');
 
       const passed = await runner.run(
-        { target: 'typescript', step: TargetCheckStep.test, outputPath, environment: {} },
+        {
+          target: 'typescript',
+          step: TargetCheckStep.test,
+          workingDirectory: outputPath,
+          environment: {},
+        },
         collector,
       );
 
@@ -143,7 +158,12 @@ describe('CheckCommandRunnerService', () => {
       writeJestProject('expect(1 + 1).toBe(3);');
 
       const passed = await runner.run(
-        { target: 'typescript', step: TargetCheckStep.test, outputPath, environment: {} },
+        {
+          target: 'typescript',
+          step: TargetCheckStep.test,
+          workingDirectory: outputPath,
+          environment: {},
+        },
         collector,
       );
 
@@ -170,7 +190,7 @@ describe('CheckCommandRunnerService', () => {
         {
           target: 'typescript',
           step: TargetCheckStep.test,
-          outputPath,
+          workingDirectory: outputPath,
           environment: { TEST_API_BASE_URL: 'http://127.0.0.1:4999' },
         },
         collector,
@@ -186,7 +206,7 @@ describe('CheckCommandRunnerService', () => {
       {
         target: 'typescript',
         step: TargetCheckStep.lint,
-        outputPath: join(outputPath, 'missing'),
+        workingDirectory: join(outputPath, 'missing'),
         environment: {},
       },
       collector,
@@ -224,13 +244,21 @@ describe('CheckCommandRunnerService', () => {
       writeTypeScriptProject(`${lines.join('\n')}\n`);
 
       await noisyRunner.run(
-        { target: 'noisy', step: TargetCheckStep.test, outputPath, environment: {} },
+        {
+          target: 'noisy',
+          step: TargetCheckStep.test,
+          workingDirectory: outputPath,
+          environment: {},
+        },
         collector,
       );
 
       const [diagnostic] = collector.list();
       expect(diagnostic?.message.length).toBeLessThan(5000);
       expect(diagnostic?.message).toContain('sample.ts(3000,');
+      // LF only, and the cut tail starts at a whole line, not mid-word.
+      expect(diagnostic?.message).not.toContain('\r');
+      expect(diagnostic?.message.split('\n')[1]).toMatch(/^sample\.ts\(\d+,\d+\): error TS2322/);
     },
   );
 
@@ -259,7 +287,12 @@ describe('CheckCommandRunnerService', () => {
       writeTypeScriptProject('export const total: number = 1;\n');
 
       const passed = await impatientRunner.run(
-        { target: 'watching', step: TargetCheckStep.test, outputPath, environment: {} },
+        {
+          target: 'watching',
+          step: TargetCheckStep.test,
+          workingDirectory: outputPath,
+          environment: {},
+        },
         collector,
       );
 
@@ -283,7 +316,12 @@ describe('CheckCommandRunnerService', () => {
       );
 
       const passed = await runner.run(
-        { target: 'typescript', step: TargetCheckStep.test, outputPath, environment: {} },
+        {
+          target: 'typescript',
+          step: TargetCheckStep.test,
+          workingDirectory: outputPath,
+          environment: {},
+        },
         collector,
       );
 
@@ -295,7 +333,12 @@ describe('CheckCommandRunnerService', () => {
   it('is an internal fault, not a finding, when no writer is registered for the target', async () => {
     await expect(
       runner.run(
-        { target: 'python', step: TargetCheckStep.lint, outputPath, environment: {} },
+        {
+          target: 'python',
+          step: TargetCheckStep.lint,
+          workingDirectory: outputPath,
+          environment: {},
+        },
         collector,
       ),
     ).rejects.toBeInstanceOf(CheckCommandUnavailableException);
@@ -317,7 +360,12 @@ describe('CheckCommandRunnerService', () => {
     );
 
     const passed = await lintOnlyRunner.run(
-      { target: 'lint-only', step: TargetCheckStep.test, outputPath, environment: {} },
+      {
+        target: 'lint-only',
+        step: TargetCheckStep.test,
+        workingDirectory: outputPath,
+        environment: {},
+      },
       collector,
     );
 
@@ -340,7 +388,12 @@ describe('CheckCommandRunnerService', () => {
 
     await expect(
       strangeRunner.run(
-        { target: 'strange', step: TargetCheckStep.lint, outputPath, environment: {} },
+        {
+          target: 'strange',
+          step: TargetCheckStep.lint,
+          workingDirectory: outputPath,
+          environment: {},
+        },
         collector,
       ),
     ).rejects.toBeInstanceOf(CheckCommandUnavailableException);

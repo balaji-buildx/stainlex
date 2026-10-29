@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@stainlex/diagnostics": "workspace:*",
-    "@stainlex/sdk-model": "workspace:*"
+    "@stainlex/sdk-model": "workspace:*",
+    "@stoplight/prism-cli": "5.16.0"
   }
 }

@@ -1,6 +1,10 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { type AddressInfo, createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { ICheckConfigContext } from '@stainlex/artefacts';
+import type { IStainlessConfig } from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
 import { mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
 import { type IOutputFile, TargetCheckStep } from '@stainlex/writer-kit';
@@ -11,6 +15,9 @@ import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js'
 import type { ITargetBuildParts } from '../interfaces/i-target-build-parts.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
+
+/** The name prefix of the directory, in the operating system's temp directory, a check runs from. */
+const checkDirectoryPrefix = 'stainlex-check-';
 
 /**
  * The write-targets stage of a build: for each target to build, write its files and artefacts into
@@ -34,6 +41,10 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  *   `finally`, so a failing or throwing test step never leaves a Prism process behind.
  * - The test step is skipped when the lint step fails: a test run over code that does not compile
  *   only repeats the same finding.
+ * - The checks run from a new directory outside the SDK's tree that holds the target's check-only
+ *   configs, which give the toolchain to the checks by absolute path from stainlex's installation
+ *   (ruling G42). A build therefore works wherever the SDK is written, with no `node_modules` above
+ *   it, and nothing is ever linked into the SDK's tree.
  * - A deliberate failure (`DomainException`) ends the stage and is returned with the targets built
  *   before it, so the caller can report both; anything else is an internal fault and propagates.
  */
@@ -116,11 +127,17 @@ export class TargetBuildService {
       ...this.buildArtefactFiles(selectedTarget, inputs),
       mockSpecFile,
     ]);
-    const checksPassed = await this.runChecks(
-      writer.target,
+    const checksPassed = await this.runInCheckDirectory(
+      selectedTarget,
+      inputs.config,
       prepared.temporaryPath,
-      join(prepared.temporaryPath, mockSpecFile.path),
-      collector,
+      (workingDirectory) =>
+        this.runChecks(
+          writer.target,
+          workingDirectory,
+          join(prepared.temporaryPath, mockSpecFile.path),
+          collector,
+        ),
     ).catch(async (error: unknown) => {
       // The check's own failure is what the user must see. A temporary directory that cannot be
       // deleted on top of it has a fresh random name, so no later run trips over it.
@@ -160,19 +177,88 @@ export class TargetBuildService {
   }
 
   /**
-   * Runs the lint step, then the test step against a mock server, inside the prepared directory.
+   * Writes the target's check-only configs into a new directory outside the SDK's tree, runs the
+   * checks with it, and deletes it afterwards, whatever happened.
    *
+   * @param selectedTarget - the target being checked.
+   * @param config - the validated config, which the configs read (the package name).
+   * @param sdkPath - the prepared SDK directory.
+   * @param check - runs the checks from the directory it is given.
+   * @returns what `check` returned.
+   * @remarks
+   * - The checks run from the config directory, where `tsc -p tsconfig.json` and `jest` find the
+   *   check-only configs, which point them back at `sdkPath`. A target with no check-only configs
+   *   is checked from `sdkPath` itself.
+   * - The directory comes from `mkdtemp`, which creates it exclusively under a fresh name. Its name
+   *   never reaches the output, so it does not go through `IRandom`.
+   * - Deleting it is best effort: a leftover in the operating system's temp directory is clutter,
+   *   and must not hide the check's own outcome.
+   */
+  private async runInCheckDirectory(
+    selectedTarget: ISelectedTarget,
+    config: IStainlessConfig,
+    sdkPath: string,
+    check: (workingDirectory: string) => Promise<boolean>,
+  ): Promise<boolean> {
+    const configDirectory = await mkdtemp(join(tmpdir(), checkDirectoryPrefix));
+    try {
+      const configFiles = this.buildCheckConfigFiles(selectedTarget, config, {
+        sdkPath,
+        configDirectory,
+        resolvePackageDirectory: (packageName) =>
+          this.parts.checkCommandRunnerService.resolveInstalledPath(
+            selectedTarget.writer.target,
+            packageName,
+          ),
+      });
+      for (const file of configFiles) {
+        await writeFile(join(configDirectory, file.path), file.content, 'utf8');
+      }
+      return await check(configFiles.length === 0 ? sdkPath : configDirectory);
+    } finally {
+      await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Builds the target's check-only configs.
+   *
+   * @remarks
+   * M0 has them for TypeScript only, beside its other artefacts (F34), so any other target gets
+   * none and is checked inside its own output.
+   */
+  private buildCheckConfigFiles(
+    selectedTarget: ISelectedTarget,
+    config: IStainlessConfig,
+    context: ICheckConfigContext,
+  ): readonly IOutputFile[] {
+    if (selectedTarget.writer.target !== this.parts.typeScriptWriter.target) {
+      return [];
+    }
+    return this.parts.artefactsModule.typeScriptPackageFilesService.buildCheckConfigFiles(
+      config,
+      context,
+    );
+  }
+
+  /**
+   * Runs the lint step, then the test step against a mock server.
+   *
+   * @param target - the target being checked.
+   * @param workingDirectory - where the commands run.
+   * @param mockSpecPath - the spec the mock server serves.
+   * @param collector - receives a failed step's diagnostic.
    * @returns `true` when both passed.
    */
   private async runChecks(
     target: string,
-    checkPath: string,
+    workingDirectory: string,
     mockSpecPath: string,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { checkCommandRunnerService, mockServer } = this.parts;
     const lintPassed = await checkCommandRunnerService.run(
-      { target, step: TargetCheckStep.lint, outputPath: checkPath, environment: {} },
+      { target, step: TargetCheckStep.lint, workingDirectory, environment: {} },
       collector,
     );
     if (!lintPassed) {
@@ -184,7 +270,7 @@ export class TargetBuildService {
         {
           target,
           step: TargetCheckStep.test,
-          outputPath: checkPath,
+          workingDirectory,
           environment: { [testBaseUrlVariable]: mockServerHandle.baseUrl },
         },
         collector,

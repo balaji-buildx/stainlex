@@ -1,13 +1,17 @@
+import { dirname, join } from 'node:path';
+
 import type { IStainlessConfig } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.js';
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
+import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { sdkMockScript } from '../constants/sdk-mock-script.constant.js';
 import { defaultSdkLicense, initialSdkVersion } from '../constants/sdk-package.constant.js';
 import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
+import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
 
 /** The target whose package this service describes; it names the config section and the failure. */
 const target = 'typescript';
@@ -17,6 +21,18 @@ const sourceDirectories = ['src', 'tests', 'examples'];
 
 /** Characters that mean something in a regular expression, which a package name may contain (`.`). */
 const regularExpressionSpecials = /[.*+?^$()|[\]\\{}]/g;
+
+/** The SDK's own tsconfig, and the name of the check-only one that extends it. */
+const tsconfigFileName = 'tsconfig.json';
+
+/** The check-only Jest config, a name Jest finds on its own in the directory it runs in. */
+const checkJestConfigFileName = 'jest.config.json';
+
+/** The package whose transformer the SDK's Jest preset names. */
+const tsJestPackageName = 'ts-jest';
+
+/** The scope of the type packages the SDK declares, `@types/node` and `@types/jest`. */
+const typesScope = '@types/';
 
 /**
  * Writes the files that turn a generated TypeScript source tree into an npm package that builds,
@@ -37,17 +53,73 @@ export class TypeScriptPackageFilesService {
    * @throws MissingPackageNameException when `targets.typescript.package_name` is absent.
    */
   build(model: ISdkModel, config: IStainlessConfig): readonly IOutputFile[] {
-    const packageName = config.targets?.typescript?.package_name;
-    if (packageName === undefined) {
-      throw new MissingPackageNameException(target);
-    }
+    const packageName = this.requirePackageName(config);
     return [
       { path: 'jest.config.ts', content: this.buildJestConfig(packageName) },
       { path: 'package.json', content: this.buildPackageJson(model, packageName) },
       { path: 'scripts/mock', content: sdkMockScript },
       { path: 'scripts/test', content: sdkTestScript },
       { path: 'tsconfig.build.json', content: this.buildBuildTsconfig() },
-      { path: 'tsconfig.json', content: this.buildTsconfig(packageName) },
+      { path: tsconfigFileName, content: this.buildTsconfig(packageName) },
+    ];
+  }
+
+  /**
+   * Builds the configs the SDK's lint and test steps run with, held outside the SDK's tree, so the
+   * steps find their toolchain in stainlex's installation rather than above the SDK (ruling G42).
+   *
+   * @param config - the validated config, which names the package.
+   * @param context - the SDK directory, the directory these configs go in, and the toolchain.
+   * @returns `jest.config.json` and `tsconfig.json`, with paths relative to
+   *   `context.configDirectory`. The checks run in that directory, where `tsc -p tsconfig.json` and
+   *   `jest` each find their config.
+   * @throws MissingPackageNameException when `targets.typescript.package_name` is absent.
+   * @remarks
+   * - The tsconfig extends the SDK's own, so it checks exactly the SDK's files with its options,
+   *   and adds only where the SDK's `@types` devDependencies are installed.
+   * - The Jest config is the SDK's `jest.config.ts` with its preset written out, because the preset
+   *   names its transformer `ts-jest`, which Jest would look for above the SDK. Its `rootDir` is
+   *   the SDK, and ts-jest type-checks with the check-only tsconfig.
+   * - The SDK's own `jest.config.ts` is not read: Jest would need ts-node to load it.
+   */
+  buildCheckConfigFiles(
+    config: IStainlessConfig,
+    context: ICheckConfigContext,
+  ): readonly IOutputFile[] {
+    const packageName = this.requirePackageName(config);
+    const typePackageNames = Object.keys(sdkDevDependencies).filter((name) =>
+      name.startsWith(typesScope),
+    );
+    const typeRoots = typePackageNames.map((name) =>
+      dirname(context.resolvePackageDirectory(name)),
+    );
+    const checkJestConfig = {
+      rootDir: context.sdkPath,
+      testEnvironment: sdkJestConfig.testEnvironment,
+      extensionsToTreatAsEsm: sdkJestPresetExpansion.extensionsToTreatAsEsm,
+      transform: {
+        [sdkJestPresetExpansion.transformPattern]: [
+          context.resolvePackageDirectory(tsJestPackageName),
+          {
+            ...sdkJestPresetExpansion.transformOptions,
+            tsconfig: join(context.configDirectory, tsconfigFileName),
+          },
+        ],
+      },
+      moduleNameMapper: this.buildModuleNameMapper(packageName),
+      modulePathIgnorePatterns: sdkJestConfig.modulePathIgnorePatterns,
+      testPathIgnorePatterns: sdkJestConfig.testPathIgnorePatterns,
+    };
+    const checkTsconfig = {
+      extends: join(context.sdkPath, tsconfigFileName),
+      compilerOptions: {
+        typeRoots: [...new Set(typeRoots)],
+        types: typePackageNames.map((name) => name.slice(typesScope.length)),
+      },
+    };
+    return [
+      { path: checkJestConfigFileName, content: toJson(checkJestConfig) },
+      { path: tsconfigFileName, content: toJson(checkTsconfig) },
     ];
   }
 
@@ -111,23 +183,50 @@ export class TypeScriptPackageFilesService {
    * @param packageName - the npm package name.
    */
   private buildJestConfig(packageName: string): string {
-    // The pattern sits inside a quoted string in the config, so each backslash is written twice.
-    const escapedName = packageName.replace(regularExpressionSpecials, '\\\\$&');
+    const moduleNameMapperLines = Object.entries(this.buildModuleNameMapper(packageName)).map(
+      ([pattern, replacement]) => `    ${toQuoted(pattern)}: ${toQuoted(replacement)},`,
+    );
     return `import type { JestConfigWithTsJest } from 'ts-jest';
 
 const config: JestConfigWithTsJest = {
-  preset: 'ts-jest/presets/default-esm',
-  testEnvironment: 'node',
+  preset: ${toQuoted(sdkJestConfig.preset)},
+  testEnvironment: ${toQuoted(sdkJestConfig.testEnvironment)},
   moduleNameMapper: {
-    '^${escapedName}$': '<rootDir>/src/index.ts',
-    '^${escapedName}/(.*)$': '<rootDir>/src/$1',
+${moduleNameMapperLines.join('\n')}
   },
-  modulePathIgnorePatterns: ['<rootDir>/dist/'],
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/scripts/'],
+  modulePathIgnorePatterns: ${toQuotedList(sdkJestConfig.modulePathIgnorePatterns)},
+  testPathIgnorePatterns: ${toQuotedList(sdkJestConfig.testPathIgnorePatterns)},
 };
 
 export default config;
 `;
+  }
+
+  /**
+   * Maps the package's own name to its sources, so a test imports the SDK as a user would.
+   *
+   * @param packageName - the npm package name.
+   * @returns the Jest `moduleNameMapper`: the bare name first, then its subpaths.
+   */
+  private buildModuleNameMapper(packageName: string): Record<string, string> {
+    const escapedName = packageName.replace(regularExpressionSpecials, '\\$&');
+    return {
+      [`^${escapedName}$`]: '<rootDir>/src/index.ts',
+      [`^${escapedName}/(.*)$`]: '<rootDir>/src/$1',
+    };
+  }
+
+  /**
+   * @param config - the validated config.
+   * @returns `targets.typescript.package_name`.
+   * @throws MissingPackageNameException when it is absent.
+   */
+  private requirePackageName(config: IStainlessConfig): string {
+    const packageName = config.targets?.typescript?.package_name;
+    if (packageName === undefined) {
+      throw new MissingPackageNameException(target);
+    }
+    return packageName;
   }
 }
 
@@ -138,4 +237,23 @@ export default config;
  */
 function toJson(value: object): string {
   return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+/**
+ * Writes a string as a single-quoted TypeScript literal.
+ *
+ * @param text - the string. It never holds a quote: it is a package name pattern or a fixed path.
+ * @returns the literal, with each backslash written twice.
+ */
+function toQuoted(text: string): string {
+  return `'${text.replaceAll('\\', '\\\\')}'`;
+}
+
+/**
+ * Writes strings as a single-line TypeScript array of quoted literals.
+ *
+ * @param items - the strings.
+ */
+function toQuotedList(items: readonly string[]): string {
+  return `[${items.map(toQuoted).join(', ')}]`;
 }

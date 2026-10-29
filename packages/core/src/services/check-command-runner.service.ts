@@ -23,6 +23,9 @@ const failureCodeByStep: Record<TargetCheckStep, string> = {
 /** How much of a failing command's output is put in the diagnostic: the end, where the cause is. */
 const outputTailChars = 2000;
 
+/** A line break as Windows, old Mac or POSIX tools write it. */
+const lineBreakPattern = /\r\n?/g;
+
 /**
  * Asks every check command for plain text. Tools that colour their output (Jest, through chalk)
  * would otherwise put ANSI escape codes into the diagnostic message.
@@ -39,9 +42,9 @@ const plainOutputEnvironment: Readonly<Record<string, string>> = {
  * @remarks
  * Each command is a package bin specifier such as `typescript/bin/tsc`, declared by the target
  * writer. It is resolved from stainlex's own installation and run with `process.execPath`, never
- * through a shell, so the same code runs on Windows and Linux and the output path may contain
- * spaces. The working directory is the output path, and the environment is stainlex's own plus the
- * request's variables, with colour turned off.
+ * through a shell, so the same code runs on Windows and Linux and paths may contain spaces. The
+ * working directory is the request's, and the environment is stainlex's own plus the request's
+ * variables, with colour turned off.
  *
  * A command that runs past the time limit is killed with every process it started and reported as
  * its step's failure, so a hung test runner cannot hang `stainlex build`.
@@ -63,7 +66,8 @@ export class CheckCommandRunnerService {
   /**
    * Runs one verification step of one target.
    *
-   * @param request - the target, the step, the output path and the extra environment variables.
+   * @param request - the target, the step, the working directory and the extra environment
+   *   variables.
    * @param collector - receives a `LinterCommandError` or `TestCommandError` when the step fails.
    * @returns `true` when the step passed or the target declares no command for it, `false` when it
    *   failed.
@@ -83,8 +87,8 @@ export class CheckCommandRunnerService {
     const outcome = this.toCheckCommandOutcome(
       await this.childProcessService.run({
         command: process.execPath,
-        args: [this.resolveCommandPath(target, checkCommand.command), ...checkCommand.args],
-        cwd: request.outputPath,
+        args: [this.resolveInstalledPath(target, checkCommand.command), ...checkCommand.args],
+        cwd: request.workingDirectory,
         environment: { ...plainOutputEnvironment, ...request.environment },
         timeoutMs: this.timeoutMs,
         outputLimitChars: outputTailChars,
@@ -105,22 +109,28 @@ export class CheckCommandRunnerService {
   }
 
   /**
-   * Finds a package bin on disk by walking the `node_modules` directories above this file.
+   * Finds a package, or a file inside one, in stainlex's own installation by walking the
+   * `node_modules` directories above this file: a check's toolchain (ruling G42).
    *
+   * @param target - the target whose check needs it, for the exception message.
+   * @param specifier - a package (`ts-jest`, `@types/node`) or a path inside one, such as the bin
+   *   `typescript/bin/tsc`.
+   * @returns its absolute path.
+   * @throws CheckCommandUnavailableException when it is not installed with stainlex.
    * @remarks
    * Not `require.resolve` on the specifier itself: a package's `exports` map may hide a bin path
-   * (`jest/bin/jest.js` is exported only as `jest/bin/jest`), and a bin is a file to run, not a
-   * module to import.
+   * (`jest/bin/jest.js` is exported only as `jest/bin/jest`), a bin is a file to run, not a module
+   * to import, and a type package has no entry point at all.
    */
-  private resolveCommandPath(target: string, command: string): string {
-    const searchDirectories = this.nodeRequire.resolve.paths(command) ?? [];
+  resolveInstalledPath(target: string, specifier: string): string {
+    const searchDirectories = this.nodeRequire.resolve.paths(specifier) ?? [];
     const found = searchDirectories
-      .map((directory) => join(directory, command))
+      .map((directory) => join(directory, specifier))
       .find((candidate) => existsSync(candidate));
     if (found === undefined) {
       throw new CheckCommandUnavailableException(
         target,
-        `${command} is not installed with stainlex`,
+        `${specifier} is not installed with stainlex`,
       );
     }
     return found;
@@ -128,12 +138,20 @@ export class CheckCommandRunnerService {
 
   /**
    * Says how a command ended, keeping the tail of everything it printed.
+   *
+   * @remarks
+   * The tail is LF only, so a diagnostic reads the same from every platform's tools, and when the
+   * output was cut to fit, it starts at the first whole line rather than mid-word.
    */
   private toCheckCommandOutcome(childOutcome: IChildProcessOutcome): ICheckCommandOutcome {
+    const output = childOutcome.output.replace(lineBreakPattern, '\n');
+    // The child process keeps the last `outputTailChars` characters, one fewer when that would
+    // split a surrogate pair, so output this long may have been cut.
+    const isCut = childOutcome.output.length >= outputTailChars - 1;
     return {
       succeeded: childOutcome.exitCode === 0 && !childOutcome.timedOut,
       summary: this.describeEnding(childOutcome),
-      outputTail: childOutcome.output.trim(),
+      outputTail: (isCut ? output.slice(output.indexOf('\n') + 1) : output).trim(),
     };
   }
 

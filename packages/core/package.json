@@ -24,6 +24,11 @@
     "@stainlex/sdk-model": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
     "@stainlex/target-typescript": "workspace:*",
-    "@stainlex/writer-kit": "workspace:*"
+    "@stainlex/writer-kit": "workspace:*",
+    "@types/jest": "29.5.14",
+    "@types/node": "^24.0.0",
+    "jest": "29.7.0",
+    "ts-jest": "29.4.15",
+    "typescript": "^5.7.3"
   }
 }
