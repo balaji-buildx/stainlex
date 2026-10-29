@@ -87,7 +87,7 @@ export const fetchWithRetries = async (
       return attempt;
     }
     if (retryIndex >= options.maxRetries || !isRetryable(attempt)) {
-      throw attempt instanceof Response ? await toStatusError(attempt) : attempt;
+      throw attempt instanceof Response ? await toStatusError(attempt, options.signal) : attempt;
     }
     const responseHeaders = attempt instanceof Response ? attempt.headers : new Headers();
     if (attempt instanceof Response) {
@@ -117,6 +117,10 @@ const readServerDelayMs = (responseHeaders: Headers): number | undefined => {
 /**
  * One attempt, bounded by the timeout and by the caller's signal. A failure to get any response is
  * returned as an error rather than thrown, so the retry loop decides what happens next.
+ *
+ * The timeout covers the wait for the response headers. The caller's signal stays linked to the
+ * attempt once a response arrives, so aborting while its body is still being read cancels the read
+ * too; the listener runs at most once and lives no longer than the caller's signal.
  */
 const attemptFetch = async (
   url: string,
@@ -139,6 +143,7 @@ const attemptFetch = async (
   try {
     return await options.fetch(url, { ...init, signal: controller.signal });
   } catch (error) {
+    options.signal?.removeEventListener('abort', abortAttempt);
     if (isAbortedByCaller()) {
       return new APIUserAbortError();
     }
@@ -148,7 +153,6 @@ const attemptFetch = async (
     return new APIConnectionError({ cause: error instanceof Error ? error : undefined });
   } finally {
     clearTimeout(timer);
-    options.signal?.removeEventListener('abort', abortAttempt);
   }
 };
 
@@ -159,8 +163,23 @@ const isRetryable = (attempt: Response | APIError): boolean => {
   return attempt instanceof APIConnectionError;
 };
 
-const toStatusError = async (response: Response): Promise<APIError> => {
-  const text = await response.text().catch(() => '');
+/**
+ * Builds the status error for a failed response from its body. An abort while the body is read
+ * surfaces as the abort, not as a status error.
+ */
+const toStatusError = async (
+  response: Response,
+  signal: AbortSignal | null | undefined,
+): Promise<APIError> => {
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    if (signal?.aborted === true) {
+      return new APIUserAbortError();
+    }
+    text = '';
+  }
   const body = parseJSONObject(text);
   const message = body === undefined && text !== '' ? text : undefined;
   return APIError.generate(response.status, body, message, response.headers);

@@ -1,6 +1,7 @@
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
 export { DuplicateTargetWriterException } from './exceptions/duplicate-target-writer.exception.js';
 export { OutputWriteFailedException } from './exceptions/output-write-failed.exception.js';
+export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetWriterContext } from './interfaces/i-target-writer-context.js';

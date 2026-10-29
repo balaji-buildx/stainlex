@@ -1,5 +1,5 @@
-import { StainlexError } from '../core/error';
-import { APIPromise } from '../core/resource';
+import { APIUserAbortError, StainlexError } from '../core/error';
+import { APIPromise } from '../core/api-promise';
 import { buildHeaders, type HeadersLike } from './headers';
 import { fetchWithRetries, type Fetch, type RetryPolicy } from './retry';
 
@@ -83,7 +83,16 @@ const sendRequest = async <Rsp>(
       signal: options.signal,
     },
   );
-  return parseResponse<Rsp>(response);
+  try {
+    return await parseResponse<Rsp>(response);
+  } catch (error) {
+    // The caller's signal stays linked to the request while the body is read, so an abort there
+    // surfaces as the abort rather than as a failed read.
+    if (options.signal?.aborted === true) {
+      throw new APIUserAbortError();
+    }
+    throw error;
+  }
 };
 
 const buildURL = (baseURL: string, path: string, query: object | undefined | null): string => {
@@ -99,7 +108,7 @@ const buildURL = (baseURL: string, path: string, query: object | undefined | nul
 };
 
 /**
- * Encodes one query value as Stainless SDKs do (comma-separated arrays): `undefined` is left out and
+ * Encodes one query value, joining an array's items with commas: `undefined` is left out and
  * `null` is sent empty. Nested objects are not supported yet, so one is refused rather than dropped.
  */
 const encodeQueryValue = (name: string, value: unknown): string | undefined => {

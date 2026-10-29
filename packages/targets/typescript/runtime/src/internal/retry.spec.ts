@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { APIConnectionError, BadRequestError } from '../core/error';
+import {
+  APIConnectionError,
+  APIConnectionTimeoutError,
+  APIUserAbortError,
+  BadRequestError,
+} from '../core/error';
 import { calculateRetryDelayMs, fetchWithRetries, type RetryOptions } from './retry';
 
 type FakeServer = { fetch: RetryOptions['fetch']; calls: () => number };
@@ -116,6 +121,65 @@ describe('fetchWithRetries', () => {
     await expect(fetchWithRetries('https://api.acme.example/x', {}, buildOptions(fetch, []))).rejects.toThrow(
       '404 no such card',
     );
+  });
+});
+
+/**
+ * A fetch that never answers on its own: it rejects only when its attempt's signal aborts, as a real
+ * fetch does. It counts how often it was called.
+ */
+function hangUntilAborted(): FakeServer {
+  let calls = 0;
+  return {
+    fetch: (_url: string, init?: RequestInit): Promise<Response> => {
+      calls += 1;
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('This operation was aborted', 'AbortError'));
+        });
+      });
+    },
+    calls: (): number => calls,
+  };
+}
+
+describe('fetchWithRetries cancellation', () => {
+  it('raises APIUserAbortError when the caller aborts, and does not retry', async () => {
+    const server = hangUntilAborted();
+    const caller = new AbortController();
+    const delays: number[] = [];
+
+    const call = fetchWithRetries(
+      'https://api.acme.example/x',
+      {},
+      {
+        ...buildOptions(server.fetch, delays),
+        signal: caller.signal,
+      },
+    );
+    caller.abort();
+
+    await expect(call).rejects.toBeInstanceOf(APIUserAbortError);
+    expect(server.calls()).toBe(1);
+    expect(delays).toEqual([]);
+  });
+
+  it('raises APIConnectionTimeoutError once every timed-out attempt is spent', async () => {
+    const server = hangUntilAborted();
+    const delays: number[] = [];
+
+    const call = fetchWithRetries(
+      'https://api.acme.example/x',
+      {},
+      {
+        ...buildOptions(server.fetch, delays),
+        timeout: 5,
+      },
+    );
+
+    await expect(call).rejects.toBeInstanceOf(APIConnectionTimeoutError);
+    expect(server.calls()).toBe(3);
+    expect(delays).toEqual([500, 1000]);
   });
 });
 

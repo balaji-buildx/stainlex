@@ -6,10 +6,11 @@ import {
   SecuritySchemeKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
-import { UnwritableSdkModelException } from '../exceptions/unwritable-sdk-model.exception.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
@@ -167,8 +168,18 @@ export class ClientClassService {
 
   /**
    * Writes `authHeaders()`: the credentials each security scheme sends (F11).
+   *
+   * @throws UnwritableSdkModelException for more than one scheme: every scheme M0 writes sets
+   *   `Authorization`, so a second one would silently replace the first.
    */
   private buildAuthHeadersMember(client: IClientModel): ITypeScriptMember {
+    if (client.securitySchemes.length > 1) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        `client ${client.className}`,
+        `${client.securitySchemes.length} security schemes would each set the Authorization header`,
+      );
+    }
     const entries = client.securitySchemes.map((scheme) => this.renderAuthHeader(client, scheme));
     return {
       docComment: null,
@@ -183,6 +194,7 @@ export class ClientClassService {
     const option = client.options.find((candidate) => candidate.securitySchemeName === scheme.name);
     if (scheme.kind !== SecuritySchemeKind.bearer || option === undefined) {
       throw new UnwritableSdkModelException(
+        typescriptTarget,
         `security scheme ${scheme.name}`,
         `${scheme.kind} credentials; M0 writes bearer tokens only`,
       );

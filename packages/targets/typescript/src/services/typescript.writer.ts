@@ -7,6 +7,7 @@ import {
   TargetCheckStep,
 } from '@stainlex/writer-kit';
 
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
 /**
@@ -22,7 +23,7 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * run with Node in the output directory, so checking an SDK needs no network and no shell.
  */
 export class TypeScriptWriter implements ITargetWriter {
-  readonly target = 'typescript';
+  readonly target = typescriptTarget;
 
   readonly checkCommands: readonly ITargetCheckCommand[] = [
     {

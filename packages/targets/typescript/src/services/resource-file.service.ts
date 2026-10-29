@@ -50,10 +50,8 @@ export class ResourceFileService {
     return {
       path: `src/resources/${this.typeScriptNamingService.toFileName(resource.name)}.ts`,
       imports: [
-        this.sourceFileRendererService.buildNamedImport('../core/resource', [
-          'APIResource',
-          'APIPromise',
-        ]),
+        this.sourceFileRendererService.buildNamedImport('../core/resource', ['APIResource']),
+        this.sourceFileRendererService.buildNamedImport('../core/api-promise', ['APIPromise']),
         this.sourceFileRendererService.buildNamedImport('../internal/request-options', [
           'RequestOptions',
         ]),

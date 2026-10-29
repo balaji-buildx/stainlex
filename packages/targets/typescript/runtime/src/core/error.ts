@@ -1,5 +1,5 @@
 /**
- * The root of every error this SDK throws. The target writer renames it to `<Client>Error`.
+ * The root of every error this SDK throws.
  *
  * Client-side failures, such as a missing API key or an ambiguous base URL, are thrown as this class
  * directly; anything to do with a request is an `APIError`.

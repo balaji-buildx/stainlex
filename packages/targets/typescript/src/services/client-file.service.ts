@@ -1,8 +1,9 @@
 import type { IClientModel, IClientOptionModel, ISdkModel } from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
-import { UnwritableSdkModelException } from '../exceptions/unwritable-sdk-model.exception.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
@@ -41,13 +42,17 @@ export class ClientFileService {
   buildClientFile(model: ISdkModel): ITypeScriptSourceFile {
     const { client } = model;
     if (client.environments.length === 0) {
-      throw new UnwritableSdkModelException(`client ${client.className}`, 'no environments');
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        `client ${client.className}`,
+        'no environments',
+      );
     }
     return {
       path: 'src/client.ts',
       imports: [
         this.sourceFileRendererService.buildNamespaceImport('./core/error', 'Errors'),
-        this.sourceFileRendererService.buildNamedImport('./core/resource', ['APIPromise']),
+        this.sourceFileRendererService.buildNamedImport('./core/api-promise', ['APIPromise']),
         this.sourceFileRendererService.buildNamedImport('./internal/env', ['readEnv']),
         this.sourceFileRendererService.buildNamedImport('./internal/headers', ['type HeadersLike']),
         this.sourceFileRendererService.buildNamedImport('./internal/request-options', [
@@ -81,7 +86,7 @@ export class ClientFileService {
     const { className } = model.client;
     const reExports = [
       this.sourceFileRendererService.buildNamedImport('./client', [`${className} as default`]),
-      this.sourceFileRendererService.buildNamedImport('./core/resource', ['APIPromise']),
+      this.sourceFileRendererService.buildNamedImport('./core/api-promise', ['APIPromise']),
       this.sourceFileRendererService.buildNamedImport('./client', [
         className,
         'type ClientOptions',

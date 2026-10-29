@@ -11,10 +11,13 @@ import {
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { TargetCheckStep, type IOutputFile } from '@stainlex/writer-kit';
+import {
+  TargetCheckStep,
+  type IOutputFile,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { UnwritableSdkModelException } from '../exceptions/unwritable-sdk-model.exception.js';
 import { createTypescriptModule } from '../typescript.module.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -89,9 +92,10 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('writes exactly: src/client.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts', () => {
+  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual([
       'src/client.ts',
+      'src/core/api-promise.ts',
       'src/core/error.ts',
       'src/core/resource.ts',
       'src/index.ts',
@@ -164,8 +168,16 @@ describe('TypeScriptWriter', () => {
       "import type { Acme } from '../client';",
     );
     expect(contentOf(files, 'src/index.ts')).toContain('AcmeError,');
+    expect(contentOf(files, 'src/index.ts')).toContain(
+      "export { APIPromise } from './core/api-promise';",
+    );
+  });
+
+  it('ships no text about how the SDK was generated: no placeholder and no target writer', () => {
     for (const file of files) {
-      expect(file.content, file.path).not.toMatch(/Stainlex(Client|Error)/);
+      expect(file.content, file.path).not.toMatch(
+        /target writer|StainlexClient|StainlexError|placeholder/i,
+      );
     }
   });
 
@@ -204,6 +216,7 @@ describe('TypeScriptWriter', () => {
 
     await expect(typeScriptWriter.write(basicModel, context)).rejects.toThrow(
       new UnwritableSdkModelException(
+        'typescript',
         'security scheme BearerAuth',
         'basic credentials; M0 writes bearer tokens only',
       ),
@@ -227,6 +240,62 @@ describe('TypeScriptWriter', () => {
 
     await expect(typeScriptWriter.write(headerModel, context)).rejects.toThrow(
       'cannot write method accounts.create yet: params sent in header',
+    );
+  });
+
+  it('raises the refusal as a domain failure that exits 1', async () => {
+    const basicModel: ISdkModel = {
+      ...model,
+      client: {
+        ...model.client,
+        securitySchemes: model.client.securitySchemes.map((scheme) => ({
+          ...scheme,
+          kind: SecuritySchemeKind.basic,
+        })),
+      },
+    };
+
+    await expect(typeScriptWriter.write(basicModel, context)).rejects.toMatchObject({
+      code: 'unwritableSdkModel',
+      exitCode: 1,
+      target: 'typescript',
+    });
+  });
+
+  it('refuses two security schemes rather than letting one Authorization header replace the other', async () => {
+    const [scheme] = model.client.securitySchemes;
+    const [option] = model.client.options;
+    if (scheme === undefined || option === undefined) {
+      throw new Error('the acme M0 fixture has a bearer scheme and its option');
+    }
+    const twoSchemeModel: ISdkModel = {
+      ...model,
+      client: {
+        ...model.client,
+        options: [
+          ...model.client.options,
+          { ...option, name: 'admin_key', securitySchemeName: 'AdminAuth' },
+        ],
+        securitySchemes: [scheme, { ...scheme, name: 'AdminAuth' }],
+      },
+    };
+
+    await expect(typeScriptWriter.write(twoSchemeModel, context)).rejects.toThrow(
+      'cannot write client Acme yet: 2 security schemes would each set the Authorization header',
+    );
+  });
+
+  it('refuses params that have no params type name rather than typing them never', async () => {
+    const unnamedParamsModel: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => ({ ...method, paramsTypeName: null })),
+      })),
+    };
+
+    await expect(typeScriptWriter.write(unnamedParamsModel, context)).rejects.toThrow(
+      'cannot write method accounts.create yet: non-positional parameters without a params type name',
     );
   });
 });

@@ -4,8 +4,9 @@ import {
   type IParameterModel,
   ParameterLocation,
 } from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { UnwritableSdkModelException } from '../exceptions/unwritable-sdk-model.exception.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -62,7 +63,11 @@ export class ResourceMethodService {
     const subject = `method ${resourceName}.${method.name}`;
     const clientHelper = clientHelperByHttpMethod.get(method.httpMethod);
     if (clientHelper === undefined) {
-      throw new UnwritableSdkModelException(subject, `HTTP method ${method.httpMethod}`);
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        `HTTP method ${method.httpMethod}`,
+      );
     }
     const positional = method.parameters.filter((parameter) => parameter.isPositional);
     this.assertPositionalAreInPath(subject, positional);
@@ -72,7 +77,9 @@ export class ResourceMethodService {
         (parameter) =>
           `${this.typeScriptNamingService.toCamelCase(parameter.wireName)}: ${this.typeDeclarationService.renderType(parameter.type)}`,
       ),
-      ...(paramsArgument === null ? [] : [this.renderParamsArgument(method, paramsArgument)]),
+      ...(paramsArgument === null
+        ? []
+        : [this.renderParamsArgument(subject, method, paramsArgument)]),
       'options?: RequestOptions',
     ];
     const requestOptions =
@@ -99,6 +106,7 @@ export class ResourceMethodService {
     const misplaced = positional.find((parameter) => parameter.location !== ParameterLocation.path);
     if (misplaced !== undefined) {
       throw new UnwritableSdkModelException(
+        typescriptTarget,
         subject,
         `positional ${misplaced.location} parameter ${misplaced.wireName}`,
       );
@@ -121,6 +129,7 @@ export class ResourceMethodService {
     const argument = location === undefined ? undefined : paramsArgumentByLocation.get(location);
     if (locations.size > 1 || argument === undefined) {
       throw new UnwritableSdkModelException(
+        typescriptTarget,
         subject,
         `params sent in ${[...locations].join(' and ')}`,
       );
@@ -130,9 +139,23 @@ export class ResourceMethodService {
 
   /**
    * Writes the params argument. It defaults to `{}` when none of its fields is required.
+   *
+   * @throws UnwritableSdkModelException when the method has params but the SDK model names no params
+   *   type for them, because there is no type to declare the argument as.
    */
-  private renderParamsArgument(method: IMethodModel, paramsArgument: string): string {
-    const paramsTypeName = method.paramsTypeName ?? 'never';
+  private renderParamsArgument(
+    subject: string,
+    method: IMethodModel,
+    paramsArgument: string,
+  ): string {
+    const { paramsTypeName } = method;
+    if (paramsTypeName === null) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        'non-positional parameters without a params type name',
+      );
+    }
     const hasRequiredField = method.parameters.some(
       (parameter) => !parameter.isPositional && parameter.isRequired,
     );
