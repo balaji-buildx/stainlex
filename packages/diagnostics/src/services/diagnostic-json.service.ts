@@ -18,8 +18,18 @@ export class DiagnosticJsonService {
    * `IDiagnostic` later cannot reach users without being placed here on purpose.
    */
   toJson(diagnostics: readonly IDiagnostic[]): string {
-    const ordered = diagnostics.map((diagnostic) => this.toOrderedDiagnostic(diagnostic));
-    return `${JSON.stringify(ordered, null, 2)}\n`;
+    return `${JSON.stringify(this.toOrderedDiagnostics(diagnostics), null, 2)}\n`;
+  }
+
+  /**
+   * Copies diagnostics with their keys in the fixed JSON order, for a caller that embeds them in a
+   * larger JSON document, such as the CLI's `--format json` result.
+   *
+   * @param diagnostics - the diagnostics, in the order they should appear.
+   * @returns new objects whose keys serialise in the same order as {@link toJson}'s.
+   */
+  toOrderedDiagnostics(diagnostics: readonly IDiagnostic[]): IDiagnostic[] {
+    return diagnostics.map((diagnostic) => this.toOrderedDiagnostic(diagnostic));
   }
 
   private toOrderedDiagnostic(diagnostic: IDiagnostic): IDiagnostic {

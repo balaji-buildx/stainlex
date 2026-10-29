@@ -10,11 +10,13 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import { createWriterKitModule } from '@stainlex/writer-kit';
 
+import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import { BuildService } from './services/build.service.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
+import { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
 
@@ -48,7 +50,8 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     checkCommandRunnerService: new CheckCommandRunnerService(
       writerKitModule.targetWriterRegistryService,
-      new EnvService(),
+      new ChildProcessService(new EnvService()),
+      checkCommandTimeoutMs,
     ),
     mockServer: createMockServerModule().mockServer,
     generatorVersion: version,

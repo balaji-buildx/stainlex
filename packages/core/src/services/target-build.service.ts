@@ -1,7 +1,7 @@
 import { type AddressInfo, createServer } from 'node:net';
-import { posix } from 'node:path';
+import { join } from 'node:path';
 
-import type { DiagnosticCollector } from '@stainlex/diagnostics';
+import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
 import { mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
 import { type IOutputFile, TargetCheckStep } from '@stainlex/writer-kit';
 
@@ -9,16 +9,22 @@ import { MissingOutputPathException } from '../exceptions/missing-output-path.ex
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import type { ITargetBuildParts } from '../interfaces/i-target-build-parts.js';
+import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
 
 /**
- * The write-targets stage of a build: for each target to build, write its files and artefacts,
- * swap them into its output path, then run its lint and test steps (phase 1 plan, M0 task 11).
+ * The write-targets stage of a build: for each target to build, write its files and artefacts into
+ * a temporary sibling of its output path, run its lint and test steps there, and replace the output
+ * path only when they pass (phase 1 plan, M0 task 11; architecture v2, "a partial write when a target
+ * fails").
  *
  * @remarks
  * - A target is built only when it is enabled (listed under `targets`), not `skip: true`, and shipped
  *   (has a registered writer). Its output path is checked for every target before any is written,
  *   so a missing one stops the build with nothing written.
+ * - A target whose lint or test step fails is not written: its prepared files are discarded and its
+ *   output path keeps the previous output. Only the prepared files are committed, never what a check
+ *   left behind.
  * - Targets are built in registry order, never config key order, so the run is the same every time
  *   (P3).
  * - The writer formats its own files (Prettier, in-process). The artefacts are written as their
@@ -28,6 +34,8 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  *   `finally`, so a failing or throwing test step never leaves a Prism process behind.
  * - The test step is skipped when the lint step fails: a test run over code that does not compile
  *   only repeats the same finding.
+ * - A deliberate failure (`DomainException`) ends the stage and is returned with the targets built
+ *   before it, so the caller can report both; anything else is an internal fault and propagates.
  */
 export class TargetBuildService {
   /**
@@ -40,23 +48,34 @@ export class TargetBuildService {
    *
    * @param inputs - the SDK model, the config, the spec and where each target goes.
    * @param collector - receives a `LinterCommandError` or `TestCommandError` for a failed step.
-   * @returns each target written, with whether its checks passed.
-   * @throws MissingOutputPathException when a selected target has no output path; nothing is
-   *   written.
-   * @throws OutputWriteFailedException when a target's files cannot be swapped into place.
-   * @throws MockServerStartException when the mock server for the test step does not start.
+   * @returns the targets written, the targets whose checks failed, and the deliberate failure that
+   *   stopped the stage, if any: a `MissingOutputPathException` (nothing written), an
+   *   `OutputWriteFailedException` or a `MockServerStartException`.
    */
   async buildTargets(
     inputs: ITargetBuildInputs,
     collector: DiagnosticCollector,
-  ): Promise<readonly IWrittenTarget[]> {
+  ): Promise<ITargetsOutcome> {
     const writtenTargets: IWrittenTarget[] = [];
-    // Sequential on purpose: each target's checks spawn a toolchain, and the mock's free port is
-    // only free until the next target asks for one.
-    for (const selectedTarget of this.selectTargets(inputs)) {
-      writtenTargets.push(await this.buildTarget(selectedTarget, inputs, collector));
+    const failedTargets: string[] = [];
+    try {
+      // Sequential on purpose: each target's checks spawn a toolchain, and the mock's free port is
+      // only free until the next target asks for one.
+      for (const selectedTarget of this.selectTargets(inputs)) {
+        const writtenTarget = await this.buildTarget(selectedTarget, inputs, collector);
+        if (writtenTarget === null) {
+          failedTargets.push(selectedTarget.writer.target);
+        } else {
+          writtenTargets.push(writtenTarget);
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof DomainException)) {
+        throw error;
+      }
+      return { writtenTargets, failedTargets, error };
     }
-    return writtenTargets;
+    return { writtenTargets, failedTargets, error: null };
   }
 
   /**
@@ -77,31 +96,43 @@ export class TargetBuildService {
   }
 
   /**
-   * Writes one target and runs its checks.
+   * Prepares one target, checks it, and commits it only when its checks pass.
+   *
+   * @returns the written target, or `null` when its checks failed and nothing was written.
    */
   private async buildTarget(
     selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
     collector: DiagnosticCollector,
-  ): Promise<IWrittenTarget> {
+  ): Promise<IWrittenTarget | null> {
     const { writer, outputPath } = selectedTarget;
+    const { outputFileWriterService } = this.parts;
     const sourceFiles = await writer.write(inputs.model, {
       generatorVersion: this.parts.generatorVersion,
     });
     const mockSpecFile = this.parts.artefactsModule.mockSpecFileService.build(inputs.spec);
-    const files = [
+    const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
       ...this.buildArtefactFiles(selectedTarget, inputs),
       mockSpecFile,
-    ];
-    await this.parts.outputFileWriterService.writeAtomically(outputPath, files);
+    ]);
     const checksPassed = await this.runChecks(
       writer.target,
-      outputPath,
-      posix.join(outputPath, mockSpecFile.path),
+      prepared.temporaryPath,
+      join(prepared.temporaryPath, mockSpecFile.path),
       collector,
-    );
-    return { target: writer.target, outputPath, fileCount: files.length, checksPassed };
+    ).catch(async (error: unknown) => {
+      // The check's own failure is what the user must see. A temporary directory that cannot be
+      // deleted on top of it has a fresh random name, so no later run trips over it.
+      await outputFileWriterService.discard(prepared).catch(() => undefined);
+      throw error;
+    });
+    if (!checksPassed) {
+      await outputFileWriterService.discard(prepared);
+      return null;
+    }
+    await outputFileWriterService.commit(prepared);
+    return { target: writer.target, outputPath, fileCount: prepared.files.length };
   }
 
   /**
@@ -129,19 +160,19 @@ export class TargetBuildService {
   }
 
   /**
-   * Runs the lint step, then the test step against a mock server.
+   * Runs the lint step, then the test step against a mock server, inside the prepared directory.
    *
    * @returns `true` when both passed.
    */
   private async runChecks(
     target: string,
-    outputPath: string,
+    checkPath: string,
     mockSpecPath: string,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { checkCommandRunnerService, mockServer } = this.parts;
     const lintPassed = await checkCommandRunnerService.run(
-      { target, step: TargetCheckStep.lint, outputPath, environment: {} },
+      { target, step: TargetCheckStep.lint, outputPath: checkPath, environment: {} },
       collector,
     );
     if (!lintPassed) {
@@ -153,7 +184,7 @@ export class TargetBuildService {
         {
           target,
           step: TargetCheckStep.test,
-          outputPath,
+          outputPath: checkPath,
           environment: { [testBaseUrlVariable]: mockServerHandle.baseUrl },
         },
         collector,

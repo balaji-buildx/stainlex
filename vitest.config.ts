@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 /**
  * Two projects, so `pnpm test` and `pnpm test:e2e` select by name and never by path.
@@ -30,6 +30,8 @@ export default defineConfig({
         test: {
           name: 'e2e',
           include: ['test/e2e/**/*.spec.ts'],
+          // The suite's scratch copies (fixtures and the SDKs built from them) are never specs.
+          exclude: [...configDefaults.exclude, 'test/e2e/.tmp/**'],
         },
       },
     ],

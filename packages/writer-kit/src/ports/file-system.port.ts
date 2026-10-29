@@ -1,3 +1,5 @@
+import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
+
 /**
  * The file-system operations the output file writer needs.
  *
@@ -45,4 +47,12 @@ export interface IFileSystem {
    * @returns whether a file or directory exists there.
    */
   exists(path: string): Promise<boolean>;
+  /**
+   * Lists everything below a directory, at every depth.
+   *
+   * @param path - the directory to list.
+   * @returns every file and directory below it, with POSIX paths relative to it, sorted in
+   *   code-unit order so the result is the same on every machine.
+   */
+  listEntries(path: string): Promise<readonly IFileSystemEntry[]>;
 }

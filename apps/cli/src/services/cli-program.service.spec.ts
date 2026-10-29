@@ -1,4 +1,9 @@
-import type { IBuildOutcome, IBuildRequest, IStainlexCore } from '@stainlex/core';
+import {
+  type IBuildOutcome,
+  type IBuildRequest,
+  type IStainlexCore,
+  MissingOutputPathException,
+} from '@stainlex/core';
 import {
   createDiagnosticsModule,
   DiagnosticSeverity,
@@ -38,7 +43,13 @@ interface ICliRunResult {
   requests: IBuildRequest[];
 }
 
-const passingOutcome: IBuildOutcome = { diagnostics: [], writtenTargets: [], isFailing: false };
+const passingOutcome: IBuildOutcome = {
+  diagnostics: [],
+  writtenTargets: [],
+  failedTargets: [],
+  error: null,
+  isFailing: false,
+};
 
 /**
  * Runs one command line against a fake pipeline.
@@ -59,10 +70,11 @@ async function runCli(
   };
   const stainlexCore: IStainlexCore = { version: '9.9.9', build: recordAndRun, lint: recordAndRun };
   const reporter = new CapturingReporter();
-  const exitCode = await new CliProgramService(stainlexCore, reporter, new ExitCodeService()).run(
-    ['node', 'stainlex', ...args],
-    '/work',
-  );
+  const exitCode = await new CliProgramService(
+    () => stainlexCore,
+    reporter,
+    new ExitCodeService(),
+  ).run(['node', 'stainlex', ...args], '/work');
   return { exitCode, reporter, requests };
 }
 
@@ -102,6 +114,8 @@ describe('CliProgramService', () => {
         },
       ],
       writtenTargets: [],
+      failedTargets: [],
+      error: null,
       isFailing: true,
     };
 
@@ -111,6 +125,7 @@ describe('CliProgramService', () => {
 
     expect(exitCode).toBe(ExitCode.failed);
     expect(reporter.stdout).toContain('"code": "Config/SchemaViolation"');
+    expect(reporter.stdout).toContain('"error": null');
     expect(reporter.stderr).toBe('');
   });
 
@@ -167,5 +182,77 @@ describe('CliProgramService', () => {
     expect(plain.reporter.stderr).not.toContain('cli-program.service.spec');
     expect(debug.exitCode).toBe(ExitCode.internal);
     expect(debug.reporter.stderr).toContain('cli-program.service.spec');
+  });
+
+  it("prints the collected diagnostics with a deliberate failure and exits with the failure's code", async () => {
+    const outcome: IBuildOutcome = {
+      diagnostics: [
+        {
+          code: 'Config/UndocumentedKey',
+          severity: DiagnosticSeverity.warning,
+          message: 'client_setings is not a documented Stainless config key.',
+          location: { spec: null, config: null },
+          target: null,
+          fix: null,
+        },
+      ],
+      writtenTargets: [],
+      failedTargets: [],
+      error: new MissingOutputPathException('typescript'),
+      isFailing: true,
+    };
+
+    const json = await runCli(['build', '--format', 'json'], () => Promise.resolve(outcome));
+    const pretty = await runCli(['build'], () => Promise.resolve(outcome));
+
+    expect(json.exitCode).toBe(ExitCode.usage);
+    expect(json.reporter.stderr).toBe('');
+    const report: unknown = JSON.parse(json.reporter.stdout);
+    expect(report).toEqual({
+      diagnostics: [expect.objectContaining({ code: 'Config/UndocumentedKey' })],
+      writtenTargets: [],
+      failedTargets: [],
+      error: {
+        code: 'missingOutputPath',
+        message: expect.stringContaining('targets.typescript.output_path') as unknown,
+        exitCode: 2,
+      },
+    });
+    expect(pretty.exitCode).toBe(ExitCode.usage);
+    expect(pretty.reporter.stdout).toContain('Config/UndocumentedKey');
+    expect(pretty.reporter.stderr).toContain('error: The typescript target has no output path.');
+  });
+
+  it('says a target whose checks failed was not written, and exits 1', async () => {
+    const outcome: IBuildOutcome = {
+      ...passingOutcome,
+      failedTargets: ['typescript'],
+      isFailing: true,
+    };
+
+    const { exitCode, reporter } = await runCli(['build', '--fail-on', 'never'], () =>
+      Promise.resolve(outcome),
+    );
+
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(reporter.stdout).toContain(
+      'Did not write typescript: its lint or test step failed, so its output path is unchanged.',
+    );
+  });
+
+  it('exits 3 when the pipeline itself cannot be created', async () => {
+    const reporter = new CapturingReporter();
+    const failingFactory = (): IStainlexCore => {
+      throw new TypeError('cannot read package.json');
+    };
+
+    const exitCode = await new CliProgramService(
+      failingFactory,
+      reporter,
+      new ExitCodeService(),
+    ).run(['node', 'stainlex', 'build'], '/work');
+
+    expect(exitCode).toBe(ExitCode.internal);
+    expect(reporter.stderr).toContain('internal error: cannot read package.json');
   });
 });

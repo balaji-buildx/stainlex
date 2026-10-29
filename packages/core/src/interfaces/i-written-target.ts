@@ -1,5 +1,6 @@
 /**
- * One target the build wrote.
+ * One target the build wrote: its lint and test steps passed and its files replaced its output
+ * path.
  */
 export interface IWrittenTarget {
   /** The target name, for example `typescript`. */
@@ -8,9 +9,4 @@ export interface IWrittenTarget {
   outputPath: string;
   /** How many files the output path now holds. */
   fileCount: number;
-  /**
-   * Whether its lint and test steps passed. A failed step is reported as a diagnostic and fails the
-   * run whatever `--fail-on` says (F42 exit code `1`).
-   */
-  checksPassed: boolean;
 }

@@ -8,9 +8,9 @@ import { ExitCodeService } from './services/exit-code.service.js';
 
 // The `stainlex` entry point: binds the system clock and randomness, runs one command line, and
 // sets the exit code. `process.exitCode` rather than `process.exit()`, so piped output is flushed
-// before the process ends.
+// before the process ends. The pipeline is created inside the run, so a wiring failure exits 3.
 const cliProgramService = new CliProgramService(
-  createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() }),
+  () => createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() }),
   new DiagnosticsReporterService(createDiagnosticsModule().diagnosticJsonService),
   new ExitCodeService(),
 );

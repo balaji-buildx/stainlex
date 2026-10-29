@@ -1,5 +1,7 @@
-import { access, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
 
+import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
 
 /**
@@ -37,5 +39,26 @@ export class NodeFileSystem implements IFileSystem {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Lists everything below a directory, at every depth.
+   *
+   * @param path - the directory to list.
+   * @returns every file and directory below it, with POSIX paths relative to it, in code-unit order.
+   */
+  async listEntries(path: string): Promise<readonly IFileSystemEntry[]> {
+    const dirents = await readdir(path, { recursive: true, withFileTypes: true });
+    return dirents
+      .map((dirent) => ({
+        path: relative(path, join(dirent.parentPath, dirent.name)).split(sep).join('/'),
+        isDirectory: dirent.isDirectory(),
+      }))
+      .sort((left, right) => {
+        if (left.path === right.path) {
+          return 0;
+        }
+        return left.path < right.path ? -1 : 1;
+      });
   }
 }

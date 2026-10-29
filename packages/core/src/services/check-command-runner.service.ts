@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -9,7 +8,8 @@ import { TargetCheckStep, type TargetWriterRegistryService } from '@stainlex/wri
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
-import type { EnvService } from './env.service.js';
+import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
+import type { ChildProcessService } from './child-process.service.js';
 
 /**
  * The diagnostic code of each step's failure: Stainless's Misc codes, which carry no prefix (F35).
@@ -24,6 +24,15 @@ const failureCodeByStep: Record<TargetCheckStep, string> = {
 const outputTailChars = 2000;
 
 /**
+ * Asks every check command for plain text. Tools that colour their output (Jest, through chalk)
+ * would otherwise put ANSI escape codes into the diagnostic message.
+ */
+const plainOutputEnvironment: Readonly<Record<string, string>> = {
+  NO_COLOR: '1',
+  FORCE_COLOR: '0',
+};
+
+/**
  * Runs a target's lint and test commands against its generated output, and turns a failure into a
  * diagnostic (F35).
  *
@@ -32,18 +41,23 @@ const outputTailChars = 2000;
  * writer. It is resolved from stainlex's own installation and run with `process.execPath`, never
  * through a shell, so the same code runs on Windows and Linux and the output path may contain
  * spaces. The working directory is the output path, and the environment is stainlex's own plus the
- * request's variables, built by `EnvService`.
+ * request's variables, with colour turned off.
+ *
+ * A command that runs past the time limit is killed with every process it started and reported as
+ * its step's failure, so a hung test runner cannot hang `stainlex build`.
  */
 export class CheckCommandRunnerService {
   private readonly nodeRequire = createRequire(import.meta.url);
 
   /**
    * @param targetWriterRegistryService - finds the target writer that declares the commands.
-   * @param envService - builds each command's environment.
+   * @param childProcessService - runs each command within the time limit.
+   * @param timeoutMs - how long one command may run.
    */
   constructor(
     private readonly targetWriterRegistryService: TargetWriterRegistryService,
-    private readonly envService: EnvService,
+    private readonly childProcessService: ChildProcessService,
+    private readonly timeoutMs: number,
   ) {}
 
   /**
@@ -66,10 +80,14 @@ export class CheckCommandRunnerService {
     if (checkCommand === undefined) {
       return true;
     }
-    const outcome = await this.execute(
-      this.resolveCommandPath(target, checkCommand.command),
-      checkCommand.args,
-      request,
+    const outcome = this.toCheckCommandOutcome(
+      await this.childProcessService.run({
+        command: process.execPath,
+        args: [this.resolveCommandPath(target, checkCommand.command), ...checkCommand.args],
+        cwd: request.outputPath,
+        environment: { ...plainOutputEnvironment, ...request.environment },
+        timeoutMs: this.timeoutMs,
+      }),
     );
     if (outcome.succeeded) {
       return true;
@@ -108,39 +126,28 @@ export class CheckCommandRunnerService {
   }
 
   /**
-   * Runs the command to completion, keeping the tail of everything it prints.
+   * Says how a command ended, keeping the tail of everything it printed.
    */
-  private execute(
-    commandPath: string,
-    args: readonly string[],
-    request: ICheckCommandRequest,
-  ): Promise<ICheckCommandOutcome> {
-    return new Promise((resolve) => {
-      let outputTail = '';
-      const keepTail = (chunk: Buffer): void => {
-        outputTail = `${outputTail}${chunk.toString('utf8')}`.slice(-outputTailChars);
-      };
-      const child = spawn(process.execPath, [commandPath, ...args], {
-        cwd: request.outputPath,
-        env: this.envService.resolveChildEnvironment(request.environment),
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-      });
-      child.stdout.on('data', keepTail);
-      child.stderr.on('data', keepTail);
-      child.once('error', (error: Error) => {
-        resolve({ succeeded: false, summary: error.message, outputTail: outputTail.trim() });
-      });
-      child.once('close', (exitCode, signal) => {
-        resolve({
-          succeeded: exitCode === 0,
-          summary:
-            exitCode === null
-              ? `killed by ${signal ?? 'a signal'}`
-              : `exited with code ${exitCode}`,
-          outputTail: outputTail.trim(),
-        });
-      });
-    });
+  private toCheckCommandOutcome(childOutcome: IChildProcessOutcome): ICheckCommandOutcome {
+    return {
+      succeeded: childOutcome.exitCode === 0 && !childOutcome.timedOut,
+      summary: this.describeEnding(childOutcome),
+      outputTail: childOutcome.output.slice(-outputTailChars).trim(),
+    };
+  }
+
+  /**
+   * How a command ended, in words.
+   */
+  private describeEnding(childOutcome: IChildProcessOutcome): string {
+    if (childOutcome.timedOut) {
+      return `timed out after ${this.timeoutMs} ms and was stopped`;
+    }
+    if (childOutcome.spawnError !== null) {
+      return childOutcome.spawnError;
+    }
+    return childOutcome.exitCode === null
+      ? `killed by ${childOutcome.signal ?? 'a signal'}`
+      : `exited with code ${childOutcome.exitCode}`;
   }
 }

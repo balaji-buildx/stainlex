@@ -17,16 +17,23 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
+import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 
 /** tsc and Jest each start a toolchain, which takes a few seconds on a cold machine. */
 const toolchainTimeoutMs = 60_000;
 
+/** The runners' own command limit: far above a passing command, well below the spec's timeout. */
+const commandTimeoutMs = 45_000;
+
+const childProcessService = new ChildProcessService(new EnvService());
+
 describe('CheckCommandRunnerService', () => {
   const { typeScriptWriter } = createTypescriptModule();
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService([typeScriptWriter]),
-    new EnvService(),
+    childProcessService,
+    commandTimeoutMs,
   );
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-check-runner-'));
   let outputPath: string;
@@ -207,7 +214,8 @@ describe('CheckCommandRunnerService', () => {
       };
       const noisyRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([noisyWriter]),
-        new EnvService(),
+        childProcessService,
+        commandTimeoutMs,
       );
       const lines = Array.from(
         { length: 3000 },
@@ -223,6 +231,64 @@ describe('CheckCommandRunnerService', () => {
       const [diagnostic] = collector.list();
       expect(diagnostic?.message.length).toBeLessThan(5000);
       expect(diagnostic?.message).toContain('sample.ts(3000,');
+    },
+  );
+
+  it(
+    'kills a command that runs past the time limit and reports it as the step failing',
+    { timeout: toolchainTimeoutMs },
+    async () => {
+      const watchingWriter: ITargetWriter = {
+        ...typeScriptWriter,
+        target: 'watching',
+        // `tsc --watch` never exits on its own: the stand-in for a hung test runner.
+        checkCommands: [
+          {
+            step: TargetCheckStep.test,
+            command: 'typescript/bin/tsc',
+            args: ['--watch', '-p', 'tsconfig.json'],
+          },
+        ],
+        write: typeScriptWriter.write.bind(typeScriptWriter),
+      };
+      const impatientRunner = new CheckCommandRunnerService(
+        new TargetWriterRegistryService([watchingWriter]),
+        childProcessService,
+        3_000,
+      );
+      writeTypeScriptProject('export const total: number = 1;\n');
+
+      const passed = await impatientRunner.run(
+        { target: 'watching', step: TargetCheckStep.test, outputPath, environment: {} },
+        collector,
+      );
+
+      expect(passed).toBe(false);
+      expect(collector.list()).toEqual([
+        expect.objectContaining({
+          code: 'TestCommandError',
+          target: 'watching',
+          message: expect.stringContaining('timed out after 3000 ms') as string,
+        }),
+      ]);
+    },
+  );
+
+  it(
+    'runs commands with colour turned off, so messages carry no escape codes',
+    { timeout: toolchainTimeoutMs },
+    async () => {
+      writeJestProject(
+        "expect([process.env['NO_COLOR'], process.env['FORCE_COLOR']]).toEqual(['1', '0']);",
+      );
+
+      const passed = await runner.run(
+        { target: 'typescript', step: TargetCheckStep.test, outputPath, environment: {} },
+        collector,
+      );
+
+      expect(collector.list()).toEqual([]);
+      expect(passed).toBe(true);
     },
   );
 
@@ -246,7 +312,8 @@ describe('CheckCommandRunnerService', () => {
     };
     const lintOnlyRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([lintOnlyWriter]),
-      new EnvService(),
+      childProcessService,
+      commandTimeoutMs,
     );
 
     const passed = await lintOnlyRunner.run(
@@ -267,7 +334,8 @@ describe('CheckCommandRunnerService', () => {
     };
     const strangeRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([strangeWriter]),
-      new EnvService(),
+      childProcessService,
+      commandTimeoutMs,
     );
 
     await expect(

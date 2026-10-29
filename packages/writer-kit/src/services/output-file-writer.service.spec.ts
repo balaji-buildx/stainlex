@@ -242,4 +242,61 @@ describe('OutputFileWriterService', () => {
 
     expect(await listSiblings()).toEqual([]);
   });
+
+  describe('prepare, then commit or discard', () => {
+    it('prepare writes only the temporary sibling and leaves the output path as it was', async () => {
+      await mkdir(outputPath);
+      await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+
+      const prepared = await writer.prepare(outputPath, [file('src/a.ts', 'a\n')]);
+
+      expect(prepared.temporaryPath).toMatch(/sdk\.stainlex-tmp-\w+$/);
+      expect(await readFile(join(prepared.temporaryPath, 'src', 'a.ts'), 'utf8')).toBe('a\n');
+      expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
+    });
+
+    it('discard deletes the prepared files and leaves the previous output untouched', async () => {
+      await mkdir(outputPath);
+      await writeFile(join(outputPath, 'sentinel.txt'), 'old');
+      const prepared = await writer.prepare(outputPath, [file('a.ts')]);
+
+      await writer.discard(prepared);
+
+      expect(await readdir(outputPath)).toEqual(['sentinel.txt']);
+      expect(await readFile(join(outputPath, 'sentinel.txt'), 'utf8')).toBe('old');
+      expect(await listSiblings()).toEqual(['sdk']);
+    });
+
+    it('discard names the temporary directory when it cannot be deleted', async () => {
+      const prepared = await writer.prepare(outputPath, [file('a.ts')]);
+      vi.spyOn(fileSystem, 'remove').mockImplementation(() => Promise.reject(new Error('locked')));
+
+      const failure = writer.discard(prepared);
+
+      await expect(failure).rejects.toBeInstanceOf(OutputWriteFailedException);
+      await expect(failure).rejects.toThrow(/\.stainlex-tmp-.*locked/);
+    });
+
+    it('commit keeps only the prepared files, whatever a check left behind', async () => {
+      const prepared = await writer.prepare(outputPath, [
+        file('package.json'),
+        file('src/index.ts'),
+      ]);
+      await writeFile(join(prepared.temporaryPath, 'tsconfig.tsbuildinfo'), '{}');
+      await writeFile(join(prepared.temporaryPath, '.prism.log'), 'log');
+      await writeFile(join(prepared.temporaryPath, 'src', 'index.js'), 'compiled');
+      await mkdir(join(prepared.temporaryPath, 'coverage', 'lcov'), { recursive: true });
+      await writeFile(join(prepared.temporaryPath, 'coverage', 'lcov', 'x.info'), 'x');
+      await mkdir(join(prepared.temporaryPath, 'empty-cache'));
+
+      await writer.commit(prepared);
+
+      expect(await fileSystem.listEntries(outputPath)).toEqual([
+        { path: 'package.json', isDirectory: false },
+        { path: 'src', isDirectory: true },
+        { path: 'src/index.ts', isDirectory: false },
+      ]);
+      expect(await listSiblings()).toEqual(['sdk']);
+    });
+  });
 });

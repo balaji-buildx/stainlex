@@ -1,4 +1,3 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   cpSync,
@@ -11,10 +10,10 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
-import { join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { EnvService } from '@stainlex/core';
+import { ChildProcessService, EnvService, type IChildProcessOutcome } from '@stainlex/core';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -30,6 +29,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * the operating system's temp directory: the SDK's lint and test steps resolve its devDependencies
  * (TypeScript, Jest, ts-jest, `@types/*`) from stainlex's root `node_modules`, which is only found by
  * walking up from inside the repository.
+ *
+ * Every child process runs asynchronously through `ChildProcessService`, with a time limit that
+ * kills its whole process tree. A blocking spawn would stop the event loop that drains Prism's
+ * output, and a hung Jest or Prism would hang the suite instead of failing it.
  */
 
 const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -39,14 +42,18 @@ const scratchRoot = join(repositoryRoot, 'test/e2e/.tmp');
 const hostedCheckerPath = join(repositoryRoot, 'tools/check-no-hosted-stainless.mjs');
 const outputRelativePath = 'out/typescript';
 const nodeRequire = createRequire(import.meta.url);
+const childProcessService = new ChildProcessService(new EnvService());
 
-/** A full build runs Prettier, `tsc`, Prism and Jest, so each step is given minutes, not seconds. */
-const buildTimeoutMs = 300_000;
+/** How long one child process may run before its tree is killed and the test fails. */
+const childTimeoutMs = 240_000;
+
+/** A test's own limit: above one child's, so the child's timeout is what reports a hang. */
+const testTimeoutMs = 300_000;
 
 /**
  * Copies the acme fixture, workspace file included, into a fresh scratch directory.
  *
- * @param scenario - the scratch directory's name.
+ * @param scenario - the scratch directory's path below `test/e2e/.tmp`.
  * @returns the scratch directory.
  */
 function copyFixture(scenario: string): string {
@@ -61,10 +68,16 @@ function copyFixture(scenario: string): string {
  *
  * @param cwd - where it runs.
  * @param args - the command line after `stainlex`.
- * @returns its exit status and output.
+ * @returns how it ended and what it printed.
  */
-function runCli(cwd: string, args: readonly string[]): SpawnSyncReturns<string> {
-  return spawnSync(process.execPath, [cliPath, ...args], { cwd, encoding: 'utf8' });
+function runCli(cwd: string, args: readonly string[]): Promise<IChildProcessOutcome> {
+  return childProcessService.run({
+    command: process.execPath,
+    args: [cliPath, ...args],
+    cwd,
+    environment: {},
+    timeoutMs: childTimeoutMs,
+  });
 }
 
 /**
@@ -73,19 +86,37 @@ function runCli(cwd: string, args: readonly string[]): SpawnSyncReturns<string> 
  * @param bin - the bin's module specifier, for example `typescript/bin/tsc`.
  * @param args - its arguments.
  * @param cwd - where it runs.
- * @param env - its environment; inherited when omitted.
- * @returns its exit status and output.
+ * @param environment - variables to set on top of the inherited environment.
+ * @returns how it ended and what it printed.
  */
 function runBin(
   bin: string,
   args: readonly string[],
   cwd: string,
-  env?: NodeJS.ProcessEnv,
-): SpawnSyncReturns<string> {
-  return spawnSync(process.execPath, [nodeRequire.resolve(bin), ...args], {
+  environment: Readonly<Record<string, string>> = {},
+): Promise<IChildProcessOutcome> {
+  return childProcessService.run({
+    command: process.execPath,
+    args: [nodeRequire.resolve(bin), ...args],
     cwd,
-    env,
-    encoding: 'utf8',
+    environment,
+    timeoutMs: childTimeoutMs,
+  });
+}
+
+/**
+ * Runs the hosted-Stainless checker over a generated SDK.
+ *
+ * @param sdkPath - the SDK's directory.
+ * @returns how it ended and what it printed.
+ */
+function runHostedCheck(sdkPath: string): Promise<IChildProcessOutcome> {
+  return childProcessService.run({
+    command: process.execPath,
+    args: [hostedCheckerPath, '--root', sdkPath, '--sdk-output'],
+    cwd: repositoryRoot,
+    environment: {},
+    timeoutMs: childTimeoutMs,
   });
 }
 
@@ -146,6 +177,16 @@ function editConfig(directory: string, edit: (text: string) => string): void {
 }
 
 /**
+ * Lists the temporary or backup directories the output writer may leave beside an output path.
+ *
+ * @param outputPath - the output path.
+ * @returns the names of any leftovers.
+ */
+function listWriterLeftovers(outputPath: string): string[] {
+  return readdirSync(dirname(outputPath)).filter((name) => name.includes('.stainlex-'));
+}
+
+/**
  * Pulls the fenced TypeScript blocks out of a Markdown document.
  *
  * @param markdown - the README.
@@ -160,17 +201,17 @@ function extractTypeScriptBlocks(markdown: string): string[] {
 describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   let mainDirectory = '';
   let outputPath = '';
-  let firstBuild: SpawnSyncReturns<string>;
+  let firstBuild: IChildProcessOutcome;
   let firstHash = '';
 
-  beforeAll(() => {
+  beforeAll(async () => {
     rmSync(scratchRoot, { recursive: true, force: true });
     mkdirSync(scratchRoot, { recursive: true });
     mainDirectory = copyFixture('main');
     outputPath = join(mainDirectory, outputRelativePath);
-    firstBuild = runCli(mainDirectory, ['build', '--format', 'json']);
+    firstBuild = await runCli(mainDirectory, ['build', '--format', 'json']);
     firstHash = existsSync(outputPath) ? hashTree(outputPath) : '';
-  }, buildTimeoutMs);
+  }, testTimeoutMs);
 
   afterAll(() => {
     rmSync(scratchRoot, { recursive: true, force: true });
@@ -178,22 +219,32 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
 
   it('1. `stainlex build --format json` exits 0 and writes out/typescript', () => {
     expect(firstBuild.stderr).toBe('');
-    expect(firstBuild.status).toBe(0);
+    expect(firstBuild.exitCode).toBe(0);
     expect(existsSync(join(outputPath, 'package.json'))).toBe(true);
     expect(existsSync(join(outputPath, 'src/index.ts'))).toBe(true);
     // The fixture's spec has one endpoint the config leaves unbound on purpose: endpoint accounting
     // reports it as a Note (F6), which is below every threshold but `note`.
-    const diagnostics: unknown = JSON.parse(firstBuild.stdout);
-    expect(diagnostics).toEqual([
-      expect.objectContaining({ code: 'Endpoint/NotConfigured', severity: 'note' }),
-    ]);
+    const report: unknown = JSON.parse(firstBuild.stdout);
+    expect(report).toEqual({
+      diagnostics: [expect.objectContaining({ code: 'Endpoint/NotConfigured', severity: 'note' })],
+      writtenTargets: [
+        expect.objectContaining({ target: 'typescript', fileCount: listFiles(outputPath).length }),
+      ],
+      failedTargets: [],
+      error: null,
+    });
+    expect(listWriterLeftovers(outputPath)).toEqual([]);
   });
 
-  it('2. `tsc --noEmit -p out/typescript` exits 0', () => {
-    const run = runBin('typescript/bin/tsc', ['--noEmit', '-p', outputPath], mainDirectory);
-    expect(run.stdout).toBe('');
-    expect(run.status).toBe(0);
-  });
+  it(
+    '2. `tsc --noEmit -p out/typescript` exits 0',
+    async () => {
+      const run = await runBin('typescript/bin/tsc', ['--noEmit', '-p', outputPath], mainDirectory);
+      expect(run.stdout).toBe('');
+      expect(run.exitCode).toBe(0);
+    },
+    testTimeoutMs,
+  );
 
   it(
     '3. with Prism on the bundled spec, Jest runs out/typescript/tests with TEST_API_BASE_URL and all 4 tests pass',
@@ -204,13 +255,11 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
         await findFreePort(),
       );
       try {
-        const run = runBin(
-          'jest/bin/jest',
-          ['--ci', '--json', 'tests'],
-          outputPath,
-          new EnvService().resolveChildEnvironment({ TEST_API_BASE_URL: handle.baseUrl }),
-        );
-        expect(run.status).toBe(0);
+        const run = await runBin('jest/bin/jest', ['--ci', '--json', 'tests'], outputPath, {
+          TEST_API_BASE_URL: handle.baseUrl,
+        });
+        expect(run.timedOut).toBe(false);
+        expect(run.exitCode).toBe(0);
         const report: unknown = JSON.parse(run.stdout);
         expect(report).toMatchObject({
           success: true,
@@ -222,110 +271,156 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
         await handle.stop();
       }
     },
-    buildTimeoutMs,
+    testTimeoutMs,
   );
 
   it(
     '4. a second build gives the same SHA-256 over the sorted (path, bytes) list',
-    () => {
+    async () => {
       expect(firstHash).not.toBe('');
-      const secondBuild = runCli(mainDirectory, ['build', '--format', 'json']);
-      expect(secondBuild.status).toBe(0);
+      const secondBuild = await runCli(mainDirectory, ['build', '--format', 'json']);
+      expect(secondBuild.exitCode).toBe(0);
       expect(hashTree(outputPath)).toBe(firstHash);
     },
-    buildTimeoutMs,
+    testTimeoutMs,
+  );
+
+  it(
+    '4a. a build from a copy at another absolute path gives the same SHA-256 (no path or cwd leaks)',
+    async () => {
+      const elsewhereDirectory = copyFixture('elsewhere/deeper/acme');
+      const run = await runCli(elsewhereDirectory, ['build', '--format', 'json']);
+      expect(run.exitCode).toBe(0);
+      expect(hashTree(join(elsewhereDirectory, outputRelativePath))).toBe(firstHash);
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    '4b. a build whose test step fails leaves the previous output untouched (Review Focus 4)',
+    async () => {
+      // Built and verified identical to the first build by 4a.
+      const directory = join(scratchRoot, 'elsewhere/deeper/acme');
+      const previousOutputPath = join(directory, outputRelativePath);
+      // Without client_settings the SDK has no API key, so Prism answers 401 to every generated
+      // test: the lint step passes and the test step fails.
+      editConfig(directory, (text) => text.replace('client_settings:', 'client_setings:'));
+
+      const run = await runCli(directory, ['build', '--format', 'json']);
+
+      expect(run.exitCode).toBe(1);
+      const report: unknown = JSON.parse(run.stdout);
+      expect(report).toMatchObject({ writtenTargets: [], failedTargets: ['typescript'] });
+      expect(run.stdout).toContain('"code": "TestCommandError"');
+      expect(run.stdout).not.toContain('"code": "LinterCommandError"');
+      expect(hashTree(previousOutputPath)).toBe(firstHash);
+      expect(listWriterLeftovers(previousOutputPath)).toEqual([]);
+    },
+    testTimeoutMs,
   );
 
   it(
     '5. adding `pagination: []` exits 1 with Config/NotYetHonoured at error severity naming F13',
-    () => {
+    async () => {
       const directory = copyFixture('pagination');
       editConfig(directory, (text) => `${text}pagination: []\n`);
-      const run = runCli(directory, ['build', '--format', 'json']);
-      expect(run.status).toBe(1);
-      const diagnostics: unknown = JSON.parse(run.stdout);
-      expect(diagnostics).toEqual(
-        expect.arrayContaining([
+      const run = await runCli(directory, ['build', '--format', 'json']);
+      expect(run.exitCode).toBe(1);
+      const report: unknown = JSON.parse(run.stdout);
+      expect(report).toMatchObject({
+        diagnostics: expect.arrayContaining([
           expect.objectContaining({
             code: 'Config/NotYetHonoured',
             severity: 'error',
             message: expect.stringContaining('F13') as unknown,
           }),
-        ]),
-      );
+        ]) as unknown,
+        failedTargets: [],
+        error: null,
+      });
+      // The exit comes from the F13 finding alone: both check steps passed.
+      expect(run.stdout).not.toMatch(/"code": "(LinterCommandError|TestCommandError)"/);
     },
-    buildTimeoutMs,
+    testTimeoutMs,
   );
 
   it(
     '6. renaming client_settings to client_setings gives one Config/UndocumentedKey warning and exits 0',
-    () => {
+    async () => {
       const directory = copyFixture('misspelt-client-settings');
       editConfig(directory, (text) => text.replace('client_settings:', 'client_setings:'));
       // `lint`, not `build`: without client_settings the SDK has no API-key option, so the spec's
-      // bearer security makes Prism answer 401 and the generated tests fail, a failed step that
-      // exits 1 whatever the diagnostics say. `lint` runs the same stages up to the SDK model, so
-      // the exit code here is the diagnostics' alone.
-      const run = runCli(directory, ['lint', '--format', 'json']);
-      expect(run.status).toBe(0);
+      // bearer security makes Prism answer 401 and the generated tests fail (4b), a failed step
+      // that exits 1 whatever the diagnostics say. `lint` runs the same stages up to the SDK model,
+      // so the exit code here is the diagnostics' alone.
+      const run = await runCli(directory, ['lint', '--format', 'json']);
+      expect(run.exitCode).toBe(0);
       expect(run.stdout.match(/"code": "Config\/UndocumentedKey"/g)).toHaveLength(1);
-      const diagnostics: unknown = JSON.parse(run.stdout);
-      expect(diagnostics).toEqual(
-        expect.arrayContaining([
+      const report: unknown = JSON.parse(run.stdout);
+      expect(report).toMatchObject({
+        diagnostics: expect.arrayContaining([
           expect.objectContaining({ code: 'Config/UndocumentedKey', severity: 'warning' }),
-        ]),
-      );
+        ]) as unknown,
+      });
     },
-    buildTimeoutMs,
+    testTimeoutMs,
   );
 
-  it('7. the hosted-Stainless check passes on out/typescript, and package.json has no dependencies', () => {
-    const run = spawnSync(
-      process.execPath,
-      [hostedCheckerPath, '--root', outputPath, '--sdk-output'],
-      { encoding: 'utf8' },
-    );
-    expect(run.status).toBe(0);
-    const packageManifest: unknown = JSON.parse(
-      readFileSync(join(outputPath, 'package.json'), 'utf8'),
-    );
-    expect(packageManifest).not.toHaveProperty('dependencies');
-  });
-
-  it('7a. the hosted-Stainless check really scans the SDK: a planted identifier fails it', () => {
-    const plantedPath = join(outputPath, 'src/planted.ts');
-    writeFileSync(plantedPath, "export const registry = 'https://pkg.stainless.com/acme';\n");
-    try {
-      const run = spawnSync(
-        process.execPath,
-        [hostedCheckerPath, '--root', outputPath, '--sdk-output'],
-        { encoding: 'utf8' },
+  it(
+    '7. the hosted-Stainless check passes on out/typescript, and package.json has no dependencies',
+    async () => {
+      const run = await runHostedCheck(outputPath);
+      expect(run.exitCode).toBe(0);
+      const packageManifest: unknown = JSON.parse(
+        readFileSync(join(outputPath, 'package.json'), 'utf8'),
       );
-      expect(run.status).toBe(1);
-      expect(run.stdout).toContain("src/planted.ts: contains 'pkg.stainless.com'");
-    } finally {
-      rmSync(plantedPath);
-    }
-  });
+      expect(packageManifest).not.toHaveProperty('dependencies');
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    '7a. the hosted-Stainless check really scans the SDK: a planted identifier fails it',
+    async () => {
+      const plantedPath = join(outputPath, 'src/planted.ts');
+      writeFileSync(plantedPath, "export const registry = 'https://pkg.stainless.com/acme';\n");
+      try {
+        const run = await runHostedCheck(outputPath);
+        expect(run.exitCode).toBe(1);
+        expect(run.stdout).toContain("src/planted.ts: contains 'pkg.stainless.com'");
+      } finally {
+        rmSync(plantedPath);
+      }
+    },
+    testTimeoutMs,
+  );
 
   // Only the Usage block is a complete module. The later blocks are lithic-style prose fragments:
   // they use top-level await and reuse `client` and `response` from earlier blocks, so they cannot
   // compile on their own or together.
-  it('the README usage snippet type-checks against the generated SDK', () => {
-    const readme = readFileSync(join(outputPath, 'README.md'), 'utf8');
-    const blocks = extractTypeScriptBlocks(readme);
-    expect(blocks.length).toBeGreaterThan(0);
-    const usageBlock = blocks[0] ?? '';
-    expect(usageBlock).toContain("from 'acme'");
-    const checkDirectory = join(mainDirectory, 'readme-check');
-    mkdirSync(checkDirectory, { recursive: true });
-    writeFileSync(join(checkDirectory, 'usage.ts'), usageBlock);
-    writeFileSync(
-      join(checkDirectory, 'tsconfig.json'),
-      `${JSON.stringify({ extends: `../${outputRelativePath}/tsconfig.json`, include: ['usage.ts'] }, null, 2)}\n`,
-    );
-    const run = runBin('typescript/bin/tsc', ['--noEmit', '-p', checkDirectory], mainDirectory);
-    expect(run.stdout).toBe('');
-    expect(run.status).toBe(0);
-  });
+  it(
+    'the README usage snippet type-checks against the generated SDK',
+    async () => {
+      const readme = readFileSync(join(outputPath, 'README.md'), 'utf8');
+      const blocks = extractTypeScriptBlocks(readme);
+      expect(blocks.length).toBeGreaterThan(0);
+      const usageBlock = blocks[0] ?? '';
+      expect(usageBlock).toContain("from 'acme'");
+      const checkDirectory = join(mainDirectory, 'readme-check');
+      mkdirSync(checkDirectory, { recursive: true });
+      writeFileSync(join(checkDirectory, 'usage.ts'), usageBlock);
+      writeFileSync(
+        join(checkDirectory, 'tsconfig.json'),
+        `${JSON.stringify({ extends: `../${outputRelativePath}/tsconfig.json`, include: ['usage.ts'] }, null, 2)}\n`,
+      );
+      const run = await runBin(
+        'typescript/bin/tsc',
+        ['--noEmit', '-p', checkDirectory],
+        mainDirectory,
+      );
+      expect(run.stdout).toBe('');
+      expect(run.exitCode).toBe(0);
+    },
+    testTimeoutMs,
+  );
 });

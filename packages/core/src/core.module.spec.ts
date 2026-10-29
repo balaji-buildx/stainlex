@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from './core.module.js';
 import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
+import { SpecFileNotFoundException } from './exceptions/spec-file-not-found.exception.js';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
 
 const fixtureDirectory = fileURLToPath(new URL('../../../test/fixtures/acme/m0/', import.meta.url));
@@ -116,13 +117,39 @@ describe('createStainlexCore', () => {
     expect((await core.build(request)).isFailing).toBe(true);
   });
 
-  it('refuses to build a target with no output path, before writing anything', async () => {
+  it('refuses to build a target with no output path, and keeps the findings beside the error', async () => {
     const request = prepareFixture('.stainless/workspace.json', () =>
       JSON.stringify({ openapi_spec: '../openapi.yml', stainless_config: '../stainless.yml' }),
     );
 
-    await expect(core.build(request)).rejects.toBeInstanceOf(MissingOutputPathException);
+    const outcome = await core.build(request);
+
+    expect(outcome.error).toBeInstanceOf(MissingOutputPathException);
+    expect(outcome.error?.message).toContain(
+      'Add targets.typescript.output_path to .stainless/workspace.json',
+    );
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Endpoint/NotConfigured',
+    ]);
+    expect(outcome).toMatchObject({ writtenTargets: [], failedTargets: [], isFailing: true });
     expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it("returns a missing spec as the outcome's error, with the config findings kept", async () => {
+    // A finding of stage 3 (validation), which runs before the spec is looked for in stage 5.
+    const request = prepareFixture('stainless.yml', (text) =>
+      text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+    );
+    rmSync(join(request.startDirectory, '.stainless'), { recursive: true });
+    rmSync(join(request.startDirectory, 'openapi.yml'));
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.error).toBeInstanceOf(SpecFileNotFoundException);
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      'Config/SchemaViolation',
+    );
+    expect(outcome.isFailing).toBe(true);
   });
 
   it('writes nothing for a target with skip: true', async () => {
@@ -132,7 +159,15 @@ describe('createStainlexCore', () => {
 
     const outcome = await core.build(request);
 
-    expect(outcome.writtenTargets).toEqual([]);
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
+      'Config/SchemaViolation',
+    );
+    expect(outcome).toMatchObject({
+      writtenTargets: [],
+      failedTargets: [],
+      error: null,
+      isFailing: false,
+    });
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
 });

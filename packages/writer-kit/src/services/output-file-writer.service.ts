@@ -2,6 +2,7 @@ import { dirname, join, posix, resolve } from 'node:path';
 
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
+import type { IPreparedOutput } from '../interfaces/i-prepared-output.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
 import type { IRandom } from '../ports/random.port.js';
 
@@ -20,6 +21,11 @@ const windowsDrivePattern = /^[A-Za-z]:/;
  * renamed over the output path, so a failure at any point leaves the previous output exactly as it
  * was and no partial directory behind ("a partial write when a target fails", architecture-v2).
  * The directory is a sibling so the rename stays on one volume, where it is atomic.
+ *
+ * The write is in two steps, `prepare` and then `commit` or `discard`, so the caller can run the
+ * target's lint and test steps inside the prepared directory and replace the output path only when
+ * they pass. `commit` first deletes anything those steps left behind, so only the prepared files
+ * are committed. `writeAtomically` is both steps with nothing in between.
  *
  * This is the only place a POSIX output path becomes an operating-system path, and the only place
  * line endings are enforced: every `\r\n` or lone `\r` becomes `\n` and a non-empty file ends in a
@@ -45,18 +51,116 @@ export class OutputFileWriterService {
    *   or when the file system refuses a step. The output path is then unchanged.
    */
   async writeAtomically(outputPath: string, files: readonly IOutputFile[]): Promise<void> {
+    await this.commit(await this.prepare(outputPath, files));
+  }
+
+  /**
+   * Writes the files into a new temporary sibling of the output path, leaving the output path as
+   * it is.
+   *
+   * @param outputPath - the directory the files will be committed to.
+   * @param files - the SDK's files, with POSIX paths relative to `outputPath`, in any order.
+   * @returns the prepared output, whose `temporaryPath` holds the files.
+   * @throws {OutputWriteFailedException} when a path is absolute, escapes the output root or repeats,
+   *   or when the file system refuses a step. No temporary directory is left behind.
+   */
+  async prepare(outputPath: string, files: readonly IOutputFile[]): Promise<IPreparedOutput> {
     const sortedFiles = this.requireSafeSortedFiles(outputPath, files);
     const rootPath = resolve(outputPath);
     const suffix = this.nextSuffix();
-    const temporaryPath = `${rootPath}.stainlex-tmp-${suffix}`;
-    const backupPath = `${rootPath}.stainlex-old-${suffix}`;
-    await this.createTemporaryDirectory(outputPath, temporaryPath);
+    const prepared: IPreparedOutput = {
+      outputPath,
+      rootPath,
+      temporaryPath: `${rootPath}.stainlex-tmp-${suffix}`,
+      backupPath: `${rootPath}.stainlex-old-${suffix}`,
+      files: sortedFiles,
+    };
+    await this.createTemporaryDirectory(outputPath, prepared.temporaryPath);
     try {
-      await this.writeFiles(temporaryPath, sortedFiles);
-      await this.swapIn(outputPath, rootPath, temporaryPath, backupPath);
+      await this.writeFiles(prepared.temporaryPath, sortedFiles);
     } catch (error) {
-      throw await this.abandonTemporaryDirectory(outputPath, temporaryPath, error);
+      throw await this.abandonTemporaryDirectory(outputPath, prepared.temporaryPath, error);
     }
+    return prepared;
+  }
+
+  /**
+   * Replaces the output path with the prepared files, and only them.
+   *
+   * @param prepared - what `prepare` returned.
+   * @throws {OutputWriteFailedException} when the file system refuses a step. The output path is
+   *   then unchanged and the temporary directory is gone.
+   * @remarks
+   * Anything in the temporary directory that `prepare` did not write, such as a build-info file,
+   * a cache or a mock server's log left by a check, is deleted before the swap.
+   */
+  async commit(prepared: IPreparedOutput): Promise<void> {
+    try {
+      await this.removeUnpreparedEntries(prepared);
+      await this.swapIn(
+        prepared.outputPath,
+        prepared.rootPath,
+        prepared.temporaryPath,
+        prepared.backupPath,
+      );
+    } catch (error) {
+      throw await this.abandonTemporaryDirectory(
+        prepared.outputPath,
+        prepared.temporaryPath,
+        error,
+      );
+    }
+  }
+
+  /**
+   * Deletes the prepared files, leaving the output path as it is.
+   *
+   * @param prepared - what `prepare` returned.
+   * @throws {OutputWriteFailedException} naming the temporary directory when it cannot be deleted,
+   *   so a leftover is never silent.
+   */
+  async discard(prepared: IPreparedOutput): Promise<void> {
+    const cleanupFailure = await this.removeBestEffort(prepared.temporaryPath);
+    if (cleanupFailure !== null) {
+      throw new OutputWriteFailedException(
+        prepared.outputPath,
+        `the temporary directory '${prepared.temporaryPath}' could not be deleted (${cleanupFailure})`,
+      );
+    }
+  }
+
+  /**
+   * Deletes every file and directory in the temporary directory that `prepare` did not write.
+   *
+   * @param prepared - the prepared output.
+   */
+  private async removeUnpreparedEntries(prepared: IPreparedOutput): Promise<void> {
+    const preparedPaths = new Set(prepared.files.map((file) => file.path));
+    const preparedDirectories = new Set(
+      prepared.files.flatMap((file) => this.listAncestorDirectories(file.path)),
+    );
+    const removedDirectories: string[] = [];
+    for (const entry of await this.fileSystem.listEntries(prepared.temporaryPath)) {
+      const isPrepared = entry.isDirectory
+        ? preparedDirectories.has(entry.path)
+        : preparedPaths.has(entry.path);
+      const isInsideRemoved = removedDirectories.some((directory) =>
+        entry.path.startsWith(`${directory}/`),
+      );
+      if (!isPrepared && !isInsideRemoved) {
+        await this.fileSystem.remove(join(prepared.temporaryPath, ...entry.path.split('/')));
+        removedDirectories.push(entry.path);
+      }
+    }
+  }
+
+  /**
+   * @param path - a relative POSIX file path, such as `src/core/error.ts`.
+   * @returns the directories it sits in, outermost first: `src`, `src/core`.
+   */
+  private listAncestorDirectories(path: string): readonly string[] {
+    const segments = path.split('/').slice(0, -1);
+    return segments.map((_, index) => segments.slice(0, index + 1).join('/'));
   }
 
   /**

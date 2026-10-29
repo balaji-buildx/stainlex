@@ -22,15 +22,17 @@ import type { ExitCodeService } from './exit-code.service.js';
  *   policy (ruling G5).
  * - Commander never exits the process or writes to a stream itself: `exitOverride` turns its exits
  *   into errors this service maps to exit codes, and its output goes through the reporter.
+ * - The pipeline is created inside the run, so even a failure while wiring it is reported and exits
+ *   `3`, rather than escaping as Node's own uncaught error.
  */
 export class CliProgramService {
   /**
-   * @param stainlexCore - the pipeline.
+   * @param createStainlexCore - creates the pipeline; called once per run.
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
    * @param exitCodeService - maps outcomes and errors to exit codes.
    */
   constructor(
-    private readonly stainlexCore: IStainlexCore,
+    private readonly createStainlexCore: () => IStainlexCore,
     private readonly diagnosticsReporterService: DiagnosticsReporterService,
     private readonly exitCodeService: ExitCodeService,
   ) {}
@@ -43,8 +45,27 @@ export class CliProgramService {
    * @returns the exit code.
    */
   async run(argv: readonly string[], startDirectory: string): Promise<ExitCode> {
+    let stainlexCore: IStainlexCore;
+    try {
+      stainlexCore = this.createStainlexCore();
+    } catch (error) {
+      // No program exists yet to parse `--debug`, so the raw arguments are read for it.
+      this.diagnosticsReporterService.reportError(error, argv.includes('--debug'));
+      return this.exitCodeService.resolveErrorExitCode(error);
+    }
+    return this.runProgram(stainlexCore, argv, startDirectory);
+  }
+
+  /**
+   * Parses the command line and runs the command it names.
+   */
+  private async runProgram(
+    stainlexCore: IStainlexCore,
+    argv: readonly string[],
+    startDirectory: string,
+  ): Promise<ExitCode> {
     let exitCode = ExitCode.success;
-    const program = this.createProgram();
+    const program = this.createProgram(stainlexCore.version);
     const runPipeline = async (
       runCommand: (request: IBuildRequest) => Promise<IBuildOutcome>,
       options: ICliOptions,
@@ -57,13 +78,13 @@ export class CliProgramService {
       .command('build')
       .description('Build every enabled target and run its checks.')
       .action((_options, command: Command) =>
-        runPipeline((request) => this.stainlexCore.build(request), command.optsWithGlobals()),
+        runPipeline((request) => stainlexCore.build(request), command.optsWithGlobals()),
       );
     program
       .command('lint')
       .description('Load the config and spec and print diagnostics only.')
       .action((_options, command: Command) =>
-        runPipeline((request) => this.stainlexCore.lint(request), command.optsWithGlobals()),
+        runPipeline((request) => stainlexCore.lint(request), command.optsWithGlobals()),
       );
     this.addLaterPhaseCommands(program);
     try {
@@ -77,11 +98,13 @@ export class CliProgramService {
 
   /**
    * The program with its global flags.
+   *
+   * @param version - what `--version` prints.
    */
-  private createProgram(): Command {
+  private createProgram(version: string): Command {
     return new Command('stainlex')
       .description('Generate SDKs from an OpenAPI spec and an unchanged stainless.yml.')
-      .version(this.stainlexCore.version)
+      .version(version)
       .addOption(
         new Option('--spec <path>', 'an OpenAPI spec; repeatable')
           .argParser((path: string, paths: string[]) => [...paths, path])

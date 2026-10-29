@@ -2,6 +2,7 @@ import type { IConfigDocument, IStainlessConfig, IWorkspace } from '@stainlex/co
 import {
   DiagnosticSeverity,
   type DiagnosticCollector,
+  DomainException,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
@@ -13,7 +14,10 @@ import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
-import type { IWrittenTarget } from '../interfaces/i-written-target.js';
+import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
+
+/** The target fields of a run that ends before the write-targets stage writes anything. */
+const noTargets: ITargetsOutcome = { writtenTargets: [], failedTargets: [], error: null };
 
 /**
  * Runs the pipeline stage by stage, in the order of {@link BuildStage} (phase 1 plan, M0 task 11).
@@ -27,7 +31,10 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  *     into a failing outcome holding every finding, the Fatal included, so none is lost.
  * - Diagnostics below the Fatal do not stop the build: with `--fail-on warning` a build with one
  *   Warning still writes its output and then fails (F4 acceptance 3).
- * - Any other exception passes through unchanged for the front end to map to an exit code.
+ * - Any other deliberate failure (a `DomainException`, such as a missing spec or output path) also
+ *   ends the run as an outcome, carrying the exception beside every finding collected so far, so
+ *   the front end reports both and exits with the exception's own code.
+ * - Anything else is an internal fault and passes through unchanged (exit `3`).
  */
 export class BuildService {
   /**
@@ -56,7 +63,8 @@ export class BuildService {
   }
 
   /**
-   * Runs the stages up to `lastStage` with one collector, and converts a Fatal stop to an outcome.
+   * Runs the stages up to `lastStage` with one collector, and converts a deliberate stop to an
+   * outcome.
    */
   private async run(request: IBuildRequest, lastStage: BuildStage): Promise<IBuildOutcome> {
     const collector = this.parts.diagnosticsModule.createCollector();
@@ -65,6 +73,9 @@ export class BuildService {
     } catch (error) {
       if (error instanceof PipelineStoppedException) {
         return this.toStoppedOutcome(error, collector);
+      }
+      if (error instanceof DomainException) {
+        return this.toOutcome(request, collector, { ...noTargets, error });
       }
       throw error;
     }
@@ -80,13 +91,13 @@ export class BuildService {
   ): Promise<IBuildOutcome> {
     const sources = this.loadSources(request, collector);
     if (sources === null) {
-      return this.toOutcome(request, collector, []);
+      return this.toOutcome(request, collector, noTargets);
     }
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
     if (lastStage === BuildStage.buildSdkModel) {
-      return this.toOutcome(request, collector, []);
+      return this.toOutcome(request, collector, noTargets);
     }
-    const writtenTargets = await this.parts.targetBuildService.buildTargets(
+    const targetsOutcome = await this.parts.targetBuildService.buildTargets(
       {
         model,
         config: sources.modelSource.config,
@@ -96,7 +107,7 @@ export class BuildService {
       },
       collector,
     );
-    return this.toOutcome(request, collector, writtenTargets);
+    return this.toOutcome(request, collector, targetsOutcome);
   }
 
   /**
@@ -200,18 +211,20 @@ export class BuildService {
   }
 
   /**
-   * The outcome of a run that was not stopped: failing at the threshold or on a failed step.
+   * The outcome of a run that was not stopped by a Fatal: failing at the threshold, on a failed
+   * step, or on a deliberate failure.
    */
   private toOutcome(
     request: IBuildRequest,
     collector: DiagnosticCollector,
-    writtenTargets: readonly IWrittenTarget[],
+    targetsOutcome: ITargetsOutcome,
   ): IBuildOutcome {
     const diagnostics = collector.list();
     const isFailing =
       this.parts.diagnosticsModule.failOnPolicyService.isFailing(diagnostics, request.failOn) ||
-      writtenTargets.some((writtenTarget) => !writtenTarget.checksPassed);
-    return { diagnostics, writtenTargets, isFailing };
+      targetsOutcome.failedTargets.length > 0 ||
+      targetsOutcome.error !== null;
+    return { diagnostics, ...targetsOutcome, isFailing };
   }
 
   /**
@@ -219,7 +232,8 @@ export class BuildService {
    *
    * @remarks
    * Some stages record the Fatal in the collector before throwing and some (discovery) do not, so it
-   * is added only when it is not already there.
+   * is added only when it is not already there. The Fatal is a diagnostic, not an `error`: the
+   * exit code is `1`, the same as any failing run.
    */
   private toStoppedOutcome(
     stop: PipelineStoppedException,
@@ -228,6 +242,6 @@ export class BuildService {
     if (!collector.list().includes(stop.diagnostic)) {
       collector.add(stop.diagnostic);
     }
-    return { diagnostics: collector.list(), writtenTargets: [], isFailing: true };
+    return { diagnostics: collector.list(), ...noTargets, isFailing: true };
   }
 }

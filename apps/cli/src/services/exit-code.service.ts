@@ -12,10 +12,13 @@ export class ExitCodeService {
    * The exit code of a run that finished.
    *
    * @param outcome - the run's outcome.
-   * @returns `1` when the run failed (a diagnostic at or above `--fail-on`, a Fatal, or a failed
-   *   step), else `0`.
+   * @returns the exit code of the outcome's `error` when there is one; else `1` when the run failed
+   *   (a diagnostic at or above `--fail-on`, a Fatal, or a failed step), else `0`.
    */
   resolveOutcomeExitCode(outcome: IBuildOutcome): ExitCode {
+    if (outcome.error !== null) {
+      return this.resolveErrorExitCode(outcome.error);
+    }
     return outcome.isFailing ? ExitCode.failed : ExitCode.success;
   }
 

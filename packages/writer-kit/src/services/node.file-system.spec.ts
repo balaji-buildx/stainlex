@@ -49,4 +49,17 @@ describe('NodeFileSystem', () => {
 
     await expect(fileSystem.createExclusiveDirectory(directory)).rejects.toThrow();
   });
+
+  it('lists every entry below a directory as sorted POSIX relative paths', async () => {
+    await fileSystem.makeDirectory(join(workDirectory, 'src', 'core'));
+    await fileSystem.writeFile(join(workDirectory, 'src', 'core', 'b.ts'), 'b');
+    await fileSystem.writeFile(join(workDirectory, 'a.ts'), 'a');
+
+    expect(await fileSystem.listEntries(workDirectory)).toEqual([
+      { path: 'a.ts', isDirectory: false },
+      { path: 'src', isDirectory: true },
+      { path: 'src/core', isDirectory: true },
+      { path: 'src/core/b.ts', isDirectory: false },
+    ]);
+  });
 });

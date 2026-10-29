@@ -20,7 +20,7 @@ export class MissingOutputPathException extends DomainException {
    */
   constructor(readonly target: string) {
     super(
-      `The ${target} target has no output path. Set targets.${target}.output_path in .stainless/workspace.json.`,
+      `The ${target} target has no output path. Add targets.${target}.output_path to .stainless/workspace.json, creating the file if there is none, for example {"targets":{"${target}":{"output_path":"../sdks/${target}"}}}. Paths in that file are relative to it.`,
     );
   }
 }
