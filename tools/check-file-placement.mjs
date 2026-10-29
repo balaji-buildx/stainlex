@@ -36,7 +36,10 @@ const projectRoot = resolveProjectRoot();
  * Add a row here rather than inventing a folder in a pull request — this table is the definition.
  * The three adapter rows are the role nouns the conventions page names as examples
  * (`typescript.writer.ts`, `prism.mock-server.ts`, `env-secret.provider.ts`); a new role noun is a
- * new row, as `system.clock.ts` and `crypto.random.ts` (the `IClock` and `IRandom` adapters) are.
+ * new row, as `system.clock.ts`, `crypto.random.ts`, `prettier.formatter.ts` and
+ * `node.file-system.ts` (the `IClock`, `IRandom`, `IFormatter` and `IFileSystem` adapters) are.
+ * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
+ * load it.
  */
 const folderBySuffix = [
   { suffix: '.service.ts', folder: 'services' },
@@ -45,6 +48,9 @@ const folderBySuffix = [
   { suffix: '.provider.ts', folder: 'services' },
   { suffix: '.clock.ts', folder: 'services' },
   { suffix: '.random.ts', folder: 'services' },
+  { suffix: '.formatter.ts', folder: 'services' },
+  { suffix: '.file-system.ts', folder: 'services' },
+  { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },
   { suffix: '.exception.ts', folder: 'exceptions' },

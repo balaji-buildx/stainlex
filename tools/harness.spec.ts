@@ -94,6 +94,27 @@ describe('check-file-placement', () => {
     );
   });
 
+  it.each([
+    'system.clock.ts',
+    'crypto.random.ts',
+    'prettier.formatter.ts',
+    'node.file-system.ts',
+    'acme-fixture.spec-support.ts',
+  ])('accepts %s in services/ and flags it anywhere else', async (fileName) => {
+    const placed = await createRepositoryWith(
+      `packages/demo/src/services/${fileName}`,
+      'export {};\n',
+    );
+    const misplaced = await createRepositoryWith(`packages/demo/src/${fileName}`, 'export {};\n');
+
+    const run = runChecker('check-file-placement.mjs', misplaced);
+
+    expect(runChecker('check-file-placement.mjs', placed).status).toBe(0);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(`packages/demo/src/${fileName}: *.`);
+    expect(run.stdout).toContain('belongs in services/');
+  });
+
   it('accepts a service in services/', async () => {
     const root = await createRepositoryWith(
       'apps/cli/src/services/demo.service.ts',
