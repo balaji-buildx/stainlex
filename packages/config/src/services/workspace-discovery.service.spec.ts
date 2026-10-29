@@ -188,6 +188,15 @@ describe('WorkspaceDiscoveryService', () => {
     expect(() => discovery.discover(root, null, [])).toThrow(WorkspaceFileInvalidException);
   });
 
+  it('throws WorkspaceFileInvalidException, not an internal fault, when the workspace file is a directory', () => {
+    const root = createTree({ '.git/': '', '.stainless/workspace.json/': '' });
+
+    const raised = captureError(() => discovery.discover(root, null, []));
+
+    expect(raised).toBeInstanceOf(WorkspaceFileInvalidException);
+    expect(raised.message).toMatch(/cannot be read \(EISDIR/);
+  });
+
   it('throws WorkspaceFileInvalidException at the position of a malformed workspace file', () => {
     const root = createTree({ '.git/': '', 'stainless-workspace.json': '{\n  "project": [\n' });
 

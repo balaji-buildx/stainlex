@@ -35,14 +35,14 @@ export class ConfigLoaderService {
    *
    * @param path - the file, as discovery resolved it. Diagnostics report this exact string.
    * @returns the raw bytes, the parsed data, the key-path index and any repeated keys.
-   * @throws ConfigFileNotFoundException when the file does not exist.
+   * @throws ConfigFileNotFoundException when the file does not exist or cannot be read.
    * @throws ConfigSyntaxException when the file is not well-formed YAML or JSON.
    */
   load(path: string): IConfigDocument {
     if (!existsSync(path)) {
       throw new ConfigFileNotFoundException(path);
     }
-    const rawBytes = readFileSync(path);
+    const rawBytes = this.readConfigFile(path);
     const parsed = this.parseConfig(path, rawBytes);
     const tokensBySegments = this.buildTokenIndex(parsed);
     return {
@@ -61,6 +61,21 @@ export class ConfigLoaderService {
         return { ...duplicateKey.position, keyPath };
       }),
     };
+  }
+
+  /**
+   * Reads the file's bytes, turning a file-system refusal (a directory, no permission) into the
+   * config's own exception, because the path is the user's input, not a stainlex fault.
+   */
+  private readConfigFile(path: string): Uint8Array {
+    try {
+      return readFileSync(path);
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error)) {
+        throw error;
+      }
+      throw new ConfigFileNotFoundException(path, error.message);
+    }
   }
 
   /**

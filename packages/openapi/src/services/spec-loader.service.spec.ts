@@ -223,6 +223,14 @@ describe('SpecLoaderService', () => {
     expect(diagnostics[0]?.location.spec).toBeNull();
   });
 
+  it('raises the same fatal, not an internal fault, when the spec is a directory', () => {
+    const { diagnostics, stopped } = load(temporaryDirectory);
+
+    expect(stopped).toBeInstanceOf(PipelineStoppedException);
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['OpenAPISpecFatalError']);
+    expect(diagnostics[0]?.message).toMatch(/cannot be read: EISDIR/);
+  });
+
   it('reports every duplicate mapping key as OAS/DuplicateKey at its position', () => {
     const { spec, diagnostics } = load(fixturePath('duplicate-key.yaml'));
 

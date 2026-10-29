@@ -197,7 +197,7 @@ export class WorkspaceDiscoveryService {
 
   private readWorkspaceFile(workspaceFilePath: string): IWorkspaceFile {
     const file = this.toPosixPath(workspaceFilePath);
-    const { data } = this.parseWorkspaceFile(file, readFileSync(workspaceFilePath));
+    const { data } = this.parseWorkspaceFile(file, this.readWorkspaceFileBytes(workspaceFilePath));
     if (!this.validateWorkspaceFile(data)) {
       throw new WorkspaceFileInvalidException(
         file,
@@ -210,6 +210,24 @@ export class WorkspaceDiscoveryService {
       );
     }
     return data;
+  }
+
+  /**
+   * Reads the workspace file's bytes, turning a file-system refusal (a directory, no permission)
+   * into the workspace's own exception, because the path is the user's input.
+   */
+  private readWorkspaceFileBytes(workspaceFilePath: string): Uint8Array {
+    try {
+      return readFileSync(workspaceFilePath);
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error)) {
+        throw error;
+      }
+      throw new WorkspaceFileInvalidException(
+        this.toPosixPath(workspaceFilePath),
+        `it cannot be read (${error.message})`,
+      );
+    }
   }
 
   /** Parses the file, turning the parser's plain syntax error into the workspace's own exception. */

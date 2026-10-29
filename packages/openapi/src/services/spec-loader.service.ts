@@ -41,8 +41,8 @@ export class SpecLoaderService {
    * @returns the raw bytes, the typed document and the position index, or `null` when the document
    *   does not have the shape OpenAPI requires. Each such problem is an `OAS/NotValid` error in the
    *   collector, and the caller stops before building the SDK model (ruling R28, as config R12).
-   * @throws PipelineStoppedException when the file is missing, is not well-formed YAML or JSON, or
-   *   is not OpenAPI 3.0.x or 3.1.x.
+   * @throws PipelineStoppedException when the file is missing or cannot be read (a directory, no
+   *   permission), is not well-formed YAML or JSON, or is not OpenAPI 3.0.x or 3.1.x.
    */
   load(path: string, collector: DiagnosticCollector): ISpecDocument | null {
     const file = path.split(sep).join('/');
@@ -53,7 +53,7 @@ export class SpecLoaderService {
         `The spec file ${file} does not exist.`,
       );
     }
-    const rawBytes = readFileSync(path);
+    const rawBytes = this.readSpecFile(path, file, collector);
     const { data, positions } = this.specParserService.parse(file, rawBytes, collector);
     const openapiVersion = this.specValidationService.requireSupportedVersion(
       data,
@@ -71,5 +71,30 @@ export class SpecLoaderService {
       positions,
       openapiVersion,
     };
+  }
+
+  /**
+   * Reads the spec's bytes, turning a file-system refusal into the spec's Fatal, because the path
+   * is the user's input, not a stainlex fault.
+   *
+   * @param path - the spec file.
+   * @param file - the same path with `/` separators, for the message.
+   * @param collector - receives the Fatal.
+   * @returns the raw bytes.
+   * @throws PipelineStoppedException when the operating system refuses the read.
+   */
+  private readSpecFile(path: string, file: string, collector: DiagnosticCollector): Uint8Array {
+    try {
+      return readFileSync(path);
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error)) {
+        throw error;
+      }
+      return this.specDiagnosticService.raiseFatal(
+        collector,
+        null,
+        `The spec file ${file} cannot be read: ${error.message}.`,
+      );
+    }
   }
 }

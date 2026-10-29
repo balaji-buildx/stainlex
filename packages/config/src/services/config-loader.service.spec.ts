@@ -140,6 +140,14 @@ describe('ConfigLoaderService', () => {
     }
   });
 
+  it('throws ConfigFileNotFoundException (exit 2), not an internal fault, for a directory', () => {
+    const raised = captureError(() => loader.load(temporaryDirectory));
+
+    expect(raised).toBeInstanceOf(ConfigFileNotFoundException);
+    expect(raised).toMatchObject({ exitCode: 2 });
+    expect(raised.message).toMatch(/that can be read \(EISDIR/);
+  });
+
   it('throws ConfigFileNotFoundException for a missing file', () => {
     expect(() => loader.load(join(temporaryDirectory, 'missing.yml'))).toThrow(
       ConfigFileNotFoundException,
