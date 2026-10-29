@@ -13,6 +13,6 @@ export interface IOpenApiOperation {
   deprecated?: boolean;
   parameters?: IOpenApiParameter[];
   requestBody?: IOpenApiRequestBody;
-  /** Keyed by status code or `default`. */
+  /** Keyed by status code or `default`. `x-` extension keys are dropped on read. */
   responses?: Record<string, IOpenApiResponse>;
 }

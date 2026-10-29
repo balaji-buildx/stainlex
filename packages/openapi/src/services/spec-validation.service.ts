@@ -9,21 +9,25 @@ import { openApiDocumentSchema, versionProbeSchema } from '../schemas/openapi-do
 import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import type { SpecPointerService } from './spec-pointer.service.js';
 
+/** Ajv keywords whose errors only summarise the errors of their branches, so they say nothing new. */
+const summaryKeywords: readonly string[] = ['if', 'anyOf', 'oneOf'];
+
 /**
  * Decides whether a parsed spec is a version stainlex reads and is shaped like the typed subset.
  *
  * @remarks
- * Every rejection is fatal and carries the best position known, because M0 catalogues no softer
- * code for structurally invalid OpenAPI (`OAS/NotValid` lands with the rest of F1).
+ * Two different failures, two different severities (ruling R25). A document that is not OpenAPI
+ * 3.0.x or 3.1.x cannot be read at all, so it is fatal. A document of a supported version whose
+ * nodes have the wrong shape is `OAS/NotValid`, an error per problem, so the user sees them all.
  */
 export class SpecValidationService {
   private readonly validateVersionProbe: ValidateFunction<IVersionProbe>;
 
-  private readonly validateDocument: ValidateFunction<IOpenApiDocument>;
+  private readonly validateOpenApiDocument: ValidateFunction<IOpenApiDocument>;
 
   /**
-   * @param ajv - the shared Ajv instance. It must allow union types.
-   * @param specDiagnosticService - records the fatal findings.
+   * @param ajv - the shared Ajv instance. It must allow union types and report all errors.
+   * @param specDiagnosticService - records the findings.
    * @param specPointerService - finds the position a finding points at.
    */
   constructor(
@@ -32,7 +36,7 @@ export class SpecValidationService {
     private readonly specPointerService: SpecPointerService,
   ) {
     this.validateVersionProbe = ajv.compile<IVersionProbe>(versionProbeSchema);
-    this.validateDocument = ajv.compile<IOpenApiDocument>(openApiDocumentSchema);
+    this.validateOpenApiDocument = ajv.compile<IOpenApiDocument>(openApiDocumentSchema);
   }
 
   /**
@@ -51,15 +55,61 @@ export class SpecValidationService {
     collector: DiagnosticCollector,
   ): '3.0' | '3.1' {
     if (!this.validateVersionProbe(data)) {
-      return this.rejectStructure(this.validateVersionProbe.errors, positions, collector);
+      return this.rejectUnreadableProbe(positions, collector);
     }
     const { openapi, swagger } = data;
     if (openapi === undefined) {
       return this.rejectMissingOpenapi(swagger, positions, collector);
     }
+    return this.parseOpenapiVersion(openapi, positions, collector);
+  }
+
+  /**
+   * Narrows the parsed spec to the typed subset.
+   *
+   * @param data - the parsed spec, whose version has already been accepted.
+   * @param positions - where each node sits, for the findings' locations.
+   * @param collector - receives one `OAS/NotValid` error per problem.
+   * @returns the same object, typed, or `null` when any node is missing or has the wrong type.
+   * @remarks
+   * Ajv reports every problem (`allErrors`). Errors that only summarise their branches (`if`,
+   * `anyOf`) are dropped, and identical ones are reported once, so each finding says one thing at
+   * one node.
+   */
+  validateDocument(
+    data: unknown,
+    positions: IPointerPositionIndex,
+    collector: DiagnosticCollector,
+  ): IOpenApiDocument | null {
+    if (this.validateOpenApiDocument(data)) {
+      return data;
+    }
+    const messagesByKey = new Map<string, { jsonPointer: string; message: string }>();
+    for (const error of this.validateOpenApiDocument.errors ?? []) {
+      if (!summaryKeywords.includes(error.keyword)) {
+        const where = error.instancePath === '' ? 'the document root' : error.instancePath;
+        const message = `The spec is not valid OpenAPI at ${where}: ${this.describeError(error)}.`;
+        messagesByKey.set(message, { jsonPointer: error.instancePath, message });
+      }
+    }
+    for (const { jsonPointer, message } of messagesByKey.values()) {
+      this.specDiagnosticService.reportNotValid(
+        collector,
+        this.specPointerService.locateNearest(positions, jsonPointer),
+        message,
+      );
+    }
+    return null;
+  }
+
+  private parseOpenapiVersion(
+    openapi: string | number,
+    positions: IPointerPositionIndex,
+    collector: DiagnosticCollector,
+  ): '3.0' | '3.1' {
     const minor = supportedOpenapiVersion.exec(String(openapi))?.[1];
     if (typeof openapi !== 'string' || minor === undefined) {
-      return this.reject(
+      return this.rejectUnreadable(
         collector,
         positions,
         '/openapi',
@@ -69,24 +119,17 @@ export class SpecValidationService {
     return minor === '0' ? '3.0' : '3.1';
   }
 
-  /**
-   * Narrows the parsed spec to the typed subset.
-   *
-   * @param data - the parsed spec, whose version has already been accepted.
-   * @param positions - where each node sits, for the finding's location.
-   * @param collector - receives the fatal finding.
-   * @returns the same object, typed.
-   * @throws PipelineStoppedException at the first node that is missing or has the wrong type.
-   */
-  requireTypedDocument(
-    data: unknown,
+  private rejectUnreadableProbe(
     positions: IPointerPositionIndex,
     collector: DiagnosticCollector,
-  ): IOpenApiDocument {
-    if (!this.validateDocument(data)) {
-      return this.rejectStructure(this.validateDocument.errors, positions, collector);
-    }
-    return data;
+  ): never {
+    const [firstError] = this.validateVersionProbe.errors ?? [];
+    return this.rejectUnreadable(
+      collector,
+      positions,
+      firstError?.instancePath ?? '',
+      `The spec is not an OpenAPI document: ${firstError === undefined ? 'it is unreadable' : this.describeError(firstError)}.`,
+    );
   }
 
   private rejectMissingOpenapi(
@@ -95,7 +138,7 @@ export class SpecValidationService {
     collector: DiagnosticCollector,
   ): never {
     if (swagger === undefined) {
-      return this.reject(
+      return this.rejectUnreadable(
         collector,
         positions,
         '',
@@ -105,26 +148,21 @@ export class SpecValidationService {
     const message = swaggerTwoVersion.test(String(swagger))
       ? 'Swagger 2 documents are not supported yet: Swagger 2 support lands in M1. Convert the spec to OpenAPI 3.0 for now.'
       : `The swagger version ${JSON.stringify(swagger)} is not supported: stainlex reads OpenAPI 3.0.x and 3.1.x.`;
-    return this.reject(collector, positions, '/swagger', message);
+    return this.rejectUnreadable(collector, positions, '/swagger', message);
   }
 
-  private rejectStructure(
-    errors: ErrorObject[] | null | undefined,
-    positions: IPointerPositionIndex,
-    collector: DiagnosticCollector,
-  ): never {
-    const [firstError] = errors ?? [];
-    const jsonPointer = firstError?.instancePath ?? '';
-    const where = jsonPointer === '' ? 'the document root' : jsonPointer;
-    return this.reject(
-      collector,
-      positions,
-      jsonPointer,
-      `The spec is not structurally valid OpenAPI: ${where} ${firstError?.message ?? 'is invalid'}.`,
-    );
+  /**
+   * Words one Ajv error. A `type` error names every accepted type, where Ajv joins them with a
+   * comma.
+   */
+  private describeError(error: ErrorObject): string {
+    if (error.keyword === 'type') {
+      return `must be ${String(error.params.type).replaceAll(',', ' or ')}`;
+    }
+    return error.message ?? 'is invalid';
   }
 
-  private reject(
+  private rejectUnreadable(
     collector: DiagnosticCollector,
     positions: IPointerPositionIndex,
     jsonPointer: string,

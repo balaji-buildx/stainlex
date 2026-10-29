@@ -53,6 +53,22 @@ export class SpecDiagnosticService {
   }
 
   /**
+   * Records a spec node that does not have the shape OpenAPI requires. The run carries on, so
+   * every such node is reported in one pass.
+   *
+   * @param collector - the run's collector.
+   * @param location - the offending node, or the nearest ancestor that has a position.
+   * @param message - what is wrong, in the user's terms.
+   */
+  reportNotValid(
+    collector: DiagnosticCollector,
+    location: ISpecLocation | null,
+    message: string,
+  ): void {
+    collector.add(this.build('OAS/NotValid', DiagnosticSeverity.error, location, message));
+  }
+
+  /**
    * Records a `$ref` that cannot be resolved. The run carries on.
    *
    * @param collector - the run's collector.

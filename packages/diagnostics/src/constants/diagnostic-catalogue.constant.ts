@@ -50,6 +50,7 @@ export const diagnosticCatalogue: readonly IDiagnosticDefinition[] = [
   },
   { code: 'OpenAPISpecFatalError', allowedSeverities: [DiagnosticSeverity.fatal], owner: 'F1' },
   { code: 'OAS/ReferenceNotFound', allowedSeverities: [DiagnosticSeverity.error], owner: 'F1' },
+  { code: 'OAS/NotValid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F1' },
   { code: 'OAS/DuplicateKey', allowedSeverities: [DiagnosticSeverity.error], owner: 'F1' },
   { code: 'Endpoint/NotConfigured', allowedSeverities: [DiagnosticSeverity.note], owner: 'F6' },
   { code: 'Endpoint/IsIgnored', allowedSeverities: [DiagnosticSeverity.note], owner: 'F6' },

@@ -1,0 +1,11 @@
+openapi: 3.1.0
+info:
+  title: Library API
+  version: 1.0.0
+components:
+  schemas:
+    Account:
+      type: object
+      properties:
+        id:
+          type: string

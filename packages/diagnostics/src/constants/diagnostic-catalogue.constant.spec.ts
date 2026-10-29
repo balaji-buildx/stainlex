@@ -16,9 +16,9 @@ describe('diagnosticCatalogue', () => {
     }
   });
 
-  it('catalogues OAS/DuplicateKey as an F1 error', () => {
+  it.each(['OAS/DuplicateKey', 'OAS/NotValid'])('catalogues %s as an F1 error', (code) => {
     expect(diagnosticCatalogue).toContainEqual({
-      code: 'OAS/DuplicateKey',
+      code,
       allowedSeverities: [DiagnosticSeverity.error],
       owner: 'F1',
     });

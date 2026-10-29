@@ -3,7 +3,7 @@ import type { IOpenApiMediaType } from '../interfaces/i-openapi-media-type.js';
 import type { IOpenApiOperation } from '../interfaces/i-openapi-operation.js';
 import type { IOpenApiParameter } from '../interfaces/i-openapi-parameter.js';
 import type { IOpenApiPathItem } from '../interfaces/i-openapi-path-item.js';
-import type { IOpenApiSchema } from '../interfaces/i-openapi-schema.js';
+import type { IOpenApiSchema, OpenApiSchemaNode } from '../interfaces/i-openapi-schema.js';
 
 /** The keys of a path item that hold an operation, in the order the OpenAPI specification lists them. */
 const operationKeys = [
@@ -20,29 +20,37 @@ const operationKeys = [
 /** The keys of a schema that hold a list of schemas. */
 const schemaListKeys = ['allOf', 'anyOf', 'oneOf'] as const;
 
+/** Extension keys, which sit beside paths and status codes but are neither. */
+const extensionKeyPrefix = 'x-';
+
 /**
- * Rewrites a 3.1 document's nullable types into the 3.0 form that every later stage reads.
+ * Puts a validated document into the one form every later stage reads: 3.1 nullable types in the
+ * 3.0 form, and no `x-` extension keys among the paths or the status codes.
  *
  * @remarks
- * A 3.1 `type: [T, "null"]` and a 3.0 `nullable: true` are the same nullable (F1, F19), so the
+ * The extension keys are dropped so that `paths` and `responses` hold only what their types say
+ * (path items and responses), and a stage iterating them cannot trip over an `x-` entry. A 3.1 `type: [T, "null"]` and a 3.0 `nullable: true` are the same nullable (F1, F19), so the
  * document is read in one form. Only real schema nodes are rewritten, by walking the typed subset
  * rather than the raw data: a generic walk would rewrite an `example` or `default` payload that
  * happens to contain a `type` array. The input is never mutated; the result is a new tree.
  */
-export class SchemaNormaliserService {
+export class OpenApiNormaliserService {
   /**
    * Normalises every schema the typed subset reaches: component schemas, and the schemas of
    * parameters, request bodies and responses.
    *
    * @param document - a validated document.
-   * @returns a new document with `[T, "null"]` replaced by `T` and `nullable: true`. A union of
-   *   several non-null types, such as `[integer, number]`, is left as the array it is.
+   * @returns a new document with `[T, "null"]` replaced by `T` and `nullable: true`, and without
+   *   `x-` keys under `paths` or `responses`. A union of several non-null types, such as
+   *   `[integer, number]`, is left as the array it is.
    */
-  normaliseNullableTypes(document: IOpenApiDocument): IOpenApiDocument {
-    const normalised: IOpenApiDocument = {
-      ...document,
-      paths: this.mapRecord(document.paths, (pathItem) => this.normalisePathItem(pathItem)),
-    };
+  normalise(document: IOpenApiDocument): IOpenApiDocument {
+    const normalised: IOpenApiDocument = { ...document };
+    if (document.paths !== undefined) {
+      normalised.paths = this.mapRecord(this.withoutExtensions(document.paths), (pathItem) =>
+        this.normalisePathItem(pathItem),
+      );
+    }
     if (document.components?.schemas !== undefined) {
       normalised.components = {
         ...document.components,
@@ -84,10 +92,12 @@ export class SchemaNormaliserService {
       };
     }
     if (operation.responses !== undefined) {
-      normalised.responses = this.mapRecord(operation.responses, (response) =>
-        response.content === undefined
-          ? response
-          : { ...response, content: this.normaliseContent(response.content) },
+      normalised.responses = this.mapRecord(
+        this.withoutExtensions(operation.responses),
+        (response) =>
+          response.content === undefined
+            ? response
+            : { ...response, content: this.normaliseContent(response.content) },
       );
     }
     return normalised;
@@ -107,6 +117,10 @@ export class SchemaNormaliserService {
         ? mediaType
         : { ...mediaType, schema: this.normaliseSchema(mediaType.schema) },
     );
+  }
+
+  private normaliseSchemaNode(node: OpenApiSchemaNode): OpenApiSchemaNode {
+    return typeof node === 'boolean' ? node : this.normaliseSchema(node);
   }
 
   private normaliseSchema(schema: IOpenApiSchema): IOpenApiSchema {
@@ -137,20 +151,28 @@ export class SchemaNormaliserService {
    */
   private applyNormalisedChildren(schema: IOpenApiSchema): void {
     if (schema.properties !== undefined) {
-      schema.properties = this.mapRecord(schema.properties, (child) => this.normaliseSchema(child));
+      schema.properties = this.mapRecord(schema.properties, (child) =>
+        this.normaliseSchemaNode(child),
+      );
     }
     if (schema.items !== undefined) {
-      schema.items = this.normaliseSchema(schema.items);
+      schema.items = this.normaliseSchemaNode(schema.items);
     }
-    if (typeof schema.additionalProperties === 'object') {
-      schema.additionalProperties = this.normaliseSchema(schema.additionalProperties);
+    if (schema.additionalProperties !== undefined) {
+      schema.additionalProperties = this.normaliseSchemaNode(schema.additionalProperties);
     }
     for (const key of schemaListKeys) {
       const children = schema[key];
       if (children !== undefined) {
-        schema[key] = children.map((child) => this.normaliseSchema(child));
+        schema[key] = children.map((child) => this.normaliseSchemaNode(child));
       }
     }
+  }
+
+  private withoutExtensions<T>(record: Record<string, T>): Record<string, T> {
+    return Object.fromEntries(
+      Object.entries(record).filter(([key]) => !key.startsWith(extensionKeyPrefix)),
+    );
   }
 
   private mapRecord<T>(record: Record<string, T>, map: (value: T) => T): Record<string, T> {

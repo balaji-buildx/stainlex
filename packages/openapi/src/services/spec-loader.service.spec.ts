@@ -127,16 +127,93 @@ describe('SpecLoaderService', () => {
     ],
     ['no version field', 'info: {title: t, version: v}\npaths: {}\n'],
     ['a document that is not a mapping', '- just\n- a list\n'],
-    ['a document missing info', 'openapi: 3.0.3\npaths: {}\n'],
-    [
-      'a malformed operation',
-      'openapi: 3.0.3\ninfo: {title: t, version: v}\npaths:\n  /a:\n    get:\n      tags: nope\n',
-    ],
   ])('raises a fatal for %s', (_name, source) => {
     const { diagnostics, stopped } = load(writeText('rejected.yaml', source));
 
     expect(stopped).toBeInstanceOf(PipelineStoppedException);
     expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['OpenAPISpecFatalError']);
+  });
+
+  it('reports a missing info and a malformed operation as OAS/NotValid errors and returns null', () => {
+    const { spec, diagnostics, stopped } = load(
+      writeText('not-valid.yaml', 'openapi: 3.0.3\npaths:\n  /a:\n    get:\n      tags: nope\n'),
+    );
+
+    expect(stopped).toBeNull();
+    expect(spec).toBeNull();
+    expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.severity])).toEqual([
+      ['OAS/NotValid', 'error'],
+      ['OAS/NotValid', 'error'],
+    ]);
+    expect(diagnostics.map((diagnostic) => diagnostic.location.spec?.jsonPointer)).toEqual([
+      '',
+      '/paths/~1a/get/tags',
+    ]);
+    expect(diagnostics[0]?.message).toContain("must have required property 'info'");
+    expect(diagnostics[1]?.message).toContain('/paths/~1a/get/tags: must be array');
+    expect(diagnostics[1]?.location.spec).toMatchObject({ line: 5, column: 7 });
+  });
+
+  it('an unquoted number as info.version is one non-fatal OAS/NotValid error', () => {
+    const { spec, diagnostics, stopped } = load(
+      writeText(
+        'number-version.yaml',
+        'openapi: 3.0.3\ninfo: {title: x, version: 1.0}\npaths: {}\n',
+      ),
+    );
+
+    expect(stopped).toBeNull();
+    expect(spec).toBeNull();
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]?.code).toBe('OAS/NotValid');
+    expect(diagnostics[0]?.severity).toBe('error');
+    expect(diagnostics[0]?.message).toContain('/info/version: must be string');
+  });
+
+  it('words a union-type failure by its accepted types, not by a branch', () => {
+    const { diagnostics } = load(
+      writeText(
+        'bad-type.yaml',
+        'openapi: 3.0.3\ninfo: {title: t, version: v}\ncomponents:\n  schemas:\n    A:\n      type: 5\n',
+      ),
+    );
+
+    expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+      'The spec is not valid OpenAPI at /components/schemas/A/type: must be string or array.',
+    ]);
+  });
+
+  it.each([
+    ['only webhooks', 'webhooks-only-31.yaml'],
+    ['only components', 'components-only-31.yaml'],
+  ])('loads a 3.1 document with %s and no paths, with no diagnostics', (_name, fileName) => {
+    const { spec, diagnostics } = load(fixturePath(fileName));
+
+    expect(diagnostics).toEqual([]);
+    expect(spec).not.toBeNull();
+    expect(spec?.document.paths).toBeUndefined();
+  });
+
+  it('loads x- extensions, boolean schemas, object enum members and $ref security schemes', () => {
+    const { spec, diagnostics } = load(fixturePath('loose-31.yaml'));
+
+    expect(diagnostics).toEqual([]);
+    expect(Object.keys(spec?.document.paths ?? {})).toEqual(['/things']);
+    expect(Object.keys(spec?.document.paths?.['/things']?.get?.responses ?? {})).toEqual(['200']);
+    expect(spec?.document.paths?.['/things']?.get?.responses?.['200']?.content).toMatchObject({
+      'application/json': { schema: { type: 'array', items: true } },
+    });
+    expect(spec?.document.components?.schemas?.Thing).toMatchObject({
+      properties: {
+        anything: true,
+        never: false,
+        kind: { enum: ['a', { nested: 1 }, [1, 2], null] },
+      },
+      additionalProperties: false,
+    });
+    expect(spec?.document.components?.securitySchemes?.shared).toEqual({
+      $ref: '#/components/securitySchemes/real',
+    });
   });
 
   it('raises a fatal with no location when the file does not exist', () => {
@@ -167,13 +244,18 @@ describe('SpecLoaderService', () => {
     expect(spec?.openapiVersion).toBe('3.1');
     const account = spec?.document.components?.schemas?.Account;
     expect(account).toMatchObject({ type: 'object', nullable: true });
-    expect(account?.properties?.score?.type).toEqual(['integer', 'number']);
+    expect(account?.properties).toMatchObject({ score: { type: ['integer', 'number'] } });
     const inline =
-      spec?.document.paths['/accounts']?.get?.responses?.['200']?.content?.['application/json']
+      spec?.document.paths?.['/accounts']?.get?.responses?.['200']?.content?.['application/json']
         ?.schema;
-    expect(inline).toMatchObject({ type: 'object', nullable: true });
-    expect(inline?.properties?.closedAt).toMatchObject({ type: 'string', nullable: true });
-    expect(inline?.properties?.tags?.items).toMatchObject({ type: 'string', nullable: true });
+    expect(inline).toMatchObject({
+      type: 'object',
+      nullable: true,
+      properties: {
+        closedAt: { type: 'string', nullable: true },
+        tags: { items: { type: 'string', nullable: true } },
+      },
+    });
   });
 
   it('reads a BOM-prefixed CRLF file at the same positions as its plain twin', () => {

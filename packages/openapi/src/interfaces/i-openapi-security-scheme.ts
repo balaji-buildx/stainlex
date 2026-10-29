@@ -1,9 +1,10 @@
 /**
- * One entry of `components.securitySchemes`.
+ * One entry of `components.securitySchemes`: a scheme, or a `$ref` to one.
  */
 export interface IOpenApiSecurityScheme {
-  /** `apiKey`, `http`, `oauth2` or `openIdConnect`. */
-  type: string;
+  $ref?: string;
+  /** `apiKey`, `http`, `oauth2` or `openIdConnect`. Required unless the entry is a `$ref`. */
+  type?: string;
   description?: string;
   /** The HTTP authentication scheme, for `type: http`. */
   scheme?: string;

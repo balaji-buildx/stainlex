@@ -4,7 +4,7 @@ import { sep } from 'node:path';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
-import type { SchemaNormaliserService } from './schema-normaliser.service.js';
+import type { OpenApiNormaliserService } from './openapi-normaliser.service.js';
 import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import type { SpecParserService } from './spec-parser.service.js';
 import type { SpecValidationService } from './spec-validation.service.js';
@@ -22,13 +22,13 @@ export class SpecLoaderService {
   /**
    * @param specParserService - parses the bytes and indexes positions.
    * @param specValidationService - accepts the version and the shape of the document.
-   * @param schemaNormaliserService - rewrites 3.1 nullable types into the 3.0 form.
+   * @param openApiNormaliserService - puts the document into the one form later stages read.
    * @param specDiagnosticService - records the file-level findings.
    */
   constructor(
     private readonly specParserService: SpecParserService,
     private readonly specValidationService: SpecValidationService,
-    private readonly schemaNormaliserService: SchemaNormaliserService,
+    private readonly openApiNormaliserService: OpenApiNormaliserService,
     private readonly specDiagnosticService: SpecDiagnosticService,
   ) {}
 
@@ -38,11 +38,13 @@ export class SpecLoaderService {
    * @param path - the spec file. Locations in diagnostics report it with `/` separators, whatever
    *   the operating system, so output does not depend on the machine (P3).
    * @param collector - receives every finding.
-   * @returns the raw bytes, the typed document and the position index.
-   * @throws PipelineStoppedException when the file is missing, is not well-formed YAML or JSON, is
-   *   not a supported OpenAPI version or does not have the shape OpenAPI requires.
+   * @returns the raw bytes, the typed document and the position index, or `null` when the document
+   *   does not have the shape OpenAPI requires. Each such problem is an `OAS/NotValid` error in the
+   *   collector, and the caller stops before building the SDK model (ruling R28, as config R12).
+   * @throws PipelineStoppedException when the file is missing, is not well-formed YAML or JSON, or
+   *   is not OpenAPI 3.0.x or 3.1.x.
    */
-  load(path: string, collector: DiagnosticCollector): ISpecDocument {
+  load(path: string, collector: DiagnosticCollector): ISpecDocument | null {
     const file = path.split(sep).join('/');
     if (!existsSync(path)) {
       this.specDiagnosticService.raiseFatal(
@@ -58,14 +60,14 @@ export class SpecLoaderService {
       positions,
       collector,
     );
-    const document = this.specValidationService.requireTypedDocument(data, positions, collector);
+    const document = this.specValidationService.validateDocument(data, positions, collector);
+    if (document === null) {
+      return null;
+    }
     return {
       path,
       rawBytes,
-      document:
-        openapiVersion === '3.1'
-          ? this.schemaNormaliserService.normaliseNullableTypes(document)
-          : document,
+      document: this.openApiNormaliserService.normalise(document),
       positions,
       openapiVersion,
     };

@@ -1,7 +1,22 @@
 /**
- * One member of an `enum`. Object and array members are not modelled.
+ * One member of an `enum`: any JSON value, because OpenAPI allows object and array members.
  */
-export type OpenApiEnumMember = string | number | boolean | null;
+export type OpenApiEnumMember =
+  string | number | boolean | null | OpenApiEnumMember[] | IOpenApiEnumObject;
+
+/**
+ * An object-valued `enum` member. An interface, because a type alias cannot refer to itself
+ * through `Record`.
+ */
+export interface IOpenApiEnumObject {
+  [key: string]: string | number | boolean | null | OpenApiEnumMember[] | IOpenApiEnumObject;
+}
+
+/**
+ * A schema in a nested position: an `IOpenApiSchema`, or the boolean schema `true` ("anything") or
+ * `false` ("nothing") that OpenAPI 3.1 allows.
+ */
+export type OpenApiSchemaNode = IOpenApiSchema | boolean;
 
 /**
  * An OpenAPI schema object, as far as stainlex reads it.
@@ -25,11 +40,11 @@ export interface IOpenApiSchema {
   description?: string;
   enum?: OpenApiEnumMember[];
   required?: string[];
-  properties?: Record<string, IOpenApiSchema>;
-  items?: IOpenApiSchema;
+  properties?: Record<string, OpenApiSchemaNode>;
+  items?: OpenApiSchemaNode;
   /** `true` or `false` is the boolean form; a schema types the extra properties. */
-  additionalProperties?: boolean | IOpenApiSchema;
-  allOf?: IOpenApiSchema[];
-  anyOf?: IOpenApiSchema[];
-  oneOf?: IOpenApiSchema[];
+  additionalProperties?: OpenApiSchemaNode;
+  allOf?: OpenApiSchemaNode[];
+  anyOf?: OpenApiSchemaNode[];
+  oneOf?: OpenApiSchemaNode[];
 }

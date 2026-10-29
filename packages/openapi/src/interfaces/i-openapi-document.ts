@@ -16,7 +16,11 @@ export interface IOpenApiDocument {
   /** The exact version string, for example `3.0.3`. */
   openapi: string;
   info: IOpenApiInfo;
-  paths: Record<string, IOpenApiPathItem>;
+  /**
+   * Absent in a 3.1 document that has only `webhooks` or `components`. Keys beginning `x-` are
+   * extensions, not paths, and are dropped on read.
+   */
+  paths?: Record<string, IOpenApiPathItem>;
   components?: IOpenApiComponents;
   /** Document-wide security requirements. */
   security?: OpenApiSecurityRequirement[];

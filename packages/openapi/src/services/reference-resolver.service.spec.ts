@@ -24,6 +24,9 @@ function loadFixture(fileName: string): ISpecDocument {
   );
   const spec = specLoaderService.load(path, collector);
   expect(collector.list()).toEqual([]);
+  if (spec === null) {
+    throw new Error(`${fileName} did not load`);
+  }
   return spec;
 }
 

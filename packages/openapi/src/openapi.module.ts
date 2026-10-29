@@ -3,8 +3,8 @@ import { Ajv } from 'ajv';
 
 import type { IOpenapiModule } from './interfaces/i-openapi-module.js';
 import { InputHashService } from './services/input-hash.service.js';
+import { OpenApiNormaliserService } from './services/openapi-normaliser.service.js';
 import { ReferenceResolverService } from './services/reference-resolver.service.js';
-import { SchemaNormaliserService } from './services/schema-normaliser.service.js';
 import { SpecDiagnosticService } from './services/spec-diagnostic.service.js';
 import { SpecLoaderService } from './services/spec-loader.service.js';
 import { SpecParserService } from './services/spec-parser.service.js';
@@ -19,10 +19,11 @@ import { SpecValidationService } from './services/spec-validation.service.js';
  * @remarks
  * One Ajv instance compiles the schemas once, at wiring time. `allowUnionTypes` lets the schemas
  * say `type: ['string', 'array']`, which OpenAPI's `type` and `additionalProperties` need.
- * `allErrors` stays off because a structurally invalid spec is one fatal at the first problem.
+ * `allErrors` is on so a structurally invalid spec reports every problem in one pass, as one
+ * `OAS/NotValid` each (F4 collects rather than stops).
  */
 export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpenapiModule {
-  const ajv = new Ajv({ allowUnionTypes: true });
+  const ajv = new Ajv({ allowUnionTypes: true, allErrors: true });
   const specPointerService = new SpecPointerService();
   const specDiagnosticService = new SpecDiagnosticService();
   const specValidationService = new SpecValidationService(
@@ -34,7 +35,7 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
     specLoaderService: new SpecLoaderService(
       new SpecParserService(yamlSourceService, specPointerService, specDiagnosticService),
       specValidationService,
-      new SchemaNormaliserService(),
+      new OpenApiNormaliserService(),
       specDiagnosticService,
     ),
     referenceResolverService: new ReferenceResolverService(

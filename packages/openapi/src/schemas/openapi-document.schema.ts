@@ -16,15 +16,28 @@ const schemaDefinition: SchemaObject = {
     format: { type: 'string' },
     nullable: { type: 'boolean' },
     description: { type: 'string' },
-    enum: { type: 'array', items: { type: ['string', 'number', 'boolean', 'null'] } },
+    enum: { type: 'array' },
     required: { type: 'array', items: { type: 'string' } },
-    properties: { type: 'object', additionalProperties: { $ref: '#/$defs/schema' } },
-    items: { $ref: '#/$defs/schema' },
-    additionalProperties: { anyOf: [{ type: 'boolean' }, { $ref: '#/$defs/schema' }] },
-    allOf: { type: 'array', items: { $ref: '#/$defs/schema' } },
-    anyOf: { type: 'array', items: { $ref: '#/$defs/schema' } },
-    oneOf: { type: 'array', items: { $ref: '#/$defs/schema' } },
+    properties: { type: 'object', additionalProperties: { $ref: '#/$defs/schemaNode' } },
+    items: { $ref: '#/$defs/schemaNode' },
+    additionalProperties: { $ref: '#/$defs/schemaNode' },
+    allOf: { type: 'array', items: { $ref: '#/$defs/schemaNode' } },
+    anyOf: { type: 'array', items: { $ref: '#/$defs/schemaNode' } },
+    oneOf: { type: 'array', items: { $ref: '#/$defs/schemaNode' } },
   },
+};
+
+/**
+ * A schema in a nested position: the boolean schema of OpenAPI 3.1, or a schema object.
+ *
+ * @remarks
+ * `if`/`then` rather than `anyOf`, so an invalid nested schema reports its own problems and not a
+ * misleading "must be boolean" for the branch it was never meant to match.
+ */
+const schemaNodeDefinition: SchemaObject = {
+  type: ['boolean', 'object'],
+  if: { type: 'object' },
+  then: { $ref: '#/$defs/schema' },
 };
 
 const mediaTypeMapDefinition: SchemaObject = {
@@ -67,6 +80,7 @@ const operationDefinition: SchemaObject = {
     },
     responses: {
       type: 'object',
+      patternProperties: { '^x-': {} },
       additionalProperties: {
         type: 'object',
         properties: {
@@ -96,8 +110,10 @@ const pathItemDefinition: SchemaObject = {
 
 const securitySchemeDefinition: SchemaObject = {
   type: 'object',
-  required: ['type'],
+  if: { required: ['$ref'] },
+  else: { required: ['type'] },
   properties: {
+    $ref: { type: 'string' },
     type: { type: 'string' },
     description: { type: 'string' },
     scheme: { type: 'string' },
@@ -112,6 +128,7 @@ const securitySchemeDefinition: SchemaObject = {
  */
 export const openApiDefinitions: SchemaObject = {
   schema: schemaDefinition,
+  schemaNode: schemaNodeDefinition,
   mediaTypeMap: mediaTypeMapDefinition,
   parameter: parameterDefinition,
   operation: operationDefinition,
@@ -124,14 +141,15 @@ export const openApiDefinitions: SchemaObject = {
  *
  * @remarks
  * Open on purpose: keys outside the subset (`servers`, `webhooks`, `x-*`) are allowed, because the
- * subset grows feature by feature. What it does check is that every key it does list has the type
+ * subset grows feature by feature, and `x-` keys under `paths` and `responses` are extensions, not
+ * paths or status codes. What it does check is that every key it does list has the type
  * `IOpenApiDocument` claims, which is what lets Ajv narrow the parsed `unknown` without a cast.
  * Unlike `JSONSchemaType`, a plain schema cannot be checked against the interface by the compiler,
  * so the two must change together.
  */
 export const openApiDocumentSchema: SchemaObject = {
   type: 'object',
-  required: ['openapi', 'info', 'paths'],
+  required: ['openapi', 'info'],
   properties: {
     openapi: { type: 'string' },
     info: {
@@ -143,7 +161,11 @@ export const openApiDocumentSchema: SchemaObject = {
         description: { type: 'string' },
       },
     },
-    paths: { type: 'object', additionalProperties: { $ref: '#/$defs/pathItem' } },
+    paths: {
+      type: 'object',
+      patternProperties: { '^x-': {} },
+      additionalProperties: { $ref: '#/$defs/pathItem' },
+    },
     components: {
       type: 'object',
       properties: {
