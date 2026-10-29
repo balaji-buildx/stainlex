@@ -31,6 +31,19 @@ export const stainlessConfigSchema: JSONSchemaType<IStainlessConfig> = {
         contact: { type: 'string', nullable: true, not: { type: 'null' } },
       },
     },
+    edition: { type: 'string', nullable: true, not: { type: 'null' } },
+    prefer_title_over_refnames: { type: 'boolean', nullable: true, not: { type: 'null' } },
+    settings: {
+      type: 'object',
+      nullable: true,
+      not: { type: 'null' },
+      additionalProperties: true,
+      required: [],
+      properties: {
+        per_endpoint_security: { type: 'boolean', nullable: true, not: { type: 'null' } },
+        normalizer: { type: 'string', enum: ['v1'], nullable: true, not: { type: 'null' } },
+      },
+    },
     targets: {
       type: 'object',
       nullable: true,
@@ -47,9 +60,35 @@ export const stainlessConfigSchema: JSONSchemaType<IStainlessConfig> = {
           properties: {
             package_name: { type: 'string', nullable: true, not: { type: 'null' } },
             skip: { type: 'boolean', nullable: true, not: { type: 'null' } },
+            edition: { type: 'string', nullable: true, not: { type: 'null' } },
+            options: {
+              type: 'object',
+              nullable: true,
+              not: { type: 'null' },
+              additionalProperties: true,
+              required: [],
+              properties: {
+                package_manager: {
+                  type: 'string',
+                  enum: ['pnpm', 'yarn', 'npm'],
+                  nullable: true,
+                  not: { type: 'null' },
+                },
+              },
+            },
           },
           if: { properties: { skip: { const: true } }, required: ['skip'] },
           else: { required: ['package_name'] },
+        },
+        python: {
+          type: 'object',
+          nullable: true,
+          not: { type: 'null' },
+          additionalProperties: true,
+          required: [],
+          properties: {
+            edition: { type: 'string', nullable: true, not: { type: 'null' } },
+          },
         },
       },
     },

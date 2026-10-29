@@ -1,3 +1,4 @@
+import type { IPythonTargetConfig } from './i-python-target-config.js';
 import type { ITypeScriptTargetConfig } from './i-typescript-target-config.js';
 
 /**
@@ -10,4 +11,6 @@ import type { ITypeScriptTargetConfig } from './i-typescript-target-config.js';
 export interface ITargetsConfig {
   /** The TypeScript target. */
   readonly typescript?: ITypeScriptTargetConfig;
+  /** The Python target. Modelled only as far as its edition. */
+  readonly python?: IPythonTargetConfig;
 }

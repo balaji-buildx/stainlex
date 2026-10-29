@@ -187,4 +187,20 @@ describe('ConfigValidationService', () => {
       }),
     ]);
   });
+
+  it('rejects an empty edition key and an undocumented normalizer or package manager', () => {
+    const { config, diagnostics } = validateData({
+      organization: { name: 'Acme' },
+      edition: null,
+      settings: { normalizer: 'v2' },
+      targets: { typescript: { package_name: 'acme', options: { package_manager: 'bun' } } },
+    });
+
+    expect(config).toBeNull();
+    expect(diagnostics.map((diagnostic) => diagnostic.location.config?.keyPath)).toEqual([
+      'edition',
+      'settings.normalizer',
+      'targets.typescript.options.package_manager',
+    ]);
+  });
 });

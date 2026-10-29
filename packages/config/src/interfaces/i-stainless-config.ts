@@ -1,4 +1,5 @@
 import type { IOrganizationConfig } from './i-organization-config.js';
+import type { ISettingsConfig } from './i-settings-config.js';
 import type { ITargetsConfig } from './i-targets-config.js';
 
 /**
@@ -13,6 +14,15 @@ import type { ITargetsConfig } from './i-targets-config.js';
 export interface IStainlessConfig {
   /** Who publishes the API. */
   readonly organization: IOrganizationConfig;
+  /**
+   * The top-level edition, a dated opt-in to breaking generator defaults. Absent means the oldest,
+   * `2025-10-08` (F3).
+   */
+  readonly edition?: string;
+  /** Union variant names prefer the schema `title`. `false` opts out of edition `2026-02-23` (F7). */
+  readonly prefer_title_over_refnames?: boolean;
+  /** Generator settings. */
+  readonly settings?: ISettingsConfig;
   /** The SDKs to generate. */
   readonly targets?: ITargetsConfig;
 }

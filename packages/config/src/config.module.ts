@@ -1,12 +1,14 @@
 import type { YamlSourceService } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 
+import { editionRegistry } from './constants/edition-registry.constant.js';
 import { keyOwnership } from './constants/key-ownership.constant.js';
 import { m0HonouredKeys } from './constants/m0-honoured-keys.constant.js';
 import { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 import type { IConfigModule } from './interfaces/i-config-module.js';
 import { ConfigLoaderService } from './services/config-loader.service.js';
 import { ConfigValidationService } from './services/config-validation.service.js';
+import { EditionService } from './services/edition.service.js';
 import { KeyOwnershipRegistryService } from './services/key-ownership-registry.service.js';
 import { KeyPathService } from './services/key-path.service.js';
 import { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
@@ -31,6 +33,7 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
     configLoaderService: new ConfigLoaderService(yamlSourceService, keyPathService),
     configValidationService: new ConfigValidationService(ajv, keyPathService),
     keyOwnershipRegistryService,
+    editionService: new EditionService(editionRegistry, keyPathService),
     unhonouredKeyReportService: new UnhonouredKeyReportService(
       keyOwnershipRegistryService,
       keyPathService,

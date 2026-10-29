@@ -1,0 +1,240 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { describe, expect, it } from 'vitest';
+
+import { createConfigModule } from '../config.module.js';
+import { EditionSwitch } from '../enums/edition-switch.enum.js';
+import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
+import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/config/', import.meta.url),
+);
+const configModule = createConfigModule(createSourcePositionsModule().yamlSourceService);
+const { editionService } = configModule;
+
+const organization = { name: 'Acme' };
+
+interface IEditionOutcome {
+  editions: IResolvedEditions;
+  diagnostics: readonly IDiagnostic[];
+}
+
+interface IFixtureEditionOutcome extends IEditionOutcome {
+  config: IStainlessConfig;
+}
+
+/**
+ * Resolves the editions of a fixture, loaded and validated the way a build does.
+ *
+ * @param fixtureName - file name under `test/fixtures/config/`.
+ * @returns the config, the resolved editions and every diagnostic raised.
+ */
+function resolveFixture(fixtureName: string): IFixtureEditionOutcome {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const document = configModule.configLoaderService.load(join(fixtureDirectory, fixtureName));
+  const config = configModule.configValidationService.validate(document, collector);
+  if (config === null) {
+    throw new Error(`fixture ${fixtureName} does not validate`);
+  }
+  const editions = editionService.resolve(config, collector, document.positions);
+  return { config, editions, diagnostics: collector.list() };
+}
+
+/**
+ * Resolves the editions of an in-memory config, which has no key positions.
+ *
+ * @param config - the validated config.
+ * @returns the resolved editions and every diagnostic raised.
+ */
+function resolveConfig(config: IStainlessConfig): IEditionOutcome {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const document = configModule.configLoaderService.load(join(fixtureDirectory, 'empty.yml'));
+  const editions = editionService.resolve(config, collector, document.positions);
+  return { editions, diagnostics: collector.list() };
+}
+
+/**
+ * Asks whether the TypeScript target switches to pnpm under a config.
+ *
+ * @param config - the validated config.
+ * @returns the `typescriptPnpm` switch for the `typescript` target.
+ */
+function isPnpmOn(config: IStainlessConfig): boolean {
+  return editionService.isSwitchOn(
+    EditionSwitch.typescriptPnpm,
+    resolveConfig(config).editions,
+    config,
+    'typescript',
+  );
+}
+
+describe('EditionService', () => {
+  it('edition 2026-01-30 with no typescript edition: perEndpointSecurity on, typescriptPnpm off', () => {
+    const { config, editions, diagnostics } = resolveFixture('edition-2026-01-30.yml');
+
+    expect(diagnostics).toEqual([]);
+    expect(editions).toEqual({
+      topLevel: '2026-01-30',
+      byTarget: [{ target: 'typescript', edition: 'typescript.2025-10-08' }],
+    });
+    expect(
+      editionService.isSwitchOn(EditionSwitch.perEndpointSecurity, editions, config, null),
+    ).toBe(true);
+    expect(
+      editionService.isSwitchOn(EditionSwitch.typescriptPnpm, editions, config, 'typescript'),
+    ).toBe(false);
+    expect(
+      editionService.isSwitchOn(EditionSwitch.unionVariantNameFromTitle, editions, config, null),
+    ).toBe(false);
+  });
+
+  it('edition 2026-13-01 raises Config/UnknownEdition listing the five valid dates', () => {
+    const { editions, diagnostics } = resolveFixture('edition-unknown.yml');
+
+    expect(editions.topLevel).toBe('2025-10-08');
+    expect(diagnostics).toHaveLength(1);
+    const [diagnostic] = diagnostics;
+    expect(diagnostic?.code).toBe('Config/UnknownEdition');
+    expect(diagnostic?.severity).toBe(DiagnosticSeverity.error);
+    expect(diagnostic?.target).toBeNull();
+    expect(diagnostic?.location.config).toEqual({
+      file: join(fixtureDirectory, 'edition-unknown.yml'),
+      line: 3,
+      column: 1,
+      keyPath: 'edition',
+    });
+    for (const validEdition of [
+      '2025-10-08',
+      '2025-10-10',
+      '2026-01-30',
+      '2026-02-23',
+      '2026-05-06',
+    ]) {
+      expect(diagnostic?.message).toContain(validEdition);
+    }
+    expect(diagnostic?.message).toContain('2026-13-01');
+  });
+
+  it('a target edition with the wrong language prefix raises Config/UnknownEdition for that target', () => {
+    const { editions, diagnostics } = resolveFixture('edition-target-wrong-language.yml');
+
+    expect(editions.byTarget).toEqual([{ target: 'typescript', edition: 'typescript.2025-10-08' }]);
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]?.code).toBe('Config/UnknownEdition');
+    expect(diagnostics[0]?.target).toBe('typescript');
+    expect(diagnostics[0]?.location.config?.keyPath).toBe('targets.typescript.edition');
+    expect(diagnostics[0]?.message).toContain('typescript.2025-10-08, typescript.2025-10-10');
+    expect(diagnostics[0]?.message).not.toContain('python.2025-11-20');
+  });
+
+  it('settings.normalizer v1 turns normalizerV2 off under 2026-05-06', () => {
+    const config: IStainlessConfig = {
+      organization,
+      edition: '2026-05-06',
+      settings: { normalizer: 'v1' },
+    };
+    const { editions } = resolveConfig(config);
+
+    expect(editionService.isSwitchOn(EditionSwitch.normalizerV2, editions, config, null)).toBe(
+      false,
+    );
+    expect(
+      editionService.isSwitchOn(EditionSwitch.perEndpointSecurity, editions, config, null),
+    ).toBe(true);
+  });
+
+  it('turns normalizerV2 and union titles on under 2026-05-06 without any opt-out', () => {
+    const config: IStainlessConfig = { organization, edition: '2026-05-06' };
+    const { editions } = resolveConfig(config);
+
+    expect(editionService.isSwitchOn(EditionSwitch.normalizerV2, editions, config, null)).toBe(
+      true,
+    );
+    expect(
+      editionService.isSwitchOn(EditionSwitch.unionVariantNameFromTitle, editions, config, null),
+    ).toBe(true);
+  });
+
+  it('prefer_title_over_refnames false and per_endpoint_security false win over the edition', () => {
+    const config: IStainlessConfig = {
+      organization,
+      edition: '2026-05-06',
+      prefer_title_over_refnames: false,
+      settings: { per_endpoint_security: false },
+    };
+    const { editions } = resolveConfig(config);
+
+    expect(
+      editionService.isSwitchOn(EditionSwitch.unionVariantNameFromTitle, editions, config, null),
+    ).toBe(false);
+    expect(
+      editionService.isSwitchOn(EditionSwitch.perEndpointSecurity, editions, config, null),
+    ).toBe(false);
+  });
+
+  it('the top-level edition does not cascade into targets', () => {
+    const config: IStainlessConfig = {
+      organization,
+      edition: '2026-05-06',
+      targets: { typescript: { package_name: 'acme' }, python: {} },
+    };
+    const { editions, diagnostics } = resolveConfig(config);
+
+    expect(diagnostics).toEqual([]);
+    expect(editions.byTarget).toEqual([
+      { target: 'typescript', edition: 'typescript.2025-10-08' },
+      { target: 'python', edition: 'python.2025-10-08' },
+    ]);
+    expect(isPnpmOn(config)).toBe(false);
+  });
+
+  it('a missing top-level edition resolves to the oldest, not the newest', () => {
+    const { editions } = resolveConfig({ organization });
+
+    expect(editions).toEqual({ topLevel: '2025-10-08', byTarget: [] });
+  });
+
+  it('typescript.2025-10-10 turns typescriptPnpm on, and package_manager yarn or npm opts out', () => {
+    const typescript = { package_name: 'acme', edition: 'typescript.2025-10-10' };
+    const withPackageManager = (packageManager: 'pnpm' | 'yarn' | 'npm'): IStainlessConfig => ({
+      organization,
+      targets: { typescript: { ...typescript, options: { package_manager: packageManager } } },
+    });
+
+    expect(isPnpmOn({ organization, targets: { typescript } })).toBe(true);
+    expect(isPnpmOn(withPackageManager('pnpm'))).toBe(true);
+    expect(isPnpmOn(withPackageManager('yarn'))).toBe(false);
+    expect(isPnpmOn(withPackageManager('npm'))).toBe(false);
+  });
+
+  it('a target-scoped switch is off when no target is asked about', () => {
+    const config: IStainlessConfig = {
+      organization,
+      targets: { typescript: { package_name: 'acme', edition: 'typescript.2025-10-10' } },
+    };
+    const { editions } = resolveConfig(config);
+
+    expect(editionService.isSwitchOn(EditionSwitch.typescriptPnpm, editions, config, null)).toBe(
+      false,
+    );
+  });
+
+  it('accepts python.2025-11-20 as a known edition', () => {
+    const { editions, diagnostics } = resolveConfig({
+      organization,
+      targets: { python: { edition: 'python.2025-11-20' } },
+    });
+
+    expect(diagnostics).toEqual([]);
+    expect(editions.byTarget).toEqual([{ target: 'python', edition: 'python.2025-11-20' }]);
+  });
+});

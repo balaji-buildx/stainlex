@@ -1,0 +1,6 @@
+organization:
+  name: Acme
+edition: 2026-01-30
+targets:
+  typescript:
+    package_name: acme
