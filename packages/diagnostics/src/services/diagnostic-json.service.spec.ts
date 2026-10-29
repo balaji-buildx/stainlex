@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+
+import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
+import type { IDiagnostic } from '../interfaces/i-diagnostic';
+import { DiagnosticJsonService } from './diagnostic-json.service';
+
+/** Declares its keys in the opposite order to the JSON output, so the service must reorder them. */
+const scrambledDiagnostic: IDiagnostic = {
+  fix: 'Rename the key.',
+  target: 'typescript',
+  location: {
+    config: { keyPath: 'targets.node', column: 3, line: 7, file: 'stainless.yml' },
+    spec: { jsonPointer: '/paths', column: 1, line: 2, file: 'openapi.yml' },
+  },
+  message: 'A finding.',
+  severity: DiagnosticSeverity.warning,
+  code: 'Config/UndocumentedKey',
+};
+
+describe('DiagnosticJsonService', () => {
+  const service = new DiagnosticJsonService();
+
+  it('toJson is byte-identical across two calls and ends with \\n', () => {
+    const diagnostics = [scrambledDiagnostic, scrambledDiagnostic];
+
+    const first = service.toJson(diagnostics);
+    const second = service.toJson(diagnostics);
+
+    expect(first).toBe(second);
+    expect(first.endsWith('\n')).toBe(true);
+  });
+
+  it('writes keys in a fixed order at every level, indented by two spaces', () => {
+    const json = service.toJson([scrambledDiagnostic]);
+    const written = (JSON.parse(json) as IDiagnostic[])[0];
+
+    expect(Object.keys(written ?? {})).toEqual([
+      'code',
+      'severity',
+      'message',
+      'location',
+      'target',
+      'fix',
+    ]);
+    expect(Object.keys(written?.location ?? {})).toEqual(['spec', 'config']);
+    expect(Object.keys(written?.location.spec ?? {})).toEqual([
+      'file',
+      'line',
+      'column',
+      'jsonPointer',
+    ]);
+    expect(Object.keys(written?.location.config ?? {})).toEqual([
+      'file',
+      'line',
+      'column',
+      'keyPath',
+    ]);
+    expect(json.startsWith('[\n  {\n    "code"')).toBe(true);
+  });
+
+  it('keeps the input order and writes null for absent locations', () => {
+    const bare: IDiagnostic = {
+      ...scrambledDiagnostic,
+      location: { spec: null, config: null },
+      target: null,
+      fix: null,
+    };
+
+    expect(service.toJson([bare])).toBe(
+      [
+        '[',
+        '  {',
+        '    "code": "Config/UndocumentedKey",',
+        '    "severity": "warning",',
+        '    "message": "A finding.",',
+        '    "location": {',
+        '      "spec": null,',
+        '      "config": null',
+        '    },',
+        '    "target": null,',
+        '    "fix": null',
+        '  }',
+        ']',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('writes an empty list as []', () => {
+    expect(service.toJson([])).toBe('[]\n');
+  });
+});

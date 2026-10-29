@@ -1,0 +1,57 @@
+import type { IConfigLocation } from '../interfaces/i-config-location';
+import type { IDiagnostic } from '../interfaces/i-diagnostic';
+import type { ISpecLocation } from '../interfaces/i-spec-location';
+
+/**
+ * Renders diagnostics as the JSON that `--format json`, Studio and the language server consume.
+ */
+export class DiagnosticJsonService {
+  /**
+   * Serialises diagnostics to JSON text.
+   *
+   * @param diagnostics - the diagnostics to write, in the order they should appear.
+   * @returns a two-space-indented JSON array ending in a single line feed. Keys are written in a
+   *   fixed order, so the same diagnostics always produce the same bytes.
+   * @remarks
+   * Every key is copied out explicitly instead of serialising the object as given, so the output
+   * order never depends on how a stage happened to build the diagnostic (P3), and a field added to
+   * `IDiagnostic` later cannot reach users without being placed here on purpose.
+   */
+  toJson(diagnostics: readonly IDiagnostic[]): string {
+    const ordered = diagnostics.map((diagnostic) => this.toOrderedDiagnostic(diagnostic));
+    return `${JSON.stringify(ordered, null, 2)}\n`;
+  }
+
+  private toOrderedDiagnostic(diagnostic: IDiagnostic): IDiagnostic {
+    return {
+      code: diagnostic.code,
+      severity: diagnostic.severity,
+      message: diagnostic.message,
+      location: {
+        spec: diagnostic.location.spec && this.toOrderedSpecLocation(diagnostic.location.spec),
+        config:
+          diagnostic.location.config && this.toOrderedConfigLocation(diagnostic.location.config),
+      },
+      target: diagnostic.target,
+      fix: diagnostic.fix,
+    };
+  }
+
+  private toOrderedSpecLocation(location: ISpecLocation): ISpecLocation {
+    return {
+      file: location.file,
+      line: location.line,
+      column: location.column,
+      jsonPointer: location.jsonPointer,
+    };
+  }
+
+  private toOrderedConfigLocation(location: IConfigLocation): IConfigLocation {
+    return {
+      file: location.file,
+      line: location.line,
+      column: location.column,
+      keyPath: location.keyPath,
+    };
+  }
+}

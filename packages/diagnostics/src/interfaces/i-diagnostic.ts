@@ -1,0 +1,21 @@
+import type { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
+import type { IDiagnosticLocation } from './i-diagnostic-location';
+
+/**
+ * A coded finding about the spec, the config or the build. Diagnostics are data: a stage adds
+ * them to the collector and the run continues, unless one is fatal.
+ */
+export interface IDiagnostic {
+  /** Stable `Category/Name` code, or a Stainless Misc code with no prefix. Never renamed once published. */
+  code: string;
+  /** How serious the finding is. Must be one the code's catalogue entry allows. */
+  severity: DiagnosticSeverity;
+  /** One sentence, in the user's terms. */
+  message: string;
+  /** Where the finding points. */
+  location: IDiagnosticLocation;
+  /** The output kind (for example `typescript`) when the finding applies to one target only. */
+  target: string | null;
+  /** A suggested edit, when there is one. */
+  fix: string | null;
+}

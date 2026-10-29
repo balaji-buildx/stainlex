@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+
+import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
+import { diagnosticCatalogue, severityRank } from './diagnostic-catalogue.constant';
+
+describe('diagnosticCatalogue', () => {
+  it('lists each code once', () => {
+    const codes = diagnosticCatalogue.map((definition) => definition.code);
+
+    expect(new Set(codes).size).toBe(codes.length);
+  });
+
+  it('allows at least one severity for every code', () => {
+    for (const definition of diagnosticCatalogue) {
+      expect(definition.allowedSeverities.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('severityRank', () => {
+  it('lists severities from most to least severe', () => {
+    expect(severityRank).toEqual([
+      DiagnosticSeverity.fatal,
+      DiagnosticSeverity.error,
+      DiagnosticSeverity.warning,
+      DiagnosticSeverity.note,
+    ]);
+  });
+});
