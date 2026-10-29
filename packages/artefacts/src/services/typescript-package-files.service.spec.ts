@@ -138,6 +138,8 @@ describe('TypeScriptPackageFilesService', () => {
 
     expect(mockScript).toContain('node "$PRISM_BIN" mock "$SPEC"');
     expect(mockScript).toContain('echo $! > "$PID_FILE"');
+    // One process whatever NODE_ENV says, so the recorded PID is the one holding the port.
+    expect(mockScript.match(/ --multiprocess=false/g)).toHaveLength(2);
     expect(mockScript).toContain('kill -0');
   });
 

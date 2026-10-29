@@ -3,7 +3,7 @@ import { createServer, type Server, type Socket } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 import { mockServerHost } from '@stainlex/sdk-model';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MockServerStartException } from '../exceptions/mock-server-start.exception.js';
 import type { IMockServerHandle } from '../interfaces/i-mock-server-handle.js';
@@ -112,6 +112,24 @@ describe('PrismMockServer', () => {
       await handle.stop();
 
       await expect(fetch(handle.baseUrl)).rejects.toThrow();
+    },
+  );
+
+  it(
+    'stays one process under NODE_ENV=production, so stopping it frees the port',
+    { timeout: integrationTimeoutMs },
+    async () => {
+      // Prism's --multiprocess default follows NODE_ENV; a forked worker would keep serving.
+      vi.stubEnv('NODE_ENV', 'production');
+      try {
+        const handle = await new PrismMockServer().start(fixtureSpecPath, await findFreePort());
+
+        await handle.stop();
+
+        await expect(fetch(handle.baseUrl)).rejects.toThrow();
+      } finally {
+        vi.unstubAllEnvs();
+      }
     },
   );
 

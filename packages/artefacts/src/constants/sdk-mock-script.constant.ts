@@ -12,7 +12,9 @@ import { mockServerHost, mockServerPort } from '@stainlex/sdk-model';
  * Prism is run with `node` straight from the SDK's own pinned devDependency, not through `npm exec`.
  * That keeps the recorded PID the PID of Prism itself, so `scripts/test` can stop exactly that
  * process on every platform, Git Bash on Windows included, where there is no `lsof` and killing an
- * `npm` wrapper would leave Prism holding the port.
+ * `npm` wrapper would leave Prism holding the port. `--multiprocess=false` keeps it that one process:
+ * Prism forks a worker that holds the port when `NODE_ENV` is `production`, which killing the
+ * recorded PID would not stop.
  *
  * The text is a template literal, so the only placeholders in it are the two address constants; the
  * script reads its own variables without braces so it never contains another.
@@ -49,7 +51,7 @@ PRISM_BIN="$(node -p "require.resolve('@stoplight/prism-cli/dist/index.js')" 2>/
 echo "==> Starting mock server for $SPEC on $HOST:$PORT"
 
 if [ "$1" == "--daemon" ]; then
-  node "$PRISM_BIN" mock "$SPEC" --host "$HOST" --port "$PORT" &> "$LOG_FILE" &
+  node "$PRISM_BIN" mock "$SPEC" --host "$HOST" --port "$PORT" --multiprocess=false &> "$LOG_FILE" &
   echo $! > "$PID_FILE"
 
   echo -n "Waiting for the mock server"
@@ -70,6 +72,6 @@ if [ "$1" == "--daemon" ]; then
 
   echo
 else
-  exec node "$PRISM_BIN" mock "$SPEC" --host "$HOST" --port "$PORT"
+  exec node "$PRISM_BIN" mock "$SPEC" --host "$HOST" --port "$PORT" --multiprocess=false
 fi
 `;

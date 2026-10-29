@@ -29,6 +29,13 @@ const stopGraceMs = 3_000;
 /** How much of Prism's output is kept for an error message. */
 const outputTailChars = 2000;
 
+/**
+ * Keeps Prism in one process. Its `--multiprocess` default is on when `NODE_ENV` is `production`,
+ * and then a forked worker holds the port: stopping the process stainlex started would leave the
+ * worker serving, and the port taken.
+ */
+const multiprocessDisabledFlag = '--multiprocess=false';
+
 /** Prism's entry point inside its package. The package declares no `exports`, so the path resolves. */
 const prismBinSpecifier = '@stoplight/prism-cli/dist/index.js';
 
@@ -107,6 +114,7 @@ export class PrismMockServer implements IMockServer {
         mockServerHost,
         '--port',
         String(port),
+        multiprocessDisabledFlag,
       ],
       { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
     );
