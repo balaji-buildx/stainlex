@@ -1,7 +1,7 @@
 ---
 id: F21
 title: TypeScript target
-status: specified
+status: in-progress
 area: target
 phase: 1
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20]
@@ -130,6 +130,18 @@ implementation of the [target contract](f20-target-contract.md).
    raises `Migration/DeprecatedTarget`.
 6. With `options.browser.state: disallow`, constructing the client in a browser-like environment throws
    the configured `message`.
+
+**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`.
+- **Built:** `TypeScriptWriter`, its runtime files, the client, resource and type files, and Prettier
+  formatting in-process. The runtime files are written fresh to lithic-node v0.143.0's public surface,
+  not copied from it (G20); `src/core/api-promise.ts` is a plain `Promise` subclass until M2 (G23).
+- **Parity divergence.** Generated tests import the client from `../../src/index`, not by package name,
+  because the writer cannot see `package_name`. Target knowledge that sits in core and artefacts is
+  reworked in the first M1 tasks (G47).
+- **Pending confirmation.** The generated-file header,
+  `// File generated from our OpenAPI spec by stainlex <version>.`, has no cited source and awaits the
+  user's confirmation of its wording.
 
 ---
 

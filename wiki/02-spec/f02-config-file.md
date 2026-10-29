@@ -1,7 +1,7 @@
 ---
 id: F2
 title: Config file and JSON schema
-status: specified
+status: in-progress
 area: core
 phase: 1
 depends_on: []
@@ -123,6 +123,30 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
 3. A misspelled `client_setings:` produces one `Config/UndocumentedKey` Warning at its line, suggesting
    `client_settings`.
 4. VS Code with only the YAML extension shows schema completion for `client_settings.opts.*.read_env`.
+
+**M0 status** (2026-10-29, `in-progress`). Rulings R*n* are in
+`.superpowers/sdd/m0-foundations-plan-v1/progress.md`, G*n* in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`.
+- **Built:** discovery, the workspace file's `openapi_spec`, `stainless_config` and
+  `targets.<name>.output_path`, schema validation of the keys M0 honours, `Config/UndocumentedKey`, the
+  key-ownership registry and `Config/NotYetHonoured`. The schema checks only the keys M0 models; whether
+  any other key is documented is decided by the registry, never by the schema (R3).
+- **Typed exceptions, not diagnostics.** An unparsable config (`configSyntaxError`, exit `1`), an
+  invalid or unreadable workspace file (`workspaceFileInvalid`, exit `1`) and a missing or unreadable
+  config, such as a directory (`configFileNotFound`, exit `2`), stop the run without a coded
+  diagnostic. M1 turns the first two into diagnostics with locations, for the language server and the
+  Studio (R13).
+- **Discovery refuses an overlapping output path.** A `targets.<name>.output_path` that is or contains
+  the workspace file's directory, the config, a spec, the current or home directory, or a filesystem
+  root is `outputPathOverlap` (exit `2`), so `lint` raises it too (G48). See the M0 contract on
+  [F42](f42-stainlex-cli.md).
+- **Deferred to M1** (R14): the Warning when `.stainlex/workspace.json` wins over `.stainless/`, the
+  Note for `project`, and the verbose discovery Notes.
+- **The Error tier** applies when the key would change a target that is both enabled and shipped,
+  following "a target stainlex *is* generating" above, not merely any enabled target (R16).
+- **`targets.node`** is treated as an unshipped target in M0: a Warning, and the target is skipped.
+  Its alias to `typescript`, with `Migration/DeprecatedTarget`, lands with
+  [F21](f21-typescript.md) in M1 (R17).
 
 ---
 

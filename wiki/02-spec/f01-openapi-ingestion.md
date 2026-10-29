@@ -1,7 +1,7 @@
 ---
 id: F1
 title: OpenAPI ingestion
-status: specified
+status: in-progress
 area: core
 phase: 1
 depends_on: []

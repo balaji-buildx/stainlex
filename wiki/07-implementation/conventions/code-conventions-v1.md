@@ -24,7 +24,7 @@ preference.
 | Kind | Where | Rules |
 |---|---|---|
 | **Generator source** | every `packages/*/src/**` and `apps/*/src/**` | **This page**, in full |
-| **SDK runtime files** | `packages/targets/*/runtime/**` | **Not this page.** These files are copied verbatim into customers' SDKs, so they follow the shape of Stainless's published SDKs (lithic-node v0.143.0 for TypeScript). Their names, file sizes and layout are part of the public surface that parity protects ([P2](../../01-principles/principles.md), [D15](../../06-decisions/decision-log.md)). |
+| **SDK runtime files** | `packages/targets/*/runtime/**` | **Not this page.** These files are copied into customers' SDKs, with only two placeholder class names renamed, so they follow the shape of Stainless's published SDKs (lithic-node v0.143.0 for TypeScript). Their names, file sizes and layout are part of the public surface that parity protects ([P2](../../01-principles/principles.md), [D15](../../06-decisions/decision-log.md)). |
 
 Applying generator rules to runtime files would break users. For example, renaming `ClientOptions` to
 `IClientOptions` would change a public type, and splitting `core/` to meet the 300-line cap would move a
@@ -47,6 +47,10 @@ Placement follows from the filename. `tools/check-file-placement.mjs` enforces i
 |---|---|---|
 | `*.service.ts` | `services/` | logic |
 | `*.<role>.ts` implementing a port, e.g. `typescript.writer.ts`, `prism.mock-server.ts` | `services/` | an adapter. Its suffix is the port's role noun, as in Amethyst's `env-secret.provider.ts` |
+| `*.clock.ts`, `*.random.ts` | `services/` | the `IClock` and `IRandom` adapters: `system.clock.ts`, `crypto.random.ts` |
+| `*.formatter.ts` | `services/` | an `IFormatter` adapter, e.g. `prettier.formatter.ts` |
+| `*.file-system.ts` | `services/` | an `IFileSystem` adapter, e.g. `node.file-system.ts` |
+| `*.spec-support.ts` | `services/` | a helper shared by several specs, e.g. `acme-fixture.spec-support.ts` |
 | `*.port.ts` | `ports/` | adapter interfaces. The file name is the interface minus `I`, kebab-cased: `ITargetWriter` → `target-writer.port.ts` |
 | `i-*.ts` | `interfaces/` | `I`-prefixed interfaces |
 | `*.enum.ts` | `enums/` | enumerations |
@@ -102,9 +106,12 @@ lines and comments do not count.
 - **No `console.*` and no direct `process.stdout` / `process.stderr`**, except in
   `apps/cli/src/services/*reporter*`. Diagnostics are data, and one reporter renders them
   ([P6](../../01-principles/principles.md)).
-- **No `process.env` outside `packages/core/src/schemas/env.schema.ts` and its `EnvService`.**
-  Configuration arrives typed and validated. The CLI's environment variables are declared there with
-  their defaults.
+- **No `process.env` outside `EnvService`** (`packages/core/src/services/env.service.ts`) and the
+  env schema it will validate against. Configuration arrives typed and validated.
+  - M0 declares no environment variables of its own, so `packages/core/src/schemas/env.schema.ts` does
+    not exist yet. `EnvService` only passes stainlex's environment on to child processes.
+  - The first variable stainlex reads creates that schema, with its default. ESLint already exempts
+    both files.
 - **No clock, randomness, locale or OS-path leak into output** ([P3](../../01-principles/principles.md)).
   - Time and randomness reach services only through the injected `IClock` and `IRandom` ports.
   - Output paths are POSIX inside the pipeline. The file writer is the only place that converts them for
@@ -155,8 +162,11 @@ These follow Amethyst's `DomainException` pattern, with CLI exit codes standing 
 - **Tests are Vitest.** Unit tests sit beside their subject as `*.spec.ts`.
 - **End-to-end tests** live in `test/e2e/`. They run the CLI against fixtures in `test/fixtures/`.
 - Fixture names may be realistic; product source may not hard-code them.
-- **The generated SDK's tests run with the toolchain pinned in this repo's root `devDependencies`**, at
-  the same versions the SDK's own `package.json` declares. The end-to-end suite therefore needs no network
+- **The generated SDK's checks run with stainlex's own toolchain**, at the same versions the SDK's own
+  `package.json` declares. The check runner resolves `tsc` and Jest from stainlex's installation, and
+  runs them with check-only configs held **outside the SDK tree** that point at that toolchain by
+  absolute path. Prism has no check config: the mock-server adapter resolves it. Nothing links
+  `node_modules` into the SDK. The end-to-end suite therefore needs no network
   after one `pnpm install`.
 
 ## 7. Supply chain
@@ -184,6 +194,18 @@ into other companies' products:
 
 `pre-commit` runs `lint-staged`, which is fast enough that nobody bypasses it. `pre-push` runs
 `pnpm check`.
+
+## Amendments after M0 (2026-10-29)
+
+Corrected in place where the page was wrong about what M0 built. Rulings G*n* are in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`.
+- §0: runtime files are written fresh to lithic-node's public surface, not copied from it, and ship
+  with two placeholder class names renamed (G20).
+- §1: rows for the `.clock`, `.random`, `.formatter`, `.file-system` and `.spec-support` suffixes
+  (G46), which M0 files already used.
+- §3: there is no `env.schema.ts` yet; `EnvService` is a pass-through.
+- §6: checks resolve the toolchain from stainlex's own installation through configs outside the SDK
+  tree (G42).
 
 ## Related
 

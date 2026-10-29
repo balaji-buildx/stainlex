@@ -1,7 +1,7 @@
 ---
 id: F34
 title: README, api.md and repo scaffolding
-status: specified
+status: in-progress
 area: artefact
 phase: 1
 depends_on: [F6, F10, F20, F21]

@@ -1,7 +1,7 @@
 ---
 id: F10
 title: Client options and environments
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F2, F6]

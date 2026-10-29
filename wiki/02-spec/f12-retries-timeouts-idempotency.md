@@ -1,7 +1,7 @@
 ---
 id: F12
 title: Retries, timeouts and idempotency
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F10]

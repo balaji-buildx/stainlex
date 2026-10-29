@@ -1,7 +1,7 @@
 ---
 id: F3
 title: Editions and generator pinning
-status: specified
+status: in-progress
 area: core
 phase: 1
 depends_on: [F2, F4]
@@ -105,6 +105,28 @@ reproducible (P3).
    2026-02-23` for a spec whose names v1 and v2 disagree on.
 3. `edition: 2026-13-01` fails with `Config/UnknownEdition` listing the five valid dates.
 4. A workspace pinned to version X, built with version Y, stops before writing any file.
+
+**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
+`.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
+- **Built:** the edition registry with every edition in the table above, resolution by the oldest and
+  no-cascade rules, the opt-outs, and `Config/UnknownEdition`. Generator pinning and the
+  resolved-editions report land in M1.
+- **`package_manager: npm`** also opts out of the pnpm switch: an explicit package manager overrides
+  the edition default, though only `yarn` is documented (R21).
+- **The Warning for an unverified target edition** (`Config/UnverifiedEdition`) is deferred to M1; no
+  target with unverified editions ships in M0 (R22).
+- **`settings.normalizer`** accepts only the documented `v1`. Any other value is a
+  `Config/SchemaViolation` until a real customer config shows otherwise (R23).
+- **No M0 feature honours a switch yet**, so every switch that is on raises `Config/NotYetHonoured`
+  naming its owner: per-endpoint security [F11](f11-authentication.md), union variant names and the V2
+  normalizer [F7](f07-models-and-naming.md), pnpm [F21](f21-typescript.md) (G11, G43, G49).
+  - It is an **Error** when the switch's target is being generated, following F2's tiers (G49), and a
+    **Note** when it is not, because no generated output changes (G51).
+  - The finding sits on the opt-out key when the config writes it, and otherwise on the edition key.
+  - So a config on `edition: 2026-01-30` or later, or on `typescript.2025-10-10`, makes `build` exit
+    `1` until each switch is opted out, rather than building output that silently ignores the
+    edition.
 
 ---
 

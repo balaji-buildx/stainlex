@@ -1,7 +1,7 @@
 ---
 id: F4
 title: Diagnostics
-status: specified
+status: in-progress
 area: core
 phase: 1
 depends_on: [F2]
@@ -165,6 +165,20 @@ code, except at Fatal severity.
    output. With the default threshold, the same build exits zero.
 4. `--format json` output for the same inputs is byte-identical across two runs.
 5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
+
+**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
+`.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
+- **Built:** `IDiagnostic`, the collector and its ordering, the JSON form, `--fail-on`, and a catalogue
+  of the codes M0 raises. Ignore rules and `fail_on` in config land in M1.
+- **Added to the M0 catalogue:** `OAS/DuplicateKey` (R24) and Stainless's `OAS/NotValid` (R25), both
+  Error, owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
+  [F11](f11-authentication.md)) is raised from M0 for a `client_settings.opts.*.auth.security_scheme`
+  naming no scheme in the spec (G44).
+- **Deviation.** M0 does not type-check the README example, so it never raises
+  `ReadmeExample/TypeCheckFailed`. An example it cannot render as a call stops the build with the typed
+  exception `invalidReadmeExample` (exit `1`) instead. Moving that detection into diagnostics is an M1
+  task (G47).
 
 ---
 

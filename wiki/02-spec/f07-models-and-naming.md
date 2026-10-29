@@ -1,7 +1,7 @@
 ---
 id: F7
 title: Models, naming and normalisation
-status: specified
+status: in-progress
 area: core
 phase: 1
 depends_on: [F1, F3, F5]

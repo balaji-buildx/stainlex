@@ -1,7 +1,7 @@
 ---
 id: F42
 title: stainlex CLI
-status: specified
+status: in-progress
 area: platform
 phase: 1
 depends_on: [F1, F2, F3, F4, F20]
@@ -98,6 +98,49 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 3. `stainlex lint --fail-on warning` exits `1` when a Warning is present and `0` with `--fail-on error`.
 4. `stainlex build` run twice produces byte-identical output trees.
 5. `stainlex lint --format json` output validates against the published result schema.
+
+**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
+`.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
+- **Built:** `build` and `lint`. Every other command in the table prints "lands in phase N" and exits
+  `2`. Flags: one `--spec`, `--config`, `--format pretty|json`, `--fail-on`, `--debug`, `--version`.
+  `jsonl` and `yaml` are refused as invalid usage; several `--spec`s and `--allow-remote-refs` land in
+  M1.
+- **Signals.** SIGINT exits `130` and SIGTERM `143`, the POSIX `128 + n` convention, after every child
+  process stainlex started has been stopped (G39). Exit codes `0`–`3` describe a normal run.
+- **Acceptance 1** needs a workspace file naming `output_path` in M0. Without one, `build` stops with
+  `missingOutputPath` (exit `2`); M0 invents no default output path, which is an M1 decision (G35).
+- **Acceptance 2:** the Note for the workspace `project` key is deferred to M1 with the rest of F2's
+  discovery Notes (R14).
+- **`--fail-on` and `build`.** A build that stops before the SDK model (an invalid config or spec,
+  nothing written) fails whatever `--fail-on` says. `lint` follows `--fail-on` alone (G45).
+- **`--format json`** prints one JSON document on stdout, keys in this order. Its schema is not yet
+  versioned or published (acceptance 5, M1). Whether the run failed is read from the exit code; the
+  document carries no flag for it.
+
+| Key | Holds |
+|---|---|
+| `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
+| `writtenTargets` | one `{ target, outputPath, fileCount }` per target written |
+| `failedTargets` | the names of targets not written because a lint or test step failed |
+| `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
+
+- **Codes `error` can hold:** `configFileNotFound` (`2`), `configSyntaxError` (`1`),
+  `workspaceFileInvalid` (`1`), `specFileNotFound` (`2`), `multipleSpecsNotYetSupported` (`2`),
+  `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
+  `missingPackageName` (`1`), `invalidReadmeExample` (`1`), `unwritableSdkModel` (`1`),
+  `outputWriteFailed` (`1`), `mockServerStart` (`1`). An unreadable config or workspace file is
+  `configFileNotFound` or `workspaceFileInvalid`; an unreadable spec is the Fatal
+  `OpenAPISpecFatalError`. A Fatal is a diagnostic, not an `error`. Invalid usage,
+  `commandNotYetAvailable` and internal faults print no JSON document, only a message on stderr.
+- **M0 contract: build into a directory you do not work in.** `stainlex build` replaces everything at
+  a target's `output_path`, so it refuses (`outputPathNotOwned`, exit `2`) an `output_path` holding
+  `.git` or anything the build does not write. That includes what working in the SDK leaves there:
+  `node_modules/`, lockfiles, `dist/`, and the `.prism.log` that `scripts/test` writes. It also refuses
+  (`outputPathOverlap`, exit `2`, `lint` too) an `output_path` that is or contains the workspace
+  file's directory, the config, a spec, the current or home directory, or a filesystem root. Adopting
+  an existing SDK repository is [F37](f37-custom-code-preservation.md). This contract may be relaxed,
+  for example by tolerating a known list of tool output; that decision is pending.
 
 ---
 

@@ -12,4 +12,11 @@ task plan once the one before it has proved its seams.
 | Page | What it covers |
 |---|---|
 | [M0 foundations plan v1](m0-foundations-plan-v1.md) | Tasks 1–5: workspace and gates (Amethyst's budget and supply chain), `@stainlex/diagnostics`, config discovery and validation with the key-ownership registry, the editions registry, and single-file OpenAPI ingest. |
+| [M0 rulings v1](m0-rulings-v1.md) | Every ruling made while executing M0 (R1–R28 for tasks 1–5, G1–G53 for tasks 6–11 and the final review), each with its cost if wrong. Pages cite them by ID. |
 | [M0 generation plan v1](m0-generation-plan-v1.md) | Tasks 6–11: the SDK model, writer kit with atomic output, the TypeScript writer and its runtime files, artefacts, generated tests with Prism, and the core, CLI and M0 end-to-end test. |
+
+M0 has been executed. Each plan above keeps its v1 text and ends with an **Errata (M0 execution,
+2026-10-29)** section recording what the build changed:
+[foundations errata](m0-foundations-plan-v1.md#errata-m0-execution-2026-10-29),
+[generation errata](m0-generation-plan-v1.md#errata-m0-execution-2026-10-29) and the
+[phase 1 plan errata](../phase-1-plan-v1.md#errata-m0-execution-2026-10-29).

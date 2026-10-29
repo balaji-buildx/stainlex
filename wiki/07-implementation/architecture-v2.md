@@ -1,7 +1,7 @@
 ---
 title: Architecture v2
 version: 2
-status: current 2026-10-28 — supersedes architecture v1
+status: current 2026-10-28 — supersedes architecture v1; amended after M0 on 2026-10-29
 ---
 
 # Architecture v2
@@ -42,34 +42,58 @@ are in [code conventions](conventions/code-conventions-v1.md).
 ```
 packages/
   diagnostics/     IDiagnostic, collector, code catalogue, ignore rules, fail-on evaluation   F4
+  source-positions/ YAML parsing, a line and column for every key, duplicate keys            F1, F2
   config/          stainless.yml / stainlex.yml loading, JSON schema, editions, workspace    F2, F3
   openapi/         ingest, $ref resolution, Swagger 2 upgrade, combine, transforms          F1, F5
   sdk-model/       ISdkModel types; builders for resources, models, naming, extensions,      F6–F8,
                    client, auth, retries, pagination, streaming, uploads, errors, webhooks   F10–F19
-  writer-kit/      source-model primitives, formatter runner, output-file writer             F20
+  writer-kit/      ports, target-writer registry, output-file writer                         F20
   targets/
-    typescript/    TypeScriptWriter + runtime/ (SDK runtime files, copied verbatim)         F21
+    typescript/    TypeScriptWriter + runtime/ (SDK runtime files, placeholder-renamed)     F21
     python/ go/ …  one package per target, later phases                                    F22–F33
   artefacts/       README, api.md, scripts, CI workflow, .stats.yml, LICENSE                 F34, F36
   conformance/     language-neutral scenarios, scripted server, per-target adapters          F20
   mock-server/     IMockServer + Prism adapter                                              F35
-  core/            composition root; runs a build stage by stage; env schema                 —
+  core/            composition root; runs a build stage by stage; the check runner           —
   surface/ repo/ release/ migrate/                                                          phase 2
 apps/
   cli/             `stainlex` command and the diagnostics reporter                           F42
   action/ studio/ language-server/ docs-site/                                               phases 2–5
 ```
 
-**Dependencies flow downwards only:**
-`apps → core → {targets, artefacts, conformance, mock-server} → writer-kit → sdk-model → {config, openapi} → diagnostics`.
-`tools/check-file-placement.mjs` also rejects any import that points upwards. A target writer may import
-only `sdk-model` and `writer-kit`.
+**Dependencies flow downwards.** The edges M0 built, from each package's `dependencies`:
+
+| Package | Depends on |
+|---|---|
+| `apps/cli` | `core`, `diagnostics` |
+| `core` | every package below: it is the composition root |
+| `artefacts` | `config`, `openapi`, `source-positions`, `sdk-model`, `writer-kit`, `diagnostics`, and `targets/typescript` |
+| `targets/typescript` | `sdk-model`, `writer-kit` (plus Prettier) |
+| `mock-server` | `sdk-model`, `diagnostics` |
+| `writer-kit` | `sdk-model`, `diagnostics` |
+| `sdk-model` | `config`, `openapi`, `diagnostics` |
+| `config`, `openapi` | `source-positions`, `diagnostics` |
+| `source-positions`, `diagnostics` | no stainlex package |
+
+`artefacts → targets/typescript` is a sideways edge, taken so the README uses the writer's own name
+casing. It is to be inverted when a second target arrives. Some packages' specs also use other
+packages as `devDependencies`; product code does not.
+
+`tools/check-file-placement.mjs` enforces two import rules, not a general layering rule:
+- a non-spec file under `packages/targets/*/src` may import only `@stainlex/sdk-model` and
+  `@stainlex/writer-kit` of the stainlex packages, and nothing outside its own package by a relative
+  path;
+- an SDK runtime file may import no `@stainlex/*` package and nothing outside its own `runtime/` tree.
 
 **SDK runtime files.** `packages/targets/<t>/runtime/` holds the hand-written client core for that
 language (retries, pagination, errors, uploads, streaming), as [D12](../06-decisions/decision-log.md)
 requires.
 
-- The writer copies these files into the SDK verbatim, renaming them where the SDK model says to.
+- They are written fresh to match lithic-node v0.143.0's public surface (exported names, signatures,
+  error messages, file paths), never copied from it.
+- The writer copies them into the SDK byte for byte, except two placeholder class names:
+  `StainlexClient` becomes the client class, and `StainlexError` becomes `<Client>Error`. The runtime's
+  own specs are left behind.
 - They are SDK code, not generator code. They follow the published SDK shape, and are exempt from
   generator naming and size rules ([code conventions §0](conventions/code-conventions-v1.md)).
 - They never import from `packages/*/src`.
@@ -101,10 +125,11 @@ target means registering one writer. Nothing else changes.
 
 | Port | Purpose | Adapters |
 |---|---|---|
-| `ITargetWriter` | Writes the SDK model out as one target's files, and declares which SDK-model capabilities it supports | One per target. A missing capability fails the conformance gate; it never degrades silently |
+| `ITargetWriter` | Writes the SDK model out as one target's files, in memory, and declares its `checkCommands`: the lint and test commands the check runner runs on that output | One per target. `TypeScriptWriter` in M0 |
 | `IMockServer` | Starts and stops the mock server used by generated tests | Prism ([D11](../06-decisions/decision-log.md)) |
 | `IFormatter` | Formats one language's source in-process | Prettier for TypeScript ([D24](../06-decisions/decision-log-phase-1.md)) |
 | `IClock`, `IRandom` | The only sources of time and randomness | System; fixed fakes in tests |
+| `IFileSystem` | The file operations the output file writer needs, so a test can fail a write deterministically | Node (`node.file-system.ts`) |
 | `IGitHost` | Branches, pull requests, comments | Phase 2: GitHub, then GitLab |
 | `IRegistryPublisher` | Publishing workflows and pre-flight checks per registry | Phase 2 |
 | `ISurfaceReader` | Reads a target's public surface for diffing | Phase 2 |
@@ -130,4 +155,43 @@ target means registering one writer. Nothing else changes.
 | Non-determinism from ordering, locale, line endings or OS paths | Ordered arrays only; `IClock` and `IRandom`; POSIX paths until the file writer; LF enforced by the writer and by `.gitattributes` |
 | Custom code lost on regeneration | Writers write to an output path or the `generated` branch only, never to the integrated branch (F37, phase 2) |
 | A Fatal found late, after files were written | Config validation, ingest and transforms all run before the SDK model is built. A Fatal stops the run before any file is written ([F4](../02-spec/f04-diagnostics.md)) |
-| A partial write when a target fails | Each target writes into a temporary directory and is swapped into its `output_path` only once its format, lint and test steps pass |
+| A partial write when a target fails | Each target's files, already formatted in-process by Prettier, are written into a temporary sibling directory. Its lint and test steps run there, and it is swapped into its `output_path` only once they pass. There is no separate format step |
+
+---
+
+## Amendments after M0 (2026-10-29)
+
+The M0 walking skeleton was built to this page. Where the build showed the page was wrong about what
+exists, the text above was corrected in place. This section records the additions and why. Rulings
+cited as R*n* are in `.superpowers/sdd/m0-foundations-plan-v1/progress.md`, and G*n* in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`.
+
+- **`source-positions` is a package of its own** (R5). Config and OpenAPI both need a line and column
+  for every YAML key, and both need duplicate keys reported. `YamlSourceService` parses once and answers
+  positions by path segments: config turns them into a key path, OpenAPI into a JSON pointer. It depends
+  on nothing but `yaml`.
+- **`core` has no env schema yet.** Stainlex declares no environment variables of its own in M0.
+  `EnvService` is a pass-through that builds a child process's environment, and the only reader of
+  `process.env`.
+- **The ports table gains `IFileSystem`**, whose Node adapter is `node.file-system.ts` (G14), and
+  `ITargetWriter` declares `checkCommands` (G2). Each
+  check command names a package bin, such as `typescript/bin/tsc`, which the check runner resolves from
+  stainlex's own installation and runs with Node, never through a shell (G19).
+- **Checks run before the swap** (G32). A failing build never replaces the previous good SDK. The test
+  step's mock server listens on an OS-assigned free port (G36); the SDK's own scripts keep
+  `127.0.0.1:4010`.
+- **Checks get their toolchain from outside the SDK tree** (G42). The type-check and test configs are
+  written to a temporary location outside the SDK, and point at stainlex's own `typescript`, `jest`,
+  `ts-jest` and `@types/*` by absolute path. Nothing links `node_modules` into the SDK tree, because a
+  recursive cleanup through a link could delete stainlex's toolchain, and the link would enter the
+  hashed output. The packages that resolve the toolchain declare it as dependencies.
+- **The output path is guarded before any swap** (G41, G48, G50). Two refusals, both exit `2`:
+  - `outputPathOverlap`, raised by discovery, so by `lint` too: the `output_path` equals or contains a
+    protected path, which is the workspace file's directory (`.stainless/`), the config, a spec, the
+    current directory, the home directory or a filesystem root. An output path *inside* the current or
+    home directory is allowed, because the swap would not delete them.
+  - `outputPathNotOwned`, before the swap: the `output_path` holds `.git`, or any file or directory,
+    empty ones included, that this build does not write, or it exists but cannot be listed.
+
+  Adopting an existing SDK repository is [F37](../02-spec/f37-custom-code-preservation.md), in phase 2.
+  The M0 contract this gives users is on [F42](../02-spec/f42-stainlex-cli.md).

@@ -273,3 +273,25 @@ These remain open, each tracked by the name it needs above:
 - [M0 foundations plan](phase-1/m0-foundations-plan-v1.md) and [M0 generation plan](phase-1/m0-generation-plan-v1.md)
 - [Code conventions](conventions/code-conventions-v1.md) and [naming conventions](conventions/naming-conventions-v1.md)
 - [Architecture v2](architecture-v2.md) · [Stack decisions v2](stack-decisions-v2.md)
+
+---
+
+## Errata (M0 execution, 2026-10-29)
+
+The v1 text above is kept as approved. These corrections come from executing M0. Rulings R*n* are in
+`.superpowers/sdd/m0-foundations-plan-v1/progress.md`, G*n* in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`. Task-level errata are on the
+[foundations](phase-1/m0-foundations-plan-v1.md#errata-m0-execution-2026-10-29) and
+[generation](phase-1/m0-generation-plan-v1.md#errata-m0-execution-2026-10-29) plans.
+
+- **§2 layout.** It lacks `packages/source-positions/`, which parses YAML once for config and OpenAPI
+  and gives every key a line and column (R5). `core/` holds no env schema yet: M0 declares no
+  environment variables ([architecture v2, amendments](architecture-v2.md#amendments-after-m0-2026-10-29)).
+- **§3 acceptance.** "A directory holding only a one-file OpenAPI 3.0 spec and an unchanged
+  `stainless.yml`" now reads "…plus a workspace file naming the output path" (G35). With no workspace
+  `output_path`, `stainlex build` stops with `missingOutputPath` (exit `2`). M0 invents no default
+  output path; choosing one is an M1 decision for [F42](../02-spec/f42-stainlex-cli.md).
+- **§3 scope, F42.** Exit codes are `0`–`3` for a normal run, plus `130` and `143` when SIGINT or SIGTERM
+  interrupts one (G39).
+- **§8 verification.** The M0 end-to-end test has passed on Windows. The Linux leg has not been run; it
+  needs a Linux run or M3's CI.

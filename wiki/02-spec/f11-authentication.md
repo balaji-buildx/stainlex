@@ -1,7 +1,7 @@
 ---
 id: F11
 title: Authentication
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F3, F10, F12]

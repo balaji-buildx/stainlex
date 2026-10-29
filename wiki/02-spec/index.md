@@ -31,6 +31,10 @@ page.
 **Phase** is defined in [build order](../05-roadmap/build-order.md); phases 1–3 together are v1.0.
 
 **Status** doubles as the build tracker. Every page's front-matter carries `status: specified | in-progress | built`.
+The 14 `in-progress` features are the ones the M0 walking skeleton built in part
+([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)); that plan's scope table says how much of
+each. F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where
+it departs from the page; F37's note gives the M0 limit that stands in for it.
 
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
@@ -42,27 +46,27 @@ documented key at exactly one owning feature.
 
 | # | Feature | Area | Phase | Status |
 |---|---|---|---|---|
-| **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | specified |
-| **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | specified |
-| **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | specified |
-| **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | specified |
+| **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | in-progress |
+| **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | in-progress |
+| **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | in-progress |
+| **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | in-progress |
 | **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | specified |
-| **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | specified |
-| **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | specified |
+| **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | in-progress |
+| **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | in-progress |
 | **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | specified |
 | **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
-| **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | specified |
-| **F11** | [Authentication](f11-authentication.md) | runtime | 1 | specified |
-| **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | specified |
+| **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | in-progress |
+| **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
+| **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | in-progress |
 | **F13** | [Pagination](f13-pagination.md) | runtime | 1 | specified |
 | **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | specified |
 | **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | specified |
-| **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | specified |
+| **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | specified |
 | **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | specified |
 | **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | specified |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | specified |
-| **F21** | [TypeScript target](f21-typescript.md) | target | 1 | specified |
+| **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
 | **F22** | [Python target](f22-python.md) | target | 2 | specified |
 | **F23** | [Go target](f23-go.md) | target | 2 | specified |
 | **F24** | [Java target](f24-java.md) | target | 4 | specified |
@@ -75,15 +79,15 @@ documented key at exactly one owning feature.
 | **F31** | [MCP server](f31-mcp-server.md) | target | 5 | specified |
 | **F32** | [OpenAPI target (decorated spec)](f32-openapi-target.md) | target | 4 | specified |
 | **F33** | [SQL target (Postgres extension)](f33-sql-target.md) | target | 5 | specified |
-| **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | specified |
-| **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | specified |
+| **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | in-progress |
+| **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | in-progress |
 | **F36** | [Code samples and docs integrations](f36-code-samples.md) | artefact | 4 | specified |
 | **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | specified |
 | **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | specified |
 | **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | specified |
 | **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | specified |
 | **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | specified |
-| **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | specified |
+| **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | in-progress |
 | **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 3 | specified |
 | **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
 | **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 5 | specified |

@@ -1,7 +1,7 @@
 ---
 id: F6
 title: Resources and methods
-status: specified
+status: in-progress
 area: core
 phase: 1
 depends_on: [F1, F2, F4, F7]

@@ -20,7 +20,9 @@ regenerating and releasing without a breaking change for their users:
 - an unchanged `stainless.yml` is a valid stainlex config;
 - `stainlex adopt` takes over an existing Stainless-generated repository with its custom code intact.
 
-> **Status:** specification. No generator code yet. Everything lives in the [wiki](wiki/README.md).
+> **Status:** phase 1, milestone M0 (walking skeleton). `stainlex build` and `stainlex lint` generate
+> and check a TypeScript SDK for a small fixture API. Everything else is specified in the
+> [wiki](wiki/README.md) and not built yet.
 
 ## Read this first
 
@@ -37,6 +39,18 @@ Stainless compatibility is a contract · the public surface belongs to your user
 idiomatic code per language · custom code is never lost · loud diagnostics with fixes · one runtime
 contract for every target · local-first with no telemetry · editions, not surprises · no paywalls.
 [Details](wiki/01-principles/principles.md).
+
+## Build and run
+
+Node 24 and pnpm 11 are required.
+
+- `pnpm install && pnpm build` builds every package and the CLI.
+- `pnpm check` runs the full gate: harness, lint, typecheck, build, unit and end-to-end tests.
+- `node apps/cli/dist/main.js build` generates an SDK from the directory holding `.stainless/workspace.json`,
+  which names the spec, the config and each target's `output_path`. `lint` checks the same inputs
+  without writing anything. `test/fixtures/acme/m0` is a working example.
+- In M0, point `output_path` at a directory you do not work in: `build` refuses one that holds `.git` or
+  any file it does not write ([F42](wiki/02-spec/f42-stainlex-cli.md)).
 
 ## Tooling
 

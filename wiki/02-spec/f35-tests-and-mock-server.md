@@ -1,7 +1,7 @@
 ---
 id: F35
 title: Generated tests and mock server
-status: specified
+status: in-progress
 area: artefact
 phase: 1
 depends_on: [F1, F4, F6, F20, F21, F34]
@@ -87,6 +87,20 @@ reaches the `generated` branch unnoticed.
 3. `settings.disable_mock_tests: true` reports every mock test as skipped, and unit tests still run.
 4. With `TEST_API_BASE_URL` set, `scripts/test` does not start the mock.
 5. A deliberately failing test makes `stainlex build` report `TestCommandError` naming the target.
+
+**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`.
+- **Built:** two tests per method, the Prism adapter, `scripts/test` and `scripts/mock` with the bundled
+  `scripts/mock-spec.json` (G28), and `LinterCommandError` and `TestCommandError` naming the target.
+  Test values come from types only; examples, enums and formats land in M2.
+- **The build's own test step** runs Prism on an OS-assigned free port, so it never collides with a
+  mock already running. The generated SDK's own scripts keep `127.0.0.1:4010` (G36).
+- **`scripts/mock` passes `--multiprocess=false`** to Prism, a deliberate divergence from Stainless's
+  script: `scripts/test` stops Prism by its PID, which needs Prism to be one process. Scripts are not
+  public surface (G50).
+- **Working in the generated SDK** (`scripts/test`, an install, a build) leaves files the next
+  `stainlex build` refuses to replace. In M0, build into a directory you do not work in; see the M0
+  contract on [F42](f42-stainlex-cli.md).
 
 ---
 

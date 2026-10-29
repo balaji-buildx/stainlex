@@ -1,7 +1,7 @@
 ---
 id: F16
 title: Error hierarchy
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F10, F12]
@@ -136,6 +136,15 @@ config key: Stainless had no knobs for the hierarchy.
 3. A refused TCP connection raises the connection error after 3 attempts. A hung server raises the
    timeout subclass.
 4. Aborting an in-flight TypeScript request raises `APIUserAbortError`, and the request is not retried.
+
+**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`.
+- **Built** for TypeScript: `<Client>Error` > `APIError` > the status classes, with
+  `"<status> <message>"` messages. The rest lands in M2.
+- **No request ID until M2** (G24). M0 follows the lithic-node v0.143.0 parity reference, whose status
+  errors carry no request ID, so requirement 2's `x-request-id` field and that part of acceptance 2
+  fail until then. Adding the field is non-breaking; M2 decides it with the rest of F16, after checking
+  other Stainless SDKs.
 
 ---
 

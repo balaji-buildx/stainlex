@@ -99,6 +99,12 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
    conflict on `next`.
 5. No stainlex command ever force-pushes `next` or `main`.
 
+**M0 status** (2026-10-29, `specified`). Rulings G*n* are in
+`.superpowers/sdd/m0-generation-plan-v1/progress.md`.
+- **Not built.** Until this feature lands, `stainlex build` refuses an `output_path` that holds `.git`
+  or anything the build does not write, rather than replace it (G41, G50). Build into a directory you
+  do not work in; the M0 contract is on [F42](f42-stainlex-cli.md).
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F34](f34-readme-and-repo-scaffolding.md),

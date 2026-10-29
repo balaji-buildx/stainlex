@@ -353,3 +353,39 @@ export interface IStainlexCore { build(request: IBuildRequest): Promise<IBuildOu
 
 **M0 is done when** task 11's end-to-end test passes inside `pnpm check` on Windows and Linux. The
 [phase 1 plan](../phase-1-plan-v1.md) then moves to M1, which gets its own versioned task plan.
+
+---
+
+## Errata (M0 execution, 2026-10-29)
+
+The v1 text above is kept as approved. These corrections come from executing tasks 6–11; ruling
+numbers refer to `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
+
+- **Task 6 fixture.** The workspace paths are `../openapi.yml`, `../stainless.yml` and
+  `../out/typescript`: F2 resolves them relative to the workspace file, which sits in `.stainless/`
+  (G31).
+- **Task 7.** Swapping a whole directory into `output_path` was a plan defect: it would delete a `.git`
+  or hand-written files there. A build refuses an `output_path` that equals or contains the workspace
+  file's directory, the config, a spec, the current or home directory or a filesystem root (G48; one
+  *inside* the current or home directory is allowed). Before any swap it also refuses one holding
+  `.git`, any entry it does not write (empty directories included), or one it cannot list (G41, G50).
+  `ITargetWriter` also declares
+  its `checkCommands` (G2), and writing is split into `prepare`, then `commit` or `discard` (G32).
+- **Task 8.** The output file list gains `src/core/api-promise.ts`, because `APIPromise`'s import
+  path is public surface (G23). Runtime files are written fresh to lithic-node's surface, not copied
+  from it, and two placeholder class names are renamed on copy (G20).
+- **Task 10.** Inside the build, Prism runs on an OS-assigned free port, so a mock already on 4010
+  cannot collide; the SDK's own scripts keep `127.0.0.1:4010` (G36).
+- **Task 11, stage order.** Stage 9 is: write and format in memory, write to a temporary sibling
+  directory, run lint and test there, and swap into `output_path` only when both pass (G32). A failing
+  build keeps the previous good SDK.
+- **Task 11, toolchain.** Checks get `tsc` and Jest from stainlex's own installation, by absolute
+  path, through check-only configs held outside the SDK tree; the mock-server adapter resolves Prism.
+  Nothing links `node_modules` into the SDK (G42).
+- **Task 11, `--fail-on`.** For `build`, a run that stops before the SDK model (an invalid config or
+  spec, nothing written) fails whatever `--fail-on` says; `lint` is unchanged (G45).
+- **Task 11, outcome.** `IBuildOutcome` also carries `failedTargets` and the deliberate `error` that
+  ended the run. With no workspace `output_path` the build stops with `missingOutputPath`, exit `2`
+  (G35). SIGINT and SIGTERM exit `130` and `143` (G39).
+- **Task 11, e2e.** Assertion 6 runs `lint`, since under `build` the misspelt `client_setings` drops
+  the API key and the generated tests then fail for that reason (G33).

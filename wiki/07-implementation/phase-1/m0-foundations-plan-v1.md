@@ -328,3 +328,26 @@ export class InputHashService { md5Hex(rawBytes: Uint8Array): string }   // D24
 
 **Next:** [M0 generation plan, tasks 6–11](m0-generation-plan-v1.md): the SDK model, writer kit,
 TypeScript writer, artefacts, generated tests with Prism, and the CLI with the M0 end-to-end test.
+
+---
+
+## Errata (M0 execution, 2026-10-29)
+
+The v1 text above is kept as approved. These corrections come from executing tasks 1–5; ruling numbers
+refer to `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
+
+- **Task 2, the M0 catalogue** gains two F1 codes, both Error: `OAS/DuplicateKey`, for a duplicate
+  mapping key in the spec (R24, a name confirmed in D25), and Stainless's `OAS/NotValid`, for
+  structural spec invalidity (R25). A structurally invalid but usable spec is reported, not Fatal;
+  `OpenAPISpecFatalError` is kept for unparsable or non-3.x input.
+- **Task 3** creates a package the plan does not list: `packages/source-positions`
+  (`@stainlex/source-positions`, depending only on `yaml`). `YamlSourceService.parse` returns the
+  parsed data, positions by path segments and the duplicate keys. Config maps segments to a key path,
+  and task 5 maps them to a JSON pointer, so the YAML position index is built once (R5).
+- **Task 3, `validate`** returns `IStainlessConfig | null`; `null` means schema Errors were reported and
+  the run stops before the SDK model (R12). An unparsable config, an invalid workspace file and a
+  missing config are typed exceptions in M0 (exit `1`, `1`, `2`), not coded diagnostics (R13).
+- **Task 4, `EditionService.resolve`** takes the config's key positions as a third parameter, so
+  `Config/UnknownEdition` points at the edition key (R20).
+- **Task 5, `SpecLoaderService.load`** returns `ISpecDocument | null`; `null` follows `OAS/NotValid`
+  Errors (R28). A remote `$ref` is `OAS/ReferenceNotFound` until M1 (R26).
