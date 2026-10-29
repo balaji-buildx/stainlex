@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { createDiagnosticsModule } from './diagnostics.module';
-import { DiagnosticSeverity } from './enums/diagnostic-severity.enum';
+import { createDiagnosticsModule } from './diagnostics.module.js';
+import { DiagnosticSeverity } from './enums/diagnostic-severity.enum.js';
 
 describe('createDiagnosticsModule', () => {
   it('creates an independent collector on every call', () => {

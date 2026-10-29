@@ -8,9 +8,14 @@ import { defineConfig } from 'vitest/config';
  * it is slower and needs a built CLI.
  */
 export default defineConfig({
+  // Packages export `./src/index.ts` under the `source` condition, so tests run against source with no
+  // prior build (`ssr` is what Node-environment tests use). The same condition is `customConditions` in tsconfig.base.json.
+  resolve: { conditions: ['source'] },
+  ssr: { resolve: { conditions: ['source'] } },
   test: {
     projects: [
       {
+        extends: true,
         test: {
           name: 'unit',
           include: [
@@ -21,6 +26,7 @@ export default defineConfig({
         },
       },
       {
+        extends: true,
         test: {
           name: 'e2e',
           include: ['test/e2e/**/*.spec.ts'],

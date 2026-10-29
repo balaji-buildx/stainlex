@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { diagnosticCatalogue } from '../constants/diagnostic-catalogue.constant';
-import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
-import { UnknownDiagnosticCodeException } from '../exceptions/unknown-diagnostic-code.exception';
-import type { IDiagnostic } from '../interfaces/i-diagnostic';
-import type { ISpecLocation } from '../interfaces/i-spec-location';
-import { DiagnosticCollector } from './diagnostic-collector.service';
+import { diagnosticCatalogue } from '../constants/diagnostic-catalogue.constant.js';
+import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
+import { DomainException } from '../exceptions/domain.exception.js';
+import { UnknownDiagnosticCodeException } from '../exceptions/unknown-diagnostic-code.exception.js';
+import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
+import type { ISpecLocation } from '../interfaces/i-spec-location.js';
+import { DiagnosticCollector } from './diagnostic-collector.service.js';
 
 const noteCode = 'Config/NotYetHonoured';
 const warningCode = 'Config/UndocumentedKey';
@@ -29,6 +30,18 @@ function diagnosticWith(
 
 function specAt(file: string, line: number, column: number): ISpecLocation {
   return { file, line, column, jsonPointer: '/' };
+}
+
+/** Runs a call that must throw, and returns what it threw. */
+function captureError(call: () => void): Error {
+  try {
+    call();
+  } catch (error) {
+    if (error instanceof Error) {
+      return error;
+    }
+  }
+  throw new Error('Expected the call to throw an Error.');
 }
 
 function createCollector(): DiagnosticCollector {
@@ -110,6 +123,29 @@ describe('DiagnosticCollector', () => {
       collector.add(diagnosticWith('Endpoint/NotConfigured', DiagnosticSeverity.error));
     }).toThrow(UnknownDiagnosticCodeException);
     expect(collector.list()).toEqual([]);
+  });
+
+  it('raises an internal fault, not a DomainException, so the CLI exits 3 rather than 1', () => {
+    const collector = createCollector();
+
+    const raised = captureError(() => {
+      collector.add(diagnosticWith('Endpoint/NotConfigured', DiagnosticSeverity.error));
+    });
+
+    expect(raised).toBeInstanceOf(UnknownDiagnosticCodeException);
+    expect(raised).not.toBeInstanceOf(DomainException);
+    expect(raised.name).toBe('UnknownDiagnosticCodeException');
+    expect(raised.message).toBe(
+      'The diagnostic code Endpoint/NotConfigured cannot be raised as error; the catalogue allows note.',
+    );
+  });
+
+  it('says the code is not catalogued when it is unknown', () => {
+    const raised = captureError(() => {
+      createCollector().add(diagnosticWith('Made/Up', DiagnosticSeverity.error));
+    });
+
+    expect(raised.message).toBe('The diagnostic code Made/Up is not in the diagnostic catalogue.');
   });
 
   it('accepts Endpoint/NotConfigured raised as note', () => {

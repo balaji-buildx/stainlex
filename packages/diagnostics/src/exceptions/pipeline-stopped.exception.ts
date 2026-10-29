@@ -1,5 +1,5 @@
-import type { IDiagnostic } from '../interfaces/i-diagnostic';
-import { DomainException } from './domain.exception';
+import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
+import { DomainException } from './domain.exception.js';
 
 /**
  * Raised by a pipeline stage that has just recorded a fatal diagnostic, to stop the run.

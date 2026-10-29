@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
-import { diagnosticCatalogue, severityRank } from './diagnostic-catalogue.constant';
+import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
+import { diagnosticCatalogue, severityRank } from './diagnostic-catalogue.constant.js';
 
 describe('diagnosticCatalogue', () => {
   it('lists each code once', () => {

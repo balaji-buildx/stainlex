@@ -8,7 +8,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "pnpm harness && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e",
+    "build": "pnpm -r --if-present build",
+    "check": "pnpm harness && pnpm lint && pnpm typecheck && pnpm build && pnpm test && pnpm test:e2e",
     "harness": "node tools/check-file-placement.mjs && node tools/check-no-hosted-stainless.mjs",
     "lint": "pnpm harness && eslint .",
     "lint:fix": "eslint . --fix",

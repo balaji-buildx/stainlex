@@ -1,5 +1,5 @@
-import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
-import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definition';
+import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
+import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definition.js';
 
 /**
  * Diagnostic severities from most to least severe.

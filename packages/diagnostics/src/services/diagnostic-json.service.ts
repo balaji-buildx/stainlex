@@ -1,6 +1,6 @@
-import type { IConfigLocation } from '../interfaces/i-config-location';
-import type { IDiagnostic } from '../interfaces/i-diagnostic';
-import type { ISpecLocation } from '../interfaces/i-spec-location';
+import type { IConfigLocation } from '../interfaces/i-config-location.js';
+import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
+import type { ISpecLocation } from '../interfaces/i-spec-location.js';
 
 /**
  * Renders diagnostics as the JSON that `--format json`, Studio and the language server consume.

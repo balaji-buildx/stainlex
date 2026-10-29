@@ -1,10 +1,10 @@
-import { severityRank } from '../constants/diagnostic-catalogue.constant';
-import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
-import { UnknownDiagnosticCodeException } from '../exceptions/unknown-diagnostic-code.exception';
-import type { IConfigLocation } from '../interfaces/i-config-location';
-import type { IDiagnostic } from '../interfaces/i-diagnostic';
-import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definition';
-import type { ISpecLocation } from '../interfaces/i-spec-location';
+import { severityRank } from '../constants/diagnostic-catalogue.constant.js';
+import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
+import { UnknownDiagnosticCodeException } from '../exceptions/unknown-diagnostic-code.exception.js';
+import type { IConfigLocation } from '../interfaces/i-config-location.js';
+import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
+import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definition.js';
+import type { ISpecLocation } from '../interfaces/i-spec-location.js';
 
 /**
  * Gathers the diagnostics one run produces, refuses any that the catalogue does not describe, and

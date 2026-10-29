@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
-import { FailOnThreshold } from '../enums/fail-on-threshold.enum';
-import type { IDiagnostic } from '../interfaces/i-diagnostic';
-import { FailOnPolicyService } from './fail-on-policy.service';
+import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
+import { FailOnThreshold } from '../enums/fail-on-threshold.enum.js';
+import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
+import { FailOnPolicyService } from './fail-on-policy.service.js';
 
 function diagnosticOf(severity: DiagnosticSeverity): IDiagnostic {
   return {

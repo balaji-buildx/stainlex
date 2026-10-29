@@ -1,5 +1,5 @@
-import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
-import { FailOnThreshold } from '../enums/fail-on-threshold.enum';
+import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
+import { FailOnThreshold } from '../enums/fail-on-threshold.enum.js';
 
 /**
  * The severity each `--fail-on` threshold stands for, so the policy can compare ranks.

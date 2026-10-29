@@ -1,4 +1,4 @@
-import type { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
+import type { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
 
 /**
  * One entry of the diagnostic catalogue: a code, and the severities it may be raised at.

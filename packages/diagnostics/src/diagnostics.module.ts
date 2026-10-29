@@ -1,8 +1,8 @@
-import { diagnosticCatalogue } from './constants/diagnostic-catalogue.constant';
-import type { IDiagnosticsModule } from './interfaces/i-diagnostics-module';
-import { DiagnosticCollector } from './services/diagnostic-collector.service';
-import { DiagnosticJsonService } from './services/diagnostic-json.service';
-import { FailOnPolicyService } from './services/fail-on-policy.service';
+import { diagnosticCatalogue } from './constants/diagnostic-catalogue.constant.js';
+import type { IDiagnosticsModule } from './interfaces/i-diagnostics-module.js';
+import { DiagnosticCollector } from './services/diagnostic-collector.service.js';
+import { DiagnosticJsonService } from './services/diagnostic-json.service.js';
+import { FailOnPolicyService } from './services/fail-on-policy.service.js';
 
 /**
  * Wires the diagnostics package: constructs its services and hands them to the composition root.

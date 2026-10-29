@@ -1,5 +1,5 @@
-import type { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
-import type { IDiagnosticLocation } from './i-diagnostic-location';
+import type { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
+import type { IDiagnosticLocation } from './i-diagnostic-location.js';
 
 /**
  * A coded finding about the spec, the config or the build. Diagnostics are data: a stage adds

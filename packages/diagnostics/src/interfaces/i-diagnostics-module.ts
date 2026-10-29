@@ -1,6 +1,6 @@
-import type { DiagnosticCollector } from '../services/diagnostic-collector.service';
-import type { DiagnosticJsonService } from '../services/diagnostic-json.service';
-import type { FailOnPolicyService } from '../services/fail-on-policy.service';
+import type { DiagnosticCollector } from '../services/diagnostic-collector.service.js';
+import type { DiagnosticJsonService } from '../services/diagnostic-json.service.js';
+import type { FailOnPolicyService } from '../services/fail-on-policy.service.js';
 
 /**
  * The services the diagnostics package wires up, handed to the composition root.

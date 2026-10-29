@@ -1,21 +1,17 @@
-import type { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
-import { DomainException } from './domain.exception';
+import type { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
 
 /**
  * Raised when a stage adds a diagnostic whose code is not in the catalogue, or whose severity its
  * catalogue entry does not allow.
  *
  * @remarks
- * Both causes are a defect in the stage, not in the user's input, so the message names the code
- * and what the catalogue permits. That is an internal fault, which the conventions say exits `3`,
- * but `DomainException` only expresses `1` and `2`, so this exits `1` until the CLI decides how an
- * internal fault is represented (widen `DomainException`, or stop extending it).
+ * **An internal fault, so it is deliberately not a `DomainException`.** Both causes are a defect
+ * in the stage that raised the diagnostic, never a problem with the user's input. Conventions §4
+ * says an internal fault exits `3` and must not be reported as bad input; `DomainException` can
+ * only express `1` and `2`, so this extends `Error` and falls through to the CLI's catch-all, which
+ * maps anything that is not a `DomainException` to exit `3`.
  */
-export class UnknownDiagnosticCodeException extends DomainException {
-  readonly code = 'unknownDiagnosticCode';
-
-  readonly exitCode = 1;
-
+export class UnknownDiagnosticCodeException extends Error {
   /**
    * @param diagnosticCode - the code the stage tried to raise.
    * @param severity - the severity the stage tried to raise it at.
@@ -32,5 +28,6 @@ export class UnknownDiagnosticCodeException extends DomainException {
         ? `The diagnostic code ${diagnosticCode} is not in the diagnostic catalogue.`
         : `The diagnostic code ${diagnosticCode} cannot be raised as ${severity}; the catalogue allows ${allowedSeverities.join(', ')}.`,
     );
+    this.name = new.target.name;
   }
 }

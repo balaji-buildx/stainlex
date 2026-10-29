@@ -1,7 +1,7 @@
-import { severityRank } from '../constants/diagnostic-catalogue.constant';
-import { failOnThresholdSeverity } from '../constants/fail-on-threshold-severity.constant';
-import { FailOnThreshold } from '../enums/fail-on-threshold.enum';
-import type { IDiagnostic } from '../interfaces/i-diagnostic';
+import { severityRank } from '../constants/diagnostic-catalogue.constant.js';
+import { failOnThresholdSeverity } from '../constants/fail-on-threshold-severity.constant.js';
+import { FailOnThreshold } from '../enums/fail-on-threshold.enum.js';
+import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
 
 /**
  * Decides whether a run fails, given its diagnostics and the `--fail-on` threshold.

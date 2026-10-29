@@ -1,5 +1,5 @@
-import type { IConfigLocation } from './i-config-location';
-import type { ISpecLocation } from './i-spec-location';
+import type { IConfigLocation } from './i-config-location.js';
+import type { ISpecLocation } from './i-spec-location.js';
 
 /**
  * Where a diagnostic points. A finding can concern the spec, the config, both, or neither.

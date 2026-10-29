@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum';
-import type { IDiagnostic } from '../interfaces/i-diagnostic';
-import { DiagnosticJsonService } from './diagnostic-json.service';
+import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
+import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
+import { DiagnosticJsonService } from './diagnostic-json.service.js';
 
 /** Declares its keys in the opposite order to the JSON output, so the service must reorder them. */
 const scrambledDiagnostic: IDiagnostic = {
