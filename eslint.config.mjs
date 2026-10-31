@@ -147,6 +147,9 @@ export default tseslint.config(
       // Scratch copies of fixtures, and the SDKs built from them, made by the end-to-end suite. Normally
       // removed after each run; ignored so an interrupted run cannot fail the lint.
       'test/e2e/.tmp/**',
+      // The parity check's scratch builds (generated SDKs) and its fetched spec, for the same reason.
+      'test/parity/.tmp/**',
+      'test/parity/.cache/**',
       // Prose and the wiki's Python scripts are not ESLint's.
       'wiki/**',
     ],
@@ -270,6 +273,12 @@ export default tseslint.config(
     },
   },
 
+  // `pnpm parity:fetch` runs under plain Node, outside any reporter, and says where it stored the spec.
+  {
+    files: ['test/parity/fetch-spec.ts'],
+    rules: { 'no-console': 'off' },
+  },
+
   // The two files that legitimately read the process environment: the schema that validates it,
   // and the EnvService that hands it out typed.
   {
@@ -296,9 +305,10 @@ export default tseslint.config(
   },
 
   // Specs, both spellings of a test directory. A describe block is a scenario, and nesting is how a
-  // scenario reads, so the structural caps that would punish one are off.
+  // scenario reads, so the structural caps that would punish one are off. The parity check's runner
+  // and manifest are test code too, so they take the same test budget as the end-to-end suite.
   {
-    files: ['**/*.spec.ts', 'test/e2e/**/*.ts'],
+    files: ['**/*.spec.ts', 'test/e2e/**/*.ts', 'test/parity/**/*.ts'],
     rules: {
       ...sizeRules(testBudget),
       complexity: 'off',

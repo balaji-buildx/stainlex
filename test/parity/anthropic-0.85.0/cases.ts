@@ -1,0 +1,496 @@
+import type Anthropic from '@anthropic-ai/sdk';
+
+import { Milestone } from '../enums/milestone.enum.js';
+import { ParityCaseKind } from '../enums/parity-case-kind.enum.js';
+import { WireAspect } from '../enums/wire-aspect.enum.js';
+import type { IBuildCase } from '../interfaces/i-build-case.js';
+import type { IGeneratedClient } from '../interfaces/i-generated-client.js';
+import type { IGeneratedMessagesResource } from '../interfaces/i-generated-messages-resource.js';
+import type { IGeneratedRequestOptions } from '../interfaces/i-generated-request-options.js';
+import type { IInjectedResponse } from '../interfaces/i-injected-response.js';
+import type { IMessageCreateBody } from '../interfaces/i-message-create-body.js';
+import type { IPlannedCase } from '../interfaces/i-planned-case.js';
+import type { IRefuseCase } from '../interfaces/i-refuse-case.js';
+import type { IWireCase } from '../interfaces/i-wire-case.js';
+import type { ParityCase } from '../parity-case.js';
+import { perRequestHeaderName } from '../wire-comparison.js';
+
+/** A model id the spec's examples use. Prism answers with the static example whatever the id. */
+const modelId = 'claude-opus-4-6';
+
+/** The smallest valid conversation. */
+const helloBody: IMessageCreateBody = {
+  model: modelId,
+  max_tokens: 16,
+  messages: [{ role: 'user', content: 'Hello' }],
+};
+
+/** A per-request time limit far below the injected slow answer, so every attempt times out. */
+const shortTimeoutMs = 300;
+
+/** How long a slow answer takes: well beyond the short time limit and the abort. */
+const slowAnswerMs = 2_000;
+
+/** When the abort case aborts, before the slow answer. */
+const abortAfterMs = 100;
+
+/** The fields every wire case shares unless it says otherwise. */
+const wireDefaults: Pick<
+  IWireCase,
+  'kind' | 'needsRealConfig' | 'injectedResponses' | 'clientSetup'
+> = {
+  kind: ParityCaseKind.wire,
+  needsRealConfig: false,
+  injectedResponses: [],
+  clientSetup: { maxRetries: null, isFromEnvironment: false, isBaseUrlUnreachable: false },
+};
+
+/**
+ * Builds an injected API error, in the body shape the Anthropic API uses.
+ *
+ * @param status - the HTTP status.
+ * @param errorType - the API's error type, for example `rate_limit_error`.
+ * @param headers - extra response headers, such as `retry-after`.
+ * @returns the injected response.
+ */
+function errorResponse(
+  status: number,
+  errorType: string,
+  headers: Readonly<Record<string, string>> = {},
+): IInjectedResponse {
+  return {
+    status,
+    headers,
+    body: JSON.stringify({ type: 'error', error: { type: errorType, message: errorType } }),
+    delayMs: 0,
+  };
+}
+
+/**
+ * Builds a successful answer that arrives too late.
+ *
+ * @returns the injected response.
+ */
+function slowResponse(): IInjectedResponse {
+  return { status: 200, headers: {}, body: '{}', delayMs: slowAnswerMs };
+}
+
+/**
+ * Builds both SDKs' `models.retrieve` call with the same per-request options. The real SDK takes a
+ * params object before them, for its header parameters; the M0 build has none.
+ *
+ * @param buildOptions - builds the options afresh for each call, so each gets its own abort signal.
+ * @returns the two calls.
+ */
+function retrieveCalls(
+  buildOptions: () => IGeneratedRequestOptions = () => ({}),
+): Pick<IWireCase, 'callReal' | 'callGenerated'> {
+  return {
+    callReal: (client: Anthropic) => client.models.retrieve(modelId, {}, buildOptions()),
+    callGenerated: (client: IGeneratedClient) => client.models.retrieve(modelId, buildOptions()),
+  };
+}
+
+/**
+ * Returns the generated SDK's `messages` resource.
+ *
+ * @param client - the generated client.
+ * @returns the resource.
+ * @throws Error while the build does not write it (before M1).
+ */
+function requireMessages(client: IGeneratedClient): IGeneratedMessagesResource {
+  if (client.messages === undefined) {
+    throw new Error('The generated SDK has no messages resource yet.');
+  }
+  return client.messages;
+}
+
+/** M0 wire cases: `models.retrieve` and `models.list` (parity gate plan §5). */
+const m0WireCases: readonly IWireCase[] = [
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.request',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.request, WireAspect.attempts, WireAspect.error, WireAspect.result],
+  },
+  {
+    ...wireDefaults,
+    id: 'wire.models.list.request',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.request, WireAspect.attempts, WireAspect.error],
+    callReal: (client) => client.models.list(),
+    callGenerated: (client) => client.models.list(),
+  },
+  {
+    ...wireDefaults,
+    id: 'wire.models.list.query',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.request, WireAspect.error],
+    callReal: (client) => client.models.list({ limit: 2, after_id: 'model_after' }),
+    callGenerated: (client) => client.models.list({ limit: 2, after_id: 'model_after' }),
+  },
+  ...[
+    { status: 400, errorType: 'invalid_request_error' },
+    { status: 404, errorType: 'not_found_error' },
+    { status: 422, errorType: 'invalid_request_error' },
+  ].map(({ status, errorType }): IWireCase => ({
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: `wire.models.retrieve.error-${String(status)}`,
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.attempts, WireAspect.error],
+    injectedResponses: [errorResponse(status, errorType)],
+  })),
+  ...[
+    { status: 500, errorType: 'api_error' },
+    { status: 529, errorType: 'overloaded_error' },
+  ].map(({ status, errorType }): IWireCase => ({
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: `wire.models.retrieve.error-${String(status)}-retries-exhausted`,
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.attempts, WireAspect.error],
+    injectedResponses: [1, 2, 3].map(() => errorResponse(status, errorType)),
+  })),
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    // A 429 (sent with Retry-After) is retried once and the retry's result returned. The wait itself
+    // is never compared: backoff and Retry-After handling are timing.
+    id: 'wire.models.retrieve.retry-429-then-success',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.attempts, WireAspect.error, WireAspect.result],
+    injectedResponses: [errorResponse(429, 'rate_limit_error', { 'retry-after': '1' })],
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.x-should-retry-false',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.attempts, WireAspect.error],
+    injectedResponses: [errorResponse(500, 'api_error', { 'x-should-retry': 'false' })],
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.x-should-retry-true',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.attempts, WireAspect.error, WireAspect.result],
+    injectedResponses: [errorResponse(400, 'invalid_request_error', { 'x-should-retry': 'true' })],
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.max-retries-client-option',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.attempts, WireAspect.error],
+    injectedResponses: [errorResponse(500, 'api_error')],
+    clientSetup: { ...wireDefaults.clientSetup, maxRetries: 0 },
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(() => ({ maxRetries: 1 })),
+    id: 'wire.models.retrieve.max-retries-per-request',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.attempts, WireAspect.error],
+    injectedResponses: [
+      errorResponse(529, 'overloaded_error'),
+      errorResponse(529, 'overloaded_error'),
+    ],
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(() => ({ timeout: shortTimeoutMs })),
+    id: 'wire.models.retrieve.timeout-per-request',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.attempts, WireAspect.error],
+    injectedResponses: [slowResponse(), slowResponse(), slowResponse()],
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.connection-error',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.error],
+    clientSetup: { ...wireDefaults.clientSetup, maxRetries: 0, isBaseUrlUnreachable: true },
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(() => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), abortAfterMs);
+      return { signal: controller.signal };
+    }),
+    id: 'wire.models.retrieve.abort',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.error],
+    injectedResponses: [slowResponse()],
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(() => ({ headers: { [perRequestHeaderName]: 'per-request' } })),
+    id: 'wire.models.retrieve.per-request-header',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.request, WireAspect.perRequestHeader],
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.api-key-and-base-url-from-env',
+    dueAt: Milestone.m0,
+    aspects: [WireAspect.request, WireAspect.error, WireAspect.result],
+    clientSetup: { ...wireDefaults.clientSetup, isFromEnvironment: true },
+  },
+];
+
+/**
+ * M0 refusals: what M0 cannot write must be refused with a named failure or diagnostic, never written
+ * as code that compiles and cannot work (D26, parity gate plan §5). Each builds the adapted spec with
+ * a one-method `resources` block.
+ *
+ * @remarks
+ * The streaming refusal uses the documented method-level `streaming` key (F14). Streaming is never
+ * guessed from a body property named `stream`.
+ */
+const m0RefuseCases: readonly IRefuseCase[] = [
+  {
+    id: 'refuse.multipart-request-body',
+    kind: ParityCaseKind.refuse,
+    dueAt: Milestone.m0,
+    needsRealConfig: false,
+    resourcesYaml: 'files:\n  methods:\n    upload: post /v1/files\n',
+    expectedRefusal: {
+      code: 'unwritableSdkModel',
+      messageFragment: 'method files.upload yet: request body sent as multipart/form-data',
+    },
+  },
+  {
+    id: 'refuse.binary-response',
+    kind: ParityCaseKind.refuse,
+    dueAt: Milestone.m0,
+    needsRealConfig: false,
+    resourcesYaml: 'files:\n  methods:\n    download: get /v1/files/{file_id}/content\n',
+    expectedRefusal: {
+      code: 'unwritableSdkModel',
+      messageFragment:
+        'method files.download yet: success response sent as application/octet-stream',
+    },
+  },
+  {
+    id: 'refuse.jsonl-response',
+    kind: ParityCaseKind.refuse,
+    dueAt: Milestone.m0,
+    needsRealConfig: false,
+    resourcesYaml:
+      'messages_batches:\n  methods:\n    results: get /v1/messages/batches/{message_batch_id}/results\n',
+    expectedRefusal: {
+      code: 'unwritableSdkModel',
+      messageFragment:
+        'method messages_batches.results yet: success response sent as application/x-jsonl',
+    },
+  },
+  {
+    id: 'refuse.streaming-config',
+    kind: ParityCaseKind.refuse,
+    dueAt: Milestone.m0,
+    needsRealConfig: false,
+    resourcesYaml: [
+      'messages:',
+      '  methods:',
+      '    create:',
+      '      endpoint: post /v1/messages',
+      '      streaming: { param_discriminator: stream }',
+      '',
+    ].join('\n'),
+    expectedRefusal: {
+      code: 'Config/NotYetHonoured',
+      messageFragment: 'resources.messages.methods.create.streaming is not honoured yet (F14',
+    },
+  },
+];
+
+/** The adapted build of the derived config passes its own generated tests against Prism. */
+const m0BuildCase: IBuildCase = {
+  id: 'build.adapted-passes-own-tests',
+  kind: ParityCaseKind.build,
+  dueAt: Milestone.m0,
+  needsRealConfig: false,
+};
+
+/** M1–M3 wire cases that can already be written: they run today, as expected failures. */
+const laterWireCases: readonly IWireCase[] = [
+  {
+    ...wireDefaults,
+    id: 'wire.messages.create.request',
+    dueAt: Milestone.m1,
+    aspects: [WireAspect.request, WireAspect.attempts, WireAspect.error, WireAspect.result],
+    callReal: (client) => client.messages.create({ ...helloBody, max_tokens: 16 }),
+    callGenerated: (client) => requireMessages(client).create(helloBody),
+  },
+  {
+    ...wireDefaults,
+    id: 'wire.messages.count-tokens.request',
+    dueAt: Milestone.m1,
+    aspects: [WireAspect.request, WireAspect.attempts, WireAspect.error, WireAspect.result],
+    callReal: (client) =>
+      client.messages.countTokens({ model: modelId, messages: helloBody.messages }),
+    callGenerated: (client) =>
+      requireMessages(client).countTokens({ model: modelId, messages: helloBody.messages }),
+  },
+  {
+    ...wireDefaults,
+    id: 'wire.messages.create.invalid-body-error',
+    dueAt: Milestone.m1,
+    aspects: [WireAspect.request, WireAspect.attempts, WireAspect.error],
+    callReal: (client) => client.messages.create({ ...helloBody, max_tokens: 0 }),
+    callGenerated: (client) => requireMessages(client).create({ ...helloBody, max_tokens: 0 }),
+  },
+  {
+    ...wireDefaults,
+    id: 'wire.messages.batches.retrieve.nested-resource',
+    dueAt: Milestone.m1,
+    aspects: [WireAspect.request, WireAspect.error, WireAspect.result],
+    callReal: (client) => client.messages.batches.retrieve('msgbatch_parity'),
+    callGenerated: (client): Promise<unknown> => {
+      const { batches } = requireMessages(client);
+      if (batches === undefined) {
+        throw new Error('The generated SDK has no messages.batches resource yet.');
+      }
+      return batches.retrieve('msgbatch_parity');
+    },
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.stainless-headers',
+    dueAt: Milestone.m2,
+    aspects: [WireAspect.stainlessHeaders],
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.user-agent',
+    dueAt: Milestone.m2,
+    aspects: [WireAspect.userAgent],
+  },
+  {
+    ...wireDefaults,
+    id: 'wire.models.list.page-result',
+    dueAt: Milestone.m2,
+    aspects: [WireAspect.result],
+    callReal: (client) => client.models.list(),
+    callGenerated: (client) => client.models.list(),
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.auth-headers',
+    dueAt: Milestone.m2,
+    needsRealConfig: true,
+    aspects: [WireAspect.authHeaders],
+  },
+  {
+    ...wireDefaults,
+    ...retrieveCalls(),
+    id: 'wire.models.retrieve.api-headers',
+    dueAt: Milestone.m2,
+    needsRealConfig: true,
+    aspects: [WireAspect.apiHeaders],
+  },
+];
+
+/**
+ * Later cases whose check cannot be written yet. Each always fails, and is replaced by a real case
+ * when its milestone builds what it names.
+ */
+const plannedCases: readonly IPlannedCase[] = [
+  {
+    id: 'surface.api-md-type-names',
+    kind: ParityCaseKind.surface,
+    dueAt: Milestone.m1,
+    needsRealConfig: false,
+    plannedWork:
+      'fetch api.md at tag sdk-v0.85.0 and check that every type name it lists exists in the generated SDK',
+  },
+  {
+    id: 'surface.acronym-casing',
+    kind: ParityCaseKind.surface,
+    dueAt: Milestone.m1,
+    needsRealConfig: false,
+    plannedWork:
+      "check Stainless's casing of acronyms, for example Base64PDFSource rather than Base64PdfSource (F7)",
+  },
+  {
+    id: 'wire.beta.files.upload.multipart',
+    kind: ParityCaseKind.wire,
+    dueAt: Milestone.m2,
+    needsRealConfig: false,
+    plannedWork: 'multipart request bodies (F15); refuse.multipart-request-body becomes this case',
+  },
+  {
+    id: 'wire.beta.files.download.binary',
+    kind: ParityCaseKind.wire,
+    dueAt: Milestone.m2,
+    needsRealConfig: false,
+    plannedWork: 'binary responses (F15); refuse.binary-response becomes this case',
+  },
+  {
+    id: 'wire.messages.batches.results.jsonl',
+    kind: ParityCaseKind.wire,
+    dueAt: Milestone.m2,
+    needsRealConfig: false,
+    plannedWork: 'JSONL responses (F14); refuse.jsonl-response becomes this case',
+  },
+  {
+    id: 'wire.messages.create.streaming',
+    kind: ParityCaseKind.wire,
+    dueAt: Milestone.m2,
+    needsRealConfig: false,
+    plannedWork: 'SSE streaming (F14); refuse.streaming-config becomes this case',
+  },
+  {
+    id: 'wire.models.retrieve.raw-response',
+    kind: ParityCaseKind.wire,
+    dueAt: Milestone.m2,
+    needsRealConfig: false,
+    plannedWork: 'withResponse() and asResponse() on APIPromise (F18)',
+  },
+  {
+    id: 'compile.real-api-resources-tests',
+    kind: ParityCaseKind.compile,
+    dueAt: Milestone.m2,
+    needsRealConfig: false,
+    plannedWork:
+      "fetch the real SDK's tests/api-resources at tag sdk-v0.85.0 and compile them against the generated SDK with zero errors",
+  },
+  {
+    id: 'wire.all-33-methods',
+    kind: ParityCaseKind.wire,
+    dueAt: Milestone.m3,
+    needsRealConfig: false,
+    plannedWork: 'a wire case for each of the 33 methods in api.md, with the full derived config',
+  },
+  {
+    id: 'surface.check-2-diff',
+    kind: ParityCaseKind.surface,
+    dueAt: Milestone.m3,
+    needsRealConfig: false,
+    plannedWork: 'output parity check 2: a diff of the public surfaces of both SDKs',
+  },
+];
+
+/**
+ * Every case for `@anthropic-ai/sdk` 0.85.0: the manifest (parity gate plan §3 and §5).
+ *
+ * @remarks
+ * Ids are stable. When a refusal becomes a wire case at M2, the refusal is removed and the planned
+ * wire case named in it gets its check.
+ */
+export const parityCases: readonly ParityCase[] = [
+  ...m0WireCases,
+  ...m0RefuseCases,
+  m0BuildCase,
+  ...laterWireCases,
+  ...plannedCases,
+];

@@ -5,9 +5,11 @@ import io, os, re, glob
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 WIKI = os.path.join(ROOT, "wiki")
 
-md = sorted(p for p in glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)
-            if "node_modules" not in p)
 rel = lambda p: os.path.relpath(p, ROOT).replace("\\", "/")
+# Markdown under test/ documents a test fixture beside it (the parity check's derivation-log.md), not
+# a wiki page, so it is not held to the wiki's link, index and front-matter rules.
+md = sorted(p for p in glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)
+            if "node_modules" not in p and not rel(p).startswith("test/"))
 read = lambda p: io.open(p, encoding="utf-8").read()
 failures = 0
 

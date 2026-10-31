@@ -1,0 +1,12 @@
+import type { IGeneratedRequestOptions } from './i-generated-request-options.js';
+import type { IModelListQuery } from './i-model-list-query.js';
+
+/**
+ * The generated SDK's `models` resource, as M0 writes it.
+ */
+export interface IGeneratedModelsResource {
+  /** `GET /v1/models/{model_id}`. */
+  retrieve(modelId: string, options?: IGeneratedRequestOptions): Promise<unknown>;
+  /** `GET /v1/models`. */
+  list(query?: IModelListQuery | null, options?: IGeneratedRequestOptions): Promise<unknown>;
+}

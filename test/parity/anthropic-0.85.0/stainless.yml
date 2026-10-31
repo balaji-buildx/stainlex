@@ -1,0 +1,24 @@
+# DERIVED: this is not Stainless's config for this SDK. Stainless SDK repositories do not ship their
+# stainless.yml, so this one was derived mechanically from @anthropic-ai/sdk 0.85.0 (tag sdk-v0.85.0):
+# its api.md, its package.json and the spec's `servers`. Every choice is in derivation-log.md.
+# Trimmed to the resource the current milestone builds; later milestones restore the rest.
+organization: { name: anthropic }
+environments: { production: https://api.anthropic.com }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ANTHROPIC_API_KEY }
+resources:
+  models:
+    models:
+      capability_support: CapabilitySupport
+      context_management_capability: ContextManagementCapability
+      effort_capability: EffortCapability
+      model_capabilities: ModelCapabilities
+      model_info: ModelInfo
+      thinking_capability: ThinkingCapability
+      thinking_types: ThinkingTypes
+    methods:
+      retrieve: get /v1/models/{model_id}
+      list: get /v1/models
+targets:
+  typescript: { package_name: '@anthropic-ai/sdk' }

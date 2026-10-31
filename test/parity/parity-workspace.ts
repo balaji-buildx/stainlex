@@ -1,0 +1,306 @@
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { ChildProcessService, childProcessKillGraceMs, EnvService } from '@stainlex/core';
+import { type Document, parseDocument } from 'yaml';
+
+import type { IAdaptableSpec } from './interfaces/i-adaptable-spec.js';
+import type { IBuildRun } from './interfaces/i-build-run.js';
+import type { ICliBuildReport } from './interfaces/i-cli-build-report.js';
+import type { IGeneratedSdkModule } from './interfaces/i-generated-sdk-module.js';
+import type { IRefuseCase } from './interfaces/i-refuse-case.js';
+import type { ISpecAdaptation } from './interfaces/i-spec-adaptation.js';
+
+const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
+const parityDirectory = fileURLToPath(new URL('./', import.meta.url));
+const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
+const nodeRequire = createRequire(import.meta.url);
+
+/** How long one child process (a build, a compile) may run before its tree is killed. */
+export const childTimeoutMs = 240_000;
+
+/**
+ * How long a timed-out child is given to stop before its tree is killed: longer than the CLI's own
+ * grace, so a timed-out build can first kill the check commands it started (as the e2e suite does).
+ */
+const cliKillGraceMs = childProcessKillGraceMs * 5;
+
+/** The cap on a child's kept output: the CLI's JSON report for one build is a few hundred KB at most. */
+const childOutputLimitChars = 2_000_000;
+
+/** The project directory of the adapted build, below the reference's scratch directory. */
+const adaptedProjectName = 'build';
+
+/** The adapted spec's file name, shared by the adapted build and every refusal build. */
+const adaptedSpecFileName = 'adapted-openapi.json';
+
+/**
+ * Says whether parsed JSON has the top level of a spec.
+ *
+ * @param value - the parsed spec.
+ * @returns `true` when it has a `paths` mapping.
+ */
+function isAdaptableSpec(value: unknown): value is IAdaptableSpec {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'paths' in value &&
+    typeof value.paths === 'object'
+  );
+}
+
+/**
+ * Says whether parsed CLI output is a build report.
+ *
+ * @param value - the parsed stdout.
+ * @returns `true` when it has the fields the cases read.
+ */
+function isCliBuildReport(value: unknown): value is ICliBuildReport {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'diagnostics' in value &&
+    Array.isArray(value.diagnostics) &&
+    'failedTargets' in value &&
+    'error' in value
+  );
+}
+
+/**
+ * Says whether a loaded module is a generated SDK's entry point.
+ *
+ * @param value - what `require` returned.
+ * @returns `true` when it exports a default class.
+ */
+function isGeneratedSdkModule(value: unknown): value is IGeneratedSdkModule {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'default' in value &&
+    typeof value.default === 'function'
+  );
+}
+
+/**
+ * Parses the CLI's stdout as a build report.
+ *
+ * @param stdout - what the CLI printed with `--format json`.
+ * @returns the report, or `null` when stdout is not one.
+ */
+function parseBuildReport(stdout: string): ICliBuildReport | null {
+  try {
+    const parsed: unknown = JSON.parse(stdout);
+    return isCliBuildReport(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The scratch copies one reference SDK's parity run builds from: the adapted spec and config, the
+ * adapted build's project, and one project per refusal (parity gate plan §2, steps 1 and 2).
+ *
+ * @remarks
+ * Everything lives under `test/parity/.tmp/<reference>`, which is git-ignored and recreated by
+ * {@link prepare}. It is left in place after the run so a failure can be inspected. Builds run the
+ * real CLI from `apps/cli/dist`, with no stubbed step: the generated tests run against Prism, as they
+ * do for a user.
+ */
+export class ParityWorkspace {
+  private readonly childProcessService = new ChildProcessService(new EnvService(), cliKillGraceMs);
+
+  private readonly referenceDirectory: string;
+
+  private readonly scratchDirectory: string;
+
+  private adaptedConfig: Document | null = null;
+
+  /**
+   * @param referenceName - the reference's folder under `test/parity`, for example `anthropic-0.85.0`.
+   * @param specSha256 - the pinned SHA-256 of the reference spec.
+   * @param specCacheFile - the spec's file name in `test/parity/.cache`.
+   */
+  constructor(
+    referenceName: string,
+    private readonly specSha256: string,
+    private readonly specCacheFile: string,
+  ) {
+    this.referenceDirectory = join(parityDirectory, referenceName);
+    this.scratchDirectory = join(parityDirectory, '.tmp', referenceName);
+  }
+
+  /** The unadapted reference spec, as `pnpm parity:fetch` stored it. Prism serves this file. */
+  get referenceSpecPath(): string {
+    return join(parityDirectory, '.cache', this.specCacheFile);
+  }
+
+  /** The adapted build's output directory: the generated SDK. */
+  get generatedSdkPath(): string {
+    return join(this.scratchDirectory, adaptedProjectName, 'out');
+  }
+
+  /**
+   * Reads the cached spec, refusing a missing one or one whose SHA-256 is not the pinned one.
+   *
+   * @returns the spec's bytes.
+   * @throws Error naming `pnpm parity:fetch` when the spec is missing or does not match.
+   */
+  readReferenceSpec(): Buffer {
+    if (!existsSync(this.referenceSpecPath)) {
+      throw new Error(
+        `The reference spec is not cached at ${this.referenceSpecPath}. Run pnpm parity:fetch once (it needs the network); the parity run itself never fetches.`,
+      );
+    }
+    const bytes = readFileSync(this.referenceSpecPath);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    if (sha256 !== this.specSha256) {
+      throw new Error(
+        `The cached reference spec has SHA-256 ${sha256}, not the pinned ${this.specSha256}. Delete it and run pnpm parity:fetch.`,
+      );
+    }
+    return bytes;
+  }
+
+  /**
+   * Recreates the scratch directory and writes the adapted spec and the adapted build's project.
+   *
+   * @param adaptations - the adaptations due at the current milestone, in order.
+   * @returns one line per node the adaptations changed, also written to `adaptation-log.txt`.
+   * @throws Error when the spec is missing, does not match, or has no `paths`.
+   */
+  prepare(adaptations: readonly ISpecAdaptation[]): string[] {
+    const parsed: unknown = JSON.parse(this.readReferenceSpec().toString('utf8'));
+    if (!isAdaptableSpec(parsed)) {
+      throw new Error('The reference spec has no paths mapping.');
+    }
+    const config = parseDocument(
+      readFileSync(join(this.referenceDirectory, 'stainless.yml'), 'utf8'),
+    );
+    const changes = adaptations.flatMap((adaptation) =>
+      adaptation.apply({ spec: parsed, config }).map((change) => `${adaptation.name}: ${change}`),
+    );
+    rmSync(this.scratchDirectory, { recursive: true, force: true });
+    mkdirSync(this.scratchDirectory, { recursive: true });
+    writeFileSync(
+      join(this.scratchDirectory, adaptedSpecFileName),
+      `${JSON.stringify(parsed, null, 2)}\n`,
+    );
+    writeFileSync(join(this.scratchDirectory, 'adaptation-log.txt'), `${changes.join('\n')}\n`);
+    this.adaptedConfig = config;
+    this.writeProject(adaptedProjectName, config.toString());
+    return changes;
+  }
+
+  /**
+   * Builds the adapted project.
+   *
+   * @returns how the build ended.
+   */
+  buildAdapted(): Promise<IBuildRun> {
+    return this.runBuild(adaptedProjectName);
+  }
+
+  /**
+   * Builds one refusal's project: the adapted config with its `resources` replaced by the case's.
+   *
+   * @param refuseCase - the case.
+   * @returns how the build ended.
+   */
+  buildRefusal(refuseCase: IRefuseCase): Promise<IBuildRun> {
+    if (this.adaptedConfig === null) {
+      throw new Error('prepare() must run before a refusal is built.');
+    }
+    const config = this.adaptedConfig.clone();
+    config.set('resources', parseDocument(refuseCase.resourcesYaml).contents);
+    const projectName = `refuse-${refuseCase.id}`;
+    this.writeProject(projectName, config.toString());
+    return this.runBuild(projectName);
+  }
+
+  /**
+   * Compiles the generated SDK with its own `tsconfig.build.json`, using stainlex's TypeScript, and
+   * loads its compiled entry point as a user's CommonJS code would.
+   *
+   * @returns the compiled entry point.
+   * @throws Error when the compile fails or the entry point exports no client class.
+   */
+  async loadGeneratedSdk(): Promise<IGeneratedSdkModule> {
+    const compiledPath = join(this.scratchDirectory, 'compiled');
+    const compile = await this.childProcessService.run({
+      command: process.execPath,
+      args: [
+        nodeRequire.resolve('typescript/bin/tsc'),
+        '-p',
+        join(this.generatedSdkPath, 'tsconfig.build.json'),
+        '--outDir',
+        compiledPath,
+      ],
+      cwd: this.generatedSdkPath,
+      environment: {},
+      timeoutMs: childTimeoutMs,
+      outputLimitChars: childOutputLimitChars,
+    });
+    if (compile.exitCode !== 0) {
+      throw new Error(`The generated SDK did not compile:\n${compile.output}`);
+    }
+    const loaded: unknown = nodeRequire(join(compiledPath, 'index.js'));
+    if (!isGeneratedSdkModule(loaded)) {
+      throw new Error('The generated SDK exports no default client class.');
+    }
+    return loaded;
+  }
+
+  /**
+   * Stops every build or compile still running, with its whole process tree, as
+   * `ChildProcessService` asks its owner to do; none is left behind when the run ends early.
+   *
+   * @returns once every child has exited.
+   */
+  stopChildProcesses(): Promise<void> {
+    return this.childProcessService.stopAll();
+  }
+
+  /**
+   * Writes a project directory: its config and a workspace file pointing at the shared adapted spec.
+   *
+   * @param projectName - the directory's name below the scratch directory.
+   * @param configText - its `stainless.yml`.
+   */
+  private writeProject(projectName: string, configText: string): void {
+    const projectPath = join(this.scratchDirectory, projectName);
+    mkdirSync(join(projectPath, '.stainless'), { recursive: true });
+    writeFileSync(join(projectPath, 'stainless.yml'), configText);
+    const workspaceFile = {
+      openapi_spec: `../../${adaptedSpecFileName}`,
+      stainless_config: '../stainless.yml',
+      targets: { typescript: { output_path: '../out' } },
+    };
+    writeFileSync(
+      join(projectPath, '.stainless', 'workspace.json'),
+      `${JSON.stringify(workspaceFile)}\n`,
+    );
+  }
+
+  /**
+   * Runs `stainlex build --format json` in a project, through the built CLI under plain Node.
+   *
+   * @param projectName - the project's directory below the scratch directory.
+   * @returns how the build ended.
+   */
+  private async runBuild(projectName: string): Promise<IBuildRun> {
+    const run = await this.childProcessService.run({
+      command: process.execPath,
+      args: [cliPath, 'build', '--format', 'json'],
+      cwd: join(this.scratchDirectory, projectName),
+      environment: {},
+      timeoutMs: childTimeoutMs,
+      outputLimitChars: childOutputLimitChars,
+    });
+    // Kept beside the project, so a failure can be read in full after the run.
+    writeFileSync(join(this.scratchDirectory, projectName, 'build-report.json'), run.stdout);
+    return { exitCode: run.exitCode, report: parseBuildReport(run.stdout), output: run.output };
+  }
+}

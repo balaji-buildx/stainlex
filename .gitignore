@@ -2,3 +2,6 @@ node_modules/
 dist/
 # Scratch copies of fixtures made by the end-to-end suite; removed after each run.
 test/e2e/.tmp/
+# The real-SDK parity check's fetched spec and its scratch builds.
+test/parity/.cache/
+test/parity/.tmp/
