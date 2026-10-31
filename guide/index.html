@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stainlex SDK Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: a reference manual — sticky contents rail on wide screens, numbered steps, code as the main material. */
+  :root {
+    --bg: #f6f7f8;
+    --surface: #ffffff;
+    --fg: #1b2127;
+    --muted: #5b6670;
+    --rule: #dde2e6;
+    --accent: #0e6f78;
+    --accent-soft: #e2f1f2;
+    --code-bg: #eef1f3;
+    --ok: #1f7a43;
+    --warn: #9a5b00;
+    --no: #a3332b;
+    --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12171b; --surface: #182026; --fg: #e3e8ec; --muted: #9aa6af; --rule: #2a343c;
+      --accent: #5cc3cb; --accent-soft: #163a3e; --code-bg: #1e272e;
+      --ok: #5fc98a; --warn: #e0a64a; --no: #ef8a80; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12171b; --surface: #182026; --fg: #e3e8ec; --muted: #9aa6af; --rule: #2a343c;
+    --accent: #5cc3cb; --accent-soft: #163a3e; --code-bg: #1e272e;
+    --ok: #5fc98a; --warn: #e0a64a; --no: #ef8a80; color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  body { margin: 0; }
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font: 16px/1.6 var(--font-body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 32px 64px;
+  }
+  .shell { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; }
+  @media (max-width: 860px) { .shell { grid-template-columns: minmax(0, 1fr); gap: 24px; } nav.toc { position: static !important; } }
+
+  header.top { max-width: 1120px; margin: 0 auto 40px; }
+  .eyebrow { font: 500 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  h1 { font: 600 clamp(32px, 5vw, 46px)/1.1 var(--font-display); margin: 12px 0 14px; text-wrap: balance; letter-spacing: -.01em; }
+  .lede { max-width: 66ch; color: var(--muted); font-size: 18px; margin: 0; }
+  .status {
+    margin-top: 22px; max-width: 66ch; padding: 12px 16px; border-left: 3px solid var(--warn);
+    background: var(--surface); border-radius: 0 6px 6px 0; font-size: 15px;
+  }
+
+  nav.toc { position: sticky; top: calc(24px + env(safe-area-inset-top, 0px)); align-self: start; font-size: 14px; }
+  nav.toc p { font: 500 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: toc; }
+  nav.toc a { display: flex; gap: 10px; padding: 5px 8px; border-radius: 4px; color: var(--fg); text-decoration: none; }
+  nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); outline: none; }
+  nav.toc a span { font-family: var(--font-mono); color: var(--accent); min-width: 1.6em; }
+
+  main { min-width: 0; }
+  section { padding-block: 8px 28px; border-top: 1px solid var(--rule); }
+  section:first-child { border-top: 0; padding-top: 0; }
+  h2 { font: 600 26px/1.2 var(--font-display); margin: 20px 0 12px; display: flex; gap: 12px; align-items: baseline; text-wrap: balance; }
+  h2 .n { font: 500 15px/1 var(--font-mono); color: var(--accent); }
+  h3 { font: 600 17px/1.3 var(--font-body); margin: 22px 0 8px; }
+  p, li { max-width: 68ch; }
+  ul, ol.steps { padding-left: 22px; }
+  li + li { margin-top: 4px; }
+  a { color: var(--accent); }
+  code { font: 14px/1.5 var(--font-mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+
+  .code { position: relative; margin: 12px 0 18px; }
+  .code .label { font: 500 12px/1 var(--font-mono); color: var(--muted); margin-bottom: 6px; display: block; }
+  pre {
+    margin: 0; padding: 14px 16px; background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px;
+    overflow-x: auto; font: 13.5px/1.6 var(--font-mono); tab-size: 2;
+  }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  .copy {
+    position: absolute; top: 24px; right: 8px; font: 500 12px/1 var(--font-body); padding: 6px 10px;
+    border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); color: var(--fg); cursor: pointer;
+  }
+  .copy:hover { border-color: var(--accent); }
+  .copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .c { color: var(--muted); }
+
+  .table-wrap { overflow-x: auto; margin: 12px 0 18px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; min-width: 560px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+  th { font: 600 12px/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td code { font-size: 13px; }
+  .pill { display: inline-block; font: 600 11.5px/1 var(--font-mono); padding: 4px 7px; border-radius: 999px; white-space: nowrap; border: 1px solid currentColor; }
+  .pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.no { color: var(--no); }
+
+  .tree { font: 13.5px/1.7 var(--font-mono); }
+  .note { font-size: 15px; color: var(--muted); }
+  footer { max-width: 1120px; margin: 48px auto 0; font-size: 13px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 16px; }
+  @media (prefers-reduced-motion: no-preference) { nav.toc a { transition: background .15s; } }
+</style>
+
+</head>
+<body>
+<header class="top">
+  <div class="eyebrow">stainlex · open-source SDK generator</div>
+  <h1>Generate an SDK for your API</h1>
+  <p class="lede">Give stainlex an OpenAPI spec and a <code>stainless.yml</code>, and it writes a typed TypeScript SDK with retries, timeouts and typed errors, then compiles and tests it before it touches your output folder.</p>
+  <div class="status"><strong>Status, October 2026:</strong> stainlex is at milestone M0, an early working version. It generates TypeScript SDKs for straightforward REST APIs and refuses, with a clear error, anything it can’t generate correctly yet. Check <a href="#limits">what works today</a> before you start.</div>
+</header>
+
+<div class="shell">
+  <nav class="toc" aria-label="Contents">
+    <p>Contents</p>
+    <ol>
+      <li><a href="#need"><span>01</span>What you need</a></li>
+      <li><a href="#install"><span>02</span>Install stainlex</a></li>
+      <li><a href="#project"><span>03</span>Set up your project</a></li>
+      <li><a href="#config"><span>04</span>Write stainless.yml</a></li>
+      <li><a href="#lint"><span>05</span>Check with lint</a></li>
+      <li><a href="#build"><span>06</span>Build the SDK</a></li>
+      <li><a href="#use"><span>07</span>Use the SDK</a></li>
+      <li><a href="#limits"><span>08</span>What works today</a></li>
+      <li><a href="#trouble"><span>09</span>Troubleshooting</a></li>
+      <li><a href="#stainless"><span>10</span>Coming from Stainless</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="need">
+      <h2><span class="n">01</span>What you need</h2>
+      <ul>
+        <li><strong>An OpenAPI spec</strong> for your API: one file, OpenAPI 3.0 or 3.1, YAML or JSON.</li>
+        <li><strong>Node.js 24</strong> and <strong>pnpm 11</strong>.</li>
+        <li><strong>Access to the stainlex repository</strong> (<code>balaji-buildx/stainlex</code> on GitHub). It is private for now, so ask the maintainer for access. Stainlex isn’t published to npm yet; you build it from source.</li>
+      </ul>
+    </section>
+
+    <section id="install">
+      <h2><span class="n">02</span>Install stainlex</h2>
+      <p>Clone it, install, and build. The last command runs the full test suite; skip it if you’re in a hurry.</p>
+      <div class="code"><span class="label">terminal</span><button class="copy" type="button">Copy</button><pre><code>git clone https://github.com/balaji-buildx/stainlex.git
+cd stainlex
+pnpm install
+pnpm build
+pnpm check</code></pre></div>
+      <p>The CLI is now at <code>apps/cli/dist/main.js</code>. To save typing, give it a short name in your shell:</p>
+      <div class="code"><span class="label">bash / zsh</span><button class="copy" type="button">Copy</button><pre><code>alias stainlex="node $(pwd)/apps/cli/dist/main.js"
+stainlex --help</code></pre></div>
+      <div class="code"><span class="label">Windows PowerShell</span><button class="copy" type="button">Copy</button><pre><code>function stainlex { node "$PWD\apps\cli\dist\main.js" @args }   <span class="c"># run this inside the stainlex folder</span>
+stainlex --help</code></pre></div>
+    </section>
+
+    <section id="project">
+      <h2><span class="n">03</span>Set up your project</h2>
+      <p>Make a folder for your SDK project with three files. Stainlex finds them from the folder you run it in.</p>
+      <div class="code"><span class="label">layout</span><pre class="tree"><code>my-api-sdk/
+├── openapi.yml              <span class="c"># your API spec</span>
+├── stainless.yml            <span class="c"># how the SDK should look</span>
+└── .stainless/
+    └── workspace.json       <span class="c"># where the inputs are, and where the SDK goes</span></code></pre></div>
+      <p>The workspace file’s paths are relative to the <code>.stainless</code> folder:</p>
+      <div class="code"><span class="label">.stainless/workspace.json</span><button class="copy" type="button">Copy</button><pre><code>{
+  "openapi_spec": "../openapi.yml",
+  "stainless_config": "../stainless.yml",
+  "targets": {
+    "typescript": { "output_path": "../out/typescript" }
+  }
+}</code></pre></div>
+      <p><strong>Pick an output folder you don’t work in.</strong> Each build replaces everything in <code>output_path</code>, so stainlex refuses a folder that holds a <code>.git</code> directory or any file it didn’t write. That includes <code>node_modules</code>, lockfiles and <code>dist</code> left behind by working in the SDK. It also refuses an output path that is, or contains, your project folder, the spec or the config. Keep the SDK’s own git repository somewhere else and copy the build into it.</p>
+    </section>
+
+    <section id="config">
+      <h2><span class="n">04</span>Write stainless.yml</h2>
+      <p>The config uses Stainless’s format, so an existing <code>stainless.yml</code> works unchanged. This one is complete for a small API with one resource:</p>
+      <div class="code"><span class="label">stainless.yml</span><button class="copy" type="button">Copy</button><pre><code>organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }
+
+environments:
+  production: https://api.acme.example
+
+client_settings:
+  opts:
+    api_key:
+      type: string
+      read_env: ACME_API_KEY            <span class="c"># the SDK reads the key from this env var</span>
+      auth: { security_scheme: BearerAuth }
+
+resources:
+  accounts:
+    models:
+      account: Account                  <span class="c"># a schema in components.schemas</span>
+    methods:
+      retrieve: get /accounts/{account_id}
+      create: post /accounts
+
+readme:
+  example_requests:
+    default: { type: request, endpoint: post /accounts, params: { name: Jane } }
+
+targets:
+  typescript: { package_name: acme }</code></pre></div>
+      <p>For <code>auth.security_scheme</code> to work, your spec must define that scheme as HTTP bearer:</p>
+      <div class="code"><span class="label">openapi.yml (excerpt)</span><button class="copy" type="button">Copy</button><pre><code>components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+security:
+  - BearerAuth: []</code></pre></div>
+      <h3>How methods map</h3>
+      <ul>
+        <li>Each entry under <code>methods</code> is <code>name: verb /path</code>, and becomes <code>client.accounts.retrieve(…)</code>.</li>
+        <li>A path parameter becomes the method’s first argument; query parameters and a JSON body become an object argument.</li>
+        <li>Endpoints in the spec that no method names are left out, with a Note, so you can see what you skipped.</li>
+      </ul>
+    </section>
+
+    <section id="lint">
+      <h2><span class="n">05</span>Check with lint</h2>
+      <p>Run this from your project folder. It reads everything, reports problems, and writes nothing.</p>
+      <div class="code"><span class="label">terminal</span><button class="copy" type="button">Copy</button><pre><code>cd my-api-sdk
+stainlex lint</code></pre></div>
+      <p>Each finding has a severity (Note, Warning, Error or Fatal), a code, a file position and, where possible, a fix. By default an Error fails the run.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Flag</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>--fail-on &lt;severity&gt;</code></td><td>The lowest severity that fails the run: <code>never</code>, <code>note</code>, <code>warning</code>, <code>error</code> (default) or <code>fatal</code>.</td></tr>
+          <tr><td><code>--format json</code></td><td>Prints one JSON report for CI: diagnostics, written and failed targets, and any error.</td></tr>
+          <tr><td><code>--config &lt;path&gt;</code></td><td>Reads a different <code>stainless.yml</code>.</td></tr>
+          <tr><td><code>--spec &lt;path&gt;</code></td><td>Reads a different spec. M0 accepts one.</td></tr>
+          <tr><td><code>--debug</code></td><td>Prints the stack trace of an internal error.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="build">
+      <h2><span class="n">06</span>Build the SDK</h2>
+      <div class="code"><span class="label">terminal</span><button class="copy" type="button">Copy</button><pre><code>stainlex build</code></pre></div>
+      <p>The build writes the SDK to a temporary folder first and checks it there:</p>
+      <ol class="steps">
+        <li>It type-checks the generated code with <code>tsc</code>.</li>
+        <li>It runs the SDK’s generated tests with Jest against a Prism mock server built from your spec.</li>
+        <li>Only if both pass does it replace your output folder. If anything fails, the previous SDK stays exactly as it was.</li>
+      </ol>
+      <p>The same inputs always produce the same files, byte for byte.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>0</code></td><td>Success.</td></tr>
+          <tr><td><code>1</code></td><td>A finding at or above <code>--fail-on</code>, or a failed type-check or test step.</td></tr>
+          <tr><td><code>2</code></td><td>A problem with how it was run: a missing file, no <code>output_path</code>, an output folder it won’t replace.</td></tr>
+          <tr><td><code>3</code></td><td>An internal error in stainlex. Run again with <code>--debug</code> and report it.</td></tr>
+          <tr><td><code>130</code> / <code>143</code></td><td>Stopped by Ctrl+C or SIGTERM, after every process it started was stopped.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="use">
+      <h2><span class="n">07</span>Use the SDK</h2>
+      <p>The output folder is a ready npm package:</p>
+      <div class="code"><span class="label">out/typescript</span><pre class="tree"><code>README.md        package.json     tsconfig.json    tsconfig.build.json
+jest.config.ts   scripts/         src/             tests/</code></pre></div>
+      <div class="code"><span class="label">terminal</span><button class="copy" type="button">Copy</button><pre><code>cd out/typescript
+npm install
+npm run build      <span class="c"># compiles to dist/</span>
+npm test           <span class="c"># starts a Prism mock on 127.0.0.1:4010 and runs the tests</span></code></pre></div>
+      <p class="note">The <code>mock</code> and <code>test</code> scripts are bash scripts. On Windows, run them from Git Bash or WSL.</p>
+      <div class="code"><span class="label">your app</span><button class="copy" type="button">Copy</button><pre><code>import Acme from 'acme';
+
+const client = new Acme({
+  apiKey: process.env['ACME_API_KEY'], // the default, so this line can be left out
+});
+
+const account = await client.accounts.create({ name: 'Jane' });
+const same = await client.accounts.retrieve(account.id, { timeout: 5_000, maxRetries: 1 });</code></pre></div>
+      <h3>What the client does for you</h3>
+      <ul>
+        <li><strong>Retries</strong> connection errors, 408, 409, 429 and 5xx twice by default, with exponential backoff. It honours <code>Retry-After</code> and <code>x-should-retry</code>. Set <code>maxRetries</code> on the client or per request.</li>
+        <li><strong>Times out</strong> each attempt after 60 seconds by default. Set <code>timeout</code> in milliseconds.</li>
+        <li><strong>Throws typed errors</strong>: <code>BadRequestError</code>, <code>AuthenticationError</code>, <code>NotFoundError</code>, <code>RateLimitError</code>, <code>InternalServerError</code>, <code>APIConnectionError</code>, <code>APIConnectionTimeoutError</code>, <code>APIUserAbortError</code>, and more.</li>
+        <li>Reads the API key and base URL from environment variables, and accepts an <code>AbortSignal</code> and extra headers per request.</li>
+      </ul>
+    </section>
+
+    <section id="limits">
+      <h2><span class="n">08</span>What works today</h2>
+      <p>When stainlex meets something it can’t generate correctly yet, it stops with an error that names the method and the reason. It never quietly writes code that can’t work.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Area</th><th>Status</th><th>Details</th></tr></thead>
+        <tbody>
+          <tr><td>Language</td><td><span class="pill warn">TypeScript</span></td><td>Python and Go come next, then Java, Kotlin, Ruby, PHP and C#.</td></tr>
+          <tr><td>Spec</td><td><span class="pill ok">Works</span></td><td>One OpenAPI 3.0 or 3.1 file with internal <code>$ref</code>s to schemas. A missing <code>info.version</code> is a Warning.</td></tr>
+          <tr><td>Resources</td><td><span class="pill warn">Flat only</span></td><td>Top-level resources with <code>name: verb /path</code> methods. Nested resources (<code>subresources</code>) come in M1.</td></tr>
+          <tr><td>Parameters</td><td><span class="pill warn">Partial</span></td><td>One path parameter and any number of query parameters, written inline. Header parameters, a second path parameter, and parameters written as <code>$ref</code> are refused.</td></tr>
+          <tr><td>Request bodies</td><td><span class="pill warn">JSON objects</span></td><td>Inline JSON objects with named fields. Multipart (file upload), arrays, unions, free-form bodies and <code>$ref</code> bodies are refused.</td></tr>
+          <tr><td>Responses</td><td><span class="pill warn">JSON</span></td><td>Inline JSON responses. Binary downloads, JSONL and <code>$ref</code> responses are refused.</td></tr>
+          <tr><td>Types</td><td><span class="pill warn">Partial</span></td><td>Objects, arrays and primitives are typed. Enums are typed as <code>string</code> and unions as <code>unknown</code> until M1.</td></tr>
+          <tr><td>Auth</td><td><span class="pill warn">Bearer</span></td><td>A bearer token from a spec security scheme. API-key headers and OAuth come in M2.</td></tr>
+          <tr><td>Retries, timeouts, errors</td><td><span class="pill ok">Works</span></td><td>Checked request by request against the real Anthropic TypeScript SDK.</td></tr>
+          <tr><td>Pagination, streaming</td><td><span class="pill no">Not yet</span></td><td>Coming in M2. A <code>pagination</code> or <code>streaming</code> config block is reported as not honoured yet.</td></tr>
+          <tr><td>Publishing, releases</td><td><span class="pill no">Not yet</span></td><td>npm publishing, changelogs, release PRs and keeping your custom code across regenerations come in phase 2.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Keys in <code>stainless.yml</code> that stainlex doesn’t act on yet are never ignored silently. Each one is reported as <code>Config/NotYetHonoured</code> with the feature and phase that will add it.</p>
+    </section>
+
+    <section id="trouble">
+      <h2><span class="n">09</span>Troubleshooting</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>You see</th><th>What it means</th><th>What to do</th></tr></thead>
+        <tbody>
+          <tr><td><code>Endpoint/NotConfigured</code> (Note)</td><td>An endpoint in the spec isn’t mapped to any method.</td><td>Add it under <code>methods</code>, or leave it out on purpose.</td></tr>
+          <tr><td><code>Config/NotYetHonoured</code></td><td>A valid Stainless key that stainlex doesn’t act on yet.</td><td>An Error means the output would differ from Stainless’s: remove the key, or wait for the named feature.</td></tr>
+          <tr><td><code>Config/UndocumentedKey</code> (Warning)</td><td>A key that isn’t in Stainless’s documented config, usually a typo.</td><td>Check the suggested key in the message.</td></tr>
+          <tr><td><code>Security/SchemeNotFound</code></td><td><code>auth.security_scheme</code> names a scheme the spec doesn’t define.</td><td>Use a name from <code>components.securitySchemes</code>.</td></tr>
+          <tr><td><code>unwritableSdkModel</code></td><td>A method uses a shape stainlex can’t generate yet. The message says which.</td><td>Leave that method out for now, or simplify its definition in the spec.</td></tr>
+          <tr><td><code>missingOutputPath</code></td><td>No <code>output_path</code> for the target.</td><td>Add <code>targets.typescript.output_path</code> to <code>.stainless/workspace.json</code>.</td></tr>
+          <tr><td><code>outputPathNotOwned</code></td><td>The output folder holds <code>.git</code> or files the build doesn’t write.</td><td>Point <code>output_path</code> at an empty or new folder.</td></tr>
+          <tr><td><code>outputPathOverlap</code></td><td>The output path is, or contains, the project, config, spec or your home folder.</td><td>Choose a folder of its own.</td></tr>
+          <tr><td><code>LinterCommandError</code> / <code>TestCommandError</code></td><td>The generated code didn’t type-check, or its generated tests failed against the mock.</td><td>Read the attached output. A common cause is a spec bound like <code>minimum: 1</code>, which the generated test values don’t respect yet.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="stainless">
+      <h2><span class="n">10</span>Coming from Stainless</h2>
+      <p>Stainless wound down its hosted SDK generator in May 2026. If you used it:</p>
+      <ul>
+        <li><strong>Keep your <code>stainless.yml</code> as it is.</strong> Stainlex reads it unchanged, including <code>.stainless/workspace.json</code>.</li>
+        <li><strong>Run <code>stainlex lint</code> first.</strong> It lists every key stainlex doesn’t act on yet, so you know before building whether your SDK would match.</li>
+        <li><strong>Build into a fresh folder</strong>, not your SDK repository. Adopting an existing Stainless repository with its custom code intact (<code>stainlex adopt</code>) comes in phase 2.</li>
+        <li>Generated SDKs keep Stainless’s public surface and wire behaviour, such as the error classes and retry rules, so code that uses your SDK doesn’t have to change.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<footer>Stainlex is an independent open-source project, not affiliated with Stainless. “Stainless” is used only to describe compatibility. Guide written for stainlex M0, October 2026.</footer>
+
+<script>
+  document.querySelectorAll('.copy').forEach((button) => {
+    button.addEventListener('click', () => {
+      const code = button.parentElement.querySelector('pre').innerText;
+      const done = (label) => { button.textContent = label; setTimeout(() => { button.textContent = 'Copy'; }, 1600); };
+      const selectFallback = () => {
+        const range = document.createRange();
+        range.selectNodeContents(button.parentElement.querySelector('pre'));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        done('Selected');
+      };
+      try {
+        navigator.clipboard.writeText(code).then(() => done('Copied'), selectFallback);
+      } catch (error) {
+        selectFallback();
+      }
+    });
+  });
+</script>
+</body>
+</html>
