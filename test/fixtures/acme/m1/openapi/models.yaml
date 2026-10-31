@@ -48,6 +48,20 @@ paths:
                   type: string
                 nickname:
                   type: string
+                address:
+                  type: object
+                  required:
+                    - line1
+                  properties:
+                    line1:
+                      type: string
+                    geo:
+                      type: object
+                      properties:
+                        lat:
+                          type: number
+                        lng:
+                          type: number
       responses:
         '200':
           description: The created account.
@@ -124,6 +138,15 @@ paths:
                     type: string
                   secret:
                     type: string
+                  scopes:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                      properties:
+                        name:
+                          type: string
   /internal/health:
     get:
       operationId: getHealth

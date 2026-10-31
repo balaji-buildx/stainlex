@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService, TransformTargetService } from '@stainlex/openapi';
 
 import type { ModelAttributeService } from '../services/model-attribute.service.js';
+import type { ModelExtensionService } from '../services/model-extension.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
@@ -21,6 +22,8 @@ export interface IModelDeclarationParts {
   typeReferenceService: TypeReferenceService;
   /** Reads each model's deprecation and excluded targets. */
   modelAttributeService: ModelAttributeService;
+  /** Reads the models the spec declares with `x-stainless-model`. */
+  modelExtensionService: ModelExtensionService;
   /** Cases each model's name. */
   modelNamingService: ModelNamingService;
   /** Raises the findings located in the spec, once per code and pointer. */

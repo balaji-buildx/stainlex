@@ -14,6 +14,7 @@ import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
+import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
@@ -36,8 +37,12 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
 export class TypeDeclarationService {
   /**
    * @param typeScriptNamingService - writes wire names as property keys.
+   * @param sourceFileRendererService - writes the doc comments of nested types' members.
    */
-  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
+  constructor(
+    private readonly typeScriptNamingService: TypeScriptNamingService,
+    private readonly sourceFileRendererService: SourceFileRendererService,
+  ) {}
 
   /**
    * Writes a type reference as a TypeScript type expression.
@@ -173,6 +178,31 @@ export class TypeDeclarationService {
   }
 
   /**
+   * Declares the namespace of a named type's nested types, as Stainless SDKs write them:
+   * `export namespace AccountCreateParams { export interface Address {…} }`, used as
+   * `AccountCreateParams.Address` (F7).
+   *
+   * @param rootName - the named type, for example `AccountCreateParams`.
+   * @param properties - its properties, whose named inline objects are declared, at every depth.
+   * @returns the namespace, or nothing when no property holds a named object.
+   * @throws UnwritableSdkModelException for a nested object an interface cannot hold.
+   */
+  buildNestedNamespaces(
+    rootName: string,
+    properties: readonly IPropertyModel[],
+  ): ITypeScriptDeclaration[] {
+    const members = this.buildNestedMembers(rootName, properties);
+    return members.length === 0
+      ? []
+      : [
+          {
+            ...this.buildInterface(rootName, null, members),
+            kind: TypeScriptDeclarationKind.typeNamespace,
+          },
+        ];
+  }
+
+  /**
    * Declares a method's params type as an exported interface.
    *
    * @param name - the params type's name, for example `AccountCreateParams`.
@@ -206,7 +236,7 @@ export class TypeDeclarationService {
       case TypeReferenceKind.array:
         return `Array<${this.renderType(reference.items)}>`;
       case TypeReferenceKind.object:
-        return this.renderObject(reference);
+        return this.renderObjectReference(reference);
       case TypeReferenceKind.enum:
         return this.renderPrimitive(reference.primitive);
       case TypeReferenceKind.constant:
@@ -218,6 +248,17 @@ export class TypeDeclarationService {
           'union types are written from F21 (M1b)',
         );
     }
+  }
+
+  /**
+   * Writes an object: by its nested name when it has one (`AccountCreateParams.Address`), else
+   * inline.
+   */
+  private renderObjectReference(reference: IObjectTypeReference): string {
+    const { nestedName } = reference;
+    return nestedName === null
+      ? this.renderObject(reference)
+      : [...nestedName.parentNames, nestedName.name].join('.');
   }
 
   /**
@@ -299,6 +340,55 @@ export class TypeDeclarationService {
       docComment: property.description,
       code: `${key}${optionalMarker}: ${this.renderType(property.type)};`,
     };
+  }
+
+  /**
+   * Writes the nested types under one parent: each one's interface, then the namespace of its own
+   * nested types.
+   */
+  private buildNestedMembers(
+    parentPath: string,
+    properties: readonly IPropertyModel[],
+  ): ITypeScriptMember[] {
+    return this.listNestedObjects(properties).flatMap((object) => {
+      const name = object.nestedName?.name ?? '';
+      const path = `${parentPath}.${name}`;
+      this.assertObjectWritable(`nested type ${path}`, object, true);
+      const inner = this.buildNestedMembers(path, object.properties);
+      const innerCode = inner.map(({ code }) => code).join('\n\n');
+      return [
+        {
+          docComment: null,
+          code: `export interface ${name} {\n${this.renderMembers(object.properties)}\n}`,
+        },
+        ...(inner.length === 0
+          ? []
+          : [{ docComment: null, code: `export namespace ${name} {\n${innerCode}\n}` }]),
+      ];
+    });
+  }
+
+  /** Writes the properties of a nested interface, each after its doc comment. */
+  private renderMembers(properties: readonly IPropertyModel[]): string {
+    return properties
+      .map((property) => {
+        const member = this.buildPropertyMember(property);
+        return `${this.sourceFileRendererService.renderDocComment(member.docComment)}${member.code}`;
+      })
+      .join('\n\n');
+  }
+
+  /** Lists the named objects the properties hold, directly or as array items, in order. */
+  private listNestedObjects(properties: readonly IPropertyModel[]): IObjectTypeReference[] {
+    return properties.flatMap(({ type }) => this.findNestedObject(type));
+  }
+
+  /** The named object a property's type is, or holds as an array's item. */
+  private findNestedObject(type: TypeReference): IObjectTypeReference[] {
+    if (type.kind === TypeReferenceKind.array) {
+      return this.findNestedObject(type.items);
+    }
+    return type.kind === TypeReferenceKind.object && type.nestedName !== null ? [type] : [];
   }
 
   /**

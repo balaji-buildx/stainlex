@@ -25,8 +25,11 @@ import { TypeScriptWriter } from './services/typescript.writer.js';
  */
 export function createTypescriptModule(): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
-  const typeDeclarationService = new TypeDeclarationService(typeScriptNamingService);
   const sourceFileRendererService = new SourceFileRendererService();
+  const typeDeclarationService = new TypeDeclarationService(
+    typeScriptNamingService,
+    sourceFileRendererService,
+  );
   const prettierFormatter = new PrettierFormatter();
   const typeScriptWriter = new TypeScriptWriter({
     clientFileService: new ClientFileService(

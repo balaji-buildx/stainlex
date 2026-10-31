@@ -1,5 +1,5 @@
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
-import type { IOpenApiModelExtension, IOpenApiSchema } from '@stainlex/openapi';
+import type { IOpenApiSchema } from '@stainlex/openapi';
 
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
@@ -11,9 +11,6 @@ const componentSchemasSegments = ['components', 'schemas'];
 
 /** The first character of a JSONPath model value, `$.components.schemas.Account`. */
 const jsonPathRoot = '$';
-
-/** An `x-stainless-model` path: `<resource>.<model>`, the resource possibly `$shared`. */
-const modelPathPattern = /^([^.\s]+)\.([^.\s]+)$/;
 
 /**
  * Reads the declared models: every `resources.<r>.models` entry, then every `x-stainless-model`
@@ -47,9 +44,9 @@ export class ModelDeclarationService {
     const configModels = this.listConfigSources(context).flatMap((source) =>
       this.declare(source, context),
     );
-    const specModels = this.listSpecSources(context, configModels).flatMap((source) =>
-      this.declare(source, context),
-    );
+    const specModels = this.parts.modelExtensionService
+      .listSpecDeclarations(context, configModels)
+      .flatMap((source) => this.declare(source, context));
     return this.dropDuplicates([...configModels, ...specModels], context);
   }
 
@@ -76,132 +73,52 @@ export class ModelDeclarationService {
   }
 
   /**
-   * Lists the component schemas that declare themselves a model with `x-stainless-model`, in spec
-   * order, leaving out those the config already declares under the same name.
-   */
-  private listSpecSources(
-    context: IModelDeclarationContext,
-    configModels: readonly IDeclaredModel[],
-  ): IModelDeclarationSource[] {
-    const schemas = context.spec.document.components?.schemas ?? {};
-    return Object.entries(schemas).flatMap(([schemaName, schema]) => {
-      const source = this.readModelExtension(schemaName, schema, context);
-      const isDeclared = configModels.some(
-        ({ resourceName, configName }) =>
-          resourceName === source?.resourceName && configName === source.configName,
-      );
-      return source === null || isDeclared ? [] : [source];
-    });
-  }
-
-  /**
-   * Reads one schema's `x-stainless-model`.
-   *
-   * @returns the declaration, or `null` when the schema has none or it is malformed
-   *   (`Model/XStainlessInvalidSyntax`) or names a resource the config lacks
-   *   (`Model/XStainlessInvalid`).
-   */
-  private readModelExtension(
-    schemaName: string,
-    schema: IOpenApiSchema,
-    context: IModelDeclarationContext,
-  ): IModelDeclarationSource | null {
-    const extension = schema['x-stainless-model'];
-    if (extension === undefined) {
-      return null;
-    }
-    const segments = [...componentSchemasSegments, schemaName];
-    const jsonPointer = this.parts.specPointerService.format([...segments, 'x-stainless-model']);
-    const { path, ...modelConfig }: IOpenApiModelExtension =
-      typeof extension === 'string' ? { path: extension } : extension;
-    const modelPath = this.parseModelPath(path);
-    if (modelPath === null) {
-      this.parts.modelAttributeService.reportInvalidSyntax(
-        jsonPointer,
-        'x-stainless-model must be "<resource>.<model>", or an object with that path',
-        context,
-      );
-      return null;
-    }
-    const [resourceName, configName] = modelPath;
-    if (!this.isDeclarableResource(resourceName, jsonPointer, context)) {
-      return null;
-    }
-    return {
-      resourceName,
-      configName,
-      modelConfig: {
-        ...modelConfig,
-        openapi_uri: `#${this.parts.specPointerService.format(segments)}`,
-      },
-      location: this.parts.specPointerService.locateNode(context.spec.positions, jsonPointer),
-    };
-  }
-
-  /** Splits an `x-stainless-model` path into its resource and model names, or `null` if malformed. */
-  private parseModelPath(path: string | undefined): [string, string] | null {
-    const match = path === undefined ? null : modelPathPattern.exec(path);
-    const [, resourceName, configName] = match ?? [];
-    return resourceName === undefined || configName === undefined
-      ? null
-      : [resourceName, configName];
-  }
-
-  /**
-   * Whether a model may be declared under a resource: one the config has, or `$shared`; another is
-   * `Model/XStainlessInvalid`.
-   */
-  private isDeclarableResource(
-    resourceName: string,
-    jsonPointer: string,
-    context: IModelDeclarationContext,
-  ): boolean {
-    const isDeclarable =
-      resourceName === '$shared' ||
-      context.keyOrder.listChildNames(['resources']).includes(resourceName);
-    if (!isDeclarable) {
-      this.parts.schemaDiagnosticService.report(context, {
-        code: 'Model/XStainlessInvalid',
-        severity: DiagnosticSeverity.error,
-        message: `x-stainless-model names the resource ${resourceName}, which the config does not have.`,
-        jsonPointer,
-        fix: `Add ${resourceName} under resources, or name a resource the config has.`,
-      });
-    }
-    return isDeclarable;
-  }
-
-  /**
    * Resolves one declaration into a declared model.
    *
-   * @returns the model, or nothing when its schema cannot be found.
+   * @returns the model, or nothing when its schema cannot be found or an alias names no target.
    */
   private declare(
     source: IModelDeclarationSource,
     context: IModelDeclarationContext,
   ): IDeclaredModel[] {
     const { modelConfig } = source;
-    const isAlias = modelConfig.type === 'alias';
-    const reference = isAlias ? null : this.resolveReference(source, context);
+    if (modelConfig.type === 'alias') {
+      if (modelConfig.to === undefined) {
+        this.reportNotFound(source, 'is an alias that gives no to', context);
+        return [];
+      }
+      return [
+        this.toDeclaredModel(
+          source,
+          { reference: null, schema: null, aliasTarget: modelConfig.to },
+          context,
+        ),
+      ];
+    }
+    const reference = this.resolveReference(source, context);
     const schema =
       reference === null
         ? null
         : this.parts.typeReferenceService.resolveSchema({ $ref: reference }, context);
-    if (!isAlias && schema === null) {
-      return [];
-    }
-    return [
-      {
-        ...this.readAttributes(source, schema, reference, context),
-        name: this.parts.modelNamingService.resolveTypeName(source.configName, context.casing),
-        configName: source.configName,
-        resourceName: source.resourceName,
-        reference,
-        schema,
-        aliasTarget: isAlias ? (modelConfig.to ?? null) : null,
-        location: source.location,
-      },
-    ];
+    return schema === null
+      ? []
+      : [this.toDeclaredModel(source, { reference, schema, aliasTarget: null }, context)];
+  }
+
+  /** Builds a declared model from its declaration and what it names. */
+  private toDeclaredModel(
+    source: IModelDeclarationSource,
+    target: Pick<IDeclaredModel, 'reference' | 'schema' | 'aliasTarget'>,
+    context: IModelDeclarationContext,
+  ): IDeclaredModel {
+    return {
+      ...this.readAttributes(source, target.schema, target.reference, context),
+      ...target,
+      name: this.parts.modelNamingService.resolveTypeName(source.configName, context.casing),
+      configName: source.configName,
+      resourceName: source.resourceName,
+      location: source.location,
+    };
   }
 
   /** Reads the attributes a declaration and its schema give a model. */

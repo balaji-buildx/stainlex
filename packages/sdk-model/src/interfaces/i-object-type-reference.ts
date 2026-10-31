@@ -1,5 +1,6 @@
 import type { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
+import type { INestedTypeNameModel } from './i-nested-type-name-model.js';
 import type { IPropertyModel } from './i-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
@@ -7,8 +8,9 @@ import type { TypeReference } from './i-type-reference.js';
  * An inline object: a schema with properties that is not a declared model.
  *
  * @remarks
- * It has no name here. A target writer that needs one infers it from where the object is used
- * (F7, inferred names). An `allOf` is already merged in: its inline and undeclared entries'
+ * An object nested as a property (directly, or as an array item) in a named type that is written
+ * as an interface (a model, a params type, a response type) carries its inferred name in
+ * `nestedName`; any other inline object has none and is written inline. An `allOf` is already merged in: its inline and undeclared entries'
  * properties are in `properties`, and its declared-model entries are in `composedModels` (F7).
  */
 export interface IObjectTypeReference {
@@ -31,4 +33,10 @@ export interface IObjectTypeReference {
   unmergedTypes: readonly TypeReference[];
   /** Whether `null` is also a valid value. */
   isNullable: boolean;
+  /**
+   * Its `<Parent><Property>` name when it is nested in a named type (F7), or `null` when it is
+   * written inline: a map, an object in a union, an array response's item, or a property whose name
+   * cannot start a type.
+   */
+  nestedName: INestedTypeNameModel | null;
 }

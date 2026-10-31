@@ -2,6 +2,7 @@ import { type IConfigModule, KeyPathService } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
 
 import { honouredExtensions } from './constants/honoured-extensions.constant.js';
+import type { IModelDeclarationParts } from './interfaces/i-model-declaration-parts.js';
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 import { ClientModelService } from './services/client-model.service.js';
 import { ConfigKeyOrderService } from './services/config-key-order.service.js';
@@ -11,6 +12,7 @@ import { MethodParameterService } from './services/method-parameter.service.js';
 import { MethodTypeNamingService } from './services/method-type-naming.service.js';
 import { ModelAttributeService } from './services/model-attribute.service.js';
 import { ModelDeclarationService } from './services/model-declaration.service.js';
+import { ModelExtensionService } from './services/model-extension.service.js';
 import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelNamingService } from './services/model-naming.service.js';
 import { ModelRecommendationService } from './services/model-recommendation.service.js';
@@ -65,18 +67,16 @@ export function createSdkModelModule(
       },
       honouredExtensions,
     ),
-    modelDeclarationService: new ModelDeclarationService({
-      specPointerService: openapiModule.specPointerService,
-      transformTargetService: openapiModule.transformTargetService,
+    modelDeclarationService: createModelDeclarationService(openapiModule, {
       typeReferenceService,
       modelNamingService,
-      modelAttributeService: new ModelAttributeService(schemaDiagnosticService),
       schemaDiagnosticService,
       keyPathService,
     }),
     modelDefinitionService: new ModelDefinitionService(
       openapiModule.specPointerService,
       typeReferenceService,
+      modelNamingService,
     ),
     modelNamingService,
     modelRecommendationService: new ModelRecommendationService(
@@ -118,6 +118,34 @@ function createResourceMappingService(
       modelNamingService,
       openapiModule.specPointerService,
       keyPathService,
+    ),
+  });
+}
+
+/**
+ * Wires the model declaration, with the attribute and extension readers it hands each model to.
+ *
+ * @param openapiModule - the openapi services: the pointer and JSONPath services.
+ * @param shared - the services the module builds once and shares.
+ * @returns the model-declaration service.
+ */
+function createModelDeclarationService(
+  openapiModule: IOpenapiModule,
+  shared: Pick<
+    IModelDeclarationParts,
+    'typeReferenceService' | 'modelNamingService' | 'schemaDiagnosticService' | 'keyPathService'
+  >,
+): ModelDeclarationService {
+  const modelAttributeService = new ModelAttributeService(shared.schemaDiagnosticService);
+  return new ModelDeclarationService({
+    ...shared,
+    specPointerService: openapiModule.specPointerService,
+    transformTargetService: openapiModule.transformTargetService,
+    modelAttributeService,
+    modelExtensionService: new ModelExtensionService(
+      openapiModule.specPointerService,
+      shared.schemaDiagnosticService,
+      modelAttributeService,
     ),
   });
 }

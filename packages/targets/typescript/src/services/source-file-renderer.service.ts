@@ -6,6 +6,14 @@ import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 
+/** The keywords that open each construct with a body. */
+const bodyKeywords: Readonly<Partial<Record<TypeScriptDeclarationKind, string>>> = {
+  [TypeScriptDeclarationKind.interface]: 'interface',
+  [TypeScriptDeclarationKind.class]: 'class',
+  [TypeScriptDeclarationKind.namespace]: 'declare namespace',
+  [TypeScriptDeclarationKind.typeNamespace]: 'namespace',
+};
+
 /**
  * Renders the TypeScript source model to text: the one place that knows TypeScript's keywords and
  * punctuation, including how an import statement is put together.
@@ -85,18 +93,13 @@ export class SourceFileRendererService {
   private renderConstruct(declaration: ITypeScriptDeclaration): string {
     const { name } = declaration;
     const heritage = this.renderHeritage(declaration.heritage);
-    switch (declaration.kind) {
-      case TypeScriptDeclarationKind.interface:
-        return `interface ${name}${heritage} ${this.renderBody(declaration.members)}`;
-      case TypeScriptDeclarationKind.class:
-        return `class ${name}${heritage} ${this.renderBody(declaration.members)}`;
-      case TypeScriptDeclarationKind.namespace:
-        return `declare namespace ${name} ${this.renderBody(declaration.members)}`;
-      case TypeScriptDeclarationKind.typeAlias:
-        return `type ${name} = ${declaration.initializer ?? 'never'};`;
-      case TypeScriptDeclarationKind.constant:
-        return `const ${name} = ${declaration.initializer ?? 'undefined'};`;
+    const bodyKeyword = bodyKeywords[declaration.kind];
+    if (bodyKeyword !== undefined) {
+      return `${bodyKeyword} ${name}${heritage} ${this.renderBody(declaration.members)}`;
     }
+    return declaration.kind === TypeScriptDeclarationKind.typeAlias
+      ? `type ${name} = ${declaration.initializer ?? 'never'};`
+      : `const ${name} = ${declaration.initializer ?? 'undefined'};`;
   }
 
   /**
@@ -118,8 +121,11 @@ export class SourceFileRendererService {
 
   /**
    * Renders a JSDoc block, or nothing when there is no text.
+   *
+   * @param docComment - the comment's text, possibly several lines, or `null`.
+   * @returns the block followed by a newline, or `''`.
    */
-  private renderDocComment(docComment: string | null): string {
+  renderDocComment(docComment: string | null): string {
     if (docComment === null) {
       return '';
     }

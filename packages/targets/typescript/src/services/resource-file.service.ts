@@ -1,4 +1,9 @@
-import type { IModelDefinition, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IModelDefinition,
+  type IResourceModel,
+  type ISdkModel,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
@@ -67,7 +72,9 @@ export class ResourceFileService {
         ...typeDeclarations,
         this.buildNamespaceDeclaration(
           className,
-          typeDeclarations.map((declaration) => declaration.name),
+          typeDeclarations
+            .filter(({ kind }) => kind !== TypeScriptDeclarationKind.typeNamespace)
+            .map((declaration) => declaration.name),
         ),
       ],
     };
@@ -79,11 +86,12 @@ export class ResourceFileService {
    *
    * @param model - the SDK model.
    * @returns the files, in the order their first model comes.
-   * @throws UnwritableSdkModelException when a model uses a model excluded from TypeScript.
+   * @throws UnwritableSdkModelException when a model uses a model excluded from TypeScript, or a
+   *   resource's file has the path.
    */
   buildModelOnlyFiles(model: ISdkModel): ITypeScriptSourceFile[] {
     return this.listModelOnlyResourceNames(model).map((resourceName) => ({
-      path: this.toFilePath(resourceName),
+      path: this.claimModelOnlyPath(resourceName, model),
       imports: this.buildModelImports(
         resourceName,
         this.listWrittenModels(resourceName, model).flatMap((definition) =>
@@ -120,6 +128,23 @@ export class ResourceFileService {
       imports: [...resourceExports, ...modelOnlyExports],
       declarations: [],
     };
+  }
+
+  /**
+   * The path of a models-only file, refusing one a resource's file already has (a resource named
+   * `shared` beside `$shared`'s models), which would otherwise overwrite one with the other.
+   */
+  private claimModelOnlyPath(resourceName: string, model: ISdkModel): string {
+    const path = this.toFilePath(resourceName);
+    const resource = model.resources.find(({ name }) => this.toFilePath(name) === path);
+    if (resource !== undefined) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        `the models of ${resourceName}`,
+        `they would be written to ${path}, which is the file of resource ${resource.name}`,
+      );
+    }
+    return path;
   }
 
   /** Re-exports some bindings of one resource name's file. */
@@ -178,9 +203,10 @@ export class ResourceFileService {
 
   /** Declares the models a resource name declares that TypeScript writes. */
   private buildModelDeclarations(resourceName: string, model: ISdkModel): ITypeScriptDeclaration[] {
-    return this.listWrittenModels(resourceName, model).map((definition) =>
+    return this.listWrittenModels(resourceName, model).flatMap((definition) => [
       this.typeDeclarationService.buildModelDeclaration(definition),
-    );
+      ...this.typeDeclarationService.buildNestedNamespaces(definition.name, definition.properties),
+    ]);
   }
 
   /**
@@ -190,7 +216,15 @@ export class ResourceFileService {
     return resource.methods.flatMap(({ responseTypeName, responseType }) =>
       responseTypeName === null || responseType === null
         ? []
-        : [this.typeDeclarationService.buildResponseDeclaration(responseTypeName, responseType)],
+        : [
+            this.typeDeclarationService.buildResponseDeclaration(responseTypeName, responseType),
+            ...(responseType.kind === TypeReferenceKind.object
+              ? this.typeDeclarationService.buildNestedNamespaces(
+                  responseTypeName,
+                  responseType.properties,
+                )
+              : []),
+          ],
     );
   }
 
@@ -198,16 +232,24 @@ export class ResourceFileService {
    * Declares the params type of every method that has one.
    */
   private buildParamsDeclarations(resource: IResourceModel): ITypeScriptDeclaration[] {
-    return resource.methods.flatMap((method) =>
-      method.paramsTypeName === null
-        ? []
-        : [
-            this.typeDeclarationService.buildParamsDeclaration(
-              method.paramsTypeName,
-              method.parameters.filter((parameter) => !parameter.isPositional),
-            ),
-          ],
-    );
+    return resource.methods.flatMap(({ paramsTypeName, parameters }) => {
+      if (paramsTypeName === null) {
+        return [];
+      }
+      const fields = parameters.filter((parameter) => !parameter.isPositional);
+      return [
+        this.typeDeclarationService.buildParamsDeclaration(paramsTypeName, fields),
+        ...this.typeDeclarationService.buildNestedNamespaces(
+          paramsTypeName,
+          fields.map(({ wireName, type, isRequired }) => ({
+            wireName,
+            type,
+            isRequired,
+            description: null,
+          })),
+        ),
+      ];
+    });
   }
 
   /** Lists every model a resource's file uses: in its models, its responses and its params. */

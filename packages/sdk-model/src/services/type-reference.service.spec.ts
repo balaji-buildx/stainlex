@@ -97,6 +97,7 @@ describe('TypeReferenceService', () => {
     ).toEqual({
       kind: TypeReferenceKind.object,
       isNullable: false,
+      nestedName: null,
       additionalProperties: null,
       composedModels: [],
       unmergedTypes: [],
@@ -150,6 +151,7 @@ describe('TypeReferenceService', () => {
     ).toEqual({
       kind: TypeReferenceKind.object,
       isNullable: false,
+      nestedName: null,
       additionalProperties: null,
       composedModels: [],
       unmergedTypes: [],

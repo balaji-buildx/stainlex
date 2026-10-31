@@ -22,6 +22,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { ResourceMethodService } from './resource-method.service.js';
+import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -30,7 +31,10 @@ const fixtureDirectory = fileURLToPath(
 );
 const context = { generatorVersion: '0.0.0-test' };
 const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
-const typeDeclarationService = new TypeDeclarationService(typeScriptNamingService);
+const typeDeclarationService = new TypeDeclarationService(
+  typeScriptNamingService,
+  new SourceFileRendererService(),
+);
 const text: IPrimitiveTypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.string,
@@ -45,6 +49,7 @@ const emptyObject: IObjectTypeReference = {
   composedModels: [],
   unmergedTypes: [],
   isNullable: false,
+  nestedName: null,
 };
 
 /**
@@ -201,5 +206,30 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     expect(() =>
       typeDeclarationService.renderType({ ...emptyObject, unmergedTypes: [union] }),
     ).toThrow(/intersection with a union/);
+  });
+
+  it('declares nested types in a namespace, and refuses a nested object an interface cannot hold', () => {
+    const address: IObjectTypeReference = {
+      ...emptyObject,
+      properties: [{ wireName: 'line1', type: text, isRequired: true, description: 'The street.' }],
+      nestedName: { parentNames: ['ThingCreateParams'], name: 'Address' },
+    };
+    const property = { wireName: 'address', type: address, isRequired: false, description: null };
+    const [namespace] = typeDeclarationService.buildNestedNamespaces('ThingCreateParams', [
+      property,
+    ]);
+    const withExtras = { ...address, additionalProperties: text };
+
+    expect(typeDeclarationService.renderType(address)).toBe('ThingCreateParams.Address');
+    expect(namespace?.members.map(({ code }) => code)).toEqual([
+      'export interface Address {\n/**\n * The street.\n */\nline1: string;\n}',
+    ]);
+    expect(() =>
+      typeDeclarationService.buildNestedNamespaces('ThingCreateParams', [
+        { ...property, type: withExtras },
+      ]),
+    ).toThrow(
+      /nested type ThingCreateParams\.Address yet: properties together with additionalProperties/,
+    );
   });
 });

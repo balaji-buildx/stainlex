@@ -42,6 +42,12 @@ interface IExportedTypeName {
   name: string;
 }
 
+/** An `export namespace` block open at one indentation, while a file is read. */
+interface INamespaceFrame {
+  indent: number;
+  name: string;
+}
+
 /** One row of the committed list of the fixture's exported type names, with its F7 rule. */
 interface IExpectedTypeName extends IExportedTypeName {
   rule: string;
@@ -138,12 +144,33 @@ function listExportedTypeNames(files: readonly IOutputFile[]): IExportedTypeName
     .filter(
       (file) => file.path.startsWith('src/resources/') && file.path !== 'src/resources/index.ts',
     )
-    .flatMap((file) =>
-      [...file.content.matchAll(/^export (?:interface|type) (\w+)/gm)].map((match) => ({
-        file: file.path,
-        name: match[1] ?? '',
-      })),
-    );
+    .flatMap((file) => listFileTypeNames(file));
+}
+
+/**
+ * Lists the types one formatted file exports, a type nested in `export namespace` blocks named by
+ * its path through them (`AccountCreateParams.Address`).
+ *
+ * @param file - one generated file.
+ * @returns each exported interface or type alias, in file order.
+ */
+function listFileTypeNames(file: IOutputFile): IExportedTypeName[] {
+  const namespaces: INamespaceFrame[] = [];
+  return file.content.split('\n').flatMap((line) => {
+    const match = /^( *)export (namespace|interface|type) (\w+)/.exec(line);
+    if (match === null) {
+      return [];
+    }
+    const [, indentation = '', keyword, name = ''] = match;
+    while ((namespaces.at(-1)?.indent ?? -1) >= indentation.length) {
+      namespaces.pop();
+    }
+    if (keyword === 'namespace') {
+      namespaces.push({ indent: indentation.length, name });
+      return [];
+    }
+    return [{ file: file.path, name: [...namespaces.map((frame) => frame.name), name].join('.') }];
+  });
 }
 
 describe('models and naming (F7)', () => {
@@ -248,6 +275,30 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
 
     await expect(buildFixture('openapi/models.yaml', configPath)).rejects.toThrow(
       /model Card yet: param_model Address needs conversion helpers/,
+    );
+  });
+  it('writes nested inline objects as <Parent>.<Property> types in a namespace under their parent', async () => {
+    const { files } = await buildFixture();
+    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
+
+    expect(accountsFile).toContain('address?: AccountCreateParams.Address;');
+    expect(accountsFile).toMatch(
+      /export namespace AccountCreateParams \{\s+export interface Address \{\s+line1: string;\s+geo\?: AccountCreateParams\.Address\.Geo;\s+\}\s+export namespace Address \{\s+export interface Geo \{/,
+    );
+    expect(contentOf(files, 'src/resources/api-keys.ts')).toContain(
+      'scopes?: Array<APIKeyCreateResponse.Scope>;',
+    );
+  });
+
+  it('refuses a models-only file whose path a resource file already has', async () => {
+    const configPath = writeConfigVariant(
+      '',
+      '  api_keys:\n',
+      '  shared:\n    methods:\n      create: post /api_keys\n  api_keys:\n',
+    );
+
+    await expect(buildFixture('openapi/models.yaml', configPath)).rejects.toThrow(
+      /the models of \$shared yet: they would be written to src\/resources\/shared\.ts, which is the file of resource shared/,
     );
   });
 });

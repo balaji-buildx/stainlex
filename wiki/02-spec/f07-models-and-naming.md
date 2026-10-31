@@ -108,6 +108,9 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
   Anthropic's `BatchCreateParams` for `messages.batches`.
 - A `Name/Collision` fallback appends the next free number from 2 (`AccountCreateParams2`).
 - The `Schema/CannotInferName` placeholder is `Unnamed<Role>` (`UnnamedParams`, `UnnamedResponse`).
+- A nested type is named for the property that holds it, under its parent (`AccountCreateParams.Address` in
+  TypeScript); an array property's item is named for the property's singular (`scopes` gives `Scope`, as
+  OpenAI's `ChatCompletion.Choice`). A map, an object in a union and an array response's item stay inline.
 - A plain-string `custom_casings` entry is the term's PascalCase and Capital Words spelling.
 - Every declared model is still written whether or not an endpoint uses it, so `force_generation` changes
   no TypeScript output yet.

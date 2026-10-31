@@ -142,17 +142,27 @@ export class ResourceMappingService {
     const successContent = successResponse?.content;
     const requestMediaType = this.resolveMediaType(endpoint.operation.requestBody?.content);
     const responseType = this.buildResponseType(endpoint, successStatus, context);
+    const paramsTypeName = hasParamsObject
+      ? methodTypeNamingService.claimParamsTypeName(typePrefix, methodTokens, endpoint, context)
+      : null;
+    const responseTypeName = this.nameResponseType(responseType, typePrefix, methodTokens, context);
     return {
       name: methodTokens.at(-1) ?? '',
       httpMethod: endpoint.httpMethod,
       path: endpoint.path,
-      parameters,
-      paramsTypeName: hasParamsObject
-        ? methodTypeNamingService.claimParamsTypeName(typePrefix, methodTokens, endpoint, context)
-        : null,
+      parameters: methodTypeNamingService.nameNestedParams(
+        parameters,
+        paramsTypeName,
+        context.casing,
+      ),
+      paramsTypeName,
       requestMediaType,
-      responseType,
-      responseTypeName: this.nameResponseType(responseType, typePrefix, methodTokens, context),
+      responseType: methodTypeNamingService.nameNestedResponse(
+        responseType,
+        responseTypeName,
+        context.casing,
+      ),
+      responseTypeName,
       responseMediaType: this.resolveMediaType(successContent),
       unmodelledShapes: this.listUnmodelledShapes(
         endpoint,

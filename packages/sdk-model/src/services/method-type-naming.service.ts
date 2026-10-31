@@ -3,8 +3,12 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
 import { jsonMediaType } from '../constants/openapi.constant.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { ModelNamingService } from './model-naming.service.js';
 
 /** The first suffix a colliding inferred name gets: `AccountCreateParams2` (UNCONFIRMED, D38). */
@@ -78,6 +82,65 @@ export class MethodTypeNamingService {
       context.casing,
     );
     return this.claim(name, 'Response', methodTokens, context);
+  }
+
+  /**
+   * Names the inline objects nested in a method's params type: in every parameter it holds.
+   *
+   * @param parameters - the method's parameters.
+   * @param paramsTypeName - the params type's name, or `null` when there is none.
+   * @param casing - the SDK's casing.
+   * @returns the parameters, the non-positional ones with their nested objects named.
+   */
+  nameNestedParams(
+    parameters: readonly IParameterModel[],
+    paramsTypeName: string | null,
+    casing: ICasingModel,
+  ): IParameterModel[] {
+    return parameters.map((parameter) =>
+      paramsTypeName === null || parameter.isPositional
+        ? parameter
+        : {
+            ...parameter,
+            type: this.modelNamingService.nameNestedType(
+              parameter.type,
+              [paramsTypeName],
+              parameter.wireName,
+              casing,
+            ),
+          },
+    );
+  }
+
+  /**
+   * Names the inline objects nested in a method's response type, when it is written as an
+   * interface: an object with named properties, not nullable and with no extra properties.
+   *
+   * @param responseType - the response type, or `null`.
+   * @param responseTypeName - its inferred name, or `null` when it is a model or absent.
+   * @param casing - the SDK's casing.
+   * @returns the response type, its properties' nested objects named.
+   */
+  nameNestedResponse(
+    responseType: TypeReference | null,
+    responseTypeName: string | null,
+    casing: ICasingModel,
+  ): TypeReference | null {
+    const isInterface =
+      responseType?.kind === TypeReferenceKind.object &&
+      !responseType.isNullable &&
+      responseType.additionalProperties === null;
+    if (!isInterface || responseTypeName === null) {
+      return responseType;
+    }
+    return {
+      ...responseType,
+      properties: this.modelNamingService.nameNestedProperties(
+        responseType.properties,
+        [responseTypeName],
+        casing,
+      ),
+    };
   }
 
   /**

@@ -235,6 +235,7 @@ describe('EndpointTestFileService', () => {
       composedModels: [],
       unmergedTypes: [],
       isNullable: true,
+      nestedName: null,
     };
     const { model, resource } = buildThingsModel([
       buildMethod('make', [

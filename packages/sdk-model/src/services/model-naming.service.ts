@@ -1,9 +1,12 @@
 import type { ICasingConfig, ICustomCasingConfig, IStainlessConfig } from '@stainlex/config';
 
 import { defaultInitialisms } from '../constants/default-initialisms.constant.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { ICustomCasingModel } from '../interfaces/i-custom-casing-model.js';
+import type { IPropertyModel } from '../interfaces/i-property-model.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
 
 /** Splits a config name into words: snake_case, kebab-case or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
@@ -13,6 +16,9 @@ const singularEndingPattern = /(?:ss|us|is)$/;
 
 /** Plural endings that drop `es` rather than `s` (`addresses`, `boxes`, `batches`, `wishes`). */
 const esPluralPattern = /(?:ss|x|ch|sh)es$/;
+
+/** A name that can start a type: a letter, `_` or `$` first. */
+const typeStartPattern = /^[A-Za-z_$]/;
 
 /** How the words of a multi-word override term are joined into one: `fine_tune`. */
 const termWordJoiner = '_';
@@ -147,12 +153,8 @@ export class ModelNamingService {
    */
   toCamelCase(name: string, casing: ICasingModel): string {
     const [first = '', ...rest] = this.splitTerms(name, casing);
-    const override = this.findOverride(first, casing);
-    const isInitialism = casing.initialisms.includes(first.toLowerCase());
-    const firstWord =
-      override?.camel ??
-      (isInitialism ? first.toLowerCase() : `${first.charAt(0).toLowerCase()}${first.slice(1)}`);
-    return [firstWord, ...rest.map((term) => this.casePascalTerm(term, casing))].join('');
+    const firstTerm = this.findOverride(first, casing)?.camel ?? this.caseCamelTerm(first, casing);
+    return [firstTerm, ...rest.map((term) => this.casePascalTerm(term, casing))].join('');
   }
 
   /**
@@ -164,8 +166,78 @@ export class ModelNamingService {
    */
   toCapitalWords(name: string, casing: ICasingModel): string {
     return this.splitTerms(name, casing)
-      .map((term) => this.findOverride(term, casing)?.capital ?? this.casePascalTerm(term, casing))
+      .flatMap((term) => {
+        const capital = this.findOverride(term, casing)?.capital ?? null;
+        return capital === null
+          ? term.split(termWordJoiner).map((word) => this.casePascalTerm(word, casing))
+          : [capital];
+      })
       .join(' ');
+  }
+
+  /**
+   * Names the inline objects nested in one property of a named type, at every depth (F7: nested
+   * types under their parent, `<Parent><Property>`).
+   *
+   * @param type - the property's type.
+   * @param parentNames - the names from the named root type down to the property's owner.
+   * @param wireName - the property's name, which names an object it holds.
+   * @param casing - the SDK's casing.
+   * @returns the type with each nested object's `nestedName` set. An array item is named after the
+   *   property's singular (`scopes` gives `Scope`; UNCONFIRMED, D38, as OpenAI's
+   *   `ChatCompletion.Choice`). A map, a union and a name that cannot start a type stay unnamed.
+   */
+  nameNestedType(
+    type: TypeReference,
+    parentNames: readonly string[],
+    wireName: string,
+    casing: ICasingModel,
+  ): TypeReference {
+    if (type.kind === TypeReferenceKind.array) {
+      const itemName = this.singularise(wireName, casing);
+      return { ...type, items: this.nameNestedType(type.items, parentNames, itemName, casing) };
+    }
+    const name = this.toPascalCase(wireName, casing);
+    const isMap = type.kind === TypeReferenceKind.object && type.properties.length === 0;
+    if (type.kind !== TypeReferenceKind.object || isMap || !typeStartPattern.test(name)) {
+      return type;
+    }
+    return {
+      ...type,
+      nestedName: { parentNames, name },
+      properties: this.nameNestedProperties(type.properties, [...parentNames, name], casing),
+    };
+  }
+
+  /**
+   * Names the inline objects nested in the properties of a named type.
+   *
+   * @param properties - the type's properties.
+   * @param parentNames - the names from the named root type down to the type itself.
+   * @param casing - the SDK's casing.
+   * @returns the properties, each with its nested objects named.
+   */
+  nameNestedProperties(
+    properties: readonly IPropertyModel[],
+    parentNames: readonly string[],
+    casing: ICasingModel,
+  ): IPropertyModel[] {
+    return properties.map((property) => ({
+      ...property,
+      type: this.nameNestedType(property.type, parentNames, property.wireName, casing),
+    }));
+  }
+
+  /**
+   * Cases a term as the first word of a camelCase name: an initialism lower-case, a multi-word term
+   * as its first word lower-case and the rest PascalCase (`fine_tune` gives `fineTune`).
+   */
+  private caseCamelTerm(term: string, casing: ICasingModel): string {
+    const [first = '', ...rest] = term.split(termWordJoiner);
+    const firstWord = casing.initialisms.includes(first.toLowerCase())
+      ? first.toLowerCase()
+      : `${first.charAt(0).toLowerCase()}${first.slice(1)}`;
+    return [firstWord, ...rest.map((word) => this.casePascalTerm(word, casing))].join('');
   }
 
   /**

@@ -16,6 +16,7 @@ import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelAttributeService } from './model-attribute.service.js';
 import { ModelDeclarationService } from './model-declaration.service.js';
+import { ModelExtensionService } from './model-extension.service.js';
 import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -33,18 +34,25 @@ const openapiModule = createOpenapiModule(yamlSourceService);
 const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
+const modelAttributeService = new ModelAttributeService(schemaDiagnosticService);
 const modelDeclarationService = new ModelDeclarationService({
   specPointerService: openapiModule.specPointerService,
   transformTargetService: openapiModule.transformTargetService,
   typeReferenceService,
   modelNamingService: new ModelNamingService(),
-  modelAttributeService: new ModelAttributeService(schemaDiagnosticService),
+  modelAttributeService,
+  modelExtensionService: new ModelExtensionService(
+    openapiModule.specPointerService,
+    schemaDiagnosticService,
+    modelAttributeService,
+  ),
   schemaDiagnosticService,
   keyPathService: new KeyPathService(),
 });
 const modelDefinitionService = new ModelDefinitionService(
   openapiModule.specPointerService,
   typeReferenceService,
+  new ModelNamingService(),
 );
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
 
@@ -368,5 +376,75 @@ describe('ModelDefinitionService', () => {
     expect(definitions.map(({ name, excludedTargets }) => [name, excludedTargets])).toEqual([
       ['Account', ['go']],
     ]);
+  });
+  it('reports an alias with no to as Model/NotFound and leaves it out', async () => {
+    const { definitions, diagnostics } = await resolveModels('      primary: { type: alias }\n');
+
+    expect(definitions).toEqual([]);
+    expect(diagnostics.map(({ code, message }) => [code, message])).toEqual([
+      [
+        'Model/NotFound',
+        'The model accounts.primary is an alias that gives no to, so it is left out.',
+      ],
+    ]);
+  });
+
+  it('checks the object form of x-stainless-model: a bad shape, an unknown key and a key not yet honoured', async () => {
+    const specPath = join(temporaryDirectory, 'x-stainless-model-object.yaml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: Model API, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Bad:',
+        '      x-stainless-model: { path: accounts.bad, skip: go }',
+        '      type: object',
+        '      properties: { id: { type: string } }',
+        '    Odd:',
+        '      x-stainless-model: { path: accounts.odd, colour: blue, deduplicate: [Other] }',
+        '      type: object',
+        '      properties: { name: { type: string } }',
+        '',
+      ].join('\n'),
+    );
+    const { definitions, diagnostics } = await resolveModels('      {}\n', specPath);
+
+    expect(definitions.map(({ name, excludedTargets }) => [name, excludedTargets])).toEqual([
+      ['Odd', []],
+    ]);
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      ['Config/NotYetHonoured', '/components/schemas/Odd/x-stainless-model/deduplicate'],
+      ['Model/XStainlessInvalidSyntax', '/components/schemas/Bad/x-stainless-model/skip'],
+      ['Config/UndocumentedKey', '/components/schemas/Odd/x-stainless-model/colour'],
+    ]);
+  });
+
+  it('reads x-stainless-model in the order the spec writes the schemas, integer-like names included', async () => {
+    const specPath = join(temporaryDirectory, 'x-stainless-model-order.yaml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: Model API, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        "    '20':",
+        '      x-stainless-model: accounts.second',
+        '      type: object',
+        '      properties: { id: { type: string } }',
+        "    '10':",
+        '      x-stainless-model: accounts.first',
+        '      type: object',
+        '      properties: { name: { type: string } }',
+        '',
+      ].join('\n'),
+    );
+    const { definitions } = await resolveModels('      {}\n', specPath);
+
+    expect(definitions.map(({ name }) => name)).toEqual(['Second', 'First']);
   });
 });

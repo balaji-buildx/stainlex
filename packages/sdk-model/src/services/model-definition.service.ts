@@ -6,6 +6,7 @@ import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
+import type { ModelNamingService } from './model-naming.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
 
 /** The object fields of a declared model whose schema is not an object, or an alias: none. */
@@ -27,10 +28,12 @@ export class ModelDefinitionService {
   /**
    * @param specPointerService - reads each model's reference as the location of its findings.
    * @param typeReferenceService - builds each model's type.
+   * @param modelNamingService - names the inline objects nested in each model's properties.
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly typeReferenceService: TypeReferenceService,
+    private readonly modelNamingService: ModelNamingService,
   ) {}
 
   /**
@@ -98,7 +101,12 @@ export class ModelDefinitionService {
     if (type.kind !== TypeReferenceKind.object) {
       return { ...noObjectFields, nonObjectType: type };
     }
-    const { properties, additionalProperties, composedModels, unmergedTypes } = type;
+    const { additionalProperties, composedModels, unmergedTypes } = type;
+    const properties = this.modelNamingService.nameNestedProperties(
+      type.properties,
+      [declaredModel.name],
+      context.casing,
+    );
     return { properties, additionalProperties, composedModels, unmergedTypes, nonObjectType: null };
   }
 

@@ -1,5 +1,6 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { IOpenApiDiscriminator } from './i-openapi-discriminator.js';
-import type { IOpenApiModelExtension } from './i-openapi-model-extension.js';
 
 /**
  * One member of an `enum`: any JSON value, because OpenAPI allows object and array members.
@@ -83,9 +84,10 @@ export interface IOpenApiSchema {
   deprecated?: boolean;
   /**
    * Declares the schema a model: `<resource>.<model>`, or an object with that `path` and any model
-   * config key (F8). Read as untrusted: its shape is checked where it is read.
+   * config key (F8). Typed as plain JSON because it is untrusted: its shape is checked where it is
+   * read, into an `IOpenApiModelExtension`.
    */
-  'x-stainless-model'?: string | IOpenApiModelExtension;
+  'x-stainless-model'?: JsonValue;
   /** Leaves the schema out of every SDK (`true`), or out of the listed languages (F8). */
   'x-stainless-skip'?: boolean | string[];
   /** Keeps the schema from becoming a named model, in every language or the listed ones (F8). */

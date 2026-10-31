@@ -1,12 +1,45 @@
 import type { IStainlessConfig } from '@stainlex/config';
 import { describe, expect, it } from 'vitest';
 
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
+import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
+import type { IPrimitiveTypeReference } from '../interfaces/i-primitive-type-reference.js';
+import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { defaultCasing } from './type-reference.spec-support.js';
 
 const modelNamingService = new ModelNamingService();
+
+/** A plain string type. */
+const text: IPrimitiveTypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
+  isNullable: false,
+};
+
+/**
+ * Builds an unnamed inline object.
+ *
+ * @param properties - its properties.
+ * @returns the object, with no extra properties.
+ */
+function buildObject(properties: readonly IPropertyModel[]): IObjectTypeReference {
+  return {
+    kind: TypeReferenceKind.object,
+    properties,
+    additionalProperties: null,
+    composedModels: [],
+    unmergedTypes: [],
+    isNullable: false,
+    nestedName: null,
+  };
+}
 
 /**
  * Reads a `custom_casings` map into the casing model, with the map's own key order.
@@ -137,5 +170,52 @@ describe('ModelNamingService', () => {
 
     expect(modelNamingService.toPascalCase('acme_client', casing)).toBe('ACMEClient');
     expect(modelNamingService.toCamelCase('acme_client', casing)).toBe('acmeClient');
+  });
+  it('a multi-word term with no camel spelling is camelCased word by word', () => {
+    const pascalOnly = buildCasing({ fine_tune: { pascal: 'FineTune' } });
+    const plainString = buildCasing({ fine_tune: 'FineTune' });
+
+    expect(modelNamingService.toCamelCase('fine_tune_job', pascalOnly)).toBe('fineTuneJob');
+    expect(modelNamingService.toCamelCase('fine_tune_job', plainString)).toBe('fineTuneJob');
+    expect(modelNamingService.toCapitalWords('fine_tune_job', pascalOnly)).toBe('Fine Tune Job');
+  });
+
+  it('names nested objects <Parent><Property>, an array item after the singular, and leaves a map unnamed', () => {
+    const geo = buildObject([{ wireName: 'lat', type: text, isRequired: true, description: null }]);
+    const address = buildObject([
+      { wireName: 'geo', type: geo, isRequired: false, description: null },
+    ]);
+    const scopes: IArrayTypeReference = {
+      kind: TypeReferenceKind.array,
+      items: address,
+      minItems: null,
+      maxItems: null,
+      isNullable: false,
+    };
+
+    const named = modelNamingService.nameNestedType(
+      address,
+      ['Params'],
+      'billing_address',
+      defaultCasing,
+    );
+    const items = modelNamingService.nameNestedType(scopes, ['Response'], 'scopes', defaultCasing);
+    const map = modelNamingService.nameNestedType(
+      { ...buildObject([]), additionalProperties: text },
+      ['Params'],
+      'labels',
+      defaultCasing,
+    );
+
+    expect(named).toMatchObject({
+      nestedName: { parentNames: ['Params'], name: 'BillingAddress' },
+      properties: [
+        { type: { nestedName: { parentNames: ['Params', 'BillingAddress'], name: 'Geo' } } },
+      ],
+    });
+    expect(items).toMatchObject({
+      items: { nestedName: { parentNames: ['Response'], name: 'Scope' } },
+    });
+    expect(map).toMatchObject({ nestedName: null });
   });
 });

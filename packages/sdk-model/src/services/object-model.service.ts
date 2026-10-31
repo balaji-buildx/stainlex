@@ -25,6 +25,7 @@ const emptyObject: IObjectTypeReference = {
   composedModels: [],
   unmergedTypes: [],
   isNullable: false,
+  nestedName: null,
 };
 
 /**
@@ -105,6 +106,7 @@ export class ObjectModelService {
       composedModels: parts.flatMap((part) => part.composedModels),
       unmergedTypes: parts.flatMap((part) => part.unmergedTypes),
       isNullable: schema.nullable === true,
+      nestedName: null,
     };
   }
 
