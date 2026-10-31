@@ -1,3 +1,5 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { IPointerPositionIndex } from './i-pointer-position-index.js';
 
 /**
@@ -10,14 +12,10 @@ export interface ILoadedSpecFile {
   path: string;
   /** The same path with `/` separators, as every location names it. */
   file: string;
-  /**
-   * The parsed file as plain data.
-   *
-   * @remarks
-   * `unknown` on purpose: a referenced file is any YAML or JSON, and only the node a reference
-   * reaches is copied into the bundled document.
-   */
-  data: unknown;
+  /** The parsed file as plain JSON data, narrowed when it was parsed. */
+  data: JsonValue;
   /** The position of every node in the file. */
   positions: IPointerPositionIndex;
+  /** Each mapping's keys in source order, by the mapping's pointer. */
+  keyOrder: ReadonlyMap<string, readonly string[]>;
 }

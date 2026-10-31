@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 
+import type { JsonValue } from '@stainlex/config';
 import type { ISpecLocation } from '@stainlex/diagnostics';
 
 import type { IBundleContext } from '../interfaces/i-bundle-context.js';
@@ -38,15 +39,20 @@ export class ReferenceTargetService {
    *
    * @param path - the path the file was read from.
    * @param parsed - the file parsed.
-   * @returns the loaded file.
+   * @returns the loaded file, its data narrowed to plain JSON.
+   * @throws Error when the parsed data holds a value JSON cannot, which would be a parser fault.
    */
   toLoadedFile(path: string, parsed: IParsedSpec): ILoadedSpecFile {
+    if (!this.isJsonValue(parsed.data)) {
+      throw new Error(`the parsed spec file ${path} holds a value JSON cannot`);
+    }
     return {
       key: this.toFileKey(path),
       path,
       file: path.split(sep).join('/'),
       data: parsed.data,
       positions: parsed.positions,
+      keyOrder: parsed.keyOrder,
     };
   }
 
@@ -96,15 +102,27 @@ export class ReferenceTargetService {
    * references.
    *
    * @param reference - the `$ref` value as written.
-   * @param context - where the `$ref` sits.
+   * @param context - where the `$ref` sits. A bare `#` fragment names the referring file itself.
    * @param run - the bundle's state.
    * @returns the `/`-separated reference.
    */
   toUnresolvedReference(reference: string, context: IBundleContext, run: IBundleRun): string {
     const [filePart, fragment] = this.splitReference(reference);
-    const targetPath = resolve(dirname(context.file.path), filePart);
+    const targetPath =
+      filePart === '' ? context.file.path : resolve(dirname(context.file.path), filePart);
     const file = relative(dirname(run.rootFile.path), targetPath).split(sep).join('/');
     return fragment === '' ? file : `${file}#${fragment}`;
+  }
+
+  /**
+   * Whether a JSON value is an array. `Array.isArray` alone does not narrow a read-only array out
+   * of a union, so the bundler and the walk share this guard.
+   *
+   * @param value - the value.
+   * @returns the narrowing.
+   */
+  isJsonArray(value: JsonValue): value is readonly JsonValue[] {
+    return Array.isArray(value);
   }
 
   /**
@@ -200,14 +218,32 @@ export class ReferenceTargetService {
    * Follows segments from a node. Only a node's own keys are followed, so a segment such as
    * `constructor` or `__proto__` finds nothing.
    */
-  private walk(root: unknown, segments: readonly string[]): unknown {
-    let node = root;
+  private walk(root: JsonValue, segments: readonly string[]): JsonValue | undefined {
+    let node: JsonValue | undefined = root;
     for (const segment of segments) {
       if (typeof node !== 'object' || node === null || !Object.hasOwn(node, segment)) {
         return undefined;
       }
-      node = Reflect.get(node, segment);
+      node = this.isJsonArray(node) ? node[Number(segment)] : node[segment];
     }
     return node;
+  }
+
+  /**
+   * Whether parsed data is plain JSON all the way down: what YAML parsed to plain data holds.
+   */
+  private isJsonValue(value: unknown): value is JsonValue {
+    if (Array.isArray(value)) {
+      return value.every((item: unknown) => this.isJsonValue(item));
+    }
+    if (typeof value === 'object' && value !== null) {
+      return Object.values(value).every((child: unknown) => this.isJsonValue(child));
+    }
+    return (
+      value === null ||
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+    );
   }
 }

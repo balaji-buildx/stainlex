@@ -1,3 +1,5 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { ILoadedSpecFile } from './i-loaded-spec-file.js';
 
 /**
@@ -8,13 +10,8 @@ export interface IReferenceTarget {
   file: ILoadedSpecFile;
   /** The node's pointer in that file, as segments. */
   segments: readonly string[];
-  /**
-   * The node itself.
-   *
-   * @remarks
-   * `unknown` on purpose: it is plain parsed data until it is rewritten into the bundle.
-   */
-  node: unknown;
+  /** The node itself, as parsed. */
+  node: JsonValue;
   /** The node's identity across the bundle: the file key and the pointer. */
   key: string;
 }

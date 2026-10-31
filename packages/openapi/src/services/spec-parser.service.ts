@@ -46,7 +46,29 @@ export class SpecParserService {
     return {
       data: parsed.data,
       positions: this.specPointerService.buildIndex(parsed, file),
+      keyOrder: this.indexKeyOrder(parsed),
     };
+  }
+
+  /**
+   * Lists each mapping's keys in source order, by the mapping's pointer. A repeated key is
+   * listed once, where it first appears.
+   */
+  private indexKeyOrder(parsed: IParsedYaml): ReadonlyMap<string, readonly string[]> {
+    const keysByPointer = new Map<string, string[]>();
+    for (const entry of parsed.entries) {
+      const key = entry.segments.at(-1);
+      if (entry.isSequenceItem || key === undefined) {
+        continue;
+      }
+      const parentPointer = this.specPointerService.format(entry.segments.slice(0, -1));
+      const keys = keysByPointer.get(parentPointer) ?? [];
+      if (!keys.includes(key)) {
+        keys.push(key);
+      }
+      keysByPointer.set(parentPointer, keys);
+    }
+    return keysByPointer;
   }
 
   /**

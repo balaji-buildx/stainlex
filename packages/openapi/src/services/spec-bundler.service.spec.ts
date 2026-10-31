@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -188,5 +190,91 @@ describe('SpecBundlerService', () => {
     expect(Object.keys(first?.bundledDocument.components ?? {})).toEqual(
       Object.keys(second?.bundledDocument.components ?? {}),
     );
+  });
+
+  it('a dangling #/components/schemas/Error in a file beside the root never resolves to the root’s own Error', async () => {
+    const { spec, diagnostics } = await loadMultiFile('sibling-dangling-root.yaml');
+    if (spec === null) {
+      throw new Error('sibling-dangling-root.yaml did not load');
+    }
+
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['OAS/ReferenceNotFound']);
+    expect(fixtureRelative(diagnostics[0]?.location.spec?.file)).toBe('sibling-thing.yaml');
+    expect(diagnostics[0]?.location.spec).toMatchObject({ line: 5, column: 7 });
+    const thing = spec.bundledDocument.components;
+    expect(thing).toMatchObject({
+      schemas: {
+        Error: { type: 'string' },
+        Thing: {
+          properties: { error: { $ref: 'sibling-thing.yaml#/components/schemas/Error' } },
+        },
+      },
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    expect(
+      referenceResolverService.resolve(
+        spec,
+        'sibling-thing.yaml#/components/schemas/Error',
+        collector,
+      ),
+    ).toBeNull();
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('loads files in YAML source order, so a default response before 200 loads its file first and hashes first', async () => {
+    const { spec, diagnostics } = await loadMultiFile('order/root.yaml');
+    const files = ['order/root.yaml', 'order/problem.yaml', 'order/thing.yaml'];
+    const expectedHash = createHash('md5');
+    for (const file of files) {
+      const bytes = readFileSync(`${multiFileDirectory}${file}`);
+      expectedHash.update(`${bytes.byteLength}\n`).update(bytes);
+    }
+
+    expect(diagnostics).toEqual([]);
+    expect(spec?.sourceFiles.map((file) => fixtureRelative(file.path))).toEqual(files);
+    expect(inputHashService.hashSpecSources(spec?.sourceFiles ?? [])).toBe(
+      expectedHash.digest('hex'),
+    );
+    expect(Object.keys(spec?.bundledDocument.components ?? {})).toEqual(['schemas']);
+    expect(Object.keys(spec?.document.components?.schemas ?? {})).toEqual(['Problem', 'Thing']);
+  });
+
+  it('rewrites discriminator.mapping values that name another file like the $refs to the same components', async () => {
+    const { spec, diagnostics } = await loadMultiFile('discriminator/root.yaml');
+    const schema =
+      spec?.bundledDocument.paths !== undefined ? JSON.stringify(spec.bundledDocument.paths) : '';
+
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['OAS/ReferenceNotFound']);
+    expect(fixtureRelative(diagnostics[0]?.location.spec?.file)).toBe('discriminator/root.yaml');
+    expect(diagnostics[0]?.location.spec).toMatchObject({ line: 22, column: 21 });
+    expect(JSON.parse(schema)).toMatchObject({
+      '/pets': {
+        get: {
+          responses: {
+            '200': {
+              content: {
+                'application/json': {
+                  schema: {
+                    oneOf: [
+                      { $ref: '#/components/schemas/Dog' },
+                      { $ref: '#/components/schemas/cat' },
+                    ],
+                    discriminator: {
+                      mapping: {
+                        dog: '#/components/schemas/Dog',
+                        cat: '#/components/schemas/cat',
+                        bird: 'pets.yaml#/Bird',
+                        fish: 'Fish',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    expect(Object.keys(spec?.document.components?.schemas ?? {})).toEqual(['Dog', 'cat']);
   });
 });

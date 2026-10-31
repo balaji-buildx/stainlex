@@ -14,4 +14,13 @@ export interface IParsedSpec {
   data: unknown;
   /** The source position of every node, addressed by JSON pointer. */
   positions: IPointerPositionIndex;
+  /**
+   * Each mapping's keys in the order the file writes them, by the mapping's JSON pointer.
+   *
+   * @remarks
+   * `data` cannot say this: JavaScript lists integer-like keys such as `'200'` first. A stage
+   * whose output depends on visiting order (the bundler's load order, and so the spec hash) reads
+   * it from here.
+   */
+  keyOrder: ReadonlyMap<string, readonly string[]>;
 }

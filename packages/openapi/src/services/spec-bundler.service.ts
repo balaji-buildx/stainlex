@@ -1,6 +1,7 @@
 import type { IJsonObject, JsonValue } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
+import { mappingReference } from '../constants/component-section.constant.js';
 import { remoteReference } from '../constants/spec-version.constant.js';
 import type { IBundleContext } from '../interfaces/i-bundle-context.js';
 import type { IBundleRun } from '../interfaces/i-bundle-run.js';
@@ -30,6 +31,10 @@ import type { SpecPointerService } from './spec-pointer.service.js';
  *   cycle across files ends at the name, and each file is read once whatever it is called. A
  *   target reached again while it is still being inlined becomes an internal `$ref` to where it
  *   is being inlined.
+ * - A `discriminator.mapping` value that names a file or a fragment (`./pet.yaml#/Dog`,
+ *   `cat.yaml`) is rewritten like a `$ref` to the same schema; a bare schema name is kept.
+ * - Objects are walked in their source key order, so files load in the order the spec writes
+ *   their references (P3, D24).
  * - A reference to a missing file or node is `OAS/ReferenceNotFound` at that `$ref`, in the file
  *   that holds it. It is left pointing at the file it named, relative to the root, so it is never
  *   mistaken for one of the root's own references.
@@ -74,7 +79,7 @@ export class SpecBundlerService {
       { pointerPrefix: '', file: rootFile.file, sourcePointer: '' },
     ];
     const context = { file: rootFile, sourceSegments: [], outputSegments: [], origins };
-    const data = this.rewriteNode(parsed.data, context, run);
+    const data = this.rewriteNode(rootFile.data, context, run);
     return {
       data: this.componentPlacementService.mergeIntoRoot(data, origins, run),
       origins,
@@ -86,30 +91,45 @@ export class SpecBundlerService {
   /**
    * Copies a node into the bundle, rewriting every relative reference in it.
    */
-  private rewriteNode(node: unknown, context: IBundleContext, run: IBundleRun): JsonValue {
-    if (Array.isArray(node)) {
-      return node.map((item: unknown, index) =>
+  private rewriteNode(node: JsonValue, context: IBundleContext, run: IBundleRun): JsonValue {
+    if (typeof node !== 'object' || node === null) {
+      return this.rewriteScalar(node, context, run);
+    }
+    if (this.referenceTargetService.isJsonArray(node)) {
+      return node.map((item, index) =>
         this.rewriteNode(item, this.descend(context, String(index)), run),
       );
     }
-    if (typeof node !== 'object' || node === null) {
-      return this.requireJsonPrimitive(node);
-    }
-    if (
-      '$ref' in node &&
-      typeof node.$ref === 'string' &&
-      this.isBundled(node.$ref, context, run)
-    ) {
-      return this.rewriteReference(node, node.$ref, context, run);
+    const reference = node.$ref;
+    if (typeof reference === 'string' && this.isBundled(reference, context, run)) {
+      return this.rewriteReference(node, reference, context, run);
     }
     return this.withReference(node, null, context, run);
+  }
+
+  /**
+   * Copies a scalar, rewriting a `discriminator.mapping` value that names another file the way a
+   * `$ref` to the same schema is rewritten, so the mapping and the `oneOf` agree.
+   */
+  private rewriteScalar(
+    node: string | number | boolean | null,
+    context: IBundleContext,
+    run: IBundleRun,
+  ): JsonValue {
+    if (typeof node !== 'string' || !this.isMappingReference(node, context, run)) {
+      return node;
+    }
+    const target = this.referenceTargetService.resolveTarget(node, context, run);
+    return target === null
+      ? this.referenceTargetService.toUnresolvedReference(node, context, run)
+      : this.toPlacedReference(target, 'schemas', context, run);
   }
 
   /**
    * Replaces a relative reference by an internal one or by the content it reaches.
    */
   private rewriteReference(
-    node: object,
+    node: IJsonObject,
     reference: string,
     context: IBundleContext,
     run: IBundleRun,
@@ -119,54 +139,98 @@ export class SpecBundlerService {
       const unresolved = this.referenceTargetService.toUnresolvedReference(reference, context, run);
       return this.withReference(node, unresolved, context, run);
     }
-    if (target.file === run.rootFile) {
-      const rootReference = `#${this.specPointerService.format(target.segments)}`;
-      return this.withReference(node, rootReference, context, run);
-    }
     const section = this.componentPlacementService.toComponentSection(context.outputSegments);
-    if (section === null) {
-      return this.inlineTarget(node, target, context, run);
+    if (!this.isInlined(target, section, context, run)) {
+      const placed = this.toPlacedReference(target, section ?? 'schemas', context, run);
+      return this.withReference(node, placed, context, run);
     }
-    if (this.componentPlacementService.isSectionEntry(context.outputSegments)) {
+    if (section !== null) {
       const entryReference = `#${this.specPointerService.format(context.outputSegments)}`;
       run.assignedReferences.set(
         target.key,
         run.assignedReferences.get(target.key) ?? entryReference,
       );
-      return this.inlineTarget(node, target, context, run);
     }
-    return this.withReference(
-      node,
-      this.placeComponent(target, section, context, run),
-      context,
-      run,
+    return this.inlineTarget(node, target, context, run);
+  }
+
+  /**
+   * Whether a found target is copied in place: it is in another file, and the reference sits
+   * where nothing is placed under `components`, or on an entry of a `components` section itself.
+   */
+  private isInlined(
+    target: IReferenceTarget,
+    section: string | null,
+    context: IBundleContext,
+    run: IBundleRun,
+  ): boolean {
+    if (target.file === run.rootFile) {
+      return false;
+    }
+    return (
+      section === null || this.componentPlacementService.isSectionEntry(context.outputSegments)
     );
   }
 
   /**
-   * Copies an object, rewriting each value, with `$ref` set to `reference` unless it is `null`.
+   * The reference that replaces one whose found target is not inlined: a plain internal pointer
+   * into the root, or the placed component.
+   */
+  private toPlacedReference(
+    target: IReferenceTarget,
+    section: string,
+    context: IBundleContext,
+    run: IBundleRun,
+  ): string {
+    if (target.file === run.rootFile) {
+      return `#${this.specPointerService.format(target.segments)}`;
+    }
+    return this.placeComponent(target, section, context, run);
+  }
+
+  /**
+   * Copies an object in its source key order, rewriting each value, with `$ref` set to
+   * `reference` unless it is `null`.
+   *
+   * @remarks
+   * Source order, not `Object.keys` order, so a `default` response written before `200` has its
+   * references followed first: load order, and so the spec hash, follows the file (P3).
    */
   private withReference(
-    node: object,
+    node: IJsonObject,
     reference: string | null,
     context: IBundleContext,
     run: IBundleRun,
   ): IJsonObject {
     return Object.fromEntries(
-      Object.entries(node).map(([key, value]) => [
+      this.listSourceKeys(node, context).map((key) => [
         key,
         key === '$ref' && reference !== null
           ? reference
-          : this.rewriteNode(value, this.descend(context, key), run),
+          : this.rewriteNode(node[key] ?? null, this.descend(context, key), run),
       ]),
     );
+  }
+
+  /**
+   * An object's keys in the order its file writes them, or its own key order when the file's
+   * order does not describe exactly these keys (an object built by a YAML merge key).
+   */
+  private listSourceKeys(node: IJsonObject, context: IBundleContext): readonly string[] {
+    const keys = Object.keys(node);
+    const sourceKeys = context.file.keyOrder.get(
+      this.specPointerService.format(context.sourceSegments),
+    );
+    const isExact =
+      sourceKeys?.length === keys.length && sourceKeys.every((key) => Object.hasOwn(node, key));
+    return isExact ? sourceKeys : keys;
   }
 
   /**
    * Puts a reference's content where the reference was, recording where it came from.
    */
   private inlineTarget(
-    node: object,
+    node: IJsonObject,
     target: IReferenceTarget,
     context: IBundleContext,
     run: IBundleRun,
@@ -245,19 +309,12 @@ export class SpecBundlerService {
   }
 
   /**
-   * Narrows a parsed scalar. YAML parsed to plain data holds no other kind of value.
-   *
-   * @throws Error for any other value, which would be a parser fault.
+   * Whether a string sits at `discriminator.mapping.<value>` and names another file or a fragment
+   * to follow, rather than a bare schema name such as `Dog`.
    */
-  private requireJsonPrimitive(node: unknown): JsonValue {
-    if (
-      node === null ||
-      typeof node === 'string' ||
-      typeof node === 'number' ||
-      typeof node === 'boolean'
-    ) {
-      return node;
-    }
-    throw new Error(`a parsed spec held a ${typeof node}, which JSON cannot`);
+  private isMappingReference(value: string, context: IBundleContext, run: IBundleRun): boolean {
+    const [discriminatorKey, mappingKey] = context.outputSegments.slice(-3, -1);
+    const isMappingValue = discriminatorKey === 'discriminator' && mappingKey === 'mapping';
+    return isMappingValue && mappingReference.test(value) && this.isBundled(value, context, run);
   }
 }

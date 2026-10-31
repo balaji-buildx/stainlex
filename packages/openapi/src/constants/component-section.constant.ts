@@ -46,3 +46,9 @@ export const componentsOnlySections: readonly string[] = ['schemas', 'requestBod
 
 /** The key holding an operation's request body, whose `components` section is `requestBodies`. */
 export const requestBodyKey = 'requestBody';
+
+/**
+ * Matches a `discriminator.mapping` value that is a reference rather than a bare schema name: it
+ * has a fragment or a path separator, or names a YAML or JSON file (`cat.yaml`).
+ */
+export const mappingReference = /[#/]|\.(?:ya?ml|json)$/i;
