@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { IBundleContext } from '../interfaces/i-bundle-context.js';
 import type { IBundleRun } from '../interfaces/i-bundle-run.js';
 import type { ILoadedSpecFile } from '../interfaces/i-loaded-spec-file.js';
+import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 import { ReferenceTargetService } from './reference-target.service.js';
 import { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import { SpecParserService } from './spec-parser.service.js';
@@ -24,6 +25,7 @@ const service = new ReferenceTargetService(
   specParserService,
   specPointerService,
   specDiagnosticService,
+  new NodeRemoteDocumentFetcher(null),
 );
 const multiFileDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/openapi/multi-file/', import.meta.url),
@@ -53,6 +55,7 @@ function startRun(): IBundleRun {
   return {
     collector,
     rootFile,
+    remoteScope: { allowRemoteRefs: false, fetchesByUrl: new Map() },
     filesByKey: new Map([[rootFile.key, rootFile]]),
     sourceFiles: [],
     positionsByFile: new Map(),
@@ -87,12 +90,12 @@ describe('ReferenceTargetService', () => {
     );
   });
 
-  it('reads a file reached by two spellings once', () => {
+  it('reads a file reached by two spellings once', async () => {
     const run = startRun();
     const context = contextIn(run.rootFile, []);
 
-    const first = service.resolveTarget('./schemas/card.yaml#/Card', context, run);
-    const second = service.resolveTarget('schemas/../schemas/card.yaml#/Brand', context, run);
+    const first = await service.resolveTarget('./schemas/card.yaml#/Card', context, run);
+    const second = await service.resolveTarget('schemas/../schemas/card.yaml#/Brand', context, run);
 
     expect(first?.file).toBe(second?.file);
     expect(first?.node).toMatchObject({ type: 'object' });
@@ -101,12 +104,12 @@ describe('ReferenceTargetService', () => {
     expect(run.collector.list()).toEqual([]);
   });
 
-  it('reports a missing file and a missing node at the referring $ref, and returns null', () => {
+  it('reports a missing file and a missing node at the referring $ref, and returns null', async () => {
     const run = startRun();
     const context = contextIn(run.rootFile, ['paths', '/cards', 'get']);
 
-    expect(service.resolveTarget('./schemas/missing.yaml', context, run)).toBeNull();
-    expect(service.resolveTarget('./schemas/card.yaml#/Nope', context, run)).toBeNull();
+    expect(await service.resolveTarget('./schemas/missing.yaml', context, run)).toBeNull();
+    expect(await service.resolveTarget('./schemas/card.yaml#/Nope', context, run)).toBeNull();
     expect(run.collector.list().map((diagnostic) => diagnostic.code)).toEqual([
       'OAS/ReferenceNotFound',
       'OAS/ReferenceNotFound',

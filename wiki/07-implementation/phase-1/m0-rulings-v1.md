@@ -103,6 +103,13 @@ confirmation stay open until the user confirms them.
 - **G52:** M-3 (uncut 1999/2000-char check output loses its first line) and M-4 (realpathSync.native unguarded in discovery → exit 3 on user input) pulled in as cheap residual fixes — cost if wrong: none.
 - **G53:** deferred to M1 with the C2/F37 work — M-1 (a file written into output_path between the commit-time assert and the swap is deleted with the backup; millisecond window during a user's own concurrent write), M-2 (an output_path that is a junction/symlink is replaced by a real directory, not written through; nothing lost, stale target remains), M-5 (macOS case-insensitive APFS not lower-cased; unverified whether realpath canonicalises), M-6 (switch message names the latest edition, cumulative so not wrong) — cost if wrong: M-1 is data loss only under a concurrent write during the swap; M-2 leaves a stale build at the link target.
 
+## Errata (M1a)
+
+- **R26** is superseded by the M1a spec plan's Task 10 (D35): a remote `http(s)` `$ref` is
+  `Schema/ExternalReference` [E] at the `$ref`, raised when the spec loads, not
+  `OAS/ReferenceNotFound`. Under `--allow-remote-refs` the document is fetched over HTTPS only, and
+  a fetch or parse failure is the same Error.
+
 ## Related
 
 - [Phase 1 task plans](index.md)

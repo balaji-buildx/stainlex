@@ -109,6 +109,24 @@ export class SpecDiagnosticService {
   }
 
   /**
+   * Records a remote `$ref` that is not followed: `--allow-remote-refs` was not given, or the
+   * document could not be fetched or parsed. The run carries on.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `$ref` key, or `null` when it cannot be placed.
+   * @param message - the reference, its URL and why it is not followed.
+   */
+  reportExternalReference(
+    collector: DiagnosticCollector,
+    location: ISpecLocation | null,
+    message: string,
+  ): void {
+    collector.add(
+      this.build('Schema/ExternalReference', DiagnosticSeverity.error, location, message),
+    );
+  }
+
+  /**
    * Records two definitions of one component name with different content. The run carries on
    * with the first definition.
    *

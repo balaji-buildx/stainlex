@@ -3,6 +3,7 @@ import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { ILoadedSpecFile } from './i-loaded-spec-file.js';
 import type { IPlacedComponent } from './i-placed-component.js';
 import type { IPointerPositionIndex } from './i-pointer-position-index.js';
+import type { IRemoteReferenceScope } from './i-remote-reference-scope.js';
 import type { ISpecSourceFile } from './i-spec-source-file.js';
 
 /**
@@ -13,7 +14,9 @@ export interface IBundleRun {
   collector: DiagnosticCollector;
   /** The root spec file. Its own `#` references stay as they are. */
   rootFile: ILoadedSpecFile;
-  /** Every file read so far, by file key, so each is read once. */
+  /** Whether remote documents may be fetched, and the load's fetches, shared by all its roots. */
+  remoteScope: IRemoteReferenceScope;
+  /** Every file read so far, by file key (a remote one by its URL), so each is read once. */
   filesByKey: Map<string, ILoadedSpecFile>;
   /** Every file read so far, in load order. */
   sourceFiles: ISpecSourceFile[];

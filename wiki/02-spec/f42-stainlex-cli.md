@@ -59,7 +59,11 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
   writes nothing outside the configured output paths and the repo it is integrating
   ([P3](../01-principles/principles.md)).
 - **Offline.** No command makes a network request except git operations the user asked for, and the
-  registry calls inside the user's own publish workflows.
+  registry calls inside the user's own publish workflows. The one exception in stainlex itself is
+  `--allow-remote-refs` ([D35](../06-decisions/decision-log-phase-1.md)): with it, a remote `$ref`
+  document is fetched over HTTPS only (every redirect hop re-checked), at most 10 MiB, within 30 s
+  and 5 redirects, once per run; without it, nothing is fetched and a remote `$ref` is
+  `Schema/ExternalReference` ([F1](f01-openapi-ingestion.md)).
 
 **Stainless behaviour honoured** — every `stl` command has a local equivalent or is not applicable
 ([quickstart CLI](https://www.stainless.com/docs/quickstart-cli/),

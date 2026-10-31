@@ -4,34 +4,44 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import type { JsonValue } from '@stainlex/config';
 import type { ISpecLocation } from '@stainlex/diagnostics';
 
+import { remoteReference } from '../constants/spec-version.constant.js';
+import { RemoteFetchFailedException } from '../exceptions/remote-fetch-failed.exception.js';
 import type { IBundleContext } from '../interfaces/i-bundle-context.js';
 import type { IBundleRun } from '../interfaces/i-bundle-run.js';
 import type { ILoadedSpecFile } from '../interfaces/i-loaded-spec-file.js';
 import type { IParsedSpec } from '../interfaces/i-parsed-spec.js';
 import type { IReferenceTarget } from '../interfaces/i-reference-target.js';
+import type { IRemoteDocument } from '../interfaces/i-remote-document.js';
+import type { IRemoteDocumentFetcher } from '../ports/remote-document-fetcher.port.js';
 import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import type { SpecParserService } from './spec-parser.service.js';
 import type { SpecPointerService } from './spec-pointer.service.js';
 
 /**
- * Finds the node a relative `$ref` reaches while a spec is bundled, reading each file it names
- * once.
+ * Finds the node a `$ref` reaches while a spec is bundled, reading or fetching each document it
+ * names once.
  *
  * @remarks
- * A file is known by its real path, lower-cased on Windows, so `./a.yaml`, `a.yaml` and
- * `schemas/../a.yaml` are one file (F1). It is read from disk only: remote references never reach
- * here (P8).
+ * - A local file is known by its real path, lower-cased on Windows, so `./a.yaml`, `a.yaml` and
+ *   `schemas/../a.yaml` are one file (F1).
+ * - A remote document is known by its URL without the fragment. It is fetched only under
+ *   `--allow-remote-refs`; without it, an `http(s)` reference is `Schema/ExternalReference` at
+ *   the `$ref` and nothing is fetched (D35, P8).
+ * - Every reference inside a remote document, relative or not, resolves as a URL against that
+ *   document's URL, never against the local disk, and only an `https:` result is fetched.
  */
 export class ReferenceTargetService {
   /**
    * @param specParserService - parses each referenced file and indexes its positions.
    * @param specPointerService - writes and parses JSON pointers and locates nodes.
    * @param specDiagnosticService - records the findings.
+   * @param remoteDocumentFetcher - fetches a remote document, under `--allow-remote-refs` only.
    */
   constructor(
     private readonly specParserService: SpecParserService,
     private readonly specPointerService: SpecPointerService,
     private readonly specDiagnosticService: SpecDiagnosticService,
+    private readonly remoteDocumentFetcher: IRemoteDocumentFetcher,
   ) {}
 
   /**
@@ -57,32 +67,29 @@ export class ReferenceTargetService {
   }
 
   /**
-   * Finds the node a reference reaches, reading its file on first use.
+   * Finds the node a reference reaches, reading or fetching its document on first use.
    *
-   * @param reference - the `$ref` value: a relative file, a `#` fragment, or both.
+   * @param reference - the `$ref` value: a relative file, a URL, a `#` fragment, or a document
+   *   with a fragment.
    * @param context - where the `$ref` sits. A file in it resolves against the referring file's
-   *   directory, and a bare `#` fragment points into the referring file.
-   * @param run - the bundle's state, which keeps every file read.
-   * @returns the target, or `null` when its file or node does not exist. That is an
-   *   `OAS/ReferenceNotFound` at the `$ref`, in the referring file.
-   * @throws PipelineStoppedException when the referenced file is not well-formed YAML or JSON.
+   *   directory, or its URL for a remote one, and a bare `#` fragment points into the referring
+   *   file.
+   * @param run - the bundle's state, which keeps every file read and the load's remote scope.
+   * @returns the target, or `null` when it is not followed. A missing local file or node is
+   *   `OAS/ReferenceNotFound`, and a remote document not fetched is `Schema/ExternalReference`,
+   *   at the `$ref`, in the referring file.
+   * @throws PipelineStoppedException when a local referenced file is not well-formed YAML or JSON.
    */
-  resolveTarget(
+  async resolveTarget(
     reference: string,
     context: IBundleContext,
     run: IBundleRun,
-  ): IReferenceTarget | null {
+  ): Promise<IReferenceTarget | null> {
     const [filePart, fragment] = this.splitReference(reference);
     const file =
-      filePart === ''
-        ? context.file
-        : this.loadReferencedFile(resolve(dirname(context.file.path), filePart), run);
+      filePart === '' ? context.file : await this.loadDocument(reference, filePart, context, run);
     if (file === null) {
-      return this.reportNotFound(
-        context,
-        run,
-        `The reference '${reference}' points at a file that does not exist or cannot be read.`,
-      );
+      return null;
     }
     const segments = this.parseFragment(fragment);
     const node = segments === null ? undefined : this.walk(file.data, segments);
@@ -98,8 +105,8 @@ export class ReferenceTargetService {
 
   /**
    * Writes the reference a target that could not be found is left with: the file it named,
-   * relative to the root's directory, so it can never be read as one of the root's own `#`
-   * references.
+   * relative to the root's directory, or the absolute URL of a remote document, so it can never
+   * be read as one of the root's own `#` references.
    *
    * @param reference - the `$ref` value as written.
    * @param context - where the `$ref` sits. A bare `#` fragment names the referring file itself.
@@ -108,9 +115,10 @@ export class ReferenceTargetService {
    */
   toUnresolvedReference(reference: string, context: IBundleContext, run: IBundleRun): string {
     const [filePart, fragment] = this.splitReference(reference);
-    const targetPath =
-      filePart === '' ? context.file.path : resolve(dirname(context.file.path), filePart);
-    const file = relative(dirname(run.rootFile.path), targetPath).split(sep).join('/');
+    const location = filePart === '' ? context.file.path : this.resolveLocation(filePart, context);
+    const file = this.isRemote(filePart, context)
+      ? location
+      : relative(dirname(run.rootFile.path), location).split(sep).join('/');
     return fragment === '' ? file : `${file}#${fragment}`;
   }
 
@@ -158,6 +166,134 @@ export class ReferenceTargetService {
   }
 
   /**
+   * Loads the document a reference's file part names, reporting at the `$ref` when it cannot.
+   */
+  private async loadDocument(
+    reference: string,
+    filePart: string,
+    context: IBundleContext,
+    run: IBundleRun,
+  ): Promise<ILoadedSpecFile | null> {
+    const location = this.resolveLocation(filePart, context);
+    if (this.isRemote(filePart, context)) {
+      return this.loadRemoteDocument(reference, location, context, run);
+    }
+    return (
+      this.loadReferencedFile(location, run) ??
+      this.reportNotFound(
+        context,
+        run,
+        `The reference '${reference}' points at a file that does not exist or cannot be read.`,
+      )
+    );
+  }
+
+  /**
+   * Whether a reference's file part names a remote document: it is an `http(s)` URL, or it sits
+   * in a remote document, where every reference is a URL.
+   */
+  private isRemote(filePart: string, context: IBundleContext): boolean {
+    return this.isRemoteFile(context.file) || remoteReference.test(filePart);
+  }
+
+  private isRemoteFile(file: ILoadedSpecFile): boolean {
+    return remoteReference.test(file.path);
+  }
+
+  /**
+   * Where a reference's file part points: a URL without its fragment for a remote document, else
+   * a path resolved against the referring file's directory.
+   */
+  private resolveLocation(filePart: string, context: IBundleContext): string {
+    if (!this.isRemote(filePart, context)) {
+      return resolve(dirname(context.file.path), filePart);
+    }
+    try {
+      const url = new URL(
+        filePart,
+        this.isRemoteFile(context.file) ? context.file.path : undefined,
+      );
+      url.hash = '';
+      return url.href;
+    } catch {
+      return filePart;
+    }
+  }
+
+  /**
+   * Fetches and parses a remote document once per load, or reports why it is not followed.
+   *
+   * @remarks
+   * A URL that is not well formed is kept as written; the fetcher refuses it like any URL that is
+   * not `https:`, so it is reported here with the fetcher's reason.
+   */
+  private async loadRemoteDocument(
+    reference: string,
+    url: string,
+    context: IBundleContext,
+    run: IBundleRun,
+  ): Promise<ILoadedSpecFile | null> {
+    if (!run.remoteScope.allowRemoteRefs) {
+      return this.reportExternalReference(
+        context,
+        run,
+        `The reference '${reference}' points at the remote document ${url}, which is fetched only with --allow-remote-refs.`,
+      );
+    }
+    const loaded = run.filesByKey.get(url);
+    if (loaded !== undefined) {
+      return loaded;
+    }
+    try {
+      return this.addRemoteDocument(await this.fetchOnce(url, run), run);
+    } catch (error) {
+      if (!(error instanceof RemoteFetchFailedException)) {
+        throw error;
+      }
+      return this.reportExternalReference(
+        context,
+        run,
+        `The reference '${reference}' cannot be followed: fetching ${error.url} failed because ${error.reason}.`,
+      );
+    }
+  }
+
+  /**
+   * Starts a URL's fetch, or returns the one this load already started, failed ones included.
+   */
+  private fetchOnce(url: string, run: IBundleRun): Promise<IRemoteDocument> {
+    const { fetchesByUrl } = run.remoteScope;
+    const fetching = fetchesByUrl.get(url) ?? this.remoteDocumentFetcher.fetch(url);
+    fetchesByUrl.set(url, fetching);
+    return fetching;
+  }
+
+  /**
+   * Parses a fetched document and records it as a source file of the bundle, in load order.
+   *
+   * @throws RemoteFetchFailedException when the body is not well-formed YAML or JSON.
+   */
+  private addRemoteDocument(document: IRemoteDocument, run: IBundleRun): ILoadedSpecFile {
+    const loadedFile = this.toLoadedFile(
+      document.url,
+      this.specParserService.parseFetched(document.url, document.rawBytes, run.collector),
+    );
+    run.filesByKey.set(loadedFile.key, loadedFile);
+    run.sourceFiles.push({ path: document.url, rawBytes: document.rawBytes, isRemote: true });
+    run.positionsByFile.set(loadedFile.file, loadedFile.positions);
+    return loadedFile;
+  }
+
+  private reportExternalReference(context: IBundleContext, run: IBundleRun, message: string): null {
+    this.specDiagnosticService.reportExternalReference(
+      run.collector,
+      this.locateReference(context),
+      message,
+    );
+    return null;
+  }
+
+  /**
    * Reads and parses a referenced file, or returns the copy read before under another spelling.
    */
   private loadReferencedFile(path: string, run: IBundleRun): ILoadedSpecFile | null {
@@ -201,10 +337,13 @@ export class ReferenceTargetService {
   /**
    * Names a file by identity, so two spellings of one path are one file.
    *
-   * @param path - a file that exists.
-   * @returns its real path, lower-cased on Windows.
+   * @param path - a file that exists, or a remote document's URL without its fragment.
+   * @returns its real path, lower-cased on Windows, or the URL as it is.
    */
   toFileKey(path: string): string {
+    if (remoteReference.test(path)) {
+      return path;
+    }
     const realPath = realpathSync.native(path);
     return process.platform === 'win32' ? realPath.toLowerCase() : realPath;
   }

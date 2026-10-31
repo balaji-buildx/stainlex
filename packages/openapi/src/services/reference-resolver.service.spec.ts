@@ -80,8 +80,11 @@ describe('ReferenceResolverService', () => {
     expect(collector.list()).toEqual([]);
   });
 
-  it('reports a remote reference as OAS/ReferenceNotFound and reads nothing', async () => {
-    const spec = await loadFixture('remote-reference.yaml', ['OAS/ReferenceNotFound']);
+  it('leaves a remote reference to the load that reported it as Schema/ExternalReference', async () => {
+    const spec = await loadFixture('remote-reference.yaml', [
+      'Schema/ExternalReference',
+      'OAS/ReferenceNotFound',
+    ]);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
 
     expect(
@@ -91,9 +94,7 @@ describe('ReferenceResolverService', () => {
         collector,
       ),
     ).toBeNull();
-    const [diagnostic] = collector.list();
-    expect(diagnostic?.code).toBe('OAS/ReferenceNotFound');
-    expect(diagnostic?.location.spec?.line).toBe(14);
+    expect(collector.list()).toEqual([]);
   });
 
   it('leaves a missing external file to the load that reported it, at its $ref', async () => {
@@ -105,8 +106,10 @@ describe('ReferenceResolverService', () => {
       { specPaths: [path], allowRemoteRefs: false },
       collector,
     );
-    const [loadDiagnostic] = collector.list();
+    const [remoteDiagnostic, loadDiagnostic] = collector.list();
 
+    expect(remoteDiagnostic?.code).toBe('Schema/ExternalReference');
+    expect(remoteDiagnostic?.location.spec?.line).toBe(14);
     expect(loadDiagnostic?.code).toBe('OAS/ReferenceNotFound');
     expect(loadDiagnostic?.location.spec?.line).toBe(23);
     const resolveCollector = new DiagnosticCollector(diagnosticCatalogue);

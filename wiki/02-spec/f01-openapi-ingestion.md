@@ -44,7 +44,11 @@ workspace file ([F2](f02-config-file.md)).
   - Internal refs (`#/components/...`) and relative file refs (`./schemas/card.yaml#/Card`) resolve from
     the local disk, relative to the referring file.
   - Remote `http(s)` refs are never fetched implicitly (P8). They raise `Schema/ExternalReference`
-    (Error) unless the user passes an explicit CLI opt-in, which [F42](f42-stainlex-cli.md) defines.
+    (Error) at the `$ref` unless the user passes `--allow-remote-refs`, which
+    [F42](f42-stainlex-cli.md) defines (D35). With it, the document is fetched over HTTPS only, once
+    per run, and a fetch or parse failure is the same Error naming the URL and the reason. A
+    relative ref inside a remote document resolves against that document's URL, never the local
+    disk, and the remote document's bytes count in the spec hash.
   - Cycles are kept as graph edges, not expanded. [F7](f07-models-and-naming.md) then decides whether a
     recursive schema must be a model.
 - **Keep a source location on every node:** file, line, column and JSON pointer. That location must

@@ -7,8 +7,11 @@ import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@sta
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
+import { RemoteFetchFailedException } from '../exceptions/remote-fetch-failed.exception.js';
+import type { IRemoteDocument } from '../interfaces/i-remote-document.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { createOpenapiModule } from '../openapi.module.js';
+import type { IRemoteDocumentFetcher } from '../ports/remote-document-fetcher.port.js';
 
 const { specLoaderService, referenceResolverService, inputHashService } = createOpenapiModule(
   createSourcePositionsModule().yamlSourceService,
@@ -276,5 +279,179 @@ describe('SpecBundlerService', () => {
       },
     });
     expect(Object.keys(spec?.document.components?.schemas ?? {})).toEqual(['Dog', 'cat']);
+  });
+});
+
+/**
+ * A fetcher that answers from fixed bodies and records every URL it is asked for, so a test never
+ * touches the network.
+ */
+class FakeRemoteDocumentFetcher implements IRemoteDocumentFetcher {
+  readonly fetchedUrls: string[] = [];
+
+  /**
+   * @param bodiesByUrl - the text each URL answers with. Any other URL fails.
+   */
+  constructor(private readonly bodiesByUrl: ReadonlyMap<string, string>) {}
+
+  fetch(url: string): Promise<IRemoteDocument> {
+    this.fetchedUrls.push(url);
+    const body = this.bodiesByUrl.get(url);
+    if (body === undefined) {
+      return Promise.reject(new RemoteFetchFailedException(url, 'the server answered 404'));
+    }
+    return Promise.resolve({ url, rawBytes: new TextEncoder().encode(body) });
+  }
+}
+
+const remoteDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/openapi/remote/', import.meta.url),
+);
+const cardBody = 'Card:\n  type: object\n  properties:\n    brand:\n      type: string\n';
+
+/**
+ * Loads root specs under `test/fixtures/openapi/remote` with a fake fetcher.
+ *
+ * @param rootFiles - the roots' file names in that directory.
+ * @param fetcher - answers the remote references.
+ * @param allowRemoteRefs - whether remote references may be fetched.
+ * @returns the spec and every diagnostic the load recorded.
+ */
+async function loadRemote(
+  rootFiles: readonly string[],
+  fetcher: FakeRemoteDocumentFetcher,
+  allowRemoteRefs: boolean,
+): Promise<IBundleOutcome> {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const { specLoaderService: loader } = createOpenapiModule(
+    createSourcePositionsModule().yamlSourceService,
+    fetcher,
+  );
+  const spec = await loader.load(
+    { specPaths: rootFiles.map((rootFile) => `${remoteDirectory}${rootFile}`), allowRemoteRefs },
+    collector,
+  );
+  return { spec, diagnostics: collector.list() };
+}
+
+describe('SpecBundlerService remote references', () => {
+  it('f1-acceptance-4: a ref to https://example.com/x.yaml without the flag raises Schema/ExternalReference and the fetcher is called zero times', async () => {
+    const fetcher = new FakeRemoteDocumentFetcher(
+      new Map([['https://example.com/x.yaml', cardBody]]),
+    );
+
+    const { spec, diagnostics } = await loadRemote(['root.yaml'], fetcher, false);
+
+    expect(fetcher.fetchedUrls).toEqual([]);
+    expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.severity])).toEqual([
+      ['Schema/ExternalReference', 'error'],
+      ['Schema/ExternalReference', 'error'],
+    ]);
+    expect(diagnostics[0]?.location.spec?.file.endsWith('remote/root.yaml')).toBe(true);
+    expect(diagnostics[0]?.location.spec).toMatchObject({ line: 14, column: 17 });
+    expect(diagnostics[0]?.message).toContain('https://example.com/x.yaml#/Card');
+    expect(diagnostics[0]?.message).toContain('--allow-remote-refs');
+    const paths = JSON.stringify(spec?.bundledDocument.paths ?? {});
+    expect(paths).toContain('"$ref":"https://example.com/x.yaml#/Card"');
+    expect(spec?.sourceFiles).toHaveLength(1);
+  });
+
+  it('with the flag, two refs to one URL fetch once and the spec hash changes when the body changes', async () => {
+    const fetcher = new FakeRemoteDocumentFetcher(
+      new Map([['https://example.com/x.yaml', cardBody]]),
+    );
+    const changedFetcher = new FakeRemoteDocumentFetcher(
+      new Map([['https://example.com/x.yaml', `${cardBody}    last4:\n      type: string\n`]]),
+    );
+
+    const { spec, diagnostics } = await loadRemote(['root.yaml'], fetcher, true);
+    const changed = await loadRemote(['root.yaml'], changedFetcher, true);
+
+    expect(diagnostics).toEqual([]);
+    expect(fetcher.fetchedUrls).toEqual(['https://example.com/x.yaml']);
+    expect(spec?.sourceFiles.map((file) => file.isRemote)).toEqual([false, true]);
+    expect(spec?.sourceFiles[1]?.path).toBe('https://example.com/x.yaml');
+    expect(spec?.document.components?.schemas?.Card).toMatchObject({ type: 'object' });
+    expect(spec?.positions.positionOf('/components/schemas/Card/properties/brand')).toMatchObject({
+      file: 'https://example.com/x.yaml',
+      line: 4,
+      column: 5,
+    });
+    expect(inputHashService.hashSpecSources(spec?.sourceFiles ?? [])).not.toBe(
+      inputHashService.hashSpecSources(changed.spec?.sourceFiles ?? []),
+    );
+  });
+
+  it('two roots that reference one URL fetch it once and list it once', async () => {
+    const fetcher = new FakeRemoteDocumentFetcher(
+      new Map([['https://example.com/x.yaml', cardBody]]),
+    );
+
+    const { spec, diagnostics } = await loadRemote(
+      ['root.yaml', 'second-root.yaml'],
+      fetcher,
+      true,
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect(fetcher.fetchedUrls).toEqual(['https://example.com/x.yaml']);
+    expect(spec?.sourceFiles.map((file) => file.isRemote)).toEqual([false, true, false]);
+    expect(Object.keys(spec?.document.paths ?? {})).toEqual(['/cards', '/saved-cards']);
+  });
+
+  it('./b.yaml inside https://example.com/a.yaml resolves to https://example.com/b.yaml', async () => {
+    const fetcher = new FakeRemoteDocumentFetcher(
+      new Map([
+        [
+          'https://example.com/a.yaml',
+          "Account:\n  type: object\n  properties:\n    owner:\n      $ref: './b.yaml#/Owner'\n",
+        ],
+        ['https://example.com/b.yaml', 'Owner:\n  type: string\n'],
+      ]),
+    );
+
+    const { spec, diagnostics } = await loadRemote(['relative-root.yaml'], fetcher, true);
+
+    expect(diagnostics).toEqual([]);
+    expect(fetcher.fetchedUrls).toEqual([
+      'https://example.com/a.yaml',
+      'https://example.com/b.yaml',
+    ]);
+    expect(spec?.document.components?.schemas).toEqual({
+      Account: { type: 'object', properties: { owner: { $ref: '#/components/schemas/Owner' } } },
+      Owner: { type: 'string' },
+    });
+  });
+
+  it('a failed fetch is Schema/ExternalReference at each $ref naming the URL and the reason, fetched once', async () => {
+    const fetcher = new FakeRemoteDocumentFetcher(new Map());
+
+    const { spec, diagnostics } = await loadRemote(['root.yaml'], fetcher, true);
+
+    expect(spec).not.toBeNull();
+    expect(fetcher.fetchedUrls).toEqual(['https://example.com/x.yaml']);
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Schema/ExternalReference',
+      'Schema/ExternalReference',
+    ]);
+    expect(diagnostics.map((diagnostic) => diagnostic.location.spec?.line)).toEqual([14, 22]);
+    expect(diagnostics[0]?.message).toContain('https://example.com/x.yaml');
+    expect(diagnostics[0]?.message).toContain('the server answered 404');
+  });
+
+  it('a fetched body that is not YAML or JSON is Schema/ExternalReference, not a Fatal', async () => {
+    const fetcher = new FakeRemoteDocumentFetcher(
+      new Map([['https://example.com/x.yaml', 'Card: [unclosed\n']]),
+    );
+
+    const { spec, diagnostics } = await loadRemote(['root.yaml'], fetcher, true);
+
+    expect(spec).not.toBeNull();
+    expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.severity])).toEqual([
+      ['Schema/ExternalReference', 'error'],
+      ['Schema/ExternalReference', 'error'],
+    ]);
+    expect(diagnostics[0]?.message).toContain('YAML or JSON');
+    expect(spec?.sourceFiles).toHaveLength(1);
   });
 });

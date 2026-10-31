@@ -12,6 +12,7 @@ import type { IPointerPositionIndex } from '../interfaces/i-pointer-position-ind
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { createOpenapiModule } from '../openapi.module.js';
 import { ComponentPlacementService } from './component-placement.service.js';
+import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 import { OriginMappedPositionIndexService } from './origin-mapped-position-index.service.js';
 import { ReferenceTargetService } from './reference-target.service.js';
 import { SpecCombinerService } from './spec-combiner.service.js';
@@ -32,6 +33,7 @@ const referenceTargetService = new ReferenceTargetService(
   new SpecParserService(yamlSourceService, specPointerService, specDiagnosticService),
   specPointerService,
   specDiagnosticService,
+  new NodeRemoteDocumentFetcher(null),
 );
 const combiner = new SpecCombinerService({
   specPointerService,

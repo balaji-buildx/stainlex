@@ -50,6 +50,7 @@ Placement follows from the filename. `tools/check-file-placement.mjs` enforces i
 | `*.clock.ts`, `*.random.ts` | `services/` | the `IClock` and `IRandom` adapters: `system.clock.ts`, `crypto.random.ts` |
 | `*.formatter.ts` | `services/` | an `IFormatter` adapter, e.g. `prettier.formatter.ts` |
 | `*.file-system.ts` | `services/` | an `IFileSystem` adapter, e.g. `node.file-system.ts` |
+| `*.remote-document-fetcher.ts` | `services/` | an `IRemoteDocumentFetcher` adapter, e.g. `node.remote-document-fetcher.ts`: the one networked path, behind `--allow-remote-refs` (D35) |
 | `*.spec-support.ts` | `services/` | a helper shared by several specs, e.g. `acme-fixture.spec-support.ts` |
 | `*.port.ts` | `ports/` | adapter interfaces. The file name is the interface minus `I`, kebab-cased: `ITargetWriter` → `target-writer.port.ts` |
 | `i-*.ts` | `interfaces/` | `I`-prefixed interfaces |
@@ -206,6 +207,11 @@ Corrected in place where the page was wrong about what M0 built. Rulings G*n* ar
 - §3: there is no `env.schema.ts` yet; `EnvService` is a pass-through.
 - §6: checks resolve the toolchain from stainlex's own installation through configs outside the SDK
   tree (G42).
+
+## Errata (M1a)
+
+- §1: a row for the `.remote-document-fetcher.ts` suffix, the `IRemoteDocumentFetcher` adapter
+  (M1a spec plan, Task 10).
 
 ## Related
 

@@ -3,8 +3,10 @@ import { Ajv } from 'ajv';
 
 import type { IOpenapiModule } from './interfaces/i-openapi-module.js';
 import type { ISpecCombinerParts } from './interfaces/i-spec-combiner-parts.js';
+import type { IRemoteDocumentFetcher } from './ports/remote-document-fetcher.port.js';
 import { ComponentPlacementService } from './services/component-placement.service.js';
 import { InputHashService } from './services/input-hash.service.js';
+import { NodeRemoteDocumentFetcher } from './services/node.remote-document-fetcher.js';
 import { OpenApiNormaliserService } from './services/openapi-normaliser.service.js';
 import { OriginMappedPositionIndexService } from './services/origin-mapped-position-index.service.js';
 import { ReferenceResolverService } from './services/reference-resolver.service.js';
@@ -24,14 +26,21 @@ import { Swagger2UpgradeService } from './services/swagger2-upgrade.service.js';
  * Wires the openapi package: constructs its services and hands them to the composition root.
  *
  * @param yamlSourceService - the shared YAML parser from `@stainlex/source-positions`.
- * @returns the openapi services. All are stateless, so one instance serves the whole run.
+ * @param remoteDocumentFetcher - fetches remote `$ref` documents under `--allow-remote-refs`.
+ *   Production binds `NodeRemoteDocumentFetcher` with Node's default roots; a test passes a fake
+ *   so it never touches the network.
+ * @returns the openapi services. All are stateless, so one instance serves the whole run: what a
+ *   load fetches lives in that load alone.
  * @remarks
  * One Ajv instance compiles the schemas once, at wiring time. `allowUnionTypes` lets the schemas
  * say `type: ['string', 'array']`, which OpenAPI's `type` and `additionalProperties` need.
  * `allErrors` is on so a structurally invalid spec reports every problem in one pass, as one
  * `OAS/NotValid` each (F4 collects rather than stops).
  */
-export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpenapiModule {
+export function createOpenapiModule(
+  yamlSourceService: YamlSourceService,
+  remoteDocumentFetcher: IRemoteDocumentFetcher = new NodeRemoteDocumentFetcher(null),
+): IOpenapiModule {
   const ajv = new Ajv({ allowUnionTypes: true, allErrors: true });
   const specPointerService = new SpecPointerService();
   const specDiagnosticService = new SpecDiagnosticService();
@@ -49,12 +58,19 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
     specParserService,
     specPointerService,
     specDiagnosticService,
+    remoteDocumentFetcher,
   );
   const componentPlacementService = new ComponentPlacementService(
     specPointerService,
     specDiagnosticService,
   );
-  const originMappedPositionIndexService = new OriginMappedPositionIndexService();
+  const stageParts = {
+    specPointerService,
+    specDiagnosticService,
+    componentPlacementService,
+    referenceTargetService,
+    originMappedPositionIndexService: new OriginMappedPositionIndexService(),
+  };
   return {
     specLoaderService: new SpecLoaderService({
       specParserService,
@@ -64,19 +80,9 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
         componentPlacementService,
         specPointerService,
       ),
-      swagger2UpgradeService: createSwagger2UpgradeService(
-        specPointerService,
-        specDiagnosticService,
-        referenceTargetService,
-      ),
-      specCombinerService: createSpecCombinerService({
-        specPointerService,
-        specDiagnosticService,
-        componentPlacementService,
-        referenceTargetService,
-        originMappedPositionIndexService,
-      }),
-      originMappedPositionIndexService,
+      swagger2UpgradeService: createSwagger2UpgradeService(stageParts),
+      specCombinerService: createSpecCombinerService(stageParts),
+      originMappedPositionIndexService: stageParts.originMappedPositionIndexService,
       openApiNormaliserService: new OpenApiNormaliserService(),
       specDiagnosticService,
     }),
@@ -93,12 +99,15 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
 /**
  * Wires the Swagger 2 upgrade, which is the one stage that needs a service of its own beside the
  * ones the loader shares.
+ *
+ * @param parts - the services the loader's stages share; the upgrade uses the pointer, diagnostic
+ *   and reference-target services.
+ * @returns the upgrade.
  */
 function createSwagger2UpgradeService(
-  specPointerService: SpecPointerService,
-  specDiagnosticService: SpecDiagnosticService,
-  referenceTargetService: ReferenceTargetService,
+  parts: Omit<ISpecCombinerParts, 'specTopLevelMergeService'>,
 ): Swagger2UpgradeService {
+  const { specPointerService, specDiagnosticService, referenceTargetService } = parts;
   return new Swagger2UpgradeService(
     new Swagger2PointerMapService(specPointerService),
     specDiagnosticService,

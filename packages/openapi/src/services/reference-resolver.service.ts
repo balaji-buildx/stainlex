@@ -1,7 +1,6 @@
 import type { DiagnosticCollector, ISpecLocation } from '@stainlex/diagnostics';
 import type { Ajv, ValidateFunction } from 'ajv';
 
-import { remoteReference } from '../constants/spec-version.constant.js';
 import type { IOpenApiSchema } from '../interfaces/i-openapi-schema.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { openApiSchemaObjectSchema } from '../schemas/openapi-document.schema.js';
@@ -12,11 +11,9 @@ import type { SpecPointerService } from './spec-pointer.service.js';
  * Resolves a `$ref` inside the spec, and reports one it cannot resolve.
  *
  * @remarks
- * Relative file references are bundled into the spec when it loads, so the ones left are those the
- * load could not resolve and has already reported; they are not reported again. Remote
- * (`http(s)://`) references are reported and never fetched (P8). F1 names
- * `Schema/ExternalReference` for a remote one; until that code is catalogued it is
- * `OAS/ReferenceNotFound`.
+ * Relative file and remote (`http(s)://`) references are bundled into the spec when it loads, so
+ * the ones left are those the load could not follow and has already reported, as
+ * `OAS/ReferenceNotFound` or `Schema/ExternalReference`; they are not reported again (D35).
  */
 export class ReferenceResolverService {
   private readonly validateSchema: ValidateFunction<IOpenApiSchema>;
@@ -41,7 +38,7 @@ export class ReferenceResolverService {
    * @param reference - the `$ref` value, for example `#/components/schemas/Account`.
    * @param collector - receives `OAS/ReferenceNotFound` when the reference does not resolve.
    * @returns the schema the reference points at, or `null` when it points at nothing, at something
-   *   that is not a schema, or at another document. A relative file reference left in the spec
+   *   that is not a schema, or at another document. A file or remote reference left in the spec
    *   is `null` with no finding, because loading reported it at its `$ref`.
    * @remarks
    * One hop only. A schema that refers to itself (`Node.next` is a `Node`) resolves to the schema
@@ -55,28 +52,18 @@ export class ReferenceResolverService {
     reference: string,
     collector: DiagnosticCollector,
   ): IOpenApiSchema | null {
-    if (!reference.startsWith('#') && !remoteReference.test(reference)) {
+    if (!reference.startsWith('#')) {
       return null;
     }
-    const problem = this.describeUnsupported(reference);
-    const target = problem === null ? this.lookUp(spec, reference) : null;
+    const target = this.lookUp(spec, reference);
     if (target === null) {
       this.specDiagnosticService.reportReferenceNotFound(
         collector,
         this.locateReference(spec, reference),
-        problem ?? `The reference '${reference}' points at nothing in this spec.`,
+        `The reference '${reference}' points at nothing in this spec.`,
       );
     }
     return target;
-  }
-
-  /**
-   * Says why a reference is out of scope, or `null` for an internal one.
-   */
-  private describeUnsupported(reference: string): string | null {
-    return reference.startsWith('#')
-      ? null
-      : `The reference '${reference}' is remote. Remote references are never fetched and are not supported yet.`;
   }
 
   private lookUp(spec: ISpecDocument, reference: string): IOpenApiSchema | null {
