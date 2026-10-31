@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: append
+      reason: Every record carries an id
+      args:
+        target: "$.components.schemas.*.required"
+        value: "id"

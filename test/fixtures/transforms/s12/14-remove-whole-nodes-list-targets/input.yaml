@@ -1,0 +1,22 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /members:
+    get:
+      operationId: listMembers
+      x-example-note: hello
+      responses:
+        '200':
+          description: Fine.
+components:
+  schemas:
+    Member:
+      type: object
+      example:
+        name: Ada
+    Team:
+      type: object
+      example:
+        title: Core

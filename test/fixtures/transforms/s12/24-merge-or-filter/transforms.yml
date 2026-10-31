@@ -1,0 +1,9 @@
+openapi:
+  transforms:
+    - command: merge
+      reason: Terraform does not paginate
+      args:
+        target: '$.paths..parameters[?(@.name == "limit" || @.name == "offset")]'
+        value:
+          schema:
+            x-stainless-skip: ["terraform"]

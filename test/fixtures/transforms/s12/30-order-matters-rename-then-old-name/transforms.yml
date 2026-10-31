@@ -1,0 +1,12 @@
+openapi:
+  transforms:
+    - command: move
+      reason: Rename the property
+      args:
+        from: "$.components.schemas.Member.properties.first_name"
+        to: "$.components.schemas.Member.properties.firstName"
+    - command: update
+      reason: Still uses the old name
+      args:
+        target: "$.components.schemas.Member.properties.first_name.type"
+        value: integer

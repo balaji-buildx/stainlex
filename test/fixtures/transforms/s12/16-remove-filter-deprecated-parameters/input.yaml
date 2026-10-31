@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /members:
+    get:
+      operationId: listMembers
+      parameters:
+        - name: a
+          in: query
+          deprecated: true
+        - name: b
+          in: query
+        - name: c
+          in: query
+          deprecated: true
+        - name: d
+          in: query
+        - name: e
+          in: query
+          deprecated: true
+      responses:
+        '200':
+          description: Fine.
+  /teams:
+    get:
+      operationId: listTeams
+      parameters:
+        - name: old
+          in: query
+          deprecated: true
+      responses:
+        '200':
+          description: Fine.

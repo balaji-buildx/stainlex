@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: copy
+      reason: Add a second server
+      args:
+        from: "$.servers[0]"
+        to: "$.servers[1]"

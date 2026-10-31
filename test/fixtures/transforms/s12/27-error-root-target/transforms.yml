@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: update
+      reason: Replace everything
+      args:
+        target: "$"
+        value: {}

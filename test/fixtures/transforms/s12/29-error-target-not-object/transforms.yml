@@ -1,0 +1,8 @@
+openapi:
+  transforms:
+    - command: merge
+      reason: Merge into a string
+      args:
+        target: "$.info.title"
+        value:
+          note: hello

@@ -262,7 +262,9 @@ export class TransformCommandService {
 
   /**
    * Resolves the one destination of `move`. A destination inside the source would be removed
-   * with it, so the move would lose the node; it fails instead (UNCONFIRMED, D38).
+   * with it, so the move would lose the node; a destination that contains the source would be
+   * overwritten by the copy, and the removal would then delete from the copied content. Both fail
+   * instead (UNCONFIRMED, D38).
    */
   private requireMoveDestination(
     outcome: ITransformOutcome,
@@ -281,6 +283,12 @@ export class TransformCommandService {
       throw new TransformFailedException(
         TransformFailureKind.notSingleMatch,
         `to ${destination} is inside from ${source}, so the move would remove what it moved`,
+      );
+    }
+    if (source.startsWith(`${destination}/`)) {
+      throw new TransformFailedException(
+        TransformFailureKind.notSingleMatch,
+        `to ${destination} contains from ${source}, so the move would overwrite what it moves from`,
       );
     }
     return destination;

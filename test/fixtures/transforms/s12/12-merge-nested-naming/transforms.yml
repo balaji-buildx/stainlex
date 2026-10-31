@@ -1,0 +1,10 @@
+openapi:
+  transforms:
+    - command: merge
+      reason: Avoid the Python builtin
+      args:
+        target: "$.components.schemas.Request.properties.timeout"
+        value:
+          x-stainless-naming:
+            python:
+              method_argument: "api_timeout"

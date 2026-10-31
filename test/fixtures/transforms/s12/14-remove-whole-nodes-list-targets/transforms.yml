@@ -1,0 +1,8 @@
+openapi:
+  transforms:
+    - command: remove
+      reason: Drop generated examples
+      args:
+        target:
+          - "$.paths.*.*.x-example-note"
+          - "$.components.schemas.*.example"

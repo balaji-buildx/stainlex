@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: copy
+      reason: Admins look like users
+      args:
+        from: "$.components.schemas.User"
+        to: "$.components.schemas.Admin"

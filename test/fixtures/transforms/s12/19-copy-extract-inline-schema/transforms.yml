@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: copy
+      reason: Name the bad-request shape
+      args:
+        from: "$.paths./members.post.responses.400.content.application/json.schema"
+        to: "$.components.schemas.BadRequestError"

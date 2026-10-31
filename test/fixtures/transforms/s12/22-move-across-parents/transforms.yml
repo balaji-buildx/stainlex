@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: move
+      reason: The legacy id is a member property
+      args:
+        from: "$.components.schemas.LegacyId"
+        to: "$.components.schemas.Member.properties.legacyId"

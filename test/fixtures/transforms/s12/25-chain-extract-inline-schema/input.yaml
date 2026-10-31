@@ -1,0 +1,22 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /members:
+    get:
+      operationId: listMembers
+      responses:
+        '404':
+          description: Missing.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+components:
+  schemas:
+    Member:
+      type: object

@@ -1,0 +1,9 @@
+{
+  "archiveUrl": "https://web.archive.org/web/20260510150431/https://www.stainless.com/docs/openapi/transforms/reference/",
+  "retrieved": "2026-10-31",
+  "section": "update: string templating, prepend text, exactly as the capture writes the target ($.paths./beta/*.get.summary); JSONPath-Plus reads /beta/* as one literal key, so nothing matches",
+  "source": "capture",
+  "expectedDiagnostics": [
+    "Transform/Failed"
+  ]
+}

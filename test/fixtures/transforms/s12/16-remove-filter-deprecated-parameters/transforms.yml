@@ -1,0 +1,6 @@
+openapi:
+  transforms:
+    - command: remove
+      reason: Drop deprecated parameters
+      args:
+        target: '$.paths..parameters[?(@.deprecated == true)]'

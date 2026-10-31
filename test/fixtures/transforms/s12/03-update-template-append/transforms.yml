@@ -1,0 +1,8 @@
+openapi:
+  transforms:
+    - command: update
+      reason: Point callers at the replacement
+      args:
+        target: "$.paths./v1/members.get.summary"
+        value: "{{value}}\n\nRetired: call /v2/members instead"
+        template: true

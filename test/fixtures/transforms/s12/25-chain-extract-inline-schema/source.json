@@ -1,0 +1,7 @@
+{
+  "archiveUrl": "https://web.archive.org/web/20260510143433/https://www.stainless.com/docs/openapi/transforms/",
+  "retrieved": "2026-10-31",
+  "section": "Chain transforms: extract an inline schema to components, then reference it",
+  "source": "capture",
+  "expectedDiagnostics": []
+}

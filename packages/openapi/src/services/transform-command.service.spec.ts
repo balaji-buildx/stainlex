@@ -309,6 +309,16 @@ describe('TransformCommandService', () => {
     expect(failure.detail).toContain('inside');
   });
 
+  it('move to an ancestor of its own source fails rather than corrupting the ancestor (UNCONFIRMED, D38)', () => {
+    const failure = runFailing(TransformCommand.move, {
+      from: '$.components.schemas.User',
+      to: '$.components.schemas',
+    });
+
+    expect(failure.kind).toBe(TransformFailureKind.notSingleMatch);
+    expect(failure.detail).toContain('contains');
+  });
+
   it('move within one parent renames the key in place; across parents it copies and removes', () => {
     const renamed = run(TransformCommand.move, {
       from: '$.components.schemas.user_response',

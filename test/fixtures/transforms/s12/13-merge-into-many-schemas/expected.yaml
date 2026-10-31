@@ -1,0 +1,13 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths: {}
+components:
+  schemas:
+    Member:
+      type: object
+      additionalProperties: false
+    Team:
+      type: object
+      additionalProperties: false

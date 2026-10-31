@@ -1,0 +1,13 @@
+openapi:
+  transforms:
+    - command: copy
+      reason: Extract the error schema for reuse
+      args:
+        from: "$.paths./members.get.responses.404.content.application/json.schema"
+        to: "$.components.schemas.NotFoundError"
+    - command: update
+      reason: Use the reference instead of the inline copy
+      args:
+        target: "$.paths./members.get.responses.404.content.application/json.schema"
+        value:
+          $ref: "#/components/schemas/NotFoundError"

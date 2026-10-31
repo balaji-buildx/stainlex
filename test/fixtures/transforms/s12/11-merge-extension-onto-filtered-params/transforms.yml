@@ -1,0 +1,9 @@
+openapi:
+  transforms:
+    - command: merge
+      reason: Terraform has no use for pagination
+      args:
+        target: '$.paths..parameters[?(@.name == "limit")]'
+        value:
+          schema:
+            x-stainless-skip: ["terraform"]

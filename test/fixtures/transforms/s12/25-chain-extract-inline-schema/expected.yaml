@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /members:
+    get:
+      operationId: listMembers
+      responses:
+        '404':
+          description: Missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotFoundError"
+components:
+  schemas:
+    Member:
+      type: object
+    NotFoundError:
+      type: object
+      properties:
+        message:
+          type: string

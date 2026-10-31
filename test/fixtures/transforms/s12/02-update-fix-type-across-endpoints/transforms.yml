@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: update
+      reason: Account ids are strings
+      args:
+        target: '$.paths..parameters[?(@.name == "account_id")].schema.type'
+        value: "string"

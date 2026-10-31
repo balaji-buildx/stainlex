@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: update
+      reason: Ship the new version number
+      args:
+        target: "$.info.version"
+        value: "2.0.0"

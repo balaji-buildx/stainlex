@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: move
+      reason: Use PascalCase names
+      args:
+        from: "$.components.schemas.member_response"
+        to: "$.components.schemas.MemberResponse"

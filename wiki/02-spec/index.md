@@ -50,7 +50,7 @@ documented key at exactly one owning feature.
 | **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | in-progress |
 | **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | in-progress |
 | **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | in-progress |
-| **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | specified |
+| **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | built |
 | **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | in-progress |
 | **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | in-progress |
 | **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | specified |

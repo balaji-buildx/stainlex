@@ -1,0 +1,27 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /members:
+    post:
+      operationId: createMember
+      responses:
+        '400':
+          description: Bad.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+components:
+  schemas:
+    Member:
+      type: object
+    BadRequestError:
+      type: object
+      properties:
+        message:
+          type: string

@@ -1,7 +1,7 @@
 ---
 id: F5
 title: OpenAPI transforms
-status: specified
+status: built
 area: core
 phase: 1
 depends_on: [F1, F4]
@@ -91,7 +91,8 @@ every later stage sees only the transformed spec.
 - S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
 - S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
 
-**Acceptance**
+**Acceptance** (5 is met by 32 fixtures in `test/fixtures/transforms/s12/`, rebuilt in stainlex's own names from the 2026-05-10 captures of the
+reference and the guide; `31-remove-useless-after-upstream-fix` is built from F5's table, as no capture shows `Transform/Useless`)
 1. `{command: remove, reason: hide internal, args: {target: "$.components.schemas.Account.properties.internal"}}`
    removes the property from every generated SDK type.
 2. `update` with `template: true` and `value: "Acme {{value}}"` rewrites every matched `description`.
@@ -141,6 +142,12 @@ documented anywhere stainlex can cite, so each is reported, not honoured.
   apply would lose data without a word, against P1.
 - A `move` whose `to` lies inside its own `from` fails as "not a single match", with a message saying the move would
   remove what it moved. Run as a copy and then a removal, it would silently delete the node.
+- A `move` whose `to` contains its own `from` (an ancestor) fails as "not a single match", with a message saying the
+  copy would overwrite what it moves from. Run as a copy and then a removal, it would delete from the copied content.
+- A target that puts a wildcard inside a path key, such as `$.paths./beta/*.get.summary`, selects nothing: JSONPath-Plus
+  reads `/beta/*` as one literal key (checked against the library). The transforms reference writes one example this
+  way, so stainlex fails it as "no node matched" (fixture `32-update-wildcard-inside-a-path-key-matches-nothing`), and
+  the rebuilt wildcard example uses `$.paths.*.get.summary`. If Stainless expands such keys, this is a dialect gap to close.
 - A node a transform wrote has no spec position, because no spec file holds it. Its findings name the transform entry
   as their config location, and the nearest node that came from the spec as their spec location. A node a transform
   copied or moved keeps the lines it was copied from.
