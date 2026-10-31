@@ -1,4 +1,5 @@
 import type { IOpenApiDiscriminator } from './i-openapi-discriminator.js';
+import type { IOpenApiModelExtension } from './i-openapi-model-extension.js';
 
 /**
  * One member of an `enum`: any JSON value, because OpenAPI allows object and array members.
@@ -78,6 +79,23 @@ export interface IOpenApiSchema {
   'x-stainless-const'?: boolean;
   /** `true` confirms an untyped schema means any JSON value (F8). */
   'x-stainless-any'?: boolean;
+  /** Marks the schema deprecated; on a declared model, so is the model (F7). */
+  deprecated?: boolean;
+  /**
+   * Declares the schema a model: `<resource>.<model>`, or an object with that `path` and any model
+   * config key (F8). Read as untrusted: its shape is checked where it is read.
+   */
+  'x-stainless-model'?: string | IOpenApiModelExtension;
+  /** Leaves the schema out of every SDK (`true`), or out of the listed languages (F8). */
+  'x-stainless-skip'?: boolean | string[];
+  /** Keeps the schema from becoming a named model, in every language or the listed ones (F8). */
+  'x-stainless-model-skip'?: boolean | string[];
+  /** Makes the schema a named model only in the listed languages (F8). */
+  'x-stainless-model-only'?: string[];
+  /** The deprecation message of a deprecated schema (F8). */
+  'x-stainless-deprecation-message'?: string;
+  /** On a request body's schema: a name for its params type, or `false` for none (F8). */
+  'x-stainless-param'?: string | boolean;
   /** Parallel to `enum`: each member's description (S11). */
   'x-enum-descriptions'?: string[];
 }

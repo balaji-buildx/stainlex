@@ -1,4 +1,5 @@
 import {
+  type ICasingModel,
   type IMethodModel,
   type IParameterModel,
   type IUnmodelledShape,
@@ -52,10 +53,15 @@ export class ResourceMethodService {
    *
    * @param resourceName - the snake_case resource name, for error messages.
    * @param method - the method.
+   * @param casing - the SDK model's casing, for the method and argument names.
    * @returns the member, with no doc comment: the SDK model carries no method description yet.
    * @throws UnwritableSdkModelException for a shape M0 does not write.
    */
-  buildMethodMember(resourceName: string, method: IMethodModel): ITypeScriptMember {
+  buildMethodMember(
+    resourceName: string,
+    method: IMethodModel,
+    casing: ICasingModel,
+  ): ITypeScriptMember {
     const subject = `method ${resourceName}.${method.name}`;
     if (!clientHttpHelperMethods.includes(method.httpMethod)) {
       throw new UnwritableSdkModelException(
@@ -73,7 +79,7 @@ export class ResourceMethodService {
     const signature = [
       ...positional.map(
         (parameter) =>
-          `${this.typeScriptNamingService.toCamelCase(parameter.wireName)}: ${this.typeDeclarationService.renderType(parameter.type)}`,
+          `${this.typeScriptNamingService.toCamelCase(parameter.wireName, casing)}: ${this.typeDeclarationService.renderType(parameter.type)}`,
       ),
       ...(paramsArgument === null
         ? []
@@ -82,19 +88,26 @@ export class ResourceMethodService {
     ];
     const requestOptions =
       paramsArgument === null ? 'options' : `{ ${paramsArgument}, ...options }`;
-    const responseType =
-      method.responseType === null
-        ? 'void'
-        : this.typeDeclarationService.renderType(method.responseType);
-    const methodName = this.typeScriptNamingService.toCamelCase(method.name);
+    const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
     return {
       docComment: null,
       code: [
-        `${methodName}(${signature.join(', ')}): APIPromise<${responseType}> {`,
-        `return this._client.${method.httpMethod}(${this.renderPath(method.path)}, ${requestOptions});`,
+        `${methodName}(${signature.join(', ')}): APIPromise<${this.renderResponseType(method)}> {`,
+        `return this._client.${method.httpMethod}(${this.renderPath(method.path, casing)}, ${requestOptions});`,
         '}',
       ].join('\n'),
     };
+  }
+
+  /**
+   * Writes the type the method resolves to: its response type's inferred name, which the resource
+   * file declares, else the response type itself (a model), else `void`.
+   */
+  private renderResponseType(method: IMethodModel): string {
+    if (method.responseType === null) {
+      return 'void';
+    }
+    return method.responseTypeName ?? this.typeDeclarationService.renderType(method.responseType);
   }
 
   /**
@@ -241,14 +254,14 @@ export class ResourceMethodService {
   /**
    * Writes the path: a string literal, or a template that percent-encodes each path parameter.
    */
-  private renderPath(path: string): string {
+  private renderPath(path: string, casing: ICasingModel): string {
     if (!path.includes('{')) {
       return JSON.stringify(path);
     }
     const template = path.replace(
       pathParameterPattern,
       (_segment, wireName: string) =>
-        `\${encodeURIComponent(${this.typeScriptNamingService.toCamelCase(wireName)})}`,
+        `\${encodeURIComponent(${this.typeScriptNamingService.toCamelCase(wireName, casing)})}`,
     );
     return `\`${template}\``;
   }

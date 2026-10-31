@@ -11,7 +11,7 @@ import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import { MethodParameterService } from './method-parameter.service.js';
-import { createTypeReferenceService } from './type-reference.spec-support.js';
+import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -44,6 +44,9 @@ async function loadContext(
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
     isVariantTitleFirst: false,
+    modelNamesByShape: new Map<string, string>(),
+    ownModelPointer: null,
+    casing: defaultCasing,
   };
 }
 

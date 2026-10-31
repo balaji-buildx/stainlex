@@ -22,7 +22,10 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
+import { honouredExtensions } from '../constants/honoured-extensions.constant.js';
+import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
 import type { IExtensionScanTargets } from '../interfaces/i-extension-scan-targets.js';
+import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
@@ -46,8 +49,10 @@ const typescriptOnly: IExtensionScanTargets = {
 interface IScanOptions {
   targets?: IExtensionScanTargets;
   transforms?: readonly ITransformConfig[];
-  /** The honoured extensions; none by default. */
+  /** The honoured extensions, honoured anywhere; none by default. */
   honoured?: readonly string[];
+  /** The honoured extensions with their scopes, in place of `honoured`. */
+  scopedHonoured?: readonly IHonouredExtension[];
   /** The component schemas a declared model names; every one by default. */
   writtenModels?: readonly string[];
   /** Whether every endpoint is bound to a method; true by default. */
@@ -102,7 +107,8 @@ async function scan(
       unhonouredKeyReportService,
       specReachabilityService: new SpecReachabilityService(specPointerService),
     },
-    options.honoured ?? [],
+    options.scopedHonoured ??
+      (options.honoured ?? []).map((name) => ({ name, scope: HonouredExtensionScope.anywhere })),
   ).scan(
     spec,
     {
@@ -396,5 +402,42 @@ describe('ExtensionScanService', () => {
     });
 
     expect(diagnostics).toEqual([]);
+  });
+
+  it('honours a model extension only on a declared model, and x-stainless-model only on a component schema', async () => {
+    const lines = [
+      'paths:',
+      '  /accounts:',
+      '    get:',
+      '      x-stainless-deprecation-message: Gone.',
+      '      deprecated: true',
+      '      responses:',
+      '        "200":',
+      '          description: ok',
+      '          content:',
+      '            application/json:',
+      '              schema:',
+      '                type: object',
+      '                x-stainless-model: accounts.inline',
+      '                properties: { part: { $ref: "#/components/schemas/Nested" } }',
+      'components:',
+      '  schemas:',
+      '    Account: { type: object, x-stainless-model: accounts.account, x-stainless-skip: [go] }',
+      '    Nested: { type: object, x-stainless-skip: true }',
+    ];
+
+    const diagnostics = await scan(lines, {
+      writtenModels: ['Account'],
+      scopedHonoured: honouredExtensions,
+    });
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      ['Config/NotYetHonoured', '/paths/~1accounts/get/x-stainless-deprecation-message'],
+      [
+        'Config/NotYetHonoured',
+        '/paths/~1accounts/get/responses/200/content/application~1json/schema/x-stainless-model',
+      ],
+      ['Config/NotYetHonoured', '/components/schemas/Nested/x-stainless-skip'],
+    ]);
   });
 });

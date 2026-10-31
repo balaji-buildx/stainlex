@@ -37,6 +37,12 @@ export interface IMethodModel {
   /** The JSON type of the success response, or `null` when it has no JSON body. */
   responseType: TypeReference | null;
   /**
+   * The response type's inferred name, `<Resource><Method>Response`, for example
+   * `AccountListResponse`. Set exactly when {@link responseType} is set and is not a model, which is
+   * named already (F7, inferred names).
+   */
+  responseTypeName: string | null;
+  /**
    * The media type of the success response's body, or `null` when it has none (a `204`).
    *
    * @remarks

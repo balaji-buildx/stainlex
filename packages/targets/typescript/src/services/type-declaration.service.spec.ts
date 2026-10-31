@@ -6,7 +6,9 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule } from '@stainlex/openapi';
 import {
   createSdkModelModule,
+  defaultInitialisms,
   HttpMethod,
+  ModelNamingService,
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
   type ISdkModel,
@@ -27,7 +29,7 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/shapes/', import.meta.url),
 );
 const context = { generatorVersion: '0.0.0-test' };
-const typeScriptNamingService = new TypeScriptNamingService();
+const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
 const typeDeclarationService = new TypeDeclarationService(typeScriptNamingService);
 const text: IPrimitiveTypeReference = {
   kind: TypeReferenceKind.primitive,
@@ -145,25 +147,30 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     );
 
     expect(() =>
-      resourceMethodService.buildMethodMember('things', {
-        name: 'create',
-        httpMethod: HttpMethod.post,
-        path: '/things',
-        parameters: [
-          {
-            wireName: 'type',
-            location: ParameterLocation.body,
-            type: { kind: TypeReferenceKind.constant, value: 'thing', isNullable: false },
-            isRequired: true,
-            isPositional: false,
-          },
-        ],
-        paramsTypeName: 'ThingCreateParams',
-        requestMediaType: 'application/json',
-        responseType: null,
-        responseMediaType: null,
-        unmodelledShapes: [],
-      }),
+      resourceMethodService.buildMethodMember(
+        'things',
+        {
+          name: 'create',
+          httpMethod: HttpMethod.post,
+          path: '/things',
+          parameters: [
+            {
+              wireName: 'type',
+              location: ParameterLocation.body,
+              type: { kind: TypeReferenceKind.constant, value: 'thing', isNullable: false },
+              isRequired: true,
+              isPositional: false,
+            },
+          ],
+          paramsTypeName: 'ThingCreateParams',
+          requestMediaType: 'application/json',
+          responseType: null,
+          responseTypeName: null,
+          responseMediaType: null,
+          unmodelledShapes: [],
+        },
+        { initialisms: defaultInitialisms, overrides: [] },
+      ),
     ).toThrow(UnwritableSdkModelException);
   });
 

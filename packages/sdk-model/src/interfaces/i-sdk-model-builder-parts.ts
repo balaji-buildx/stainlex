@@ -5,8 +5,12 @@ import type { ClientModelService } from '../services/client-model.service.js';
 import type { ConfigKeyOrderService } from '../services/config-key-order.service.js';
 import type { EndpointAccountingService } from '../services/endpoint-accounting.service.js';
 import type { ExtensionScanService } from '../services/extension-scan.service.js';
+import type { ModelDeclarationService } from '../services/model-declaration.service.js';
 import type { ModelDefinitionService } from '../services/model-definition.service.js';
+import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { ModelRecommendationService } from '../services/model-recommendation.service.js';
 import type { ResourceMappingService } from '../services/resource-mapping.service.js';
+import type { TypeReferenceService } from '../services/type-reference.service.js';
 
 /**
  * The services the builder runs, one per part of the SDK model.
@@ -22,12 +26,20 @@ export interface ISdkModelBuilderParts {
   endpointAccountingService: EndpointAccountingService;
   /** Checks the spec's `x-stainless-*` extensions against F8's catalogue. */
   extensionScanService: ExtensionScanService;
-  /** Resolves and defines the declared models. */
+  /** Reads the declared models from the config and the spec. */
+  modelDeclarationService: ModelDeclarationService;
+  /** Defines the declared models. */
   modelDefinitionService: ModelDefinitionService;
+  /** Reads `custom_casings` into the casing model. */
+  modelNamingService: ModelNamingService;
+  /** Recommends a model for a schema several methods use. */
+  modelRecommendationService: ModelRecommendationService;
   /** Maps the config's resources and methods. */
   resourceMappingService: ResourceMappingService;
   /** Builds the client. */
   clientModelService: ClientModelService;
+  /** Fingerprints each declared model's schema, so an inline copy of it is that model. */
+  typeReferenceService: TypeReferenceService;
   /** Hashes the input files' raw bytes. */
   inputHashService: InputHashService;
   /** Answers whether an edition switch the SDK model honours is on (F3). */

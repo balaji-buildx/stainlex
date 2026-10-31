@@ -4,6 +4,7 @@ export {
   mockServerPort,
   testBaseUrlVariable,
 } from './constants/mock-server-address.constant.js';
+export { defaultInitialisms } from './constants/default-initialisms.constant.js';
 export { jsonMediaType } from './constants/openapi.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';
@@ -13,9 +14,11 @@ export { SecuritySchemeKind } from './enums/security-scheme-kind.enum.js';
 export { TypeReferenceKind } from './enums/type-reference-kind.enum.js';
 export { UnmodelledShapeKind } from './enums/unmodelled-shape-kind.enum.js';
 export type { IArrayTypeReference } from './interfaces/i-array-type-reference.js';
+export type { ICasingModel } from './interfaces/i-casing-model.js';
 export type { IClientModel } from './interfaces/i-client-model.js';
 export type { IClientOptionModel } from './interfaces/i-client-option-model.js';
 export type { IConstantTypeReference } from './interfaces/i-constant-type-reference.js';
+export type { ICustomCasingModel } from './interfaces/i-custom-casing-model.js';
 export type { IEnumMemberModel } from './interfaces/i-enum-member-model.js';
 export type { IEnumTypeReference } from './interfaces/i-enum-type-reference.js';
 export type { IEnvironmentModel } from './interfaces/i-environment-model.js';
@@ -23,6 +26,7 @@ export type { IMethodModel } from './interfaces/i-method-model.js';
 export type { IModelDefinition } from './interfaces/i-model-definition.js';
 export type { IModelTypeReference } from './interfaces/i-model-type-reference.js';
 export type { IObjectTypeReference } from './interfaces/i-object-type-reference.js';
+export type { IPackageConstantModel } from './interfaces/i-package-constant-model.js';
 export type { IParameterModel } from './interfaces/i-parameter-model.js';
 export type { IPrimitiveTypeReference } from './interfaces/i-primitive-type-reference.js';
 export type { IPropertyModel } from './interfaces/i-property-model.js';

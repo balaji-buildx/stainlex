@@ -32,4 +32,25 @@ export interface IModelDefinition {
   nonObjectType: TypeReference | null;
   /** The schema's `description`, or `null` when it has none. */
   description: string | null;
+  /**
+   * The type name of the model this one re-exports, for an alias model (`type: alias`), or `null`.
+   * An alias has no fields of its own.
+   */
+  aliasOf: string | null;
+  /**
+   * The deprecation message, `''` for a model deprecated without one, or `null` when it is not
+   * deprecated: from `deprecated` in the config, else the schema's `deprecated` and
+   * `x-stainless-deprecation-message`.
+   */
+  deprecation: string | null;
+  /** The type name of the model's params counterpart, from `param_model`, or `null`. */
+  paramsModelName: string | null;
+  /**
+   * The targets that do not generate this model as a named type, in the config reference's language
+   * order, `node` read as `typescript`: from `skip` and `only`, and the schema's `x-stainless-skip`,
+   * `x-stainless-model-skip` and `x-stainless-model-only`. Writers never re-read those keys.
+   */
+  excludedTargets: readonly string[];
+  /** `force_generation: true`: the model is generated even when no endpoint uses it. */
+  isForced: boolean;
 }

@@ -227,10 +227,13 @@ export class UnionModelService {
     context: ISchemaContext,
   ): string | null {
     const title = variant.target?.title;
-    const titleName = title === undefined ? null : this.modelNamingService.resolveTypeName(title);
+    const titleName =
+      title === undefined ? null : this.modelNamingService.resolveTypeName(title, context.casing);
     const componentName = this.readComponentName(variant);
     const referenceName =
-      componentName === undefined ? null : this.modelNamingService.resolveTypeName(componentName);
+      componentName === undefined
+        ? null
+        : this.modelNamingService.resolveTypeName(componentName, context.casing);
     return context.isVariantTitleFirst
       ? (titleName ?? referenceName)
       : (referenceName ?? titleName);

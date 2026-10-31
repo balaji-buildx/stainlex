@@ -1,5 +1,7 @@
+import type { ICasingModel } from './i-casing-model.js';
 import type { IClientModel } from './i-client-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
+import type { IPackageConstantModel } from './i-package-constant-model.js';
 import type { IResourceModel } from './i-resource-model.js';
 
 /**
@@ -20,8 +22,15 @@ export interface ISdkModel {
   client: IClientModel;
   /** The top-level resources, in the config's source order. */
   resources: readonly IResourceModel[];
-  /** The declared models, in the config's source order across resources. */
+  /**
+   * The declared models: the config's, in source order across resources (`$shared` included), then
+   * those the spec declares with `x-stainless-model`, in spec order.
+   */
   models: readonly IModelDefinition[];
+  /** The casing every target writer applies to the names the SDK model leaves uncased (F7). */
+  casing: ICasingModel;
+  /** The values the root package exports, from `constants.package`, in config order (F7). */
+  packageConstants: readonly IPackageConstantModel[];
   /** How many spec endpoints a method is bound to, for `.stats.yml` (F6, F34). */
   configuredEndpointCount: number;
   /** The MD5 of the spec file's raw bytes, for `.stats.yml` (D24). */

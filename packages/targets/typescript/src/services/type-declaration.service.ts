@@ -102,27 +102,74 @@ export class TypeDeclarationService {
   }
 
   /**
-   * Declares a model as an exported interface.
+   * Declares a model: an exported interface of its properties, or a type alias of the model an alias
+   * model re-exports. A deprecated model's doc comment carries `@deprecated` and its message.
    *
    * @param model - the declared model.
-   * @returns the interface declaration, one member per property in spec order.
-   * @throws UnwritableSdkModelException for a model that composes declared models or has
-   *   `additionalProperties`, which an interface of its properties would drop.
+   * @returns the declaration, one member per property in spec order.
+   * @throws UnwritableSdkModelException for a model whose schema is not an object, one that
+   *   composes declared models or has `additionalProperties`, which an interface of its properties
+   *   would drop, and one linked to a params model, whose conversion helpers are not written yet.
    */
   buildModelDeclaration(model: IModelDefinition): ITypeScriptDeclaration {
+    const subject = `model ${model.name}`;
+    if (model.paramsModelName !== null) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        `param_model ${model.paramsModelName} needs conversion helpers, which are written from F21 (M1b)`,
+      );
+    }
+    const docComment = this.buildModelDocComment(model);
+    if (model.aliasOf !== null) {
+      return {
+        ...this.buildInterface(model.name, docComment, []),
+        kind: TypeScriptDeclarationKind.typeAlias,
+        initializer: model.aliasOf,
+      };
+    }
     if (model.nonObjectType !== null) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
-        `model ${model.name}`,
+        subject,
         `a declared model whose schema is a ${model.nonObjectType.kind}, not an object, is written from F21 (M1b)`,
       );
     }
-    this.assertObjectWritable(`model ${model.name}`, model, true);
+    this.assertObjectWritable(subject, model, true);
     return this.buildInterface(
       model.name,
-      model.description,
+      docComment,
       model.properties.map((property) => this.buildPropertyMember(property)),
     );
+  }
+
+  /**
+   * Declares a method's response type under its inferred name: an interface for an object with
+   * named properties only, else a type alias of the type.
+   *
+   * @param name - the inferred name, for example `AccountListResponse`.
+   * @param type - the response type, which is not a model.
+   * @returns the declaration.
+   * @throws UnwritableSdkModelException for a type this writer cannot write.
+   */
+  buildResponseDeclaration(name: string, type: TypeReference): ITypeScriptDeclaration {
+    if (
+      type.kind === TypeReferenceKind.object &&
+      !type.isNullable &&
+      type.additionalProperties === null
+    ) {
+      this.assertObjectWritable(`response type ${name}`, type, true);
+      return this.buildInterface(
+        name,
+        null,
+        type.properties.map((property) => this.buildPropertyMember(property)),
+      );
+    }
+    return {
+      ...this.buildInterface(name, null, []),
+      kind: TypeScriptDeclarationKind.typeAlias,
+      initializer: this.renderType(type),
+    };
   }
 
   /**
@@ -252,6 +299,18 @@ export class TypeDeclarationService {
       docComment: property.description,
       code: `${key}${optionalMarker}: ${this.renderType(property.type)};`,
     };
+  }
+
+  /**
+   * Writes a model's doc comment: its description, then `@deprecated` with any message.
+   */
+  private buildModelDocComment(model: IModelDefinition): string | null {
+    if (model.deprecation === null) {
+      return model.description;
+    }
+    const deprecated =
+      model.deprecation === '' ? '@deprecated' : `@deprecated ${model.deprecation}`;
+    return model.description === null ? deprecated : `${model.description}\n\n${deprecated}`;
   }
 
   /**

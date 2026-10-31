@@ -7,18 +7,22 @@ import { HttpMethod } from '../enums/http-method.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
-import type { MethodParameterService } from './method-parameter.service.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ModelNamingService } from './model-naming.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
 
 /** The method shorthand: a lowercase HTTP verb, one space, and a path beginning `/` (F6). */
 const methodShorthandPattern = new RegExp(`^(?:${Object.values(HttpMethod).join('|')}) /\\S*$`);
+
+/** The reserved resource that holds models shared across resources, and no methods of its own. */
+const sharedResourceName = '$shared';
 
 /** A success status: `200`–`299`, or the `2XX` range. */
 const successStatusPattern = /^2(?:\d\d|XX)$/;
@@ -33,20 +37,21 @@ const successStatusPattern = /^2(?:\d\d|XX)$/;
  *
  * Each method records the media types of its request body and success response, and every part of
  * the endpoint the SDK model cannot describe, so a target writer refuses what it cannot write
- * instead of dropping it (P1).
+ * instead of dropping it (P1). Its params and response types are named from the resource's type
+ * prefix (F7). `$shared` is a resource only when it has methods; otherwise it holds models alone.
  */
 export class ResourceMappingService {
   /**
    * @param keyPathService - writes the key path of a method, for its findings' position.
-   * @param modelNamingService - names each method's params type.
+   * @param modelNamingService - names each resource's type prefix.
    * @param typeReferenceService - types each method's response.
-   * @param methodParameterService - builds each method's parameters.
+   * @param methodParts - builds each method's parameters, and names its params and response types.
    */
   constructor(
     private readonly keyPathService: KeyPathService,
     private readonly modelNamingService: ModelNamingService,
     private readonly typeReferenceService: TypeReferenceService,
-    private readonly methodParameterService: MethodParameterService,
+    private readonly methodParts: IMethodMappingParts,
   ) {}
 
   /**
@@ -57,16 +62,30 @@ export class ResourceMappingService {
    *   endpoint is not in the spec is left out and reported as `Endpoint/NotFound`.
    */
   mapResources(context: ISdkModelBuildContext): IResourceModel[] {
-    return context.keyOrder.listChildNames(['resources']).map((resourceName) => ({
-      name: resourceName,
-      methods: this.mapMethods(resourceName, context),
-      subresources: [],
-    }));
+    return context.keyOrder
+      .listChildNames(['resources'])
+      .filter(
+        (resourceName) =>
+          resourceName !== sharedResourceName ||
+          context.keyOrder.listChildNames(['resources', resourceName, 'methods']).length > 0,
+      )
+      .map((resourceName) => ({
+        name: resourceName,
+        methods: this.mapMethods(resourceName, context),
+        subresources: [],
+      }));
   }
 
   private mapMethods(resourceName: string, context: ISdkModelBuildContext): IMethodModel[] {
-    const methods = context.config.resources?.[resourceName]?.methods ?? {};
+    const resourceConfig = context.config.resources?.[resourceName];
+    const methods = resourceConfig?.methods ?? {};
     const parentTokens = ['resources', resourceName, 'methods'];
+    const typePrefix = this.modelNamingService.resolveTypePrefix(
+      [resourceName],
+      resourceConfig?.standalone_api === true,
+      resourceConfig?.use_namespace_in_type_names === true,
+      context.casing,
+    );
     return context.keyOrder.listChildNames(parentTokens).flatMap((methodName) => {
       const shorthand = methods[methodName];
       if (typeof shorthand !== 'string') {
@@ -75,7 +94,7 @@ export class ResourceMappingService {
       const endpoint = this.findEndpoint(shorthand, [...parentTokens, methodName], context);
       return endpoint === null
         ? []
-        : [this.buildMethod(resourceName, methodName, endpoint, context)];
+        : [this.buildMethod(typePrefix, [...parentTokens, methodName], endpoint, context)];
     });
   }
 
@@ -109,28 +128,31 @@ export class ResourceMappingService {
   }
 
   private buildMethod(
-    resourceName: string,
-    methodName: string,
+    typePrefix: string,
+    methodTokens: readonly string[],
     endpoint: IEndpoint,
     context: ISdkModelBuildContext,
   ): IMethodModel {
-    const parameters = this.methodParameterService.buildParameters(endpoint, context);
+    const { methodParameterService, methodTypeNamingService } = this.methodParts;
+    const parameters = methodParameterService.buildParameters(endpoint, context);
     const hasParamsObject = parameters.some((parameter) => !parameter.isPositional);
     const successStatus = this.findSuccessStatus(endpoint);
     const successResponse =
       successStatus === undefined ? undefined : endpoint.operation.responses?.[successStatus];
     const successContent = successResponse?.content;
     const requestMediaType = this.resolveMediaType(endpoint.operation.requestBody?.content);
+    const responseType = this.buildResponseType(endpoint, successStatus, context);
     return {
-      name: methodName,
+      name: methodTokens.at(-1) ?? '',
       httpMethod: endpoint.httpMethod,
       path: endpoint.path,
       parameters,
       paramsTypeName: hasParamsObject
-        ? this.modelNamingService.resolveParamsTypeName(resourceName, methodName)
+        ? methodTypeNamingService.claimParamsTypeName(typePrefix, methodTokens, endpoint, context)
         : null,
       requestMediaType,
-      responseType: this.buildResponseType(endpoint, successStatus, context),
+      responseType,
+      responseTypeName: this.nameResponseType(responseType, typePrefix, methodTokens, context),
       responseMediaType: this.resolveMediaType(successContent),
       unmodelledShapes: this.listUnmodelledShapes(
         endpoint,
@@ -139,6 +161,25 @@ export class ResourceMappingService {
         successResponse,
       ),
     };
+  }
+
+  /**
+   * Names a response type that is not a model, which is named already; `null` for no response.
+   */
+  private nameResponseType(
+    responseType: TypeReference | null,
+    typePrefix: string,
+    methodTokens: readonly string[],
+    context: ISdkModelBuildContext,
+  ): string | null {
+    if (responseType === null || responseType.kind === TypeReferenceKind.model) {
+      return null;
+    }
+    return this.methodParts.methodTypeNamingService.claimResponseTypeName(
+      typePrefix,
+      methodTokens,
+      context,
+    );
   }
 
   /**

@@ -119,7 +119,11 @@ export const stainlessConfigSchema: SchemaObject = {
     openapi: openapiSchema,
     streaming: streamingSchema,
     constants: group('Constants exported from the root package (Python and TypeScript).', {
-      package: { type: 'object', description: 'Values exported from the SDK root package.' },
+      package: {
+        type: 'object',
+        additionalProperties: { type: ['string', 'number', 'boolean'] },
+        description: 'Values exported from the SDK root package: strings, numbers or booleans.',
+      },
     }),
     diagnostics: diagnosticsSchema,
   },

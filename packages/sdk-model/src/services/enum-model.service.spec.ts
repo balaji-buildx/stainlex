@@ -13,7 +13,7 @@ import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
-import { createTypeReferenceService } from './type-reference.spec-support.js';
+import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
 const specPath = fileURLToPath(
   new URL('../../../../test/fixtures/sdk-model/shapes/openapi.yml', import.meta.url),
@@ -47,6 +47,9 @@ async function typeSchema(schema: IOpenApiSchema): Promise<ITypedSchema> {
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
     isVariantTitleFirst: true,
+    modelNamesByShape: new Map<string, string>(),
+    ownModelPointer: null,
+    casing: defaultCasing,
   };
   const type = typeReferenceService.buildTypeReference(schema, context, [
     'components',

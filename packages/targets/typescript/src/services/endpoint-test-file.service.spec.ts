@@ -7,6 +7,7 @@ import { createOpenapiModule } from '@stainlex/openapi';
 import {
   createSdkModelModule,
   HttpMethod,
+  ModelNamingService,
   type IMethodModel,
   type IModelDefinition,
   type IPrimitiveTypeReference,
@@ -111,6 +112,7 @@ function buildMethod(
     paramsTypeName: parameters.length === 0 ? null : 'ThingParams',
     requestMediaType: null,
     responseType: null,
+    responseTypeName: null,
     responseMediaType: null,
     unmodelledShapes: [],
   };
@@ -131,7 +133,9 @@ function buildThingsModel(
 const acme = await loadAcmeModel();
 
 describe('EndpointTestFileService', () => {
-  const service = new EndpointTestFileService(new TypeScriptNamingService());
+  const service = new EndpointTestFileService(
+    new TypeScriptNamingService(new ModelNamingService()),
+  );
   const [accounts] = acme.resources;
   if (accounts === undefined) {
     throw new Error('the acme M0 fixture has the accounts resource');
@@ -274,6 +278,11 @@ describe('EndpointTestFileService', () => {
       composedModels: [],
       unmergedTypes: [],
       nonObjectType: null,
+      aliasOf: null,
+      deprecation: null,
+      paramsModelName: null,
+      excludedTargets: [],
+      isForced: false,
       properties: [
         { wireName: 'label', type: text, isRequired: true, description: null },
         { wireName: 'parent', type: nodeModelReference, isRequired: false, description: null },

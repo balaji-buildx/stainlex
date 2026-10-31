@@ -101,6 +101,17 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
 - **Determinism (P3).** The name of a type depends only on the spec, the config and the edition. It
   never depends on traversal order or hash order.
 
+**Builder's rulings (M1a task 16, D38).** Each is UNCONFIRMED until a Stainless source settles it.
+- Moving a schema between `$ref` and inline never renames it: an inline object schema equal to a declared
+  model's schema (same JSON, key order aside) is that model.
+- Without `use_namespace_in_type_names: true`, only a resource's own name prefixes its inferred types, as in
+  Anthropic's `BatchCreateParams` for `messages.batches`.
+- A `Name/Collision` fallback appends the next free number from 2 (`AccountCreateParams2`).
+- The `Schema/CannotInferName` placeholder is `Unnamed<Role>` (`UnnamedParams`, `UnnamedResponse`).
+- A plain-string `custom_casings` entry is the term's PascalCase and Capital Words spelling.
+- Every declared model is still written whether or not an endpoint uses it, so `force_generation` changes
+  no TypeScript output yet.
+
 **Stainless behaviour honoured**
 - The model, alias, casing and constants keys come from S3.
 - The model guidance (one per resource, consider a model at 3+ uses) comes from S15.
@@ -130,7 +141,11 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
 4. A union whose variants carry `title: Card` and `title: Bank` gets variants named `Card` and `Bank`
    under edition `2026-02-23`, and the ref names under `prefer_title_over_refnames: false`.
 5. For three published Stainless SDKs on edition `2025-10-08`, stainlex's v1 normalizer reproduces every
-   exported type name listed in their `api.md`.
+   exported type name listed in their `api.md`. In M1 this is checked two ways
+   ([M1 design §9](../07-implementation/phase-1/m1-design-v1.md)):
+   - on the synthetic fixture `test/fixtures/acme/m1/`, whose exported type names equal the committed
+     list `exported-type-names.json`, each row naming the F7 rule it comes from;
+   - on Anthropic's `api.md`, as the parity case `surface.api-md-type-names` (M1b).
 
 ---
 

@@ -1,3 +1,4 @@
+import type { JsonValue } from '@stainlex/config';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { primitiveKindBySchemaType } from '../constants/primitive-kind-by-schema-type.constant.js';
@@ -36,6 +37,9 @@ import type { IValueConstraintsModel } from '../interfaces/i-value-constraints-m
  * - A multi-type schema (`[integer, number]`) stays `unknown`.
  */
 export class TypeReferenceService implements ISchemaTypeBuilder {
+  /** Each fingerprinted schema's fingerprint, so a schema met again is not serialised again. */
+  private readonly fingerprints = new WeakMap<IOpenApiSchema, string>();
+
   /**
    * @param parts - the reference resolver, the pointer service, the schema diagnostics and the enum,
    *   union and object services.
@@ -110,6 +114,28 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       followedReferences.push(reference);
     }
     return current;
+  }
+
+  /**
+   * Writes a schema's shape as a string that two equal schemas share, whatever their key order.
+   *
+   * @param schema - the schema, as it is written (a `$ref` is not followed).
+   * @returns its JSON with every object's keys sorted. Used to compare shapes, never as output.
+   */
+  fingerprintSchema(schema: IOpenApiSchema): string {
+    const cached = this.fingerprints.get(schema);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const fingerprint = JSON.stringify(schema, (_key: string, value: JsonValue): JsonValue =>
+      typeof value === 'object' && value !== null && !Array.isArray(value)
+        ? Object.fromEntries(
+            Object.entries(value).sort(([left], [right]) => (left < right ? -1 : 1)),
+          )
+        : value,
+    );
+    this.fingerprints.set(schema, fingerprint);
+    return fingerprint;
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.buildType} */
@@ -192,6 +218,14 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (schema['x-stainless-any'] === true) {
       return this.toUnknown(schema.nullable === true);
     }
+    const shapeModelName = this.findModelByShape(schema, context, walk);
+    if (shapeModelName !== null) {
+      return {
+        kind: TypeReferenceKind.model,
+        name: shapeModelName,
+        isNullable: schema.nullable === true,
+      };
+    }
     const valueListType = this.parts.enumModelService.buildValueListType(
       schema,
       walk.jsonPointer,
@@ -208,6 +242,22 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       return schema.nullable === true ? { ...entry, isNullable: true } : entry;
     }
     return this.buildStructuredType(schema, context, walk);
+  }
+
+  /**
+   * Finds the declared model an inline object schema is a copy of, so it is that model (F7). The
+   * schema at the root of a model's own definition is that model, not a use of one.
+   */
+  private findModelByShape(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): string | null {
+    const isOwnSchema = walk.jsonPointer === context.ownModelPointer;
+    if (schema.properties === undefined || isOwnSchema || context.modelNamesByShape.size === 0) {
+      return null;
+    }
+    return context.modelNamesByShape.get(this.fingerprintSchema(schema)) ?? null;
   }
 
   /**

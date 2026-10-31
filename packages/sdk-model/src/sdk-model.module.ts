@@ -8,8 +8,12 @@ import { ConfigKeyOrderService } from './services/config-key-order.service.js';
 import { EndpointAccountingService } from './services/endpoint-accounting.service.js';
 import { ExtensionScanService } from './services/extension-scan.service.js';
 import { MethodParameterService } from './services/method-parameter.service.js';
+import { MethodTypeNamingService } from './services/method-type-naming.service.js';
+import { ModelAttributeService } from './services/model-attribute.service.js';
+import { ModelDeclarationService } from './services/model-declaration.service.js';
 import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelNamingService } from './services/model-naming.service.js';
+import { ModelRecommendationService } from './services/model-recommendation.service.js';
 import { ObjectModelService } from './services/object-model.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
@@ -46,8 +50,9 @@ export function createSdkModelModule(
     schemaDiagnosticService,
     enumModelService: new EnumModelService(schemaDiagnosticService),
     unionModelService: new UnionModelService(modelNamingService, schemaDiagnosticService),
-    objectModelService: new ObjectModelService(),
+    objectModelService: new ObjectModelService(schemaDiagnosticService),
   });
+  const specReachabilityService = new SpecReachabilityService(openapiModule.specPointerService);
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
     endpointAccountingService: new EndpointAccountingService(openapiModule.specPointerService),
@@ -56,24 +61,63 @@ export function createSdkModelModule(
         specPointerService: openapiModule.specPointerService,
         keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
         unhonouredKeyReportService: configModule.unhonouredKeyReportService,
-        specReachabilityService: new SpecReachabilityService(openapiModule.specPointerService),
+        specReachabilityService,
       },
       honouredExtensions,
     ),
+    modelDeclarationService: new ModelDeclarationService({
+      specPointerService: openapiModule.specPointerService,
+      transformTargetService: openapiModule.transformTargetService,
+      typeReferenceService,
+      modelNamingService,
+      modelAttributeService: new ModelAttributeService(schemaDiagnosticService),
+      schemaDiagnosticService,
+      keyPathService,
+    }),
     modelDefinitionService: new ModelDefinitionService(
       openapiModule.specPointerService,
-      modelNamingService,
       typeReferenceService,
     ),
-    resourceMappingService: new ResourceMappingService(
+    modelNamingService,
+    modelRecommendationService: new ModelRecommendationService(
+      specReachabilityService,
+      openapiModule.specPointerService,
+    ),
+    resourceMappingService: createResourceMappingService(
+      openapiModule,
       keyPathService,
       modelNamingService,
       typeReferenceService,
-      new MethodParameterService(typeReferenceService),
     ),
     clientModelService: new ClientModelService(modelNamingService, keyPathService),
+    typeReferenceService,
     inputHashService: openapiModule.inputHashService,
     editionService: configModule.editionService,
   });
   return { sdkModelBuilderService, modelNamingService };
+}
+
+/**
+ * Wires the resource mapping, with the method services it hands each method to.
+ *
+ * @param openapiModule - the openapi services; the pointer service reads request-body `$ref`s.
+ * @param keyPathService - writes each method's key path.
+ * @param modelNamingService - names each resource's type prefix and each method's types.
+ * @param typeReferenceService - types each method's parameters and response.
+ * @returns the resource-mapping service.
+ */
+function createResourceMappingService(
+  openapiModule: IOpenapiModule,
+  keyPathService: KeyPathService,
+  modelNamingService: ModelNamingService,
+  typeReferenceService: TypeReferenceService,
+): ResourceMappingService {
+  return new ResourceMappingService(keyPathService, modelNamingService, typeReferenceService, {
+    methodParameterService: new MethodParameterService(typeReferenceService),
+    methodTypeNamingService: new MethodTypeNamingService(
+      modelNamingService,
+      openapiModule.specPointerService,
+      keyPathService,
+    ),
+  });
 }

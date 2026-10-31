@@ -1,3 +1,5 @@
+import { ModelNamingService } from '@stainlex/sdk-model';
+
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
@@ -22,7 +24,7 @@ import { TypeScriptWriter } from './services/typescript.writer.js';
  * (architecture v2, goal 2), and its runtime files and Prettier configuration ship in this package.
  */
 export function createTypescriptModule(): ITypescriptModule {
-  const typeScriptNamingService = new TypeScriptNamingService();
+  const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
   const typeDeclarationService = new TypeDeclarationService(typeScriptNamingService);
   const sourceFileRendererService = new SourceFileRendererService();
   const prettierFormatter = new PrettierFormatter();

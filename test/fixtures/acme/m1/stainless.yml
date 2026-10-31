@@ -5,11 +5,24 @@ client_settings:
   opts:
     api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
 resources:
+  $shared:
+    models: { address: Address }
   accounts:
     models: { account: Account }
     methods:
       retrieve: get /accounts/{account_id}
       create: post /accounts
+      list: get /accounts
+  cards:
+    models:
+      card: '#/components/schemas/Card'
+      card_address: { type: alias, to: $shared.address }
+    methods:
+      issue: post /cards
+      retrieve: get /cards/{card_id}
+  api_keys:
+    methods:
+      create: post /api_keys
 readme:
   example_requests:
     default: { type: request, endpoint: post /accounts, params: { name: Jane } }

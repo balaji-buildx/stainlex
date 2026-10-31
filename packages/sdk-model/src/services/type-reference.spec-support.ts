@@ -1,5 +1,8 @@
 import type { IOpenapiModule } from '@stainlex/openapi';
 
+import { defaultInitialisms } from '../constants/default-initialisms.constant.js';
+import type { ICasingModel } from '../interfaces/i-casing-model.js';
+
 import { EnumModelService } from './enum-model.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { ObjectModelService } from './object-model.service.js';
@@ -22,6 +25,9 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     schemaDiagnosticService,
     enumModelService: new EnumModelService(schemaDiagnosticService),
     unionModelService: new UnionModelService(new ModelNamingService(), schemaDiagnosticService),
-    objectModelService: new ObjectModelService(),
+    objectModelService: new ObjectModelService(schemaDiagnosticService),
   });
 }
+
+/** The casing of a config with no `custom_casings`: the default initialisms and no overrides. */
+export const defaultCasing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };

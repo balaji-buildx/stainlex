@@ -1,3 +1,4 @@
+import { ModelNamingService } from '@stainlex/sdk-model';
 import { TypeScriptNamingService } from '@stainlex/target-typescript';
 
 import type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
@@ -18,7 +19,7 @@ import { TypeScriptPackageFilesService } from './services/typescript-package-fil
  * stateless and the README must case names exactly as the writer does.
  */
 export function createArtefactsModule(): IArtefactsModule {
-  const typeScriptNamingService = new TypeScriptNamingService();
+  const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
   const readmeExampleCallService = new ReadmeExampleCallService(typeScriptNamingService);
   const typeScriptPackageFilesService = new TypeScriptPackageFilesService();
   return {

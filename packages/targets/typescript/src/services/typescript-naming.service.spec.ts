@@ -1,9 +1,13 @@
+import { defaultInitialisms, ModelNamingService, type ICasingModel } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
+/** The casing of a config with no `custom_casings`. */
+const casing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
+
 describe('TypeScriptNamingService', () => {
-  const naming = new TypeScriptNamingService();
+  const naming = new TypeScriptNamingService(new ModelNamingService());
 
   it.each([
     ['account_id', 'accountID'],
@@ -12,12 +16,12 @@ describe('TypeScriptNamingService', () => {
     ['retrieve', 'retrieve'],
     ['list_all', 'listAll'],
   ])('camelCases %s as %s, upper-casing initialisms after the first word', (name, expected) => {
-    expect(naming.toCamelCase(name)).toBe(expected);
+    expect(naming.toCamelCase(name, casing)).toBe(expected);
   });
 
   it('PascalCases a class name and kebab-cases its file', () => {
-    expect(naming.toPascalCase('account_holders')).toBe('AccountHolders');
-    expect(naming.toPascalCase('api_keys')).toBe('APIKeys');
+    expect(naming.toPascalCase('account_holders', casing)).toBe('AccountHolders');
+    expect(naming.toPascalCase('api_keys', casing)).toBe('APIKeys');
     expect(naming.toFileName('account_holders')).toBe('account-holders');
   });
 
@@ -27,6 +31,26 @@ describe('TypeScriptNamingService', () => {
   });
 
   it('spells a name as title words for prose', () => {
-    expect(naming.toTitleWords('api_key')).toBe('API Key');
+    expect(naming.toTitleWords('api_key', casing)).toBe('API Key');
+  });
+
+  it('applies custom_casings from the SDK model', () => {
+    const acmeCasing: ICasingModel = {
+      ...casing,
+      overrides: [
+        {
+          word: 'acme',
+          snake: null,
+          pascal: 'ACME',
+          capital: null,
+          camel: null,
+          singular: null,
+          plural: null,
+        },
+      ],
+    };
+
+    expect(naming.toPascalCase('acme_clients', acmeCasing)).toBe('ACMEClients');
+    expect(naming.toCamelCase('new_acme', acmeCasing)).toBe('newACME');
   });
 });

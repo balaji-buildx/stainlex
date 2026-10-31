@@ -21,4 +21,14 @@ export interface ISdkModelBuildContext extends ISchemaContext {
    * A lookup only, never iterated (P3).
    */
   endpointsByKey: ReadonlyMap<string, IEndpoint>;
+  /** Every declared model's type name: an inferred name among them is a clash (F7). */
+  declaredModelNames: ReadonlySet<string>;
+  /**
+   * The inferred type names claimed so far in this build, which a later one must differ from (F7).
+   *
+   * @remarks
+   * Mutated by `MethodTypeNamingService`, in the config's method order, so the outcome is
+   * deterministic; a lookup only, never iterated (P3).
+   */
+  claimedTypeNames: Set<string>;
 }

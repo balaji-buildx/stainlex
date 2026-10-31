@@ -1,5 +1,8 @@
 import type { IModelDefinition, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
 
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
@@ -15,8 +18,10 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  *
  * @remarks
  * A resource file holds the resource class, then the models the resource declares, then its methods'
- * params types, then a `declare namespace` re-exporting those types under the class name. A model
- * declared by another resource is imported from that resource's file.
+ * response types, then their params types, then a `declare namespace` re-exporting those types under
+ * the class name. A model declared by another resource is imported from that resource's file. A
+ * resource name with models but no resource (`$shared`) gets a file of its models alone. A model
+ * excluded from TypeScript is not written, and a use of it is refused rather than left dangling.
  */
 export class ResourceFileService {
   /**
@@ -38,27 +43,27 @@ export class ResourceFileService {
    * @param resource - the resource.
    * @param model - the SDK model, for the models the resource declares or uses.
    * @returns the source file at `src/resources/<kebab-name>.ts`.
+   * @throws UnwritableSdkModelException when a written type uses a model excluded from TypeScript.
    */
   buildResourceFile(resource: IResourceModel, model: ISdkModel): ITypeScriptSourceFile {
-    const className = this.typeScriptNamingService.toPascalCase(resource.name);
+    const className = this.typeScriptNamingService.toPascalCase(resource.name, model.casing);
     const typeDeclarations = [
-      ...this.listDeclaredModels(resource, model).map((definition) =>
-        this.typeDeclarationService.buildModelDeclaration(definition),
-      ),
+      ...this.buildModelDeclarations(resource.name, model),
+      ...this.buildResponseDeclarations(resource),
       ...this.buildParamsDeclarations(resource),
     ];
     return {
-      path: `src/resources/${this.typeScriptNamingService.toFileName(resource.name)}.ts`,
+      path: this.toFilePath(resource.name),
       imports: [
         this.sourceFileRendererService.buildNamedImport('../core/resource', ['APIResource']),
         this.sourceFileRendererService.buildNamedImport('../core/api-promise', ['APIPromise']),
         this.sourceFileRendererService.buildNamedImport('../internal/request-options', [
           'RequestOptions',
         ]),
-        ...this.buildModelImports(resource, model),
+        ...this.buildModelImports(resource.name, this.listUsedModelNames(resource, model), model),
       ],
       declarations: [
-        this.buildClassDeclaration(className, resource),
+        this.buildClassDeclaration(className, resource, model),
         ...typeDeclarations,
         this.buildNamespaceDeclaration(
           className,
@@ -69,45 +74,124 @@ export class ResourceFileService {
   }
 
   /**
-   * Builds `src/resources/index.ts`: one re-export per resource of its class and its types.
+   * Builds a file for each resource name that declares models but is not a resource, such as
+   * `$shared`: its models alone, at `src/resources/<kebab-name>.ts`.
+   *
+   * @param model - the SDK model.
+   * @returns the files, in the order their first model comes.
+   * @throws UnwritableSdkModelException when a model uses a model excluded from TypeScript.
+   */
+  buildModelOnlyFiles(model: ISdkModel): ITypeScriptSourceFile[] {
+    return this.listModelOnlyResourceNames(model).map((resourceName) => ({
+      path: this.toFilePath(resourceName),
+      imports: this.buildModelImports(
+        resourceName,
+        this.listWrittenModels(resourceName, model).flatMap((definition) =>
+          this.listDefinitionModelNames(definition),
+        ),
+        model,
+      ),
+      declarations: this.buildModelDeclarations(resourceName, model),
+    }));
+  }
+
+  /**
+   * Builds `src/resources/index.ts`: one re-export per resource of its class and its types, then
+   * one per models-only file of its models.
    *
    * @param model - the SDK model.
    * @returns the source file.
    */
   buildResourceIndexFile(model: ISdkModel): ITypeScriptSourceFile {
+    const resourceExports = model.resources.map((resource) =>
+      this.buildIndexExport(resource.name, [
+        this.typeScriptNamingService.toPascalCase(resource.name, model.casing),
+        ...this.listTypeNames(resource, model).map((typeName) => `type ${typeName}`),
+      ]),
+    );
+    const modelOnlyExports = this.listModelOnlyResourceNames(model).map((resourceName) =>
+      this.buildIndexExport(
+        resourceName,
+        this.listWrittenModels(resourceName, model).map(({ name }) => `type ${name}`),
+      ),
+    );
     return {
       path: 'src/resources/index.ts',
-      imports: model.resources.map((resource) => ({
-        ...this.sourceFileRendererService.buildNamedImport(
-          `./${this.typeScriptNamingService.toFileName(resource.name)}`,
-          [
-            this.typeScriptNamingService.toPascalCase(resource.name),
-            ...this.listTypeNames(resource, model).map((typeName) => `type ${typeName}`),
-          ],
-        ),
-        isReExport: true,
-      })),
+      imports: [...resourceExports, ...modelOnlyExports],
       declarations: [],
     };
   }
 
+  /** Re-exports some bindings of one resource name's file. */
+  private buildIndexExport(resourceName: string, bindings: readonly string[]): ITypeScriptImport {
+    return {
+      ...this.sourceFileRendererService.buildNamedImport(
+        `./${this.typeScriptNamingService.toFileName(resourceName)}`,
+        [...bindings],
+      ),
+      isReExport: true,
+    };
+  }
+
+  /** The path of one resource name's file. */
+  private toFilePath(resourceName: string): string {
+    return `src/resources/${this.typeScriptNamingService.toFileName(resourceName)}.ts`;
+  }
+
   /**
-   * Names every type a resource's file exports: its models, then its params types.
+   * Names every type a resource's file exports: its models, then its response types, then its
+   * params types.
    */
   private listTypeNames(resource: IResourceModel, model: ISdkModel): string[] {
     return [
-      ...this.listDeclaredModels(resource, model).map((definition) => definition.name),
+      ...this.listWrittenModels(resource.name, model).map((definition) => definition.name),
+      ...resource.methods.flatMap((method) =>
+        method.responseTypeName === null ? [] : [method.responseTypeName],
+      ),
       ...resource.methods.flatMap((method) =>
         method.paramsTypeName === null ? [] : [method.paramsTypeName],
       ),
     ];
   }
 
+  /** Lists the resource names that declare written models but are not resources, in model order. */
+  private listModelOnlyResourceNames(model: ISdkModel): string[] {
+    const resourceNames = model.resources.map(({ name }) => name);
+    const modelResourceNames = model.models
+      .filter((definition) => !definition.excludedTargets.includes(typescriptTarget))
+      .map(({ resourceName }) => resourceName)
+      .filter((resourceName) => !resourceNames.includes(resourceName));
+    return [...new Set(modelResourceNames)];
+  }
+
   /**
-   * Lists the models declared under this resource, in the SDK model's order.
+   * Lists the models a resource name declares that TypeScript writes, in the SDK model's order: a
+   * model whose `excludedTargets` names `typescript` is not written.
    */
-  private listDeclaredModels(resource: IResourceModel, model: ISdkModel): IModelDefinition[] {
-    return model.models.filter((definition) => definition.resourceName === resource.name);
+  private listWrittenModels(resourceName: string, model: ISdkModel): IModelDefinition[] {
+    return model.models.filter(
+      (definition) =>
+        definition.resourceName === resourceName &&
+        !definition.excludedTargets.includes(typescriptTarget),
+    );
+  }
+
+  /** Declares the models a resource name declares that TypeScript writes. */
+  private buildModelDeclarations(resourceName: string, model: ISdkModel): ITypeScriptDeclaration[] {
+    return this.listWrittenModels(resourceName, model).map((definition) =>
+      this.typeDeclarationService.buildModelDeclaration(definition),
+    );
+  }
+
+  /**
+   * Declares the response type of every method whose response has an inferred name.
+   */
+  private buildResponseDeclarations(resource: IResourceModel): ITypeScriptDeclaration[] {
+    return resource.methods.flatMap(({ responseTypeName, responseType }) =>
+      responseTypeName === null || responseType === null
+        ? []
+        : [this.typeDeclarationService.buildResponseDeclaration(responseTypeName, responseType)],
+    );
   }
 
   /**
@@ -126,27 +210,56 @@ export class ResourceFileService {
     );
   }
 
-  /**
-   * Imports, by name, every model this resource's methods use that another resource declares.
-   */
-  private buildModelImports(resource: IResourceModel, model: ISdkModel): ITypeScriptImport[] {
-    const declaringResourceByModel = new Map(
-      model.models.map((definition) => [definition.name, definition.resourceName]),
-    );
-    const usedModelNames = resource.methods.flatMap((method) => [
-      ...(method.responseType === null
-        ? []
-        : this.typeDeclarationService.listModelNames(method.responseType)),
-      ...method.parameters.flatMap((parameter) =>
-        this.typeDeclarationService.listModelNames(parameter.type),
+  /** Lists every model a resource's file uses: in its models, its responses and its params. */
+  private listUsedModelNames(resource: IResourceModel, model: ISdkModel): string[] {
+    return [
+      ...this.listWrittenModels(resource.name, model).flatMap((definition) =>
+        this.listDefinitionModelNames(definition),
       ),
-    ]);
+      ...resource.methods.flatMap((method) => [
+        ...(method.responseType === null
+          ? []
+          : this.typeDeclarationService.listModelNames(method.responseType)),
+        ...method.parameters.flatMap((parameter) =>
+          this.typeDeclarationService.listModelNames(parameter.type),
+        ),
+      ]),
+    ];
+  }
+
+  /** Lists the models one model's declaration uses: the model it aliases, or its fields' types. */
+  private listDefinitionModelNames(definition: IModelDefinition): string[] {
+    return [
+      ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
+      ...definition.composedModels.map(({ name }) => name),
+      ...definition.properties.flatMap((property) =>
+        this.typeDeclarationService.listModelNames(property.type),
+      ),
+    ];
+  }
+
+  /**
+   * Imports, by name, every used model another file declares, and refuses a use of a model
+   * TypeScript does not write, which would otherwise name a type that does not exist.
+   */
+  private buildModelImports(
+    resourceName: string,
+    usedModelNames: readonly string[],
+    model: ISdkModel,
+  ): ITypeScriptImport[] {
     const importedByResource = new Map<string, Set<string>>();
     for (const modelName of usedModelNames) {
-      const declaringResource = declaringResourceByModel.get(modelName);
-      if (declaringResource !== undefined && declaringResource !== resource.name) {
-        const names = importedByResource.get(declaringResource) ?? new Set<string>();
-        importedByResource.set(declaringResource, names.add(modelName));
+      const definition = model.models.find(({ name }) => name === modelName);
+      if (definition?.excludedTargets.includes(typescriptTarget) === true) {
+        throw new UnwritableSdkModelException(
+          typescriptTarget,
+          `model ${modelName}`,
+          `it is excluded from typescript (skip, only or an x-stainless skip) but ${resourceName} uses it; writing it inline instead is not supported yet`,
+        );
+      }
+      if (definition !== undefined && definition.resourceName !== resourceName) {
+        const names = importedByResource.get(definition.resourceName) ?? new Set<string>();
+        importedByResource.set(definition.resourceName, names.add(modelName));
       }
     }
     return [...importedByResource].map(([declaringResource, names]) => ({
@@ -164,6 +277,7 @@ export class ResourceFileService {
   private buildClassDeclaration(
     className: string,
     resource: IResourceModel,
+    model: ISdkModel,
   ): ITypeScriptDeclaration {
     return {
       kind: TypeScriptDeclarationKind.class,
@@ -172,7 +286,7 @@ export class ResourceFileService {
       docComment: null,
       heritage: 'APIResource',
       members: resource.methods.map((method) =>
-        this.resourceMethodService.buildMethodMember(resource.name, method),
+        this.resourceMethodService.buildMethodMember(resource.name, method, model.casing),
       ),
       initializer: null,
     };

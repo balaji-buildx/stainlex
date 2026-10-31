@@ -9,6 +9,7 @@ export type { IOpenApiPathItem } from './interfaces/i-openapi-path-item.js';
 export type { IOpenApiRequestBody } from './interfaces/i-openapi-request-body.js';
 export type { IOpenApiResponse } from './interfaces/i-openapi-response.js';
 export type { IOpenApiDiscriminator } from './interfaces/i-openapi-discriminator.js';
+export type { IOpenApiModelExtension } from './interfaces/i-openapi-model-extension.js';
 export type {
   IOpenApiSchema,
   OpenApiEnumMember,
@@ -29,3 +30,4 @@ export { InputHashService } from './services/input-hash.service.js';
 export { ReferenceResolverService } from './services/reference-resolver.service.js';
 export { SpecLoaderService } from './services/spec-loader.service.js';
 export { SpecPointerService } from './services/spec-pointer.service.js';
+export { TransformTargetService } from './services/transform-target.service.js';

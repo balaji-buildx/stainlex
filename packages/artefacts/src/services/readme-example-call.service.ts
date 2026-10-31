@@ -51,7 +51,7 @@ export class ReadmeExampleCallService {
     const callee = [
       exampleClientName,
       ...[...resourceNames, method.name].map((name) =>
-        this.typeScriptNamingService.toCamelCase(name),
+        this.typeScriptNamingService.toCamelCase(name, model.casing),
       ),
     ].join('.');
     return {

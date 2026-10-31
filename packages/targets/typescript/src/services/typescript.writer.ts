@@ -61,6 +61,7 @@ export class TypeScriptWriter implements ITargetWriter {
       clientFileService.buildClientFile(model),
       clientFileService.buildIndexFile(model),
       ...model.resources.map((resource) => resourceFileService.buildResourceFile(resource, model)),
+      ...resourceFileService.buildModelOnlyFiles(model),
       resourceFileService.buildResourceIndexFile(model),
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
     const testFiles = model.resources.map((resource) =>

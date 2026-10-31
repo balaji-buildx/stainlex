@@ -7,6 +7,7 @@ import { extensionShapeRules } from '../constants/extension-shape-rules.constant
 import { nodeKindPlacements } from '../constants/node-kind-placements.constant.js';
 import { specDataKeys, specNodeChildren } from '../constants/spec-node-children.constant.js';
 import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
+import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
 import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
 import type { IExtensionDefinition } from '../interfaces/i-extension-definition.js';
 import type { IExtensionFinding } from '../interfaces/i-extension-finding.js';
@@ -15,9 +16,13 @@ import type { IExtensionScanContext } from '../interfaces/i-extension-scan-conte
 import type { IExtensionScanParts } from '../interfaces/i-extension-scan-parts.js';
 import type { IExtensionSite } from '../interfaces/i-extension-site.js';
 import type { IExtensionWalk } from '../interfaces/i-extension-walk.js';
+import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
 
 /** Every Stainless extension starts with this; one that is not catalogued is probably a typo. */
 const stainlessExtensionPrefix = 'x-stainless-';
+
+/** A component schema's pointer: `/components/schemas/<name>`, and nothing beneath it. */
+const componentSchemaPointerPattern = /^\/components\/schemas\/[^/]+$/;
 
 /**
  * Reads every `x-stainless-*` extension of a spec and checks it against F8's catalogue: where it
@@ -52,11 +57,11 @@ export class ExtensionScanService {
 
   /**
    * @param parts - the services the scan runs.
-   * @param honouredExtensions - the catalogued extensions stainlex acts on today.
+   * @param honouredExtensions - the catalogued extensions stainlex acts on today, and where.
    */
   constructor(
     private readonly parts: IExtensionScanParts,
-    private readonly honouredExtensions: readonly string[],
+    private readonly honouredExtensions: readonly IHonouredExtension[],
   ) {}
 
   /**
@@ -203,9 +208,33 @@ export class ExtensionScanService {
         fix: null,
       };
     }
-    return this.honouredExtensions.includes(site.name)
+    return this.isHonoured(site, placements, context)
       ? null
       : this.buildNotYetHonouredFinding(definition, context, isWritten);
+  }
+
+  /** Whether an extension is honoured where it sits: listed, and inside its scope. */
+  private isHonoured(
+    site: IExtensionSite,
+    placements: readonly ExtensionPlacement[],
+    context: IExtensionScanContext,
+  ): boolean {
+    const honoured = this.honouredExtensions.find(({ name }) => name === site.name);
+    switch (honoured?.scope) {
+      case undefined:
+        return false;
+      case HonouredExtensionScope.anywhere:
+        return true;
+      case HonouredExtensionScope.componentSchema:
+        return componentSchemaPointerPattern.test(site.nodePointer);
+      case HonouredExtensionScope.declaredModelSchema:
+        return context.writtenModelReferences.includes(`#${site.nodePointer}`);
+      case HonouredExtensionScope.paramsTypeName:
+        return (
+          placements.includes(ExtensionPlacement.requestBodySchema) &&
+          typeof site.node[site.name] === 'string'
+        );
+    }
   }
 
   private buildUndocumentedFinding(name: string): IExtensionFinding {

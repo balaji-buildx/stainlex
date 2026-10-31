@@ -31,21 +31,45 @@ export class SpecReachabilityService {
    *   node is written when its pointer or an ancestor's is in the set.
    */
   listWrittenRoots(document: IJsonObject, context: IExtensionScanContext): ReadonlySet<string> {
-    const queue = [
-      ...context.writtenEndpoints.flatMap(({ path, httpMethod }) => [
-        this.specPointerService.format(['paths', path, httpMethod]),
-        this.specPointerService.format(['paths', path, 'parameters']),
-      ]),
-      ...context.writtenModelReferences.map((reference) => this.toPointer(reference)),
-    ];
-    const roots = new Set<string>();
-    for (let root = queue.shift(); root !== undefined; root = queue.shift()) {
-      if (!roots.has(root)) {
-        roots.add(root);
-        queue.push(...this.listReferencePointers(this.resolve(document, root)));
+    return this.listReachedPointers(
+      document,
+      [
+        ...context.writtenEndpoints.flatMap(({ path, httpMethod }) => [
+          this.specPointerService.format(['paths', path, httpMethod]),
+          this.specPointerService.format(['paths', path, 'parameters']),
+        ]),
+        ...context.writtenModelReferences.map((reference) => this.toPointer(reference)),
+      ],
+      new Set(),
+    );
+  }
+
+  /**
+   * Lists the pointers of some roots and of every local `$ref` target found beneath them,
+   * transitively, in the order they are reached.
+   *
+   * @param document - the bundled spec, which `$ref`s are followed in.
+   * @param rootPointers - the pointers to start from.
+   * @param stopPointers - targets that are listed when reached but not entered, such as declared
+   *   models when what a method uses directly is wanted.
+   * @returns the roots and the targets reached, each once.
+   */
+  listReachedPointers(
+    document: IJsonObject,
+    rootPointers: readonly string[],
+    stopPointers: ReadonlySet<string>,
+  ): ReadonlySet<string> {
+    const queue = [...rootPointers];
+    const reached = new Set<string>();
+    for (let pointer = queue.shift(); pointer !== undefined; pointer = queue.shift()) {
+      if (!reached.has(pointer)) {
+        reached.add(pointer);
+        if (!stopPointers.has(pointer)) {
+          queue.push(...this.listReferencePointers(this.resolve(document, pointer)));
+        }
       }
     }
-    return roots;
+    return reached;
   }
 
   /**

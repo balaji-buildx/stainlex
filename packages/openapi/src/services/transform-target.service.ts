@@ -58,6 +58,25 @@ export class TransformTargetService {
   }
 
   /**
+   * Selects the nodes one JSONPath expression matches, for a config value outside the transforms.
+   *
+   * @param document - the document the expression is evaluated against.
+   * @param path - the expression, for example `$.components.schemas.Account`.
+   * @returns each matched node's pointer, in match order; `null` when the expression cannot be
+   *   evaluated, which the caller reports in its own terms.
+   */
+  selectPointers(document: IJsonObject, path: string): string[] | null {
+    try {
+      return this.evaluate(document, path);
+    } catch (error) {
+      if (error instanceof TransformFailedException) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Resolves the `from` of `copy` or `move`, which must select exactly one node.
    *
    * @param document - the document the expression is evaluated against.

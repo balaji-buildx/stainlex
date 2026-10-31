@@ -74,7 +74,7 @@ export class ClientModelService {
     const options = this.buildOptions(config, keyOrder);
     this.reportMissingSecuritySchemes(options, context);
     return {
-      className: this.modelNamingService.resolveTypeName(organizationName),
+      className: this.modelNamingService.resolveTypeName(organizationName, context.casing),
       environmentVariablePrefix: organizationName
         .replace(environmentVariableSeparatorPattern, '_')
         .toUpperCase(),

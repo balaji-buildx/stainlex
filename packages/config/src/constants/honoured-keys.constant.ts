@@ -16,6 +16,11 @@
  * `settings.prefer_title_over_refnames` is the ambiguous placement of `prefer_title_over_refnames`,
  * read with `Migration/AmbiguousPlacement` (M1a task 15).
  *
+ * The model, casing and constants keys are F7's (M1a task 16): a model's object form except
+ * `deduplicate` and `force_params_generation`, which the SDK model does not read yet; `$shared`;
+ * `standalone_api` and `use_namespace_in_type_names`, read into inferred type names; the three
+ * `custom_casings` forms; and `constants.package`.
+ *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
  * copies it under `transforms` when `transforms` is unset, so the same entries are applied
@@ -32,6 +37,28 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.auth.security_scheme',
   'resources.*.models',
   'resources.*.models.*',
+  'resources.*.models.*.type',
+  'resources.*.models.*.openapi_uri',
+  'resources.*.models.*.force_generation',
+  'resources.*.models.*.param_model',
+  'resources.*.models.*.to',
+  'resources.*.models.*.deprecated',
+  'resources.*.models.*.skip',
+  'resources.*.models.*.only',
+  'resources.*.standalone_api',
+  'resources.*.use_namespace_in_type_names',
+  'resources.$shared',
+  'custom_casings',
+  'custom_casings.*',
+  'custom_casings.*.initialism',
+  'custom_casings.*.snake',
+  'custom_casings.*.pascal',
+  'custom_casings.*.capital',
+  'custom_casings.*.camel',
+  'custom_casings.*.singular',
+  'custom_casings.*.plural',
+  'constants',
+  'constants.package',
   'resources.*.methods',
   'resources.*.methods.*',
   'readme.example_requests.default.type',

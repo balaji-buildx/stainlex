@@ -1,4 +1,4 @@
-import { defaultInitialisms } from '../constants/default-initialisms.constant.js';
+import type { ICasingModel, ModelNamingService } from '@stainlex/sdk-model';
 
 /** Splits a config or wire name into words: snake_case, kebab-case, dots or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
@@ -11,34 +11,37 @@ const identifierPattern = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
  *
  * @remarks
  * The SDK model leaves resource, method, option and parameter names in their config or wire spelling
- * for each target writer to case (F7). Initialisms are upper-cased everywhere except as the first
- * word of a camelCase name: `account_id` is `accountID`, `api_key` is `apiKey`.
+ * for each target writer to case (F7), with the SDK model's casing: `custom_casings` overrides,
+ * then initialisms, upper-cased everywhere except as the first word of a camelCase name
+ * (`account_id` is `accountID`, `api_key` is `apiKey`). The word casing itself is the SDK model's
+ * `ModelNamingService`, so type names and these names never disagree.
  */
 export class TypeScriptNamingService {
+  /**
+   * @param modelNamingService - cases words with the SDK model's casing.
+   */
+  constructor(private readonly modelNamingService: ModelNamingService) {}
+
   /**
    * Cases a name for a variable, method, argument or client property.
    *
    * @param name - a snake_case name, for example `account_id`.
+   * @param casing - the SDK model's casing.
    * @returns the camelCase name: `accountID`.
    */
-  toCamelCase(name: string): string {
-    const [first = '', ...rest] = this.splitWords(name);
-    const firstWord = defaultInitialisms.has(first.toLowerCase())
-      ? first.toLowerCase()
-      : `${first.charAt(0).toLowerCase()}${first.slice(1)}`;
-    return [firstWord, ...rest.map((word) => this.capitalise(word))].join('');
+  toCamelCase(name: string, casing: ICasingModel): string {
+    return this.modelNamingService.toCamelCase(name, casing);
   }
 
   /**
    * Cases a name for a class.
    *
    * @param name - a snake_case name, for example `account_holders`.
+   * @param casing - the SDK model's casing.
    * @returns the PascalCase name: `AccountHolders`.
    */
-  toPascalCase(name: string): string {
-    return this.splitWords(name)
-      .map((word) => this.capitalise(word))
-      .join('');
+  toPascalCase(name: string, casing: ICasingModel): string {
+    return this.modelNamingService.toPascalCase(name, casing);
   }
 
   /**
@@ -57,12 +60,11 @@ export class TypeScriptNamingService {
    * Spells a name as words for prose, such as a placeholder value in an error message.
    *
    * @param name - a snake_case name, for example `api_key`.
+   * @param casing - the SDK model's casing.
    * @returns the words, capitalised: `API Key`.
    */
-  toTitleWords(name: string): string {
-    return this.splitWords(name)
-      .map((word) => this.capitalise(word))
-      .join(' ');
+  toTitleWords(name: string, casing: ICasingModel): string {
+    return this.modelNamingService.toCapitalWords(name, casing);
   }
 
   /**
@@ -82,16 +84,5 @@ export class TypeScriptNamingService {
    */
   private splitWords(name: string): string[] {
     return name.split(wordSeparatorPattern).filter((word) => word !== '');
-  }
-
-  /**
-   * Upper-cases an initialism, and capitalises any other word.
-   */
-  private capitalise(word: string): string {
-    const lowerCased = word.toLowerCase();
-    if (defaultInitialisms.has(lowerCased)) {
-      return lowerCased.toUpperCase();
-    }
-    return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
   }
 }

@@ -25,6 +25,7 @@ import type { IClientModel } from '../interfaces/i-client-model.js';
 import { ClientModelService } from './client-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelNamingService } from './model-naming.service.js';
+import { defaultCasing } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -106,6 +107,11 @@ async function buildClient(
     keyOrder: configKeyOrderService.index(document.positions),
     modelNamesByReference: new Map(),
     isVariantTitleFirst: false,
+    modelNamesByShape: new Map<string, string>(),
+    ownModelPointer: null,
+    casing: defaultCasing,
+    declaredModelNames: new Set<string>(),
+    claimedTypeNames: new Set<string>(),
     endpointsByKey: new Map(),
   });
 }

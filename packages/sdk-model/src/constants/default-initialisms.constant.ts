@@ -3,11 +3,12 @@
  * becomes `accountID` and `base_url` becomes `baseURL` (F7, casing).
  *
  * @remarks
- * The documented default initialism set. `custom_casings` can add or remove entries, but M0 does not
- * honour it, so this set applies unchanged. The first word of a camelCase name stays lower-case
- * (`api_key` becomes `apiKey`), as in Stainless SDKs.
+ * The documented default initialism set, in its documented order. `custom_casings` adds or removes
+ * entries; the result is `ICasingModel.initialisms`, which every namer reads instead of this list.
+ * The first word of a camelCase name stays lower-case (`api_key` becomes `apiKey`), as in Stainless
+ * SDKs.
  */
-export const defaultInitialisms: ReadonlySet<string> = new Set([
+export const defaultInitialisms: readonly string[] = [
   '3ds',
   'ach',
   'acl',
@@ -47,4 +48,4 @@ export const defaultInitialisms: ReadonlySet<string> = new Set([
   'ssh',
   'sso',
   'url',
-]);
+];

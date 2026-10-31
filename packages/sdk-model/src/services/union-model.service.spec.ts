@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
-import { createTypeReferenceService } from './type-reference.spec-support.js';
+import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
 const specPath = fileURLToPath(
   new URL('../../../../test/fixtures/sdk-model/shapes/openapi.yml', import.meta.url),
@@ -52,6 +52,9 @@ async function typeUnion(
     reportedSchemaFindings: new Set(),
     modelNamesByReference,
     isVariantTitleFirst: true,
+    modelNamesByShape: new Map<string, string>(),
+    ownModelPointer: null,
+    casing: defaultCasing,
   };
   const type = typeReferenceService.buildTypeReference(schema, context, [
     'components',

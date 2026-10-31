@@ -1,0 +1,174 @@
+import type { KeyPathService } from '@stainlex/config';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
+
+import { jsonMediaType } from '../constants/openapi.constant.js';
+import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { ModelNamingService } from './model-naming.service.js';
+
+/** The first suffix a colliding inferred name gets: `AccountCreateParams2` (UNCONFIRMED, D38). */
+const firstFallbackSuffix = 2;
+
+/**
+ * Names the inferred types of a method, its params and its response, and keeps every type name of
+ * the SDK unique (F7).
+ *
+ * @remarks
+ * - Params: `x-stainless-param` on the request body's schema, when it is a string, else
+ *   `<Resource><Method>Params`.
+ * - Response: `<Resource><Method>Response`.
+ * - An inferred name that a declared model already has is `Model/GeneratedNameClash`: the name is
+ *   kept and the build fails on the Error. One that another inferred name already has is
+ *   `Name/Collision`, and the next free `<name><n>` from 2 is used (UNCONFIRMED, D38).
+ * - A name with no letters to infer from (an empty or numeric resource and method) cannot start a
+ *   type: `Schema/CannotInferName`, and the placeholder `Unnamed<Role>` is used.
+ */
+export class MethodTypeNamingService {
+  /**
+   * @param modelNamingService - builds the inferred names.
+   * @param specPointerService - reads a request body's `$ref`, to find its `x-stainless-param`.
+   * @param keyPathService - writes the method's key path, for its findings' position.
+   */
+  constructor(
+    private readonly modelNamingService: ModelNamingService,
+    private readonly specPointerService: SpecPointerService,
+    private readonly keyPathService: KeyPathService,
+  ) {}
+
+  /**
+   * Names a method's params type and claims it.
+   *
+   * @param typePrefix - the resource's type prefix.
+   * @param methodTokens - the method's config key tokens, ending with its name.
+   * @param endpoint - the endpoint, whose request body may name the type.
+   * @param context - the build context, whose claimed names this name joins.
+   * @returns the unique name.
+   */
+  claimParamsTypeName(
+    typePrefix: string,
+    methodTokens: readonly string[],
+    endpoint: IEndpoint,
+    context: ISdkModelBuildContext,
+  ): string {
+    const methodName = methodTokens.at(-1) ?? '';
+    const name =
+      this.readParamsExtension(endpoint, context) ??
+      this.modelNamingService.resolveParamsTypeName(typePrefix, methodName, context.casing);
+    return this.claim(name, 'Params', methodTokens, context);
+  }
+
+  /**
+   * Names a method's response type and claims it.
+   *
+   * @param typePrefix - the resource's type prefix.
+   * @param methodTokens - the method's config key tokens, ending with its name.
+   * @param context - the build context, whose claimed names this name joins.
+   * @returns the unique name.
+   */
+  claimResponseTypeName(
+    typePrefix: string,
+    methodTokens: readonly string[],
+    context: ISdkModelBuildContext,
+  ): string {
+    const methodName = methodTokens.at(-1) ?? '';
+    const name = this.modelNamingService.resolveResponseTypeName(
+      typePrefix,
+      methodName,
+      context.casing,
+    );
+    return this.claim(name, 'Response', methodTokens, context);
+  }
+
+  /**
+   * Reads `x-stainless-param` from the JSON request body's schema, or from the component schema it
+   * is a `$ref` to, when it is a name.
+   */
+  private readParamsExtension(endpoint: IEndpoint, context: ISdkModelBuildContext): string | null {
+    const schema = this.findRequestBodySchema(endpoint);
+    const reference = schema?.$ref;
+    const target = reference === undefined ? schema : this.findComponentSchema(reference, context);
+    const name = target?.['x-stainless-param'];
+    return typeof name === 'string' && name !== '' ? name : null;
+  }
+
+  /** The JSON request body's schema, as written. */
+  private findRequestBodySchema(endpoint: IEndpoint): IOpenApiSchema | undefined {
+    return endpoint.operation.requestBody?.content?.[jsonMediaType]?.schema;
+  }
+
+  /**
+   * Looks up the component schema a `$ref` names, without reporting a dangling one: the parameter
+   * build already does.
+   */
+  private findComponentSchema(
+    reference: string,
+    context: ISdkModelBuildContext,
+  ): IOpenApiSchema | undefined {
+    const [section, kind, name, ...rest] = this.specPointerService.parse(reference.slice(1)) ?? [];
+    const isComponentSchema = section === 'components' && kind === 'schemas' && rest.length === 0;
+    return isComponentSchema && name !== undefined
+      ? context.spec.document.components?.schemas?.[name]
+      : undefined;
+  }
+
+  /**
+   * Claims an inferred name, reporting a clash with a declared model or another inferred name.
+   */
+  private claim(
+    name: string,
+    role: string,
+    methodTokens: readonly string[],
+    context: ISdkModelBuildContext,
+  ): string {
+    const location = {
+      spec: null,
+      config: context.configDocument.positions.positionOf(this.keyPathService.format(methodTokens)),
+    };
+    const methodPath = methodTokens.filter((_token, index) => index % 2 === 1).join('.');
+    if (!/^[A-Za-z_$]/.test(name)) {
+      context.collector.add({
+        code: 'Schema/CannotInferName',
+        severity: DiagnosticSeverity.warning,
+        message: `No ${role.toLowerCase()} type name can be inferred for ${methodPath}, so Unnamed${role} is used.`,
+        location,
+        target: null,
+        fix: 'Give the resource and method names that start with a letter.',
+      });
+      return this.claim(`Unnamed${role}`, role, methodTokens, context);
+    }
+    if (context.declaredModelNames.has(name)) {
+      context.collector.add({
+        code: 'Model/GeneratedNameClash',
+        severity: DiagnosticSeverity.error,
+        message: `The ${role.toLowerCase()} type of ${methodPath} is named ${name}, which a declared model already is.`,
+        location,
+        target: null,
+        fix: `Rename the model, or name the type with x-stainless-param.`,
+      });
+      return name;
+    }
+    const unique = this.findFreeName(name, context.claimedTypeNames);
+    if (unique !== name) {
+      context.collector.add({
+        code: 'Name/Collision',
+        severity: DiagnosticSeverity.warning,
+        message: `The ${role.toLowerCase()} type of ${methodPath} would be named ${name}, which another inferred type already is, so it is named ${unique}.`,
+        location,
+        target: null,
+        fix: 'Rename one of the resources or methods.',
+      });
+    }
+    context.claimedTypeNames.add(unique);
+    return unique;
+  }
+
+  /** The name itself when unclaimed, else the first `<name><n>` that is. */
+  private findFreeName(name: string, claimedTypeNames: ReadonlySet<string>): string {
+    let candidate = name;
+    for (let suffix = firstFallbackSuffix; claimedTypeNames.has(candidate); suffix += 1) {
+      candidate = `${name}${String(suffix)}`;
+    }
+    return candidate;
+  }
+}

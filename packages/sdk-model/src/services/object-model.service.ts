@@ -1,3 +1,4 @@
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
@@ -8,6 +9,13 @@ import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js';
 import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
+import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+
+/** A lower-case letter or digit followed by a capital: a camelCase word boundary. */
+const camelBoundaryPattern = /([a-z0-9])([A-Z])/g;
+
+/** Splits a property name into words. */
+const wordSeparatorPattern = /[^A-Za-z0-9]+/;
 
 /** An object with nothing in it: what an `allOf` entry that adds nothing contributes. */
 const emptyObject: IObjectTypeReference = {
@@ -38,8 +46,15 @@ const emptyObject: IObjectTypeReference = {
  *   absent or `false` one is `null`.
  * - The type of each part comes from the `ISchemaTypeBuilder` passed in, so recursion stays in one
  *   place.
+ * - Two properties whose names are one name in snake_case (`fooBar` and `foo_bar`) would be one
+ *   property in a target that cases them: `Schema/PropertyNameCollision`.
  */
 export class ObjectModelService {
+  /**
+   * @param schemaDiagnosticService - reports a property name collision, once per pointer.
+   */
+  constructor(private readonly schemaDiagnosticService: SchemaDiagnosticService) {}
+
   /**
    * Builds an object schema as an object.
    *
@@ -73,6 +88,7 @@ export class ObjectModelService {
     ]).map((property) =>
       required.includes(property.wireName) ? { ...property, isRequired: true } : property,
     );
+    this.reportNameCollisions(properties, context, walk, builder);
     const ownAdditionalProperties = this.buildAdditionalProperties(
       schema.additionalProperties,
       context,
@@ -170,6 +186,43 @@ export class ObjectModelService {
       isRequired: required.includes(wireName),
       description: typeof node === 'boolean' ? null : (node.description ?? null),
     }));
+  }
+
+  /**
+   * Reports each property whose name, in snake_case, an earlier property already has.
+   */
+  private reportNameCollisions(
+    properties: readonly IPropertyModel[],
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+    builder: ISchemaTypeBuilder,
+  ): void {
+    const snakeNames = properties.map(({ wireName }) => this.toSnakeName(wireName));
+    properties.forEach(({ wireName }, index) => {
+      const earlier = properties.find(
+        (_property, earlierIndex) =>
+          earlierIndex < index && snakeNames[earlierIndex] === snakeNames[index],
+      );
+      if (earlier !== undefined) {
+        this.schemaDiagnosticService.report(context, {
+          code: 'Schema/PropertyNameCollision',
+          severity: DiagnosticSeverity.error,
+          message: `The properties ${earlier.wireName} and ${wireName} are both ${snakeNames[index] ?? ''} in snake_case, so a target that cases them cannot tell them apart.`,
+          jsonPointer: builder.enterChild(walk, 'properties', wireName).jsonPointer,
+          fix: 'Rename one of the two properties, or remove one with a transform.',
+        });
+      }
+    });
+  }
+
+  /** Writes a property name as lower-case snake_case words: `fooBar` and `foo-bar` are `foo_bar`. */
+  private toSnakeName(wireName: string): string {
+    return wireName
+      .replace(camelBoundaryPattern, '$1_$2')
+      .split(wordSeparatorPattern)
+      .filter((word) => word !== '')
+      .map((word) => word.toLowerCase())
+      .join('_');
   }
 
   /**

@@ -1,4 +1,6 @@
 import type { IClientSettingsConfig } from './i-client-settings-config.js';
+import type { IConstantsConfig } from './i-constants-config.js';
+import type { ICustomCasingConfig } from './i-custom-casing-config.js';
 import type { IDiagnosticsConfig } from './i-diagnostics-config.js';
 import type { IOpenApiConfig } from './i-openapi-config.js';
 import type { IOrganizationConfig } from './i-organization-config.js';
@@ -40,6 +42,13 @@ export interface IStainlessConfig {
   readonly targets?: ITargetsConfig;
   /** Edits applied to the spec before it is validated (F5). */
   readonly openapi?: IOpenApiConfig;
+  /**
+   * Per-term casing overrides, by snake_case term: the object form, or a plain string that is the
+   * term's spelling (UNCONFIRMED, ruling T4a) (F7).
+   */
+  readonly custom_casings?: Record<string, string | ICustomCasingConfig>;
+  /** Values the SDK's root package exports (F7). */
+  readonly constants?: IConstantsConfig;
   /** Suppression of individual diagnostics (F4). */
   readonly diagnostics?: IDiagnosticsConfig;
 }

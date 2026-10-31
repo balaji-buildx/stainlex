@@ -1,0 +1,253 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+import { createOpenapiModule } from '@stainlex/openapi';
+import { createSdkModelModule, type ISdkModel, TypeReferenceKind } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import type { IOutputFile } from '@stainlex/writer-kit';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
+);
+const context = { generatorVersion: '0.0.0-test' };
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService);
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { typeScriptWriter } = createTypescriptModule();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-models-and-naming-'));
+
+/** One build of the acme M1 fixture: its SDK model, what the writer wrote and every finding. */
+interface IFixtureBuild {
+  model: ISdkModel;
+  files: readonly IOutputFile[];
+  diagnostics: readonly IDiagnostic[];
+}
+
+/** One type a generated resource file exports at top level. */
+interface IExportedTypeName {
+  file: string;
+  name: string;
+}
+
+/** One row of the committed list of the fixture's exported type names, with its F7 rule. */
+interface IExpectedTypeName extends IExportedTypeName {
+  rule: string;
+}
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/**
+ * Builds the acme M1 fixture through the real pipeline and writes its TypeScript SDK.
+ *
+ * @param specPath - the root spec, relative to the fixture directory.
+ * @param configPath - the config, absolute; the fixture's own by default.
+ * @returns the SDK model, the written files and the findings.
+ */
+async function buildFixture(
+  specPath = 'openapi/models.yaml',
+  configPath = join(fixtureDirectory, 'stainless.yml'),
+): Promise<IFixtureBuild> {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(fixtureDirectory, specPath)],
+      allowRemoteRefs: false,
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error(`the acme M1 fixture did not load with ${specPath}`);
+  }
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+    },
+    collector,
+  );
+  const files = await typeScriptWriter.write(model, context);
+  return { model, files, diagnostics: collector.list() };
+}
+
+/**
+ * Writes the fixture's config with one text replaced and extra top-level lines appended, for a
+ * variant build.
+ *
+ * @param extraLines - YAML appended to the fixture's `stainless.yml`.
+ * @param replaced - text of the fixture's config to replace, or `''` for none.
+ * @param replacement - what replaces it.
+ * @returns the variant config's path.
+ */
+function writeConfigVariant(extraLines: string, replaced = '', replacement = ''): string {
+  const configPath = join(temporaryDirectory, 'stainless.yml');
+  const fixtureConfig = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
+  const variantConfig =
+    replaced === '' ? fixtureConfig : fixtureConfig.replace(replaced, replacement);
+  writeFileSync(configPath, `${variantConfig}${extraLines}`);
+  return configPath;
+}
+
+/** The fixture's `card` model entry, which the writer-rule variants replace. */
+const cardModelEntry = "card: '#/components/schemas/Card'";
+
+/**
+ * Finds one output file by path.
+ *
+ * @param files - the writer's output.
+ * @param path - the POSIX path to find.
+ * @returns the file's content.
+ */
+function contentOf(files: readonly IOutputFile[], path: string): string {
+  const file = files.find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(`${path} was not written`);
+  }
+  return file.content;
+}
+
+/**
+ * Lists every type a generated resource file exports at top level, in file order.
+ *
+ * @param files - the writer's output.
+ * @returns each exported interface or type alias, with the file it is in.
+ */
+function listExportedTypeNames(files: readonly IOutputFile[]): IExportedTypeName[] {
+  return files
+    .filter(
+      (file) => file.path.startsWith('src/resources/') && file.path !== 'src/resources/index.ts',
+    )
+    .flatMap((file) =>
+      [...file.content.matchAll(/^export (?:interface|type) (\w+)/gm)].map((match) => ({
+        file: file.path,
+        name: match[1] ?? '',
+      })),
+    );
+}
+
+describe('models and naming (F7)', () => {
+  it('f7-acceptance-1: retrieve, create and list all return Account', async () => {
+    const { model, files } = await buildFixture();
+    const accounts = model.resources.find((resource) => resource.name === 'accounts');
+    const responseOf = (methodName: string): unknown =>
+      accounts?.methods.find((method) => method.name === methodName)?.responseType;
+    const accountReference = { kind: TypeReferenceKind.model, name: 'Account', isNullable: false };
+    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
+
+    expect(responseOf('retrieve')).toEqual(accountReference);
+    expect(responseOf('create')).toEqual(accountReference);
+    expect(responseOf('list')).toMatchObject({
+      kind: TypeReferenceKind.array,
+      items: accountReference,
+    });
+    expect(accountsFile).toMatch(
+      /retrieve\(accountID: string, options\?: RequestOptions\): APIPromise<Account>/,
+    );
+    expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<Account>/);
+    expect(accountsFile).toContain('export type AccountListResponse = Array<Account>;');
+  });
+
+  it('f7-acceptance-2: inlining Account with no config change gives byte-identical TypeScript output', async () => {
+    const referenced = await buildFixture();
+    const inlined = await buildFixture('inlined/models.yaml');
+
+    expect(inlined.files).toEqual(referenced.files);
+  });
+
+  it('f7-acceptance-3: custom_casings acme pascal ACME renders AcmeClient as ACMEClient', async () => {
+    const configPath = writeConfigVariant(
+      'custom_casings:\n  acme: { pascal: ACME }\n',
+      'models: { address: Address }',
+      'models: { address: Address, acme_client: Merchant }',
+    );
+    const { model, files } = await buildFixture('openapi/models.yaml', configPath);
+
+    expect(model.models.map(({ name }) => name)).toContain('ACMEClient');
+    expect(contentOf(files, 'src/resources/shared.ts')).toContain('export interface ACMEClient {');
+    expect(contentOf(files, 'src/client.ts')).toContain('export class ACME {');
+  });
+
+  it("f7-acceptance-5: the synthetic fixture's exported type names equal the committed list, each name derived from an F7 rule", async () => {
+    const { files, diagnostics } = await buildFixture();
+    const expected = JSON.parse(
+      readFileSync(join(fixtureDirectory, 'exported-type-names.json'), 'utf8'),
+    ) as IExpectedTypeName[];
+
+    expect(diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.error)).toEqual([]);
+    expect(expected.every(({ rule }) => rule.length > 0)).toBe(true);
+    expect(listExportedTypeNames(files)).toEqual(
+      expected.map(({ file, name }) => ({ file, name })),
+    );
+  });
+});
+
+describe('models and naming: the TypeScript writer rule (F7)', () => {
+  it('exports constants.package from src/index.ts, in config order', async () => {
+    const configPath = writeConfigVariant(
+      'constants:\n  package:\n    DEFAULT_REGION: eu\n    MAX_PAGES: 3\n',
+    );
+    const { files } = await buildFixture('openapi/models.yaml', configPath);
+
+    expect(contentOf(files, 'src/index.ts')).toMatch(
+      /export const DEFAULT_REGION = 'eu';\s+export const MAX_PAGES = 3;/,
+    );
+  });
+
+  it('writes a deprecated model with @deprecated and its message', async () => {
+    const configPath = writeConfigVariant(
+      '',
+      cardModelEntry,
+      "card: { openapi_uri: '#/components/schemas/Card', deprecated: Use Account. }",
+    );
+    const { files } = await buildFixture('openapi/models.yaml', configPath);
+
+    expect(contentOf(files, 'src/resources/cards.ts')).toContain(
+      '/**\n * @deprecated Use Account.\n */\nexport interface Card {',
+    );
+  });
+
+  it('refuses a model excluded from typescript that a method still uses, rather than leaving a dangling name', async () => {
+    const configPath = writeConfigVariant(
+      '',
+      cardModelEntry,
+      "card: { openapi_uri: '#/components/schemas/Card', skip: [node] }",
+    );
+
+    await expect(buildFixture('openapi/models.yaml', configPath)).rejects.toThrow(
+      /model Card yet: it is excluded from typescript/,
+    );
+  });
+
+  it('refuses a model with a param_model, whose conversion helpers are not written yet', async () => {
+    const configPath = writeConfigVariant(
+      '',
+      cardModelEntry,
+      "card: { openapi_uri: '#/components/schemas/Card', param_model: $shared.address }",
+    );
+
+    await expect(buildFixture('openapi/models.yaml', configPath)).rejects.toThrow(
+      /model Card yet: param_model Address needs conversion helpers/,
+    );
+  });
+});

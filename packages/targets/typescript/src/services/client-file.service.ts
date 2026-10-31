@@ -1,4 +1,9 @@
-import type { IClientModel, IClientOptionModel, ISdkModel } from '@stainlex/sdk-model';
+import type {
+  ICasingModel,
+  IClientModel,
+  IClientOptionModel,
+  ISdkModel,
+} from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
@@ -69,7 +74,7 @@ export class ClientFileService {
         }),
         this.buildDeclaration(TypeScriptDeclarationKind.interface, 'ClientOptions', {
           isExported: true,
-          members: this.buildClientOptionsMembers(client),
+          members: this.buildClientOptionsMembers(client, model.casing),
         }),
         this.clientClassService.buildClientClassDeclaration(model),
       ],
@@ -77,7 +82,8 @@ export class ClientFileService {
   }
 
   /**
-   * Builds the entry point, which re-exports the client, `APIPromise` and the error classes.
+   * Builds the entry point, which re-exports the client, `APIPromise` and the error classes, and
+   * exports the `constants.package` values (F7).
    *
    * @param model - the SDK model.
    * @returns the source file at `src/index.ts`.
@@ -99,7 +105,12 @@ export class ClientFileService {
     return {
       path: 'src/index.ts',
       imports: reExports.map((statement) => ({ ...statement, isReExport: true })),
-      declarations: [],
+      declarations: model.packageConstants.map(({ name, value }) =>
+        this.buildDeclaration(TypeScriptDeclarationKind.constant, name, {
+          isExported: true,
+          initializer: JSON.stringify(value),
+        }),
+      ),
     };
   }
 
@@ -119,12 +130,15 @@ export class ClientFileService {
   /**
    * Declares the constructor options: one per config option, then the options every client has.
    */
-  private buildClientOptionsMembers(client: IClientModel): ITypeScriptMember[] {
+  private buildClientOptionsMembers(
+    client: IClientModel,
+    casing: ICasingModel,
+  ): ITypeScriptMember[] {
     const environmentList = client.environments
       .map((environment) => `- \`${environment.name}\`: \`${environment.baseUrl}\``)
       .join('\n');
     return [
-      ...client.options.map((option) => this.buildOptionMember(option)),
+      ...client.options.map((option) => this.buildOptionMember(option, casing)),
       {
         docComment: `Which named environment to send requests to. The first is the default:\n${environmentList}`,
         code: 'environment?: Environment | undefined;',
@@ -149,8 +163,8 @@ export class ClientFileService {
    * Declares one config option. Every option is optional here, because a missing value is reported
    * by the constructor, naming its environment variable.
    */
-  private buildOptionMember(option: IClientOptionModel): ITypeScriptMember {
-    const name = this.typeScriptNamingService.toCamelCase(option.name);
+  private buildOptionMember(option: IClientOptionModel, casing: ICasingModel): ITypeScriptMember {
+    const name = this.typeScriptNamingService.toCamelCase(option.name, casing);
     const type = this.clientClassService.renderOptionType(option);
     return {
       docComment:

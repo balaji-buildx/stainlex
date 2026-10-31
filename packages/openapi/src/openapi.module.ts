@@ -99,6 +99,7 @@ export function createOpenapiModule(
     ),
     inputHashService: new InputHashService(),
     specPointerService,
+    transformTargetService: new TransformTargetService(specPointerService),
   };
 }
 

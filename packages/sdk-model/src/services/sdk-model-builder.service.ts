@@ -1,6 +1,10 @@
 import { EditionSwitch } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
+import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
+import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
+import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -29,45 +33,38 @@ export class SdkModelBuilderService {
    *
    * @param source - the spec, the config document, the validated config and its editions.
    * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound`,
-   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound`, the extension findings (F8) and the
-   *   schema findings (F7).
+   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound`, the extension findings (F8), and the
+   *   model, naming and schema findings (F7).
    * @returns the SDK model.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
-    const { spec, configDocument, config, editions } = source;
+    const { spec, configDocument, config } = source;
     const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
     const endpoints = endpointAccountingService.listEndpoints(spec);
-    const reportedSchemaFindings = new Set<string>();
-    const declaredModels = modelDefinitionService.resolveDeclaredModels(config, keyOrder, {
+    const declarationContext: IModelDeclarationContext = {
       spec,
       collector,
-      reportedSchemaFindings,
-    });
-    const context: ISdkModelBuildContext = {
-      spec,
-      collector,
-      reportedSchemaFindings,
-      configDocument,
+      reportedSchemaFindings: new Set<string>(),
       config,
+      configDocument,
       keyOrder,
-      modelNamesByReference: new Map(declaredModels.map((model) => [model.reference, model.name])),
-      isVariantTitleFirst: this.parts.editionService.isSwitchOn(
-        EditionSwitch.unionVariantNameFromTitle,
-        editions,
-        config,
-        null,
-      ),
-      endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
+      casing: this.parts.modelNamingService.buildCasing(config, keyOrder),
     };
+    const declaredModels =
+      this.parts.modelDeclarationService.resolveDeclaredModels(declarationContext);
+    const context = this.createContext(source, declarationContext, declaredModels, endpoints);
     const resources = this.parts.resourceMappingService.mapResources(context);
+    this.parts.modelRecommendationService.recommend(resources, context);
     const boundEndpointKeys = this.collectBoundEndpointKeys(resources);
     this.parts.extensionScanService.scan(
       spec,
       {
         ...source.extensionScanTargets,
         writtenEndpoints: endpoints.filter(({ key }) => boundEndpointKeys.has(key)),
-        writtenModelReferences: declaredModels.map(({ reference }) => reference),
+        writtenModelReferences: declaredModels.flatMap(({ reference }) =>
+          reference === null ? [] : [reference],
+        ),
       },
       collector,
     );
@@ -75,6 +72,8 @@ export class SdkModelBuilderService {
       client: this.parts.clientModelService.buildClient(context),
       resources,
       models: modelDefinitionService.buildModelDefinitions(declaredModels, context),
+      casing: context.casing,
+      packageConstants: this.buildPackageConstants(context),
       configuredEndpointCount: endpointAccountingService.reportNotConfigured(
         spec,
         endpoints,
@@ -84,6 +83,55 @@ export class SdkModelBuilderService {
       specHash: inputHashService.hashSpecSources(spec.sourceFiles),
       configHash: inputHashService.md5Hex(configDocument.rawBytes),
     };
+  }
+
+  /**
+   * Builds the context the type-building steps share: the declared models by reference and by
+   * shape (the first in source order holding each), and the variant-naming order.
+   */
+  private createContext(
+    source: ISdkModelSource,
+    declarationContext: IModelDeclarationContext,
+    declaredModels: readonly IDeclaredModel[],
+    endpoints: readonly IEndpoint[],
+  ): ISdkModelBuildContext {
+    const modelsWithSchema = declaredModels.flatMap(({ name, reference, schema }) =>
+      reference === null || schema === null ? [] : [{ name, reference, schema }],
+    );
+    const firstOf = <TKey>(entries: ReadonlyArray<[TKey, string]>): Map<TKey, string> =>
+      new Map([...entries].reverse());
+    return {
+      ...declarationContext,
+      modelNamesByReference: firstOf(
+        modelsWithSchema.map(({ name, reference }) => [reference, name]),
+      ),
+      modelNamesByShape: firstOf(
+        modelsWithSchema
+          .filter(({ schema }) => schema.properties !== undefined)
+          .map(({ name, schema }) => [
+            this.parts.typeReferenceService.fingerprintSchema(schema),
+            name,
+          ]),
+      ),
+      ownModelPointer: null,
+      isVariantTitleFirst: this.parts.editionService.isSwitchOn(
+        EditionSwitch.unionVariantNameFromTitle,
+        source.editions,
+        source.config,
+        null,
+      ),
+      endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
+      declaredModelNames: new Set(declaredModels.map(({ name }) => name)),
+      claimedTypeNames: new Set<string>(),
+    };
+  }
+
+  /** Reads `constants.package` in config order. */
+  private buildPackageConstants(context: IModelDeclarationContext): IPackageConstantModel[] {
+    return context.keyOrder.listChildNames(['constants', 'package']).flatMap((name) => {
+      const value = context.config.constants?.package?.[name];
+      return value === undefined ? [] : [{ name, value }];
+    });
   }
 
   /**

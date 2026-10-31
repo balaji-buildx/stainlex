@@ -260,9 +260,9 @@ export class ReadmeFileService {
     const optionLines = model.client.options
       .filter((option) => option.isRequired)
       .map((option) => {
-        const name = this.typeScriptNamingService.toCamelCase(option.name);
+        const name = this.typeScriptNamingService.toCamelCase(option.name, model.casing);
         return option.environmentVariable === null
-          ? `${name}: 'My ${model.client.className} ${this.typeScriptNamingService.toTitleWords(option.name)}',`
+          ? `${name}: 'My ${model.client.className} ${this.typeScriptNamingService.toTitleWords(option.name, model.casing)}',`
           : `${name}: process.env['${option.environmentVariable}'], // This is the default and can be omitted`;
       });
     const lines = [...optionLines, ...extraLines];

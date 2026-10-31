@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
-import { createTypeReferenceService } from './type-reference.spec-support.js';
+import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
 const fixtureRoot = fileURLToPath(new URL('../../../../test/fixtures/', import.meta.url));
 const openapiModule = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
@@ -63,6 +63,9 @@ async function loadContext(
     reportedSchemaFindings: new Set(),
     modelNamesByReference,
     isVariantTitleFirst: false,
+    modelNamesByShape: new Map<string, string>(),
+    ownModelPointer: null,
+    casing: defaultCasing,
   };
 }
 

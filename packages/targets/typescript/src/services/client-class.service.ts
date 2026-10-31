@@ -1,4 +1,5 @@
 import {
+  type ICasingModel,
   type IClientModel,
   type IClientOptionModel,
   type ISdkModel,
@@ -54,19 +55,19 @@ export class ClientClassService {
       members: [
         ...client.options.map((option) => ({
           docComment: null,
-          code: `${this.toOptionName(option)}: ${this.renderOptionType(option)}${option.isRequired ? '' : ' | null'};`,
+          code: `${this.toOptionName(option, model.casing)}: ${this.renderOptionType(option)}${option.isRequired ? '' : ' | null'};`,
         })),
         { docComment: null, code: 'baseURL: string;\nmaxRetries: number;\ntimeout: number;' },
-        this.buildConstructorMember(client),
-        this.buildAuthHeadersMember(client),
+        this.buildConstructorMember(client, model.casing),
+        this.buildAuthHeadersMember(client, model.casing),
         ...clientHttpHelperMethods.map((verb) => this.buildHttpHelperMember(verb)),
         this.buildRequestMember(client),
         this.buildStaticsMember(client),
         ...model.resources.map((resource) => {
-          const className = this.typeScriptNamingService.toPascalCase(resource.name);
+          const className = this.typeScriptNamingService.toPascalCase(resource.name, model.casing);
           return {
             docComment: null,
-            code: `${this.typeScriptNamingService.toCamelCase(resource.name)}: API.${className} = new API.${className}(this);`,
+            code: `${this.typeScriptNamingService.toCamelCase(resource.name, model.casing)}: API.${className} = new API.${className}(this);`,
           };
         }),
       ],
@@ -94,13 +95,13 @@ export class ClientClassService {
    * The constructor: resolves each option from its argument, then its environment variable, and the
    * base URL from `baseURL`, then `<PREFIX>_BASE_URL`, then the environment, then the first one.
    */
-  private buildConstructorMember(client: IClientModel): ITypeScriptMember {
+  private buildConstructorMember(client: IClientModel, casing: ICasingModel): ITypeScriptMember {
     const prefix = client.environmentVariablePrefix;
     const defaultEnvironment = client.environments[0]?.name ?? '';
     const parameterDocs = [
       ...client.options.map(
         (option) =>
-          `@param {${this.renderOptionType(option)} | undefined} [opts.${this.toOptionName(option)}${option.environmentVariable === null ? '' : `=process.env['${option.environmentVariable}'] ?? undefined`}]`,
+          `@param {${this.renderOptionType(option)} | undefined} [opts.${this.toOptionName(option, casing)}${option.environmentVariable === null ? '' : `=process.env['${option.environmentVariable}'] ?? undefined`}]`,
       ),
       `@param {Environment} [opts.environment=${defaultEnvironment}] - The named environment to send requests to.`,
       `@param {string} [opts.baseURL=process.env['${prefix}_BASE_URL'] ?? ${client.environments[0]?.baseUrl ?? ''}] - A base URL to use instead of the environment's.`,
@@ -113,10 +114,10 @@ export class ClientClassService {
     const code = [
       'constructor({',
       `baseURL = readEnv('${prefix}_BASE_URL'),`,
-      ...client.options.map((option) => `${this.renderOptionBinding(option)},`),
+      ...client.options.map((option) => `${this.renderOptionBinding(option, casing)},`),
       '...opts',
       '}: ClientOptions = {}) {',
-      ...client.options.flatMap((option) => this.renderRequiredCheck(client, option)),
+      ...client.options.flatMap((option) => this.renderRequiredCheck(client, option, casing)),
       'if (baseURL && opts.environment) {',
       `throw new Errors.${client.className}Error(${ambiguousURL});`,
       '}',
@@ -124,7 +125,8 @@ export class ClientClassService {
       `this.timeout = opts.timeout ?? ${client.className}.DEFAULT_TIMEOUT;`,
       `this.maxRetries = opts.maxRetries ?? ${client.retryPolicy.maxRetries};`,
       ...client.options.map(
-        (option) => `this.${this.toOptionName(option)} = ${this.toOptionName(option)};`,
+        (option) =>
+          `this.${this.toOptionName(option, casing)} = ${this.toOptionName(option, casing)};`,
       ),
       '}',
     ];
@@ -137,8 +139,8 @@ export class ClientClassService {
   /**
    * Writes an option's destructuring binding, with its environment variable as the default.
    */
-  private renderOptionBinding(option: IClientOptionModel): string {
-    const name = this.toOptionName(option);
+  private renderOptionBinding(option: IClientOptionModel, casing: ICasingModel): string {
+    const name = this.toOptionName(option, casing);
     if (option.environmentVariable === null) {
       return option.isRequired ? name : `${name} = null`;
     }
@@ -149,12 +151,16 @@ export class ClientClassService {
   /**
    * Writes the construction-time check of a required option, naming its environment variable.
    */
-  private renderRequiredCheck(client: IClientModel, option: IClientOptionModel): string[] {
+  private renderRequiredCheck(
+    client: IClientModel,
+    option: IClientOptionModel,
+    casing: ICasingModel,
+  ): string[] {
     if (!option.isRequired) {
       return [];
     }
-    const name = this.toOptionName(option);
-    const example = `new ${client.className}({ ${name}: 'My ${client.className} ${this.typeScriptNamingService.toTitleWords(option.name)}' })`;
+    const name = this.toOptionName(option, casing);
+    const example = `new ${client.className}({ ${name}: 'My ${client.className} ${this.typeScriptNamingService.toTitleWords(option.name, casing)}' })`;
     const message =
       option.environmentVariable === null
         ? `The ${name} option is missing; instantiate the ${client.className} client with it, like ${example}.`
@@ -172,7 +178,7 @@ export class ClientClassService {
    * @throws UnwritableSdkModelException for more than one scheme: every scheme M0 writes sets
    *   `Authorization`, so a second one would silently replace the first.
    */
-  private buildAuthHeadersMember(client: IClientModel): ITypeScriptMember {
+  private buildAuthHeadersMember(client: IClientModel, casing: ICasingModel): ITypeScriptMember {
     if (client.securitySchemes.length > 1) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
@@ -180,7 +186,9 @@ export class ClientClassService {
         `${client.securitySchemes.length} security schemes would each set the Authorization header`,
       );
     }
-    const entries = client.securitySchemes.map((scheme) => this.renderAuthHeader(client, scheme));
+    const entries = client.securitySchemes.map((scheme) =>
+      this.renderAuthHeader(client, scheme, casing),
+    );
     return {
       docComment: null,
       code: `protected authHeaders(): HeadersLike {\nreturn { ${entries.join(', ')} };\n}`,
@@ -190,7 +198,11 @@ export class ClientClassService {
   /**
    * Writes the header one security scheme sends, from the option that supplies its credential.
    */
-  private renderAuthHeader(client: IClientModel, scheme: ISecuritySchemeModel): string {
+  private renderAuthHeader(
+    client: IClientModel,
+    scheme: ISecuritySchemeModel,
+    casing: ICasingModel,
+  ): string {
     const option = client.options.find((candidate) => candidate.securitySchemeName === scheme.name);
     if (scheme.kind !== SecuritySchemeKind.bearer || option === undefined) {
       throw new UnwritableSdkModelException(
@@ -199,7 +211,7 @@ export class ClientClassService {
         `${scheme.kind} credentials; M0 writes bearer tokens only`,
       );
     }
-    const field = `this.${this.toOptionName(option)}`;
+    const field = `this.${this.toOptionName(option, casing)}`;
     const bearer = `\`Bearer \${${field}}\``;
     return option.isRequired
       ? `Authorization: ${bearer}`
@@ -266,7 +278,7 @@ export class ClientClassService {
   /**
    * Cases an option's name for the options object and the client property.
    */
-  private toOptionName(option: IClientOptionModel): string {
-    return this.typeScriptNamingService.toCamelCase(option.name);
+  private toOptionName(option: IClientOptionModel, casing: ICasingModel): string {
+    return this.typeScriptNamingService.toCamelCase(option.name, casing);
   }
 }

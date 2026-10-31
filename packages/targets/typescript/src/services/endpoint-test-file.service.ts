@@ -57,7 +57,7 @@ export class EndpointTestFileService {
    */
   buildTestFile(resource: IResourceModel, model: ISdkModel): IOutputFile {
     const { className } = model.client;
-    const clientProperty = this.typeScriptNamingService.toCamelCase(resource.name);
+    const clientProperty = this.typeScriptNamingService.toCamelCase(resource.name, model.casing);
     const tests = resource.methods.flatMap((method) =>
       testVariants.map((variant) => this.buildTest(clientProperty, method, variant, model)),
     );
@@ -85,7 +85,7 @@ export class EndpointTestFileService {
       .filter((option) => option.isRequired)
       .map(
         (option) =>
-          `${this.typeScriptNamingService.toCamelCase(option.name)}: ${this.renderOptionValue(option)},`,
+          `${this.typeScriptNamingService.toCamelCase(option.name, model.casing)}: ${this.renderOptionValue(option, model)},`,
       );
     return [
       `const client = new ${model.client.className}({`,
@@ -98,9 +98,9 @@ export class EndpointTestFileService {
   /**
    * Writes a placeholder for a required client option: `'My API Key'` for a string.
    */
-  private renderOptionValue(option: IClientOptionModel): string {
+  private renderOptionValue(option: IClientOptionModel, model: ISdkModel): string {
     return option.type === PrimitiveKind.string || option.type === PrimitiveKind.unknown
-      ? `'My ${this.typeScriptNamingService.toTitleWords(option.name)}'`
+      ? `'My ${this.typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
       : this.renderPrimitive(option.type, option.name);
   }
 
@@ -114,7 +114,7 @@ export class EndpointTestFileService {
     variant: (typeof testVariants)[number],
     model: ISdkModel,
   ): string {
-    const methodName = this.typeScriptNamingService.toCamelCase(method.name);
+    const methodName = this.typeScriptNamingService.toCamelCase(method.name, model.casing);
     const context: ITestValueContext = {
       includesOptional: variant.includesOptional,
       model,
@@ -266,6 +266,10 @@ export class EndpointTestFileService {
     const definition: IModelDefinition | undefined = context.model.models.find(
       (candidate) => candidate.name === name,
     );
+    const aliasOf = definition?.aliasOf ?? null;
+    if (aliasOf !== null) {
+      return this.renderModel(aliasOf, isNullable, context);
+    }
     return definition === undefined
       ? '{}'
       : this.renderObject(definition.properties, {

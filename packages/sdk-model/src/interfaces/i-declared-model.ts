@@ -1,15 +1,34 @@
+import type { IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
 /**
- * A model declared under `resources.<r>.models`, with the schema its reference resolved to.
+ * A model declared under `resources.<r>.models` or by `x-stainless-model`, with the schema its
+ * reference resolved to and the attributes its declaration gives.
  */
 export interface IDeclaredModel {
   /** The type name, PascalCase, for example `Account`. */
   name: string;
-  /** The snake_case name of the resource that declares it, for example `accounts`. */
+  /** The snake_case name it is declared under, for example `account`. */
+  configName: string;
+  /** The snake_case name of the resource that declares it, for example `accounts` or `$shared`. */
   resourceName: string;
-  /** The canonical schema reference, for example `#/components/schemas/Account`. */
-  reference: string;
-  /** The schema at the end of the reference's chain: never itself a bare `$ref`. */
-  schema: IOpenApiSchema;
+  /**
+   * The canonical schema reference, for example `#/components/schemas/Account`, or `null` for an
+   * alias, which has no schema of its own.
+   */
+  reference: string | null;
+  /** The schema at the end of the reference's chain, never a bare `$ref`; `null` for an alias. */
+  schema: IOpenApiSchema | null;
+  /** An alias's target, as written: `<resource>.<model>`; `null` for a model. */
+  aliasTarget: string | null;
+  /** The `param_model` as written, `<resource>.<model>`, or `null`. */
+  paramsModelTarget: string | null;
+  /** As `IModelDefinition.deprecation`. */
+  deprecation: string | null;
+  /** As `IModelDefinition.excludedTargets`. */
+  excludedTargets: readonly string[];
+  /** As `IModelDefinition.isForced`. */
+  isForced: boolean;
+  /** Where it is declared: its config key, or its `x-stainless-model` key in the spec. */
+  location: IDiagnosticLocation;
 }
