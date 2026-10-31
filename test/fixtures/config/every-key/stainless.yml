@@ -1,0 +1,671 @@
+# yaml-language-server: $schema=https://app.stainless.com/config.schema.json
+#
+# Synthetic stainless.yml that writes every documented config key at least once, with `acme` names and
+# made-up values. Nothing here describes a real product. The key list comes from the F-page front-matter
+# (`keyOwnership`), and the acceptance spec fails when a documented key is missing from this file.
+
+organization:
+  name: acme
+  docs: https://docs.acme.test
+  contact: sdk@acme.test
+  security_contact: security@acme.test
+  security_policy_url: https://acme.test/security
+  security_policy_terms: Report vulnerabilities privately and allow 90 days to respond.
+  github_org: acme-sdks
+  upload_spec: true
+
+edition: 2026-01-30
+prefer_title_over_refnames: true
+
+environments:
+  production: https://api.acme.test
+  sandbox: https://sandbox.{region}.acme.test
+
+client_settings:
+  default_client_name: Acme
+  default_client_example_name: acme
+  default_env_prefix: ACME
+  omit_stainless_headers: true
+  default_headers:
+    X-Acme-Source: sdk
+  default_timeout: PT30S
+  default_retries:
+    max_retries: 3
+    initial_delay_seconds: 0.5
+    max_delay_seconds: 8
+  idempotency:
+    header: Idempotency-Key
+  response_headers:
+    x-acme-request-id: request id
+  python:
+    default_http_limits:
+      max_connections: 100
+      max_keepalive_connections: 20
+      keepalive_expiry: 5.5
+  opts:
+    api_key:
+      type: string
+      description: The secret key of the acme account.
+      example: acme_test_key
+      default: acme_default_key
+      nullable: false
+      read_env: ACME_API_KEY
+      required_in_tests: true
+      auth:
+        security_scheme: acme_bearer
+        role: value
+    region:
+      type: string
+      description: The region the sandbox runs in.
+      server_variable: region
+    trace_id:
+      type: string
+      send_in_header: X-Acme-Trace
+    page_hint:
+      type: integer
+      send_as_query_param: page_hint
+    tenant_body:
+      type: string
+      send_as_body_param: tenant
+    account_id:
+      type: string
+      send_as_path_param: account_id
+
+security:
+  - acme_bearer: []
+  - {}
+
+security_schemes:
+  acme_bearer:
+    type: http
+    description: Bearer tokens issued by acme.
+    scheme: bearer
+    bearerFormat: JWT
+    x-stainless-auth:
+      scheme_keyword: Token
+      disable_base64: true
+  acme_key:
+    type: apiKey
+    in: header
+    name: X-Acme-Key
+  acme_oauth:
+    type: oauth2
+    flows:
+      authorizationCode:
+        authorizationUrl: https://auth.acme.test/authorize
+        tokenUrl: https://auth.acme.test/token
+        refreshUrl: https://auth.acme.test/refresh
+        scopes:
+          read: Read accounts
+
+query_settings:
+  nested_format: brackets
+  array_format: comma
+
+multipart_settings:
+  array_format: repeat
+
+pagination:
+  - name: acme_cursor
+    type: cursor
+    description: Cursor paging over the acme list endpoints.
+    request:
+      starting_after:
+        type: string
+    response:
+      data:
+        type: array
+    param_location: query
+    continue_on_empty_items: true
+
+streaming:
+  on_event:
+    - kind: event
+      handle: yield
+      event_type:
+        - message
+    - kind: data
+      handle: done
+      data_starts_with: '[DONE]'
+    - kind: fallthrough
+      handle: error
+      error_property: error
+
+unspecified_endpoints:
+  - get /internal/health
+
+constants:
+  package:
+    ACME_VERSION: '1'
+
+custom_casings:
+  acme_id:
+    initialism: true
+    snake: acme_id
+    pascal: AcmeID
+    capital: Acme ID
+    camel: acmeID
+  acme_person:
+    singular:
+      snake: acme_person
+      pascal: AcmePerson
+      capital: Acme Person
+      camel: acmePerson
+    plural:
+      snake: acme_people
+      pascal: AcmePeople
+      capital: Acme People
+      camel: acmePeople
+
+resources:
+  $client:
+    methods:
+      ping: get /ping
+  $shared:
+    models:
+      acme_error: '#/components/schemas/AcmeError'
+  widgets:
+    description: Widgets owned by an acme account.
+    custom: false
+    standalone_api: true
+    use_namespace_in_type_names: true
+    deprecated: Use gadgets instead.
+    document: true
+    skip: false
+    only:
+      - typescript
+      - python
+    default_request_options:
+      headers:
+        X-Acme-Widget: '1'
+    mcp:
+      tags:
+        - widgets
+    terraform:
+      name: widget
+      resource: true
+      version: 1
+      unsupported_delete_behavior: warning
+      skip_tests_reason: The sandbox cannot create widgets.
+      timeouts:
+        name: timeouts
+        default: PT10M
+      data_source:
+        filtering:
+          find_one_by_property_name: name
+        response_items:
+          collection_property_name: widgets
+          default_max_rows: 100
+          max_rows_property_name: limit
+    models:
+      widget:
+        type: model
+        openapi_uri: '#/components/schemas/Widget'
+        deduplicate:
+          - '#/components/schemas/WidgetCopy'
+        force_generation: true
+        force_params_generation: true
+        param_model: widgets.widget_params
+        skip: false
+        only:
+          - typescript
+        deprecated: Use gadget instead.
+      widget_params: '#/components/schemas/WidgetParams'
+      widget_alias:
+        type: alias
+        to: widgets.widget
+    methods:
+      create:
+        type: http
+        endpoint: post /widgets
+        positional_params:
+          - name
+        body_param_name: widget
+        skip: false
+        only:
+          - typescript
+        deprecated: Use gadgets.create instead.
+        document: true
+        skip_test_reason: The sandbox has no widgets.
+        description: Creates a widget.
+        summary: Create a widget.
+        default_request_options:
+          timeout: PT5S
+          max_retries: 2
+        docs:
+          response_property: id
+        mcp:
+          tags:
+            - widgets
+          tool_name: create_widget
+          description: Creates an acme widget.
+        cli:
+          enabled: true
+          filter: id
+          format: json
+        terraform:
+          method: create
+          id_path_param: widget_id
+          id_property: id
+          update_behavior: put
+          default_timeout: PT2M
+      list:
+        type: http
+        endpoint: get /widgets
+        paginated: acme_cursor
+        unwrap_response: data
+      retrieve:
+        type: http
+        endpoint: get /widgets/{widget_id}
+      watch:
+        type: http
+        endpoint: get /widgets/events
+        streaming:
+          type: sse
+          param_discriminator: stream
+          params_type_name: WidgetWatch
+          method_name: watch_streaming
+          stream_event_model: widgets.widget_event
+          synthesize_event_and_data_properties: true
+          skip:
+            - python
+      alias_retrieve:
+        type: alias
+        to: retrieve
+      on_event:
+        type: webhook_unwrap
+        endpoint: post /webhooks/widgets
+        event_types:
+          widget.created: '#/webhooks/widgetCreated'
+        webhook_key_opt:
+          name: webhook_key
+          encoding: base64
+        discriminator: type
+      connect:
+        type: websocket
+        path: /widgets/socket
+        client_event_schema_uri: '#/components/schemas/ClientEvent'
+        server_event_schema_uri: '#/components/schemas/ServerEvent'
+        query_params_schema_uri: '#/components/schemas/ConnectQuery'
+        event_name_separator: .
+        description: Opens a widget socket.
+        summary: Widget socket.
+    subresources:
+      parts:
+        description: Parts of a widget.
+        methods:
+          list: get /widgets/{widget_id}/parts
+        models:
+          part: '#/components/schemas/Part'
+  gadgets:
+    document: false
+    methods:
+      retrieve: get /gadgets/{gadget_id}
+    terraform:
+      method: skip
+
+settings:
+  license:
+    name: Acme-Internal
+    contents: Copyright Acme. All rights reserved.
+    extension: txt
+  per_endpoint_security: true
+  file_header: Generated for acme, do not edit.
+  mock_server: steady
+  disable_mock_tests: true
+  disable_tests: true
+  unwrap_response_fields:
+    - data
+  unwrap_multiproperty_response_fields: true
+  positional_params: false
+  require_websocket_dependencies: true
+  suggest_all_potential_models: true
+  prefer_title_over_refnames: true
+  normalizer: v2
+  python:
+    license_classifier: 'License :: Other/Proprietary License'
+
+readme:
+  include_stainless_attribution: false
+  example_requests:
+    default:
+      type: request
+      endpoint: post /widgets
+      params:
+        name: acme widget
+      response_property: id
+      assign_to: widget
+    headline:
+      type: request
+      endpoint: post /widgets
+    pagination:
+      type: request
+      endpoint: get /widgets
+    errors:
+      type: request
+      endpoint: get /widgets/{widget_id}
+      example_properties:
+        status: 404
+    retries:
+      type: request
+      endpoint: get /widgets
+    nested_params:
+      type: request
+      endpoint: post /widgets
+    http_agent:
+      type: request
+      endpoint: get /widgets
+    raw_response:
+      type: request
+      endpoint: get /widgets
+    timeouts:
+      type: request
+      endpoint: get /widgets
+    default_headers:
+      type: request
+      endpoint: get /widgets
+    streaming:
+      type: request
+      endpoint: get /widgets/events
+    file_uploads:
+      type: request
+      endpoint: post /widgets/files
+      file_param: file
+      file_path: ./acme.txt
+    python:
+      raw_streaming_response:
+        type: request
+        endpoint: get /widgets/events
+  example_types:
+    object:
+      type: model
+      model: widgets.widget
+      property: name
+    nullable:
+      type: model
+      model: widgets.widget
+      property: note
+    enum:
+      type: model
+      model: widgets.widget
+      option: kind
+    union:
+      type: model
+      model: widgets.widget
+      property: payload
+    intersection:
+      type: model
+      model: widgets.widget
+      property: combined
+
+openapi:
+  transforms:
+    - command: update
+      reason: Gives the widget list a description.
+      args:
+        target:
+          - $.paths['/widgets'].get
+          - matches_schema: '{"type":"object"}'
+            ignore:
+              - $.components.schemas.Ignored
+        value: Lists widgets.
+        template: true
+        keys:
+          - x-internal
+        from: $.paths['/old']
+        to:
+          - $.paths['/new']
+  transformations:
+    - command: remove
+      reason: Drops the internal marker.
+      args:
+        target: $.paths['/internal']
+        keys:
+          - x-internal
+  code_samples:
+    readme: true
+    redocly: true
+    mintlify: true
+    gitbook: true
+    x-codeSamples: true
+    stainless: true
+    bump.sh: true
+  code_sample_languages:
+    typescript: true
+    python: false
+
+diagnostics:
+  ignored:
+    Model/NotFound:
+      - reason: The model is planned for a later release.
+        location: '#/components/schemas/Widget'
+        target: typescript
+
+codeflow:
+  release_environment: acme-release
+  publish_packages: true
+  reviewers:
+    - acme-reviewer
+  code_owners:
+    '*.ts':
+      - '@acme-reviewer'
+  detect_breaking_changes: true
+
+targets:
+  typescript:
+    edition: typescript.2025-10-10
+    package_name: '@acme/sdk'
+    production_repo: acme-sdks/acme-typescript#main
+    readme_title: Acme TypeScript API Library
+    screencast: https://acme.test/demo.mp4
+    skip: false
+    keep_files:
+      - src/custom/**
+    publish:
+      github:
+        release_assets:
+          - name: Acme bundle
+            path: dist/acme.tgz
+          - dist/extra.tgz
+      release:
+        branch: main
+        prerelease: false
+      npm:
+        auth_method: oidc
+        release_environment: acme-npm
+      jsr:
+        package_name: '@acme/sdk'
+        use_access_token: false
+        release_environment: acme-jsr
+    options:
+      browser:
+        state: dangerous_allow
+        message: Do not ship the key to a browser.
+        headers:
+          X-Acme-Browser: '1'
+      node_migration:
+        previous_version: 1.0.0
+        migrated_version: 2.0.0
+      enable_treeshaking: true
+      package_manager: pnpm
+      mcp_server:
+        package_name: '@acme/mcp'
+        enable_code_tool: true
+        enable_docs_tool: true
+        enable_get_agentic_help_tool: false
+        generate_cloudflare_worker: true
+        instructions: Use the acme tools to manage widgets.
+        oauth_resource_metadata:
+          authorization_servers:
+            - https://auth.acme.test
+          scopes_supported:
+            - read
+        code_exec_permissions:
+          allow_http_gets: true
+          allowed_methods:
+            - ^widgets\..*
+          blocked_methods:
+            - ^widgets\.delete$
+        oauth_authorization_flow:
+          token_url: https://auth.acme.test/token
+          authorization_url: https://auth.acme.test/authorize
+          scopes:
+            - read
+        publish:
+          github:
+            release_assets:
+              - dist/acme-mcp.tgz
+          release:
+            branch: main
+            prerelease: true
+          docker:
+            image_name: acme/sdk-mcp
+            registry: ghcr.io
+            release_environment: acme-docker
+        host:
+          stainless: false
+  node:
+    package_name: '@acme/node'
+    publish:
+      npm: true
+    options:
+      browser:
+        state: disallow
+      mcp_server: true
+  python:
+    package_name: acme
+    project_name: acme-sdk
+    publish:
+      pypi:
+        auth_method: oidc
+        package_name: acme-sdk
+        release_environment: acme-pypi
+    options:
+      use_uv: true
+      use_eager_iterables: true
+      python_version_range: '>=3.9'
+      websockets_extra_name: ws
+      standardwebhooks_extra_name: webhooks
+  go:
+    package_name: acme
+    module_path: github.com/acme-sdks/acme-go
+    options:
+      go_module_path_override: github.com/acme-sdks/acme-go/v2
+      option_package_name: option
+      client_name: Acme
+      go_language_version: '1.22'
+      code_style: v2
+      enable_v2: true
+      union_property_getters: true
+      subtle_union_naming: true
+      remove_params_suffix: true
+      path_param_encoding: false
+      escape_html_in_json: true
+      nullable_map_items: true
+      back_compat_options_field_name: false
+  java:
+    reverse_domain: test.acme.api
+    publish:
+      maven:
+        group_id: test.acme
+        artifact_id: acme-java
+        sonatype_platform: portal
+        sonatype_host: central.sonatype.com
+      docs: true
+      proguard: true
+      graalvm_metadata: true
+      spring_boot_starter: true
+    options:
+      gradle_properties:
+        jvm_min_memory: 512m
+        jvm_max_memory: 2g
+  kotlin:
+    reverse_domain: test.acme.api
+    publish:
+      maven:
+        group_id: test.acme
+        artifact_id: acme-kotlin
+        sonatype_platform: ossrh
+        sonatype_host: s01.oss.sonatype.org
+      docs: true
+      proguard: true
+      graalvm_metadata: true
+      spring_boot_starter: true
+    options:
+      gradle_properties:
+        jvm_min_memory: 512m
+        jvm_max_memory: 2g
+  ruby:
+    gem_name: acme
+    package_name: Acme
+    publish:
+      rubygems: true
+    options:
+      client_name: AcmeClient
+  php:
+    package_name: Acme
+    composer_package_name: acme/sdk
+    composer_repository_url: https://github.com/acme-sdks/acme-php
+    publish:
+      packagist: true
+    options: {}
+  csharp:
+    package_name: Acme
+    publish:
+      nuget: true
+    strong_name:
+      originator_key: YWNtZQ==
+      public_key: YWNtZS1wdWJsaWM=
+    options:
+      language_version: 12
+      dotnetStandardTests: true
+  terraform:
+    provider_name: acme
+    publish:
+      hashicorp_registry: true
+    options:
+      infer_all_services: true
+      go_sdk_package: github.com/acme-sdks/acme-go
+      go_sdk_version: v1.0.0
+      go_module_path_override: github.com/acme-sdks/terraform-provider-acme
+      go_language_version: '1.22'
+      generate_docs: true
+      timeouts:
+        name: timeouts
+        default: PT15M
+      data_source:
+        filtering:
+          find_one_by_property_name: name
+        response_items:
+          collection_property_name: items
+          default_max_rows: 50
+          max_rows_property_name: max_rows
+  cli:
+    binary_name: acme
+    default_format: auto
+    default_json_get_format: json
+    default_error_format: pretty
+    options:
+      go_module_path_override: github.com/acme-sdks/acme-cli
+      go_sdk_package: github.com/acme-sdks/acme-go
+      go_sdk_version: v1.0.0
+      go_language_version: '1.22'
+    publish:
+      release_environment: acme-cli
+      macos: true
+      homebrew:
+        tap_repo: acme-sdks/homebrew-acme
+        homepage: https://acme.test/cli
+        description: The acme command line.
+  openapi:
+    options:
+      files:
+        acme.openapi.yml:
+          with:
+            - code-samples
+            - transforms
+  sql:
+    extension_name: acme
+    publish:
+      pgxn: true
+    options: {}

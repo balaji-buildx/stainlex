@@ -1,0 +1,575 @@
+# yaml-language-server: $schema=https://app.stainlessapi.com/config.schema.json
+
+organization:
+  name: knock
+  docs: https://docs.knock.app
+  contact: support@knock.app
+  security_contact: security@knock.app
+  github_org: knocklabs
+  upload_spec: true
+diagnostics:
+  ignored:
+    # NOTE: array_format: brackets already serializes every array query param as
+    # `name[]=v`, so the spec's inconsistent `objects[]` / `include` naming
+    # has no effect on the generated wire format.
+    Parameter/MissingBrackets: true
+targets:
+  typescript:
+    package_name: "@knocklabs/node"
+    production_repo: knocklabs/knock-node
+    publish:
+      npm:
+        auth_method: oidc
+      release:
+        branch: main
+        prerelease: false
+    staging_repo: knocklabs/knock-node-staging
+  go:
+    package_name: knock
+    production_repo: knocklabs/knock-go
+    publish:
+      release:
+        branch: main
+        prerelease: false
+    staging_repo: knocklabs/knock-go-staging
+  python:
+    package_name: knockapi
+    production_repo: knocklabs/knock-python
+    publish:
+      pypi: true
+      release:
+        branch: main
+        prerelease: false
+    project_name: knockapi
+    staging_repo: knocklabs/knock-python-staging
+  ruby:
+    gem_name: knockapi
+    production_repo: knocklabs/knock-ruby
+    publish:
+      rubygems: false
+      release:
+        branch: main
+        prerelease: true
+    staging_repo: knocklabs/knock-ruby-staging
+  # Undocumented target that emits a processed OpenAPI spec rather than an SDK.
+  # `files` maps output filename, `transforms` applies the `openapi.transforms`
+  # below, `code-samples` injects the `openapi.code_samples` snippets. Setting
+  # `files` replaces the default outputs.
+  #
+  # `skip: true` keeps this target out of default/auto builds. This target has no
+  # `production_repo` on purpose — we don't want stlc/Stainless to push it
+  # anywhere; the `publish-documented-spec` workflow builds it explicitly and
+  # pushes the spec to knocklabs/docs itself. Without `skip`, the Stainless cloud
+  # auto-build tries to push this repo-less target and reports "push failed".
+  #
+  # `skip` only affects default (`all`) builds — an explicit target still builds:
+  #   stlc build -t openapi   (won't touch the SDK targets' repos/custom code)
+  openapi:
+    skip: true
+    options:
+      files:
+        openapi.documented.json:
+          with: [ transforms, code-samples ]
+resources:
+  $shared:
+    models:
+      condition: '#/components/schemas/Condition'
+      page_info: '#/components/schemas/PageInfo'
+  recipients:
+    models:
+      recipient: '#/components/schemas/Recipient'
+      recipient_request: '#/components/schemas/RecipientRequest'
+      recipient_reference: '#/components/schemas/RecipientReference'
+    subresources:
+      subscriptions:
+        models:
+          subscription: '#/components/schemas/Subscription'
+      preferences:
+        models:
+          preference_set: '#/components/schemas/PreferenceSet'
+          preference_set_request: '#/components/schemas/PreferenceSetRequest'
+          inline_preference_set_request: '#/components/schemas/InlinePreferenceSetRequest'
+          preference_set_channel_types: '#/components/schemas/PreferenceSetChannelTypes'
+          preference_set_channel_type_setting: '#/components/schemas/PreferenceSetChannelTypeSetting'
+          preference_set_channel_setting: '#/components/schemas/PreferenceSetChannelSetting'
+      channel_data:
+        models:
+          channel_data: '#/components/schemas/ChannelData'
+          channel_data_request: '#/components/schemas/ChannelDataRequest'
+          push_channel_data_tokens_only: '#/components/schemas/PushChannelDataTokensOnly'
+          push_channel_data_devices_only: '#/components/schemas/PushChannelDataDevicesOnly'
+          slack_channel_data: '#/components/schemas/SlackChannelData'
+          aws_sns_push_channel_data_target_arns_only: '#/components/schemas/AWSSNSPushChannelDataTargetARNsOnly'
+          aws_sns_push_channel_data_devices_only: '#/components/schemas/AWSSNSPushChannelDataDevicesOnly'
+          ms_teams_channel_data: '#/components/schemas/MsTeamsChannelData'
+          discord_channel_data: '#/components/schemas/DiscordChannelData'
+          one_signal_channel_data_player_ids_only: '#/components/schemas/OneSignalChannelDataPlayerIdsOnly'
+          inline_channel_data_request: '#/components/schemas/InlineChannelDataRequest'
+  users:
+    models:
+      user: '#/components/schemas/User'
+      identify_user_request: '#/components/schemas/IdentifyUserRequest'
+      inline_identify_user_request: '#/components/schemas/InlineIdentifyUserRequest'
+      preference_set_commercial_subscribed_setting: "#/components/schemas/PreferenceSetCommercialSubscribedSetting"
+      list_schedules_response: "#/components/schemas/ListSchedulesResponse"
+      list_subscriptions_response: "#/components/schemas/ListSubscriptionsResponse"
+    methods:
+      get: get /v1/users/{user_id}
+      list:
+        endpoint: get /v1/users
+      update: put /v1/users/{user_id}
+      merge: post /v1/users/{user_id}/merge
+      delete: delete /v1/users/{user_id}
+      list_messages:
+        endpoint: get /v1/users/{user_id}/messages
+      list_schedules:
+        endpoint: get /v1/users/{user_id}/schedules
+      list_subscriptions:
+        endpoint: get /v1/users/{user_id}/subscriptions
+      list_preferences:
+        endpoint: get /v1/users/{user_id}/preferences
+        paginated: false
+      get_preferences:
+        type: http
+        endpoint: get /v1/users/{user_id}/preferences/{id}
+        positional_params: [ user_id, id ]
+      set_preferences:
+        type: http
+        endpoint: put /v1/users/{user_id}/preferences/{id}
+        positional_params: [ user_id, id ]
+      unset_preferences:
+        type: http
+        endpoint: delete /v1/users/{user_id}/preferences/{id}
+        positional_params: [ user_id, id ]
+      get_channel_data:
+        type: http
+        endpoint: get /v1/users/{user_id}/channel_data/{channel_id}
+        positional_params: [ user_id, channel_id ]
+      set_channel_data:
+        type: http
+        endpoint: put /v1/users/{user_id}/channel_data/{channel_id}
+        positional_params: [ user_id, channel_id ]
+      unset_channel_data:
+        type: http
+        endpoint: delete /v1/users/{user_id}/channel_data/{channel_id}
+        positional_params: [ user_id, channel_id ]
+    subresources:
+      feeds:
+        methods:
+          list_items:
+            type: http
+            endpoint: get /v1/users/{user_id}/feeds/{id}
+            positional_params: [ user_id, id ]
+          get_settings:
+            type: http
+            endpoint: get /v1/users/{user_id}/feeds/{id}/settings
+            positional_params: [ user_id, id ]
+      guides:
+        methods:
+          get_channel:
+            type: http
+            endpoint: get /v1/users/{user_id}/guides/{channel_id}
+            positional_params: [ user_id, channel_id ]
+          mark_message_as_seen:
+            type: http
+            endpoint: put /v1/users/{user_id}/guides/messages/seen
+            positional_params: [ user_id ]
+          mark_message_as_interacted:
+            type: http
+            endpoint: put /v1/users/{user_id}/guides/messages/interacted
+            positional_params: [ user_id ]
+          mark_message_as_archived:
+            type: http
+            endpoint: put /v1/users/{user_id}/guides/messages/archived
+            positional_params: [ user_id ]
+          unarchive_guide_message:
+            type: http
+            endpoint: delete /v1/users/{user_id}/guides/messages/archived
+            positional_params: [ user_id ]
+          reset_guide_engagements: put /v1/users/{user_id}/guides/engagements/reset
+        models:
+          guide_archived_request: "#/components/schemas/GuideArchivedRequest"
+          guide_action_response: "#/components/schemas/GuideActionResponse"
+          guide_interacted_request: "#/components/schemas/GuideInteractedRequest"
+          guide_seen_request: "#/components/schemas/GuideSeenRequest"
+      bulk:
+        methods:
+          identify: post /v1/users/bulk/identify
+          set_preferences: post /v1/users/bulk/preferences
+          delete: post /v1/users/bulk/delete
+      preference_center:
+        methods:
+          get_config: get /v1/users/{user_id}/preference_center/config
+          generate_signed_url: post /v1/users/{user_id}/preference_center/signed_url
+        models:
+          preference_center_branding_config: "#/components/schemas/PreferenceCenterBrandingConfig"
+  objects:
+    models:
+      object: '#/components/schemas/Object'
+      inline_object_request: '#/components/schemas/InlineIdentifyObjectRequest'
+    methods:
+      set:
+        type: http
+        endpoint: put /v1/objects/{collection}/{id}
+        positional_params: [ collection, id ]
+      get:
+        type: http
+        endpoint: get /v1/objects/{collection}/{id}
+        positional_params: [ collection, id ]
+      list: get /v1/objects/{collection}
+      delete:
+        type: http
+        endpoint: delete /v1/objects/{collection}/{id}
+        positional_params: [ collection, id ]
+      list_preferences:
+        type: http
+        endpoint: get /v1/objects/{collection}/{object_id}/preferences
+        positional_params: [ collection, object_id ]
+      get_preferences:
+        type: http
+        endpoint: get /v1/objects/{collection}/{object_id}/preferences/{id}
+        positional_params: [ collection, object_id, id ]
+      set_preferences:
+        type: http
+        endpoint: put /v1/objects/{collection}/{object_id}/preferences/{id}
+        positional_params: [ collection, object_id, id ]
+      unset_preferences:
+        type: http
+        endpoint: delete /v1/objects/{collection}/{object_id}/preferences/{id}
+        positional_params: [ collection, object_id, id ]
+      list_schedules:
+        type: http
+        endpoint: get /v1/objects/{collection}/{id}/schedules
+        positional_params: [ collection, id ]
+      list_messages:
+        type: http
+        endpoint: get /v1/objects/{collection}/{id}/messages
+        positional_params: [ collection, id ]
+      get_channel_data:
+        type: http
+        endpoint: get /v1/objects/{collection}/{object_id}/channel_data/{channel_id}
+        positional_params: [ collection, object_id, channel_id ]
+      set_channel_data:
+        type: http
+        endpoint: put /v1/objects/{collection}/{object_id}/channel_data/{channel_id}
+        positional_params: [ collection, object_id, channel_id ]
+      unset_channel_data:
+        type: http
+        endpoint: delete /v1/objects/{collection}/{object_id}/channel_data/{channel_id}
+        positional_params: [ collection, object_id, channel_id ]
+      list_subscriptions:
+        type: http
+        endpoint: get /v1/objects/{collection}/{object_id}/subscriptions
+        positional_params: [ collection, object_id ]
+      add_subscriptions:
+        type: http
+        endpoint: post /v1/objects/{collection}/{object_id}/subscriptions
+        positional_params: [ collection, object_id ]
+      delete_subscriptions:
+        type: http
+        endpoint: delete /v1/objects/{collection}/{object_id}/subscriptions
+        positional_params: [ collection, object_id ]
+    subresources:
+      bulk:
+        methods:
+          set: post /v1/objects/{collection}/bulk/set
+          add_subscriptions: post /v1/objects/{collection}/bulk/subscriptions/add
+          delete: post /v1/objects/{collection}/bulk/delete
+          delete_subscriptions: post /v1/objects/{collection}/bulk/subscriptions/delete
+  tenants:
+    models:
+      tenant: '#/components/schemas/Tenant'
+      tenant_request: '#/components/schemas/TenantRequest'
+      inline_tenant_request: '#/components/schemas/InlineTenantRequest'
+    methods:
+      delete: delete /v1/tenants/{id}
+      get: get /v1/tenants/{id}
+      set: put /v1/tenants/{id}
+      list: get /v1/tenants
+    subresources:
+      bulk:
+        methods:
+          delete:
+            endpoint: post /v1/tenants/bulk/delete
+            skip_test_reason:
+              go: "Steady does not support bracket-style array query params"
+              python: "Steady does not support bracket-style array query params"
+          set: post /v1/tenants/bulk/set
+  bulk_operations:
+    models:
+      bulk_operation: '#/components/schemas/BulkOperation'
+    methods:
+      get: get /v1/bulk_operations/{id}
+  messages:
+    models:
+      message: '#/components/schemas/Message'
+      activity: '#/components/schemas/Activity'
+      message_delivery_log: '#/components/schemas/MessageDeliveryLog'
+      message_event: '#/components/schemas/MessageEvent'
+      list_messages_response: "#/components/schemas/ListMessagesResponse"
+      message_contents: "#/components/schemas/MessageContents"
+      message_in_app_feed_button_set_block: "#/components/schemas/MessageInAppFeedButtonSetBlock"
+      message_in_app_feed_content_block: "#/components/schemas/MessageInAppFeedContentBlock"
+    methods:
+      get: get /v1/messages/{message_id}
+      get_content: get /v1/messages/{message_id}/content
+      list:
+        endpoint: get /v1/messages
+      list_events:
+        endpoint: get /v1/messages/{message_id}/events
+      list_delivery_logs:
+        endpoint: get /v1/messages/{message_id}/delivery_logs
+      list_activities:
+        endpoint: get /v1/messages/{message_id}/activities
+      mark_as_seen: put /v1/messages/{message_id}/seen
+      mark_as_unseen: delete /v1/messages/{message_id}/seen
+      mark_as_read: put /v1/messages/{message_id}/read
+      mark_as_unread: delete /v1/messages/{message_id}/read
+      mark_as_interacted: put /v1/messages/{message_id}/interacted
+      archive: put /v1/messages/{message_id}/archived
+      unarchive: delete /v1/messages/{message_id}/archived
+    subresources:
+      batch:
+        methods:
+          get_content:
+            endpoint: get /v1/messages/batch/content
+            skip_test_reason:
+              go: "Steady does not support bracket-style array query params"
+              python: "Steady does not support bracket-style array query params"
+          mark_as_seen: post /v1/messages/batch/seen
+          mark_as_unseen: post /v1/messages/batch/unseen
+          mark_as_read: post /v1/messages/batch/read
+          mark_as_unread: post /v1/messages/batch/unread
+          mark_as_interacted: post /v1/messages/batch/interacted
+          archive: post /v1/messages/batch/archived
+          unarchive: post /v1/messages/batch/unarchived
+        models:
+          batch_messages_status_request: "#/components/schemas/BatchMessagesStatusRequest"
+  providers:
+    subresources:
+      slack:
+        methods:
+          list_channels:
+            endpoint: get /v1/providers/slack/{channel_id}/channels
+            paginated: slack_channels_cursor
+          check_auth: get /v1/providers/slack/{channel_id}/auth_check
+          revoke_access: put /v1/providers/slack/{channel_id}/revoke_access
+      ms_teams:
+        methods:
+          list_channels:
+            endpoint: get /v1/providers/ms-teams/{channel_id}/channels
+            paginated: false
+          list_teams:
+            endpoint: get /v1/providers/ms-teams/{channel_id}/teams
+            paginated: ms_teams_pagination
+          check_auth: get /v1/providers/ms-teams/{channel_id}/auth_check
+          revoke_access: put /v1/providers/ms-teams/{channel_id}/revoke_access
+  integrations:
+    subresources:
+      census:
+        methods:
+          custom_destination: post /v1/integrations/census/custom-destination
+      hightouch:
+        methods:
+          embedded_destination: post /v1/integrations/hightouch/embedded-destination
+  workflows:
+    methods:
+      trigger: post /v1/workflows/{key}/trigger
+      cancel: post /v1/workflows/{key}/cancel
+  workflow_recipient_runs:
+    models:
+      workflow_recipient_run: '#/components/schemas/WorkflowRecipientRun'
+      workflow_recipient_run_detail: '#/components/schemas/WorkflowRecipientRunDetail'
+      workflow_recipient_run_event: '#/components/schemas/WorkflowRecipientRunEvent'
+    methods:
+      list:
+        endpoint: get /v1/workflow_recipient_runs
+      get:
+        type: http
+        endpoint: get /v1/workflow_recipient_runs/{id}
+        positional_params: [ id ]
+  schedules:
+    models:
+      schedule: '#/components/schemas/Schedule'
+      schedule_repeat_rule: '#/components/schemas/ScheduleRepeatRule'
+    methods:
+      create: post /v1/schedules
+      list: get /v1/schedules
+      update: put /v1/schedules
+      delete: delete /v1/schedules
+    subresources:
+      bulk:
+        methods:
+          create: post /v1/schedules/bulk/create
+  channels:
+    subresources:
+      bulk:
+        methods:
+          update_message_status:
+            type: http
+            endpoint: post /v1/channels/{channel_id}/messages/bulk/{action}
+            positional_params: [ channel_id, action ]
+  audiences:
+    models:
+      audience_member: '#/components/schemas/AudienceMember'
+      audience_member_request: "#/components/schemas/AudienceMemberRequest"
+    methods:
+      add_members: post /v1/audiences/{key}/members
+      list_members: get /v1/audiences/{key}/members
+      remove_members: delete /v1/audiences/{key}/members
+
+settings:
+  license: Apache-2.0
+client_settings:
+  idempotency:
+    header: 'Idempotency-Key'
+  opts:
+    api_key:
+      type: string
+      read_env: KNOCK_API_KEY
+      auth: { security_scheme: BearerAuth }
+    branch:
+      type: string
+      read_env: KNOCK_BRANCH
+      nullable: true
+      description: "The slug of an existing branch"
+      send_in_header: "X-Knock-Branch"
+environments:
+  production: https://api.knock.app
+openapi:
+  code_samples:
+    stainless: true
+query_settings:
+  nested_format: brackets
+  array_format: brackets
+pagination:
+  - name: entries_cursor
+    type: cursor
+    request:
+      after:
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_param
+      before:
+        type: string
+        x-stainless-pagination-property:
+          purpose: previous_cursor_param
+      page_size:
+        type: integer
+    response:
+      entries:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+      page_info:
+        type: object
+        properties:
+          after:
+            type: string
+            x-stainless-pagination-property:
+              purpose: next_cursor_field
+  - name: items_cursor
+    type: cursor
+    request:
+      after:
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_param
+      before:
+        type: string
+        x-stainless-pagination-property:
+          purpose: previous_cursor_param
+      page_size:
+        type: integer
+    response:
+      items:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+      page_info:
+        type: object
+        properties:
+          after:
+            type: string
+            x-stainless-pagination-property:
+              purpose: next_cursor_field
+  - name: slack_channels_cursor
+    type: cursor
+    request:
+      "query_options.cursor":
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_param
+      "query_options.limit":
+        type: integer
+    response:
+      next_cursor:
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_field
+      slack_channels:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+  - name: ms_teams_pagination
+    type: cursor
+    request:
+      "query_options.$skiptoken":
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_param
+      "query_options.$top":
+        type: integer
+    response:
+      skip_token:
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_field
+      ms_teams_teams:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+readme:
+  example_requests:
+    default:
+      type: request
+      endpoint: get /v1/users/{user_id}
+      params:
+        user_id: dnedry
+    headline:
+      type: request
+      endpoint: post /v1/workflows/{key}/trigger
+      params:
+        key: dinosaurs-loose
+        recipients: [ 'dnedry' ]
+        data:
+          dinosaur: triceratops
+    pagination:
+      type: request
+      endpoint: get /v1/users
+      params: {}
+unspecified_endpoints:
+  - delete /v1/messages/{message_id}/unarchived
+  - delete /v1/messages/{message_id}/unread
+  - delete /v1/messages/{message_id}/unseen
+  - post /v1/notify
+  - post /v1/notify/cancel
+  - put /v1/objects/{collection}/{object_id}/preferences/{id}/categories
+  - put /v1/objects/{collection}/{object_id}/preferences/{id}/categories/{key}
+  - put /v1/objects/{collection}/{object_id}/preferences/{id}/channel_types
+  - put /v1/objects/{collection}/{object_id}/preferences/{id}/channel_types/{type}
+  - put /v1/objects/{collection}/{object_id}/preferences/{id}/workflows
+  - put /v1/objects/{collection}/{object_id}/preferences/{id}/workflows/{key}
+  - put /v1/users/{user_id}/guides/messages/{message_id}/archived
+  - put /v1/users/{user_id}/guides/messages/{message_id}/interacted
+  - put /v1/users/{user_id}/guides/messages/{message_id}/seen
+  - put /v1/users/{user_id}/preferences/{id}/categories
+  - put /v1/users/{user_id}/preferences/{id}/categories/{key}
+  - put /v1/users/{user_id}/preferences/{id}/channel_types
+  - put /v1/users/{user_id}/preferences/{id}/channel_types/{type}
+  - put /v1/users/{user_id}/preferences/{id}/workflows
+  - put /v1/users/{user_id}/preferences/{id}/workflows/{key}

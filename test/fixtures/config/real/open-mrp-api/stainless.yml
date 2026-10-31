@@ -1,0 +1,1440 @@
+edition: "2026-02-23"
+organization:
+  name: openmrp
+  contact: support@openmrp.ai
+targets:
+  typescript:
+    edition: typescript.2025-10-10
+    package_name: "@openmrp/sdk"
+    staging_repo: open-mrp/typescript-sdk
+    production_repo: open-mrp/typescript-sdk
+    publish:
+      npm:
+        registry: npmjs
+      # Emit .github/workflows/release-please.yml + release-please-config.json as
+      # generated files (self-hosted, not stainlessManaged), so the TS SDK's
+      # release automation survives every regeneration — same as python/go below.
+      # Without this block stlc emits release-please-config.json but NOT the
+      # workflow that consumes it, leaving the SDK with no way to cut a release
+      # (the old Changesets "Release" workflow was removed in the same migration).
+      # prerelease: true keeps the existing 0.x prerelease versioning.
+      release:
+        branch: main
+        prerelease: true
+    options:
+      # Generate an MCP server as a sub-package (packages/mcp-server) of the
+      # public TypeScript SDK. There is no standalone `mcp` target in stlc; the
+      # server wraps @openmrp/sdk and is built/hosted as its own container (see
+      # open-mrp/infra: production/kubernetes/apps/mcp-server.yaml, and docs/stlc-sdk-codegen.md).
+      mcp_server:
+        package_name: "@openmrp/sdk-mcp"
+        # The MCP server exposes a single code-execution tool: agents write small
+        # TypeScript snippets against @openmrp/sdk (all 146 endpoints are reachable
+        # via packages/mcp-server/src/methods.ts). Because we generate self-hosted
+        # (sdk-gen forks, not stainlessManaged), code execution is forced to LOCAL
+        # mode — it runs in an in-container Deno worker, NOT a Stainless-hosted
+        # sandbox. So this is safe to host ourselves with no external dependency.
+        enable_code_tool: true
+        # The docs tool requires exposing an SDK docs-search API, which we do not
+        # currently serve — disable it.
+        enable_docs_tool: false
+        instructions: |
+          This MCP server wraps the OpenMRP API (production management for SMB
+          manufacturers). Use the code tool to call the API by writing TypeScript
+          against the OpenMRP SDK. Authenticate with an OpenMRP API key as a Bearer
+          token; set the active account with the OpenMRP-Account header when
+          operating across multiple accounts.
+  python:
+    edition: python.2025-11-20
+    # package_name is both the import name (`from openmrp import ...`) and the
+    # PyPI distribution name (`pip install openmrp`); project_name defaults to it.
+    package_name: openmrp
+    staging_repo: open-mrp/python-sdk
+    production_repo: open-mrp/python-sdk
+    publish:
+      pypi:
+        # GitHub Actions OIDC (PyPI Trusted Publishing) — no long-lived token.
+        auth_method: oidc
+      # Emit .github/workflows/release-please.yml + release-please-config.json as
+      # generated files (self-hosted, not stainlessManaged), so the release
+      # automation is part of the generated baseline and survives every
+      # regeneration. The generated workflow uses a RELEASE_PLEASE_TOKEN secret.
+      release:
+        branch: main
+        prerelease: false
+  go:
+    edition: go.2026-04-15
+    # Module path is derived as github.com/<production_repo> => github.com/open-mrp/openmrp-go.
+    # Go "publishing" is a git tag (release-please); pkg.go.dev indexes the public repo.
+    package_name: openmrp
+    staging_repo: open-mrp/openmrp-go
+    production_repo: open-mrp/openmrp-go
+    publish:
+      # Emit the release-please workflow + config as generated files (durable).
+      release:
+        branch: main
+        prerelease: false
+environments:
+  production: https://api.openmrp.ai
+  local: http://localhost:8081
+custom_casings:
+  # `MRP` is an initialism, but stlc's pascalCase only knows the base set
+  # (api, id, http, ...) and would render the client class `Openmrp`. Registering
+  # it here is what lets `default_client_name: OpenMRP` below survive casing.
+  #
+  # Scoped deliberately to `mrp`, not `openmrp`: a casing entry for the whole word
+  # would also recase every `openmrp_*` schema field (`openmrpAccountID` ->
+  # `openMRPAccountID`), which is a breaking rename of the client options. No
+  # identifier in either spec has `mrp` as its own word, so nothing else moves.
+  mrp:
+    initialism: true
+client_settings:
+  # Without this the client class is derived from `organization.name` ("openmrp")
+  # and generates as `Openmrp`. Consumers import `OpenMRP`; a hand rename in the
+  # SDK repo is undone by the next sync, so it has to be set here.
+  default_client_name: OpenMRP
+  # The API requires an OpenMRP-Version header on every request. The self-hosted
+  # stlc fork does not honor the upstream `send_openapi_info_version_as_header`
+  # key, so we emit it as a default header instead. `version_header: true` marks
+  # it as the API-version header; `value` is kept in sync with the spec's
+  # info.version by `make stainless` (see tools/apidocs/stainless.go).
+  default_headers:
+    OpenMRP-Version:
+      value: "1.0.forge-preview.10"
+      version_header: true
+  bearer_token_refresh:
+    method: PUT
+    path: "/v1/auth/access-tokens"
+    credentials: include
+    retry_signal_header: X-Retry
+    skip_request_paths:
+      - "/v1/auth/access-tokens"
+      - "/v1/auth/actions/login"
+    expose_on_auth_failure_callback: true
+  omit_stainless_headers: true
+  opts:
+    bearer_token:
+      type: string
+      nullable: true
+      read_env: OPENMRP_API_KEY
+      auth:
+        security_scheme: BearerAuth
+        role: value
+      description: "API key sent as a Bearer token. Omit for cookie-based user sessions (dashboard)."
+    openmrp_account_id:
+      type: string
+      nullable: true
+      description: "Current account UUID (OpenMRP-Account). Update when switching accounts."
+      send_in_header: OpenMRP-Account
+readme:
+  include_stainless_attribution: false
+  example_requests:
+    default:
+      type: request
+      endpoint: get /v1/catalog/items
+      params: {}
+    headline:
+      type: request
+      endpoint: get /v1/catalog/items
+      params: {}
+resources:
+  auth:
+    subresources:
+      api_keys:
+        methods:
+          retrieve: get /v1/auth/api-keys/{id}
+          list: get /v1/auth/api-keys
+          create: post /v1/auth/api-keys
+          delete: delete /v1/auth/api-keys/{id}
+        subresources:
+          actions:
+            methods:
+              rotate: post /v1/auth/api-keys/{id}/actions/rotate
+            models:
+              rotate_api_key_request: '#/components/schemas/RotateAPIKeyRequest'
+        models:
+          account: '#/components/schemas/Account'
+          account_branding: '#/components/schemas/AccountBranding'
+          account_portal: '#/components/schemas/AccountPortal'
+          address: '#/components/schemas/Address'
+          api_key: '#/components/schemas/APIKey'
+          create_api_key_request: '#/components/schemas/CreateAPIKeyRequest'
+          created_api_key: '#/components/schemas/CreatedAPIKey'
+          geolocation: '#/components/schemas/Geolocation'
+          list_api_key: '#/components/schemas/List_APIKey'
+          owner: '#/components/schemas/Owner'
+          page_info: '#/components/schemas/PageInfo'
+          role: '#/components/schemas/Role'
+  core:
+    methods:
+      retrieve_search: get /v1/core/search
+    subresources:
+      sandboxes:
+        methods:
+          list: get /v1/core/sandboxes
+          retrieve: get /v1/core/sandboxes/{id}
+          create: post /v1/core/sandboxes
+          delete: delete /v1/core/sandboxes/{id}
+        models:
+          create_sandbox_request: '#/components/schemas/CreateSandboxRequest'
+          list_sandbox: '#/components/schemas/List_Sandbox'
+          sandbox: '#/components/schemas/Sandbox'
+      request_logs:
+        methods:
+          list: get /v1/core/request-logs
+          retrieve: get /v1/core/request-logs/{id}
+        models:
+          actor: '#/components/schemas/Actor'
+          list_request_log: '#/components/schemas/List_RequestLog'
+          request_log: '#/components/schemas/RequestLog'
+      audit_events:
+        methods:
+          list: get /v1/core/audit-events
+          retrieve: get /v1/core/audit-events/{id}
+          retrieve_resource_types: get /v1/core/audit-events/resource-types
+        models:
+          audit_event: '#/components/schemas/AuditEvent'
+          audit_field_change: '#/components/schemas/AuditFieldChange'
+          list_audit_event: '#/components/schemas/List_AuditEvent'
+          list_audit_field_change: '#/components/schemas/List_AuditFieldChange'
+          list_object_type: '#/components/schemas/List_ObjectType'
+      addresses:
+        methods:
+          retrieve_suggestions: get /v1/core/addresses/suggestions
+        subresources:
+          actions:
+            methods:
+              validate: put /v1/core/addresses/actions/validate
+            models:
+              address_components: '#/components/schemas/AddressComponents'
+              validate_address_request: '#/components/schemas/ValidateAddressRequest'
+              validated_address: '#/components/schemas/ValidatedAddress'
+        models:
+          address_suggestion: '#/components/schemas/AddressSuggestion'
+          list_address_suggestion: '#/components/schemas/List_AddressSuggestion'
+      email_logs:
+        methods:
+          list: get /v1/core/email-logs
+          retrieve: get /v1/core/email-logs/{id}
+        models:
+          email_log: '#/components/schemas/EmailLog'
+          list_email_log: '#/components/schemas/List_EmailLog'
+      jobs:
+        methods:
+          retrieve: get /v1/core/jobs/{id}
+          cancel: post /v1/core/jobs/{id}/cancel
+        models:
+          job: '#/components/schemas/Job'
+          job_export: '#/components/schemas/JobExport'
+          job_result: '#/components/schemas/JobResult'
+          list_job_result: '#/components/schemas/List_JobResult'
+          response_error: '#/components/schemas/ResponseError'
+      analytics:
+        methods:
+          update_oee: put /v1/core/analytics/oee
+          update_oee_trend: put /v1/core/analytics/oee-trend
+          update_schedule_attainment: put /v1/core/analytics/schedule-attainment
+          update_delivery_performance: put /v1/core/analytics/delivery-performance
+        models:
+          analyze_delivery_performance_request: '#/components/schemas/AnalyzeDeliveryPerformanceRequest'
+          analyze_delivery_performance_response: '#/components/schemas/AnalyzeDeliveryPerformanceResponse'
+          analyze_oee_request: '#/components/schemas/AnalyzeOeeRequest'
+          analyze_oee_response: '#/components/schemas/AnalyzeOeeResponse'
+          analyze_oee_trend_request: '#/components/schemas/AnalyzeOeeTrendRequest'
+          analyze_oee_trend_response: '#/components/schemas/AnalyzeOeeTrendResponse'
+          analyze_schedule_attainment_request: '#/components/schemas/AnalyzeScheduleAttainmentRequest'
+          analyze_schedule_attainment_response: '#/components/schemas/AnalyzeScheduleAttainmentResponse'
+          attainment_bucket: '#/components/schemas/AttainmentBucket'
+          delivery_backlog_bucket: '#/components/schemas/DeliveryBacklogBucket'
+          delivery_breakdown: '#/components/schemas/DeliveryBreakdown'
+          delivery_lateness_bucket: '#/components/schemas/DeliveryLatenessBucket'
+          delivery_performance: '#/components/schemas/DeliveryPerformance'
+          frozen_adherence: '#/components/schemas/FrozenAdherence'
+          list_attainment_bucket: '#/components/schemas/List_AttainmentBucket'
+          list_delivery_backlog_bucket: '#/components/schemas/List_DeliveryBacklogBucket'
+          list_delivery_breakdown: '#/components/schemas/List_DeliveryBreakdown'
+          list_delivery_lateness_bucket: '#/components/schemas/List_DeliveryLatenessBucket'
+          list_delivery_performance: '#/components/schemas/List_DeliveryPerformance'
+          list_frozen_adherence: '#/components/schemas/List_FrozenAdherence'
+          list_oee_department: '#/components/schemas/List_OeeDepartment'
+          list_oee_downtime_reason: '#/components/schemas/List_OeeDowntimeReason'
+          list_oee_trend_period: '#/components/schemas/List_OeeTrendPeriod'
+          oee_department: '#/components/schemas/OeeDepartment'
+          oee_department_planned_time: '#/components/schemas/OeeDepartmentPlannedTime'
+          oee_downtime_reason: '#/components/schemas/OeeDowntimeReason'
+          oee_trend_period: '#/components/schemas/OeeTrendPeriod'
+      actions:
+        methods:
+          email_record: post /v1/core/actions/email-record
+        models:
+          email_record_request: '#/components/schemas/EmailRecordRequest'
+    models:
+      entity: '#/components/schemas/Entity'
+      list_entity: '#/components/schemas/List_Entity'
+  catalog:
+    subresources:
+      units:
+        methods:
+          list: get /v1/catalog/units
+          retrieve: get /v1/catalog/units/{id}
+          create: post /v1/catalog/units
+          update: patch /v1/catalog/units/{id}
+          delete: delete /v1/catalog/units/{id}
+        subresources:
+          actions:
+            methods:
+              bulk_upsert: post /v1/catalog/units/actions/bulk-upsert
+            models:
+              bulk_upsert_units_request: '#/components/schemas/BulkUpsertUnitsRequest'
+              upsert_unit_input: '#/components/schemas/UpsertUnitInput'
+        models:
+          create_unit_request: '#/components/schemas/CreateUnitRequest'
+          list_unit: '#/components/schemas/List_Unit'
+          unit: '#/components/schemas/Unit'
+          update_unit_request: '#/components/schemas/UpdateUnitRequest'
+      unit_groups:
+        methods:
+          list: get /v1/catalog/unit-groups
+          retrieve: get /v1/catalog/unit-groups/{id}
+          create: post /v1/catalog/unit-groups
+          update: patch /v1/catalog/unit-groups/{id}
+          delete: delete /v1/catalog/unit-groups/{id}
+        subresources:
+          units:
+            methods:
+              list: get /v1/catalog/unit-groups/{unit_group_id}/units
+              retrieve: get /v1/catalog/unit-groups/{unit_group_id}/units/{id}
+              create: post /v1/catalog/unit-groups/{unit_group_id}/units
+              update: patch /v1/catalog/unit-groups/{unit_group_id}/units/{id}
+              delete: delete /v1/catalog/unit-groups/{unit_group_id}/units/{id}
+            models:
+              create_unit_group_unit_request: '#/components/schemas/CreateUnitGroupUnitRequest'
+              update_unit_group_unit_request: '#/components/schemas/UpdateUnitGroupUnitRequest'
+          actions:
+            methods:
+              bulk_upsert: post /v1/catalog/unit-groups/actions/bulk-upsert
+            models:
+              bulk_upsert_unit_groups_request: '#/components/schemas/BulkUpsertUnitGroupsRequest'
+              unit_identifier: '#/components/schemas/UnitIdentifier'
+              upsert_unit_group_conversion_input: '#/components/schemas/UpsertUnitGroupConversionInput'
+              upsert_unit_group_input: '#/components/schemas/UpsertUnitGroupInput'
+        models:
+          create_unit_group_request: '#/components/schemas/CreateUnitGroupRequest'
+          create_unit_group_unit_param: '#/components/schemas/CreateUnitGroupUnitParam'
+          list_unit_group: '#/components/schemas/List_UnitGroup'
+          list_unit_group_unit: '#/components/schemas/List_UnitGroupUnit'
+          unit_group: '#/components/schemas/UnitGroup'
+          unit_group_unit: '#/components/schemas/UnitGroupUnit'
+          update_unit_group_request: '#/components/schemas/UpdateUnitGroupRequest'
+      properties:
+        methods:
+          list: get /v1/catalog/properties
+          retrieve: get /v1/catalog/properties/{id}
+          create: post /v1/catalog/properties
+          update: patch /v1/catalog/properties/{id}
+          delete: delete /v1/catalog/properties/{id}
+        subresources:
+          attributes:
+            methods:
+              list: get /v1/catalog/properties/{property_id}/attributes
+              retrieve: get /v1/catalog/properties/{property_id}/attributes/{id}
+              create: post /v1/catalog/properties/{property_id}/attributes
+              update: patch /v1/catalog/properties/{property_id}/attributes/{id}
+              delete: delete /v1/catalog/properties/{property_id}/attributes/{id}
+            models:
+              create_attribute_request: '#/components/schemas/CreateAttributeRequest'
+              update_attribute_request: '#/components/schemas/UpdateAttributeRequest'
+          actions:
+            methods:
+              bulk_upsert: post /v1/catalog/properties/actions/bulk-upsert
+            models:
+              bulk_upsert_properties_request: '#/components/schemas/BulkUpsertPropertiesRequest'
+              upsert_property_attribute_input: '#/components/schemas/UpsertPropertyAttributeInput'
+              upsert_property_input: '#/components/schemas/UpsertPropertyInput'
+        models:
+          attribute: '#/components/schemas/Attribute'
+          create_property_request: '#/components/schemas/CreatePropertyRequest'
+          list_attribute: '#/components/schemas/List_Attribute'
+          list_property: '#/components/schemas/List_Property'
+          property: '#/components/schemas/Property'
+          update_property_request: '#/components/schemas/UpdatePropertyRequest'
+      items:
+        methods:
+          list: get /v1/catalog/items
+          retrieve: get /v1/catalog/items/{id}
+          retrieve_lot_default: get /v1/catalog/items/{id}/lot-default
+          change_category: put /v1/catalog/items/{id}/category/{category_id}
+        subresources:
+          inventory:
+            methods:
+              list: get /v1/catalog/items/{id}/inventory
+              update: patch /v1/catalog/items/{id}/inventory
+            models:
+              computed_quantity: '#/components/schemas/ComputedQuantity'
+              item_inventory: '#/components/schemas/ItemInventory'
+              quantity_input: '#/components/schemas/QuantityInput'
+              update_item_inventory_request: '#/components/schemas/UpdateItemInventoryRequest'
+          attributes:
+            methods:
+              update: put /v1/catalog/items/{id}/attributes/{attribute_id}
+              delete: delete /v1/catalog/items/{id}/attributes/{attribute_id}
+          actions:
+            methods:
+              bulk_reconcile: post /v1/catalog/items/actions/bulk-reconcile
+            models:
+              bulk_reconcile_item_input: '#/components/schemas/BulkReconcileItemInput'
+              bulk_reconcile_items_request: '#/components/schemas/BulkReconcileItemsRequest'
+              bulk_reconcile_items_response: '#/components/schemas/BulkReconcileItemsResponse'
+              list_reconcile_error_result: '#/components/schemas/List_ReconcileErrorResult'
+              list_reconciled_item_result: '#/components/schemas/List_ReconciledItemResult'
+              list_skipped_item_result: '#/components/schemas/List_SkippedItemResult'
+              reconcile_error_result: '#/components/schemas/ReconcileErrorResult'
+              reconciled_item_result: '#/components/schemas/ReconciledItemResult'
+              skipped_item_result: '#/components/schemas/SkippedItemResult'
+        models:
+          item: '#/components/schemas/Item'
+          item_category: '#/components/schemas/ItemCategory'
+          item_lot_default: '#/components/schemas/ItemLotDefault'
+          list_item: '#/components/schemas/List_Item'
+          rate: '#/components/schemas/Rate'
+      item_categories:
+        methods:
+          list: get /v1/catalog/item-categories
+          retrieve: get /v1/catalog/item-categories/{id}
+          create: post /v1/catalog/item-categories
+          update: patch /v1/catalog/item-categories/{id}
+          delete: delete /v1/catalog/item-categories/{id}
+          change_unit_group: put /v1/catalog/item-categories/{id}/unit-groups/{unit_group_id}
+        subresources:
+          properties:
+            methods:
+              update: put /v1/catalog/item-categories/{id}/properties/{property_id}
+              create: post /v1/catalog/item-categories/{id}/properties
+              delete: delete /v1/catalog/item-categories/{id}/properties/{property_id}
+            models:
+              create_item_category_property_request: '#/components/schemas/CreateItemCategoryPropertyRequest'
+          actions:
+            methods:
+              bulk_upsert: post /v1/catalog/item-categories/actions/bulk-upsert
+            models:
+              bulk_upsert_item_categories_request: '#/components/schemas/BulkUpsertItemCategoriesRequest'
+              object_identifier: '#/components/schemas/ObjectIdentifier'
+              upsert_item_category_input: '#/components/schemas/UpsertItemCategoryInput'
+        models:
+          create_item_category_request: '#/components/schemas/CreateItemCategoryRequest'
+          list_item_category: '#/components/schemas/List_ItemCategory'
+          update_item_category_request: '#/components/schemas/UpdateItemCategoryRequest'
+      materials:
+        methods:
+          list: get /v1/catalog/materials
+          retrieve: get /v1/catalog/materials/{id}
+          create: post /v1/catalog/materials
+          update: patch /v1/catalog/materials/{id}
+          delete: delete /v1/catalog/materials/{id}
+        subresources:
+          actions:
+            methods:
+              bulk_upsert: post /v1/catalog/materials/actions/bulk-upsert
+            models:
+              bulk_upsert_materials_request: '#/components/schemas/BulkUpsertMaterialsRequest'
+              upsert_material_input: '#/components/schemas/UpsertMaterialInput'
+              upsert_material_property: '#/components/schemas/UpsertMaterialProperty'
+        models:
+          create_material_request: '#/components/schemas/CreateMaterialRequest'
+          list_material: '#/components/schemas/List_Material'
+          material: '#/components/schemas/Material'
+          quantity: '#/components/schemas/Quantity'
+          quantity_input_request: '#/components/schemas/QuantityInputRequest'
+          rate_input: '#/components/schemas/RateInput'
+          update_material_request: '#/components/schemas/UpdateMaterialRequest'
+      parts:
+        methods:
+          list: get /v1/catalog/parts
+          retrieve: get /v1/catalog/parts/{id}
+          create: post /v1/catalog/parts
+          update: patch /v1/catalog/parts/{id}
+          delete: delete /v1/catalog/parts/{id}
+        subresources:
+          actions:
+            methods:
+              bulk_upsert: post /v1/catalog/parts/actions/bulk-upsert
+            models:
+              bulk_upsert_parts_request: '#/components/schemas/BulkUpsertPartsRequest'
+              upsert_part_input: '#/components/schemas/UpsertPartInput'
+              upsert_part_property: '#/components/schemas/UpsertPartProperty'
+        models:
+          create_part_request: '#/components/schemas/CreatePartRequest'
+          list_part: '#/components/schemas/List_Part'
+          part: '#/components/schemas/Part'
+          update_part_request: '#/components/schemas/UpdatePartRequest'
+      product_lines:
+        methods:
+          list: get /v1/catalog/product-lines
+          retrieve: get /v1/catalog/product-lines/{id}
+          create: post /v1/catalog/product-lines
+          update: patch /v1/catalog/product-lines/{id}
+          delete: delete /v1/catalog/product-lines/{id}
+        subresources:
+          actions:
+            methods:
+              bulk_upsert: post /v1/catalog/product-lines/actions/bulk-upsert
+            models:
+              bulk_upsert_product_lines_request: '#/components/schemas/BulkUpsertProductLinesRequest'
+              upsert_product_line_input: '#/components/schemas/UpsertProductLineInput'
+        models:
+          create_product_line_request: '#/components/schemas/CreateProductLineRequest'
+          list_product_line: '#/components/schemas/List_ProductLine'
+          product_line: '#/components/schemas/ProductLine'
+          update_product_line_request: '#/components/schemas/UpdateProductLineRequest'
+      products:
+        methods:
+          list: get /v1/catalog/products
+          retrieve: get /v1/catalog/products/{id}
+          create: post /v1/catalog/products
+          update: patch /v1/catalog/products/{id}
+          delete: delete /v1/catalog/products/{id}
+          change_product_line: put /v1/catalog/products/{id}/product-line/{product_line_id}
+        subresources:
+          actions:
+            methods:
+              bulk_upsert: post /v1/catalog/products/actions/bulk-upsert
+            models:
+              bulk_upsert_products_request: '#/components/schemas/BulkUpsertProductsRequest'
+              upsert_product_input: '#/components/schemas/UpsertProductInput'
+              upsert_product_property: '#/components/schemas/UpsertProductProperty'
+        models:
+          create_product_request: '#/components/schemas/CreateProductRequest'
+          list_product: '#/components/schemas/List_Product'
+          product: '#/components/schemas/Product'
+          update_product_request: '#/components/schemas/UpdateProductRequest'
+  ai:
+    methods:
+      retrieve_tools: get /v1/ai/tools
+      retrieve_tool_groups: get /v1/ai/tool-groups
+    subresources:
+      agents:
+        methods:
+          create: post /v1/ai/agents
+          list: get /v1/ai/agents
+          retrieve: get /v1/ai/agents/{id}
+          update: patch /v1/ai/agents/{id}
+          delete: delete /v1/ai/agents/{id}
+          update_status: put /v1/ai/agents/{id}/status
+        models:
+          agent_definition: '#/components/schemas/AgentDefinition'
+          agent_definition_config: '#/components/schemas/AgentDefinitionConfig'
+          agent_definition_tool: '#/components/schemas/AgentDefinitionTool'
+          config_input: '#/components/schemas/ConfigInput'
+          create_agent_request: '#/components/schemas/CreateAgentRequest'
+          list_agent_definition: '#/components/schemas/List_AgentDefinition'
+          list_agent_definition_tool: '#/components/schemas/List_AgentDefinitionTool'
+          tool_input: '#/components/schemas/ToolInput'
+          trigger_config: '#/components/schemas/TriggerConfig'
+          trigger_config_input: '#/components/schemas/TriggerConfigInput'
+          update_agent_request: '#/components/schemas/UpdateAgentRequest'
+          update_agent_status_request: '#/components/schemas/UpdateAgentStatusRequest'
+      runs:
+        methods:
+          list: get /v1/ai/runs
+          retrieve: get /v1/ai/runs/{id}
+          create: post /v1/ai/runs
+        subresources:
+          actions:
+            methods:
+              cancel: post /v1/ai/runs/{id}/actions/cancel
+              continue: post /v1/ai/runs/{id}/actions/continue
+              retry: post /v1/ai/runs/{id}/actions/retry
+            models:
+              continue_run_request: '#/components/schemas/ContinueRunRequest'
+        models:
+          agent_action: '#/components/schemas/AgentAction'
+          agent_run: '#/components/schemas/AgentRun'
+          agent_run_step: '#/components/schemas/AgentRunStep'
+          list_agent_action: '#/components/schemas/List_AgentAction'
+          list_agent_run: '#/components/schemas/List_AgentRun'
+          list_agent_run_step: '#/components/schemas/List_AgentRunStep'
+          trigger_run_request: '#/components/schemas/TriggerRunRequest'
+      memories:
+        methods:
+          list: get /v1/ai/memories
+          retrieve: get /v1/ai/memories/{id}
+          create: post /v1/ai/memories
+          update: patch /v1/ai/memories/{id}
+          delete: delete /v1/ai/memories/{id}
+        models:
+          agent_memory: '#/components/schemas/AgentMemory'
+          create_memory_request: '#/components/schemas/CreateMemoryRequest'
+          list_agent_memory: '#/components/schemas/List_AgentMemory'
+          update_memory_request: '#/components/schemas/UpdateMemoryRequest'
+    models:
+      available_tool: '#/components/schemas/AvailableTool'
+      list_available_tool: '#/components/schemas/List_AvailableTool'
+      list_tool_group: '#/components/schemas/List_ToolGroup'
+      tool_group: '#/components/schemas/ToolGroup'
+  messaging:
+    methods:
+      retrieve_contacts: get /v1/messaging/contacts
+    subresources:
+      notifications:
+        methods:
+          create: post /v1/messaging/notifications
+          list: get /v1/messaging/notifications
+          retrieve: get /v1/messaging/notifications/{id}
+          retrieve_unread_count: get /v1/messaging/notifications/unread-count
+          retrieve_unread_summary: get /v1/messaging/notifications/unread-summary
+        subresources:
+          actions:
+            methods:
+              seen: post /v1/messaging/notifications/{id}/actions/seen
+              read: post /v1/messaging/notifications/{id}/actions/read
+              dismiss: post /v1/messaging/notifications/{id}/actions/dismiss
+              mark_all_seen: post /v1/messaging/notifications/actions/mark-all-seen
+        models:
+          list_notification: '#/components/schemas/List_Notification'
+          list_notification_unread_summary_account: '#/components/schemas/List_NotificationUnreadSummaryAccount'
+          notification: '#/components/schemas/Notification'
+          notification_send_result: '#/components/schemas/NotificationSendResult'
+          notification_target_input: '#/components/schemas/NotificationTargetInput'
+          notification_unread_count: '#/components/schemas/NotificationUnreadCount'
+          notification_unread_summary: '#/components/schemas/NotificationUnreadSummary'
+          notification_unread_summary_account: '#/components/schemas/NotificationUnreadSummaryAccount'
+          send_notification_request: '#/components/schemas/SendNotificationRequest'
+      announcements:
+        methods:
+          list: get /v1/messaging/announcements
+          retrieve: get /v1/messaging/announcements/{id}
+        subresources:
+          actions:
+            methods:
+              seen: post /v1/messaging/announcements/{id}/actions/seen
+              read: post /v1/messaging/announcements/{id}/actions/read
+              dismiss: post /v1/messaging/announcements/{id}/actions/dismiss
+        models:
+          announcement: '#/components/schemas/Announcement'
+          list_announcement: '#/components/schemas/List_Announcement'
+      conversations:
+        methods:
+          create: post /v1/messaging/conversations
+          list: get /v1/messaging/conversations
+          retrieve: get /v1/messaging/conversations/{id}
+          update: patch /v1/messaging/conversations/{id}
+        subresources:
+          actions:
+            methods:
+              set_legal_hold: post /v1/messaging/conversations/{id}/actions/set-legal-hold
+              redact: post /v1/messaging/conversations/{id}/actions/redact
+              read: post /v1/messaging/conversations/{id}/actions/read
+              archive: post /v1/messaging/conversations/{id}/actions/archive
+              unarchive: post /v1/messaging/conversations/{id}/actions/unarchive
+              leave: post /v1/messaging/conversations/{id}/actions/leave
+              hide: post /v1/messaging/conversations/{id}/actions/hide
+              unhide: post /v1/messaging/conversations/{id}/actions/unhide
+              mute: post /v1/messaging/conversations/{id}/actions/mute
+              unmute: post /v1/messaging/conversations/{id}/actions/unmute
+              set_status: post /v1/messaging/conversations/{id}/actions/set-status
+              assign: post /v1/messaging/conversations/{id}/actions/assign
+              report: post /v1/messaging/conversations/{id}/actions/report
+            models:
+              assign_conversation_request: '#/components/schemas/AssignConversationRequest'
+              mark_conversation_read_request: '#/components/schemas/MarkConversationReadRequest'
+              mute_conversation_request: '#/components/schemas/MuteConversationRequest'
+              report_conversation_request: '#/components/schemas/ReportConversationRequest'
+              set_legal_hold_request: '#/components/schemas/SetLegalHoldRequest'
+              set_workflow_status_request: '#/components/schemas/SetWorkflowStatusRequest'
+          links:
+            methods:
+              create: post /v1/messaging/conversations/{id}/links
+              delete: delete /v1/messaging/conversations/{id}/links/{link_id}
+              list: get /v1/messaging/conversations/{id}/links
+            models:
+              add_conversation_link_request: '#/components/schemas/AddConversationLinkRequest'
+              conversation_link: '#/components/schemas/ConversationLink'
+              list_conversation_link: '#/components/schemas/List_ConversationLink'
+          messages:
+            methods:
+              create: post /v1/messaging/conversations/{id}/messages
+              list: get /v1/messaging/conversations/{id}/messages
+            models:
+              list_message: '#/components/schemas/List_Message'
+              message_attachment_input: '#/components/schemas/MessageAttachmentInput'
+              send_message_request: '#/components/schemas/SendMessageRequest'
+          participants:
+            methods:
+              create: post /v1/messaging/conversations/{id}/participants
+              delete: delete /v1/messaging/conversations/{id}/participants/{pid}
+            subresources:
+              actions:
+                methods:
+                  set_role: post /v1/messaging/conversations/{id}/participants/{pid}/actions/set-role
+                models:
+                  update_participant_role_request: '#/components/schemas/UpdateParticipantRoleRequest'
+            models:
+              add_participant_request: '#/components/schemas/AddParticipantRequest'
+          attachments:
+            subresources:
+              actions:
+                methods:
+                  upload_url: post /v1/messaging/conversations/{id}/attachments/actions/upload-url
+                models:
+                  attachment_upload_target: '#/components/schemas/AttachmentUploadTarget'
+                  create_attachment_upload_url_request: '#/components/schemas/CreateAttachmentUploadURLRequest'
+        models:
+          conversation: '#/components/schemas/Conversation'
+          conversation_participant: '#/components/schemas/ConversationParticipant'
+          conversation_participant_input: '#/components/schemas/ConversationParticipantInput'
+          create_conversation_request: '#/components/schemas/CreateConversationRequest'
+          list_conversation: '#/components/schemas/List_Conversation'
+          list_conversation_participant: '#/components/schemas/List_ConversationParticipant'
+          list_message_attachment: '#/components/schemas/List_MessageAttachment'
+          list_messaging_group_member: '#/components/schemas/List_MessagingGroupMember'
+          message: '#/components/schemas/Message'
+          message_attachment: '#/components/schemas/MessageAttachment'
+          messaging_group: '#/components/schemas/MessagingGroup'
+          messaging_group_member: '#/components/schemas/MessagingGroupMember'
+          read_cursor: '#/components/schemas/ReadCursor'
+          update_conversation_request: '#/components/schemas/UpdateConversationRequest'
+      messages:
+        methods:
+          update: patch /v1/messaging/messages/{id}
+        subresources:
+          actions:
+            methods:
+              approve_send: post /v1/messaging/messages/{id}/actions/approve-send
+              reject: post /v1/messaging/messages/{id}/actions/reject
+              cancel: post /v1/messaging/messages/{id}/actions/cancel
+              reschedule: post /v1/messaging/messages/{id}/actions/reschedule
+            models:
+              approve_send_draft_request: '#/components/schemas/ApproveSendDraftRequest'
+              reschedule_message_request: '#/components/schemas/RescheduleMessageRequest'
+        models:
+          update_draft_request: '#/components/schemas/UpdateDraftRequest'
+      groups:
+        methods:
+          create: post /v1/messaging/groups
+          list: get /v1/messaging/groups
+          retrieve: get /v1/messaging/groups/{id}
+          update: patch /v1/messaging/groups/{id}
+          delete: delete /v1/messaging/groups/{id}
+        subresources:
+          members:
+            methods:
+              create: post /v1/messaging/groups/{id}/members
+              delete: delete /v1/messaging/groups/{id}/members/{member_id}
+            models:
+              add_messaging_group_member_request: '#/components/schemas/AddMessagingGroupMemberRequest'
+        models:
+          create_messaging_group_request: '#/components/schemas/CreateMessagingGroupRequest'
+          list_messaging_group: '#/components/schemas/List_MessagingGroup'
+          update_messaging_group_request: '#/components/schemas/UpdateMessagingGroupRequest'
+      blocks:
+        methods:
+          create: post /v1/messaging/blocks
+          delete: delete /v1/messaging/blocks/{id}
+          list: get /v1/messaging/blocks
+        models:
+          account_user: '#/components/schemas/AccountUser'
+          block_request: '#/components/schemas/BlockRequest'
+          consumption: '#/components/schemas/Consumption'
+          department: '#/components/schemas/Department'
+          list_consumption: '#/components/schemas/List_Consumption'
+          list_location: '#/components/schemas/List_Location'
+          list_machine: '#/components/schemas/List_Machine'
+          list_messaging_block: '#/components/schemas/List_MessagingBlock'
+          list_production_step: '#/components/schemas/List_ProductionStep'
+          list_scanning_station: '#/components/schemas/List_ScanningStation'
+          location: '#/components/schemas/Location'
+          location_type_code: '#/components/schemas/LocationTypeCode'
+          machine: '#/components/schemas/Machine'
+          messaging_block: '#/components/schemas/MessagingBlock'
+          production_output: '#/components/schemas/ProductionOutput'
+          production_step: '#/components/schemas/ProductionStep'
+          scanning_station: '#/components/schemas/ScanningStation'
+          user: '#/components/schemas/User'
+      preferences:
+        methods:
+          list: get /v1/messaging/preferences
+          update: put /v1/messaging/preferences
+        models:
+          list_notification_preference: '#/components/schemas/List_NotificationPreference'
+          notification_preference: '#/components/schemas/NotificationPreference'
+          upsert_notification_preference_request: '#/components/schemas/UpsertNotificationPreferenceRequest'
+      email_domains:
+        methods:
+          create: post /v1/messaging/email-domains
+          list: get /v1/messaging/email-domains
+          retrieve: get /v1/messaging/email-domains/{id}
+          delete: delete /v1/messaging/email-domains/{id}
+        subresources:
+          actions:
+            methods:
+              verify: post /v1/messaging/email-domains/{id}/actions/verify
+        models:
+          create_email_domain_request: '#/components/schemas/CreateEmailDomainRequest'
+          email_domain: '#/components/schemas/EmailDomain'
+          list_email_domain: '#/components/schemas/List_EmailDomain'
+      email_inboxes:
+        methods:
+          create: post /v1/messaging/email-inboxes
+          list: get /v1/messaging/email-inboxes
+          retrieve: get /v1/messaging/email-inboxes/{id}
+          update: patch /v1/messaging/email-inboxes/{id}
+          delete: delete /v1/messaging/email-inboxes/{id}
+        models:
+          create_email_inbox_request: '#/components/schemas/CreateEmailInboxRequest'
+          email_inbox: '#/components/schemas/EmailInbox'
+          list_email_inbox: '#/components/schemas/List_EmailInbox'
+          update_email_inbox_request: '#/components/schemas/UpdateEmailInboxRequest'
+      email_sender:
+        methods:
+          list: get /v1/messaging/email-sender
+          update: put /v1/messaging/email-sender
+          delete: delete /v1/messaging/email-sender
+        models:
+          email_sender: '#/components/schemas/EmailSender'
+          set_email_sender_request: '#/components/schemas/SetEmailSenderRequest'
+    models:
+      list_actor: '#/components/schemas/List_Actor'
+  sales:
+    subresources:
+      account_groups:
+        methods:
+          list: get /v1/sales/account-groups
+          retrieve: get /v1/sales/account-groups/{id}
+          create: post /v1/sales/account-groups
+          update: patch /v1/sales/account-groups/{id}
+          delete: delete /v1/sales/account-groups/{id}
+        models:
+          account_group: '#/components/schemas/AccountGroup'
+          create_account_group_request: '#/components/schemas/CreateAccountGroupRequest'
+          list_account_group: '#/components/schemas/List_AccountGroup'
+          update_account_group_request: '#/components/schemas/UpdateAccountGroupRequest'
+      account_prices:
+        methods:
+          list: get /v1/sales/account-prices
+          retrieve: get /v1/sales/account-prices/{id}
+          create: post /v1/sales/account-prices
+          update: patch /v1/sales/account-prices/{id}
+          delete: delete /v1/sales/account-prices/{id}
+        subresources:
+          actions:
+            methods:
+              export_price_list: post /v1/sales/account-prices/actions/export-price-list
+            models:
+              export_price_list_request: '#/components/schemas/ExportPriceListRequest'
+        models:
+          account_price: '#/components/schemas/AccountPrice'
+          carrier: '#/components/schemas/Carrier'
+          create_account_price_request: '#/components/schemas/CreateAccountPriceRequest'
+          customer: '#/components/schemas/Customer'
+          customer_contact_info: '#/components/schemas/CustomerContactInfo'
+          customer_defaults: '#/components/schemas/CustomerDefaults'
+          customer_freight_preferences: '#/components/schemas/CustomerFreightPreferences'
+          customer_notification_preferences: '#/components/schemas/CustomerNotificationPreferences'
+          list_account_price: '#/components/schemas/List_AccountPrice'
+          list_customer: '#/components/schemas/List_Customer'
+          list_service_level: '#/components/schemas/List_ServiceLevel'
+          payment_term: '#/components/schemas/PaymentTerm'
+          priority: '#/components/schemas/Priority'
+          service_level: '#/components/schemas/ServiceLevel'
+          shipping_term: '#/components/schemas/ShippingTerm'
+          update_account_price_request: '#/components/schemas/UpdateAccountPriceRequest'
+      addresses:
+        methods:
+          list: get /v1/sales/addresses
+          retrieve: get /v1/sales/addresses/{id}
+          create: post /v1/sales/addresses
+          update: patch /v1/sales/addresses/{id}
+          delete: delete /v1/sales/addresses/{id}
+        models:
+          address_input: '#/components/schemas/AddressInput'
+          list_address: '#/components/schemas/List_Address'
+          update_address_request: '#/components/schemas/UpdateAddressRequest'
+      account_statuses:
+        methods:
+          list: get /v1/sales/account-statuses
+          retrieve: get /v1/sales/account-statuses/{id}
+        models:
+          account_status: '#/components/schemas/AccountStatus'
+          list_account_status: '#/components/schemas/List_AccountStatus'
+      account_users:
+        subresources:
+          sales_targets:
+            methods:
+              list: get /v1/sales/account-users/{id}/sales-targets
+              create: post /v1/sales/account-users/{id}/sales-targets
+              update: put /v1/sales/account-users/{id}/sales-targets/{target_id}
+            models:
+              create_sales_target_request: '#/components/schemas/CreateSalesTargetRequest'
+              list_sales_target: '#/components/schemas/List_SalesTarget'
+              sales_target: '#/components/schemas/SalesTarget'
+              upsert_sales_target_request: '#/components/schemas/UpsertSalesTargetRequest'
+      priorities:
+        methods:
+          list: get /v1/sales/priorities
+          retrieve: get /v1/sales/priorities/{id}
+        models:
+          list_priority: '#/components/schemas/List_Priority'
+      customers:
+        methods:
+          list: get /v1/sales/customers
+          retrieve: get /v1/sales/customers/{id}
+          create: post /v1/sales/customers
+          update: patch /v1/sales/customers/{id}
+          delete: delete /v1/sales/customers/{id}
+          retrieve_lead_time: get /v1/sales/customers/{id}/lead-time
+        subresources:
+          actions:
+            methods:
+              merge: post /v1/sales/customers/{id}/actions/merge
+            models:
+              merge_customers_request: '#/components/schemas/MergeCustomersRequest'
+        models:
+          create_customer_request: '#/components/schemas/CreateCustomerRequest'
+          customer_lead_time: '#/components/schemas/CustomerLeadTime'
+          update_customer_request: '#/components/schemas/UpdateCustomerRequest'
+      contacts:
+        subresources:
+          actions:
+            methods:
+              find_by_email: post /v1/sales/contacts/actions/find-by-email
+            models:
+              contact_match: '#/components/schemas/ContactMatch'
+              find_contact_by_email_request: '#/components/schemas/FindContactByEmailRequest'
+              list_contact_match: '#/components/schemas/List_ContactMatch'
+      order_discounts:
+        methods:
+          list: get /v1/sales/order-discounts
+          retrieve: get /v1/sales/order-discounts/{id}
+          create: post /v1/sales/order-discounts
+          update: patch /v1/sales/order-discounts/{id}
+          delete: delete /v1/sales/order-discounts/{id}
+        subresources:
+          actions:
+            methods:
+              find_by_code: post /v1/sales/order-discounts/actions/find-by-code
+            models:
+              find_order_discount_by_code_request: '#/components/schemas/FindOrderDiscountByCodeRequest'
+        models:
+          create_order_discount_request: '#/components/schemas/CreateOrderDiscountRequest'
+          list_order_discount: '#/components/schemas/List_OrderDiscount'
+          order_discount: '#/components/schemas/OrderDiscount'
+          update_order_discount_request: '#/components/schemas/UpdateOrderDiscountRequest'
+      sales_orders:
+        methods:
+          retrieve_statuses: get /v1/sales/sales-orders/statuses
+          list: get /v1/sales/sales-orders
+          retrieve: get /v1/sales/sales-orders/{id}
+          create: post /v1/sales/sales-orders
+          update: patch /v1/sales/sales-orders/{id}
+          delete: delete /v1/sales/sales-orders/{id}
+          checkout: post /v1/sales/sales-orders/{id}/checkout
+          price_quote: post /v1/sales/sales-orders/price-quote
+        subresources:
+          actions:
+            methods:
+              bulk_delete: post /v1/sales/sales-orders/actions/bulk-delete
+              issue: put /v1/sales/sales-orders/{id}/actions/issue
+              unissue: put /v1/sales/sales-orders/{id}/actions/unissue
+              close: put /v1/sales/sales-orders/{id}/actions/close
+              open: put /v1/sales/sales-orders/{id}/actions/open
+              quote_freight: post /v1/sales/sales-orders/{id}/actions/quote-freight
+              quote_commitment: post /v1/sales/sales-orders/actions/quote-commitment
+              create_production_run: post /v1/sales/sales-orders/{id}/actions/create-production-run
+            models:
+              bulk_delete_sales_orders_request: '#/components/schemas/BulkDeleteSalesOrdersRequest'
+              commitment_quote_step: '#/components/schemas/CommitmentQuoteStep'
+              issue_sales_order_request: '#/components/schemas/IssueSalesOrderRequest'
+              list_production_run_batch_summary: '#/components/schemas/List_ProductionRunBatchSummary'
+              production_run: '#/components/schemas/ProductionRun'
+              production_run_batch_summary: '#/components/schemas/ProductionRunBatchSummary'
+              quote_sales_order_commitment_request: '#/components/schemas/QuoteSalesOrderCommitmentRequest'
+              quote_sales_order_commitment_response: '#/components/schemas/QuoteSalesOrderCommitmentResponse'
+              quote_sales_order_freight_response: '#/components/schemas/QuoteSalesOrderFreightResponse'
+          lines:
+            methods:
+              create: post /v1/sales/sales-orders/{id}/lines
+              update: patch /v1/sales/sales-orders/{id}/lines/{line_id}
+              delete: delete /v1/sales/sales-orders/{id}/lines/{line_id}
+            subresources:
+              actions:
+                methods:
+                  reorder: post /v1/sales/sales-orders/{id}/lines/actions/reorder
+                models:
+                  reorder_sales_order_lines_request: '#/components/schemas/ReorderSalesOrderLinesRequest'
+            models:
+              create_sales_order_line_request: '#/components/schemas/CreateSalesOrderLineRequest'
+              update_sales_order_line_request: '#/components/schemas/UpdateSalesOrderLineRequest'
+        models:
+          checkout_sales_order_request: '#/components/schemas/CheckoutSalesOrderRequest'
+          checkout_sales_order_response: '#/components/schemas/CheckoutSalesOrderResponse'
+          commitment: '#/components/schemas/Commitment'
+          computed_rate: '#/components/schemas/ComputedRate'
+          create_sales_order_line_input: '#/components/schemas/CreateSalesOrderLineInput'
+          create_sales_order_request: '#/components/schemas/CreateSalesOrderRequest'
+          created_by: '#/components/schemas/CreatedBy'
+          freight: '#/components/schemas/Freight'
+          inline_address_input: '#/components/schemas/InlineAddressInput'
+          list_quoted_sales_order_line: '#/components/schemas/List_QuotedSalesOrderLine'
+          list_record: '#/components/schemas/List_Record'
+          list_sales_order: '#/components/schemas/List_SalesOrder'
+          list_sales_order_line: '#/components/schemas/List_SalesOrderLine'
+          list_sales_order_status: '#/components/schemas/List_SalesOrderStatus'
+          order_contact: '#/components/schemas/OrderContact'
+          quote_sales_order_line_input: '#/components/schemas/QuoteSalesOrderLineInput'
+          quote_sales_order_prices_request: '#/components/schemas/QuoteSalesOrderPricesRequest'
+          quote_sales_order_prices_response: '#/components/schemas/QuoteSalesOrderPricesResponse'
+          quoted_sales_order_line: '#/components/schemas/QuotedSalesOrderLine'
+          record: '#/components/schemas/Record'
+          sales_order: '#/components/schemas/SalesOrder'
+          sales_order_email_contact_input: '#/components/schemas/SalesOrderEmailContactInput'
+          sales_order_line: '#/components/schemas/SalesOrderLine'
+          sales_order_related: '#/components/schemas/SalesOrderRelated'
+          sales_order_stage_total: '#/components/schemas/SalesOrderStageTotal'
+          sales_order_status: '#/components/schemas/SalesOrderStatus'
+          sales_order_totals: '#/components/schemas/SalesOrderTotals'
+          update_sales_order_request: '#/components/schemas/UpdateSalesOrderRequest'
+      volume_discounts:
+        methods:
+          list: get /v1/sales/volume-discounts
+          retrieve: get /v1/sales/volume-discounts/{id}
+          create: post /v1/sales/volume-discounts
+          update: patch /v1/sales/volume-discounts/{id}
+          delete: delete /v1/sales/volume-discounts/{id}
+        models:
+          create_volume_discount_request: '#/components/schemas/CreateVolumeDiscountRequest'
+          create_volume_discount_tier_input: '#/components/schemas/CreateVolumeDiscountTierInput'
+          list_volume_discount: '#/components/schemas/List_VolumeDiscount'
+          list_volume_discount_tier: '#/components/schemas/List_VolumeDiscountTier'
+          update_volume_discount_request: '#/components/schemas/UpdateVolumeDiscountRequest'
+          update_volume_discount_tier_input: '#/components/schemas/UpdateVolumeDiscountTierInput'
+          volume_discount: '#/components/schemas/VolumeDiscount'
+          volume_discount_tier: '#/components/schemas/VolumeDiscountTier'
+  finance:
+    methods:
+      retrieve_transaction_types: get /v1/finance/transaction-types
+      retrieve_transaction_methods: get /v1/finance/transaction-methods
+      retrieve_adjustment_types: get /v1/finance/adjustment-types
+    subresources:
+      payment_terms:
+        methods:
+          list: get /v1/finance/payment-terms
+          retrieve: get /v1/finance/payment-terms/{id}
+          create: post /v1/finance/payment-terms
+          update: patch /v1/finance/payment-terms/{id}
+          delete: delete /v1/finance/payment-terms/{id}
+        models:
+          create_payment_term_request: '#/components/schemas/CreatePaymentTermRequest'
+          list_payment_term: '#/components/schemas/List_PaymentTerm'
+          update_payment_term_request: '#/components/schemas/UpdatePaymentTermRequest'
+    models:
+      adjustment_type: '#/components/schemas/AdjustmentType'
+      list_adjustment_type: '#/components/schemas/List_AdjustmentType'
+      list_transaction_method: '#/components/schemas/List_TransactionMethod'
+      list_transaction_type: '#/components/schemas/List_TransactionType'
+      transaction_method: '#/components/schemas/TransactionMethod'
+      transaction_type: '#/components/schemas/TransactionType'
+  operations:
+    methods:
+      retrieve_machine_downtime_reasons: get /v1/operations/machine-downtime-reasons
+      retrieve_machine_status: get /v1/operations/machine-status
+      retrieve_demand_override_types: get /v1/operations/demand-override-types
+      retrieve_schedule_deviation_types: get /v1/operations/schedule-deviation-types
+    subresources:
+      shipping_terms:
+        methods:
+          list: get /v1/operations/shipping-terms
+          retrieve: get /v1/operations/shipping-terms/{id}
+          create: post /v1/operations/shipping-terms
+          update: patch /v1/operations/shipping-terms/{id}
+          delete: delete /v1/operations/shipping-terms/{id}
+        models:
+          create_shipping_term_request: '#/components/schemas/CreateShippingTermRequest'
+          list_shipping_term: '#/components/schemas/List_ShippingTerm'
+          update_shipping_term_request: '#/components/schemas/UpdateShippingTermRequest'
+      carriers:
+        methods:
+          list: get /v1/operations/carriers
+          retrieve: get /v1/operations/carriers/{id}
+          create: post /v1/operations/carriers
+          update: patch /v1/operations/carriers/{id}
+          delete: delete /v1/operations/carriers/{id}
+        subresources:
+          service_levels:
+            methods:
+              list: get /v1/operations/carriers/{carrier_id}/service-levels
+              retrieve: get /v1/operations/carriers/{carrier_id}/service-levels/{id}
+              create: post /v1/operations/carriers/{carrier_id}/service-levels
+              update: patch /v1/operations/carriers/{carrier_id}/service-levels/{id}
+              delete: delete /v1/operations/carriers/{carrier_id}/service-levels/{id}
+            models:
+              create_service_level_request: '#/components/schemas/CreateServiceLevelRequest'
+              update_service_level_request: '#/components/schemas/UpdateServiceLevelRequest'
+        models:
+          create_carrier_request: '#/components/schemas/CreateCarrierRequest'
+          list_carrier: '#/components/schemas/List_Carrier'
+          update_carrier_request: '#/components/schemas/UpdateCarrierRequest'
+      departments:
+        methods:
+          list: get /v1/operations/departments
+          retrieve: get /v1/operations/departments/{id}
+          create: post /v1/operations/departments
+          update: patch /v1/operations/departments/{id}
+          delete: delete /v1/operations/departments/{id}
+        models:
+          create_department_request: '#/components/schemas/CreateDepartmentRequest'
+          department_rate_input: '#/components/schemas/DepartmentRateInput'
+          list_department: '#/components/schemas/List_Department'
+          update_department_request: '#/components/schemas/UpdateDepartmentRequest'
+      inventory_change_logs:
+        methods:
+          list: get /v1/operations/inventory-change-logs
+          retrieve: get /v1/operations/inventory-change-logs/{id}
+        subresources:
+          actions:
+            methods:
+              export: get /v1/operations/inventory-change-logs/actions/export
+              start_export: post /v1/operations/inventory-change-logs/actions/export
+            models:
+              file_download: '#/components/schemas/FileDownload'
+              start_inventory_change_logs_export_request: '#/components/schemas/StartInventoryChangeLogsExportRequest'
+        models:
+          inventory_change_log: '#/components/schemas/InventoryChangeLog'
+          list_inventory_change_log: '#/components/schemas/List_InventoryChangeLog'
+      machines:
+        methods:
+          list: get /v1/operations/machines
+          retrieve: get /v1/operations/machines/{id}
+          create: post /v1/operations/machines
+          update: patch /v1/operations/machines/{id}
+          delete: delete /v1/operations/machines/{id}
+        models:
+          create_machine_request: '#/components/schemas/CreateMachineRequest'
+          update_machine_request: '#/components/schemas/UpdateMachineRequest'
+      machine_downtime_events:
+        methods:
+          list: get /v1/operations/machine-downtime-events
+          retrieve: get /v1/operations/machine-downtime-events/{id}
+          create: post /v1/operations/machine-downtime-events
+          update: patch /v1/operations/machine-downtime-events/{id}
+          delete: delete /v1/operations/machine-downtime-events/{id}
+        models:
+          create_machine_downtime_event_request: '#/components/schemas/CreateMachineDowntimeEventRequest'
+          list_machine_downtime_event: '#/components/schemas/List_MachineDowntimeEvent'
+          machine_downtime_event: '#/components/schemas/MachineDowntimeEvent'
+          update_machine_downtime_event_request: '#/components/schemas/UpdateMachineDowntimeEventRequest'
+      demand_overrides:
+        methods:
+          list: get /v1/operations/demand-overrides
+          retrieve: get /v1/operations/demand-overrides/{id}
+          create: post /v1/operations/demand-overrides
+          update: patch /v1/operations/demand-overrides/{id}
+          delete: delete /v1/operations/demand-overrides/{id}
+        models:
+          create_demand_override_request: '#/components/schemas/CreateDemandOverrideRequest'
+          demand_override: '#/components/schemas/DemandOverride'
+          list_demand_override: '#/components/schemas/List_DemandOverride'
+          update_demand_override_request: '#/components/schemas/UpdateDemandOverrideRequest'
+      production_schedules:
+        methods:
+          list: get /v1/operations/production-schedules
+          create: post /v1/operations/production-schedules
+          retrieve_current: get /v1/operations/production-schedules/current
+          retrieve: get /v1/operations/production-schedules/{id}
+          retrieve_item_policies: get /v1/operations/production-schedules/{id}/item-policies
+          retrieve_finished_policies: get /v1/operations/production-schedules/{id}/finished-policies
+          retrieve_finishing_lines: get /v1/operations/production-schedules/{id}/finishing-lines
+          retrieve_derived_lines: get /v1/operations/production-schedules/{id}/derived-lines
+          retrieve_at_risk_orders: get /v1/operations/production-schedules/{id}/at-risk-orders
+          retrieve_deviations: get /v1/operations/production-schedules/{id}/deviations
+          retrieve_week_release_preview: get /v1/operations/production-schedules/{id}/week-release-preview
+          delete: delete /v1/operations/production-schedules/{id}
+        subresources:
+          lines:
+            methods:
+              list: get /v1/operations/production-schedules/{id}/lines
+              create: post /v1/operations/production-schedules/{id}/lines
+              update: patch /v1/operations/production-schedules/{id}/lines/{line_id}
+              delete: delete /v1/operations/production-schedules/{id}/lines/{line_id}
+            models:
+              create_production_schedule_line_request: '#/components/schemas/CreateProductionScheduleLineRequest'
+              list_production_schedule_line: '#/components/schemas/List_ProductionScheduleLine'
+              production_schedule_line: '#/components/schemas/ProductionScheduleLine'
+              update_production_schedule_line_request: '#/components/schemas/UpdateProductionScheduleLineRequest'
+          actions:
+            methods:
+              preview: put /v1/operations/production-schedules/actions/preview
+              preview_regenerate: put /v1/operations/production-schedules/{id}/actions/preview-regenerate
+              regenerate: put /v1/operations/production-schedules/{id}/actions/regenerate
+              publish: put /v1/operations/production-schedules/{id}/actions/publish
+              release_week: post /v1/operations/production-schedules/{id}/actions/release-week
+              archive: put /v1/operations/production-schedules/{id}/actions/archive
+            models:
+              list_schedule_campaign: '#/components/schemas/List_ScheduleCampaign'
+              list_schedule_diff_line: '#/components/schemas/List_ScheduleDiffLine'
+              list_schedule_policy: '#/components/schemas/List_SchedulePolicy'
+              list_schedule_projection: '#/components/schemas/List_ScheduleProjection'
+              preview_production_schedule_request: '#/components/schemas/PreviewProductionScheduleRequest'
+              preview_regenerate_production_schedule_request: '#/components/schemas/PreviewRegenerateProductionScheduleRequest'
+              production_schedule_preview: '#/components/schemas/ProductionSchedulePreview'
+              production_schedule_regenerate_preview: '#/components/schemas/ProductionScheduleRegeneratePreview'
+              regenerate_production_schedule_request: '#/components/schemas/RegenerateProductionScheduleRequest'
+              release_production_schedule_week_request: '#/components/schemas/ReleaseProductionScheduleWeekRequest'
+              release_schedule_week_result: '#/components/schemas/ReleaseScheduleWeekResult'
+              schedule_campaign: '#/components/schemas/ScheduleCampaign'
+              schedule_diff_line: '#/components/schemas/ScheduleDiffLine'
+              schedule_policy: '#/components/schemas/SchedulePolicy'
+              schedule_projection: '#/components/schemas/ScheduleProjection'
+        models:
+          generate_production_schedule_request: '#/components/schemas/GenerateProductionScheduleRequest'
+          list_production_schedule: '#/components/schemas/List_ProductionSchedule'
+          list_production_schedule_derived_line: '#/components/schemas/List_ProductionScheduleDerivedLine'
+          list_production_schedule_deviation: '#/components/schemas/List_ProductionScheduleDeviation'
+          list_production_schedule_finished_policy: '#/components/schemas/List_ProductionScheduleFinishedPolicy'
+          list_production_schedule_finishing_line: '#/components/schemas/List_ProductionScheduleFinishingLine'
+          list_production_schedule_item_policy: '#/components/schemas/List_ProductionScheduleItemPolicy'
+          list_release_schedule_batch: '#/components/schemas/List_ReleaseScheduleBatch'
+          list_released_schedule_line: '#/components/schemas/List_ReleasedScheduleLine'
+          list_schedule_applied_override: '#/components/schemas/List_ScheduleAppliedOverride'
+          list_schedule_at_risk_order: '#/components/schemas/List_ScheduleAtRiskOrder'
+          list_schedule_order_coverage: '#/components/schemas/List_ScheduleOrderCoverage'
+          list_schedule_order_coverage_line: '#/components/schemas/List_ScheduleOrderCoverageLine'
+          production_schedule: '#/components/schemas/ProductionSchedule'
+          production_schedule_derived_line: '#/components/schemas/ProductionScheduleDerivedLine'
+          production_schedule_deviation: '#/components/schemas/ProductionScheduleDeviation'
+          production_schedule_finished_policy: '#/components/schemas/ProductionScheduleFinishedPolicy'
+          production_schedule_finishing_line: '#/components/schemas/ProductionScheduleFinishingLine'
+          production_schedule_item_policy: '#/components/schemas/ProductionScheduleItemPolicy'
+          release_schedule_batch: '#/components/schemas/ReleaseScheduleBatch'
+          release_schedule_week_preview: '#/components/schemas/ReleaseScheduleWeekPreview'
+          released_schedule_line: '#/components/schemas/ReleasedScheduleLine'
+          schedule_applied_override: '#/components/schemas/ScheduleAppliedOverride'
+          schedule_at_risk_order: '#/components/schemas/ScheduleAtRiskOrder'
+          schedule_diagnostics: '#/components/schemas/ScheduleDiagnostics'
+          schedule_finishing_diagnostics: '#/components/schemas/ScheduleFinishingDiagnostics'
+          schedule_order_coverage: '#/components/schemas/ScheduleOrderCoverage'
+          schedule_order_coverage_line: '#/components/schemas/ScheduleOrderCoverageLine'
+      production_schedule_settings:
+        methods:
+          list: get /v1/operations/production-schedule-settings
+          update: put /v1/operations/production-schedule-settings
+        subresources:
+          resources:
+            methods:
+              list: get /v1/operations/production-schedule-settings/resources
+              update: put /v1/operations/production-schedule-settings/resources
+              delete: delete /v1/operations/production-schedule-settings/resources/{id}
+            models:
+              list_production_schedule_resource_setting: '#/components/schemas/List_ProductionScheduleResourceSetting'
+              production_schedule_resource_setting: '#/components/schemas/ProductionScheduleResourceSetting'
+              upsert_resource_setting_request: '#/components/schemas/UpsertResourceSettingRequest'
+          items:
+            methods:
+              list: get /v1/operations/production-schedule-settings/items
+              retrieve: get /v1/operations/production-schedule-settings/items/{item_id}
+              update: put /v1/operations/production-schedule-settings/items/{item_id}
+              delete: delete /v1/operations/production-schedule-settings/items/{item_id}
+            models:
+              list_production_schedule_item_setting: '#/components/schemas/List_ProductionScheduleItemSetting'
+              production_schedule_item_setting: '#/components/schemas/ProductionScheduleItemSetting'
+              upsert_item_setting_request: '#/components/schemas/UpsertItemSettingRequest'
+        models:
+          production_schedule_settings: '#/components/schemas/ProductionScheduleSettings'
+          update_production_schedule_settings_request: '#/components/schemas/UpdateProductionScheduleSettingsRequest'
+      fulfillment_recommendations:
+        methods:
+          list: get /v1/operations/fulfillment-recommendations
+        subresources:
+          actions:
+            methods:
+              apply: post /v1/operations/fulfillment-recommendations/actions/apply
+            models:
+              apply_fulfillment_recommendations_request: '#/components/schemas/ApplyFulfillmentRecommendationsRequest'
+        models:
+          fulfillment_recommendation: '#/components/schemas/FulfillmentRecommendation'
+          list_fulfillment_recommendation: '#/components/schemas/List_FulfillmentRecommendation'
+      operating_calendars:
+        methods:
+          list: get /v1/operations/operating-calendars
+          retrieve: get /v1/operations/operating-calendars/{id}
+          create: post /v1/operations/operating-calendars
+          update: patch /v1/operations/operating-calendars/{id}
+          delete: delete /v1/operations/operating-calendars/{id}
+        subresources:
+          closures:
+            methods:
+              list: get /v1/operations/operating-calendars/{id}/closures
+              create: post /v1/operations/operating-calendars/{id}/closures
+              delete: delete /v1/operations/operating-calendars/{id}/closures/{closure_id}
+            models:
+              create_operating_calendar_closure_request: '#/components/schemas/CreateOperatingCalendarClosureRequest'
+              list_operating_calendar_closure: '#/components/schemas/List_OperatingCalendarClosure'
+              operating_calendar_closure: '#/components/schemas/OperatingCalendarClosure'
+        models:
+          create_operating_calendar_request: '#/components/schemas/CreateOperatingCalendarRequest'
+          list_operating_calendar: '#/components/schemas/List_OperatingCalendar'
+          operating_calendar: '#/components/schemas/OperatingCalendar'
+          update_operating_calendar_request: '#/components/schemas/UpdateOperatingCalendarRequest'
+      picks:
+        methods:
+          list: get /v1/operations/picks
+          retrieve: get /v1/operations/picks/{id}
+        subresources:
+          actions:
+            methods:
+              pick: put /v1/operations/picks/{id}/actions/pick
+              void: put /v1/operations/picks/{id}/actions/void
+              pack: post /v1/operations/picks/{id}/actions/pack
+            models:
+              pack_pick_request: '#/components/schemas/PackPickRequest'
+          lines:
+            methods:
+              update: patch /v1/operations/picks/{pick_id}/lines/{id}
+            subresources:
+              actions:
+                methods:
+                  pick: put /v1/operations/picks/{pick_id}/lines/{id}/actions/pick
+                  void: put /v1/operations/picks/{pick_id}/lines/{id}/actions/void
+            models:
+              update_pick_line_request: '#/components/schemas/UpdatePickLineRequest'
+        models:
+          list_pick: '#/components/schemas/List_Pick'
+          list_pick_line: '#/components/schemas/List_PickLine'
+          pick: '#/components/schemas/Pick'
+          pick_line: '#/components/schemas/PickLine'
+          pick_related: '#/components/schemas/PickRelated'
+          pick_stage_total: '#/components/schemas/PickStageTotal'
+          pick_totals: '#/components/schemas/PickTotals'
+      locations:
+        methods:
+          list: get /v1/operations/locations
+          retrieve: get /v1/operations/locations/{id}
+          create: post /v1/operations/locations
+          update: patch /v1/operations/locations/{id}
+          delete: delete /v1/operations/locations/{id}
+        subresources:
+          actions:
+            methods:
+              bulk_upsert: post /v1/operations/locations/actions/bulk-upsert
+            models:
+              bulk_upsert_locations_request: '#/components/schemas/BulkUpsertLocationsRequest'
+              upsert_location_input: '#/components/schemas/UpsertLocationInput'
+        models:
+          create_location_request: '#/components/schemas/CreateLocationRequest'
+          update_location_request: '#/components/schemas/UpdateLocationRequest'
+      location_types:
+        methods:
+          list: get /v1/operations/location-types
+          retrieve: get /v1/operations/location-types/{id}
+        models:
+          list_location_type: '#/components/schemas/List_LocationType'
+          location_type: '#/components/schemas/LocationType'
+      shipments:
+        subresources:
+          actions:
+            methods:
+              rate_shop: post /v1/operations/shipments/actions/rate-shop
+            models:
+              list_rate_shop_option: '#/components/schemas/List_RateShopOption'
+              parcel_input: '#/components/schemas/ParcelInput'
+              rate_shop_option: '#/components/schemas/RateShopOption'
+              rate_shop_request: '#/components/schemas/RateShopRequest'
+              rate_shop_result: '#/components/schemas/RateShopResult'
+      scanning_stations:
+        methods:
+          list: get /v1/operations/scanning-stations
+          retrieve: get /v1/operations/scanning-stations/{id}
+          create: post /v1/operations/scanning-stations
+          update: patch /v1/operations/scanning-stations/{id}
+          delete: delete /v1/operations/scanning-stations/{id}
+        models:
+          create_scanning_station_request: '#/components/schemas/CreateScanningStationRequest'
+          update_scanning_station_request: '#/components/schemas/UpdateScanningStationRequest'
+    models:
+      demand_override_type: '#/components/schemas/DemandOverrideType'
+      list_demand_override_type: '#/components/schemas/List_DemandOverrideType'
+      list_machine_downtime_reason: '#/components/schemas/List_MachineDowntimeReason'
+      list_machine_status: '#/components/schemas/List_MachineStatus'
+      list_schedule_deviation_type: '#/components/schemas/List_ScheduleDeviationType'
+      machine_campaign: '#/components/schemas/MachineCampaign'
+      machine_downtime_reason: '#/components/schemas/MachineDowntimeReason'
+      machine_downtime_reason_summary: '#/components/schemas/MachineDowntimeReasonSummary'
+      machine_downtime_summary: '#/components/schemas/MachineDowntimeSummary'
+      machine_status: '#/components/schemas/MachineStatus'
+      schedule_deviation_type: '#/components/schemas/ScheduleDeviationType'
+  identity:
+    methods:
+      retrieve_permission_groups: get /v1/identity/permission-groups
+    subresources:
+      account_users:
+        methods:
+          list: get /v1/identity/account-users
+          retrieve: get /v1/identity/account-users/{id}
+          create: post /v1/identity/account-users
+          update: patch /v1/identity/account-users/{id}
+        subresources:
+          actions:
+            methods:
+              activate: put /v1/identity/account-users/{id}/actions/activate
+              disable: put /v1/identity/account-users/{id}/actions/disable
+              remove: put /v1/identity/account-users/{id}/actions/remove
+        models:
+          create_account_user_request: '#/components/schemas/CreateAccountUserRequest'
+          list_account_user: '#/components/schemas/List_AccountUser'
+          notification_preference_item: '#/components/schemas/NotificationPreferenceItem'
+          update_account_user_request: '#/components/schemas/UpdateAccountUserRequest'
+      accounts:
+        methods:
+          update_favicon: put /v1/identity/accounts/{id}/favicon
+      roles:
+        methods:
+          list: get /v1/identity/roles
+          retrieve: get /v1/identity/roles/{id}
+          create: post /v1/identity/roles
+          update: patch /v1/identity/roles/{id}
+          delete: delete /v1/identity/roles/{id}
+        models:
+          create_role_request: '#/components/schemas/CreateRoleRequest'
+          list_role: '#/components/schemas/List_Role'
+          update_role_request: '#/components/schemas/UpdateRoleRequest'
+    models:
+      list_permission: '#/components/schemas/List_Permission'
+      list_permission_group: '#/components/schemas/List_PermissionGroup'
+      permission: '#/components/schemas/Permission'
+      permission_group: '#/components/schemas/PermissionGroup'
+  settings:
+    subresources:
+      portal_domains:
+        methods:
+          create: post /v1/settings/portal-domains
+          list: get /v1/settings/portal-domains
+          retrieve: get /v1/settings/portal-domains/{id}
+          delete: delete /v1/settings/portal-domains/{id}
+        subresources:
+          actions:
+            methods:
+              verify: post /v1/settings/portal-domains/{id}/actions/verify
+        models:
+          create_portal_domain_request: '#/components/schemas/CreatePortalDomainRequest'
+          dns_record: '#/components/schemas/DNSRecord'
+          list_dns_record: '#/components/schemas/List_DNSRecord'
+          list_portal_domain: '#/components/schemas/List_PortalDomain'
+          portal_domain: '#/components/schemas/PortalDomain'
+      integrations:
+        methods:
+          list: get /v1/settings/integrations
+          create: post /v1/settings/integrations
+          update: put /v1/settings/integrations/{id}
+          delete: delete /v1/settings/integrations/{id}
+        subresources:
+          openrouter:
+            methods:
+              retrieve_usage: get /v1/settings/integrations/openrouter/usage
+            models:
+              open_router_usage: '#/components/schemas/OpenRouterUsage'
+        models:
+          account_integration: '#/components/schemas/AccountIntegration'
+          create_account_integration_request: '#/components/schemas/CreateAccountIntegrationRequest'
+          list_account_integration: '#/components/schemas/List_AccountIntegration'
+          money: '#/components/schemas/Money'
+          money_input: '#/components/schemas/MoneyInput'
+          update_account_integration_request: '#/components/schemas/UpdateAccountIntegrationRequest'
