@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
@@ -113,6 +114,49 @@ function writeConfigVariant(extraLines: string, replaced = '', replacement = '')
     replaced === '' ? fixtureConfig : fixtureConfig.replace(replaced, replacement);
   writeFileSync(configPath, `${variantConfig}${extraLines}`);
   return configPath;
+}
+
+/** The repository root, whose TypeScript compiler and Node types the strict compile uses. */
+const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
+
+/** The outcome of one compile of a generated SDK. */
+interface ICompileOutcome {
+  status: number | null;
+  output: string;
+}
+
+/**
+ * Writes a generated SDK's `src/` to a fresh directory and type-checks it with `tsc` under the
+ * flags a Stainless-shaped SDK uses: the runtime's own (`strict`, `exactOptionalPropertyTypes`,
+ * `noUncheckedIndexedAccess`, ...).
+ *
+ * @param files - the writer's output.
+ * @returns tsc's exit status and its output, which is empty on success.
+ */
+function compileStrictly(files: readonly IOutputFile[]): ICompileOutcome {
+  const directory = mkdtempSync(join(temporaryDirectory, 'sdk-'));
+  for (const file of files.filter(({ path }) => path.startsWith('src/'))) {
+    const target = join(directory, file.path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, file.content);
+  }
+  const runtimeConfig = readFileSync(
+    join(repositoryRoot, 'packages/targets/typescript/runtime/tsconfig.json'),
+    'utf8',
+  );
+  writeFileSync(
+    join(directory, 'tsconfig.json'),
+    runtimeConfig.replace(
+      '"types": ["node"],',
+      `"types": ["node"], "typeRoots": [${JSON.stringify(join(repositoryRoot, 'node_modules/@types'))}],`,
+    ),
+  );
+  const run = spawnSync(
+    process.execPath,
+    [join(repositoryRoot, 'node_modules/typescript/bin/tsc'), '-p', directory],
+    { encoding: 'utf8' },
+  );
+  return { status: run.status, output: `${run.stdout}${run.stderr}` };
 }
 
 /** The fixture's `card` model entry, which the writer-rule variants replace. */
@@ -300,5 +344,29 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     await expect(buildFixture('openapi/models.yaml', configPath)).rejects.toThrow(
       /the models of \$shared yet: they would be written to src\/resources\/shared\.ts, which is the file of resource shared/,
     );
+  });
+  it('renames a nested type that a sibling or an ancestor would clash with, and the SDK compiles under strict tsc', async () => {
+    const { files, diagnostics } = await buildFixture(
+      'clashes/openapi.yaml',
+      join(fixtureDirectory, 'clashes', 'stainless.yml'),
+    );
+    const addressesFile = contentOf(files, 'src/resources/addresses.ts');
+
+    expect(
+      diagnostics.filter(({ code }) => code === 'Name/Collision').map(({ message }) => message),
+    ).toEqual([
+      'The nested type Address.Address would have the name of a sibling or an ancestor, so it is named Address2.',
+      'The nested type AddressCreateParams.Scope would have the name of a sibling or an ancestor, so it is named Scope2.',
+    ]);
+    expect(addressesFile).toContain('address?: Address.Address2;');
+    expect(addressesFile).toContain('geo?: Address.Address2.Geo;');
+    expect(addressesFile).toContain('scopes?: Array<AddressCreateParams.Scope2>;');
+    expect(compileStrictly(files)).toEqual({ status: 0, output: '' });
+  });
+
+  it('the acme M1 models SDK compiles under strict tsc', async () => {
+    const { files } = await buildFixture();
+
+    expect(compileStrictly(files)).toEqual({ status: 0, output: '' });
   });
 });

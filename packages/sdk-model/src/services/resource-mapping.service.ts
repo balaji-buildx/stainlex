@@ -153,14 +153,16 @@ export class ResourceMappingService {
       parameters: methodTypeNamingService.nameNestedParams(
         parameters,
         paramsTypeName,
-        context.casing,
+        methodTokens,
+        context,
       ),
       paramsTypeName,
       requestMediaType,
       responseType: methodTypeNamingService.nameNestedResponse(
         responseType,
         responseTypeName,
-        context.casing,
+        methodTokens,
+        context,
       ),
       responseTypeName,
       responseMediaType: this.resolveMediaType(successContent),

@@ -1,10 +1,9 @@
 import type { KeyPathService } from '@stainlex/config';
-import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
 import { jsonMediaType } from '../constants/openapi.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
-import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -89,24 +88,36 @@ export class MethodTypeNamingService {
    *
    * @param parameters - the method's parameters.
    * @param paramsTypeName - the params type's name, or `null` when there is none.
-   * @param casing - the SDK's casing.
+   * @param methodTokens - the method's config key tokens, where a collision is located.
+   * @param context - the build context: the casing and the collector.
    * @returns the parameters, the non-positional ones with their nested objects named.
    */
   nameNestedParams(
     parameters: readonly IParameterModel[],
     paramsTypeName: string | null,
-    casing: ICasingModel,
+    methodTokens: readonly string[],
+    context: ISdkModelBuildContext,
   ): IParameterModel[] {
+    if (paramsTypeName === null) {
+      return [...parameters];
+    }
+    const scope = this.modelNamingService.createNestedScope(
+      paramsTypeName,
+      context.casing,
+      this.locateMethod(methodTokens, context),
+      context.collector,
+    );
+    const takenNames: string[] = [];
     return parameters.map((parameter) =>
-      paramsTypeName === null || parameter.isPositional
+      parameter.isPositional
         ? parameter
         : {
             ...parameter,
             type: this.modelNamingService.nameNestedType(
               parameter.type,
-              [paramsTypeName],
               parameter.wireName,
-              casing,
+              scope,
+              takenNames,
             ),
           },
     );
@@ -118,13 +129,15 @@ export class MethodTypeNamingService {
    *
    * @param responseType - the response type, or `null`.
    * @param responseTypeName - its inferred name, or `null` when it is a model or absent.
-   * @param casing - the SDK's casing.
+   * @param methodTokens - the method's config key tokens, where a collision is located.
+   * @param context - the build context: the casing and the collector.
    * @returns the response type, its properties' nested objects named.
    */
   nameNestedResponse(
     responseType: TypeReference | null,
     responseTypeName: string | null,
-    casing: ICasingModel,
+    methodTokens: readonly string[],
+    context: ISdkModelBuildContext,
   ): TypeReference | null {
     const isInterface =
       responseType?.kind === TypeReferenceKind.object &&
@@ -137,9 +150,24 @@ export class MethodTypeNamingService {
       ...responseType,
       properties: this.modelNamingService.nameNestedProperties(
         responseType.properties,
-        [responseTypeName],
-        casing,
+        this.modelNamingService.createNestedScope(
+          responseTypeName,
+          context.casing,
+          this.locateMethod(methodTokens, context),
+          context.collector,
+        ),
       ),
+    };
+  }
+
+  /** Locates a method's findings at its config key. */
+  private locateMethod(
+    methodTokens: readonly string[],
+    context: ISdkModelBuildContext,
+  ): IDiagnosticLocation {
+    return {
+      spec: null,
+      config: context.configDocument.positions.positionOf(this.keyPathService.format(methodTokens)),
     };
   }
 
@@ -184,10 +212,7 @@ export class MethodTypeNamingService {
     methodTokens: readonly string[],
     context: ISdkModelBuildContext,
   ): string {
-    const location = {
-      spec: null,
-      config: context.configDocument.positions.positionOf(this.keyPathService.format(methodTokens)),
-    };
+    const location = this.locateMethod(methodTokens, context);
     const methodPath = methodTokens.filter((_token, index) => index % 2 === 1).join('.');
     if (!/^[A-Za-z_$]/.test(name)) {
       context.collector.add({

@@ -104,8 +104,12 @@ export class ModelDefinitionService {
     const { additionalProperties, composedModels, unmergedTypes } = type;
     const properties = this.modelNamingService.nameNestedProperties(
       type.properties,
-      [declaredModel.name],
-      context.casing,
+      this.modelNamingService.createNestedScope(
+        declaredModel.name,
+        context.casing,
+        declaredModel.location,
+        context.collector,
+      ),
     );
     return { properties, additionalProperties, composedModels, unmergedTypes, nonObjectType: null };
   }

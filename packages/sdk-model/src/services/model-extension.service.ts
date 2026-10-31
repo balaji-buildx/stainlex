@@ -150,14 +150,14 @@ export class ModelExtensionService {
       return null;
     }
     const entries = Object.entries(extension);
-    const misshapen = entries.find(
-      ([key, value]) => modelExtensionKeyRules[key]?.isSatisfiedBy(value) === false,
-    );
+    const [misshapen] = entries.flatMap(([key, value]) => {
+      const rule = modelExtensionKeyRules[key];
+      return rule === undefined || rule.isSatisfiedBy(value) ? [] : [{ key, rule }];
+    });
     if (misshapen !== undefined) {
-      const [key] = misshapen;
       this.modelAttributeService.reportInvalidSyntax(
-        `${jsonPointer}/${key}`,
-        `x-stainless-model.${key} must be ${modelExtensionKeyRules[key]?.description ?? ''}`,
+        `${jsonPointer}/${misshapen.key}`,
+        `x-stainless-model.${misshapen.key} must be ${misshapen.rule.description}`,
         context,
       );
       return null;

@@ -6,6 +6,7 @@ import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
+import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { IPrimitiveTypeReference } from '../interfaces/i-primitive-type-reference.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
@@ -22,6 +23,23 @@ const text: IPrimitiveTypeReference = {
   constraints: null,
   isNullable: false,
 };
+
+/**
+ * Starts a nested naming scope that records each collision as `<path> -> <fallback>`.
+ *
+ * @param rootName - the named root type.
+ * @param collisions - receives each collision.
+ * @returns the scope.
+ */
+function scopeOf(rootName: string, collisions: string[]): INestedNamingScope {
+  return {
+    parentNames: [rootName],
+    casing: defaultCasing,
+    reportCollision: (parentNames, name, fallback): void => {
+      collisions.push(`${[...parentNames, name].join('.')} -> ${fallback}`);
+    },
+  };
+}
 
 /**
  * Builds an unnamed inline object.
@@ -193,18 +211,24 @@ describe('ModelNamingService', () => {
       isNullable: false,
     };
 
+    const collisions: string[] = [];
     const named = modelNamingService.nameNestedType(
       address,
-      ['Params'],
       'billing_address',
-      defaultCasing,
+      scopeOf('Params', collisions),
+      [],
     );
-    const items = modelNamingService.nameNestedType(scopes, ['Response'], 'scopes', defaultCasing);
+    const items = modelNamingService.nameNestedType(
+      scopes,
+      'scopes',
+      scopeOf('Response', collisions),
+      [],
+    );
     const map = modelNamingService.nameNestedType(
       { ...buildObject([]), additionalProperties: text },
-      ['Params'],
       'labels',
-      defaultCasing,
+      scopeOf('Params', collisions),
+      [],
     );
 
     expect(named).toMatchObject({
@@ -217,5 +241,52 @@ describe('ModelNamingService', () => {
       items: { nestedName: { parentNames: ['Response'], name: 'Scope' } },
     });
     expect(map).toMatchObject({ nestedName: null });
+  });
+
+  it('gives a nested name a sibling already has the next free number, with a collision reported', () => {
+    const scope = buildObject([
+      { wireName: 'name', type: text, isRequired: true, description: null },
+    ]);
+    const scopes: IArrayTypeReference = {
+      kind: TypeReferenceKind.array,
+      items: scope,
+      minItems: null,
+      maxItems: null,
+      isNullable: false,
+    };
+    const collisions: string[] = [];
+
+    const properties = modelNamingService.nameNestedProperties(
+      [
+        { wireName: 'scope', type: scope, isRequired: false, description: null },
+        { wireName: 'scopes', type: scopes, isRequired: false, description: null },
+      ],
+      scopeOf('Params', collisions),
+    );
+
+    expect(properties.map(({ type }) => type)).toMatchObject([
+      { nestedName: { name: 'Scope' } },
+      { items: { nestedName: { name: 'Scope2' } } },
+    ]);
+    expect(collisions).toEqual(['Params.Scope -> Scope2']);
+  });
+
+  it('gives a nested name an ancestor already has the next free number, so its path stays reachable', () => {
+    const geo = buildObject([{ wireName: 'lat', type: text, isRequired: true, description: null }]);
+    const address = buildObject([
+      { wireName: 'geo', type: geo, isRequired: false, description: null },
+    ]);
+    const collisions: string[] = [];
+
+    const [property] = modelNamingService.nameNestedProperties(
+      [{ wireName: 'address', type: address, isRequired: false, description: null }],
+      scopeOf('Address', collisions),
+    );
+
+    expect(property?.type).toMatchObject({
+      nestedName: { parentNames: ['Address'], name: 'Address2' },
+      properties: [{ type: { nestedName: { parentNames: ['Address', 'Address2'], name: 'Geo' } } }],
+    });
+    expect(collisions).toEqual(['Address.Address -> Address2']);
   });
 });

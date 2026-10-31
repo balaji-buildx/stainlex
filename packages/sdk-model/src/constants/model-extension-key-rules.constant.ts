@@ -1,4 +1,4 @@
-import { languageNames } from '@stainlex/config';
+import { type JsonValue, languageNames } from '@stainlex/config';
 
 import type { IExtensionShapeRule } from '../interfaces/i-extension-shape-rule.js';
 
@@ -18,7 +18,8 @@ const booleanRule: IExtensionShapeRule = {
 const languageListRule: IExtensionShapeRule = {
   description: 'a list of languages',
   isSatisfiedBy: (value) =>
-    Array.isArray(value) && value.every((item: unknown) => languageNames.includes(String(item))),
+    Array.isArray(value) &&
+    value.every((item: JsonValue) => typeof item === 'string' && languageNames.includes(item)),
 };
 
 /**
@@ -43,7 +44,7 @@ export const modelExtensionKeyRules: Readonly<Record<string, IExtensionShapeRule
   deduplicate: {
     description: 'a list of strings',
     isSatisfiedBy: (value) =>
-      Array.isArray(value) && value.every((item: unknown) => typeof item === 'string'),
+      Array.isArray(value) && value.every((item: JsonValue) => typeof item === 'string'),
   },
   deprecated: {
     description: 'a string, or a mapping of language to string',

@@ -13,8 +13,9 @@ import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
+import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
-import type { SourceFileRendererService } from './source-file-renderer.service.js';
+import type { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
@@ -34,14 +35,14 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  *   declared model whose schema is not an object, and properties beside `additionalProperties`
  *   (D41) are refused with `UnwritableSdkModelException`, never widened to `unknown` or emptied.
  */
-export class TypeDeclarationService {
+export class TypeDeclarationService implements ITypeMemberWriter {
   /**
    * @param typeScriptNamingService - writes wire names as property keys.
-   * @param sourceFileRendererService - writes the doc comments of nested types' members.
+   * @param nestedTypeDeclarationService - declares the namespaces of nested types.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly sourceFileRendererService: SourceFileRendererService,
+    private readonly nestedTypeDeclarationService: NestedTypeDeclarationService,
   ) {}
 
   /**
@@ -185,21 +186,15 @@ export class TypeDeclarationService {
    * @param rootName - the named type, for example `AccountCreateParams`.
    * @param properties - its properties, whose named inline objects are declared, at every depth.
    * @returns the namespace, or nothing when no property holds a named object.
-   * @throws UnwritableSdkModelException for a nested object an interface cannot hold.
+   * @throws UnwritableSdkModelException for a nested object an interface cannot hold, and for a
+   *   nested type named like a model one of the namespace's types uses: inside the namespace the
+   *   name would mean the nested type, so the model could not be reached.
    */
   buildNestedNamespaces(
     rootName: string,
     properties: readonly IPropertyModel[],
   ): ITypeScriptDeclaration[] {
-    const members = this.buildNestedMembers(rootName, properties);
-    return members.length === 0
-      ? []
-      : [
-          {
-            ...this.buildInterface(rootName, null, members),
-            kind: TypeScriptDeclarationKind.typeNamespace,
-          },
-        ];
+    return this.nestedTypeDeclarationService.buildNestedNamespaces(rootName, properties, this);
   }
 
   /**
@@ -273,15 +268,8 @@ export class TypeDeclarationService {
     return `{ ${properties.map((property) => this.buildPropertyMember(property).code).join(' ')} }`;
   }
 
-  /**
-   * Refuses an object whose type would lose part of it: composed models, or extra properties beside
-   * named ones. A declared model's interface cannot hold extra properties either.
-   *
-   * @param subject - what is being written, for the refusal.
-   * @param reference - the object, or a declared model, which has the same three fields.
-   * @param isInterface - whether it is written as an interface, which cannot be a map.
-   */
-  private assertObjectWritable(
+  /** {@inheritDoc ITypeMemberWriter.assertObjectWritable} */
+  assertObjectWritable(
     subject: string,
     reference: Pick<
       IObjectTypeReference,
@@ -330,65 +318,14 @@ export class TypeDeclarationService {
     }
   }
 
-  /**
-   * Writes one property as an interface member, documented by its description.
-   */
-  private buildPropertyMember(property: IPropertyModel): ITypeScriptMember {
+  /** {@inheritDoc ITypeMemberWriter.buildPropertyMember} */
+  buildPropertyMember(property: IPropertyModel): ITypeScriptMember {
     const key = this.typeScriptNamingService.toPropertyKey(property.wireName);
     const optionalMarker = property.isRequired ? '' : '?';
     return {
       docComment: property.description,
       code: `${key}${optionalMarker}: ${this.renderType(property.type)};`,
     };
-  }
-
-  /**
-   * Writes the nested types under one parent: each one's interface, then the namespace of its own
-   * nested types.
-   */
-  private buildNestedMembers(
-    parentPath: string,
-    properties: readonly IPropertyModel[],
-  ): ITypeScriptMember[] {
-    return this.listNestedObjects(properties).flatMap((object) => {
-      const name = object.nestedName?.name ?? '';
-      const path = `${parentPath}.${name}`;
-      this.assertObjectWritable(`nested type ${path}`, object, true);
-      const inner = this.buildNestedMembers(path, object.properties);
-      const innerCode = inner.map(({ code }) => code).join('\n\n');
-      return [
-        {
-          docComment: null,
-          code: `export interface ${name} {\n${this.renderMembers(object.properties)}\n}`,
-        },
-        ...(inner.length === 0
-          ? []
-          : [{ docComment: null, code: `export namespace ${name} {\n${innerCode}\n}` }]),
-      ];
-    });
-  }
-
-  /** Writes the properties of a nested interface, each after its doc comment. */
-  private renderMembers(properties: readonly IPropertyModel[]): string {
-    return properties
-      .map((property) => {
-        const member = this.buildPropertyMember(property);
-        return `${this.sourceFileRendererService.renderDocComment(member.docComment)}${member.code}`;
-      })
-      .join('\n\n');
-  }
-
-  /** Lists the named objects the properties hold, directly or as array items, in order. */
-  private listNestedObjects(properties: readonly IPropertyModel[]): IObjectTypeReference[] {
-    return properties.flatMap(({ type }) => this.findNestedObject(type));
-  }
-
-  /** The named object a property's type is, or holds as an array's item. */
-  private findNestedObject(type: TypeReference): IObjectTypeReference[] {
-    if (type.kind === TypeReferenceKind.array) {
-      return this.findNestedObject(type.items);
-    }
-    return type.kind === TypeReferenceKind.object && type.nestedName !== null ? [type] : [];
   }
 
   /**

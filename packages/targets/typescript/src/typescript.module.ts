@@ -4,6 +4,7 @@ import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
+import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
@@ -28,7 +29,7 @@ export function createTypescriptModule(): ITypescriptModule {
   const sourceFileRendererService = new SourceFileRendererService();
   const typeDeclarationService = new TypeDeclarationService(
     typeScriptNamingService,
-    sourceFileRendererService,
+    new NestedTypeDeclarationService(sourceFileRendererService),
   );
   const prettierFormatter = new PrettierFormatter();
   const typeScriptWriter = new TypeScriptWriter({

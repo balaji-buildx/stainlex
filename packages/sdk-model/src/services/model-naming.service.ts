@@ -1,10 +1,17 @@
 import type { ICasingConfig, ICustomCasingConfig, IStainlessConfig } from '@stainlex/config';
 
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IDiagnosticLocation,
+} from '@stainlex/diagnostics';
+
 import { defaultInitialisms } from '../constants/default-initialisms.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { ICustomCasingModel } from '../interfaces/i-custom-casing-model.js';
+import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 
@@ -16,6 +23,9 @@ const singularEndingPattern = /(?:ss|us|is)$/;
 
 /** Plural endings that drop `es` rather than `s` (`addresses`, `boxes`, `batches`, `wishes`). */
 const esPluralPattern = /(?:ss|x|ch|sh)es$/;
+
+/** The first suffix a clashing nested name gets: `Scope2` (UNCONFIRMED, D38). */
+const firstFallbackSuffix = 2;
 
 /** A name that can start a type: a letter, `_` or `$` first. */
 const typeStartPattern = /^[A-Za-z_$]/;
@@ -176,36 +186,77 @@ export class ModelNamingService {
   }
 
   /**
+   * Starts naming the nested types of one named type.
+   *
+   * @param rootName - the named type, for example `AccountCreateParams`.
+   * @param casing - the SDK's casing.
+   * @param location - where the named type is declared, for a collision's finding.
+   * @param collector - receives `Name/Collision` for a nested name that would clash.
+   * @returns the scope `nameNestedType` and `nameNestedProperties` take.
+   */
+  createNestedScope(
+    rootName: string,
+    casing: ICasingModel,
+    location: IDiagnosticLocation,
+    collector: DiagnosticCollector,
+  ): INestedNamingScope {
+    return {
+      parentNames: [rootName],
+      casing,
+      reportCollision: (parentNames, name, fallback): void => {
+        collector.add({
+          code: 'Name/Collision',
+          severity: DiagnosticSeverity.warning,
+          message: `The nested type ${[...parentNames, name].join('.')} would have the name of a sibling or an ancestor, so it is named ${fallback}.`,
+          location,
+          target: null,
+          fix: 'Rename one of the properties.',
+        });
+      },
+    };
+  }
+
+  /**
    * Names the inline objects nested in one property of a named type, at every depth (F7: nested
    * types under their parent, `<Parent><Property>`).
    *
    * @param type - the property's type.
-   * @param parentNames - the names from the named root type down to the property's owner.
    * @param wireName - the property's name, which names an object it holds.
-   * @param casing - the SDK's casing.
+   * @param scope - the names down to the property's owner, the casing and the collision reporter.
+   * @param takenNames - the names the owner's other nested types already have, which this one joins.
    * @returns the type with each nested object's `nestedName` set. An array item is named after the
    *   property's singular (`scopes` gives `Scope`; UNCONFIRMED, D38, as OpenAI's
-   *   `ChatCompletion.Choice`). A map, a union and a name that cannot start a type stay unnamed.
+   *   `ChatCompletion.Choice`). A name a sibling or an ancestor already has would make the nested
+   *   type clash or be unreachable, so the next free `<name><n>` from 2 is used, with
+   *   `Name/Collision`. A map, a union and a name that cannot start a type stay unnamed.
    */
   nameNestedType(
     type: TypeReference,
-    parentNames: readonly string[],
     wireName: string,
-    casing: ICasingModel,
+    scope: INestedNamingScope,
+    takenNames: string[],
   ): TypeReference {
     if (type.kind === TypeReferenceKind.array) {
-      const itemName = this.singularise(wireName, casing);
-      return { ...type, items: this.nameNestedType(type.items, parentNames, itemName, casing) };
+      const itemName = this.singularise(wireName, scope.casing);
+      return { ...type, items: this.nameNestedType(type.items, itemName, scope, takenNames) };
     }
-    const name = this.toPascalCase(wireName, casing);
+    const name = this.toPascalCase(wireName, scope.casing);
     const isMap = type.kind === TypeReferenceKind.object && type.properties.length === 0;
     if (type.kind !== TypeReferenceKind.object || isMap || !typeStartPattern.test(name)) {
       return type;
     }
+    const uniqueName = this.findFreeNestedName(name, scope.parentNames, takenNames);
+    if (uniqueName !== name) {
+      scope.reportCollision(scope.parentNames, name, uniqueName);
+    }
+    takenNames.push(uniqueName);
     return {
       ...type,
-      nestedName: { parentNames, name },
-      properties: this.nameNestedProperties(type.properties, [...parentNames, name], casing),
+      nestedName: { parentNames: scope.parentNames, name: uniqueName },
+      properties: this.nameNestedProperties(type.properties, {
+        ...scope,
+        parentNames: [...scope.parentNames, uniqueName],
+      }),
     };
   }
 
@@ -213,19 +264,35 @@ export class ModelNamingService {
    * Names the inline objects nested in the properties of a named type.
    *
    * @param properties - the type's properties.
-   * @param parentNames - the names from the named root type down to the type itself.
-   * @param casing - the SDK's casing.
-   * @returns the properties, each with its nested objects named.
+   * @param scope - the names down to the type itself, the casing and the collision reporter.
+   * @returns the properties, each with its nested objects named, siblings never alike.
    */
   nameNestedProperties(
     properties: readonly IPropertyModel[],
-    parentNames: readonly string[],
-    casing: ICasingModel,
+    scope: INestedNamingScope,
   ): IPropertyModel[] {
+    const takenNames: string[] = [];
     return properties.map((property) => ({
       ...property,
-      type: this.nameNestedType(property.type, parentNames, property.wireName, casing),
+      type: this.nameNestedType(property.type, property.wireName, scope, takenNames),
     }));
+  }
+
+  /** The name itself when no sibling or ancestor has it, else the first free `<name><n>`. */
+  private findFreeNestedName(
+    name: string,
+    parentNames: readonly string[],
+    takenNames: readonly string[],
+  ): string {
+    let candidate = name;
+    for (
+      let suffix = firstFallbackSuffix;
+      parentNames.includes(candidate) || takenNames.includes(candidate);
+      suffix += 1
+    ) {
+      candidate = `${name}${String(suffix)}`;
+    }
+    return candidate;
   }
 
   /**

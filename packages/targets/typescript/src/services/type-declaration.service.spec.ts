@@ -14,6 +14,7 @@ import {
   type ISdkModel,
   ParameterLocation,
   PrimitiveKind,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -21,6 +22,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { ResourceMethodService } from './resource-method.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
@@ -33,7 +35,7 @@ const context = { generatorVersion: '0.0.0-test' };
 const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
 const typeDeclarationService = new TypeDeclarationService(
   typeScriptNamingService,
-  new SourceFileRendererService(),
+  new NestedTypeDeclarationService(new SourceFileRendererService()),
 );
 const text: IPrimitiveTypeReference = {
   kind: TypeReferenceKind.primitive,
@@ -230,6 +232,28 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       ]),
     ).toThrow(
       /nested type ThingCreateParams\.Address yet: properties together with additionalProperties/,
+    );
+  });
+  it('refuses a nested type named like a model a nested type uses, which it would hide', () => {
+    const merchantModel: TypeReference = {
+      kind: TypeReferenceKind.model,
+      name: 'Merchant',
+      isNullable: false,
+    };
+    const merchant: IObjectTypeReference = {
+      ...emptyObject,
+      properties: [
+        { wireName: 'parent', type: merchantModel, isRequired: true, description: null },
+      ],
+      nestedName: { parentNames: ['Card'], name: 'Merchant' },
+    };
+
+    expect(() =>
+      typeDeclarationService.buildNestedNamespaces('Card', [
+        { wireName: 'merchant', type: merchant, isRequired: false, description: null },
+      ]),
+    ).toThrow(
+      /nested type Card\.Merchant yet: inside namespace Card it would hide the model Merchant/,
     );
   });
 });
