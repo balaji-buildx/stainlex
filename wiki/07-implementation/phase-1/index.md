@@ -15,6 +15,9 @@ task plan once the one before it has proved its seams.
 | [M1 design v1](m1-design-v1.md) | What M1 must deliver: F1–F8 to full acceptance, the TypeScript owners pulled forward from M2, no silent gaps, and the Atoa API building end to end; decisions D29–D42. Approved. |
 | [Real-SDK parity gate plan v1](parity-gate-plan-v1.md) | A parity check against the Anthropic TypeScript SDK 0.85.0, built at M0 and grown each milestone: a case manifest tagged by milestone, named spec adaptations that milestones remove, and the goals for M0–M3. Approved (D26–D28). |
 | [M0 rulings v1](m0-rulings-v1.md) | Every ruling made while executing M0 (R1–R28 for tasks 1–5, G1–G53 for tasks 6–11 and the final review), each with its cost if wrong. Pages cite them by ID. |
+| [M1a config plan v1](m1a-config-plan-v1.md) | Tasks 1–6 of M1a: the complete diagnostic catalogue, discovery findings as located diagnostics, the published config schema, real and every-key configs, `diagnostics.ignored`, and the full edition registry with generator pinning. Awaiting approval. |
+| [M1a spec plan v1](m1a-spec-plan-v1.md) | Tasks 7–13 of M1a: multi-file and multi-root specs, Swagger 2, remote refs behind `--allow-remote-refs`, unsupported constructs, the transform engine, and Stainless's worked transform examples. Awaiting approval. |
+| [M1a model plan v1](m1a-model-plan-v1.md) | Tasks 14–24 of M1a: the extension catalogue, enums, unions and naming with both normalizers, the full resource tree, config-versus-spec conflicts, the M1 CLI commands, no silent gaps, and the `ISdkModel` review. Awaiting approval. |
 | [M0 generation plan v1](m0-generation-plan-v1.md) | Tasks 6–11: the SDK model, writer kit with atomic output, the TypeScript writer and its runtime files, artefacts, generated tests with Prism, and the core, CLI and M0 end-to-end test. |
 
 M0 has been executed. Each plan above keeps its v1 text and ends with an **Errata (M0 execution,
