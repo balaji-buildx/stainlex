@@ -31,6 +31,7 @@ workspace file ([F2](f02-config-file.md)).
   - Convert it to OpenAPI 3.0 before any other stage runs, and emit a Note that names the upgrade.
   - The upgrade is deterministic: the same Swagger input always gives the same 3.0 output (P3).
   - Swagger 1.x and any other format is a Fatal error.
+  - Status: Swagger 2 shared bodies are hoisted to `components.requestBodies`; the SDK model refuses them until model plan task 23.
 - **Combine multiple spec files** that the user names (two or more root documents) into one document,
   before transforms run.
   - Paths are merged.

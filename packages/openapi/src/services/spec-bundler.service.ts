@@ -90,7 +90,7 @@ export class SpecBundlerService {
 
   /**
    * Takes a root as one document without following its references: a Swagger 2 spec, which is
-   * upgraded as it stands, because the bundler places components where OpenAPI 3 keeps them.
+   * upgraded as it stands and then bundled like any other root.
    *
    * @param root - the root file as read.
    * @param parsed - the root parsed, already known to be a mapping.

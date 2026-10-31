@@ -20,6 +20,8 @@ import type { Swagger2PointerMapService } from './swagger2-pointer-map.service.j
  * another file stays as written. `patch: true` lets it repair the small faults real Swagger files
  * have, and `warnOnly: false` makes any other fault an error rather than a note inside the output.
  * The file on disk is never rewritten.
+ *
+ * The converter keeps module-level state, so concurrent upgrades in one process are unsupported.
  */
 export class Swagger2UpgradeService {
   /**

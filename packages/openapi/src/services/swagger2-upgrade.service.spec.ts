@@ -145,6 +145,51 @@ describe('Swagger 2 upgrade', () => {
     ).toMatchObject({ jsonPointer: '/paths/~1things/post/responses/200/schema' });
   });
 
+  it('bundles a relative-file reference after the upgrade and locates the placed component in its file', async () => {
+    const petPath = writeText(
+      'pet.json',
+      JSON.stringify({ type: 'object', properties: { name: { type: 'string' } } }, null, 2),
+    );
+    const rootPath = writeText(
+      'swagger-with-file-ref.json',
+      JSON.stringify(
+        {
+          swagger: '2.0',
+          info: { title: 'T', version: '1' },
+          paths: {
+            '/pets': {
+              get: {
+                produces: ['application/json'],
+                responses: { '200': { description: 'ok', schema: { $ref: './pet.json' } } },
+              },
+            },
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    const { spec, diagnostics } = await load(rootPath);
+
+    expect(diagnostics.map(({ code }) => code)).toEqual(['OAS/Swagger2Upgraded']);
+    expect(spec?.sourceFiles.map(({ path }) => path)).toEqual([rootPath, petPath]);
+    expect(spec?.positions.positionOf('/components/schemas/pet')).toMatchObject({
+      file: petPath.replaceAll('\\', '/'),
+      line: 2,
+      jsonPointer: '',
+    });
+    expect(spec?.positions.positionOf('/components/schemas/pet/properties/name')).toMatchObject({
+      file: petPath.replaceAll('\\', '/'),
+      line: 4,
+      jsonPointer: '/properties/name',
+    });
+    expect(
+      spec?.positions.positionOf(
+        '/paths/~1pets/get/responses/200/content/application~1json/schema',
+      ),
+    ).toMatchObject({ jsonPointer: '/paths/~1pets/get/responses/200/schema' });
+  });
+
   it('swaggerVersion 1.2 is OpenAPISpecFatalError', async () => {
     const { diagnostics, stopped } = await load(
       writeText('swagger12.json', JSON.stringify({ swaggerVersion: '1.2', apis: [] })),

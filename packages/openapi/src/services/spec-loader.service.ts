@@ -4,10 +4,13 @@ import { sep } from 'node:path';
 
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
+import type { IBundledSpec } from '../interfaces/i-bundled-spec.js';
 import type { ILoadedRoot } from '../interfaces/i-loaded-root.js';
+import type { IParsedSpec } from '../interfaces/i-parsed-spec.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import type { ISpecLoadRequest } from '../interfaces/i-spec-load-request.js';
 import type { ISpecLoaderParts } from '../interfaces/i-spec-loader-parts.js';
+import type { ISpecSourceFile } from '../interfaces/i-spec-source-file.js';
 
 /**
  * Reads a Swagger 2.0, OpenAPI 3.0 or OpenAPI 3.1 spec, with every file its relative `$ref`s reach, into a typed
@@ -104,15 +107,53 @@ export class SpecLoaderService {
     );
     const source = { path, rawBytes, isRemote: false };
     if (openapiVersion === '2.0') {
-      const bundled = await this.parts.swagger2UpgradeService.upgrade(
-        this.parts.specBundlerService.adoptWithoutBundling(source, parsed),
-        collector,
-      );
-      return { bundled, openapiVersion: '3.0' };
+      return {
+        bundled: await this.loadSwagger2Root(source, parsed, collector),
+        openapiVersion: '3.0',
+      };
     }
     return {
       bundled: this.parts.specBundlerService.bundle(source, parsed, collector),
       openapiVersion,
+    };
+  }
+
+  /**
+   * Upgrades a Swagger 2.0 root, then bundles the upgraded document like any other root, so its
+   * relative-file references are followed.
+   *
+   * @param source - the root file as read.
+   * @param parsed - the root parsed.
+   * @param collector - receives every finding.
+   * @returns the bundled root. Its origins are the upgrade's, which map moved nodes back to the
+   *   Swagger file, with the bundler's, which map each placed file's nodes to that file.
+   * @throws PipelineStoppedException as {@link load} does.
+   */
+  private async loadSwagger2Root(
+    source: ISpecSourceFile,
+    parsed: IParsedSpec,
+    collector: DiagnosticCollector,
+  ): Promise<IBundledSpec> {
+    const upgraded = await this.parts.swagger2UpgradeService.upgrade(
+      this.parts.specBundlerService.adoptWithoutBundling(source, parsed),
+      collector,
+    );
+    const bundled = this.parts.specBundlerService.bundle(
+      source,
+      {
+        data: upgraded.data,
+        positions: this.parts.originMappedPositionIndexService.build(upgraded),
+        keyOrder: new Map(),
+      },
+      collector,
+    );
+    return {
+      ...bundled,
+      origins: [
+        ...upgraded.origins,
+        ...bundled.origins.filter(({ pointerPrefix }) => pointerPrefix !== ''),
+      ],
+      positionsByFile: new Map([...bundled.positionsByFile, ...upgraded.positionsByFile]),
     };
   }
 
