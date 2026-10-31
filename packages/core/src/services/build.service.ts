@@ -106,7 +106,7 @@ export class BuildService {
    */
   private async runStages(request: IBuildRequest, run: IBuildRun): Promise<IBuildOutcome> {
     const { collector, lastStage } = run;
-    const sources = this.loadSources(request, run);
+    const sources = await this.loadSources(request, run);
     if (sources === null) {
       const outcome = this.toOutcome(request, run, noTargets, false);
       // A build that stops before the SDK model writes nothing: a failed build step (F42), so
@@ -136,7 +136,7 @@ export class BuildService {
    *
    * @returns the validated inputs, or `null` when the config or the spec is invalid.
    */
-  private loadSources(request: IBuildRequest, run: IBuildRun): IBuildSources | null {
+  private async loadSources(request: IBuildRequest, run: IBuildRun): Promise<IBuildSources | null> {
     const { collector } = run;
     const { configModule } = this.parts;
     const workspace = configModule.workspaceDiscoveryService.discover(request, collector);
@@ -148,7 +148,7 @@ export class BuildService {
     const configDocument = configModule.configLoaderService.load(workspace.configPath, collector);
     const config = configModule.configValidationService.validate(configDocument, collector);
     const editions = this.resolveEditionsAndIgnoreRules(configDocument, config, run);
-    const spec = this.loadSpec(workspace, collector);
+    const spec = await this.loadSpec(workspace, request, collector);
     this.reportUnhonouredKeys(configDocument, config, editions, collector);
     if (request.isVerbose) {
       this.reportResolvedEditions(configDocument, config, editions, collector);
@@ -211,12 +211,17 @@ export class BuildService {
   }
 
   /**
-   * Stage 5: loads the one spec M0 supports.
+   * Stage 5: loads the one root spec supported until several are combined, with the files its
+   * relative references reach.
    *
    * @throws SpecFileNotFoundException when discovery found no spec.
    * @throws MultipleSpecsNotYetSupportedException when several were given.
    */
-  private loadSpec(workspace: IWorkspace, collector: DiagnosticCollector): ISpecDocument | null {
+  private loadSpec(
+    workspace: IWorkspace,
+    request: IBuildRequest,
+    collector: DiagnosticCollector,
+  ): Promise<ISpecDocument | null> {
     const [specPath, ...otherSpecPaths] = workspace.specPaths;
     if (specPath === undefined) {
       throw new SpecFileNotFoundException(workspace.rootDirectory);
@@ -224,7 +229,10 @@ export class BuildService {
     if (otherSpecPaths.length > 0) {
       throw new MultipleSpecsNotYetSupportedException(workspace.specPaths);
     }
-    return this.parts.openapiModule.specLoaderService.load(specPath, collector);
+    return this.parts.openapiModule.specLoaderService.load(
+      { specPaths: [specPath], allowRemoteRefs: request.allowRemoteRefs },
+      collector,
+    );
   }
 
   /**

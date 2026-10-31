@@ -27,9 +27,14 @@ const methodParameterService = new MethodParameterService(
  * @param specPath - the spec to load; the acme M0 spec by default.
  * @returns the context.
  */
-function loadContext(specPath = join(fixtureDirectory, 'openapi.yml')): ISchemaContext {
+async function loadContext(
+  specPath = join(fixtureDirectory, 'openapi.yml'),
+): Promise<ISchemaContext> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const spec = openapiModule.specLoaderService.load(specPath, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    { specPaths: [specPath], allowRemoteRefs: false },
+    collector,
+  );
   if (spec === null) {
     throw new Error(`${specPath} did not load`);
   }
@@ -56,8 +61,8 @@ const cardEndpoint: IEndpoint = {
 };
 
 describe('MethodParameterService', () => {
-  it('makes only the last path placeholder positional and lets the operation override the path item', () => {
-    const parameters = methodParameterService.buildParameters(cardEndpoint, loadContext());
+  it('makes only the last path placeholder positional and lets the operation override the path item', async () => {
+    const parameters = methodParameterService.buildParameters(cardEndpoint, await loadContext());
 
     expect(
       parameters.map((parameter) => [
@@ -73,8 +78,8 @@ describe('MethodParameterService', () => {
     ]);
   });
 
-  it('flattens a JSON object body into one body parameter per property', () => {
-    const context = loadContext();
+  it('flattens a JSON object body into one body parameter per property', async () => {
+    const context = await loadContext();
     const createEndpoint = context.spec.document.paths?.['/accounts']?.post;
     if (createEndpoint === undefined) {
       throw new Error('post /accounts is missing from the fixture');
@@ -97,8 +102,8 @@ describe('MethodParameterService', () => {
     ]);
   });
 
-  it('flattens a request body whose schema is an alias of another schema', () => {
-    const context = loadContext(
+  it('flattens a request body whose schema is an alias of another schema', async () => {
+    const context = await loadContext(
       fileURLToPath(
         new URL('../../../../test/fixtures/sdk-model/reference-chain.yaml', import.meta.url),
       ),

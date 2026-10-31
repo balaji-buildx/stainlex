@@ -1,0 +1,7 @@
+Card:
+  type: object
+  properties:
+    id:
+      type: string
+    brand:
+      $ref: '#/Brand'

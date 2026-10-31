@@ -1,16 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { MockSpecFileService } from './mock-spec-file.service.js';
 
+const acmeFixture = await loadAcmeFixture();
+
 describe('MockSpecFileService', () => {
-  const { directory, spec } = loadAcmeFixture();
+  const { directory, spec } = acmeFixture;
   const { yamlSourceService } = createSourcePositionsModule();
-  const service = new MockSpecFileService(yamlSourceService);
+  const service = new MockSpecFileService();
 
   it('writes the spec to scripts/mock-spec.json', () => {
     expect(service.build(spec).path).toBe('scripts/mock-spec.json');
@@ -35,5 +40,25 @@ describe('MockSpecFileService', () => {
 
   it('writes the same bytes on a second run', () => {
     expect(service.build(spec)).toEqual(service.build(spec));
+  });
+
+  it('the mock spec keeps a 3.1 type: [string, "null"] as written', async () => {
+    const { specLoaderService } = createOpenapiModule(yamlSourceService);
+    const path = fileURLToPath(
+      new URL('../../../../test/fixtures/openapi/nullable-31.yaml', import.meta.url),
+    );
+    const nullableSpec = await specLoaderService.load(
+      { specPaths: [path], allowRemoteRefs: false },
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+    if (nullableSpec === null) {
+      throw new Error('nullable-31.yaml did not load');
+    }
+
+    const { content } = service.build(nullableSpec);
+
+    expect(JSON.parse(content)).toEqual(yamlSourceService.parse(path, readFileSync(path)).data);
+    expect(content).toMatch(/"closedAt": \{\s+"type": \[\s+"string",\s+"null"\s+\]/);
+    expect(content).not.toContain('"nullable"');
   });
 });

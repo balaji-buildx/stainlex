@@ -45,7 +45,7 @@ const nodeModelReference: TypeReference = {
  *
  * @returns the fixture's SDK model.
  */
-function loadAcmeModel(): ISdkModel {
+async function loadAcmeModel(): Promise<ISdkModel> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService);
@@ -56,8 +56,8 @@ function loadAcmeModel(): ISdkModel {
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
+  const spec = await openapiModule.specLoaderService.load(
+    { specPaths: [join(fixtureDirectory, 'openapi.yml')], allowRemoteRefs: false },
     collector,
   );
   if (config === null || spec === null) {
@@ -108,12 +108,13 @@ function buildThingsModel(
   models: readonly IModelDefinition[] = [],
 ): { model: ISdkModel; resource: IResourceModel } {
   const resource: IResourceModel = { name: 'thing_items', methods, subresources: [] };
-  return { model: { ...loadAcmeModel(), resources: [resource], models }, resource };
+  return { model: { ...acme, resources: [resource], models }, resource };
 }
+
+const acme = await loadAcmeModel();
 
 describe('EndpointTestFileService', () => {
   const service = new EndpointTestFileService(new TypeScriptNamingService());
-  const acme = loadAcmeModel();
   const [accounts] = acme.resources;
   if (accounts === undefined) {
     throw new Error('the acme M0 fixture has the accounts resource');

@@ -20,10 +20,10 @@ const endpointAccountingService = new EndpointAccountingService(openapiModule.sp
  *
  * @returns the loaded spec.
  */
-function loadSpec(): ISpecDocument {
+async function loadSpec(): Promise<ISpecDocument> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
+  const spec = await openapiModule.specLoaderService.load(
+    { specPaths: [join(fixtureDirectory, 'openapi.yml')], allowRemoteRefs: false },
     collector,
   );
   expect(collector.list()).toEqual([]);
@@ -34,8 +34,8 @@ function loadSpec(): ISpecDocument {
 }
 
 describe('EndpointAccountingService', () => {
-  it('lists every spec endpoint in path source order', () => {
-    const endpoints = endpointAccountingService.listEndpoints(loadSpec());
+  it('lists every spec endpoint in path source order', async () => {
+    const endpoints = endpointAccountingService.listEndpoints(await loadSpec());
 
     expect(endpoints.map((endpoint) => [endpoint.httpMethod, endpoint.path])).toEqual([
       [HttpMethod.get, '/accounts/{account_id}'],
@@ -44,8 +44,8 @@ describe('EndpointAccountingService', () => {
     ]);
   });
 
-  it('reports each unbound endpoint as Endpoint/NotConfigured and counts the bound ones', () => {
-    const spec = loadSpec();
+  it('reports each unbound endpoint as Endpoint/NotConfigured and counts the bound ones', async () => {
+    const spec = await loadSpec();
     const endpoints = endpointAccountingService.listEndpoints(spec);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
 

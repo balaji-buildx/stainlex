@@ -32,7 +32,7 @@ const context = { generatorVersion: '0.0.0-test' };
  *
  * @returns the fixture's SDK model.
  */
-function buildFixtureModel(): ISdkModel {
+async function buildFixtureModel(): Promise<ISdkModel> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService);
@@ -43,8 +43,8 @@ function buildFixtureModel(): ISdkModel {
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
+  const spec = await openapiModule.specLoaderService.load(
+    { specPaths: [join(fixtureDirectory, 'openapi.yml')], allowRemoteRefs: false },
     collector,
   );
   if (config === null || spec === null) {
@@ -74,7 +74,7 @@ describe('TypeScriptWriter', () => {
   let files: readonly IOutputFile[];
 
   beforeAll(async () => {
-    model = buildFixtureModel();
+    model = await buildFixtureModel();
     files = await typeScriptWriter.write(model, context);
   });
 

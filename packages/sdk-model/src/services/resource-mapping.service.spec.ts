@@ -41,15 +41,15 @@ afterAll(() => {
  * @param methodLines - the `methods:` entries, already indented for the `accounts` resource.
  * @returns the model, the build's diagnostics and the temporary config's path.
  */
-function buildWithMethods(fileName: string, methodLines: string): IBuildOutcome {
+async function buildWithMethods(fileName: string, methodLines: string): Promise<IBuildOutcome> {
   const configPath = join(temporaryDirectory, fileName);
   const methodsBlock = /( {4}methods:\n)(?: {6}.*\n)+/;
   writeFileSync(configPath, fixtureConfigText.replace(methodsBlock, `$1${methodLines}`));
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
+  const spec = await openapiModule.specLoaderService.load(
+    { specPaths: [join(fixtureDirectory, 'openapi.yml')], allowRemoteRefs: false },
     collector,
   );
   if (config === null || spec === null) {
@@ -60,8 +60,8 @@ function buildWithMethods(fileName: string, methodLines: string): IBuildOutcome 
 }
 
 describe('ResourceMappingService', () => {
-  it('a config method on get /nope raises Endpoint/NotFound', () => {
-    const { model, diagnostics, configPath } = buildWithMethods(
+  it('a config method on get /nope raises Endpoint/NotFound', async () => {
+    const { model, diagnostics, configPath } = await buildWithMethods(
       'nope.yml',
       '      retrieve: get /accounts/{account_id}\n      nope: get /nope\n',
     );
@@ -87,8 +87,8 @@ describe('ResourceMappingService', () => {
     expect(model.configuredEndpointCount).toBe(1);
   });
 
-  it('a shorthand that is not "<verb> <path>" raises Endpoint/NotFound naming the expected form', () => {
-    const { diagnostics } = buildWithMethods(
+  it('a shorthand that is not "<verb> <path>" raises Endpoint/NotFound naming the expected form', async () => {
+    const { diagnostics } = await buildWithMethods(
       'malformed.yml',
       '      retrieve: GET /accounts/{account_id}\n',
     );
@@ -102,8 +102,8 @@ describe('ResourceMappingService', () => {
     ]);
   });
 
-  it('keeps methods in config source order, never alphabetical', () => {
-    const { model } = buildWithMethods(
+  it('keeps methods in config source order, never alphabetical', async () => {
+    const { model } = await buildWithMethods(
       'order.yml',
       '      create: post /accounts\n      retrieve: get /accounts/{account_id}\n',
     );
@@ -114,8 +114,8 @@ describe('ResourceMappingService', () => {
     ]);
   });
 
-  it('skips an object-form method without failing, leaving its endpoint not configured', () => {
-    const { model, diagnostics } = buildWithMethods(
+  it('skips an object-form method without failing, leaving its endpoint not configured', async () => {
+    const { model, diagnostics } = await buildWithMethods(
       'object-form.yml',
       "      retrieve: { endpoint: 'get /accounts/{account_id}' }\n      create: post /accounts\n",
     );
@@ -139,15 +139,15 @@ describe('ResourceMappingService media types', () => {
    *
    * @returns every method of the fixture, as `resource.method` with the method.
    */
-  function buildMediaTypes(): Array<[string, IMethodModel]> {
+  async function buildMediaTypes(): Promise<Array<[string, IMethodModel]>> {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const configDocument = configModule.configLoaderService.load(
       join(mediaTypesDirectory, 'stainless.yml'),
       collector,
     );
     const config = configModule.configValidationService.validate(configDocument, collector);
-    const spec = openapiModule.specLoaderService.load(
-      join(mediaTypesDirectory, 'openapi.yml'),
+    const spec = await openapiModule.specLoaderService.load(
+      { specPaths: [join(mediaTypesDirectory, 'openapi.yml')], allowRemoteRefs: false },
       collector,
     );
     if (config === null || spec === null) {
@@ -162,9 +162,9 @@ describe('ResourceMappingService media types', () => {
     );
   }
 
-  it('records a non-JSON request body and success response instead of dropping them, and prefers JSON when offered', () => {
+  it('records a non-JSON request body and success response instead of dropping them, and prefers JSON when offered', async () => {
     expect(
-      buildMediaTypes().map(([name, method]) => [
+      (await buildMediaTypes()).map(([name, method]) => [
         name,
         method.requestMediaType,
         method.responseMediaType,
@@ -182,8 +182,8 @@ describe('ResourceMappingService media types', () => {
     ]);
   });
 
-  it('picks the first media type in code-unit order when JSON is not offered, whatever the spec order', () => {
-    const [, convert] = buildMediaTypes().find(([name]) => name === 'notes.convert') ?? [];
+  it('picks the first media type in code-unit order when JSON is not offered, whatever the spec order', async () => {
+    const [, convert] = (await buildMediaTypes()).find(([name]) => name === 'notes.convert') ?? [];
 
     expect([convert?.requestMediaType, convert?.responseMediaType]).toEqual([
       'application/xml',
@@ -191,8 +191,10 @@ describe('ResourceMappingService media types', () => {
     ]);
   });
 
-  it('records every shape the SDK model cannot describe instead of dropping it', () => {
-    expect(buildMediaTypes().map(([name, method]) => [name, method.unmodelledShapes])).toEqual([
+  it('records every shape the SDK model cannot describe instead of dropping it', async () => {
+    expect(
+      (await buildMediaTypes()).map(([name, method]) => [name, method.unmodelledShapes]),
+    ).toEqual([
       ['files.upload', []],
       ['files.content', []],
       ['files.delete', []],

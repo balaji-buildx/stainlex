@@ -5,8 +5,10 @@ import { MissingPackageNameException } from '../exceptions/missing-package-name.
 import { createArtefactsModule } from '../artefacts.module.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 
+const acmeFixture = await loadAcmeFixture();
+
 describe('ReadmeFileService', () => {
-  const { config, model } = loadAcmeFixture();
+  const { config, model } = acmeFixture;
   const { readmeFileService } = createArtefactsModule();
   const readme = readmeFileService.build(model, config);
 

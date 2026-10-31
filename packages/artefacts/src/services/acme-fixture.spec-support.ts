@@ -20,7 +20,7 @@ const fixtureDirectory = fileURLToPath(
  * @returns the fixture's directory, validated config and SDK model.
  * @throws Error when the fixture does not load, which is a broken checkout rather than a finding.
  */
-export function loadAcmeFixture(): IAcmeFixture {
+export async function loadAcmeFixture(): Promise<IAcmeFixture> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService);
@@ -31,8 +31,8 @@ export function loadAcmeFixture(): IAcmeFixture {
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
+  const spec = await openapiModule.specLoaderService.load(
+    { specPaths: [join(fixtureDirectory, 'openapi.yml')], allowRemoteRefs: false },
     collector,
   );
   if (config === null || spec === null) {

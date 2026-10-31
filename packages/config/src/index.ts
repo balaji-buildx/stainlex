@@ -22,6 +22,7 @@ export type {
 export type { IDiagnosticsConfig } from './interfaces/i-diagnostics-config.js';
 export type { EditionOptOutValue, IEditionDefinition } from './interfaces/i-edition-definition.js';
 export type { IEditionSwitchReportScope } from './interfaces/i-edition-switch-report-scope.js';
+export type { IJsonObject, JsonValue } from './interfaces/i-json-value.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';

@@ -41,12 +41,14 @@ interface IBuildOutcome {
  * @param configPath - the config to load; the fixture's own `stainless.yml` by default.
  * @returns everything the SDK model is built from.
  */
-function loadSource(configPath = join(fixtureDirectory, 'stainless.yml')): ISdkModelSource {
+async function loadSource(
+  configPath = join(fixtureDirectory, 'stainless.yml'),
+): Promise<ISdkModelSource> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
+  const spec = await openapiModule.specLoaderService.load(
+    { specPaths: [join(fixtureDirectory, 'openapi.yml')], allowRemoteRefs: false },
     collector,
   );
   expect(collector.list()).toEqual([]);
@@ -61,9 +63,9 @@ function loadSource(configPath = join(fixtureDirectory, 'stainless.yml')): ISdkM
  *
  * @returns the model and every diagnostic the build raised.
  */
-function buildFixture(): IBuildOutcome {
+async function buildFixture(): Promise<IBuildOutcome> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const model = sdkModelBuilderService.build(loadSource(), collector);
+  const model = sdkModelBuilderService.build(await loadSource(), collector);
   return { model, diagnostics: collector.list() };
 }
 
@@ -87,8 +89,8 @@ describe('the acme M0 fixture', () => {
 });
 
 describe('SdkModelBuilderService', () => {
-  it('retrieve binds get /accounts/{account_id} with account_id positional', () => {
-    const { model } = buildFixture();
+  it('retrieve binds get /accounts/{account_id} with account_id positional', async () => {
+    const { model } = await buildFixture();
 
     const retrieve = model.resources[0]?.methods[0];
     expect(model.resources.map((resource) => resource.name)).toEqual(['accounts']);
@@ -112,8 +114,8 @@ describe('SdkModelBuilderService', () => {
     ]);
   });
 
-  it('get /internal/health raises Endpoint/NotConfigured and configuredEndpointCount is 2', () => {
-    const { model, diagnostics } = buildFixture();
+  it('get /internal/health raises Endpoint/NotConfigured and configuredEndpointCount is 2', async () => {
+    const { model, diagnostics } = await buildFixture();
 
     expect(model.configuredEndpointCount).toBe(2);
     expect(diagnostics).toEqual([
@@ -137,8 +139,8 @@ describe('SdkModelBuilderService', () => {
     ]);
   });
 
-  it('retrieve and create both return the declared model Account', () => {
-    const { model } = buildFixture();
+  it('retrieve and create both return the declared model Account', async () => {
+    const { model } = await buildFixture();
 
     const accountReference = { kind: TypeReferenceKind.model, name: 'Account', isNullable: false };
     expect(model.resources[0]?.methods.map((method) => method.responseType)).toEqual([
@@ -150,8 +152,8 @@ describe('SdkModelBuilderService', () => {
     ]);
   });
 
-  it('Account has id, name and nickname, all required, with nickname nullable', () => {
-    const { model } = buildFixture();
+  it('Account has id, name and nickname, all required, with nickname nullable', async () => {
+    const { model } = await buildFixture();
 
     const string = { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.string };
     expect(model.models[0]?.properties).toEqual([
@@ -176,8 +178,8 @@ describe('SdkModelBuilderService', () => {
     ]);
   });
 
-  it('create takes body name (required) and nickname (optional) in a params object', () => {
-    const { model } = buildFixture();
+  it('create takes body name (required) and nickname (optional) in a params object', async () => {
+    const { model } = await buildFixture();
 
     const create = model.resources[0]?.methods[1];
     expect(create?.name).toBe('create');
@@ -194,8 +196,8 @@ describe('SdkModelBuilderService', () => {
     ]);
   });
 
-  it("resolveParamsTypeName('accounts','create') is AccountCreateParams; retrieve has paramsTypeName null", () => {
-    const { model } = buildFixture();
+  it("resolveParamsTypeName('accounts','create') is AccountCreateParams; retrieve has paramsTypeName null", async () => {
+    const { model } = await buildFixture();
 
     expect(model.resources[0]?.methods.map((method) => method.paramsTypeName)).toEqual([
       null,
@@ -203,8 +205,8 @@ describe('SdkModelBuilderService', () => {
     ]);
   });
 
-  it('client is Acme, prefix ACME, option api_key reads ACME_API_KEY bound to BearerAuth, first environment production', () => {
-    const { model } = buildFixture();
+  it('client is Acme, prefix ACME, option api_key reads ACME_API_KEY bound to BearerAuth, first environment production', async () => {
+    const { model } = await buildFixture();
 
     expect(model.client).toMatchObject({
       className: 'Acme',
@@ -223,8 +225,8 @@ describe('SdkModelBuilderService', () => {
     });
   });
 
-  it('retry policy is 2 / 500 / 8000 and timeoutMs 60000', () => {
-    const { model } = buildFixture();
+  it('retry policy is 2 / 500 / 8000 and timeoutMs 60000', async () => {
+    const { model } = await buildFixture();
 
     expect(model.client.retryPolicy).toEqual({
       maxRetries: 2,
@@ -234,8 +236,8 @@ describe('SdkModelBuilderService', () => {
     expect(model.client.timeoutMs).toBe(60000);
   });
 
-  it('specHash and configHash are the MD5 of the raw fixture bytes', () => {
-    const { model } = buildFixture();
+  it('specHash and configHash are the MD5 of the raw fixture bytes', async () => {
+    const { model } = await buildFixture();
 
     const inputHashService = new InputHashService();
     expect(model.specHash).toBe(
@@ -246,9 +248,9 @@ describe('SdkModelBuilderService', () => {
     );
   });
 
-  it('building twice yields deep-equal models with identical array order', () => {
-    const first = buildFixture();
-    const second = buildFixture();
+  it('building twice yields deep-equal models with identical array order', async () => {
+    const first = await buildFixture();
+    const second = await buildFixture();
 
     expect(second.model).toEqual(first.model);
     expect(JSON.stringify(second.model)).toBe(JSON.stringify(first.model));

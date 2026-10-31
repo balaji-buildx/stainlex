@@ -1,0 +1,23 @@
+import type { IPointerPositionIndex } from './i-pointer-position-index.js';
+
+/**
+ * A spec file the bundler has read and parsed, kept so a second reference to it reads nothing.
+ */
+export interface ILoadedSpecFile {
+  /** The file's identity: its real path, lower-cased on Windows, so two spellings are one file. */
+  key: string;
+  /** The path it was read from, which relative references in it resolve against. */
+  path: string;
+  /** The same path with `/` separators, as every location names it. */
+  file: string;
+  /**
+   * The parsed file as plain data.
+   *
+   * @remarks
+   * `unknown` on purpose: a referenced file is any YAML or JSON, and only the node a reference
+   * reaches is copied into the bundled document.
+   */
+  data: unknown;
+  /** The position of every node in the file. */
+  positions: IPointerPositionIndex;
+}

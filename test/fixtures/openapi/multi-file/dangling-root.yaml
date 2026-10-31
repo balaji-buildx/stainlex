@@ -1,0 +1,14 @@
+openapi: 3.0.3
+info:
+  title: Dangling API
+  version: 1.0.0
+paths:
+  /cards:
+    get:
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/dangling-card.yaml#/Card'

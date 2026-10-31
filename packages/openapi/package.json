@@ -16,6 +16,7 @@
     "test": "vitest run --root ../.. --project unit packages/openapi/"
   },
   "dependencies": {
+    "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
     "ajv": "^8.20.0"

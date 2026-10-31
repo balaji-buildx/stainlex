@@ -1,5 +1,4 @@
 import type { ISpecDocument } from '@stainlex/openapi';
-import type { YamlSourceService } from '@stainlex/source-positions';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 /** Where the mock's spec sits in an SDK repository, and where `scripts/mock` looks for it. */
@@ -10,21 +9,17 @@ const mockSpecPath = 'scripts/mock-spec.json';
  * can run the endpoint tests from a fresh clone without fetching anything (F35, P8).
  *
  * @remarks
- * Written from the spec's raw bytes, not from the typed `ISpecDocument.document`: that document is a
- * normalised subset, and the mock must see the spec as written. Prism reads JSON and YAML alike, but
- * one fixed format keeps the output the same whatever the user's spec file was (P3), and JSON is
- * the format Stainless's own bundled spec used.
+ * Written from the spec's bundled document, not from the typed `ISpecDocument.document`: that
+ * document is a normalised subset (a 3.1 `type: [T, "null"]` has become `nullable`), and the mock
+ * must see the spec as written. Bundled, because the mock gets one file even when the spec is split
+ * across several. Prism reads JSON and YAML alike, but one fixed format keeps the output the same
+ * whatever the user's spec file was (P3), and JSON is the format Stainless's own bundled spec used.
  */
 export class MockSpecFileService {
   /**
-   * @param yamlSourceService - parses the spec's bytes, YAML or JSON, into plain data.
-   */
-  constructor(private readonly yamlSourceService: YamlSourceService) {}
-
-  /**
    * Builds the bundled spec file.
    *
-   * @param spec - the loaded spec, whose raw bytes are converted.
+   * @param spec - the loaded spec, whose bundled document is written.
    * @returns the file, two-space indented with LF endings and a final newline.
    * @remarks
    * Key order is the spec's own, except that JavaScript lists integer-like keys such as response
@@ -32,7 +27,6 @@ export class MockSpecFileService {
    * every run.
    */
   build(spec: ISpecDocument): IOutputFile {
-    const { data } = this.yamlSourceService.parse(spec.path, spec.rawBytes);
-    return { path: mockSpecPath, content: `${JSON.stringify(data, null, 2)}\n` };
+    return { path: mockSpecPath, content: `${JSON.stringify(spec.bundledDocument, null, 2)}\n` };
   }
 }

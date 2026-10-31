@@ -12,18 +12,25 @@ const { specLoaderService, referenceResolverService } = createOpenapiModule(
 );
 
 /**
- * Loads a fixture, failing the test if loading recorded anything.
+ * Loads a fixture, failing the test if loading recorded anything but the expected codes.
  *
  * @param fileName - a file under `test/fixtures/openapi`.
+ * @param expectedCodes - the codes loading itself must record, in order.
  * @returns the loaded spec.
  */
-function loadFixture(fileName: string): ISpecDocument {
+async function loadFixture(
+  fileName: string,
+  expectedCodes: readonly string[] = [],
+): Promise<ISpecDocument> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const path = fileURLToPath(
     new URL(`../../../../test/fixtures/openapi/${fileName}`, import.meta.url),
   );
-  const spec = specLoaderService.load(path, collector);
-  expect(collector.list()).toEqual([]);
+  const spec = await specLoaderService.load(
+    { specPaths: [path], allowRemoteRefs: false },
+    collector,
+  );
+  expect(collector.list().map((diagnostic) => diagnostic.code)).toEqual(expectedCodes);
   if (spec === null) {
     throw new Error(`${fileName} did not load`);
   }
@@ -31,8 +38,8 @@ function loadFixture(fileName: string): ISpecDocument {
 }
 
 describe('ReferenceResolverService', () => {
-  it('resolves an existing component schema', () => {
-    const spec = loadFixture('accounts.yaml');
+  it('resolves an existing component schema', async () => {
+    const spec = await loadFixture('accounts.yaml');
     const collector = new DiagnosticCollector(diagnosticCatalogue);
 
     const schema = referenceResolverService.resolve(
@@ -45,8 +52,8 @@ describe('ReferenceResolverService', () => {
     expect(collector.list()).toEqual([]);
   });
 
-  it('a missing #/components/schemas/Nope raises OAS/ReferenceNotFound with its position', () => {
-    const spec = loadFixture('dangling-reference.yaml');
+  it('a missing #/components/schemas/Nope raises OAS/ReferenceNotFound with its position', async () => {
+    const spec = await loadFixture('dangling-reference.yaml');
     const collector = new DiagnosticCollector(diagnosticCatalogue);
 
     const schema = referenceResolverService.resolve(spec, '#/components/schemas/Nope', collector);
@@ -63,8 +70,8 @@ describe('ReferenceResolverService', () => {
     });
   });
 
-  it('a self-referencing schema resolves without recursion', () => {
-    const spec = loadFixture('self-referencing.yaml');
+  it('a self-referencing schema resolves without recursion', async () => {
+    const spec = await loadFixture('self-referencing.yaml');
     const collector = new DiagnosticCollector(diagnosticCatalogue);
 
     const node = referenceResolverService.resolve(spec, '#/components/schemas/Node', collector);
@@ -73,19 +80,43 @@ describe('ReferenceResolverService', () => {
     expect(collector.list()).toEqual([]);
   });
 
-  it.each([
-    ['a remote', 'https://example.com/schemas/thing.yaml#/Thing', 14],
-    ['an external-file', './schemas/other.yaml#/Other', 23],
-  ])(
-    'reports %s reference as OAS/ReferenceNotFound and reads nothing',
-    (_name, reference, line) => {
-      const spec = loadFixture('remote-reference.yaml');
-      const collector = new DiagnosticCollector(diagnosticCatalogue);
+  it('reports a remote reference as OAS/ReferenceNotFound and reads nothing', async () => {
+    const spec = await loadFixture('remote-reference.yaml', ['OAS/ReferenceNotFound']);
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
 
-      expect(referenceResolverService.resolve(spec, reference, collector)).toBeNull();
-      const [diagnostic] = collector.list();
-      expect(diagnostic?.code).toBe('OAS/ReferenceNotFound');
-      expect(diagnostic?.location.spec?.line).toBe(line);
-    },
-  );
+    expect(
+      referenceResolverService.resolve(
+        spec,
+        'https://example.com/schemas/thing.yaml#/Thing',
+        collector,
+      ),
+    ).toBeNull();
+    const [diagnostic] = collector.list();
+    expect(diagnostic?.code).toBe('OAS/ReferenceNotFound');
+    expect(diagnostic?.location.spec?.line).toBe(14);
+  });
+
+  it('leaves a missing external file to the load that reported it, at its $ref', async () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const path = fileURLToPath(
+      new URL('../../../../test/fixtures/openapi/remote-reference.yaml', import.meta.url),
+    );
+    const spec = await specLoaderService.load(
+      { specPaths: [path], allowRemoteRefs: false },
+      collector,
+    );
+    const [loadDiagnostic] = collector.list();
+
+    expect(loadDiagnostic?.code).toBe('OAS/ReferenceNotFound');
+    expect(loadDiagnostic?.location.spec?.line).toBe(23);
+    const resolveCollector = new DiagnosticCollector(diagnosticCatalogue);
+    const others = spec?.document.paths?.['/others']?.get?.responses?.['200']?.content;
+    const reference = others?.['application/json']?.schema;
+    const value = typeof reference === 'object' ? (reference.$ref ?? '') : '';
+    expect(value).toBe('schemas/other.yaml#/Other');
+    expect(
+      spec === null ? null : referenceResolverService.resolve(spec, value, resolveCollector),
+    ).toBeNull();
+    expect(resolveCollector.list()).toEqual([]);
+  });
 });

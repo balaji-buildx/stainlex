@@ -1,0 +1,11 @@
+get:
+  operationId: getCard
+  parameters:
+    - $ref: '../parameters/card-id.yaml'
+  responses:
+    '200':
+      description: The card.
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/card.yaml#/Card'

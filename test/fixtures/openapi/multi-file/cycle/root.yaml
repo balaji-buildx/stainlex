@@ -1,0 +1,14 @@
+openapi: 3.0.3
+info:
+  title: Cycle API
+  version: 1.0.0
+paths:
+  /nodes:
+    get:
+      responses:
+        '200':
+          description: A node.
+          content:
+            application/json:
+              schema:
+                $ref: './a.yaml#/A'

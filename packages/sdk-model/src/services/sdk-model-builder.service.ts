@@ -60,7 +60,7 @@ export class SdkModelBuilderService {
         this.collectBoundEndpointKeys(resources),
         collector,
       ),
-      specHash: inputHashService.md5Hex(spec.rawBytes),
+      specHash: inputHashService.hashSpecSources(spec.sourceFiles),
       configHash: inputHashService.md5Hex(configDocument.rawBytes),
     };
   }

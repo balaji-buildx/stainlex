@@ -19,8 +19,10 @@ function md5OfFixtureFile(directory: string, fileName: string): string {
     .digest('hex');
 }
 
+const acmeFixture = await loadAcmeFixture();
+
 describe('StatsFileService', () => {
-  const { directory, model } = loadAcmeFixture();
+  const { directory, model } = acmeFixture;
 
   it('.stats.yml is exactly "configured_endpoints: 2\\nopenapi_spec_hash: <md5 of fixture openapi.yml>\\nconfig_hash: <md5 of fixture stainless.yml>\\n"', () => {
     const file = new StatsFileService().build(model);

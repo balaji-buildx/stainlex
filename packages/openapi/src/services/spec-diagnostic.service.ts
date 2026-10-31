@@ -108,6 +108,25 @@ export class SpecDiagnosticService {
     collector.add(this.build('OAS/ReferenceNotFound', DiagnosticSeverity.error, location, message));
   }
 
+  /**
+   * Records two definitions of one component name with different content. The run carries on
+   * with the first definition.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `$ref` that brought in the second definition, or `null` when it cannot
+   *   be placed.
+   * @param message - the component and both of its locations.
+   */
+  reportConflictingComponent(
+    collector: DiagnosticCollector,
+    location: ISpecLocation | null,
+    message: string,
+  ): void {
+    collector.add(
+      this.build('OAS/ConflictingComponent', DiagnosticSeverity.error, location, message),
+    );
+  }
+
   private build(
     code: string,
     severity: DiagnosticSeverity,

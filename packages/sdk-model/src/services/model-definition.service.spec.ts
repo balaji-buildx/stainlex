@@ -53,11 +53,11 @@ afterAll(() => {
  * @param otherResourceLines - further resources after `accounts`, already indented.
  * @returns the declared models, their definitions and every diagnostic raised.
  */
-function resolveModels(
+async function resolveModels(
   modelLines: string,
   specPath = acmeSpecPath,
   otherResourceLines = '',
-): IResolveOutcome {
+): Promise<IResolveOutcome> {
   const configPath = join(temporaryDirectory, 'stainless.yml');
   writeFileSync(
     configPath,
@@ -66,7 +66,10 @@ function resolveModels(
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const document = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(document, collector);
-  const spec = openapiModule.specLoaderService.load(specPath, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    { specPaths: [specPath], allowRemoteRefs: false },
+    collector,
+  );
   if (config === null || spec === null) {
     throw new Error('the inputs did not load');
   }
@@ -81,8 +84,8 @@ function resolveModels(
 }
 
 describe('ModelDefinitionService', () => {
-  it('reads a bare name and a full reference alike, naming each model in PascalCase', () => {
-    const { declaredModels, diagnostics } = resolveModels(
+  it('reads a bare name and a full reference alike, naming each model in PascalCase', async () => {
+    const { declaredModels, diagnostics } = await resolveModels(
       "      account: Account\n      primary_account: '#/components/schemas/Account'\n",
     );
 
@@ -93,8 +96,8 @@ describe('ModelDefinitionService', () => {
     ]);
   });
 
-  it('reports a model whose schema is missing as OAS/ReferenceNotFound and leaves it out', () => {
-    const { declaredModels, diagnostics } = resolveModels('      ghost: Ghost\n');
+  it('reports a model whose schema is missing as OAS/ReferenceNotFound and leaves it out', async () => {
+    const { declaredModels, diagnostics } = await resolveModels('      ghost: Ghost\n');
 
     expect(declaredModels).toEqual([]);
     expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message])).toEqual([
@@ -105,8 +108,8 @@ describe('ModelDefinitionService', () => {
     ]);
   });
 
-  it('skips an object-form model, whose keys the report already flags', () => {
-    const { declaredModels, diagnostics } = resolveModels(
+  it('skips an object-form model, whose keys the report already flags', async () => {
+    const { declaredModels, diagnostics } = await resolveModels(
       "      account: { openapi_uri: '#/components/schemas/Account' }\n",
     );
 
@@ -114,8 +117,8 @@ describe('ModelDefinitionService', () => {
     expect(diagnostics).toEqual([]);
   });
 
-  it('defines a declared model whose schema is a bare $ref from the schema at the end of the chain', () => {
-    const { definitions, diagnostics } = resolveModels(
+  it('defines a declared model whose schema is a bare $ref from the schema at the end of the chain', async () => {
+    const { definitions, diagnostics } = await resolveModels(
       '      account_alias: AccountAlias\n',
       referenceChainSpecPath,
     );
@@ -142,8 +145,8 @@ describe('ModelDefinitionService', () => {
     ]);
   });
 
-  it('records the resource that declares each model', () => {
-    const { definitions } = resolveModels(
+  it('records the resource that declares each model', async () => {
+    const { definitions } = await resolveModels(
       '      account: Account\n',
       acmeSpecPath,
       '  ledgers:\n    models:\n      ledger_account: Account\n',
@@ -155,8 +158,8 @@ describe('ModelDefinitionService', () => {
     ]);
   });
 
-  it('escapes ~ and / in a bare model name when it becomes a schema reference', () => {
-    const { diagnostics } = resolveModels("      odd: 'a~b/c'\n");
+  it('escapes ~ and / in a bare model name when it becomes a schema reference', async () => {
+    const { diagnostics } = await resolveModels("      odd: 'a~b/c'\n");
 
     expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
       "The reference '#/components/schemas/a~0b~1c' points at nothing in this spec.",

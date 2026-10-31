@@ -7,11 +7,14 @@ import type { SpecPointerService } from '../services/spec-pointer.service.js';
  * The services the openapi package wires up, handed to the composition root.
  */
 export interface IOpenapiModule {
-  /** Reads one spec file into a typed document with a position for every node. */
+  /**
+   * Reads a spec, bundling the files its relative references reach, into a typed document with a
+   * position for every node in its own file.
+   */
   specLoaderService: SpecLoaderService;
   /** Resolves an internal `$ref` and reports one that cannot be resolved. */
   referenceResolverService: ReferenceResolverService;
-  /** Hashes the spec's raw bytes for `openapi_spec_hash` (D24). */
+  /** Hashes the spec's source files for `openapi_spec_hash`, and the config's bytes (D24). */
   inputHashService: InputHashService;
   /**
    * Writes and reads JSON pointers: the one place that knows pointer syntax, shared with callers

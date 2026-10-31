@@ -2,9 +2,13 @@ import type { YamlSourceService } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 
 import type { IOpenapiModule } from './interfaces/i-openapi-module.js';
+import { ComponentPlacementService } from './services/component-placement.service.js';
 import { InputHashService } from './services/input-hash.service.js';
 import { OpenApiNormaliserService } from './services/openapi-normaliser.service.js';
+import { OriginMappedPositionIndexService } from './services/origin-mapped-position-index.service.js';
 import { ReferenceResolverService } from './services/reference-resolver.service.js';
+import { ReferenceTargetService } from './services/reference-target.service.js';
+import { SpecBundlerService } from './services/spec-bundler.service.js';
 import { SpecDiagnosticService } from './services/spec-diagnostic.service.js';
 import { SpecLoaderService } from './services/spec-loader.service.js';
 import { SpecParserService } from './services/spec-parser.service.js';
@@ -26,18 +30,29 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
   const ajv = new Ajv({ allowUnionTypes: true, allErrors: true });
   const specPointerService = new SpecPointerService();
   const specDiagnosticService = new SpecDiagnosticService();
+  const specParserService = new SpecParserService(
+    yamlSourceService,
+    specPointerService,
+    specDiagnosticService,
+  );
   const specValidationService = new SpecValidationService(
     ajv,
     specDiagnosticService,
     specPointerService,
   );
   return {
-    specLoaderService: new SpecLoaderService(
-      new SpecParserService(yamlSourceService, specPointerService, specDiagnosticService),
+    specLoaderService: new SpecLoaderService({
+      specParserService,
       specValidationService,
-      new OpenApiNormaliserService(),
+      specBundlerService: new SpecBundlerService(
+        new ReferenceTargetService(specParserService, specPointerService, specDiagnosticService),
+        new ComponentPlacementService(specPointerService, specDiagnosticService),
+        specPointerService,
+      ),
+      originMappedPositionIndexService: new OriginMappedPositionIndexService(),
+      openApiNormaliserService: new OpenApiNormaliserService(),
       specDiagnosticService,
-    ),
+    }),
     referenceResolverService: new ReferenceResolverService(
       ajv,
       specPointerService,

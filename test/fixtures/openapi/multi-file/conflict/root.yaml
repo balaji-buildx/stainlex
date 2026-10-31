@@ -1,0 +1,22 @@
+openapi: 3.0.3
+info:
+  title: Conflict API
+  version: 1.0.0
+paths:
+  /items:
+    get:
+      responses:
+        '200':
+          description: One item.
+          content:
+            application/json:
+              schema:
+                $ref: './one.yaml#/Item'
+    post:
+      responses:
+        '200':
+          description: Another item.
+          content:
+            application/json:
+              schema:
+                $ref: './two.yaml#/Item'

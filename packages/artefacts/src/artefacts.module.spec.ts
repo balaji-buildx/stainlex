@@ -20,8 +20,8 @@ describe('createArtefactsModule', () => {
     rmSync(temporaryRoot, { recursive: true, force: true });
   });
 
-  it('no output contains a hosted-Stainless identifier (F34 acceptance 6)', () => {
-    const { config, model } = loadAcmeFixture();
+  it('no output contains a hosted-Stainless identifier (F34 acceptance 6)', async () => {
+    const { config, model } = await loadAcmeFixture();
     const artefacts = createArtefactsModule();
     const outputFiles = [
       artefacts.statsFileService.build(model),

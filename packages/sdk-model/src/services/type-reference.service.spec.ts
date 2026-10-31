@@ -32,13 +32,13 @@ const stringType = {
  * @param modelNamesByReference - the declared models, by canonical reference.
  * @returns the context, with an empty collector of its own.
  */
-function loadContext(
+async function loadContext(
   relativePath: string,
   modelNamesByReference: ReadonlyMap<string, string> = new Map(),
-): ISchemaContext {
+): Promise<ISchemaContext> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const spec: ISpecDocument | null = openapiModule.specLoaderService.load(
-    join(fixtureRoot, relativePath),
+  const spec: ISpecDocument | null = await openapiModule.specLoaderService.load(
+    { specPaths: [join(fixtureRoot, relativePath)], allowRemoteRefs: false },
     collector,
   );
   if (spec === null) {
@@ -48,8 +48,8 @@ function loadContext(
 }
 
 describe('TypeReferenceService', () => {
-  it('a reference to a declared model is a model reference, not an expansion', () => {
-    const context = loadContext(
+  it('a reference to a declared model is a model reference, not an expansion', async () => {
+    const context = await loadContext(
       'acme/m0/openapi.yml',
       new Map([['#/components/schemas/Account', 'Account']]),
     );
@@ -59,8 +59,8 @@ describe('TypeReferenceService', () => {
     ).toEqual({ kind: TypeReferenceKind.model, name: 'Account', isNullable: false });
   });
 
-  it('an undeclared reference expands inline, keeping nullability and required', () => {
-    const context = loadContext('acme/m0/openapi.yml');
+  it('an undeclared reference expands inline, keeping nullability and required', async () => {
+    const context = await loadContext('acme/m0/openapi.yml');
 
     expect(
       typeReferenceService.buildTypeReference({ $ref: '#/components/schemas/Account' }, context),
@@ -80,8 +80,8 @@ describe('TypeReferenceService', () => {
     });
   });
 
-  it('an array of integers is an array reference', () => {
-    const context = loadContext('acme/m0/openapi.yml');
+  it('an array of integers is an array reference', async () => {
+    const context = await loadContext('acme/m0/openapi.yml');
 
     expect(
       typeReferenceService.buildTypeReference(
@@ -95,8 +95,8 @@ describe('TypeReferenceService', () => {
     });
   });
 
-  it('a dangling reference raises OAS/ReferenceNotFound and becomes unknown', () => {
-    const context = loadContext('openapi/dangling-reference.yaml');
+  it('a dangling reference raises OAS/ReferenceNotFound and becomes unknown', async () => {
+    const context = await loadContext('openapi/dangling-reference.yaml');
 
     expect(
       typeReferenceService.buildTypeReference({ $ref: '#/components/schemas/Nope' }, context),
@@ -106,8 +106,8 @@ describe('TypeReferenceService', () => {
     ]);
   });
 
-  it('an undeclared self-referencing schema stops at the cycle instead of recursing', () => {
-    const context = loadContext('openapi/self-referencing.yaml');
+  it('an undeclared self-referencing schema stops at the cycle instead of recursing', async () => {
+    const context = await loadContext('openapi/self-referencing.yaml');
 
     expect(
       typeReferenceService.buildTypeReference({ $ref: '#/components/schemas/Node' }, context),
@@ -119,8 +119,8 @@ describe('TypeReferenceService', () => {
     expect(context.collector.list()).toEqual([]);
   });
 
-  it('an alias whose schema is a $ref to a declared model resolves to that model', () => {
-    const context = loadContext(
+  it('an alias whose schema is a $ref to a declared model resolves to that model', async () => {
+    const context = await loadContext(
       'sdk-model/reference-chain.yaml',
       new Map([['#/components/schemas/Account', 'Account']]),
     );
@@ -134,8 +134,8 @@ describe('TypeReferenceService', () => {
     expect(context.collector.list()).toEqual([]);
   });
 
-  it('a dangling second hop raises OAS/ReferenceNotFound and becomes unknown', () => {
-    const context = loadContext('sdk-model/reference-chain.yaml');
+  it('a dangling second hop raises OAS/ReferenceNotFound and becomes unknown', async () => {
+    const context = await loadContext('sdk-model/reference-chain.yaml');
 
     expect(
       typeReferenceService.buildTypeReference(
@@ -153,8 +153,8 @@ describe('TypeReferenceService', () => {
     ]);
   });
 
-  it('resolveSchema follows a chain of references to the schema at its end', () => {
-    const context = loadContext('sdk-model/reference-chain.yaml');
+  it('resolveSchema follows a chain of references to the schema at its end', async () => {
+    const context = await loadContext('sdk-model/reference-chain.yaml');
 
     expect(
       typeReferenceService.resolveSchema(

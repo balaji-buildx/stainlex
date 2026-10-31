@@ -73,7 +73,10 @@ export class SpecPointerService {
         jsonPointer,
       });
     }
-    return { positionOf: (jsonPointer) => locationsByPointer.get(jsonPointer) ?? null };
+    return {
+      positionOf: (jsonPointer) => locationsByPointer.get(jsonPointer) ?? null,
+      configOriginOf: () => null,
+    };
   }
 
   /**

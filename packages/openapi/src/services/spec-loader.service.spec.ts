@@ -55,10 +55,13 @@ function writeText(fileName: string, text: string): string {
 /**
  * Loads a spec and returns it with the diagnostics that load recorded, or the fatal that stopped it.
  */
-function load(path: string): ILoadOutcome {
+async function load(path: string): Promise<ILoadOutcome> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   try {
-    const spec = specLoaderService.load(path, collector);
+    const spec = await specLoaderService.load(
+      { specPaths: [path], allowRemoteRefs: false },
+      collector,
+    );
     return { spec, diagnostics: collector.list(), stopped: null };
   } catch (error) {
     if (error instanceof PipelineStoppedException) {
@@ -69,11 +72,11 @@ function load(path: string): ILoadOutcome {
 }
 
 describe('SpecLoaderService', () => {
-  it('loads YAML and JSON specs identically', () => {
-    const fromYaml = load(fixturePath('accounts.yaml'));
-    const fromJson = load(fixturePath('accounts.json'));
+  it('loads YAML and JSON specs identically', async () => {
+    const fromYaml = await load(fixturePath('accounts.yaml'));
+    const fromJson = await load(fixturePath('accounts.json'));
     // Detection is by content: the same JSON text under a `.yaml` name still loads.
-    const jsonUnderYamlName = load(
+    const jsonUnderYamlName = await load(
       writeText('json-body.yaml', JSON.stringify(fromYaml.spec?.document)),
     );
 
@@ -85,8 +88,8 @@ describe('SpecLoaderService', () => {
     expect(fromJson.spec?.openapiVersion).toBe('3.0');
   });
 
-  it('reports the line of #/paths/~1accounts/get', () => {
-    const { spec } = load(fixturePath('accounts.yaml'));
+  it('reports the line of #/paths/~1accounts/get', async () => {
+    const { spec } = await load(fixturePath('accounts.yaml'));
 
     expect(spec?.positions.positionOf('/paths/~1accounts/get')).toEqual({
       file: fixturePath('accounts.yaml').replaceAll('\\', '/'),
@@ -97,8 +100,8 @@ describe('SpecLoaderService', () => {
     expect(spec?.positions.positionOf('/paths/~1nope')).toBeNull();
   });
 
-  it('a 2.0 document raises OpenAPISpecFatalError naming Swagger 2 support in M1', () => {
-    const { diagnostics, stopped } = load(fixturePath('swagger2.yaml'));
+  it('a 2.0 document raises OpenAPISpecFatalError naming Swagger 2 support in M1', async () => {
+    const { diagnostics, stopped } = await load(fixturePath('swagger2.yaml'));
 
     expect(stopped).toBeInstanceOf(PipelineStoppedException);
     expect(diagnostics).toHaveLength(1);
@@ -109,8 +112,8 @@ describe('SpecLoaderService', () => {
     expect(diagnostics[0]?.location.spec).toMatchObject({ line: 1, jsonPointer: '/swagger' });
   });
 
-  it('raises a fatal at the syntax error of a malformed document', () => {
-    const { diagnostics, stopped } = load(
+  it('raises a fatal at the syntax error of a malformed document', async () => {
+    const { diagnostics, stopped } = await load(
       writeText('malformed.yaml', 'openapi: 3.0.3\npaths: [\n'),
     );
 
@@ -127,15 +130,15 @@ describe('SpecLoaderService', () => {
     ],
     ['no version field', 'info: {title: t, version: v}\npaths: {}\n'],
     ['a document that is not a mapping', '- just\n- a list\n'],
-  ])('raises a fatal for %s', (_name, source) => {
-    const { diagnostics, stopped } = load(writeText('rejected.yaml', source));
+  ])('raises a fatal for %s', async (_name, source) => {
+    const { diagnostics, stopped } = await load(writeText('rejected.yaml', source));
 
     expect(stopped).toBeInstanceOf(PipelineStoppedException);
     expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['OpenAPISpecFatalError']);
   });
 
-  it('reports a missing info and a malformed operation as OAS/NotValid errors and returns null', () => {
-    const { spec, diagnostics, stopped } = load(
+  it('reports a missing info and a malformed operation as OAS/NotValid errors and returns null', async () => {
+    const { spec, diagnostics, stopped } = await load(
       writeText('not-valid.yaml', 'openapi: 3.0.3\npaths:\n  /a:\n    get:\n      tags: nope\n'),
     );
 
@@ -154,8 +157,8 @@ describe('SpecLoaderService', () => {
     expect(diagnostics[1]?.location.spec).toMatchObject({ line: 5, column: 7 });
   });
 
-  it('an unquoted number as info.version is one non-fatal OAS/NotValid error', () => {
-    const { spec, diagnostics, stopped } = load(
+  it('an unquoted number as info.version is one non-fatal OAS/NotValid error', async () => {
+    const { spec, diagnostics, stopped } = await load(
       writeText(
         'number-version.yaml',
         'openapi: 3.0.3\ninfo: {title: x, version: 1.0}\npaths: {}\n',
@@ -170,8 +173,8 @@ describe('SpecLoaderService', () => {
     expect(diagnostics[0]?.message).toContain('/info/version: must be string');
   });
 
-  it('a missing info.version is one OAS/NotValid warning at /info, and the spec still loads (D28)', () => {
-    const { spec, diagnostics, stopped } = load(
+  it('a missing info.version is one OAS/NotValid warning at /info, and the spec still loads (D28)', async () => {
+    const { spec, diagnostics, stopped } = await load(
       writeText('no-version.yaml', 'openapi: 3.1.0\ninfo:\n  title: x\npaths: {}\n'),
     );
 
@@ -201,8 +204,8 @@ describe('SpecLoaderService', () => {
     ]);
   });
 
-  it('a missing info.version beside another shape problem leaves that problem an error', () => {
-    const { spec, diagnostics } = load(
+  it('a missing info.version beside another shape problem leaves that problem an error', async () => {
+    const { spec, diagnostics } = await load(
       writeText(
         'no-version-bad-tags.yaml',
         'openapi: 3.1.0\ninfo: {title: x}\npaths:\n  /a:\n    get: {tags: x}\n',
@@ -216,8 +219,8 @@ describe('SpecLoaderService', () => {
     expect(diagnostics[0]?.message).toContain('/paths/~1a/get/tags: must be array');
   });
 
-  it('words a union-type failure by its accepted types, not by a branch', () => {
-    const { diagnostics } = load(
+  it('words a union-type failure by its accepted types, not by a branch', async () => {
+    const { diagnostics } = await load(
       writeText(
         'bad-type.yaml',
         'openapi: 3.0.3\ninfo: {title: t, version: v}\ncomponents:\n  schemas:\n    A:\n      type: 5\n',
@@ -232,16 +235,16 @@ describe('SpecLoaderService', () => {
   it.each([
     ['only webhooks', 'webhooks-only-31.yaml'],
     ['only components', 'components-only-31.yaml'],
-  ])('loads a 3.1 document with %s and no paths, with no diagnostics', (_name, fileName) => {
-    const { spec, diagnostics } = load(fixturePath(fileName));
+  ])('loads a 3.1 document with %s and no paths, with no diagnostics', async (_name, fileName) => {
+    const { spec, diagnostics } = await load(fixturePath(fileName));
 
     expect(diagnostics).toEqual([]);
     expect(spec).not.toBeNull();
     expect(spec?.document.paths).toBeUndefined();
   });
 
-  it('loads x- extensions, boolean schemas, object enum members and $ref security schemes', () => {
-    const { spec, diagnostics } = load(fixturePath('loose-31.yaml'));
+  it('loads x- extensions, boolean schemas, object enum members and $ref security schemes', async () => {
+    const { spec, diagnostics } = await load(fixturePath('loose-31.yaml'));
 
     expect(diagnostics).toEqual([]);
     expect(Object.keys(spec?.document.paths ?? {})).toEqual(['/things']);
@@ -262,23 +265,23 @@ describe('SpecLoaderService', () => {
     });
   });
 
-  it('raises a fatal with no location when the file does not exist', () => {
-    const { diagnostics, stopped } = load(join(temporaryDirectory, 'absent.yaml'));
+  it('raises a fatal with no location when the file does not exist', async () => {
+    const { diagnostics, stopped } = await load(join(temporaryDirectory, 'absent.yaml'));
 
     expect(stopped).toBeInstanceOf(PipelineStoppedException);
     expect(diagnostics[0]?.location.spec).toBeNull();
   });
 
-  it('raises the same fatal, not an internal fault, when the spec is a directory', () => {
-    const { diagnostics, stopped } = load(temporaryDirectory);
+  it('raises the same fatal, not an internal fault, when the spec is a directory', async () => {
+    const { diagnostics, stopped } = await load(temporaryDirectory);
 
     expect(stopped).toBeInstanceOf(PipelineStoppedException);
     expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['OpenAPISpecFatalError']);
     expect(diagnostics[0]?.message).toMatch(/cannot be read: EISDIR/);
   });
 
-  it('reports every duplicate mapping key as OAS/DuplicateKey at its position', () => {
-    const { spec, diagnostics } = load(fixturePath('duplicate-key.yaml'));
+  it('reports every duplicate mapping key as OAS/DuplicateKey at its position', async () => {
+    const { spec, diagnostics } = await load(fixturePath('duplicate-key.yaml'));
 
     expect(spec).not.toBeNull();
     expect(diagnostics).toHaveLength(1);
@@ -291,8 +294,8 @@ describe('SpecLoaderService', () => {
     });
   });
 
-  it('normalises a 3.1 type [T, "null"] to T plus nullable on read', () => {
-    const { spec, diagnostics } = load(fixturePath('nullable-31.yaml'));
+  it('normalises a 3.1 type [T, "null"] to T plus nullable on read', async () => {
+    const { spec, diagnostics } = await load(fixturePath('nullable-31.yaml'));
 
     expect(diagnostics).toEqual([]);
     expect(spec?.openapiVersion).toBe('3.1');
@@ -312,28 +315,49 @@ describe('SpecLoaderService', () => {
     });
   });
 
-  it('reads a BOM-prefixed CRLF file at the same positions as its plain twin', () => {
+  it('reads a BOM-prefixed CRLF file at the same positions as its plain twin', async () => {
     const plain = 'openapi: 3.0.3\ninfo: {title: t, version: v}\npaths:\n  /a:\n    get: {}\n';
     const crlf = `\uFEFF${plain.replaceAll('\n', '\r\n')}`;
-    const plainSpec = load(writeText('plain.yaml', plain)).spec;
-    const crlfSpec = load(writeText('crlf.yaml', crlf)).spec;
+    const plainSpec = (await load(writeText('plain.yaml', plain))).spec;
+    const crlfSpec = (await load(writeText('crlf.yaml', crlf))).spec;
 
     expect(crlfSpec?.positions.positionOf('/paths/~1a/get')).toMatchObject({ line: 5, column: 5 });
     expect(crlfSpec?.document).toEqual(plainSpec?.document);
   });
 
-  it('two loads give the same hash and the same path order', () => {
-    const first = load(fixturePath('accounts.yaml')).spec;
-    const second = load(fixturePath('accounts.yaml')).spec;
+  it('two loads give the same hash and the same path order', async () => {
+    const first = (await load(fixturePath('accounts.yaml'))).spec;
+    const second = (await load(fixturePath('accounts.yaml'))).spec;
 
     expect(first).not.toBeNull();
     expect(second).not.toBeNull();
-    expect(inputHashService.md5Hex(first?.rawBytes ?? new Uint8Array())).toBe(
-      inputHashService.md5Hex(second?.rawBytes ?? new Uint8Array()),
+    expect(inputHashService.hashSpecSources(first?.sourceFiles ?? [])).toBe(
+      inputHashService.hashSpecSources(second?.sourceFiles ?? []),
     );
     expect(Object.keys(first?.document.paths ?? {})).toEqual(['/accounts', '/accounts/{id}']);
     expect(Object.keys(second?.document.paths ?? {})).toEqual(
       Object.keys(first?.document.paths ?? {}),
     );
+  });
+
+  it('a spec split into root.yaml and schemas/account.yaml loads to the same document as its single-file twin', async () => {
+    const acmeDirectory = fileURLToPath(
+      new URL('../../../../test/fixtures/acme/', import.meta.url),
+    );
+    const single = await load(join(acmeDirectory, 'm0/openapi.yml'));
+    const split = await load(join(acmeDirectory, 'm1/openapi/root.yaml'));
+
+    expect(split.diagnostics).toEqual([]);
+    expect(split.spec?.document).toEqual(single.spec?.document);
+    expect(split.spec?.sourceFiles).toHaveLength(2);
+  });
+
+  it('keeps the bundled data before normalisation beside the normalised document', async () => {
+    const { spec } = await load(fixturePath('nullable-31.yaml'));
+
+    expect(spec?.bundledDocument.components).toMatchObject({
+      schemas: { Account: { type: ['object', 'null'] } },
+    });
+    expect(spec?.document.components?.schemas?.Account).toMatchObject({ nullable: true });
   });
 });

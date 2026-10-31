@@ -25,8 +25,10 @@ interface IParsedTsconfig {
 
 const rootPackageJsonPath = fileURLToPath(new URL('../../../../package.json', import.meta.url));
 
+const acmeFixture = await loadAcmeFixture();
+
 describe('TypeScriptPackageFilesService', () => {
-  const { config, model } = loadAcmeFixture();
+  const { config, model } = acmeFixture;
   const files = new TypeScriptPackageFilesService().build(model, config);
 
   /**

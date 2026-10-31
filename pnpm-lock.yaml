@@ -184,6 +184,9 @@ importers:
 
   packages/openapi:
     dependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
