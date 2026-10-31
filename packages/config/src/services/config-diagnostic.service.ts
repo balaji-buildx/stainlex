@@ -1,0 +1,127 @@
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IConfigLocation,
+  type IDiagnostic,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
+
+import type { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
+
+/**
+ * Builds and records the diagnostics F2 raises while it finds and reads the config and the
+ * workspace file, so each code is declared with its severity in one place.
+ */
+export class ConfigDiagnosticService {
+  /**
+   * Records a fatal finding and stops the run.
+   *
+   * @param collector - the run's collector.
+   * @param location - where the finding points, or `null` for a finding about the whole file.
+   * @param message - one sentence in the user's terms.
+   * @throws PipelineStoppedException always, carrying the diagnostic it recorded.
+   */
+  raiseFatal(
+    collector: DiagnosticCollector,
+    location: IConfigLocation | null,
+    message: string,
+  ): never {
+    const diagnostic = this.build(
+      'UserGeneratedFatalError',
+      DiagnosticSeverity.fatal,
+      location,
+      message,
+    );
+    collector.add(diagnostic);
+    throw new PipelineStoppedException(diagnostic);
+  }
+
+  /**
+   * Records that two workspace files sit in one directory and one of them was ignored.
+   *
+   * @param collector - the run's collector.
+   * @param winnerPath - the `.stainlex/workspace.json` that is read, as a POSIX path.
+   * @param shadowedPath - the `.stainless/workspace.json` that is not, as a POSIX path.
+   */
+  reportWorkspaceFileShadowed(
+    collector: DiagnosticCollector,
+    winnerPath: string,
+    shadowedPath: string,
+  ): void {
+    collector.add({
+      ...this.build(
+        'Config/WorkspaceFileShadowed',
+        DiagnosticSeverity.warning,
+        null,
+        `${winnerPath} and ${shadowedPath} both exist; only ${winnerPath} is read.`,
+      ),
+      fix: `Delete ${shadowedPath}, or merge it into ${winnerPath}.`,
+    });
+  }
+
+  /**
+   * Records the workspace file's `project` key, which names a hosted Stainless project.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `project` key.
+   */
+  reportHostedServiceKey(collector: DiagnosticCollector, location: IConfigLocation): void {
+    collector.add(
+      this.build(
+        'Migration/HostedServiceKey',
+        DiagnosticSeverity.note,
+        location,
+        'project names a hosted Stainless project; stainlex has no projects, so it is not used.',
+      ),
+    );
+  }
+
+  /**
+   * Records a `generator_version` in a workspace file stainlex does not read it from.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `generator_version` key.
+   */
+  reportMisplacedGeneratorVersion(collector: DiagnosticCollector, location: IConfigLocation): void {
+    collector.add({
+      ...this.build(
+        'Config/UndocumentedKey',
+        DiagnosticSeverity.warning,
+        location,
+        'generator_version is not a documented Stainless workspace key, and stainlex reads it only from .stainlex/workspace.json.',
+      ),
+      fix: 'Move it to .stainlex/workspace.json.',
+    });
+  }
+
+  /**
+   * Records which discovery step found the config file.
+   *
+   * @param collector - the run's collector.
+   * @param step - the step that matched.
+   * @param relativePath - the config file, relative to the project root, as a POSIX path.
+   */
+  reportDiscoveryStep(
+    collector: DiagnosticCollector,
+    step: ConfigDiscoveryStep,
+    relativePath: string,
+  ): void {
+    collector.add(
+      this.build(
+        'Config/DiscoveryStep',
+        DiagnosticSeverity.note,
+        null,
+        `The config file ${relativePath} was found by ${step}.`,
+      ),
+    );
+  }
+
+  private build(
+    code: string,
+    severity: DiagnosticSeverity,
+    config: IConfigLocation | null,
+    message: string,
+  ): IDiagnostic {
+    return { code, severity, message, location: { spec: null, config }, target: null, fix: null };
+  }
+}

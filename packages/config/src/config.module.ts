@@ -6,9 +6,10 @@ import {
   editionSwitchDefinitions,
 } from './constants/edition-registry.constant.js';
 import { keyOwnership } from './constants/key-ownership.constant.js';
-import { m0HonouredKeys } from './constants/m0-honoured-keys.constant.js';
+import { honouredKeys } from './constants/honoured-keys.constant.js';
 import { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 import type { IConfigModule } from './interfaces/i-config-module.js';
+import { ConfigDiagnosticService } from './services/config-diagnostic.service.js';
 import { ConfigLoaderService } from './services/config-loader.service.js';
 import { ConfigValidationService } from './services/config-validation.service.js';
 import { EditionService } from './services/edition.service.js';
@@ -16,6 +17,7 @@ import { KeyOwnershipRegistryService } from './services/key-ownership-registry.s
 import { KeyPathService } from './services/key-path.service.js';
 import { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
 import { WorkspaceDiscoveryService } from './services/workspace-discovery.service.js';
+import { WorkspaceFileReaderService } from './services/workspace-file-reader.service.js';
 
 /**
  * Wires the config package: constructs its services and hands them to the composition root.
@@ -31,16 +33,24 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
   const ajv = new Ajv({ allErrors: true });
   const keyPathService = new KeyPathService();
   const keyOwnershipRegistryService = new KeyOwnershipRegistryService(keyOwnership, keyPathService);
+  const configDiagnosticService = new ConfigDiagnosticService();
   return {
-    workspaceDiscoveryService: new WorkspaceDiscoveryService(yamlSourceService, ajv),
-    configLoaderService: new ConfigLoaderService(yamlSourceService, keyPathService),
+    workspaceDiscoveryService: new WorkspaceDiscoveryService(
+      new WorkspaceFileReaderService(yamlSourceService, ajv, configDiagnosticService),
+      configDiagnosticService,
+    ),
+    configLoaderService: new ConfigLoaderService(
+      yamlSourceService,
+      keyPathService,
+      configDiagnosticService,
+    ),
     configValidationService: new ConfigValidationService(ajv, keyPathService),
     keyOwnershipRegistryService,
     editionService: new EditionService(editionRegistry, editionSwitchDefinitions, keyPathService),
     unhonouredKeyReportService: new UnhonouredKeyReportService(
       keyOwnershipRegistryService,
       keyPathService,
-      m0HonouredKeys,
+      honouredKeys,
       undocumentedEffectKeys,
     ),
   };

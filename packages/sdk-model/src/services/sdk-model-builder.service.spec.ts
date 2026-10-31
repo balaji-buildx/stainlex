@@ -43,7 +43,7 @@ interface IBuildOutcome {
  */
 function loadSource(configPath = join(fixtureDirectory, 'stainless.yml')): ISdkModelSource {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const configDocument = configModule.configLoaderService.load(configPath);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = openapiModule.specLoaderService.load(
     join(fixtureDirectory, 'openapi.yml'),
@@ -70,7 +70,10 @@ function buildFixture(): IBuildOutcome {
 describe('the acme M0 fixture', () => {
   it('stainless.yml raises no Config/NotYetHonoured and no Config/UndocumentedKey', () => {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
-    const document = configModule.configLoaderService.load(join(fixtureDirectory, 'stainless.yml'));
+    const document = configModule.configLoaderService.load(
+      join(fixtureDirectory, 'stainless.yml'),
+      collector,
+    );
 
     configModule.unhonouredKeyReportService.report(
       document,

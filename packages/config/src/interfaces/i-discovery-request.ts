@@ -1,0 +1,13 @@
+/**
+ * What discovery needs to know about a run.
+ */
+export interface IDiscoveryRequest {
+  /** Where stainlex was run; the search for a workspace file starts here. */
+  startDirectory: string;
+  /** The `--config` path, relative to `startDirectory`, or `null` to discover it. */
+  configOverride: string | null;
+  /** Spec paths given on the command line, relative to `startDirectory`. Replace the workspace file's `openapi_spec` when not empty. */
+  specOverrides: readonly string[];
+  /** Whether `--verbose` is on, which makes each discovery step that matched a Note. */
+  isVerbose: boolean;
+}

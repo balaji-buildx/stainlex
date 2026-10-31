@@ -203,6 +203,9 @@ export class CliProgramService {
       startDirectory,
       configOverride: options.config ?? null,
       specOverrides: options.spec,
+      // The flags arrive with the CLI task of the M1a model plan; until then neither is on.
+      isVerbose: false,
+      allowRemoteRefs: false,
       failOn: options.failOn,
     };
   }

@@ -197,6 +197,8 @@ describe('CliProgramService', () => {
         startDirectory: '/work',
         configOverride: 'c.yml',
         specOverrides: ['a.yml'],
+        isVerbose: false,
+        allowRemoteRefs: false,
         failOn: FailOnThreshold.warning,
       },
     ]);

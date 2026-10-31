@@ -42,7 +42,10 @@ interface IFixtureEditionOutcome extends IEditionOutcome {
  */
 function resolveFixture(fixtureName: string): IFixtureEditionOutcome {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(join(fixtureDirectory, fixtureName));
+  const document = configModule.configLoaderService.load(
+    join(fixtureDirectory, fixtureName),
+    collector,
+  );
   const config = configModule.configValidationService.validate(document, collector);
   if (config === null) {
     throw new Error(`fixture ${fixtureName} does not validate`);
@@ -59,7 +62,10 @@ function resolveFixture(fixtureName: string): IFixtureEditionOutcome {
  */
 function resolveConfig(config: IStainlessConfig): IEditionOutcome {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(join(fixtureDirectory, 'empty.yml'));
+  const document = configModule.configLoaderService.load(
+    join(fixtureDirectory, 'empty.yml'),
+    collector,
+  );
   const editions = editionService.resolve(config, collector, document.positions);
   return { editions, diagnostics: collector.list() };
 }
@@ -264,7 +270,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     const configPath = join(temporaryDirectory, name);
     writeFileSync(configPath, text);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
-    const document = configModule.configLoaderService.load(configPath);
+    const document = configModule.configLoaderService.load(configPath, collector);
     const config = configModule.configValidationService.validate(document, collector);
     if (config === null) {
       throw new Error(`${name} did not validate`);

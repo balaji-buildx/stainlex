@@ -1,30 +1,28 @@
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 
-import { DiagnosticSeverity, PipelineStoppedException } from '@stainlex/diagnostics';
 import {
-  type IParsedYaml,
-  type YamlSourceService,
-  YamlSyntaxException,
-} from '@stainlex/source-positions';
-import type { Ajv, ValidateFunction } from 'ajv';
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
 
-import { schemaErrorMessages } from '../constants/schema-error-messages.constant.js';
+import {
+  stainlexDirectoryName,
+  stainlessDirectoryName,
+} from '../constants/workspace-file-names.constant.js';
+import { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import { OutputPathOverlapException } from '../exceptions/output-path-overlap.exception.js';
-import { WorkspaceFileInvalidException } from '../exceptions/workspace-file-invalid.exception.js';
+import type { IConfigChoice } from '../interfaces/i-config-choice.js';
+import type { IDiscoveryRequest } from '../interfaces/i-discovery-request.js';
 import type { IProtectedPath } from '../interfaces/i-protected-path.js';
 import type { ITargetOutputPath } from '../interfaces/i-target-output-path.js';
 import type { IWorkspace } from '../interfaces/i-workspace.js';
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
-import { workspaceFileSchema } from '../schemas/workspace-file.schema.js';
-
-/** The workspace file's two documented names, current first (S14). Both are relative to a directory. */
-const workspaceFileNames = [join('.stainless', 'workspace.json'), 'stainless-workspace.json'];
-
-/** The directory a `.stainless/workspace.json` sits in; the project root is its parent. */
-const stainlessDirectoryName = '.stainless';
+import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
+import type { WorkspaceFileReaderService } from './workspace-file-reader.service.js';
 
 /** Config file names read identically (D5), and the suffix of the per-project form. */
 const configFileNames = ['stainlex.yml', 'stainless.yml'];
@@ -32,9 +30,6 @@ const configFileSuffix = '.stainless.yml';
 
 /** The spec names looked for in the current directory when nothing names a spec, in preference order. */
 const fallbackSpecNames = ['openapi.yml', 'openapi.json'];
-
-/** A directory holding this marks a repository root, which upward discovery never leaves (Review Focus 5). */
-const repositoryMarker = '.git';
 
 /**
  * Resolves the config file, the specs and the target output paths of one run.
@@ -45,63 +40,59 @@ const repositoryMarker = '.git';
  * and POSIX.
  */
 export class WorkspaceDiscoveryService {
-  private readonly validateWorkspaceFile: ValidateFunction<IWorkspaceFile>;
-
   /**
-   * @param yamlSourceService - parses the workspace file (JSON is YAML), BOM and all.
-   * @param ajv - the shared Ajv instance.
+   * @param workspaceFileReaderService - finds and reads the workspace file.
+   * @param configDiagnosticService - records the discovery Notes.
    */
   constructor(
-    private readonly yamlSourceService: YamlSourceService,
-    ajv: Ajv,
-  ) {
-    this.validateWorkspaceFile = ajv.compile(workspaceFileSchema);
-  }
+    private readonly workspaceFileReaderService: WorkspaceFileReaderService,
+    private readonly configDiagnosticService: ConfigDiagnosticService,
+  ) {}
 
   /**
    * Discovers the inputs of one run.
    *
-   * @param startDirectory - where stainlex was run; the search for a workspace file starts here.
-   * @param configOverride - the `--config` path, or `null`. Relative to `startDirectory`.
-   * @param specOverrides - spec paths given on the command line, relative to `startDirectory`.
-   *   They replace the workspace file's `openapi_spec` when not empty.
+   * @param request - where stainlex was run, the `--config` and spec overrides, and whether
+   *   `--verbose` is on.
+   * @param collector - the run's collector.
    * @returns the resolved workspace.
-   * @throws PipelineStoppedException carrying a fatal `Migration/AmbiguousConfigFile` when the
+   * @throws PipelineStoppedException carrying a fatal `UserGeneratedFatalError` when the workspace
+   *   file cannot be read, parsed or shaped, or a fatal `Migration/AmbiguousConfigFile` when the
    *   current directory holds more than one config file and nothing chose one (P6: never pick
    *   silently).
    * @throws ConfigFileNotFoundException when no config file can be found.
-   * @throws WorkspaceFileInvalidException when the workspace file has the wrong shape or cannot be
-   *   read.
    * @throws OutputPathOverlapException when an output path is, or contains, the workspace file's
    *   directory, the config file, a spec, the current directory, the home directory or a
    *   filesystem root.
    * @remarks
-   * The search for a workspace file walks up from `startDirectory` and stops after the first
-   * directory containing `.git`, so a parent project's workspace is never picked up.
+   * With `isVerbose`, the step that found the config file is a `Config/DiscoveryStep` Note. Without
+   * it there is none, so `--fail-on note` can pass.
    */
-  discover(
-    startDirectory: string,
-    configOverride: string | null,
-    specOverrides: readonly string[],
-  ): IWorkspace {
-    const start = resolve(startDirectory);
-    const workspaceFilePath = this.findWorkspaceFile(start);
-    const workspaceFile =
-      workspaceFilePath === null ? null : this.readWorkspaceFile(workspaceFilePath);
+  discover(request: IDiscoveryRequest, collector: DiagnosticCollector): IWorkspace {
+    const start = resolve(request.startDirectory);
+    const {
+      path: workspaceFilePath,
+      file: workspaceFile,
+      generatorVersion,
+    } = this.workspaceFileReaderService.read(start, collector);
     // Paths in a workspace file are relative to the file itself (S14).
     const workspaceDirectory = workspaceFilePath === null ? start : dirname(workspaceFilePath);
-    const configFromWorkspace = workspaceFile?.stainless_config;
+    const rootDirectory =
+      workspaceFilePath === null ? start : this.resolveProjectRoot(workspaceFilePath);
+    const configChoice = this.chooseConfig(request, start, workspaceDirectory, workspaceFile);
+    this.noteDiscoveryStep(request, rootDirectory, configChoice, collector);
     const workspace: IWorkspace = {
-      rootDirectory: this.toPosixPath(
-        workspaceFilePath === null ? start : this.resolveProjectRoot(workspaceFilePath),
+      rootDirectory: this.toPosixPath(rootDirectory),
+      workspaceFilePath,
+      specPaths: this.resolveSpecPaths(
+        start,
+        request.specOverrides,
+        workspaceDirectory,
+        workspaceFile,
       ),
-      specPaths: this.resolveSpecPaths(start, specOverrides, workspaceDirectory, workspaceFile),
-      configPath: this.toPosixPath(
-        configOverride === null
-          ? this.resolveConfigPath(start, workspaceDirectory, configFromWorkspace)
-          : resolve(start, configOverride),
-      ),
+      configPath: this.toPosixPath(configChoice.path),
       targetOutputPaths: this.resolveTargetOutputPaths(workspaceDirectory, workspaceFile),
+      generatorVersion,
     };
     // Widest first, so an output path overlapping several is named by the one that says most.
     this.assertOutputPathsApart(workspace, [
@@ -211,81 +202,48 @@ export class WorkspaceDiscoveryService {
     );
   }
 
-  private findWorkspaceFile(directory: string): string | null {
-    const found = workspaceFileNames
-      .map((name) => join(directory, name))
-      .find((candidate) => existsSync(candidate));
-    if (found !== undefined) {
-      return found;
-    }
-    const parent = dirname(directory);
-    const isLastDirectory = existsSync(join(directory, repositoryMarker)) || parent === directory;
-    return isLastDirectory ? null : this.findWorkspaceFile(parent);
-  }
-
-  private readWorkspaceFile(workspaceFilePath: string): IWorkspaceFile {
-    const file = this.toPosixPath(workspaceFilePath);
-    const { data } = this.parseWorkspaceFile(file, this.readWorkspaceFileBytes(workspaceFilePath));
-    if (!this.validateWorkspaceFile(data)) {
-      throw new WorkspaceFileInvalidException(
-        file,
-        this.validateWorkspaceFile.errors
-          ?.map(
-            (error) =>
-              `${error.instancePath === '' ? '/' : error.instancePath} ${schemaErrorMessages[error.keyword] ?? error.message ?? 'is not valid'}`,
-          )
-          .join('; ') ?? 'unknown shape',
-      );
-    }
-    return data;
-  }
-
-  /**
-   * Reads the workspace file's bytes, turning a file-system refusal (a directory, no permission)
-   * into the workspace's own exception, because the path is the user's input.
-   */
-  private readWorkspaceFileBytes(workspaceFilePath: string): Uint8Array {
-    try {
-      return readFileSync(workspaceFilePath);
-    } catch (error) {
-      if (!(error instanceof Error) || !('code' in error)) {
-        throw error;
-      }
-      throw new WorkspaceFileInvalidException(
-        this.toPosixPath(workspaceFilePath),
-        `it cannot be read (${error.message})`,
+  /** Records the step that found the config when `--verbose` is on, so a quiet run has no Note. */
+  private noteDiscoveryStep(
+    request: IDiscoveryRequest,
+    rootDirectory: string,
+    configChoice: IConfigChoice,
+    collector: DiagnosticCollector,
+  ): void {
+    if (request.isVerbose) {
+      this.configDiagnosticService.reportDiscoveryStep(
+        collector,
+        configChoice.step,
+        this.toPosixPath(relative(rootDirectory, configChoice.path)),
       );
     }
   }
 
-  /** Parses the file, turning the parser's plain syntax error into the workspace's own exception. */
-  private parseWorkspaceFile(file: string, rawBytes: Uint8Array): IParsedYaml {
-    try {
-      return this.yamlSourceService.parse(file, rawBytes);
-    } catch (error) {
-      if (error instanceof YamlSyntaxException) {
-        throw new WorkspaceFileInvalidException(file, error.message);
-      }
-      throw error;
-    }
-  }
-
-  /** `.stainless/workspace.json` describes its parent directory; the legacy file, its own. */
+  /** `.stainlex/` and `.stainless/` describe their parent directory; the legacy file, its own. */
   private resolveProjectRoot(workspaceFilePath: string): string {
     const workspaceDirectory = dirname(workspaceFilePath);
-    return basename(workspaceDirectory) === stainlessDirectoryName
+    return [stainlexDirectoryName, stainlessDirectoryName].includes(basename(workspaceDirectory))
       ? dirname(workspaceDirectory)
       : workspaceDirectory;
   }
 
-  private resolveConfigPath(
+  /** Applies F2's precedence: `--config`, then the workspace file's `stainless_config`, then the current directory. */
+  private chooseConfig(
+    request: IDiscoveryRequest,
     start: string,
     workspaceDirectory: string,
-    configFromWorkspace: string | undefined,
-  ): string {
-    return configFromWorkspace === undefined
-      ? this.findConfigFile(start)
-      : resolve(workspaceDirectory, configFromWorkspace);
+    workspaceFile: IWorkspaceFile | null,
+  ): IConfigChoice {
+    if (request.configOverride !== null) {
+      return { path: resolve(start, request.configOverride), step: ConfigDiscoveryStep.configFlag };
+    }
+    const configFromWorkspace = workspaceFile?.stainless_config;
+    if (configFromWorkspace !== undefined) {
+      return {
+        path: resolve(workspaceDirectory, configFromWorkspace),
+        step: ConfigDiscoveryStep.workspaceStainlessConfig,
+      };
+    }
+    return { path: this.findConfigFile(start), step: ConfigDiscoveryStep.currentDirectoryFallback };
   }
 
   private findConfigFile(directory: string): string {

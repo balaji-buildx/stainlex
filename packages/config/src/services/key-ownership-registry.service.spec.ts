@@ -5,7 +5,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
-import { m0HonouredKeys } from '../constants/m0-honoured-keys.constant.js';
+import { honouredKeys } from '../constants/honoured-keys.constant.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const registry = createConfigModule(
@@ -81,7 +81,7 @@ describe('KeyOwnershipRegistryService', () => {
   });
 
   it('has an owner for every M0 honoured key', () => {
-    const unowned = m0HonouredKeys.filter((keyPattern) => registry.ownerOf(keyPattern) === null);
+    const unowned = honouredKeys.filter((keyPattern) => registry.ownerOf(keyPattern) === null);
 
     expect(unowned).toEqual([]);
   });

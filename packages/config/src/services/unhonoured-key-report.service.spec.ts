@@ -30,7 +30,10 @@ function reportFixture(
   enabledTargets: readonly string[] = ['typescript'],
 ): readonly IDiagnostic[] {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(join(fixtureDirectory, fixtureName));
+  const document = configModule.configLoaderService.load(
+    join(fixtureDirectory, fixtureName),
+    collector,
+  );
   configModule.unhonouredKeyReportService.report(
     document,
     enabledTargets,

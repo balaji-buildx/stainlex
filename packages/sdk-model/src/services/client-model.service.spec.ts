@@ -84,7 +84,7 @@ function buildClient(
   spec = loadSpec(),
   findings = new DiagnosticCollector(diagnosticCatalogue),
 ): IClientModel {
-  const document = configModule.configLoaderService.load(configPath);
+  const document = configModule.configLoaderService.load(configPath, findings);
   const config: IStainlessConfig | null = configModule.configValidationService.validate(
     document,
     new DiagnosticCollector(diagnosticCatalogue),

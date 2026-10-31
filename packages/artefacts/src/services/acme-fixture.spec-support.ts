@@ -28,6 +28,7 @@ export function loadAcmeFixture(): IAcmeFixture {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
     join(fixtureDirectory, 'stainless.yml'),
+    collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = openapiModule.specLoaderService.load(

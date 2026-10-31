@@ -12,7 +12,7 @@
  * `settings.per_endpoint_security`, `settings.normalizer`, `prefer_title_over_refnames` and
  * `targets.typescript.options.package_manager` are the edition opt-out keys task 4 reads.
  */
-export const m0HonouredKeys: readonly string[] = [
+export const honouredKeys: readonly string[] = [
   'organization.name',
   'organization.docs',
   'organization.contact',

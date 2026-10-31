@@ -64,7 +64,7 @@ function resolveModels(
     `organization: { name: acme }\nresources:\n  accounts:\n    models:\n${modelLines}${otherResourceLines}`,
   );
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(configPath);
+  const document = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(document, collector);
   const spec = openapiModule.specLoaderService.load(specPath, collector);
   if (config === null || spec === null) {

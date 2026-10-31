@@ -45,7 +45,14 @@ describe('createStainlexCore', () => {
     cpSync(fixtureDirectory, directory, { recursive: true });
     const path = join(directory, file);
     writeFileSync(path, edit(readFileSync(path, 'utf8')));
-    return { startDirectory: directory, configOverride: null, specOverrides: [], failOn };
+    return {
+      startDirectory: directory,
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      allowRemoteRefs: false,
+      failOn,
+    };
   }
 
   /** Where the fixture's workspace file sends the TypeScript output. */

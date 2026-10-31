@@ -10,6 +10,10 @@ export interface IBuildRequest {
   configOverride: string | null;
   /** The `--spec` paths, relative to `startDirectory`. Empty to discover the spec. */
   specOverrides: readonly string[];
+  /** Whether `--verbose` is on, which turns each discovery step that matched into a Note. */
+  isVerbose: boolean;
+  /** Whether remote `$ref`s may be fetched. Read by the spec loader. */
+  allowRemoteRefs: boolean;
   /** The lowest severity that fails the run (`--fail-on`). */
   failOn: FailOnThreshold;
 }

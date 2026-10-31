@@ -131,12 +131,8 @@ export class BuildService {
     collector: DiagnosticCollector,
   ): IBuildSources | null {
     const { configModule } = this.parts;
-    const workspace = configModule.workspaceDiscoveryService.discover(
-      request.startDirectory,
-      request.configOverride,
-      request.specOverrides,
-    );
-    const configDocument = configModule.configLoaderService.load(workspace.configPath);
+    const workspace = configModule.workspaceDiscoveryService.discover(request, collector);
+    const configDocument = configModule.configLoaderService.load(workspace.configPath, collector);
     const config = configModule.configValidationService.validate(configDocument, collector);
     const editions =
       config === null

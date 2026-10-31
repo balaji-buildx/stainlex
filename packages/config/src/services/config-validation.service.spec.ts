@@ -31,7 +31,10 @@ interface IValidationOutcome {
  */
 function validateFixture(fixtureName: string): IValidationOutcome {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(join(fixtureDirectory, fixtureName));
+  const document = configModule.configLoaderService.load(
+    join(fixtureDirectory, fixtureName),
+    collector,
+  );
   const config = configModule.configValidationService.validate(document, collector);
   return { config, diagnostics: collector.list() };
 }
@@ -74,7 +77,10 @@ function expectOnlyMissingOrganization(fixtureName: string): void {
  */
 function validateData(data: unknown): IValidationOutcome {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(join(fixtureDirectory, 'empty.yml'));
+  const document = configModule.configLoaderService.load(
+    join(fixtureDirectory, 'empty.yml'),
+    collector,
+  );
   const config = configModule.configValidationService.validate({ ...document, data }, collector);
   return { config, diagnostics: collector.list() };
 }
@@ -152,6 +158,7 @@ describe('ConfigValidationService', () => {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const document = configModule.configLoaderService.load(
       join(fixtureDirectory, 'misspelled-target.yml'),
+      collector,
     );
     const invalidDocument = {
       ...document,

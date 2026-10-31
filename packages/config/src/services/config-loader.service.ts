@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 
-import type { IConfigLocation } from '@stainlex/diagnostics';
+import type { DiagnosticCollector, IConfigLocation } from '@stainlex/diagnostics';
 import {
   type IParsedYaml,
   type YamlSourceService,
@@ -8,9 +8,9 @@ import {
 } from '@stainlex/source-positions';
 
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
-import { ConfigSyntaxException } from '../exceptions/config-syntax.exception.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyPositionIndex } from '../interfaces/i-key-position-index.js';
+import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
 import type { KeyPathService } from './key-path.service.js';
 
 /**
@@ -24,26 +24,30 @@ export class ConfigLoaderService {
   /**
    * @param yamlSourceService - parses the bytes and finds every node's position.
    * @param keyPathService - writes the key path of each node.
+   * @param configDiagnosticService - records a syntax error.
    */
   constructor(
     private readonly yamlSourceService: YamlSourceService,
     private readonly keyPathService: KeyPathService,
+    private readonly configDiagnosticService: ConfigDiagnosticService,
   ) {}
 
   /**
    * Loads one config file.
    *
    * @param path - the file, as discovery resolved it. Diagnostics report this exact string.
+   * @param collector - the run's collector.
    * @returns the raw bytes, the parsed data, the key-path index and any repeated keys.
    * @throws ConfigFileNotFoundException when the file does not exist or cannot be read.
-   * @throws ConfigSyntaxException when the file is not well-formed YAML or JSON.
+   * @throws PipelineStoppedException carrying `UserGeneratedFatalError` at the parser's line and
+   *   column when the file is not well-formed YAML or JSON.
    */
-  load(path: string): IConfigDocument {
+  load(path: string, collector: DiagnosticCollector): IConfigDocument {
     if (!existsSync(path)) {
       throw new ConfigFileNotFoundException(path);
     }
     const rawBytes = this.readConfigFile(path);
-    const parsed = this.parseConfig(path, rawBytes);
+    const parsed = this.parseConfig(path, rawBytes, collector);
     const tokensBySegments = this.buildTokenIndex(parsed);
     return {
       path,
@@ -79,14 +83,22 @@ export class ConfigLoaderService {
   }
 
   /**
-   * Parses the file, turning the parser's plain syntax error into the config's own typed exception.
+   * Parses the file, turning the parser's plain syntax error into a fatal finding at its position.
    */
-  private parseConfig(path: string, rawBytes: Uint8Array): IParsedYaml {
+  private parseConfig(
+    path: string,
+    rawBytes: Uint8Array,
+    collector: DiagnosticCollector,
+  ): IParsedYaml {
     try {
       return this.yamlSourceService.parse(path, rawBytes);
     } catch (error) {
       if (error instanceof YamlSyntaxException) {
-        throw new ConfigSyntaxException(error.position, error.reason);
+        return this.configDiagnosticService.raiseFatal(
+          collector,
+          { ...error.position, keyPath: '' },
+          `The config file is not well-formed YAML or JSON: ${error.reason}.`,
+        );
       }
       throw error;
     }

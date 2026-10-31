@@ -46,7 +46,7 @@ function buildWithMethods(fileName: string, methodLines: string): IBuildOutcome 
   const methodsBlock = /( {4}methods:\n)(?: {6}.*\n)+/;
   writeFileSync(configPath, fixtureConfigText.replace(methodsBlock, `$1${methodLines}`));
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const configDocument = configModule.configLoaderService.load(configPath);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = openapiModule.specLoaderService.load(
     join(fixtureDirectory, 'openapi.yml'),
@@ -143,6 +143,7 @@ describe('ResourceMappingService media types', () => {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const configDocument = configModule.configLoaderService.load(
       join(mediaTypesDirectory, 'stainless.yml'),
+      collector,
     );
     const config = configModule.configValidationService.validate(configDocument, collector);
     const spec = openapiModule.specLoaderService.load(
