@@ -7,8 +7,12 @@ import {
 } from '@stainlex/diagnostics';
 
 /**
- * Builds and records the diagnostics F1 raises, so each code is declared with one severity in one
+ * Builds and records the diagnostics F1 raises, so each code is declared with its severity in one
  * place.
+ *
+ * @remarks
+ * `OAS/NotValid` is the one code raised at two severities: an Error for a node with the wrong shape,
+ * and a Warning for a missing `info.version` alone (D28). Each has its own method here.
  */
 export class SpecDiagnosticService {
   /**
@@ -66,6 +70,27 @@ export class SpecDiagnosticService {
     message: string,
   ): void {
     collector.add(this.build('OAS/NotValid', DiagnosticSeverity.error, location, message));
+  }
+
+  /**
+   * Records a spec whose `info` has no `version`. The run carries on and the spec is used.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `info` node, or `null` when it cannot be placed.
+   * @remarks
+   * The one `OAS/NotValid` problem raised as a Warning (D28): OpenAPI requires `info.version`, but
+   * Stainless builds real specs without it, so an unchanged Stainless spec must build here too.
+   * Every other shape problem stays an Error through {@link reportNotValid}.
+   */
+  reportMissingInfoVersion(collector: DiagnosticCollector, location: ISpecLocation | null): void {
+    collector.add(
+      this.build(
+        'OAS/NotValid',
+        DiagnosticSeverity.warning,
+        location,
+        "The spec is not valid OpenAPI at /info: must have required property 'version'. Stainless builds such a spec, so stainlex carries on.",
+      ),
+    );
   }
 
   /**

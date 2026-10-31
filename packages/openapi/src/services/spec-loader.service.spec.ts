@@ -170,6 +170,52 @@ describe('SpecLoaderService', () => {
     expect(diagnostics[0]?.message).toContain('/info/version: must be string');
   });
 
+  it('a missing info.version is one OAS/NotValid warning at /info, and the spec still loads (D28)', () => {
+    const { spec, diagnostics, stopped } = load(
+      writeText('no-version.yaml', 'openapi: 3.1.0\ninfo:\n  title: x\npaths: {}\n'),
+    );
+
+    expect(stopped).toBeNull();
+    expect(spec).not.toBeNull();
+    expect(
+      diagnostics.map(({ location, ...diagnostic }) => ({
+        ...diagnostic,
+        jsonPointer: location.spec?.jsonPointer,
+        line: location.spec?.line,
+        column: location.spec?.column,
+        config: location.config,
+      })),
+    ).toEqual([
+      {
+        code: 'OAS/NotValid',
+        severity: 'warning',
+        message:
+          "The spec is not valid OpenAPI at /info: must have required property 'version'. Stainless builds such a spec, so stainlex carries on.",
+        jsonPointer: '/info',
+        line: 2,
+        column: 1,
+        config: null,
+        target: null,
+        fix: null,
+      },
+    ]);
+  });
+
+  it('a missing info.version beside another shape problem leaves that problem an error', () => {
+    const { spec, diagnostics } = load(
+      writeText(
+        'no-version-bad-tags.yaml',
+        'openapi: 3.1.0\ninfo: {title: x}\npaths:\n  /a:\n    get: {tags: x}\n',
+      ),
+    );
+
+    expect(spec).toBeNull();
+    expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.severity])).toEqual([
+      ['OAS/NotValid', 'error'],
+    ]);
+    expect(diagnostics[0]?.message).toContain('/paths/~1a/get/tags: must be array');
+  });
+
   it('words a union-type failure by its accepted types, not by a branch', () => {
     const { diagnostics } = load(
       writeText(

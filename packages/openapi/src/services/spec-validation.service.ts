@@ -19,6 +19,7 @@ const summaryKeywords: readonly string[] = ['if', 'anyOf', 'oneOf'];
  * Two different failures, two different severities (ruling R25). A document that is not OpenAPI
  * 3.0.x or 3.1.x cannot be read at all, so it is fatal. A document of a supported version whose
  * nodes have the wrong shape is `OAS/NotValid`, an error per problem, so the user sees them all.
+ * A missing `info.version` alone is `OAS/NotValid` at Warning severity, and the spec is used (D28).
  */
 export class SpecValidationService {
   private readonly validateVersionProbe: ValidateFunction<IVersionProbe>;
@@ -69,12 +70,17 @@ export class SpecValidationService {
    *
    * @param data - the parsed spec, whose version has already been accepted.
    * @param positions - where each node sits, for the findings' locations.
-   * @param collector - receives one `OAS/NotValid` error per problem.
+   * @param collector - receives one `OAS/NotValid` error per problem, or the one `OAS/NotValid`
+   *   warning for a missing `info.version`.
    * @returns the same object, typed, or `null` when any node is missing or has the wrong type.
    * @remarks
    * Ajv reports every problem (`allErrors`). Errors that only summarise their branches (`if`,
    * `anyOf`) are dropped, and identical ones are reported once, so each finding says one thing at
    * one node.
+   *
+   * A missing `info.version` does not fail the narrowing (D28). It is reported as a Warning only
+   * when the document otherwise validates: when it does not, the run stops on the errors anyway, and
+   * the warning would add nothing the user can act on first.
    */
   validateDocument(
     data: unknown,
@@ -82,6 +88,12 @@ export class SpecValidationService {
     collector: DiagnosticCollector,
   ): IOpenApiDocument | null {
     if (this.validateOpenApiDocument(data)) {
+      if (data.info.version === undefined) {
+        this.specDiagnosticService.reportMissingInfoVersion(
+          collector,
+          this.specPointerService.locateNearest(positions, '/info'),
+        );
+      }
       return data;
     }
     const messagesByKey = new Map<string, { jsonPointer: string; message: string }>();

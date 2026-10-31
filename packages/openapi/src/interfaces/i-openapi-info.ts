@@ -3,6 +3,10 @@
  */
 export interface IOpenApiInfo {
   title: string;
-  version: string;
+  /**
+   * Required by OpenAPI, but real Stainless specs omit it and Stainless builds them, so a missing
+   * version is a Warning rather than a reason to stop (D28).
+   */
+  version?: string;
   description?: string;
 }

@@ -16,10 +16,18 @@ describe('diagnosticCatalogue', () => {
     }
   });
 
-  it.each(['OAS/DuplicateKey', 'OAS/NotValid'])('catalogues %s as an F1 error', (code) => {
+  it('catalogues OAS/DuplicateKey as an F1 error', () => {
     expect(diagnosticCatalogue).toContainEqual({
-      code,
+      code: 'OAS/DuplicateKey',
       allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F1',
+    });
+  });
+
+  it('catalogues OAS/NotValid as an F1 error that may also be a warning (D28: no info.version)', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'OAS/NotValid',
+      allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error],
       owner: 'F1',
     });
   });

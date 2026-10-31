@@ -154,7 +154,8 @@ export const openApiDocumentSchema: SchemaObject = {
     openapi: { type: 'string' },
     info: {
       type: 'object',
-      required: ['title', 'version'],
+      // `version` is required by OpenAPI but optional here: D28 reports its absence as a Warning.
+      required: ['title'],
       properties: {
         title: { type: 'string' },
         version: { type: 'string' },
