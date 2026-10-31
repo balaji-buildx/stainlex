@@ -345,7 +345,7 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
       /the models of \$shared yet: they would be written to src\/resources\/shared\.ts, which is the file of resource shared/,
     );
   });
-  it('renames a nested type that a sibling or an ancestor would clash with, and the SDK compiles under strict tsc', async () => {
+  it('renames a nested type that a sibling, an ancestor or a built-in type would clash with, and the SDK compiles under strict tsc', async () => {
     const { files, diagnostics } = await buildFixture(
       'clashes/openapi.yaml',
       join(fixtureDirectory, 'clashes', 'stainless.yml'),
@@ -355,12 +355,17 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(
       diagnostics.filter(({ code }) => code === 'Name/Collision').map(({ message }) => message),
     ).toEqual([
-      'The nested type Address.Address would have the name of a sibling or an ancestor, so it is named Address2.',
-      'The nested type AddressCreateParams.Scope would have the name of a sibling or an ancestor, so it is named Scope2.',
+      'The nested type Address.Address would have the name of an ancestor, so it is named Address2.',
+      'The nested type AddressCreateParams.Scope would have the name of a sibling, so it is named Scope2.',
+      'The nested type AddressCreateParams.Record would have the name of a built-in type, so it is named Record2.',
+      'The nested type AddressCreateParams.Array would have the name of a built-in type, so it is named Array2.',
     ]);
     expect(addressesFile).toContain('address?: Address.Address2;');
     expect(addressesFile).toContain('geo?: Address.Address2.Geo;');
     expect(addressesFile).toContain('scopes?: Array<AddressCreateParams.Scope2>;');
+    expect(addressesFile).toContain('record?: AddressCreateParams.Record2;');
+    expect(addressesFile).toContain('labels?: Record<string, string>;');
+    expect(addressesFile).toContain('array?: AddressCreateParams.Array2;');
     expect(compileStrictly(files)).toEqual({ status: 0, output: '' });
   });
 

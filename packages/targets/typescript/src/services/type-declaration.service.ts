@@ -6,6 +6,7 @@ import {
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
+  writerGlobalTypeNames,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
@@ -229,7 +230,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
       case TypeReferenceKind.model:
         return reference.name;
       case TypeReferenceKind.array:
-        return `Array<${this.renderType(reference.items)}>`;
+        return `${writerGlobalTypeNames.array}<${this.renderType(reference.items)}>`;
       case TypeReferenceKind.object:
         return this.renderObjectReference(reference);
       case TypeReferenceKind.enum:
@@ -263,7 +264,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
     this.assertObjectWritable('an inline object', reference, false);
     const { properties, additionalProperties } = reference;
     if (additionalProperties !== null) {
-      return `Record<string, ${this.renderType(additionalProperties)}>`;
+      return `${writerGlobalTypeNames.map}<string, ${this.renderType(additionalProperties)}>`;
     }
     return `{ ${properties.map((property) => this.buildPropertyMember(property).code).join(' ')} }`;
   }

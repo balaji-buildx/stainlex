@@ -11,9 +11,11 @@ import type { IObjectTypeReference } from '../interfaces/i-object-type-reference
 import type { IPrimitiveTypeReference } from '../interfaces/i-primitive-type-reference.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import { ModelNamingService } from './model-naming.service.js';
+import { NestedTypeNamingService } from './nested-type-naming.service.js';
 import { defaultCasing } from './type-reference.spec-support.js';
 
 const modelNamingService = new ModelNamingService();
+const nestedTypeNamingService = new NestedTypeNamingService(modelNamingService);
 
 /** A plain string type. */
 const text: IPrimitiveTypeReference = {
@@ -35,8 +37,8 @@ function scopeOf(rootName: string, collisions: string[]): INestedNamingScope {
   return {
     parentNames: [rootName],
     casing: defaultCasing,
-    reportCollision: (parentNames, name, fallback): void => {
-      collisions.push(`${[...parentNames, name].join('.')} -> ${fallback}`);
+    reportCollision: (parentNames, name, fallback, clash): void => {
+      collisions.push(`${[...parentNames, name].join('.')} -> ${fallback} (${clash})`);
     },
   };
 }
@@ -212,19 +214,19 @@ describe('ModelNamingService', () => {
     };
 
     const collisions: string[] = [];
-    const named = modelNamingService.nameNestedType(
+    const named = nestedTypeNamingService.nameNestedType(
       address,
       'billing_address',
       scopeOf('Params', collisions),
       [],
     );
-    const items = modelNamingService.nameNestedType(
+    const items = nestedTypeNamingService.nameNestedType(
       scopes,
       'scopes',
       scopeOf('Response', collisions),
       [],
     );
-    const map = modelNamingService.nameNestedType(
+    const map = nestedTypeNamingService.nameNestedType(
       { ...buildObject([]), additionalProperties: text },
       'labels',
       scopeOf('Params', collisions),
@@ -256,7 +258,7 @@ describe('ModelNamingService', () => {
     };
     const collisions: string[] = [];
 
-    const properties = modelNamingService.nameNestedProperties(
+    const properties = nestedTypeNamingService.nameNestedProperties(
       [
         { wireName: 'scope', type: scope, isRequired: false, description: null },
         { wireName: 'scopes', type: scopes, isRequired: false, description: null },
@@ -268,7 +270,7 @@ describe('ModelNamingService', () => {
       { nestedName: { name: 'Scope' } },
       { items: { nestedName: { name: 'Scope2' } } },
     ]);
-    expect(collisions).toEqual(['Params.Scope -> Scope2']);
+    expect(collisions).toEqual(['Params.Scope -> Scope2 (a sibling)']);
   });
 
   it('gives a nested name an ancestor already has the next free number, so its path stays reachable', () => {
@@ -278,7 +280,7 @@ describe('ModelNamingService', () => {
     ]);
     const collisions: string[] = [];
 
-    const [property] = modelNamingService.nameNestedProperties(
+    const [property] = nestedTypeNamingService.nameNestedProperties(
       [{ wireName: 'address', type: address, isRequired: false, description: null }],
       scopeOf('Address', collisions),
     );
@@ -287,6 +289,6 @@ describe('ModelNamingService', () => {
       nestedName: { parentNames: ['Address'], name: 'Address2' },
       properties: [{ type: { nestedName: { parentNames: ['Address', 'Address2'], name: 'Geo' } } }],
     });
-    expect(collisions).toEqual(['Address.Address -> Address2']);
+    expect(collisions).toEqual(['Address.Address -> Address2 (an ancestor)']);
   });
 });

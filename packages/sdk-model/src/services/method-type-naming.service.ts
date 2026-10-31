@@ -9,6 +9,7 @@ import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { ModelNamingService } from './model-naming.service.js';
+import type { NestedTypeNamingService } from './nested-type-naming.service.js';
 
 /** The first suffix a colliding inferred name gets: `AccountCreateParams2` (UNCONFIRMED, D38). */
 const firstFallbackSuffix = 2;
@@ -32,11 +33,13 @@ export class MethodTypeNamingService {
    * @param modelNamingService - builds the inferred names.
    * @param specPointerService - reads a request body's `$ref`, to find its `x-stainless-param`.
    * @param keyPathService - writes the method's key path, for its findings' position.
+   * @param nestedTypeNamingService - names the inline objects nested in params and responses.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly specPointerService: SpecPointerService,
     private readonly keyPathService: KeyPathService,
+    private readonly nestedTypeNamingService: NestedTypeNamingService,
   ) {}
 
   /**
@@ -101,7 +104,7 @@ export class MethodTypeNamingService {
     if (paramsTypeName === null) {
       return [...parameters];
     }
-    const scope = this.modelNamingService.createNestedScope(
+    const scope = this.nestedTypeNamingService.createNestedScope(
       paramsTypeName,
       context.casing,
       this.locateMethod(methodTokens, context),
@@ -113,7 +116,7 @@ export class MethodTypeNamingService {
         ? parameter
         : {
             ...parameter,
-            type: this.modelNamingService.nameNestedType(
+            type: this.nestedTypeNamingService.nameNestedType(
               parameter.type,
               parameter.wireName,
               scope,
@@ -148,9 +151,9 @@ export class MethodTypeNamingService {
     }
     return {
       ...responseType,
-      properties: this.modelNamingService.nameNestedProperties(
+      properties: this.nestedTypeNamingService.nameNestedProperties(
         responseType.properties,
-        this.modelNamingService.createNestedScope(
+        this.nestedTypeNamingService.createNestedScope(
           responseTypeName,
           context.casing,
           this.locateMethod(methodTokens, context),

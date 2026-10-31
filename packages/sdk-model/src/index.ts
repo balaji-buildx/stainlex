@@ -6,6 +6,7 @@ export {
 } from './constants/mock-server-address.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
 export { jsonMediaType } from './constants/openapi.constant.js';
+export { writerGlobalTypeNames } from './constants/writer-global-type-names.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { ParameterLocation } from './enums/parameter-location.enum.js';
@@ -39,6 +40,7 @@ export type { ISecuritySchemeModel } from './interfaces/i-security-scheme-model.
 export type { TypeReference } from './interfaces/i-type-reference.js';
 export type { IUnionTypeReference } from './interfaces/i-union-type-reference.js';
 export type { IUnionVariantModel } from './interfaces/i-union-variant-model.js';
+export type { IWriterGlobalTypeNames } from './interfaces/i-writer-global-type-names.js';
 export type { IValueConstraintsModel } from './interfaces/i-value-constraints-model.js';
 export type { IUnmodelledShape } from './interfaces/i-unmodelled-shape.js';
 export { createSdkModelModule } from './sdk-model.module.js';

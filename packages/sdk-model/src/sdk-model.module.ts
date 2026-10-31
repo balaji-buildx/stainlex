@@ -16,6 +16,7 @@ import { ModelExtensionService } from './services/model-extension.service.js';
 import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelNamingService } from './services/model-naming.service.js';
 import { ModelRecommendationService } from './services/model-recommendation.service.js';
+import { NestedTypeNamingService } from './services/nested-type-naming.service.js';
 import { ObjectModelService } from './services/object-model.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
@@ -76,7 +77,7 @@ export function createSdkModelModule(
     modelDefinitionService: new ModelDefinitionService(
       openapiModule.specPointerService,
       typeReferenceService,
-      modelNamingService,
+      new NestedTypeNamingService(modelNamingService),
     ),
     modelNamingService,
     modelRecommendationService: new ModelRecommendationService(
@@ -118,6 +119,7 @@ function createResourceMappingService(
       modelNamingService,
       openapiModule.specPointerService,
       keyPathService,
+      new NestedTypeNamingService(modelNamingService),
     ),
   });
 }

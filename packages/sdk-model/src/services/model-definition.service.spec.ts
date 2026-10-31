@@ -19,6 +19,7 @@ import { ModelDeclarationService } from './model-declaration.service.js';
 import { ModelExtensionService } from './model-extension.service.js';
 import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
+import { NestedTypeNamingService } from './nested-type-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
@@ -52,7 +53,7 @@ const modelDeclarationService = new ModelDeclarationService({
 const modelDefinitionService = new ModelDefinitionService(
   openapiModule.specPointerService,
   typeReferenceService,
-  new ModelNamingService(),
+  new NestedTypeNamingService(new ModelNamingService()),
 );
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
 
