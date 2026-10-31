@@ -13,6 +13,7 @@ import { ReferenceResolverService } from './services/reference-resolver.service.
 import { ReferenceTargetService } from './services/reference-target.service.js';
 import { SpecBundlerService } from './services/spec-bundler.service.js';
 import { SpecCombinerService } from './services/spec-combiner.service.js';
+import { SpecConstructReportService } from './services/spec-construct-report.service.js';
 import { SpecDiagnosticService } from './services/spec-diagnostic.service.js';
 import { SpecLoaderService } from './services/spec-loader.service.js';
 import { SpecParserService } from './services/spec-parser.service.js';
@@ -75,15 +76,15 @@ export function createOpenapiModule(
     specLoaderService: new SpecLoaderService({
       specParserService,
       specValidationService,
-      specBundlerService: new SpecBundlerService(
-        referenceTargetService,
-        componentPlacementService,
-        specPointerService,
-      ),
+      specBundlerService: createSpecBundlerService(stageParts),
       swagger2UpgradeService: createSwagger2UpgradeService(stageParts),
       specCombinerService: createSpecCombinerService(stageParts),
       originMappedPositionIndexService: stageParts.originMappedPositionIndexService,
       openApiNormaliserService: new OpenApiNormaliserService(),
+      specConstructReportService: new SpecConstructReportService(
+        specDiagnosticService,
+        specPointerService,
+      ),
       specDiagnosticService,
     }),
     referenceResolverService: new ReferenceResolverService(
@@ -94,6 +95,24 @@ export function createOpenapiModule(
     inputHashService: new InputHashService(),
     specPointerService,
   };
+}
+
+/**
+ * Wires the bundler, which the loader runs for each root.
+ *
+ * @param parts - the services the loader's stages share; the bundler uses the reference-target,
+ *   component-placement and pointer services.
+ * @returns the bundler.
+ */
+function createSpecBundlerService(
+  parts: Omit<ISpecCombinerParts, 'specTopLevelMergeService'>,
+): SpecBundlerService {
+  const { referenceTargetService, componentPlacementService, specPointerService } = parts;
+  return new SpecBundlerService(
+    referenceTargetService,
+    componentPlacementService,
+    specPointerService,
+  );
 }
 
 /**

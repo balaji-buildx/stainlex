@@ -1,7 +1,7 @@
 ---
 id: F1
 title: OpenAPI ingestion
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: []
@@ -61,17 +61,16 @@ workspace file ([F2](f02-config-file.md)).
   [D28](../06-decisions/decision-log-phase-1.md), because Stainless built such specs), a dangling ref
   is `OAS/ReferenceNotFound` (Error), and a spec with no operations is `NoHTTPMethodFound` (Fatal).
 - **Report constructs Stainless does not support** instead of guessing:
-  - `additionalProperties: {}` (use `true`)
-  - `propertyNames`
+  - `additionalProperties: {}` raises `Unsupported/EmptyAdditionalProperties` (Warning; write `true` instead).
+  - `propertyNames` raises `Unsupported/PropertyNames` (Warning).
 
-  The Stainless codes for these two are UNCONFIRMED. Stainlex reports them as Warnings under the `Schema`
-  category until the [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md) names
-  them.
+  Both are stainlex-only codes ([D25](../06-decisions/decision-log-phase-1.md)), listed in the
+  [diagnostics catalogue](f04-diagnostics.md). Each warning points at the node in the file it was written in.
 - **Hash the input.** Compute the spec hash that [F34](f34-readme-and-repo-scaffolding.md) writes to
   `.stats.yml` as `openapi_spec_hash`.
   - The hash is taken over the raw input bytes, before any transforms.
-  - Stainless's exact hash algorithm is UNCONFIRMED. The observed values are 32 hex characters, which
-    suggests MD5. Stainlex need not reproduce it byte-for-byte: parity is measured on the public surface
+  - The hash is MD5 over the raw input bytes, in 32 hex characters ([D24](../06-decisions/decision-log-phase-1.md)).
+    Stainlex need not reproduce Stainless's value byte-for-byte: parity is measured on the public surface
     ([D15](../06-decisions/decision-log.md)).
 
 **Stainless behaviour honoured**
@@ -113,6 +112,12 @@ workspace file ([F2](f02-config-file.md)).
 5. Ingesting the same inputs twice gives the same document hash and the same node order.
 
 ---
+
+**Status** (`built`). Every acceptance criterion has a passing test named `f1-acceptance-N`, except
+that criterion 4 is covered at the loader (the fetcher is called zero times). Its CLI half, that
+`stainlex build` itself makes no request without the flag, is owned by model plan task 21, where
+`--allow-remote-refs` is added to the CLI. The spec is read as far as the typed subset: unsupported-construct
+warnings run after normalisation today and move after the transforms with F5.
 
 **Depends on:** none · **Feeds:** [F5](f05-openapi-transforms.md), [F6](f06-resources-and-methods.md),
 [F7](f07-models-and-naming.md), [F17](f17-webhooks.md)

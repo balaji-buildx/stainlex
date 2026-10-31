@@ -31,7 +31,7 @@ page.
 **Phase** is defined in [build order](../05-roadmap/build-order.md); phases 1–3 together are v1.0.
 
 **Status** doubles as the build tracker. Every page's front-matter carries `status: specified | in-progress | built`.
-The 14 `in-progress` features are the ones the M0 walking skeleton built in part
+The 13 `in-progress` features are the ones the M0 walking skeleton built in part
 ([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)); that plan's scope table says how much of
 each. F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where
 it departs from the page; F37's note gives the M0 limit that stands in for it.
@@ -46,7 +46,7 @@ documented key at exactly one owning feature.
 
 | # | Feature | Area | Phase | Status |
 |---|---|---|---|---|
-| **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | in-progress |
+| **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | built |
 | **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | in-progress |
 | **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | in-progress |
 | **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | in-progress |

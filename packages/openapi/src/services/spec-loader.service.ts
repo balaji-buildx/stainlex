@@ -77,11 +77,17 @@ export class SpecLoaderService {
     if (document === null) {
       return null;
     }
+    const normalised = this.parts.openApiNormaliserService.normalise(document);
+    this.parts.specConstructReportService.reportUnsupportedConstructs(
+      normalised,
+      positions,
+      collector,
+    );
     return {
       path,
       sourceFiles: bundled.sourceFiles,
       bundledDocument: bundled.data,
-      document: this.parts.openApiNormaliserService.normalise(document),
+      document: normalised,
       positions,
       openapiVersion: roots[0]?.openapiVersion ?? '3.0',
     };

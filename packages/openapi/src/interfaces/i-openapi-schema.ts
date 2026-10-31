@@ -44,6 +44,8 @@ export interface IOpenApiSchema {
   items?: OpenApiSchemaNode;
   /** `true` or `false` is the boolean form; a schema types the extra properties. */
   additionalProperties?: OpenApiSchemaNode;
+  /** Not supported: any value raises `Unsupported/PropertyNames`. */
+  propertyNames?: OpenApiSchemaNode;
   allOf?: OpenApiSchemaNode[];
   anyOf?: OpenApiSchemaNode[];
   oneOf?: OpenApiSchemaNode[];

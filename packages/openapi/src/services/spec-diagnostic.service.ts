@@ -180,6 +180,45 @@ export class SpecDiagnosticService {
     );
   }
 
+  /**
+   * Records a schema that uses `additionalProperties: {}`, which Stainless does not support. The
+   * run carries on.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `additionalProperties` key, or `null` when it cannot be placed.
+   */
+  reportEmptyAdditionalProperties(
+    collector: DiagnosticCollector,
+    location: ISpecLocation | null,
+  ): void {
+    collector.add(
+      this.build(
+        'Unsupported/EmptyAdditionalProperties',
+        DiagnosticSeverity.warning,
+        location,
+        'The schema uses `additionalProperties: {}`, which Stainless does not support. Write `additionalProperties: true` to allow any extra property.',
+      ),
+    );
+  }
+
+  /**
+   * Records a schema that uses `propertyNames`, which Stainless does not support. The run carries
+   * on.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `propertyNames` key, or `null` when it cannot be placed.
+   */
+  reportPropertyNames(collector: DiagnosticCollector, location: ISpecLocation | null): void {
+    collector.add(
+      this.build(
+        'Unsupported/PropertyNames',
+        DiagnosticSeverity.warning,
+        location,
+        'The schema uses `propertyNames`, which Stainless does not support, so stainlex does not apply it to generated SDKs.',
+      ),
+    );
+  }
+
   private build(
     code: string,
     severity: DiagnosticSeverity,

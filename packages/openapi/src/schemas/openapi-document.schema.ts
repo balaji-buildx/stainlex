@@ -21,6 +21,7 @@ const schemaDefinition: SchemaObject = {
     properties: { type: 'object', additionalProperties: { $ref: '#/$defs/schemaNode' } },
     items: { $ref: '#/$defs/schemaNode' },
     additionalProperties: { $ref: '#/$defs/schemaNode' },
+    propertyNames: { $ref: '#/$defs/schemaNode' },
     allOf: { type: 'array', items: { $ref: '#/$defs/schemaNode' } },
     anyOf: { type: 'array', items: { $ref: '#/$defs/schemaNode' } },
     oneOf: { type: 'array', items: { $ref: '#/$defs/schemaNode' } },

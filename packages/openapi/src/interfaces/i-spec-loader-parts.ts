@@ -2,6 +2,7 @@ import type { OpenApiNormaliserService } from '../services/openapi-normaliser.se
 import type { OriginMappedPositionIndexService } from '../services/origin-mapped-position-index.service.js';
 import type { SpecBundlerService } from '../services/spec-bundler.service.js';
 import type { SpecCombinerService } from '../services/spec-combiner.service.js';
+import type { SpecConstructReportService } from '../services/spec-construct-report.service.js';
 import type { SpecDiagnosticService } from '../services/spec-diagnostic.service.js';
 import type { SpecParserService } from '../services/spec-parser.service.js';
 import type { SpecValidationService } from '../services/spec-validation.service.js';
@@ -29,6 +30,8 @@ export interface ISpecLoaderParts {
   originMappedPositionIndexService: OriginMappedPositionIndexService;
   /** Puts the document into the one form later stages read. */
   openApiNormaliserService: OpenApiNormaliserService;
+  /** Reports the schema constructs Stainless does not support. */
+  specConstructReportService: SpecConstructReportService;
   /** Records the file-level findings. */
   specDiagnosticService: SpecDiagnosticService;
 }

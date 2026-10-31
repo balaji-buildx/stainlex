@@ -1,0 +1,11 @@
+get:
+  operationId: getCards
+  responses:
+    '200':
+      description: The cards.
+      content:
+        application/json:
+          schema:
+            type: object
+            propertyNames:
+              maxLength: 8

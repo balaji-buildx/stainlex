@@ -1,0 +1,44 @@
+openapi: 3.0.3
+info:
+  title: Unsupported Constructs API
+  version: 1.0.0
+paths:
+  /things:
+    get:
+      operationId: listThings
+      parameters:
+        - name: filter
+          in: query
+          schema:
+            type: object
+            additionalProperties: {}
+      responses:
+        '200':
+          description: The things.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Thing'
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        open:
+          type: object
+          additionalProperties: {}
+        closed:
+          type: object
+          additionalProperties: true
+        typed:
+          type: object
+          additionalProperties:
+            type: string
+        keyed:
+          type: object
+          propertyNames:
+            pattern: '^[a-z]+$'
+        parent:
+          $ref: '#/components/schemas/Thing'
