@@ -34,7 +34,8 @@ export class OriginMappedPositionIndexService {
     const originsByLength = this.sortByPrefixLength(bundled.origins);
     const configOriginsByLength = this.sortByPrefixLength(configOrigins);
     return {
-      positionOf: (jsonPointer) => this.locate(jsonPointer, originsByLength, bundled),
+      positionOf: (jsonPointer) =>
+        this.locate(jsonPointer, originsByLength, configOriginsByLength, bundled),
       configOriginOf: (jsonPointer): IConfigLocation | null =>
         this.findCovering(configOriginsByLength, jsonPointer)?.location ?? null,
     };
@@ -107,13 +108,24 @@ export class OriginMappedPositionIndexService {
     );
   }
 
+  /**
+   * Maps a pointer to its source line, or to none when a transform wrote it: a written node is
+   * not in any spec file, and the file's line at the same pointer belongs to a node that is gone.
+   * A subtree copied or moved from the spec carries a source origin as specific as its config
+   * origin, so it keeps the lines it was copied from.
+   */
   private locate(
     jsonPointer: string,
     originsByLength: readonly IPointerOrigin[],
+    configOriginsByLength: readonly IConfigOrigin[],
     bundled: IBundledSpec,
   ): ISpecLocation | null {
     const origin = this.findCovering(originsByLength, jsonPointer);
-    if (origin === undefined) {
+    const writer = this.findCovering(configOriginsByLength, jsonPointer);
+    if (
+      origin === undefined ||
+      (writer !== undefined && writer.pointerPrefix.length > origin.pointerPrefix.length)
+    ) {
       return null;
     }
     const sourcePointer = `${origin.sourcePointer}${jsonPointer.slice(origin.pointerPrefix.length)}`;

@@ -5,7 +5,7 @@ status: specified
 area: core
 phase: 1
 depends_on: [F1, F4]
-stainless_keys: [openapi.transforms, openapi, "openapi.transforms[].command", "openapi.transforms[].reason", "openapi.transforms[].args", "openapi.transforms[].args.target", "openapi.transforms[].args.target[].matches_schema", "openapi.transforms[].args.target[].ignore", "openapi.transforms[].args.value", "openapi.transforms[].args.template", "openapi.transforms[].args.keys", "openapi.transforms[].args.from", "openapi.transforms[].args.to", openapi.transformations]
+stainless_keys: [openapi.transforms, openapi, "openapi.transforms[].command", "openapi.transforms[].reason", "openapi.transforms[].args", "openapi.transforms[].args.target", "openapi.transforms[].args.target[].matches_schema", "openapi.transforms[].args.target[].ignore", "openapi.transforms[].args.value", "openapi.transforms[].args.template", "openapi.transforms[].args.keys", "openapi.transforms[].args.from", "openapi.transforms[].args.to", openapi.transformations, "openapi.transformations[].command", "openapi.transformations[].reason", "openapi.transformations[].args", "openapi.transformations[].args.target", "openapi.transformations[].args.target[].matches_schema", "openapi.transformations[].args.target[].ignore", "openapi.transformations[].args.value", "openapi.transformations[].args.template", "openapi.transformations[].args.keys", "openapi.transformations[].args.from", "openapi.transformations[].args.to"]
 ---
 
 # F5 — OpenAPI transforms
@@ -136,6 +136,16 @@ documented anywhere stainlex can cite, so each is reported, not honoured.
   the string requirement. The reference gives this case no failure of its own.
 - A `from` that matches nothing fails as "no node matched", and one that matches several fails as "not a single
   match".
+- `remove` with `keys` on a match that is not an object fails as "the target is not an object", as `merge` and
+  `append` do. The reference says such a node is removed whole, but deleting a whole node because a key list did not
+  apply would lose data without a word, against P1.
+- A `move` whose `to` lies inside its own `from` fails as "not a single match", with a message saying the move would
+  remove what it moved. Run as a copy and then a removal, it would silently delete the node.
+- A node a transform wrote has no spec position, because no spec file holds it. Its findings name the transform entry
+  as their config location, and the nearest node that came from the spec as their spec location. A node a transform
+  copied or moved keeps the lines it was copied from.
+- When `openapi.transforms` and `openapi.transformations` are both set, the old list is not applied, and its
+  `Config/Deprecated` note says it is ignored.
 - An entry without `command` whose arguments fit only `update` (`target`, `value` and `template`) is told to use `update`.
   This follows the same exactly-one-fit rule as `remove`.
 

@@ -32,8 +32,9 @@ export class TransformEditService {
    * @param pointer - where to write.
    * @param value - the value, already cloned by the caller.
    * @param location - the entry the subtree now belongs to, or `null` when there is no config file.
-   * @returns the spec after the edit. Origins inside the old subtree no longer apply and are
-   *   dropped; the pointer itself keeps the source line of the node it replaced, if any.
+   * @returns the spec after the edit. The old subtree's origins no longer apply and are dropped,
+   *   the pointer's own included: the written value is not in any spec file, so no line in one
+   *   may be claimed for it.
    */
   write(
     outcome: ITransformOutcome,
@@ -41,13 +42,10 @@ export class TransformEditService {
     value: JsonValue,
     location: IConfigLocation | null,
   ): ITransformOutcome {
-    const inner = outcome.origins
-      .map(({ pointerPrefix }) => pointerPrefix)
-      .filter((pointerPrefix) => pointerPrefix.startsWith(`${pointer}/`));
     return this.recordWriter(
       {
         data: this.specPointerService.writeAt(outcome.data, pointer, value),
-        origins: this.originMappedPositionIndexService.dropOrigins(outcome.origins, inner),
+        origins: this.originMappedPositionIndexService.dropOrigins(outcome.origins, [pointer]),
         configOrigins: outcome.configOrigins,
       },
       pointer,

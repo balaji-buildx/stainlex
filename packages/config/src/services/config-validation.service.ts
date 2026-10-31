@@ -95,7 +95,15 @@ export class ConfigValidationService {
           ...documentStart,
           keyPath: deprecatedKey.keyPath,
         };
-        this.configDiagnosticService.reportDeprecatedKey(collector, location, deprecatedKey);
+        const isReplacementSet =
+          this.readNested(document.data, this.keyPathService.parse(deprecatedKey.replacement)) !==
+          undefined;
+        this.configDiagnosticService.reportDeprecatedKey(
+          collector,
+          location,
+          deprecatedKey,
+          isReplacementSet,
+        );
       }
     }
   }

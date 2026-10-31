@@ -379,9 +379,15 @@ describe('ConfigValidationService', () => {
       },
     });
 
-    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
-      'Config/Deprecated',
-      'Config/Deprecated',
+    expect(diagnostics.map(({ code, message }) => [code, message])).toEqual([
+      [
+        'Config/Deprecated',
+        'openapi.transformations is deprecated and ignored, because openapi.transforms is set.',
+      ],
+      [
+        'Config/Deprecated',
+        'settings.disable_tests is deprecated and ignored, because settings.disable_mock_tests is set.',
+      ],
     ]);
     expect(config).toMatchObject({
       settings: { disable_mock_tests: false },

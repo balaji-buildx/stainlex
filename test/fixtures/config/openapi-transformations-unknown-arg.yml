@@ -1,0 +1,9 @@
+organization:
+  name: acme
+openapi:
+  transformations:
+    - command: merge
+      reason: yuh
+      args:
+        target: [$.components.schemas.CheckStep]
+        object: { discriminator: { propertyName: status } }

@@ -128,20 +128,29 @@ export class ConfigDiagnosticService {
    * @param collector - the run's collector.
    * @param location - the deprecated key in the file.
    * @param deprecatedKey - the rename.
+   * @param isReplacementSet - whether the file also sets the replacement, in which case the
+   *   deprecated key's value is not read at all, and the finding says so rather than letting it
+   *   be dropped without a word (P1).
    */
   reportDeprecatedKey(
     collector: DiagnosticCollector,
     location: IConfigLocation,
     deprecatedKey: IDeprecatedKey,
+    isReplacementSet: boolean,
   ): void {
+    const { keyPath, replacement } = deprecatedKey;
     collector.add({
       ...this.build(
         'Config/Deprecated',
         DiagnosticSeverity.note,
         location,
-        `${deprecatedKey.keyPath} is deprecated; use ${deprecatedKey.replacement}.`,
+        isReplacementSet
+          ? `${keyPath} is deprecated and ignored, because ${replacement} is set.`
+          : `${keyPath} is deprecated; use ${replacement}.`,
       ),
-      fix: `Rename ${deprecatedKey.keyPath} to ${deprecatedKey.replacement}.`,
+      fix: isReplacementSet
+        ? `Move what ${keyPath} still needs into ${replacement}, then delete ${keyPath}.`
+        : `Rename ${keyPath} to ${replacement}.`,
     });
   }
 

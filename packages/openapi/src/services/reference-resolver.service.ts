@@ -57,12 +57,10 @@ export class ReferenceResolverService {
     }
     const target = this.lookUp(spec, reference);
     if (target === null) {
-      const jsonPointer = this.locateReference(spec, reference);
       this.specDiagnosticService.reportReferenceNotFound(
         collector,
-        this.specPointerService.locateNearest(spec.positions, jsonPointer),
+        this.specPointerService.locateNode(spec.positions, this.locateReference(spec, reference)),
         `The reference '${reference}' points at nothing in this spec.`,
-        spec.positions.configOriginOf(jsonPointer),
       );
     }
     return target;

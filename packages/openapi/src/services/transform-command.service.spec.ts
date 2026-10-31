@@ -290,6 +290,25 @@ describe('TransformCommandService', () => {
     ).toBe(TransformFailureKind.notSingleMatch);
   });
 
+  it('remove with keys on a match that is not an object fails with notObject', () => {
+    expect(runFailing(TransformCommand.remove, { target: '$.info.title', keys: ['x'] }).kind).toBe(
+      TransformFailureKind.notObject,
+    );
+    expect(runFailing(TransformCommand.remove, { target: '$.tags', keys: ['0'] }).kind).toBe(
+      TransformFailureKind.notObject,
+    );
+  });
+
+  it('move into its own subtree fails rather than losing the node', () => {
+    const failure = runFailing(TransformCommand.move, {
+      from: '$.components.schemas.User',
+      to: '$.components.schemas.User.properties.self',
+    });
+
+    expect(failure.kind).toBe(TransformFailureKind.notSingleMatch);
+    expect(failure.detail).toContain('inside');
+  });
+
   it('move within one parent renames the key in place; across parents it copies and removes', () => {
     const renamed = run(TransformCommand.move, {
       from: '$.components.schemas.user_response',

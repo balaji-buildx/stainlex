@@ -91,7 +91,7 @@ export class SpecValidationService {
       if (data.info.version === undefined) {
         this.specDiagnosticService.reportMissingInfoVersion(
           collector,
-          this.specPointerService.locateNearest(positions, '/info'),
+          this.specPointerService.locateNode(positions, '/info'),
         );
       }
       return data;
@@ -107,7 +107,7 @@ export class SpecValidationService {
     for (const { jsonPointer, message } of messagesByKey.values()) {
       this.specDiagnosticService.reportNotValid(
         collector,
-        this.specPointerService.locateNearest(positions, jsonPointer),
+        this.specPointerService.locateNode(positions, jsonPointer),
         message,
       );
     }

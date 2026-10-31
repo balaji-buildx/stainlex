@@ -1,8 +1,8 @@
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
-  type IConfigLocation,
   type IDiagnostic,
+  type IDiagnosticLocation,
   type ISpecLocation,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
@@ -62,30 +62,31 @@ export class SpecDiagnosticService {
    * every such node is reported in one pass.
    *
    * @param collector - the run's collector.
-   * @param location - the offending node, or the nearest ancestor that has a position.
+   * @param location - the offending node, or the nearest ancestor that has a position, and the
+   *   transform that wrote it, if any.
    * @param message - what is wrong, in the user's terms.
    */
   reportNotValid(
     collector: DiagnosticCollector,
-    location: ISpecLocation | null,
+    location: IDiagnosticLocation,
     message: string,
   ): void {
-    collector.add(this.build('OAS/NotValid', DiagnosticSeverity.error, location, message));
+    collector.add(this.buildLocated('OAS/NotValid', DiagnosticSeverity.error, location, message));
   }
 
   /**
    * Records a spec whose `info` has no `version`. The run carries on and the spec is used.
    *
    * @param collector - the run's collector.
-   * @param location - the `info` node, or `null` when it cannot be placed.
+   * @param location - the `info` node, and the transform that wrote it, if any.
    * @remarks
    * The one `OAS/NotValid` problem raised as a Warning (D28): OpenAPI requires `info.version`, but
    * Stainless builds real specs without it, so an unchanged Stainless spec must build here too.
    * Every other shape problem stays an Error through {@link reportNotValid}.
    */
-  reportMissingInfoVersion(collector: DiagnosticCollector, location: ISpecLocation | null): void {
+  reportMissingInfoVersion(collector: DiagnosticCollector, location: IDiagnosticLocation): void {
     collector.add(
-      this.build(
+      this.buildLocated(
         'OAS/NotValid',
         DiagnosticSeverity.warning,
         location,
@@ -98,23 +99,18 @@ export class SpecDiagnosticService {
    * Records a `$ref` that cannot be resolved. The run carries on.
    *
    * @param collector - the run's collector.
-   * @param location - the `$ref` key, or `null` when it cannot be placed.
+   * @param location - the `$ref` key (its spec half `null` when it cannot be placed), and the
+   *   transform that wrote it, if any (F5).
    * @param message - what the reference is and why it does not resolve.
-   * @param configLocation - the transform that wrote the `$ref`, or `null` when none did (F5).
    */
   reportReferenceNotFound(
     collector: DiagnosticCollector,
-    location: ISpecLocation | null,
+    location: IDiagnosticLocation,
     message: string,
-    configLocation: IConfigLocation | null,
   ): void {
-    const diagnostic = this.build(
-      'OAS/ReferenceNotFound',
-      DiagnosticSeverity.error,
-      location,
-      message,
+    collector.add(
+      this.buildLocated('OAS/ReferenceNotFound', DiagnosticSeverity.error, location, message),
     );
-    collector.add({ ...diagnostic, location: { spec: location, config: configLocation } });
   }
 
   /**
@@ -194,14 +190,14 @@ export class SpecDiagnosticService {
    * run carries on.
    *
    * @param collector - the run's collector.
-   * @param location - the `additionalProperties` key, or `null` when it cannot be placed.
+   * @param location - the `additionalProperties` key, and the transform that wrote it, if any.
    */
   reportEmptyAdditionalProperties(
     collector: DiagnosticCollector,
-    location: ISpecLocation | null,
+    location: IDiagnosticLocation,
   ): void {
     collector.add(
-      this.build(
+      this.buildLocated(
         'Unsupported/EmptyAdditionalProperties',
         DiagnosticSeverity.warning,
         location,
@@ -215,11 +211,11 @@ export class SpecDiagnosticService {
    * on.
    *
    * @param collector - the run's collector.
-   * @param location - the `propertyNames` key, or `null` when it cannot be placed.
+   * @param location - the `propertyNames` key, and the transform that wrote it, if any.
    */
-  reportPropertyNames(collector: DiagnosticCollector, location: ISpecLocation | null): void {
+  reportPropertyNames(collector: DiagnosticCollector, location: IDiagnosticLocation): void {
     collector.add(
-      this.build(
+      this.buildLocated(
         'Unsupported/PropertyNames',
         DiagnosticSeverity.warning,
         location,
@@ -234,13 +230,15 @@ export class SpecDiagnosticService {
     location: ISpecLocation | null,
     message: string,
   ): IDiagnostic {
-    return {
-      code,
-      severity,
-      message,
-      location: { spec: location, config: null },
-      target: null,
-      fix: null,
-    };
+    return this.buildLocated(code, severity, { spec: location, config: null }, message);
+  }
+
+  private buildLocated(
+    code: string,
+    severity: DiagnosticSeverity,
+    location: IDiagnosticLocation,
+    message: string,
+  ): IDiagnostic {
+    return { code, severity, message, location, target: null, fix: null };
   }
 }

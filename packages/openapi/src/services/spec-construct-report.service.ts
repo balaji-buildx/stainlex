@@ -1,4 +1,4 @@
-import type { DiagnosticCollector, ISpecLocation } from '@stainlex/diagnostics';
+import type { DiagnosticCollector, IDiagnosticLocation } from '@stainlex/diagnostics';
 
 import type { IConstructReportRun } from '../interfaces/i-construct-report-run.js';
 import type { IOpenApiComponents } from '../interfaces/i-openapi-components.js';
@@ -216,8 +216,8 @@ export class SpecConstructReportService {
     }
   }
 
-  private locate(run: IConstructReportRun, segments: readonly string[]): ISpecLocation | null {
-    return this.specPointerService.locateNearest(
+  private locate(run: IConstructReportRun, segments: readonly string[]): IDiagnosticLocation {
+    return this.specPointerService.locateNode(
       run.positions,
       this.specPointerService.format(segments),
     );

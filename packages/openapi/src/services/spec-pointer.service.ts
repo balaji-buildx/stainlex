@@ -1,5 +1,5 @@
 import type { IJsonObject, JsonValue } from '@stainlex/config';
-import type { ISpecLocation } from '@stainlex/diagnostics';
+import type { IDiagnosticLocation, ISpecLocation } from '@stainlex/diagnostics';
 import type { IParsedYaml } from '@stainlex/source-positions';
 
 import type { IPointerPositionIndex } from '../interfaces/i-pointer-position-index.js';
@@ -137,6 +137,22 @@ export class SpecPointerService {
     return {
       positionOf: (jsonPointer) => locationsByPointer.get(jsonPointer) ?? null,
       configOriginOf: () => null,
+    };
+  }
+
+  /**
+   * Locates a node for a diagnostic: its spec position, or its nearest ancestor's, and the
+   * transform that wrote it.
+   *
+   * @param index - the spec's position index.
+   * @param jsonPointer - the node a finding is about, which may not exist.
+   * @returns both halves of the location. `config` names the transform entry when one wrote the
+   *   node or the subtree around it, so a transform that breaks the spec points at itself (F5).
+   */
+  locateNode(index: IPointerPositionIndex, jsonPointer: string): IDiagnosticLocation {
+    return {
+      spec: this.locateNearest(index, jsonPointer),
+      config: index.configOriginOf(jsonPointer),
     };
   }
 

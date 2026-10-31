@@ -203,12 +203,16 @@ export class TransformCommandService {
     pointers.forEach((pointer) => this.assertNotRoot(pointer));
     const { keys } = args;
     const removed = pointers.flatMap((pointer) => {
-      const node = this.specPointerService.readAt(outcome.data, pointer);
-      return keys === undefined || !this.isObject(node)
-        ? [pointer]
-        : keys
-            .filter((key) => Object.hasOwn(node, key))
-            .map((key) => this.specPointerService.childOf(pointer, key));
+      if (keys === undefined) {
+        return [pointer];
+      }
+      const node = this.requireObject(
+        this.specPointerService.readAt(outcome.data, pointer),
+        pointer,
+      );
+      return keys
+        .filter((key) => Object.hasOwn(node, key))
+        .map((key) => this.specPointerService.childOf(pointer, key));
     });
     return removed
       .map((pointer) => this.specPointerService.parse(pointer) ?? [])
@@ -239,14 +243,7 @@ export class TransformCommandService {
     location: IConfigLocation | null,
   ): ITransformOutcome {
     const source = this.transformTargetService.resolveSource(outcome.data, args.from);
-    const destinations = this.transformTargetService.resolveDestinations(outcome.data, args.to);
-    const [destination] = destinations;
-    if (destination === undefined || destinations.length > 1) {
-      throw new TransformFailedException(
-        TransformFailureKind.notSingleMatch,
-        `to ${JSON.stringify(args.to ?? null)} matched ${String(destinations.length)} nodes, and must match exactly one`,
-      );
-    }
+    const destination = this.requireMoveDestination(outcome, args, source);
     this.assertNotRoot(source);
     if (destination === source) {
       return outcome;
@@ -261,6 +258,32 @@ export class TransformCommandService {
     this.assertCreatable(outcome, destination);
     const copied = this.transformEditService.copy(outcome, source, destination, location);
     return this.transformEditService.remove(copied, source);
+  }
+
+  /**
+   * Resolves the one destination of `move`. A destination inside the source would be removed
+   * with it, so the move would lose the node; it fails instead (UNCONFIRMED, D38).
+   */
+  private requireMoveDestination(
+    outcome: ITransformOutcome,
+    args: ITransformArgsConfig,
+    source: string,
+  ): string {
+    const destinations = this.transformTargetService.resolveDestinations(outcome.data, args.to);
+    const [destination] = destinations;
+    if (destination === undefined || destinations.length > 1) {
+      throw new TransformFailedException(
+        TransformFailureKind.notSingleMatch,
+        `to ${JSON.stringify(args.to ?? null)} matched ${String(destinations.length)} nodes, and must match exactly one`,
+      );
+    }
+    if (destination.startsWith(`${source}/`)) {
+      throw new TransformFailedException(
+        TransformFailureKind.notSingleMatch,
+        `to ${destination} is inside from ${source}, so the move would remove what it moved`,
+      );
+    }
+    return destination;
   }
 
   private assertNotRoot(pointer: string): void {

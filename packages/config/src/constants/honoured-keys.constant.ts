@@ -15,8 +15,9 @@
  * `targets.typescript.options.package_manager` are the edition opt-out keys task 4 reads.
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
- * `openapi.transformations` is their deprecated spelling: validation copies it under `transforms`,
- * so the same entries are applied whichever spelling the file uses.
+ * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
+ * copies it under `transforms` when `transforms` is unset, so the same entries are applied
+ * whichever spelling the file uses, and an unknown argument is reported under either.
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -60,4 +61,15 @@ export const honouredKeys: readonly string[] = [
   'openapi.transforms[].args.from',
   'openapi.transforms[].args.to',
   'openapi.transformations',
+  'openapi.transformations[].command',
+  'openapi.transformations[].reason',
+  'openapi.transformations[].args',
+  'openapi.transformations[].args.target',
+  'openapi.transformations[].args.target[].matches_schema',
+  'openapi.transformations[].args.target[].ignore',
+  'openapi.transformations[].args.value',
+  'openapi.transformations[].args.template',
+  'openapi.transformations[].args.keys',
+  'openapi.transformations[].args.from',
+  'openapi.transformations[].args.to',
 ];

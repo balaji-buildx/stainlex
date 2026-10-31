@@ -15,8 +15,12 @@ export interface IPointerPositionIndex {
    * @returns where the node's key (or sequence item) starts, in the file the node was read from,
    *   or `null` when the spec has no such node.
    * @remarks
-   * After a transform removed a node, its pointer, or the last index of an array that shrank, can
-   * still answer the line it was read from. Every node that exists is mapped exactly.
+   * A node a transform wrote answers `null`, because no spec file holds it; `configOriginOf`
+   * names the entry instead. A node a transform copied or moved answers the line it was copied
+   * from. A pointer that no longer exists, such as one a transform removed, can still answer the
+   * line it was read from, so callers ask only about nodes that exist, or walk up to one that
+   * does. When the transforms came without config positions, written nodes have no config origin
+   * and so are not recognised as written.
    */
   positionOf(jsonPointer: string): ISpecLocation | null;
   /**

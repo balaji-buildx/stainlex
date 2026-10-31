@@ -419,9 +419,16 @@ openapi:
     - command: remove
       reason: Drops the internal marker.
       args:
-        target: $.paths['/internal']
+        target:
+          - $.paths['/internal']
+          - matches_schema: '{"type":"object"}'
+            ignore: $.components.schemas.Ignored
+        value: unused
+        template: false
         keys:
           - x-internal
+        from: $.paths['/old']
+        to: $.paths['/new']
   code_samples:
     readme: true
     redocly: true

@@ -29,6 +29,11 @@ interface ITransformRun {
   diagnostics: readonly IDiagnostic[];
 }
 
+interface IInvalidRun {
+  spec: ISpecDocument | null;
+  diagnostics: readonly IDiagnostic[];
+}
+
 afterAll(() => {
   rmSync(temporaryDirectory, { recursive: true, force: true });
 });
@@ -41,6 +46,21 @@ afterAll(() => {
  * @returns the loaded spec and every diagnostic the config and the load raised.
  */
 async function loadWithTransforms(openapiLines: string, path = specPath): Promise<ITransformRun> {
+  const { spec, diagnostics } = await loadAllowingInvalid(openapiLines, path);
+  if (spec === null) {
+    throw new Error(`the spec did not load: ${JSON.stringify(diagnostics)}`);
+  }
+  return { spec, diagnostics };
+}
+
+/**
+ * Loads like {@link loadWithTransforms}, but returns a spec that is not valid OpenAPI as `null`.
+ *
+ * @param openapiLines - the lines under `openapi:`, already indented by two spaces.
+ * @param path - the spec to load.
+ * @returns the loaded spec, or `null`, and every diagnostic.
+ */
+async function loadAllowingInvalid(openapiLines: string, path = specPath): Promise<IInvalidRun> {
   const configPath = join(temporaryDirectory, 'stainless.yml');
   writeFileSync(configPath, `organization: { name: acme }\nopenapi:\n${openapiLines}`);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
@@ -55,9 +75,6 @@ async function loadWithTransforms(openapiLines: string, path = specPath): Promis
     },
     collector,
   );
-  if (spec === null) {
-    throw new Error(`the spec did not load: ${JSON.stringify(collector.list())}`);
-  }
   return { spec, diagnostics: collector.list() };
 }
 
@@ -208,6 +225,45 @@ describe('SpecTransformService', () => {
     expect(spec.positions.positionOf('/paths/~1accounts/get/parameters/0')).toEqual(
       expect.objectContaining({ line: 15, jsonPointer: '/paths/~1accounts/get/parameters/1' }),
     );
+  });
+
+  it('a transform that breaks the spec is located at its entry, with no stale spec line', async () => {
+    const { spec, diagnostics } = await loadAllowingInvalid(
+      [
+        '  transforms:',
+        '    - command: update',
+        '      args: { target: "$.components.schemas.Account.properties.name", value: { type: 42 } }',
+      ].join('\n'),
+    );
+    const notValid = withCode(diagnostics, 'OAS/NotValid');
+
+    expect(spec).toBeNull();
+    expect(notValid.length).toBeGreaterThan(0);
+    for (const { location } of notValid) {
+      expect(location.config?.keyPath).toBe('openapi.transforms[0]');
+      expect(location.spec?.jsonPointer).toBe('/components/schemas/Account/properties');
+    }
+  });
+
+  it('an index a remove vacated and an append reused answers no stale line', async () => {
+    const { spec } = await loadWithTransforms(
+      [
+        '  transforms:',
+        '    - command: remove',
+        '      args: { target: "$.paths./accounts.get.parameters[0]" }',
+        '    - command: append',
+        '      args:',
+        '        target: "$.paths./accounts.get.parameters"',
+        '        value: { name: page, in: query, schema: { type: integer } }',
+      ].join('\n'),
+    );
+
+    expect(spec.positions.positionOf('/paths/~1accounts/get/parameters/1')).toBeNull();
+    expect(spec.positions.positionOf('/paths/~1accounts/get/parameters/1/name')).toBeNull();
+    expect(spec.positions.configOriginOf('/paths/~1accounts/get/parameters/1')).toEqual(
+      expect.objectContaining({ keyPath: 'openapi.transforms[1]' }),
+    );
+    expect(spec.positions.positionOf('/paths/~1accounts/get/parameters/0')?.line).toBe(15);
   });
 
   it('a moved node keeps its source line under its new pointer', async () => {

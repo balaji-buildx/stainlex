@@ -197,6 +197,16 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('reports an unknown argument under the deprecated openapi.transformations as under transforms', () => {
+    expect(summarise(reportFixture('openapi-transformations-unknown-arg.yml'))).toEqual([
+      [
+        'Config/UndocumentedKey',
+        DiagnosticSeverity.warning,
+        'openapi.transformations[0].args.object',
+      ],
+    ]);
+  });
+
   it('reports nothing for an empty document', () => {
     expect(reportFixture('empty.yml')).toEqual([]);
   });

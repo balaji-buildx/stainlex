@@ -166,7 +166,7 @@ describe('F5 acceptance', () => {
     );
   });
 
-  it('a dangling $ref a transform wrote is reported at the spec node and at the config entry', async () => {
+  it('a dangling $ref a transform wrote is reported at the config entry and the nearest spec node', async () => {
     const { diagnostics } = await buildWithTransforms(
       [
         '    - command: update',
@@ -178,8 +178,7 @@ describe('F5 acceptance', () => {
     const [notFound] = diagnostics.filter(({ code }) => code === 'OAS/ReferenceNotFound');
 
     expect(notFound?.location.config?.keyPath).toBe('openapi.transforms[0]');
-    expect(notFound?.location.spec?.jsonPointer).toBe(
-      '/components/schemas/Account/properties/name',
-    );
+    // The written $ref is in no spec file, so the spec half names the nearest node that is.
+    expect(notFound?.location.spec?.jsonPointer).toBe('/components/schemas/Account/properties');
   });
 });
