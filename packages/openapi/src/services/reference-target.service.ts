@@ -154,6 +154,7 @@ export class ReferenceTargetService {
       run.collector,
       this.locateReference(context),
       message,
+      null,
     );
     return null;
   }

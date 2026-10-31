@@ -254,6 +254,33 @@ describe('TransformCommandService', () => {
     ]);
   });
 
+  it('copy onto a node placed from another file keeps no origin of the node it replaced', () => {
+    const outcome = transformCommandService.run(
+      TransformCommand.copy,
+      { from: '$.components.schemas.User', to: '$.components.schemas.Order' },
+      {
+        data: document,
+        origins: [
+          { pointerPrefix: '', file: 'openapi.yaml', sourcePointer: '' },
+          {
+            pointerPrefix: '/components/schemas/Order',
+            file: 'order.yaml',
+            sourcePointer: '/Order',
+          },
+        ],
+        configOrigins: [],
+      },
+      entryLocation,
+    );
+
+    expect(outcome.origins.filter(({ file }) => file === 'order.yaml')).toEqual([]);
+    expect(outcome.origins).toContainEqual({
+      pointerPrefix: '/components/schemas/Order',
+      file: 'openapi.yaml',
+      sourcePointer: '/components/schemas/User',
+    });
+  });
+
   it('copy cannot create an array index and needs exactly one source', () => {
     expect(runFailing(TransformCommand.copy, { from: '$.info.title', to: '$.tags[9]' }).kind).toBe(
       TransformFailureKind.cannotCreateIndex,

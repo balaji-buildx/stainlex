@@ -165,4 +165,21 @@ describe('F5 acceptance', () => {
       expect.objectContaining({ keyPath: 'openapi.transforms[0]' }),
     );
   });
+
+  it('a dangling $ref a transform wrote is reported at the spec node and at the config entry', async () => {
+    const { diagnostics } = await buildWithTransforms(
+      [
+        '    - command: update',
+        '      args:',
+        '        target: "$.components.schemas.Account.properties.name"',
+        "        value: { $ref: '#/components/schemas/Missing' }",
+      ].join('\n'),
+    );
+    const [notFound] = diagnostics.filter(({ code }) => code === 'OAS/ReferenceNotFound');
+
+    expect(notFound?.location.config?.keyPath).toBe('openapi.transforms[0]');
+    expect(notFound?.location.spec?.jsonPointer).toBe(
+      '/components/schemas/Account/properties/name',
+    );
+  });
 });

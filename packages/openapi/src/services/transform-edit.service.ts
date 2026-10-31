@@ -62,7 +62,8 @@ export class TransformEditService {
    * @param source - the node copied.
    * @param destination - where the clone goes.
    * @param location - the entry the clone belongs to, or `null`.
-   * @returns the spec after the edit; the clone's nodes keep the source lines of the originals.
+   * @returns the spec after the edit; the clone's nodes keep the source lines of the originals,
+   *   and nothing of the node it replaced, which may have come from another file, still applies.
    */
   copy(
     outcome: ITransformOutcome,
@@ -72,12 +73,14 @@ export class TransformEditService {
   ): ITransformOutcome {
     const value = structuredClone(this.specPointerService.readAt(outcome.data, source) ?? null);
     const written = this.write(outcome, destination, value, location);
-    const rebased = this.originMappedPositionIndexService.rebaseOrigins(
-      outcome.origins,
-      source,
-      destination,
-    );
-    return { ...written, origins: [...written.origins, ...rebased] };
+    const origins = this.originMappedPositionIndexService;
+    return {
+      ...written,
+      origins: [
+        ...origins.dropOrigins(written.origins, [destination]),
+        ...origins.rebaseOrigins(outcome.origins, source, destination),
+      ],
+    };
   }
 
   /**

@@ -1,4 +1,4 @@
-import type { DiagnosticCollector, ISpecLocation } from '@stainlex/diagnostics';
+import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { Ajv, ValidateFunction } from 'ajv';
 
 import type { IOpenApiSchema } from '../interfaces/i-openapi-schema.js';
@@ -57,10 +57,12 @@ export class ReferenceResolverService {
     }
     const target = this.lookUp(spec, reference);
     if (target === null) {
+      const jsonPointer = this.locateReference(spec, reference);
       this.specDiagnosticService.reportReferenceNotFound(
         collector,
-        this.locateReference(spec, reference),
+        this.specPointerService.locateNearest(spec.positions, jsonPointer),
         `The reference '${reference}' points at nothing in this spec.`,
+        spec.positions.configOriginOf(jsonPointer),
       );
     }
     return target;
@@ -102,12 +104,11 @@ export class ReferenceResolverService {
   }
 
   /**
-   * Finds the position of the first `$ref` key whose value is the reference, or of the root.
+   * Finds the pointer of the first `$ref` key whose value is the reference, or the root's.
    */
-  private locateReference(spec: ISpecDocument, reference: string): ISpecLocation | null {
+  private locateReference(spec: ISpecDocument, reference: string): string {
     const segments = this.findReferenceSegments(spec.document, reference, []);
-    const jsonPointer = segments === null ? '' : this.specPointerService.format(segments);
-    return this.specPointerService.locateNearest(spec.positions, jsonPointer);
+    return segments === null ? '' : this.specPointerService.format(segments);
   }
 
   private findReferenceSegments(

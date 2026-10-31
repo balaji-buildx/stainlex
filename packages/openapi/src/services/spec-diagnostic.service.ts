@@ -1,6 +1,7 @@
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
+  type IConfigLocation,
   type IDiagnostic,
   type ISpecLocation,
   PipelineStoppedException,
@@ -99,13 +100,21 @@ export class SpecDiagnosticService {
    * @param collector - the run's collector.
    * @param location - the `$ref` key, or `null` when it cannot be placed.
    * @param message - what the reference is and why it does not resolve.
+   * @param configLocation - the transform that wrote the `$ref`, or `null` when none did (F5).
    */
   reportReferenceNotFound(
     collector: DiagnosticCollector,
     location: ISpecLocation | null,
     message: string,
+    configLocation: IConfigLocation | null,
   ): void {
-    collector.add(this.build('OAS/ReferenceNotFound', DiagnosticSeverity.error, location, message));
+    const diagnostic = this.build(
+      'OAS/ReferenceNotFound',
+      DiagnosticSeverity.error,
+      location,
+      message,
+    );
+    collector.add({ ...diagnostic, location: { spec: location, config: configLocation } });
   }
 
   /**
