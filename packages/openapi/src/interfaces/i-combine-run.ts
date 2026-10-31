@@ -28,6 +28,10 @@ export interface ICombineRun {
   sourceFiles: ISpecSourceFile[];
   /** The identity of each file in `sourceFiles`. */
   sourceFileKeys: Set<string>;
-  /** Each file's own position index. */
+  /** Each file's own position index, by the one spelling of the file's path the combine uses. */
   positionsByFile: Map<string, IPointerPositionIndex>;
+  /** The spelling the combine uses for each file, by the file's identity. */
+  canonicalFiles: Map<string, string>;
+  /** The canonical spelling of each other spelling of a file's path that a later root used. */
+  fileAliases: Map<string, string>;
 }

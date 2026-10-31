@@ -1,16 +1,51 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import type { IBundledSpec } from '../interfaces/i-bundled-spec.js';
+import type { IPointerPositionIndex } from '../interfaces/i-pointer-position-index.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { createOpenapiModule } from '../openapi.module.js';
+import { ComponentPlacementService } from './component-placement.service.js';
+import { OriginMappedPositionIndexService } from './origin-mapped-position-index.service.js';
+import { ReferenceTargetService } from './reference-target.service.js';
+import { SpecCombinerService } from './spec-combiner.service.js';
+import { SpecDiagnosticService } from './spec-diagnostic.service.js';
+import { SpecParserService } from './spec-parser.service.js';
+import { SpecPointerService } from './spec-pointer.service.js';
+import { SpecTopLevelMergeService } from './spec-top-level-merge.service.js';
 
-const { specLoaderService } = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
+const { yamlSourceService } = createSourcePositionsModule();
+const { specLoaderService } = createOpenapiModule(yamlSourceService);
+const specPointerService = new SpecPointerService();
+const specDiagnosticService = new SpecDiagnosticService();
+const componentPlacementService = new ComponentPlacementService(
+  specPointerService,
+  specDiagnosticService,
+);
+const referenceTargetService = new ReferenceTargetService(
+  new SpecParserService(yamlSourceService, specPointerService, specDiagnosticService),
+  specPointerService,
+  specDiagnosticService,
+);
+const combiner = new SpecCombinerService({
+  specPointerService,
+  specDiagnosticService,
+  componentPlacementService,
+  specTopLevelMergeService: new SpecTopLevelMergeService(
+    specPointerService,
+    specDiagnosticService,
+    componentPlacementService,
+    referenceTargetService,
+  ),
+  referenceTargetService,
+  originMappedPositionIndexService: new OriginMappedPositionIndexService(),
+});
 
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-spec-combiner-'));
 
@@ -306,5 +341,135 @@ describe('SpecCombinerService', () => {
       'x-new': 'kept',
     });
     expect(spec?.positions.positionOf('/x-new')?.file).toMatch(/ext-b\.yaml$/);
+  });
+
+  it('a later root whose servers differ from the first is one OAS/ConflictingComponent at its servers key', async () => {
+    const first = writeRoot('srv-a.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'servers: [{url: "https://a.example.com"}]',
+      'paths: {}',
+    ]);
+    const second = writeRoot('srv-b.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: B, version: "1"}',
+      'servers: [{url: "https://b.example.com"}]',
+      'paths: {}',
+    ]);
+    const { spec, diagnostics } = await combinePaths([first, second]);
+    const conflicts = withCode(diagnostics, 'OAS/ConflictingComponent');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.message).toContain("'servers'");
+    expect(conflicts[0]?.location.spec).toMatchObject({ jsonPointer: '/servers' });
+    expect(conflicts[0]?.location.spec?.file).toMatch(/srv-b\.yaml$/);
+    expect(spec?.bundledDocument.servers).toEqual([{ url: 'https://a.example.com' }]);
+  });
+
+  it('a later root that sets security while the first sets none is one conflict', async () => {
+    const first = writeRoot('sec-a.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'paths: {}',
+    ]);
+    const second = writeRoot('sec-b.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: B, version: "1"}',
+      'security: [{apiKey: []}]',
+      'paths: {}',
+    ]);
+    const { diagnostics } = await combinePaths([first, second]);
+    const conflicts = withCode(diagnostics, 'OAS/ConflictingComponent');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.message).toContain("'security'");
+    expect(conflicts[0]?.location.spec?.file).toMatch(/sec-b\.yaml$/);
+  });
+
+  it('a later root without servers or security raises nothing', async () => {
+    const first = writeRoot('none-a.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'servers: [{url: "https://a.example.com"}]',
+      'security: [{apiKey: []}]',
+      'paths: {}',
+    ]);
+    const second = writeRoot('none-b.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: B, version: "1"}',
+      'paths: {}',
+    ]);
+    const { diagnostics } = await combinePaths([first, second]);
+    expect(withCode(diagnostics, 'OAS/ConflictingComponent')).toHaveLength(0);
+  });
+
+  it('two duplicate operations across roots are two OAS/DuplicateOperation diagnostics', async () => {
+    const lines = [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'paths:',
+      '  /x:',
+      '    get: {responses: {"200": {description: ok}}}',
+      '  /y:',
+      '    get: {responses: {"200": {description: ok}}}',
+    ];
+    const first = writeRoot('dups-a.yaml', lines);
+    const second = writeRoot('dups-b.yaml', lines);
+    const { diagnostics } = await combinePaths([first, second]);
+    const duplicates = withCode(diagnostics, 'OAS/DuplicateOperation');
+    expect(duplicates).toHaveLength(2);
+    expect(duplicates.map((duplicate) => duplicate.message)).toEqual([
+      expect.stringContaining('get /x'),
+      expect.stringContaining('get /y'),
+    ]);
+  });
+
+  it('a path item that is not a mapping in the first root is a conflict, not dropped, when a later root differs', async () => {
+    const first = writeRoot('null-a.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'paths:',
+      '  /x: ~',
+    ]);
+    const second = writeRoot('null-b.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: B, version: "1"}',
+      'paths:',
+      '  /x:',
+      '    get: {responses: {"200": {description: ok}}}',
+    ]);
+    const { diagnostics } = await combinePaths([first, second]);
+    const conflicts = withCode(diagnostics, 'OAS/ConflictingComponent');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.message).toContain("paths entry '/x'");
+    expect(conflicts[0]?.location.spec?.file).toMatch(/null-b\.yaml$/);
+  });
+
+  it('one file reached under two spellings is one entry in positionsByFile, named by one spelling in every origin', () => {
+    const directory = join(temporaryDirectory, 'spellings');
+    mkdirSync(join(directory, 'sub'), { recursive: true });
+    const sharedPath = join(directory, 'shared.yaml');
+    writeFileSync(sharedPath, 'type: object\n');
+    const firstSpelling = sharedPath.split(sep).join('/');
+    const secondSpelling = `${firstSpelling.slice(0, -'shared.yaml'.length)}sub/../shared.yaml`;
+    const positions: IPointerPositionIndex = { positionOf: () => null, configOriginOf: () => null };
+    const rootReading = (file: string, path: string): IBundledSpec => ({
+      data: {
+        openapi: '3.0.3',
+        info: { title: 't', version: '1' },
+        paths: { [path]: { get: { responses: {} } } },
+      },
+      origins: [{ pointerPrefix: '', file, sourcePointer: '' }],
+      sourceFiles: [{ path: file, rawBytes: new Uint8Array(), isRemote: false }],
+      positionsByFile: new Map([[file, positions]]),
+    });
+
+    const combined = combiner.combine(
+      [rootReading(firstSpelling, '/p'), rootReading(secondSpelling, '/q')],
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    expect([...combined.positionsByFile.keys()]).toEqual([firstSpelling]);
+    expect(combined.sourceFiles).toHaveLength(1);
+    expect(combined.origins.every((origin) => origin.file === firstSpelling)).toBe(true);
+    expect(combined.origins.map((origin) => origin.pointerPrefix)).toContain('/paths/~1q');
   });
 });

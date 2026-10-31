@@ -1,4 +1,5 @@
 import {
+  copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -439,6 +440,27 @@ ${text}`,
       failedTargets: [],
       error: null,
       isFailing: false,
+    });
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('stops a build on duplicate operations across --spec roots: every duplicate reported, nothing written', async () => {
+    const request = prepareFixture('stainless.yml', (text) => text);
+    copyFileSync(
+      join(request.startDirectory, 'openapi.yml'),
+      join(request.startDirectory, 'second.yml'),
+    );
+
+    const outcome = await core.build({ ...request, specOverrides: ['openapi.yml', 'second.yml'] });
+
+    const codes = outcome.diagnostics.map((diagnostic) => diagnostic.code);
+    expect(codes.length).toBeGreaterThan(1);
+    expect(new Set(codes)).toEqual(new Set(['OAS/DuplicateOperation']));
+    expect(outcome).toMatchObject({
+      writtenTargets: [],
+      failedTargets: [],
+      error: null,
+      isFailing: true,
     });
     expect(existsSync(outputPathOf(request))).toBe(false);
   });

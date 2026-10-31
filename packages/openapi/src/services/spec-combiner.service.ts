@@ -90,6 +90,8 @@ export class SpecCombinerService {
       sourceFiles: [],
       sourceFileKeys: new Set(),
       positionsByFile: new Map(),
+      canonicalFiles: new Map(),
+      fileAliases: new Map(),
     };
   }
 
@@ -114,7 +116,8 @@ export class SpecCombinerService {
   }
 
   /**
-   * Records a root's source files and positions, skipping a file an earlier root already read.
+   * Records a root's source files and positions, skipping a file an earlier root already read,
+   * whatever the spelling of its path: the first spelling is the one every origin names.
    */
   private addFiles(root: IBundledSpec, run: ICombineRun): void {
     for (const file of root.sourceFiles) {
@@ -125,8 +128,13 @@ export class SpecCombinerService {
       }
     }
     for (const [file, positions] of root.positionsByFile) {
-      if (!run.positionsByFile.has(file)) {
+      const key = this.parts.referenceTargetService.toFileKey(file);
+      const canonical = run.canonicalFiles.get(key);
+      if (canonical === undefined) {
+        run.canonicalFiles.set(key, file);
         run.positionsByFile.set(file, positions);
+      } else if (canonical !== file) {
+        run.fileAliases.set(file, canonical);
       }
     }
   }
@@ -164,6 +172,7 @@ export class SpecCombinerService {
    * of those it has.
    */
   private addPathItems(merge: IRootMerge, section: string): void {
+    const placement = this.parts.componentPlacementService;
     const items = merge.run.pathSections.get(section) ?? new Map<string, JsonValue>();
     merge.run.pathSections.set(section, items);
     for (const [name, item] of Object.entries(this.toObject(merge.root.data[section]))) {
@@ -172,8 +181,15 @@ export class SpecCombinerService {
         items.set(name, item);
         const pointer = this.parts.specPointerService.format([section, name]);
         merge.keptSubtrees.push({ rootPointer: pointer, combinedPointer: pointer });
-      } else if (this.parts.componentPlacementService.isJsonObject(existing)) {
-        items.set(name, this.mergePathItem(merge, [section, name], existing, this.toObject(item)));
+      } else if (placement.isJsonObject(existing) && placement.isJsonObject(item)) {
+        items.set(name, this.mergePathItem(merge, [section, name], existing, item));
+      } else if (!isDeepStrictEqual(existing, item)) {
+        const pointer = this.parts.specPointerService.format([section, name]);
+        this.parts.specTopLevelMergeService.reportDifferingValue(
+          merge,
+          { first: pointer, second: pointer },
+          `${section} entry '${name}'`,
+        );
       }
     }
   }
@@ -223,16 +239,21 @@ export class SpecCombinerService {
    */
   private addComponents(merge: IRootMerge): void {
     const { run } = merge;
+    const placement = this.parts.componentPlacementService;
     for (const [section, entries] of Object.entries(this.toObject(merge.root.data.components))) {
       const current = run.components.get(section);
       if (current === undefined) {
         run.components.set(section, entries);
         const pointer = this.parts.specPointerService.format(['components', section]);
         merge.keptSubtrees.push({ rootPointer: pointer, combinedPointer: pointer });
-      } else if (this.parts.componentPlacementService.isJsonObject(current)) {
-        run.components.set(
-          section,
-          this.addEntries(merge, section, current, this.toObject(entries)),
+      } else if (placement.isJsonObject(current) && placement.isJsonObject(entries)) {
+        run.components.set(section, this.addEntries(merge, section, current, entries));
+      } else if (!isDeepStrictEqual(current, entries)) {
+        const pointer = this.parts.specPointerService.format(['components', section]);
+        this.parts.specTopLevelMergeService.reportDifferingValue(
+          merge,
+          { first: pointer, second: pointer },
+          `components section '${section}'`,
         );
       }
     }
@@ -290,7 +311,7 @@ export class SpecCombinerService {
     if (covering !== null) {
       run.origins.push({
         pointerPrefix: combinedPointer,
-        file: covering.file,
+        file: run.fileAliases.get(covering.file) ?? covering.file,
         sourcePointer: `${covering.sourcePointer}${rootPointer.slice(covering.pointerPrefix.length)}`,
       });
     }
@@ -299,6 +320,7 @@ export class SpecCombinerService {
         .filter((origin) => origin.pointerPrefix.startsWith(`${rootPointer}/`))
         .map((origin) => ({
           ...origin,
+          file: run.fileAliases.get(origin.file) ?? origin.file,
           pointerPrefix: `${combinedPointer}${origin.pointerPrefix.slice(rootPointer.length)}`,
         })),
     );
