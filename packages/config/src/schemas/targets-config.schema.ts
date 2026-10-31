@@ -122,7 +122,10 @@ const typescriptTarget: SchemaObject = {
         migrated_version: text('The version string the guide migrates to.'),
       }),
       enable_treeshaking: flag('Lets users import a subset of resources for smaller bundles.'),
-      package_manager: choice(['pnpm', 'yarn', 'npm'], 'The package manager that builds the SDK.'),
+      package_manager: choice(
+        ['pnpm', 'yarn', 'npm'],
+        'The package manager that builds the SDK; npm is UNCONFIRMED (the reference lists pnpm and yarn; only a docs comment shows npm).',
+      ),
       mcp_server: mcpServerSchema,
     }),
   }),

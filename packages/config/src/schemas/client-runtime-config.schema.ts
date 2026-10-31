@@ -29,7 +29,12 @@ export const environmentsSchema: SchemaObject = mapOf(
   'Named base URLs, by environment name. The first one listed is the default.',
 );
 
-/** `security`: alternative sets of schemes that satisfy authentication, each mapping to scopes. */
+/**
+ * `security`: alternative sets of schemes that satisfy authentication, each mapping to scopes.
+ *
+ * @remarks
+ * Each entry maps scheme names to scopes; an empty entry means no auth is accepted. Typed from the reference, not enforced against the spec.
+ */
 export const securitySchema: SchemaObject = {
   type: 'array',
   items: mapOf(textList('Scopes needed from this scheme.'), 'A scheme name mapped to its scopes.'),
@@ -43,7 +48,12 @@ const oauthFlowSchema: SchemaObject = group('One OAuth 2.0 flow.', {
   scopes: { type: 'object', description: 'The scopes the flow offers, with their descriptions.' },
 });
 
-/** `security_schemes`: scheme definitions, in the OpenAPI shapes plus `x-stainless-auth`. */
+/**
+ * `security_schemes`: scheme definitions, in the OpenAPI shapes plus `x-stainless-auth`.
+ *
+ * @remarks
+ * The scheme shapes are OpenAPI's, so only the documented keys are typed and the rest stay open.
+ */
 export const securitySchemesSchema: SchemaObject = mapOf(
   group('One security scheme, written as in OpenAPI.', {
     type: choice(['http', 'apiKey', 'oauth2'], 'The kind of scheme.'),
@@ -89,7 +99,12 @@ const clientOptionSchema: SchemaObject = group(
   ['type'],
 );
 
-/** `client_settings`: constructor options, default headers, retries, timeouts and idempotency. */
+/**
+ * `client_settings`: constructor options, default headers, retries, timeouts and idempotency.
+ *
+ * @remarks
+ * Backs the F2 acceptance that the schema offers `read_env` with a description under `client_settings.opts.*`. Durations accept milliseconds or ISO 8601.
+ */
 export const clientSettingsSchema: SchemaObject = group(
   'Settings for the generated client: options, headers, retries and timeouts.',
   {
@@ -119,13 +134,23 @@ export const clientSettingsSchema: SchemaObject = group(
   },
 );
 
-/** `query_settings`: how nested objects and arrays are written into a query string. */
+/**
+ * `query_settings`: how nested objects and arrays are written into a query string.
+ *
+ * @remarks
+ * Enum values come from the reference; the defaults it documents are applied by the F19 writer, not here.
+ */
 export const querySettingsSchema: SchemaObject = group('Query-string serialisation.', {
   nested_format: choice(['brackets', 'dots'], 'Writes nested objects as a[b]=c or a.b=c.'),
   array_format: choice(arrayFormats, 'How arrays are written into query strings.'),
 });
 
-/** `multipart_settings`: how arrays are written into multipart bodies. */
+/**
+ * `multipart_settings`: how arrays are written into multipart bodies.
+ *
+ * @remarks
+ * Unset means each language keeps its own default, so the schema states none.
+ */
 export const multipartSettingsSchema: SchemaObject = group('Multipart serialisation.', {
   array_format: choice(arrayFormats, 'How arrays are written into multipart bodies.'),
 });
@@ -143,13 +168,23 @@ const paginationSchemeSchema: SchemaObject = group('A named pagination scheme.',
   continue_on_empty_items: flag('Keeps fetching after an empty page until no next page exists.'),
 });
 
-/** `pagination`: one scheme, or a list of named schemes. */
+/**
+ * `pagination`: one scheme, or a list of named schemes.
+ *
+ * @remarks
+ * Accepts a single scheme or an array of named schemes, as the reference does. Whether the scheme is honoured is the registry's concern (F13).
+ */
 export const paginationSchema: SchemaObject = {
   anyOf: [paginationSchemeSchema, { type: 'array', items: paginationSchemeSchema }],
   description: 'The page schemes that paginated methods refer to.',
 };
 
-/** `streaming`: global server-sent-event handlers, tried in order. */
+/**
+ * `streaming`: global server-sent-event handlers, tried in order.
+ *
+ * @remarks
+ * Handlers are tried in order and the first match wins; ordering is not checked here.
+ */
 export const streamingSchema: SchemaObject = group('Global SSE handling.', {
   on_event: {
     type: 'array',

@@ -1,6 +1,5 @@
 export { createConfigModule } from './config.module.js';
 export { defaultSections } from './constants/default-sections.constant.js';
-export type { DefaultSections } from './constants/default-sections.constant.js';
 export { deprecatedKeys } from './constants/deprecated-keys.constant.js';
 export { editionRegistry, topLevelEditionScope } from './constants/edition-registry.constant.js';
 export { keyOwnership } from './constants/key-ownership.constant.js';
@@ -12,6 +11,7 @@ export { OutputPathOverlapException } from './exceptions/output-path-overlap.exc
 export type { IClientOptionAuthConfig } from './interfaces/i-client-option-auth-config.js';
 export type { IClientOptionConfig } from './interfaces/i-client-option-config.js';
 export type { IClientSettingsConfig } from './interfaces/i-client-settings-config.js';
+export type { DefaultSections } from './interfaces/i-default-sections.js';
 export type { IConfigDocument } from './interfaces/i-config-document.js';
 export type { IConfigModule } from './interfaces/i-config-module.js';
 export type { IDeprecatedKey } from './interfaces/i-deprecated-key.js';

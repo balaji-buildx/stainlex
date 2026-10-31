@@ -36,6 +36,12 @@ const mcpExposure = (subject: string, extra: SchemaObject = {}): SchemaObject =>
   either(['boolean', 'object'], `Whether MCP tools are generated for ${subject}.`, {
     properties: { tags: textList('Tags that end users can filter MCP tools by.'), ...extra },
   });
+/**
+ * The `timeouts` attribute of a Terraform resource: a flag, or a name and default timeout.
+ *
+ * @remarks
+ * Shared with `targets.terraform.options.timeouts`, which overrides only the description, so the shape is written once.
+ */
 export const terraformTimeoutsSchema: SchemaObject = either(
   ['boolean', 'object'],
   'Adds a timeouts attribute to the Terraform resource.',
@@ -46,6 +52,12 @@ export const terraformTimeoutsSchema: SchemaObject = either(
     },
   },
 );
+/**
+ * The `data_source` block of a Terraform resource: a flag, or filtering and result-list settings.
+ *
+ * @remarks
+ * Shared with `targets.terraform.options.data_source`, which overrides only the description, so the shape is written once.
+ */
 export const terraformDataSourceSchema: SchemaObject = either(
   ['boolean', 'object'],
   'Whether data sources are generated, and how.',
@@ -216,7 +228,12 @@ export const resourceSchema: SchemaObject = group('A resource: a group of models
   terraform: terraformResource,
 });
 
-/** `resources`: the SDK structure, by resource name, with `$client` and `$shared` reserved. */
+/**
+ * `resources`: the SDK structure, by resource name, with `$client` and `$shared` reserved.
+ *
+ * @remarks
+ * Entries use a `$ref`, which keeps `resources.*` and `subresources.*` the same node. `$client` and `$shared` are ordinary entries to the schema.
+ */
 export const resourcesSchema: SchemaObject = mapOf(
   { $ref: '#/$defs/resource', description: 'A resource: a group of models and methods.' },
   'The SDK structure; $shared holds models only and $client holds client methods.',

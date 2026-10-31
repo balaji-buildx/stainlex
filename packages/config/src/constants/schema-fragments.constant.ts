@@ -23,7 +23,12 @@ export const languageNames: readonly string[] = [
   'openapi',
 ];
 
-/** The ISO 8601 duration form of a duration value, such as `PT60S`. */
+/**
+ * The ISO 8601 duration form of a duration value, such as `PT60S`.
+ *
+ * @remarks
+ * Kept as its own export because property access on a `SchemaObject` is untyped.
+ */
 export const durationPattern = String.raw`^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$`;
 
 /**
@@ -45,6 +50,9 @@ export const durationSchema: SchemaObject = {
  *
  * @param description - what the key does, in stainlex's own words.
  * @returns the schema node.
+ *
+ * @remarks
+ * A shorthand for the commonest property in the section schemas; it only builds a node.
  */
 export const text = (description: string): SchemaObject => ({ type: 'string', description });
 
@@ -53,6 +61,9 @@ export const text = (description: string): SchemaObject => ({ type: 'string', de
  *
  * @param description - what the key does, in stainlex's own words.
  * @returns the schema node.
+ *
+ * @remarks
+ * A shorthand that only builds a node; it adds no checking beyond `type: boolean`.
  */
 export const flag = (description: string): SchemaObject => ({ type: 'boolean', description });
 
@@ -61,6 +72,9 @@ export const flag = (description: string): SchemaObject => ({ type: 'boolean', d
  *
  * @param description - what the key does, in stainlex's own words.
  * @returns the schema node.
+ *
+ * @remarks
+ * A shorthand that only builds a node; it adds no checking beyond `type: integer`.
  */
 export const whole = (description: string): SchemaObject => ({ type: 'integer', description });
 
@@ -69,6 +83,9 @@ export const whole = (description: string): SchemaObject => ({ type: 'integer', 
  *
  * @param description - what the key does, in stainlex's own words.
  * @returns the schema node.
+ *
+ * @remarks
+ * A shorthand that only builds a node; it adds no checking beyond `type: number`.
  */
 export const real = (description: string): SchemaObject => ({ type: 'number', description });
 
@@ -77,6 +94,9 @@ export const real = (description: string): SchemaObject => ({ type: 'number', de
  *
  * @param description - what the key does, in stainlex's own words.
  * @returns the schema node.
+ *
+ * @remarks
+ * Used where the reference says "any" or "map" without a value type, so a real customer file is never rejected for it.
  */
 export const anything = (description: string): SchemaObject => ({ description });
 
@@ -86,6 +106,9 @@ export const anything = (description: string): SchemaObject => ({ description })
  * @param values - the accepted values.
  * @param description - what the key does, in stainlex's own words.
  * @returns the schema node.
+ *
+ * @remarks
+ * Enum values are copied, so a caller cannot mutate the shared constant.
  */
 export const choice = (values: readonly string[], description: string): SchemaObject => ({
   type: 'string',
@@ -98,6 +121,9 @@ export const choice = (values: readonly string[], description: string): SchemaOb
  *
  * @param description - what the key does, in stainlex's own words.
  * @returns the schema node.
+ *
+ * @remarks
+ * Items are plain strings; their meaning is described on the list.
  */
 export const textList = (description: string): SchemaObject => ({
   type: 'array',
@@ -113,6 +139,9 @@ export const textList = (description: string): SchemaObject => ({
  * @param description - what the key does, in stainlex's own words.
  * @param keywords - further keywords that apply to the object or array form.
  * @returns the schema node.
+ *
+ * @remarks
+ * Needs `allowUnionTypes` on the Ajv instance, which `createConfigModule` sets.
  */
 export const either = (
   types: readonly string[],
@@ -128,6 +157,9 @@ export const either = (
  * @param properties - the documented keys.
  * @param required - the keys the reference marks as required.
  * @returns the schema node.
+ *
+ * @remarks
+ * Keeps `additionalProperties: true` (ruling R3), so an undocumented key is reported by the registry, never rejected. `required` is used only for keys the schema already enforced.
  */
 export const group = (
   description: string,
@@ -147,6 +179,9 @@ export const group = (
  * @param entry - the schema every value must satisfy.
  * @param description - what the mapping holds, in stainlex's own words.
  * @returns the schema node.
+ *
+ * @remarks
+ * The entry schema applies to every value, whatever its name.
  */
 export const mapOf = (entry: SchemaObject, description: string): SchemaObject => ({
   type: 'object',

@@ -84,7 +84,12 @@ const exampleType = (form: string, key: string): SchemaObject =>
     [key]: text(`The ${key} to show.`),
   });
 
-/** `readme`: the code examples rendered into each SDK's README. */
+/**
+ * `readme`: the code examples rendered into each SDK's README.
+ *
+ * @remarks
+ * Slots and per-language overrides share one shape. Only `default` needs an `endpoint`, as before; other slots are typed but not required.
+ */
 export const readmeSchema: SchemaObject = group('The README example snippets.', {
   example_requests: group('The example requests.', { ...exampleSlots, ...languageOverrides }),
   example_types: group('The models used to illustrate each kind of type.', {
@@ -97,7 +102,12 @@ export const readmeSchema: SchemaObject = group('The README example snippets.', 
   include_stainless_attribution: flag('Adds a "powered by Stainless" line to the README.'),
 });
 
-/** `settings`: SDK-wide generation settings. */
+/**
+ * `settings`: SDK-wide generation settings.
+ *
+ * @remarks
+ * `normalizer` accepts `v1` and `v2` (D34). `disable_tests` is deprecated in favour of `disable_mock_tests` (see `deprecatedKeys`).
+ */
 export const settingsSchema: SchemaObject = group('SDK-wide generation settings.', {
   license: {
     anyOf: [
@@ -160,7 +170,12 @@ const codeSampleFlags: SchemaObject = Object.fromEntries(
   ),
 );
 
-/** `openapi`: spec transforms and code-sample output. */
+/**
+ * `openapi`: spec transforms and code-sample output.
+ *
+ * @remarks
+ * `transformations` is the deprecated spelling of `transforms`; both validate, and the validator raises `Config/Deprecated` for the old one.
+ */
 export const openapiSchema: SchemaObject = group('Spec transforms and code-sample output.', {
   transforms: { type: 'array', items: transformSchema, description: 'Transforms, run in order.' },
   transformations: {

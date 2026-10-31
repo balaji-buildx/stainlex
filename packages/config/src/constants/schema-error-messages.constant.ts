@@ -15,5 +15,10 @@ export const schemaErrorMessages: Readonly<Record<string, string>> = {
   pattern: 'is not in the expected format',
 };
 
-/** What a finding says when the key is present but empty (`docs:` parses as `null`). */
+/**
+ * What a finding says when the key is present but empty (`docs:` parses as `null`).
+ *
+ * @remarks
+ * Applied by `ConfigValidationService` to any finding whose value is `null`, so every type shows the same sentence.
+ */
 export const emptyValueMessage = 'must not be empty or null';

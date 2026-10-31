@@ -1,9 +1,4 @@
-import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
-
-/** The sections that may be left out of a config, with the value an absent one takes. */
-export type DefaultSections = Required<
-  Pick<IStainlessConfig, 'environments' | 'resources' | 'readme'>
->;
+import type { DefaultSections } from '../interfaces/i-default-sections.js';
 
 /**
  * The value an absent `environments`, `resources` or `readme` takes.
