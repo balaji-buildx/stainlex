@@ -9,6 +9,7 @@ import { OriginMappedPositionIndexService } from './services/origin-mapped-posit
 import { ReferenceResolverService } from './services/reference-resolver.service.js';
 import { ReferenceTargetService } from './services/reference-target.service.js';
 import { SpecBundlerService } from './services/spec-bundler.service.js';
+import { SpecCombinerService } from './services/spec-combiner.service.js';
 import { SpecDiagnosticService } from './services/spec-diagnostic.service.js';
 import { SpecLoaderService } from './services/spec-loader.service.js';
 import { SpecParserService } from './services/spec-parser.service.js';
@@ -40,16 +41,33 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
     specDiagnosticService,
     specPointerService,
   );
+  const referenceTargetService = new ReferenceTargetService(
+    specParserService,
+    specPointerService,
+    specDiagnosticService,
+  );
+  const componentPlacementService = new ComponentPlacementService(
+    specPointerService,
+    specDiagnosticService,
+  );
+  const originMappedPositionIndexService = new OriginMappedPositionIndexService();
   return {
     specLoaderService: new SpecLoaderService({
       specParserService,
       specValidationService,
       specBundlerService: new SpecBundlerService(
-        new ReferenceTargetService(specParserService, specPointerService, specDiagnosticService),
-        new ComponentPlacementService(specPointerService, specDiagnosticService),
+        referenceTargetService,
+        componentPlacementService,
         specPointerService,
       ),
-      originMappedPositionIndexService: new OriginMappedPositionIndexService(),
+      specCombinerService: new SpecCombinerService({
+        specPointerService,
+        specDiagnosticService,
+        componentPlacementService,
+        referenceTargetService,
+        originMappedPositionIndexService,
+      }),
+      originMappedPositionIndexService,
       openApiNormaliserService: new OpenApiNormaliserService(),
       specDiagnosticService,
     }),

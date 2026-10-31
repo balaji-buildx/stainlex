@@ -125,7 +125,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 | `failedTargets` | the names of targets not written because a lint or test step failed |
 | `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
 
-- **Codes `error` can hold:** `configFileNotFound` (`2`), `specFileNotFound` (`2`), `multipleSpecsNotYetSupported` (`2`),
+- **Codes `error` can hold:** `configFileNotFound` (`2`), `specFileNotFound` (`2`),
   `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
   `missingPackageName` (`1`), `invalidReadmeExample` (`1`), `unwritableSdkModel` (`1`),
   `outputWriteFailed` (`1`), `mockServerStart` (`1`). An unreadable config is

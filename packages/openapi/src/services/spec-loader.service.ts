@@ -4,6 +4,7 @@ import { sep } from 'node:path';
 
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
+import type { ILoadedRoot } from '../interfaces/i-loaded-root.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import type { ISpecLoadRequest } from '../interfaces/i-spec-load-request.js';
 import type { ISpecLoaderParts } from '../interfaces/i-spec-loader-parts.js';
@@ -25,30 +26,66 @@ export class SpecLoaderService {
   constructor(private readonly parts: ISpecLoaderParts) {}
 
   /**
-   * Loads one root spec and the files it references.
+   * Loads the root specs and the files they reference, and combines them into one document.
    *
-   * @param request - the root spec and whether remote references may be fetched. Exactly one root
-   *   is supported until several roots are combined (F1); the build stage refuses more before
-   *   asking. Locations in diagnostics report each file with `/` separators, whatever the
-   *   operating system, so output does not depend on the machine (P3).
+   * @param request - the root specs, in the order the user named them, and whether remote
+   *   references may be fetched. Locations in diagnostics report each file with `/` separators,
+   *   whatever the operating system, so output does not depend on the machine (P3).
    * @param collector - receives every finding.
    * @returns the source files, the bundled data, the typed document and the position index, or
    *   `null` when the document does not have the shape OpenAPI requires. Each such problem is an
    *   `OAS/NotValid` error in the collector, and the caller stops before building the SDK model
-   *   (ruling R28, as config R12).
-   * @throws PipelineStoppedException when the root file is missing or cannot be read (a
+   *   (ruling R28, as config R12). Several roots are one document whose `path` and
+   *   `openapiVersion` are the first root's.
+   * @throws PipelineStoppedException when a root file is missing or cannot be read (a
    *   directory, no permission), when it or a referenced file is not well-formed YAML or JSON, or
-   *   when the root is not OpenAPI 3.0.x or 3.1.x.
-   * @throws Error when the request names other than one root, which is a caller fault.
+   *   when a root is not OpenAPI 3.0.x or 3.1.x.
+   * @throws Error when the request names no root, which is a caller fault.
    */
   async load(
     request: ISpecLoadRequest,
     collector: DiagnosticCollector,
   ): Promise<ISpecDocument | null> {
     const [path] = request.specPaths;
-    if (path === undefined || request.specPaths.length > 1) {
-      throw new Error(`the spec loader takes one root spec, not ${request.specPaths.length}`);
+    if (path === undefined) {
+      throw new Error('the spec loader needs at least one root spec');
     }
+    const roots: ILoadedRoot[] = [];
+    for (const rootPath of request.specPaths) {
+      roots.push(await this.loadRoot(rootPath, collector));
+    }
+    const bundled = this.parts.specCombinerService.combine(
+      roots.map((root) => root.bundled),
+      collector,
+    );
+    const positions = this.parts.originMappedPositionIndexService.build(bundled);
+    const document = this.parts.specValidationService.validateDocument(
+      bundled.data,
+      positions,
+      collector,
+    );
+    if (document === null) {
+      return null;
+    }
+    return {
+      path,
+      sourceFiles: bundled.sourceFiles,
+      bundledDocument: bundled.data,
+      document: this.parts.openApiNormaliserService.normalise(document),
+      positions,
+      openapiVersion: roots[0]?.openapiVersion ?? '3.0',
+    };
+  }
+
+  /**
+   * Reads, parses, version-checks and bundles one root spec.
+   *
+   * @param path - the root spec file.
+   * @param collector - receives every finding.
+   * @returns the bundled root and its version.
+   * @throws PipelineStoppedException as {@link load} does.
+   */
+  private async loadRoot(path: string, collector: DiagnosticCollector): Promise<ILoadedRoot> {
     const file = path.split(sep).join('/');
     if (!existsSync(path)) {
       this.parts.specDiagnosticService.raiseFatal(
@@ -69,23 +106,7 @@ export class SpecLoaderService {
       parsed,
       collector,
     );
-    const positions = this.parts.originMappedPositionIndexService.build(bundled);
-    const document = this.parts.specValidationService.validateDocument(
-      bundled.data,
-      positions,
-      collector,
-    );
-    if (document === null) {
-      return null;
-    }
-    return {
-      path,
-      sourceFiles: bundled.sourceFiles,
-      bundledDocument: bundled.data,
-      document: this.parts.openApiNormaliserService.normalise(document),
-      positions,
-      openapiVersion,
-    };
+    return { bundled, openapiVersion };
   }
 
   /**

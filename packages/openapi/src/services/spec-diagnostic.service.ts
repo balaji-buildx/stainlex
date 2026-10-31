@@ -127,6 +127,24 @@ export class SpecDiagnosticService {
     );
   }
 
+  /**
+   * Records an operation that two combined root specs both define. The run carries on, so every
+   * duplicate is reported, and the build stage then stops on the Fatal.
+   *
+   * @param collector - the run's collector.
+   * @param location - the later root's operation.
+   * @param message - the operation and both of its locations.
+   */
+  reportDuplicateOperation(
+    collector: DiagnosticCollector,
+    location: ISpecLocation | null,
+    message: string,
+  ): void {
+    collector.add(
+      this.build('OAS/DuplicateOperation', DiagnosticSeverity.fatal, location, message),
+    );
+  }
+
   private build(
     code: string,
     severity: DiagnosticSeverity,

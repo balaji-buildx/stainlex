@@ -198,7 +198,13 @@ export class ReferenceTargetService {
     }
   }
 
-  private toFileKey(path: string): string {
+  /**
+   * Names a file by identity, so two spellings of one path are one file.
+   *
+   * @param path - a file that exists.
+   * @returns its real path, lower-cased on Windows.
+   */
+  toFileKey(path: string): string {
     const realPath = realpathSync.native(path);
     return process.platform === 'win32' ? realPath.toLowerCase() : realPath;
   }

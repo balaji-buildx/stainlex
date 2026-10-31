@@ -4,7 +4,6 @@ export { createStainlexCore } from './core.module.js';
 export { BuildStage } from './enums/build-stage.enum.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
-export { MultipleSpecsNotYetSupportedException } from './exceptions/multiple-specs-not-yet-supported.exception.js';
 export { SpecFileNotFoundException } from './exceptions/spec-file-not-found.exception.js';
 export type { IBuildOutcome } from './interfaces/i-build-outcome.js';
 export type { IBuildRequest } from './interfaces/i-build-request.js';

@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info:
+  title: Accounts side
+  version: 1.0.0
+paths:
+  /accounts:
+    get:
+      operationId: listAccounts
+      responses:
+        '200':
+          description: The accounts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+  /balances:
+    get:
+      operationId: getBalance
+      responses:
+        '200':
+          description: The balance.
+          content:
+            application/json:
+              schema:
+                $ref: ./shared.yaml#/Money
+components:
+  schemas:
+    Account:
+      type: object
+      properties:
+        id:
+          type: string
+    Card:
+      type: object
+      properties:
+        brand:
+          type: string

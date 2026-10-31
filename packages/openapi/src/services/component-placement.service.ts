@@ -11,6 +11,7 @@ import {
   schemaContainerKeys,
   schemaValueKeys,
 } from '../constants/component-section.constant.js';
+import type { IConflictLocations } from '../interfaces/i-conflict-locations.js';
 import type { IBundleRun } from '../interfaces/i-bundle-run.js';
 import type { IPlacedComponent } from '../interfaces/i-placed-component.js';
 import type { IPointerOrigin } from '../interfaces/i-pointer-origin.js';
@@ -220,19 +221,48 @@ export class ComponentPlacementService {
     return true;
   }
 
+  /**
+   * Records two definitions of one component with different content, naming both locations.
+   *
+   * @param pointer - the component's RFC 6901 pointer in the bundled document.
+   * @param locations - both definitions, and where the finding points.
+   * @param collector - receives `OAS/ConflictingComponent`.
+   */
+  reportConflictingDefinitions(
+    pointer: string,
+    locations: IConflictLocations,
+    collector: DiagnosticCollector,
+  ): void {
+    this.specDiagnosticService.reportConflictingComponent(
+      collector,
+      locations.reported,
+      `The component '#${pointer}' is defined at ${this.describeLocation(locations.first)} and differently at ${this.describeLocation(locations.second)}. The first definition is used.`,
+    );
+  }
+
   private reportConflict(
     component: IPlacedComponent,
     firstLocation: ISpecLocation | null,
     collector: DiagnosticCollector,
   ): void {
-    this.specDiagnosticService.reportConflictingComponent(
+    this.reportConflictingDefinitions(
+      component.pointer,
+      {
+        first: firstLocation,
+        second: component.sourceLocation,
+        reported: component.referenceLocation,
+      },
       collector,
-      component.referenceLocation,
-      `The component '#${component.pointer}' is defined at ${this.describeLocation(firstLocation)} and differently at ${this.describeLocation(component.sourceLocation)}. The first definition is used.`,
     );
   }
 
-  private describeLocation(location: ISpecLocation | null): string {
+  /**
+   * Names a location for a message.
+   *
+   * @param location - the location, or `null` when the node cannot be placed.
+   * @returns `file:line`, or `an unknown location`.
+   */
+  describeLocation(location: ISpecLocation | null): string {
     return location === null ? 'an unknown location' : `${location.file}:${location.line}`;
   }
 }

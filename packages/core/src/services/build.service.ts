@@ -16,7 +16,6 @@ import { typescriptTarget } from '@stainlex/target-typescript';
 
 import { targetCheckCodes } from '../constants/target-check-codes.constant.js';
 import { BuildStage } from '../enums/build-stage.enum.js';
-import { MultipleSpecsNotYetSupportedException } from '../exceptions/multiple-specs-not-yet-supported.exception.js';
 import { SpecFileNotFoundException } from '../exceptions/spec-file-not-found.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
@@ -211,26 +210,21 @@ export class BuildService {
   }
 
   /**
-   * Stage 5: loads the one root spec supported until several are combined, with the files its
-   * relative references reach.
+   * Stage 5: loads every root spec, with the files its relative references reach, and combines
+   * them.
    *
    * @throws SpecFileNotFoundException when discovery found no spec.
-   * @throws MultipleSpecsNotYetSupportedException when several were given.
    */
   private loadSpec(
     workspace: IWorkspace,
     request: IBuildRequest,
     collector: DiagnosticCollector,
   ): Promise<ISpecDocument | null> {
-    const [specPath, ...otherSpecPaths] = workspace.specPaths;
-    if (specPath === undefined) {
+    if (workspace.specPaths.length === 0) {
       throw new SpecFileNotFoundException(workspace.rootDirectory);
     }
-    if (otherSpecPaths.length > 0) {
-      throw new MultipleSpecsNotYetSupportedException(workspace.specPaths);
-    }
     return this.parts.openapiModule.specLoaderService.load(
-      { specPaths: [specPath], allowRemoteRefs: request.allowRemoteRefs },
+      { specPaths: workspace.specPaths, allowRemoteRefs: request.allowRemoteRefs },
       collector,
     );
   }
