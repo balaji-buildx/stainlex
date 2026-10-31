@@ -1,3 +1,5 @@
+import type { IOpenApiDiscriminator } from './i-openapi-discriminator.js';
+
 /**
  * One member of an `enum`: any JSON value, because OpenAPI allows object and array members.
  */
@@ -49,4 +51,33 @@ export interface IOpenApiSchema {
   allOf?: OpenApiSchemaNode[];
   anyOf?: OpenApiSchemaNode[];
   oneOf?: OpenApiSchemaNode[];
+  /** How a `oneOf` or `anyOf` picks its variant at runtime. */
+  discriminator?: IOpenApiDiscriminator;
+  /** The schema's title, which can name a union variant (F7). */
+  title?: string;
+  /** A 3.1 `const`: the one value the schema allows. */
+  const?: OpenApiEnumMember;
+  minimum?: number;
+  maximum?: number;
+  /** A 3.0 boolean, which makes `minimum` exclusive, or a 3.1 number, the exclusive bound itself. */
+  exclusiveMinimum?: boolean | number;
+  /** A 3.0 boolean, which makes `maximum` exclusive, or a 3.1 number, the exclusive bound itself. */
+  exclusiveMaximum?: boolean | number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  minItems?: number;
+  maxItems?: number;
+  /** Names the schema when it is a union variant (F8). */
+  'x-stainless-variantName'?: string;
+  /** Gives enum members names: each key is a member's name, its value the member (F8). */
+  'x-stainless-renameMap'?: Record<string, OpenApiEnumMember>;
+  /** Parallel to `enum`: `false`, or `true` or a message to deprecate that member (F8). */
+  'x-stainless-enum-deprecations'?: Array<boolean | string>;
+  /** `true` promises a one-member enum never grows (F8). */
+  'x-stainless-const'?: boolean;
+  /** `true` confirms an untyped schema means any JSON value (F8). */
+  'x-stainless-any'?: boolean;
+  /** Parallel to `enum`: each member's description (S11). */
+  'x-enum-descriptions'?: string[];
 }

@@ -9,6 +9,7 @@ import {
   HttpMethod,
   type IMethodModel,
   type IModelDefinition,
+  type IPrimitiveTypeReference,
   type IParameterModel,
   type IResourceModel,
   type ISdkModel,
@@ -27,9 +28,11 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
-const text: TypeReference = {
+const text: IPrimitiveTypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
   isNullable: false,
 };
 
@@ -73,6 +76,7 @@ async function loadAcmeModel(): Promise<ISdkModel> {
       spec,
       configDocument,
       config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
     },
     collector,
@@ -223,6 +227,8 @@ describe('EndpointTestFileService', () => {
         { wireName: 'city', type: text, isRequired: true, description: null },
         { wireName: 'zip', type: text, isRequired: false, description: null },
       ],
+      additionalProperties: null,
+      composedModels: [],
       isNullable: true,
     };
     const { model, resource } = buildThingsModel([
@@ -236,7 +242,13 @@ describe('EndpointTestFileService', () => {
         buildParameter(
           'tags',
           ParameterLocation.body,
-          { kind: TypeReferenceKind.array, items: text, isNullable: false },
+          {
+            kind: TypeReferenceKind.array,
+            items: text,
+            minItems: null,
+            maxItems: null,
+            isNullable: false,
+          },
           true,
         ),
         buildParameter('address', ParameterLocation.body, address, true),
@@ -257,6 +269,8 @@ describe('EndpointTestFileService', () => {
       name: 'Node',
       resourceName: 'thing_items',
       description: null,
+      additionalProperties: null,
+      composedModels: [],
       properties: [
         { wireName: 'label', type: text, isRequired: true, description: null },
         { wireName: 'parent', type: nodeModelReference, isRequired: false, description: null },

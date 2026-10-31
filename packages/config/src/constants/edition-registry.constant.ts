@@ -12,9 +12,9 @@ export const topLevelEditionScope = 'topLevel';
  * can be left out (F3's registry table, "Owner" column; rulings G11, G43, G49 and G51).
  *
  * @remarks
- * - No M0 feature honours a switch, so every switch that is on raises `Config/NotYetHonoured`
- *   naming its features (`EditionService.reportUnhonouredSwitches`), rather than building output
- *   that silently ignores the edition.
+ * - A switch no feature honours yet raises `Config/NotYetHonoured` naming its features while it is on
+ *   (`EditionService.reportUnhonouredSwitches`), rather than building output that silently ignores
+ *   the edition. `unionVariantNameFromTitle` is honoured by F7's union variant naming (M1a task 15).
  * - Every switch is an Error, by F2's tier rule (G49): each would change the output of a target
  *   stainlex is generating, so building without it is output that silently diverges (P2). A config
  *   on a recent edition fails `build` until each switch is opted out or honoured.
@@ -26,21 +26,25 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
     behaviour: 'Per-endpoint security',
     features: 'F11',
     severity: DiagnosticSeverity.error,
+    isHonoured: false,
   },
   [EditionSwitch.unionVariantNameFromTitle]: {
     behaviour: 'Union variant names that prefer the schema title',
     features: 'F7',
     severity: DiagnosticSeverity.error,
+    isHonoured: true,
   },
   [EditionSwitch.normalizerV2]: {
     behaviour: 'The V2 normalizer',
     features: 'F7',
     severity: DiagnosticSeverity.error,
+    isHonoured: false,
   },
   [EditionSwitch.typescriptPnpm]: {
     behaviour: 'pnpm as the default package manager',
     features: 'F21',
     severity: DiagnosticSeverity.error,
+    isHonoured: false,
   },
 };
 

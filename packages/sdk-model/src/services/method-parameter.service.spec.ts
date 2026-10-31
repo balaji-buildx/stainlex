@@ -11,14 +11,14 @@ import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import { MethodParameterService } from './method-parameter.service.js';
-import { TypeReferenceService } from './type-reference.service.js';
+import { createTypeReferenceService } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 const openapiModule = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
 const methodParameterService = new MethodParameterService(
-  new TypeReferenceService(openapiModule.referenceResolverService),
+  createTypeReferenceService(openapiModule),
 );
 
 /**
@@ -38,7 +38,13 @@ async function loadContext(
   if (spec === null) {
     throw new Error(`${specPath} did not load`);
   }
-  return { spec, collector, modelNamesByReference: new Map() };
+  return {
+    spec,
+    collector,
+    reportedSchemaFindings: new Set(),
+    modelNamesByReference: new Map(),
+    isVariantTitleFirst: false,
+  };
 }
 
 const cardEndpoint: IEndpoint = {

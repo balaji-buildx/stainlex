@@ -2,6 +2,7 @@ import type { YamlSourceService } from '@stainlex/source-positions';
 import { diagnosticCatalogue } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
 
+import { ambiguousKeyPlacements } from './constants/ambiguous-key-placements.constant.js';
 import {
   editionRegistry,
   editionSwitchDefinitions,
@@ -63,7 +64,12 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
       configDiagnosticService,
       diagnosticCatalogue,
     ),
-    editionService: new EditionService(editionRegistry, editionSwitchDefinitions, keyPathService),
+    editionService: new EditionService(
+      editionRegistry,
+      editionSwitchDefinitions,
+      keyPathService,
+      ambiguousKeyPlacements,
+    ),
     unhonouredKeyReportService: new UnhonouredKeyReportService(
       keyOwnershipRegistryService,
       keyPathService,

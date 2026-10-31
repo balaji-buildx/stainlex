@@ -1,0 +1,168 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule } from '@stainlex/openapi';
+import {
+  createSdkModelModule,
+  HttpMethod,
+  type IObjectTypeReference,
+  type IPrimitiveTypeReference,
+  type ISdkModel,
+  ParameterLocation,
+  PrimitiveKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+import { ResourceMethodService } from './resource-method.service.js';
+import { TypeDeclarationService } from './type-declaration.service.js';
+import { TypeScriptNamingService } from './typescript-naming.service.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/sdk-model/shapes/', import.meta.url),
+);
+const context = { generatorVersion: '0.0.0-test' };
+const typeScriptNamingService = new TypeScriptNamingService();
+const typeDeclarationService = new TypeDeclarationService(typeScriptNamingService);
+const text: IPrimitiveTypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
+  isNullable: false,
+};
+const emptyObject: IObjectTypeReference = {
+  kind: TypeReferenceKind.object,
+  properties: [],
+  additionalProperties: null,
+  composedModels: [],
+  isNullable: false,
+};
+
+/**
+ * Builds the SDK model of the shapes fixture through the real pipeline.
+ *
+ * @param configFile - the config under the fixture directory to build with.
+ * @returns the model.
+ */
+async function buildShapesModel(configFile: string): Promise<ISdkModel> {
+  const { yamlSourceService } = createSourcePositionsModule();
+  const configModule = createConfigModule(yamlSourceService);
+  const openapiModule = createOpenapiModule(yamlSourceService);
+  const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(
+    join(fixtureDirectory, configFile),
+    collector,
+  );
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      allowRemoteRefs: false,
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error(`the shapes fixture did not load with ${configFile}`);
+  }
+  return sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+    },
+    collector,
+  );
+}
+
+describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
+  const { typeScriptWriter } = createTypescriptModule();
+
+  it('the TS writer refuses a union', async () => {
+    const model = await buildShapesModel('stainless.yml');
+
+    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
+      UnwritableSdkModelException,
+    );
+    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(/union/);
+  });
+
+  it("ModelInfo writes type: 'model' and capabilities: ModelCapabilities | null", async () => {
+    const model = await buildShapesModel('model-info.stainless.yml');
+
+    const files = await typeScriptWriter.write(model, context);
+    const modelsFile = files.find(({ path }) => path === 'src/resources/models.ts')?.content ?? '';
+
+    expect(modelsFile).toContain("type: 'model';");
+    expect(modelsFile).toContain('capabilities: ModelCapabilities | null;');
+  });
+
+  it('a pure map writes Record<string, T>; an enum keeps its primitive type', () => {
+    expect(typeDeclarationService.renderType({ ...emptyObject, additionalProperties: text })).toBe(
+      'Record<string, string>',
+    );
+    expect(
+      typeDeclarationService.renderType({
+        kind: TypeReferenceKind.enum,
+        primitive: PrimitiveKind.string,
+        members: [{ value: 'a', name: null, description: null, deprecation: null }],
+        isNullable: true,
+      }),
+    ).toBe('string | null');
+  });
+
+  it('refuses properties beside additionalProperties, and a composition of declared models', () => {
+    const property = { wireName: 'id', type: text, isRequired: true, description: null };
+    const model = { kind: TypeReferenceKind.model, name: 'Base', isNullable: false } as const;
+
+    expect(() =>
+      typeDeclarationService.renderType({
+        ...emptyObject,
+        properties: [property],
+        additionalProperties: text,
+      }),
+    ).toThrow(/additionalProperties/);
+    expect(() =>
+      typeDeclarationService.renderType({ ...emptyObject, composedModels: [model] }),
+    ).toThrow(/allOf composition of Base/);
+  });
+
+  it('refuses a required constant request parameter, which Stainless fills in', () => {
+    const resourceMethodService = new ResourceMethodService(
+      typeScriptNamingService,
+      typeDeclarationService,
+    );
+
+    expect(() =>
+      resourceMethodService.buildMethodMember('things', {
+        name: 'create',
+        httpMethod: HttpMethod.post,
+        path: '/things',
+        parameters: [
+          {
+            wireName: 'type',
+            location: ParameterLocation.body,
+            type: { kind: TypeReferenceKind.constant, value: 'thing', isNullable: false },
+            isRequired: true,
+            isPositional: false,
+          },
+        ],
+        paramsTypeName: 'ThingCreateParams',
+        requestMediaType: 'application/json',
+        responseType: null,
+        responseMediaType: null,
+        unmodelledShapes: [],
+      }),
+    ).toThrow(UnwritableSdkModelException);
+  });
+});

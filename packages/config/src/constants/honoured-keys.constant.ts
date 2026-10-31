@@ -13,6 +13,8 @@
  *
  * `settings.per_endpoint_security`, `settings.normalizer`, `prefer_title_over_refnames` and
  * `targets.typescript.options.package_manager` are the edition opt-out keys task 4 reads.
+ * `settings.prefer_title_over_refnames` is the ambiguous placement of `prefer_title_over_refnames`,
+ * read with `Migration/AmbiguousPlacement` (M1a task 15).
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
@@ -41,6 +43,7 @@ export const honouredKeys: readonly string[] = [
   'settings.per_endpoint_security',
   'settings.normalizer',
   'prefer_title_over_refnames',
+  'settings.prefer_title_over_refnames',
   'targets.typescript.options.package_manager',
   'diagnostics',
   'diagnostics.ignored',

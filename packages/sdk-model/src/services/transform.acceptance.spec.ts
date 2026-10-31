@@ -79,6 +79,7 @@ async function buildWithTransforms(transformLines: string): Promise<IBuildOutcom
       spec,
       configDocument,
       config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
     },
     collector,

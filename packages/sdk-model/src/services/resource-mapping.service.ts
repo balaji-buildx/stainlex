@@ -11,6 +11,7 @@ import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
 import type { MethodParameterService } from './method-parameter.service.js';
 import type { ModelNamingService } from './model-naming.service.js';
@@ -115,9 +116,10 @@ export class ResourceMappingService {
   ): IMethodModel {
     const parameters = this.methodParameterService.buildParameters(endpoint, context);
     const hasParamsObject = parameters.some((parameter) => !parameter.isPositional);
-    const successResponse = this.findSuccessResponse(endpoint);
+    const successStatus = this.findSuccessStatus(endpoint);
+    const successResponse =
+      successStatus === undefined ? undefined : endpoint.operation.responses?.[successStatus];
     const successContent = successResponse?.content;
-    const responseSchema = successContent?.[jsonMediaType]?.schema;
     const requestMediaType = this.resolveMediaType(endpoint.operation.requestBody?.content);
     return {
       name: methodName,
@@ -128,10 +130,7 @@ export class ResourceMappingService {
         ? this.modelNamingService.resolveParamsTypeName(resourceName, methodName)
         : null,
       requestMediaType,
-      responseType:
-        responseSchema === undefined
-          ? null
-          : this.typeReferenceService.buildTypeReference(responseSchema, context),
+      responseType: this.buildResponseType(endpoint, successStatus, context),
       responseMediaType: this.resolveMediaType(successContent),
       unmodelledShapes: this.listUnmodelledShapes(
         endpoint,
@@ -140,6 +139,34 @@ export class ResourceMappingService {
         successResponse,
       ),
     };
+  }
+
+  /**
+   * Types the JSON schema of the success response.
+   *
+   * @returns the type, or `null` when there is no success response or it has no JSON schema.
+   */
+  private buildResponseType(
+    endpoint: IEndpoint,
+    successStatus: string | undefined,
+    context: ISdkModelBuildContext,
+  ): TypeReference | null {
+    if (successStatus === undefined) {
+      return null;
+    }
+    const schema = endpoint.operation.responses?.[successStatus]?.content?.[jsonMediaType]?.schema;
+    return schema === undefined
+      ? null
+      : this.typeReferenceService.buildTypeReference(schema, context, [
+          'paths',
+          endpoint.path,
+          endpoint.httpMethod,
+          'responses',
+          successStatus,
+          'content',
+          jsonMediaType,
+          'schema',
+        ]);
   }
 
   /**
@@ -195,15 +222,13 @@ export class ResourceMappingService {
   }
 
   /**
-   * Finds the endpoint's success response: the lowest `2xx` status it declares.
+   * Finds the endpoint's success status: the lowest `2xx` status it declares.
    */
-  private findSuccessResponse(endpoint: IEndpoint): IOpenApiResponse | undefined {
-    const responses = endpoint.operation.responses ?? {};
-    const successStatus = Object.keys(responses)
+  private findSuccessStatus(endpoint: IEndpoint): string | undefined {
+    return Object.keys(endpoint.operation.responses ?? {})
       .filter((status) => successStatusPattern.test(status))
       .sort()
       .at(0);
-    return successStatus === undefined ? undefined : responses[successStatus];
   }
 
   /**

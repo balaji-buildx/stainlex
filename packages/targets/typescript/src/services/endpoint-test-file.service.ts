@@ -1,5 +1,7 @@
 import {
   type IClientOptionModel,
+  type IConstantTypeReference,
+  type IEnumTypeReference,
   type IMethodModel,
   type IModelDefinition,
   type IParameterModel,
@@ -9,11 +11,13 @@ import {
   mockServerBaseUrl,
   PrimitiveKind,
   testBaseUrlVariable,
+  type IUnionTypeReference,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -170,15 +174,50 @@ export class EndpointTestFileService {
     switch (type.kind) {
       case TypeReferenceKind.primitive:
         return this.renderPrimitive(type.primitive, name);
-      case TypeReferenceKind.array: {
-        const item = this.renderValue(type.items, name, context);
-        return item === null ? '[]' : `[${item}]`;
-      }
+      case TypeReferenceKind.array:
+        return this.renderArrayValue(type.items, name, context);
       case TypeReferenceKind.object:
         return this.renderObject(type.properties, context);
       case TypeReferenceKind.model:
         return this.renderModel(type.name, type.isNullable, context);
+      case TypeReferenceKind.enum:
+      case TypeReferenceKind.constant:
+      case TypeReferenceKind.union:
+        return this.renderChoiceValue(type, name);
     }
+  }
+
+  /**
+   * Writes a list of one element, or an empty list when the element cannot hold a finite value.
+   */
+  private renderArrayValue(items: TypeReference, name: string, context: ITestValueContext): string {
+    const item = this.renderValue(items, name, context);
+    return item === null ? '[]' : `[${item}]`;
+  }
+
+  /**
+   * Writes the value of a type that chooses among values or types: an enum keeps M0's value for its
+   * primitive, a constant is its own value, and a union is refused like its type.
+   *
+   * @throws UnwritableSdkModelException for a union.
+   */
+  private renderChoiceValue(
+    type: IEnumTypeReference | IConstantTypeReference | IUnionTypeReference,
+    name: string,
+  ): string {
+    if (type.kind === TypeReferenceKind.enum) {
+      return this.renderPrimitive(type.primitive, name);
+    }
+    if (type.kind === TypeReferenceKind.constant) {
+      return typeof type.value === 'string'
+        ? this.renderPrimitive(PrimitiveKind.string, type.value)
+        : String(type.value);
+    }
+    throw new UnwritableSdkModelException(
+      typescriptTarget,
+      `a test value for ${name}`,
+      'union types are written from F21 (M1b)',
+    );
   }
 
   /**

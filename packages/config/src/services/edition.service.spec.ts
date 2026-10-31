@@ -229,6 +229,32 @@ describe('EditionService', () => {
     ).toBe(false);
   });
 
+  it('settings.prefer_title_over_refnames false opts out too, and the top-level key wins over it', () => {
+    const settingsOnly: IStainlessConfig = {
+      organization,
+      edition: '2026-02-23',
+      settings: { prefer_title_over_refnames: false },
+    };
+    const both: IStainlessConfig = { ...settingsOnly, prefer_title_over_refnames: true };
+
+    expect(
+      editionService.isSwitchOn(
+        EditionSwitch.unionVariantNameFromTitle,
+        resolveConfig(settingsOnly).editions,
+        settingsOnly,
+        null,
+      ),
+    ).toBe(false);
+    expect(
+      editionService.isSwitchOn(
+        EditionSwitch.unionVariantNameFromTitle,
+        resolveConfig(both).editions,
+        both,
+        null,
+      ),
+    ).toBe(true);
+  });
+
   it('the top-level edition does not cascade into targets', () => {
     const config: IStainlessConfig = {
       organization,
@@ -329,6 +355,69 @@ describe('EditionService', () => {
   });
 });
 
+describe('EditionService.reportAmbiguousPlacements', () => {
+  const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-placements-'));
+
+  afterAll(() => {
+    rmSync(temporaryDirectory, { recursive: true, force: true });
+  });
+
+  /**
+   * Writes a config, loads and validates it, and reports its ambiguous placements.
+   *
+   * @param text - the config's text.
+   * @returns the placement findings alone, and the config's path.
+   */
+  function reportPlacements(text: string): readonly IDiagnostic[] {
+    const configPath = join(temporaryDirectory, 'stainless.yml');
+    writeFileSync(configPath, text);
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(configPath, collector);
+    const config = configModule.configValidationService.validate(document, collector);
+    if (config === null) {
+      throw new Error('the config did not validate');
+    }
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    editionService.reportAmbiguousPlacements(config, document.positions, findings);
+    return findings.list();
+  }
+
+  it('settings.prefer_title_over_refnames is read as the top-level key, with Migration/AmbiguousPlacement at it', () => {
+    expect(
+      reportPlacements(
+        'organization: { name: acme }\nsettings: { prefer_title_over_refnames: false }\n',
+      ),
+    ).toEqual([
+      {
+        code: 'Migration/AmbiguousPlacement',
+        severity: DiagnosticSeverity.note,
+        message:
+          'settings.prefer_title_over_refnames is read as prefer_title_over_refnames, its documented placement.',
+        location: {
+          spec: null,
+          config: expect.objectContaining({
+            line: 2,
+            keyPath: 'settings.prefer_title_over_refnames',
+          }) as unknown,
+        },
+        target: null,
+        fix: 'Move it to prefer_title_over_refnames.',
+      },
+    ]);
+  });
+
+  it('says the top-level key wins when both are written, and raises nothing when neither is', () => {
+    expect(
+      reportPlacements(
+        'organization: { name: acme }\nprefer_title_over_refnames: true\nsettings: { prefer_title_over_refnames: false }\n',
+      ).map(({ message }) => message),
+    ).toEqual([
+      'settings.prefer_title_over_refnames is the ambiguous placement of prefer_title_over_refnames; prefer_title_over_refnames is also set and wins.',
+    ]);
+    expect(reportPlacements('organization: { name: acme }\n')).toEqual([]);
+  });
+});
+
 describe('EditionService.reportUnhonouredSwitches', () => {
   const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-editions-'));
 
@@ -387,7 +476,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ]);
   });
 
-  it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per switch, each naming its features', () => {
+  it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per unhonoured switch, each naming its features', () => {
     const diagnostics = reportSwitches(
       'every-switch.yml',
       [
@@ -417,12 +506,6 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         DiagnosticSeverity.error,
         'edition',
         null,
-        'Union variant names that prefer the schema title, which edition 2026-05-06 switches on, is not honoured yet (F7, phase 1).',
-      ],
-      [
-        DiagnosticSeverity.error,
-        'edition',
-        null,
         'The V2 normalizer, which edition 2026-05-06 switches on, is not honoured yet (F7, phase 1).',
       ],
       [
@@ -431,6 +514,16 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         'typescript',
         'pnpm as the default package manager, which edition typescript.2025-10-10 switches on, is not honoured yet (F21, phase 1).',
       ],
+    ]);
+  });
+
+  it('edition 2026-02-23 raises nothing: F7 honours union variant names that prefer the title', () => {
+    expect(
+      reportSwitches('title-first.yml', 'organization: { name: acme }\nedition: 2026-02-23\n'),
+    ).toEqual([
+      expect.objectContaining({
+        message: expect.stringMatching(/^Per-endpoint security/) as string,
+      }),
     ]);
   });
 

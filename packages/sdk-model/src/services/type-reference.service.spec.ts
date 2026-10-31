@@ -1,7 +1,11 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import { createOpenapiModule, type ISpecDocument } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
@@ -9,19 +13,23 @@ import { describe, expect, it } from 'vitest';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
-import { TypeReferenceService } from './type-reference.service.js';
+import { createTypeReferenceService } from './type-reference.spec-support.js';
 
 const fixtureRoot = fileURLToPath(new URL('../../../../test/fixtures/', import.meta.url));
 const openapiModule = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
-const typeReferenceService = new TypeReferenceService(openapiModule.referenceResolverService);
+const typeReferenceService = createTypeReferenceService(openapiModule);
 const unknownType = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.unknown,
+  format: null,
+  constraints: null,
   isNullable: false,
 };
 const stringType = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
   isNullable: false,
 };
 
@@ -49,7 +57,13 @@ async function loadContext(
   if (spec === null) {
     throw new Error(`${relativePath} did not load`);
   }
-  return { spec, collector, modelNamesByReference };
+  return {
+    spec,
+    collector,
+    reportedSchemaFindings: new Set(),
+    modelNamesByReference,
+    isVariantTitleFirst: false,
+  };
 }
 
 describe('TypeReferenceService', () => {
@@ -60,7 +74,11 @@ describe('TypeReferenceService', () => {
     );
 
     expect(
-      typeReferenceService.buildTypeReference({ $ref: '#/components/schemas/Account' }, context),
+      typeReferenceService.buildTypeReference(
+        { $ref: '#/components/schemas/Account' },
+        context,
+        [],
+      ),
     ).toEqual({ kind: TypeReferenceKind.model, name: 'Account', isNullable: false });
   });
 
@@ -68,10 +86,16 @@ describe('TypeReferenceService', () => {
     const context = await loadContext('acme/m0/openapi.yml');
 
     expect(
-      typeReferenceService.buildTypeReference({ $ref: '#/components/schemas/Account' }, context),
+      typeReferenceService.buildTypeReference(
+        { $ref: '#/components/schemas/Account' },
+        context,
+        [],
+      ),
     ).toEqual({
       kind: TypeReferenceKind.object,
       isNullable: false,
+      additionalProperties: null,
+      composedModels: [],
       properties: [
         { wireName: 'id', type: stringType, isRequired: true, description: null },
         { wireName: 'name', type: stringType, isRequired: true, description: null },
@@ -92,10 +116,13 @@ describe('TypeReferenceService', () => {
       typeReferenceService.buildTypeReference(
         { type: 'array', items: { type: 'integer' } },
         context,
+        [],
       ),
     ).toEqual({
       kind: TypeReferenceKind.array,
       isNullable: false,
+      minItems: null,
+      maxItems: null,
       items: { ...stringType, primitive: PrimitiveKind.integer },
     });
   });
@@ -104,24 +131,28 @@ describe('TypeReferenceService', () => {
     const context = await loadContext('openapi/dangling-reference.yaml');
 
     expect(
-      typeReferenceService.buildTypeReference({ $ref: '#/components/schemas/Nope' }, context),
+      typeReferenceService.buildTypeReference({ $ref: '#/components/schemas/Nope' }, context, []),
     ).toEqual(unknownType);
     expect(context.collector.list().map((diagnostic) => diagnostic.code)).toEqual([
       'OAS/ReferenceNotFound',
     ]);
   });
 
-  it('an undeclared self-referencing schema stops at the cycle instead of recursing', async () => {
+  it('an undeclared self-referencing schema stops at the cycle and raises Schema/RecursiveMustBeModel', async () => {
     const context = await loadContext('openapi/self-referencing.yaml');
 
     expect(
-      typeReferenceService.buildTypeReference({ $ref: '#/components/schemas/Node' }, context),
+      typeReferenceService.buildTypeReference({ $ref: '#/components/schemas/Node' }, context, []),
     ).toEqual({
       kind: TypeReferenceKind.object,
       isNullable: false,
+      additionalProperties: null,
+      composedModels: [],
       properties: [{ wireName: 'next', type: unknownType, isRequired: false, description: null }],
     });
-    expect(context.collector.list()).toEqual([]);
+    expect(context.collector.list().map(({ code, severity }) => [code, severity])).toEqual([
+      ['Schema/RecursiveMustBeModel', DiagnosticSeverity.error],
+    ]);
   });
 
   it('an alias whose schema is a $ref to a declared model resolves to that model', async () => {
@@ -134,6 +165,7 @@ describe('TypeReferenceService', () => {
       typeReferenceService.buildTypeReference(
         { $ref: '#/components/schemas/AccountAlias' },
         context,
+        [],
       ),
     ).toEqual({ kind: TypeReferenceKind.model, name: 'Account', isNullable: false });
     expect(context.collector.list()).toEqual([]);
@@ -146,6 +178,7 @@ describe('TypeReferenceService', () => {
       typeReferenceService.buildTypeReference(
         { $ref: '#/components/schemas/BrokenAlias' },
         context,
+        [],
       ),
     ).toEqual(unknownType);
     expect(
@@ -167,5 +200,103 @@ describe('TypeReferenceService', () => {
         context,
       )?.required,
     ).toEqual(['name']);
+  });
+
+  it('a schema that is its own $ref is Schema/DirectlyReferencesSelf and unknown', async () => {
+    const context = await loadContext('sdk-model/shapes/openapi.yml');
+
+    expect(
+      typeReferenceService.buildTypeReference(
+        { $ref: '#/components/schemas/SelfReference' },
+        context,
+        [],
+      ),
+    ).toEqual(unknownType);
+    expect(context.collector.list().map(({ code }) => code)).toEqual([
+      'Schema/DirectlyReferencesSelf',
+    ]);
+  });
+
+  it('a bare {} is Schema/ObjectHasNoProperties once per schema; x-stainless-any silences it', async () => {
+    const context = await loadContext('sdk-model/shapes/openapi.yml');
+    const location = ['components', 'schemas', 'ModelInfo'];
+
+    typeReferenceService.buildTypeReference({ description: 'Anything.' }, context, location);
+    typeReferenceService.buildTypeReference({ description: 'Anything.' }, context, location);
+    const silenced = typeReferenceService.buildTypeReference(
+      { type: 'object', 'x-stainless-any': true },
+      context,
+      ['components', 'schemas', 'TreeNode'],
+    );
+
+    expect(silenced).toEqual(unknownType);
+    expect(context.collector.list().map(({ code, severity }) => [code, severity])).toEqual([
+      ['Schema/ObjectHasNoProperties', DiagnosticSeverity.note],
+    ]);
+  });
+
+  it('allOf of a declared model goes to composedModels; a lone allOf entry is that entry', async () => {
+    const context = await loadContext(
+      'sdk-model/shapes/openapi.yml',
+      new Map([['#/components/schemas/ModelCapabilities', 'ModelCapabilities']]),
+    );
+    const capabilities = { $ref: '#/components/schemas/ModelCapabilities' };
+
+    expect(
+      typeReferenceService.buildTypeReference(
+        { allOf: [capabilities, { properties: { extra: { type: 'string' } } }] },
+        context,
+        [],
+      ),
+    ).toMatchObject({
+      kind: TypeReferenceKind.object,
+      composedModels: [{ kind: TypeReferenceKind.model, name: 'ModelCapabilities' }],
+      properties: [{ wireName: 'extra' }],
+    });
+    expect(
+      typeReferenceService.buildTypeReference(
+        { allOf: [capabilities], nullable: true, description: 'Wrapped.' },
+        context,
+        [],
+      ),
+    ).toEqual({ kind: TypeReferenceKind.model, name: 'ModelCapabilities', isNullable: true });
+  });
+
+  it('additionalProperties types the extra properties; true is unknown and false is none', async () => {
+    const context = await loadContext('acme/m0/openapi.yml');
+
+    expect(
+      typeReferenceService.buildTypeReference(
+        { type: 'object', additionalProperties: { type: 'string' } },
+        context,
+        [],
+      ),
+    ).toMatchObject({ properties: [], additionalProperties: stringType });
+    expect(
+      typeReferenceService.buildTypeReference(
+        { type: 'object', additionalProperties: true },
+        context,
+        [],
+      ),
+    ).toMatchObject({ additionalProperties: unknownType });
+    expect(
+      typeReferenceService.buildTypeReference(
+        { type: 'object', properties: {}, additionalProperties: false },
+        context,
+        [],
+      ),
+    ).toMatchObject({ additionalProperties: null });
+  });
+
+  it('a 3.0 exclusiveMinimum: true makes minimum exclusive', async () => {
+    const context = await loadContext('acme/m0/openapi.yml');
+
+    expect(
+      typeReferenceService.buildTypeReference(
+        { type: 'number', minimum: 0, exclusiveMinimum: true },
+        context,
+        [],
+      ),
+    ).toMatchObject({ constraints: { minimum: 0, isMinimumExclusive: true, maximum: null } });
   });
 });

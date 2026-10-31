@@ -151,7 +151,7 @@ export class BuildService {
     const spec = await this.loadSpec(
       workspace,
       request,
-      { transforms: config?.openapi?.transforms ?? [], configPositions: configDocument.positions },
+      this.toTransformContext(config, configDocument),
       collector,
     );
     this.reportUnhonouredKeys(configDocument, config, editions, collector);
@@ -159,13 +159,27 @@ export class BuildService {
       this.reportResolvedEditions(configDocument, config, editions, collector);
     }
     this.stopOnFatal(collector);
-    if (isPinMismatched || config === null || spec === null) {
+    if (isPinMismatched || config === null || editions === null || spec === null) {
       return null;
     }
     return {
       workspace,
       enabledTargets: this.listEnabledTargets(config),
-      modelSource: this.toModelSource(spec, configDocument, config),
+      modelSource: this.toModelSource(spec, configDocument, config, editions),
+    };
+  }
+
+  /**
+   * Gathers what applying `openapi.transforms` needs: the entries, none when the config did not
+   * validate, and the config's key positions for their findings.
+   */
+  private toTransformContext(
+    config: IStainlessConfig | null,
+    configDocument: IConfigDocument,
+  ): ITransformContext {
+    return {
+      transforms: config?.openapi?.transforms ?? [],
+      configPositions: configDocument.positions,
     };
   }
 
@@ -177,6 +191,7 @@ export class BuildService {
     spec: ISpecDocument,
     configDocument: IConfigDocument,
     config: IStainlessConfig,
+    editions: IResolvedEditions,
   ): ISdkModelSource {
     const enabledTargets = this.listEnabledTargets(config);
     const generatedTargets =
@@ -188,6 +203,7 @@ export class BuildService {
       spec,
       configDocument,
       config,
+      editions,
       extensionScanTargets: { enabledTargets, generatedTargets },
     };
   }
@@ -265,7 +281,8 @@ export class BuildService {
   }
 
   /**
-   * Stage 6: reports every unhonoured key and every edition switch that is on. It needs the
+   * Stage 6: reports every unhonoured key, every opt-out key at an ambiguous placement and every
+   * edition switch that is on and unhonoured. It needs the
    * validated config to know which targets are generated; an invalid config is already a failing
    * run, so its keys are not reported a second time.
    *
@@ -286,6 +303,7 @@ export class BuildService {
     const { shippedTargets } = this.parts;
     const enabledTargets = this.listEnabledTargets(config);
     unhonouredKeyReportService.report(configDocument, enabledTargets, shippedTargets, collector);
+    editionService.reportAmbiguousPlacements(config, configDocument.positions, collector);
     editionService.reportUnhonouredSwitches(
       {
         config,

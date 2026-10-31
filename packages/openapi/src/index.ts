@@ -8,7 +8,12 @@ export type { IOpenApiParameter } from './interfaces/i-openapi-parameter.js';
 export type { IOpenApiPathItem } from './interfaces/i-openapi-path-item.js';
 export type { IOpenApiRequestBody } from './interfaces/i-openapi-request-body.js';
 export type { IOpenApiResponse } from './interfaces/i-openapi-response.js';
-export type { IOpenApiSchema, OpenApiEnumMember } from './interfaces/i-openapi-schema.js';
+export type { IOpenApiDiscriminator } from './interfaces/i-openapi-discriminator.js';
+export type {
+  IOpenApiSchema,
+  OpenApiEnumMember,
+  OpenApiSchemaNode,
+} from './interfaces/i-openapi-schema.js';
 export type { OpenApiSecurityRequirement } from './interfaces/i-openapi-security-requirement.js';
 export type { IOpenApiSecurityScheme } from './interfaces/i-openapi-security-scheme.js';
 export type { IBundledSpec } from './interfaces/i-bundled-spec.js';

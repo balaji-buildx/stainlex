@@ -1,11 +1,15 @@
 import {
   type IModelDefinition,
+  type IObjectTypeReference,
   type IParameterModel,
   type IPropertyModel,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
@@ -20,6 +24,13 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * Models are types only, never runtime classes, and their properties keep the wire casing (F21,
  * idioms). An optional property is `name?: T`; a nullable one is `T | null`; the two are independent,
  * as they are in the spec.
+ *
+ * F7's shapes, by the writer rule:
+ * - an enum keeps M0's output, its primitive type, until F21's literal unions (M1b; a ruling);
+ * - a constant is its literal type (`'model'`);
+ * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`;
+ * - a union, an `allOf` composing declared models, and properties beside `additionalProperties`
+ *   (D41) are refused with `UnwritableSdkModelException`, never widened to `unknown`.
  */
 export class TypeDeclarationService {
   /**
@@ -32,6 +43,8 @@ export class TypeDeclarationService {
    *
    * @param reference - the type to write.
    * @returns the expression, for example `string`, `Account | null` or `Array<string>`.
+   * @throws UnwritableSdkModelException for a union, a composition of declared models, or an object
+   *   with both properties and `additionalProperties`.
    */
   renderType(reference: TypeReference): string {
     const type = this.renderNonNullableType(reference);
@@ -53,8 +66,38 @@ export class TypeDeclarationService {
       case TypeReferenceKind.array:
         return this.listModelNames(reference.items);
       case TypeReferenceKind.object:
-        return reference.properties.flatMap((property) => this.listModelNames(property.type));
+        return this.listObjectModelNames(reference);
+      case TypeReferenceKind.union:
+        return reference.variants.flatMap((variant) => this.listModelNames(variant.type));
+      case TypeReferenceKind.enum:
+      case TypeReferenceKind.constant:
+        return [];
     }
+  }
+
+  /**
+   * Lists the declared models an inline object uses: those it composes, then its properties' and
+   * its extra properties'.
+   */
+  private listObjectModelNames(reference: IObjectTypeReference): string[] {
+    return [
+      ...reference.composedModels.map(({ name }) => name),
+      ...reference.properties.flatMap((property) => this.listModelNames(property.type)),
+      ...(reference.additionalProperties === null
+        ? []
+        : this.listModelNames(reference.additionalProperties)),
+    ];
+  }
+
+  /**
+   * Writes a constant's value as a TypeScript literal: a string single-quoted, as the formatter
+   * would write it.
+   *
+   * @param value - the constant's value.
+   * @returns the literal, for example `'model'`, `3` or `true`.
+   */
+  renderLiteral(value: string | number | boolean): string {
+    return typeof value === 'string' ? `'${value.replace(/[\\']/g, '\\$&')}'` : String(value);
   }
 
   /**
@@ -62,8 +105,11 @@ export class TypeDeclarationService {
    *
    * @param model - the declared model.
    * @returns the interface declaration, one member per property in spec order.
+   * @throws UnwritableSdkModelException for a model that composes declared models or has
+   *   `additionalProperties`, which an interface of its properties would drop.
    */
   buildModelDeclaration(model: IModelDefinition): ITypeScriptDeclaration {
+    this.assertObjectWritable(`model ${model.name}`, model, true);
     return this.buildInterface(
       model.name,
       model.description,
@@ -105,7 +151,59 @@ export class TypeDeclarationService {
       case TypeReferenceKind.array:
         return `Array<${this.renderType(reference.items)}>`;
       case TypeReferenceKind.object:
-        return `{ ${reference.properties.map((property) => this.buildPropertyMember(property).code).join(' ')} }`;
+        return this.renderObject(reference);
+      case TypeReferenceKind.enum:
+        return this.renderPrimitive(reference.primitive);
+      case TypeReferenceKind.constant:
+        return this.renderLiteral(reference.value);
+      case TypeReferenceKind.union:
+        throw new UnwritableSdkModelException(
+          typescriptTarget,
+          `a union of ${reference.variants.map(({ name }) => name).join(', ')}`,
+          'union types are written from F21 (M1b)',
+        );
+    }
+  }
+
+  /**
+   * Writes an inline object: its properties, or a map when it has only `additionalProperties`.
+   */
+  private renderObject(reference: IObjectTypeReference): string {
+    this.assertObjectWritable('an inline object', reference, false);
+    const { properties, additionalProperties } = reference;
+    if (additionalProperties !== null) {
+      return `Record<string, ${this.renderType(additionalProperties)}>`;
+    }
+    return `{ ${properties.map((property) => this.buildPropertyMember(property).code).join(' ')} }`;
+  }
+
+  /**
+   * Refuses an object whose type would lose part of it: composed models, or extra properties beside
+   * named ones. A declared model's interface cannot hold extra properties either.
+   *
+   * @param subject - what is being written, for the refusal.
+   * @param reference - the object, or a declared model, which has the same three fields.
+   * @param isInterface - whether it is written as an interface, which cannot be a map.
+   */
+  private assertObjectWritable(
+    subject: string,
+    reference: Pick<IObjectTypeReference, 'composedModels' | 'additionalProperties' | 'properties'>,
+    isInterface: boolean,
+  ): void {
+    const { composedModels, additionalProperties, properties } = reference;
+    if (composedModels.length > 0) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        `allOf composition of ${composedModels.map(({ name }) => name).join(', ')} is written from F21 (M1b)`,
+      );
+    }
+    if (additionalProperties !== null && (isInterface || properties.length > 0)) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        'properties together with additionalProperties are written from F7 in M1b (D41)',
+      );
     }
   }
 

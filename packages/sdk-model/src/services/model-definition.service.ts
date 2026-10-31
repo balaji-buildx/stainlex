@@ -77,12 +77,22 @@ export class ModelDefinitionService {
     declaredModels: readonly IDeclaredModel[],
     context: ISchemaContext,
   ): IModelDefinition[] {
-    return declaredModels.map((declaredModel) => ({
-      name: declaredModel.name,
-      resourceName: declaredModel.resourceName,
-      properties: this.typeReferenceService.buildProperties(declaredModel.schema, context),
-      description: declaredModel.schema.description ?? null,
-    }));
+    return declaredModels.map((declaredModel) => {
+      const { properties, additionalProperties, composedModels } =
+        this.typeReferenceService.buildObject(
+          declaredModel.schema,
+          context,
+          this.specPointerService.parse(declaredModel.reference.slice('#'.length)) ?? [],
+        );
+      return {
+        name: declaredModel.name,
+        resourceName: declaredModel.resourceName,
+        properties,
+        additionalProperties,
+        composedModels,
+        description: declaredModel.schema.description ?? null,
+      };
+    });
   }
 
   /**

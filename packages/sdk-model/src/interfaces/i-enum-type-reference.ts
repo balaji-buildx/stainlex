@@ -1,0 +1,21 @@
+import type { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import type { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IEnumMemberModel } from './i-enum-member-model.js';
+
+/**
+ * A scalar limited to the members an `enum` lists (F7).
+ *
+ * @remarks
+ * Enums are open (F7, F19): a writer may type the members, but must not reject an unlisted value at
+ * runtime. A `null` member is not a member: it makes the enum nullable.
+ */
+export interface IEnumTypeReference {
+  /** The discriminant. */
+  kind: TypeReferenceKind.enum;
+  /** The scalar every member is. */
+  primitive: PrimitiveKind;
+  /** The members, in `enum` order, without `null`. */
+  members: readonly IEnumMemberModel[];
+  /** Whether `null` is also a valid value: the schema's own nullability, or a `null` member. */
+  isNullable: boolean;
+}

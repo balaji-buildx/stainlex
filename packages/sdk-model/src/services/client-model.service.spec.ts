@@ -100,10 +100,12 @@ async function buildClient(
   return clientModelService.buildClient({
     spec: spec ?? (await loadSpec()),
     collector: findings,
+    reportedSchemaFindings: new Set(),
     configDocument: document,
     config,
     keyOrder: configKeyOrderService.index(document.positions),
     modelNamesByReference: new Map(),
+    isVariantTitleFirst: false,
     endpointsByKey: new Map(),
   });
 }

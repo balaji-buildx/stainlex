@@ -8,6 +8,7 @@ import {
 import { targetsSection } from '../constants/config-sections.constant.js';
 import { topLevelEditionScope } from '../constants/edition-registry.constant.js';
 import type { EditionSwitch } from '../enums/edition-switch.enum.js';
+import type { IAmbiguousKeyPlacement } from '../interfaces/i-ambiguous-key-placement.js';
 import type { IEditionDefinition } from '../interfaces/i-edition-definition.js';
 import type { IEditionSwitchDefinition } from '../interfaces/i-edition-switch-definition.js';
 import type { IEditionSwitchReportScope } from '../interfaces/i-edition-switch-report-scope.js';
@@ -32,6 +33,7 @@ export class EditionService {
    * @param editionRegistry - every known edition, oldest first within each scope.
    * @param editionSwitchDefinitions - what each switch changes and which features honour it.
    * @param keyPathService - reads the registry's opt-out key paths.
+   * @param ambiguousKeyPlacements - the opt-out keys also read at a second placement.
    */
   constructor(
     private readonly editionRegistry: readonly IEditionDefinition[],
@@ -39,6 +41,7 @@ export class EditionService {
       Record<EditionSwitch, IEditionSwitchDefinition>
     >,
     private readonly keyPathService: KeyPathService,
+    private readonly ambiguousKeyPlacements: readonly IAmbiguousKeyPlacement[],
   ) {}
 
   /**
@@ -84,6 +87,8 @@ export class EditionService {
    *   not turn it off.
    * @remarks
    * - An opt-out key always wins over the edition (F3).
+   * - An opt-out key with an ambiguous placement is read at its second placement when the documented
+   *   one is absent (`ambiguousKeyPlacements`).
    * - A target switch is off when `target` is not the switch's own target, because another target's
    *   edition says nothing about it.
    */
@@ -106,8 +111,8 @@ export class EditionService {
   }
 
   /**
-   * Reports every edition switch that is on, because no M0 feature honours one yet (rulings G11,
-   * G43, G49, G51; P1: never silently wrong output).
+   * Reports every edition switch that is on and that no feature honours yet (rulings G11, G43, G49,
+   * G51; P1: never silently wrong output).
    *
    * @param scope - the config, its editions and key positions, and the targets being generated.
    * @param collector - receives one `Config/NotYetHonoured` per switch that is on, naming its
@@ -131,6 +136,7 @@ export class EditionService {
       const isOutputChanged =
         target === null ? generatedTargets.length > 0 : generatedTargets.includes(target);
       definition.switchesOn
+        .filter((editionSwitch) => !this.editionSwitchDefinitions[editionSwitch].isHonoured)
         .filter((editionSwitch) => this.isSwitchOn(editionSwitch, editions, config, target))
         .map((editionSwitch) =>
           this.toUnhonouredSwitchDiagnostic(editionSwitch, definition, activeEdition, location),
@@ -140,6 +146,38 @@ export class EditionService {
             isOutputChanged ? diagnostic : { ...diagnostic, severity: DiagnosticSeverity.note },
           );
         });
+    }
+  }
+
+  /**
+   * Reports each opt-out key written at its ambiguous second placement, which is read with the same
+   * meaning (F7; key mapping, config keys).
+   *
+   * @param config - the validated config.
+   * @param positions - where the config's keys sit.
+   * @param collector - receives one `Migration/AmbiguousPlacement` Note per key written there, at that
+   *   key, saying which value is used.
+   */
+  reportAmbiguousPlacements(
+    config: IStainlessConfig,
+    positions: IKeyPositionIndex,
+    collector: DiagnosticCollector,
+  ): void {
+    for (const { keyPath, alternativeKeyPath } of this.ambiguousKeyPlacements) {
+      if (this.readValue(config, this.keyPathService.parse(alternativeKeyPath)) === undefined) {
+        continue;
+      }
+      const isOverridden = this.readValue(config, this.keyPathService.parse(keyPath)) !== undefined;
+      collector.add({
+        code: 'Migration/AmbiguousPlacement',
+        severity: DiagnosticSeverity.note,
+        message: isOverridden
+          ? `${alternativeKeyPath} is the ambiguous placement of ${keyPath}; ${keyPath} is also set and wins.`
+          : `${alternativeKeyPath} is read as ${keyPath}, its documented placement.`,
+        location: { spec: null, config: positions.positionOf(alternativeKeyPath) },
+        target: null,
+        fix: `Move it to ${keyPath}.`,
+      });
     }
   }
 
@@ -340,10 +378,18 @@ export class EditionService {
   }
 
   private isOptedOut(definition: IEditionDefinition, config: IStainlessConfig): boolean {
-    if (definition.optOutKeyPath === null) {
+    const { optOutKeyPath } = definition;
+    if (optOutKeyPath === null) {
       return false;
     }
-    const value = this.readValue(config, this.keyPathService.parse(definition.optOutKeyPath));
+    const alternativeKeyPath = this.ambiguousKeyPlacements.find(
+      (placement) => placement.keyPath === optOutKeyPath,
+    )?.alternativeKeyPath;
+    const value =
+      this.readValue(config, this.keyPathService.parse(optOutKeyPath)) ??
+      (alternativeKeyPath === undefined
+        ? undefined
+        : this.readValue(config, this.keyPathService.parse(alternativeKeyPath)));
     return definition.optOutValues.some((optOutValue) => optOutValue === value);
   }
 

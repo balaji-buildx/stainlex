@@ -1,0 +1,24 @@
+import type { ReferenceResolverService, SpecPointerService } from '@stainlex/openapi';
+
+import type { EnumModelService } from '../services/enum-model.service.js';
+import type { ObjectModelService } from '../services/object-model.service.js';
+import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
+import type { UnionModelService } from '../services/union-model.service.js';
+
+/**
+ * The collaborators `TypeReferenceService` delegates to.
+ */
+export interface ITypeReferenceParts {
+  /** Resolves a `$ref` one hop, reporting one that dangles. */
+  referenceResolverService: ReferenceResolverService;
+  /** Writes the pointer of each child schema walked. */
+  specPointerService: SpecPointerService;
+  /** Raises the schema findings once per schema. */
+  schemaDiagnosticService: SchemaDiagnosticService;
+  /** Types a `const` or an `enum`. */
+  enumModelService: EnumModelService;
+  /** Types a `oneOf` or `anyOf`: names and discriminates its entries. */
+  unionModelService: UnionModelService;
+  /** Types an object and merges its `allOf`. */
+  objectModelService: ObjectModelService;
+}

@@ -1,72 +1,103 @@
-import type { IOpenApiSchema, ReferenceResolverService } from '@stainlex/openapi';
+import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import { primitiveKindBySchemaType } from '../constants/primitive-kind-by-schema-type.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
-import type { IPropertyModel } from '../interfaces/i-property-model.js';
+import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
+import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
+import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js';
+import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
+import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.js';
+import type { IValueConstraintsModel } from '../interfaces/i-value-constraints-model.js';
 
-/** The scalar each JSON Schema `type` names. A multi-type union is not resolved in M0. */
-const primitiveKindBySchemaType: ReadonlyMap<string, PrimitiveKind> = new Map([
-  ['string', PrimitiveKind.string],
-  ['integer', PrimitiveKind.integer],
-  ['number', PrimitiveKind.number],
-  ['boolean', PrimitiveKind.boolean],
-]);
+/** The keys that give a schema a type; a schema with none of them is a bare `{}`. */
+const typingKeys = [
+  'type',
+  'properties',
+  'items',
+  'allOf',
+  'anyOf',
+  'oneOf',
+  'enum',
+  'const',
+  'additionalProperties',
+] as const;
 
 /**
- * Turns spec schemas into SDK-model type references.
+ * Turns spec schemas into SDK-model type references (F7): the one place a schema walk recurses.
  *
  * @remarks
- * Every `$ref` reached goes through `ReferenceResolverService`, so a dangling one is reported as
- * `OAS/ReferenceNotFound` rather than silently becoming a hole in the SDK (F1). A reference to a
- * declared model becomes a model reference without being opened, so models are shared (F7). A
- * chain of references (`Alias` → `Account`) is followed hop by hop, so an alias of a declared model
- * names that model and a dangling later hop is reported. An undeclared reference is expanded
- * inline; one met again while it is still being expanded is a
- * cycle, and becomes `unknown` instead of recursing forever (`Schema/RecursiveMustBeModel` is not
- * catalogued yet).
- *
- * Unions and compositions (`oneOf`, `anyOf`, `allOf`) and multi-type schemas become `unknown`
- * until the normaliser resolves them (F7).
+ * - Every `$ref` reached goes through `ReferenceResolverService`, so a dangling one is reported as
+ *   `OAS/ReferenceNotFound` rather than silently becoming a hole in the SDK (F1). A reference to a
+ *   declared model becomes a model reference without being opened, so models are shared. A chain of
+ *   references is followed hop by hop. An undeclared reference is expanded inline; one met again
+ *   while it is still being expanded is a recursive schema that is not a model,
+ *   `Schema/RecursiveMustBeModel`, and a schema that is its own `$ref` is
+ *   `Schema/DirectlyReferencesSelf`. Both are ignored: their type is `unknown`.
+ * - `x-stainless-any` makes a schema `unknown` and silences `Schema/ObjectHasNoProperties`, which a
+ *   bare `{}` and an object schema with no properties raise.
+ * - A `const` or an `enum` is typed by `EnumModelService`; `oneOf` and `anyOf` by
+ *   `UnionModelService`; an object and its `allOf` by `ObjectModelService`. Those take this service
+ *   as their `ISchemaTypeBuilder` per call, so none of them depends on it.
+ * - A single `allOf` entry with no properties beside it is that entry's type, made nullable by the
+ *   outer schema (UNCONFIRMED, D38: the common "`$ref` with a description" wrapper).
+ * - Scalars carry `format` and their value constraints; arrays carry `minItems` and `maxItems`.
+ * - A multi-type schema (`[integer, number]`) stays `unknown`.
  */
-export class TypeReferenceService {
+export class TypeReferenceService implements ISchemaTypeBuilder {
   /**
-   * @param referenceResolverService - resolves a `$ref` one hop, reporting one that dangles.
+   * @param parts - the reference resolver, the pointer service, the schema diagnostics and the enum,
+   *   union and object services.
    */
-  constructor(private readonly referenceResolverService: ReferenceResolverService) {}
+  constructor(private readonly parts: ITypeReferenceParts) {}
 
   /**
    * Builds the type reference of one schema.
    *
    * @param node - the schema, a 3.1 boolean schema, or `undefined` when the spec gives none.
-   * @param context - the spec, the collector and the declared models.
+   * @param context - the spec, the collector, the declared models and the variant-naming order.
+   * @param location - the JSON pointer segments of where the schema sits, which locate its findings.
    * @returns the type reference. A missing, boolean or unresolvable schema is `unknown`.
    */
   buildTypeReference(
-    node: IOpenApiSchema | boolean | undefined,
+    node: OpenApiSchemaNode | undefined,
     context: ISchemaContext,
+    location: readonly string[],
   ): TypeReference {
-    return this.buildFrom(node, context, []);
+    return this.buildType(node, context, this.startWalk(location));
   }
 
   /**
-   * Builds the properties of an object schema.
+   * Builds an object schema as an object, with its `allOf` merged in.
    *
    * @param schema - the object schema, already resolved if it was a `$ref`.
-   * @param context - the spec, the collector and the declared models.
-   * @returns one property per entry of `properties`, in the spec's order.
+   * @param context - the spec, the collector, the declared models and the variant-naming order.
+   * @param location - the JSON pointer segments of where the schema sits.
+   * @returns its properties in spec order, its extra-properties type and its composed models.
    */
-  buildProperties(schema: IOpenApiSchema, context: ISchemaContext): IPropertyModel[] {
-    return this.buildPropertiesFrom(schema, context, []);
+  buildObject(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    location: readonly string[],
+  ): IObjectTypeReference {
+    return this.parts.objectModelService.buildObject(
+      schema,
+      context,
+      this.startWalk(location),
+      this,
+    );
   }
 
   /**
    * Follows a schema's `$ref` chain to the schema at its end.
    *
    * @param schema - a schema that may be a bare reference, possibly to another bare reference.
-   * @param context - the spec and the collector, which receives each dangling reference.
+   * @param context - the spec and the collector, which receives each dangling reference and each
+   *   loop: `Schema/DirectlyReferencesSelf` for a schema that is its own `$ref`,
+   *   `Schema/RecursiveMustBeModel` for a longer one.
    * @returns the first schema in the chain that is not a reference, or `null` when a hop dangles or
    *   the chain loops back on itself.
    * @remarks
@@ -78,102 +109,244 @@ export class TypeReferenceService {
     let current: IOpenApiSchema | null = schema;
     while (current?.$ref !== undefined) {
       const reference: string = current.$ref;
-      current = this.followReference(reference, context, followedReferences);
+      if (followedReferences.includes(reference)) {
+        const isDirect = reference === followedReferences.at(-1);
+        this.parts.schemaDiagnosticService.reportLoop(context, reference, isDirect);
+        return null;
+      }
+      current = this.parts.referenceResolverService.resolve(
+        context.spec,
+        reference,
+        context.collector,
+      );
       followedReferences.push(reference);
     }
     return current;
   }
 
-  private buildFrom(
-    node: IOpenApiSchema | boolean | undefined,
+  /** {@inheritDoc ISchemaTypeBuilder.buildType} */
+  buildType(
+    node: OpenApiSchemaNode | undefined,
     context: ISchemaContext,
-    expandingReferences: readonly string[],
+    walk: ISchemaWalk,
   ): TypeReference {
     if (node === undefined || typeof node === 'boolean') {
       return this.toUnknown(false);
     }
     if (node.$ref !== undefined) {
-      return this.buildFromReference(
-        node.$ref,
-        node.nullable === true,
-        context,
-        expandingReferences,
-      );
+      return this.buildFromReference(node.$ref, node.nullable === true, context, walk);
     }
-    return this.buildFromSchema(node, context, expandingReferences);
+    return this.buildFromSchema(node, context, walk);
+  }
+
+  /** {@inheritDoc ISchemaTypeBuilder.followUndeclared} */
+  followUndeclared(
+    reference: string,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): IOpenApiSchema | null {
+    if (walk.expandingReferences.includes(reference)) {
+      this.parts.schemaDiagnosticService.reportLoop(context, reference, false);
+      return null;
+    }
+    const target = this.parts.referenceResolverService.resolve(
+      context.spec,
+      reference,
+      context.collector,
+    );
+    if (target?.$ref === reference) {
+      this.parts.schemaDiagnosticService.reportLoop(context, reference, true);
+      return null;
+    }
+    return target;
+  }
+
+  /** {@inheritDoc ISchemaTypeBuilder.enterReference} */
+  enterReference(reference: string, walk: ISchemaWalk): ISchemaWalk {
+    return {
+      jsonPointer: this.parts.schemaDiagnosticService.toSchemaPointer(reference),
+      expandingReferences: [...walk.expandingReferences, reference],
+    };
+  }
+
+  /** {@inheritDoc ISchemaTypeBuilder.enterChild} */
+  enterChild(walk: ISchemaWalk, ...keys: readonly string[]): ISchemaWalk {
+    const jsonPointer = keys.reduce(
+      (pointer, key) => this.parts.specPointerService.childOf(pointer, key),
+      walk.jsonPointer,
+    );
+    return { ...walk, jsonPointer };
   }
 
   private buildFromReference(
     reference: string,
     isNullable: boolean,
     context: ISchemaContext,
-    expandingReferences: readonly string[],
+    walk: ISchemaWalk,
   ): TypeReference {
     const modelName = context.modelNamesByReference.get(reference);
     if (modelName !== undefined) {
       return { kind: TypeReferenceKind.model, name: modelName, isNullable };
     }
-    const target = this.followReference(reference, context, expandingReferences);
+    const target = this.followUndeclared(reference, context, walk);
     if (target === null) {
       return this.toUnknown(isNullable);
     }
-    const resolved = this.buildFrom(target, context, [...expandingReferences, reference]);
+    const resolved = this.buildType(target, context, this.enterReference(reference, walk));
     return isNullable ? { ...resolved, isNullable } : resolved;
-  }
-
-  /**
-   * Takes one hop along a reference chain: the one place a `$ref` is resolved and a cycle stopped.
-   *
-   * @returns the schema the reference points at, which may itself be a reference; `null` when the
-   *   reference is already being followed (a cycle) or dangles (reported by the resolver).
-   */
-  private followReference(
-    reference: string,
-    context: ISpecContext,
-    followedReferences: readonly string[],
-  ): IOpenApiSchema | null {
-    if (followedReferences.includes(reference)) {
-      return null;
-    }
-    return this.referenceResolverService.resolve(context.spec, reference, context.collector);
   }
 
   private buildFromSchema(
     schema: IOpenApiSchema,
     context: ISchemaContext,
-    expandingReferences: readonly string[],
+    walk: ISchemaWalk,
   ): TypeReference {
-    const isNullable = schema.nullable === true;
-    if (schema.type === 'array') {
-      const items = this.buildFrom(schema.items, context, expandingReferences);
-      return { kind: TypeReferenceKind.array, items, isNullable };
+    if (schema['x-stainless-any'] === true) {
+      return this.toUnknown(schema.nullable === true);
     }
-    if (schema.type === 'object' || schema.properties !== undefined) {
-      const properties = this.buildPropertiesFrom(schema, context, expandingReferences);
-      return { kind: TypeReferenceKind.object, properties, isNullable };
+    const valueListType = this.parts.enumModelService.buildValueListType(
+      schema,
+      walk.jsonPointer,
+      context,
+    );
+    if (valueListType !== null) {
+      return valueListType;
     }
-    const primitive =
-      typeof schema.type === 'string' ? primitiveKindBySchemaType.get(schema.type) : undefined;
-    return primitive === undefined
-      ? this.toUnknown(isNullable)
-      : { kind: TypeReferenceKind.primitive, primitive, isNullable };
+    if (schema.oneOf !== undefined || schema.anyOf !== undefined) {
+      return this.parts.unionModelService.buildUnion(schema, context, walk, this);
+    }
+    if (this.isLoneAllOf(schema)) {
+      const entry = this.buildType(schema.allOf?.[0], context, this.enterChild(walk, 'allOf', '0'));
+      return schema.nullable === true ? { ...entry, isNullable: true } : entry;
+    }
+    return this.buildStructuredType(schema, context, walk);
   }
 
-  private buildPropertiesFrom(
+  /**
+   * Types a schema that is neither a value list, a union nor a lone `allOf`: an array, an object or
+   * a scalar.
+   */
+  private buildStructuredType(
     schema: IOpenApiSchema,
     context: ISchemaContext,
-    expandingReferences: readonly string[],
-  ): IPropertyModel[] {
-    const required = schema.required ?? [];
-    return Object.entries(schema.properties ?? {}).map(([wireName, node]) => ({
-      wireName,
-      type: this.buildFrom(node, context, expandingReferences),
-      isRequired: required.includes(wireName),
-      description: typeof node === 'boolean' ? null : (node.description ?? null),
-    }));
+    walk: ISchemaWalk,
+  ): TypeReference {
+    if (schema.type === 'array') {
+      return this.buildArray(schema, context, walk);
+    }
+    if (schema.type === 'object' || schema.allOf !== undefined || this.hasOwnFields(schema)) {
+      if (schema.allOf === undefined && !this.hasOwnFields(schema)) {
+        this.parts.schemaDiagnosticService.reportNoProperties(
+          context,
+          walk.jsonPointer,
+          'The object schema lists no properties',
+        );
+      }
+      return this.parts.objectModelService.buildObject(schema, context, walk, this);
+    }
+    return this.buildPrimitive(schema, context, walk);
+  }
+
+  private buildArray(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): IArrayTypeReference {
+    return {
+      kind: TypeReferenceKind.array,
+      items: this.buildType(schema.items, context, this.enterChild(walk, 'items')),
+      minItems: schema.minItems ?? null,
+      maxItems: schema.maxItems ?? null,
+      isNullable: schema.nullable === true,
+    };
+  }
+
+  private buildPrimitive(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): TypeReference {
+    const isNullable = schema.nullable === true;
+    const primitive =
+      typeof schema.type === 'string' ? primitiveKindBySchemaType.get(schema.type) : undefined;
+    if (primitive === undefined) {
+      if (!typingKeys.some((key) => schema[key] !== undefined)) {
+        this.parts.schemaDiagnosticService.reportNoProperties(
+          context,
+          walk.jsonPointer,
+          'The schema has no type information',
+        );
+      }
+      return this.toUnknown(isNullable);
+    }
+    return {
+      kind: TypeReferenceKind.primitive,
+      primitive,
+      format: schema.format ?? null,
+      constraints: this.buildConstraints(schema),
+      isNullable,
+    };
+  }
+
+  /**
+   * Reads a scalar's bounds, lengths and pattern into one form.
+   *
+   * @returns the constraints, or `null` when the schema states none.
+   */
+  private buildConstraints(schema: IOpenApiSchema): IValueConstraintsModel | null {
+    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength } = schema;
+    const stated = [minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength];
+    if (stated.every((value) => value === undefined) && schema.pattern === undefined) {
+      return null;
+    }
+    return {
+      minimum: this.readBound(minimum, exclusiveMinimum),
+      maximum: this.readBound(maximum, exclusiveMaximum),
+      isMinimumExclusive: this.isExclusive(exclusiveMinimum),
+      isMaximumExclusive: this.isExclusive(exclusiveMaximum),
+      minLength: minLength ?? null,
+      maxLength: maxLength ?? null,
+      pattern: schema.pattern ?? null,
+    };
+  }
+
+  /**
+   * Reads a numeric bound: a 3.1 numeric `exclusiveMinimum` is the bound itself and wins over
+   * `minimum`; a 3.0 boolean only marks `minimum` exclusive.
+   */
+  private readBound(
+    inclusive: number | undefined,
+    exclusive: boolean | number | undefined,
+  ): number | null {
+    return typeof exclusive === 'number' ? exclusive : (inclusive ?? null);
+  }
+
+  /** Whether a bound is exclusive: a 3.1 number, or a 3.0 `true`. */
+  private isExclusive(exclusive: boolean | number | undefined): boolean {
+    return exclusive !== undefined && exclusive !== false;
+  }
+
+  /** Whether a schema is one `allOf` entry and nothing that would add fields beside it. */
+  private isLoneAllOf(schema: IOpenApiSchema): boolean {
+    return schema.allOf?.length === 1 && !this.hasOwnFields(schema);
+  }
+
+  /** Whether a schema has fields of its own: `properties` or `additionalProperties`. */
+  private hasOwnFields(schema: IOpenApiSchema): boolean {
+    return schema.properties !== undefined || schema.additionalProperties !== undefined;
+  }
+
+  private startWalk(location: readonly string[]): ISchemaWalk {
+    return { jsonPointer: this.parts.specPointerService.format(location), expandingReferences: [] };
   }
 
   private toUnknown(isNullable: boolean): TypeReference {
-    return { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.unknown, isNullable };
+    return {
+      kind: TypeReferenceKind.primitive,
+      primitive: PrimitiveKind.unknown,
+      format: null,
+      constraints: null,
+      isNullable,
+    };
   }
 }

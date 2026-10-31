@@ -1,4 +1,4 @@
-import type { IConfigDocument, IStainlessConfig } from '@stainlex/config';
+import type { IConfigDocument, IResolvedEditions, IStainlessConfig } from '@stainlex/config';
 import type { ISpecDocument } from '@stainlex/openapi';
 
 import type { IExtensionScanTargets } from './i-extension-scan-targets.js';
@@ -19,6 +19,8 @@ export interface ISdkModelSource {
   configDocument: IConfigDocument;
   /** The validated config. */
   config: IStainlessConfig;
+  /** The editions the config resolves to, which switch SDK-model behaviours on (F3). */
+  editions: IResolvedEditions;
   /** The enabled and generated targets that set the severity of an unhonoured spec extension. */
   extensionScanTargets: IExtensionScanTargets;
 }

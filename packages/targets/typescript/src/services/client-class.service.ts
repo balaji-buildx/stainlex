@@ -84,6 +84,8 @@ export class ClientClassService {
     return this.typeDeclarationService.renderType({
       kind: TypeReferenceKind.primitive,
       primitive: option.type,
+      format: null,
+      constraints: null,
       isNullable: false,
     });
   }

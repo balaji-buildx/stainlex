@@ -85,7 +85,7 @@ describe('createStainlexCore', () => {
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
 
-  it('lint under edition 2026-05-06 reports every switch it turns on as Config/NotYetHonoured', async () => {
+  it('lint under edition 2026-05-06 reports every switch it turns on and no feature honours as Config/NotYetHonoured', async () => {
     const request = prepareFixture('stainless.yml', (text) => `edition: 2026-05-06\n${text}`);
 
     const outcome = await core.lint(request);
@@ -96,7 +96,6 @@ describe('createStainlexCore', () => {
         .map((diagnostic) => [diagnostic.severity, diagnostic.message.slice(0, 22)]),
     ).toEqual([
       ['error', 'Per-endpoint security,'],
-      ['error', 'Union variant names th'],
       ['error', 'The V2 normalizer, whi'],
     ]);
     expect(outcome.isFailing).toBe(true);

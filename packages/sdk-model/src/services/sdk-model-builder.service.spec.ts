@@ -64,6 +64,7 @@ async function loadSource(
     spec,
     configDocument,
     config,
+    editions: configModule.editionService.resolve(config, collector, configDocument.positions),
     extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
   };
 }
@@ -116,6 +117,8 @@ describe('SdkModelBuilderService', () => {
         type: {
           kind: TypeReferenceKind.primitive,
           primitive: PrimitiveKind.string,
+          format: null,
+          constraints: null,
           isNullable: false,
         },
         isRequired: true,
@@ -165,7 +168,12 @@ describe('SdkModelBuilderService', () => {
   it('Account has id, name and nickname, all required, with nickname nullable', async () => {
     const { model } = await buildFixture();
 
-    const string = { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.string };
+    const string = {
+      kind: TypeReferenceKind.primitive,
+      primitive: PrimitiveKind.string,
+      format: null,
+      constraints: null,
+    };
     expect(model.models[0]?.properties).toEqual([
       {
         wireName: 'id',

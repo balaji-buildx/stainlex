@@ -1,0 +1,152 @@
+openapi: 3.1.0
+info:
+  title: Shapes API
+  version: 1.0.0
+paths:
+  /payments/{payment_id}:
+    get:
+      operationId: retrievePayment
+      parameters:
+        - name: payment_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The payment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+  /models/{model_id}:
+    get:
+      operationId: retrieveModel
+      parameters:
+        - name: model_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelInfo'
+  /trees/{tree_id}:
+    get:
+      operationId: retrieveTree
+      parameters:
+        - name: tree_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The tree.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreeNode'
+components:
+  schemas:
+    Payment:
+      type: object
+      required:
+        - id
+        - method
+      allOf:
+        - type: object
+          required:
+            - created_at
+          properties:
+            created_at:
+              type: string
+              format: date-time
+      properties:
+        id:
+          type: string
+          pattern: '^pay_[a-z0-9]+$'
+          minLength: 5
+          maxLength: 40
+        amount:
+          type: integer
+          minimum: 1
+          exclusiveMaximum: 1000000
+        tags:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 3
+        status:
+          enum:
+            - active
+            - closed
+            - null
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+    PaymentMethod:
+      oneOf:
+        - $ref: '#/components/schemas/CardPayment'
+        - $ref: '#/components/schemas/BankPayment'
+      discriminator:
+        propertyName: type
+    CardPayment:
+      title: Card
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: card
+        last4:
+          type: string
+    BankPayment:
+      title: Bank
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: bank
+        iban:
+          type: string
+    ModelInfo:
+      type: object
+      required:
+        - capabilities
+        - id
+        - type
+      properties:
+        capabilities:
+          anyOf:
+            - $ref: '#/components/schemas/ModelCapabilities'
+            - type: 'null'
+        id:
+          type: string
+        type:
+          type: string
+          const: model
+          default: model
+    ModelCapabilities:
+      type: object
+      required:
+        - batch
+      properties:
+        batch:
+          type: boolean
+    TreeNode:
+      type: object
+      properties:
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/TreeNode'
+    SelfReference:
+      $ref: '#/components/schemas/SelfReference'

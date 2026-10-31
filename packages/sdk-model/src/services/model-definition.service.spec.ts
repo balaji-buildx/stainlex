@@ -16,7 +16,7 @@ import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
-import { TypeReferenceService } from './type-reference.service.js';
+import { createTypeReferenceService } from './type-reference.spec-support.js';
 
 const acmeSpecPath = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/openapi.yml', import.meta.url),
@@ -31,7 +31,7 @@ const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const modelDefinitionService = new ModelDefinitionService(
   openapiModule.specPointerService,
   new ModelNamingService(),
-  new TypeReferenceService(openapiModule.referenceResolverService),
+  createTypeReferenceService(openapiModule),
 );
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
 
@@ -73,7 +73,13 @@ async function resolveModels(
   if (config === null || spec === null) {
     throw new Error('the inputs did not load');
   }
-  const context = { spec, collector, modelNamesByReference: new Map<string, string>() };
+  const context = {
+    spec,
+    collector,
+    reportedSchemaFindings: new Set<string>(),
+    modelNamesByReference: new Map<string, string>(),
+    isVariantTitleFirst: false,
+  };
   const declaredModels = modelDefinitionService.resolveDeclaredModels(
     config,
     configKeyOrderService.index(document.positions),
@@ -129,12 +135,16 @@ describe('ModelDefinitionService', () => {
         name: 'AccountAlias',
         resourceName: 'accounts',
         description: null,
+        additionalProperties: null,
+        composedModels: [],
         properties: [
           {
             wireName: 'id',
             type: {
               kind: TypeReferenceKind.primitive,
               primitive: PrimitiveKind.string,
+              format: null,
+              constraints: null,
               isNullable: false,
             },
             isRequired: true,

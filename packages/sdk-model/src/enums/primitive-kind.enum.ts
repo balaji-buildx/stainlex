@@ -7,8 +7,8 @@ export enum PrimitiveKind {
   number = 'number',
   boolean = 'boolean',
   /**
-   * Any value: a schema with no `type`, a boolean schema, a union or composition the M0 SDK model
-   * does not resolve yet (F7), or a reference cycle through an undeclared schema.
+   * Any value: a schema with no `type`, a boolean schema, `x-stainless-any`, a multi-type schema, an
+   * enum of mixed member types, or a recursive or self-referencing schema that is not a model (F7).
    */
   unknown = 'unknown',
 }

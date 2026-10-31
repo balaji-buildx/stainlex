@@ -4,6 +4,7 @@ import {
   type IUnmodelledShape,
   jsonMediaType,
   ParameterLocation,
+  TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -65,6 +66,7 @@ export class ResourceMethodService {
     }
     this.assertModelled(subject, method);
     this.assertJsonBodies(subject, method);
+    this.assertNoRequiredConstant(subject, method.parameters);
     const positional = method.parameters.filter((parameter) => parameter.isPositional);
     this.assertPositionalAreInPath(subject, positional);
     const paramsArgument = this.resolveParamsArgument(subject, method);
@@ -124,6 +126,24 @@ export class ResourceMethodService {
         return `parameter written as a $ref to ${reference}; M0 reads inline parameters only`;
       case UnmodelledShapeKind.jsonBodyWithoutFields:
         return 'JSON request body with no named fields (an array, a union or a free-form object); M0 sends a body as named fields only';
+    }
+  }
+
+  /**
+   * Rejects a required parameter whose type is a constant: Stainless fills it in for the caller
+   * (F7, F19), which M1a's writer does not do yet, and asking the caller for a value that can only be
+   * one thing is not the SDK Stainless writes.
+   */
+  private assertNoRequiredConstant(subject: string, parameters: readonly IParameterModel[]): void {
+    const constant = parameters.find(
+      (parameter) => parameter.isRequired && parameter.type.kind === TypeReferenceKind.constant,
+    );
+    if (constant !== undefined) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        `required constant parameter '${constant.wireName}'; filling constants in is written from F19`,
+      );
     }
   }
 

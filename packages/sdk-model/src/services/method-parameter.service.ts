@@ -1,4 +1,4 @@
-import type { IOpenApiParameter } from '@stainlex/openapi';
+import type { IOpenApiParameter, IOpenApiSchema } from '@stainlex/openapi';
 
 import { jsonMediaType, parameterLocationByIn } from '../constants/openapi.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
@@ -22,6 +22,9 @@ const pathTemplatePlaceholderPattern = /\{([^{}]+)\}/g;
  * - Not modelled in M0: a parameter, request body or response written as a `$ref` into
  *   `components.parameters` or `components.requestBodies`, which the spec subset does not type, and
  *   a body that is not an object (F6's `body_param_name`).
+ * - A JSON object body that composes a declared model through `allOf`, or has
+ *   `additionalProperties`, yields no body parameter either: its fields cannot all be named, so the
+ *   method records it as unmodelled rather than dropping part of it (F7, D41).
  */
 export class MethodParameterService {
   /**
@@ -40,7 +43,12 @@ export class MethodParameterService {
     const positionalName = [...endpoint.path.matchAll(pathTemplatePlaceholderPattern)].at(-1)?.[1];
     return [
       ...this.mergeSpecParameters(endpoint).flatMap((parameter) =>
-        this.toParameterModel(parameter, positionalName, context),
+        this.toParameterModel(
+          parameter,
+          positionalName,
+          context,
+          this.locateParameterSchema(endpoint, parameter),
+        ),
       ),
       ...this.buildBodyParameters(endpoint, context),
     ];
@@ -65,10 +73,27 @@ export class MethodParameterService {
     return merged;
   }
 
+  /**
+   * Locates a parameter's schema: in the operation's `parameters` when it is there, else in the
+   * path item's.
+   *
+   * @returns the schema's JSON pointer segments.
+   */
+  private locateParameterSchema(endpoint: IEndpoint, parameter: IOpenApiParameter): string[] {
+    const { path, httpMethod, operation, pathItem } = endpoint;
+    const operationIndex = operation.parameters?.indexOf(parameter) ?? -1;
+    const segments =
+      operationIndex === -1
+        ? ['paths', path, 'parameters', String(pathItem.parameters?.indexOf(parameter) ?? -1)]
+        : ['paths', path, httpMethod, 'parameters', String(operationIndex)];
+    return [...segments, 'schema'];
+  }
+
   private toParameterModel(
     parameter: IOpenApiParameter,
     positionalName: string | undefined,
     context: ISchemaContext,
+    schemaLocation: readonly string[],
   ): IParameterModel[] {
     const location = parameterLocationByIn.get(parameter.in ?? '');
     if (location === undefined || parameter.name === undefined) {
@@ -79,7 +104,11 @@ export class MethodParameterService {
       {
         wireName: parameter.name,
         location,
-        type: this.typeReferenceService.buildTypeReference(parameter.schema, context),
+        type: this.typeReferenceService.buildTypeReference(
+          parameter.schema,
+          context,
+          schemaLocation,
+        ),
         isRequired: isPath || parameter.required === true,
         isPositional: isPath && parameter.name === positionalName,
       },
@@ -95,7 +124,31 @@ export class MethodParameterService {
     if (schema === null || (schema.type !== 'object' && schema.properties === undefined)) {
       return [];
     }
-    return this.typeReferenceService.buildProperties(schema, context).map((property) => ({
+    return this.buildBodyFields(endpoint, schema, context);
+  }
+
+  /**
+   * Builds one body parameter per property of an object body, or none when its fields cannot all
+   * be named.
+   */
+  private buildBodyFields(
+    endpoint: IEndpoint,
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+  ): IParameterModel[] {
+    const body = this.typeReferenceService.buildObject(schema, context, [
+      'paths',
+      endpoint.path,
+      endpoint.httpMethod,
+      'requestBody',
+      'content',
+      jsonMediaType,
+      'schema',
+    ]);
+    if (body.composedModels.length > 0 || body.additionalProperties !== null) {
+      return [];
+    }
+    return body.properties.map((property) => ({
       wireName: property.wireName,
       location: ParameterLocation.body,
       type: property.type,

@@ -1,3 +1,4 @@
+import { EditionSwitch } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
@@ -26,27 +27,37 @@ export class SdkModelBuilderService {
   /**
    * Builds one SDK model.
    *
-   * @param source - the spec, the config document and the validated config.
+   * @param source - the spec, the config document, the validated config and its editions.
    * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound`,
-   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound` and the extension findings (F8).
+   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound`, the extension findings (F8) and the
+   *   schema findings (F7).
    * @returns the SDK model.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
-    const { spec, configDocument, config } = source;
+    const { spec, configDocument, config, editions } = source;
     const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
     const endpoints = endpointAccountingService.listEndpoints(spec);
+    const reportedSchemaFindings = new Set<string>();
     const declaredModels = modelDefinitionService.resolveDeclaredModels(config, keyOrder, {
       spec,
       collector,
+      reportedSchemaFindings,
     });
     const context: ISdkModelBuildContext = {
       spec,
       collector,
+      reportedSchemaFindings,
       configDocument,
       config,
       keyOrder,
       modelNamesByReference: new Map(declaredModels.map((model) => [model.reference, model.name])),
+      isVariantTitleFirst: this.parts.editionService.isSwitchOn(
+        EditionSwitch.unionVariantNameFromTitle,
+        editions,
+        config,
+        null,
+      ),
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
     };
     const resources = this.parts.resourceMappingService.mapResources(context);
