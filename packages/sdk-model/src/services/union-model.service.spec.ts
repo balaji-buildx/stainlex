@@ -141,4 +141,32 @@ describe('UnionModelService', () => {
       variants: [{ discriminatorValue: 'Cat' }, { discriminatorValue: 'Dog' }],
     });
   });
+
+  it('the 3.1 form {type: [null]} makes the union nullable like {type: null}', async () => {
+    const { type } = await typeUnion({ anyOf: [{ type: ['null'] }, { type: 'string' }] });
+
+    expect(type).toMatchObject({ kind: TypeReferenceKind.primitive, isNullable: true });
+  });
+
+  it('a one-entry oneOf with a discriminator keeps the discriminator as a one-variant union', async () => {
+    const { type } = await typeUnion({
+      oneOf: [cardReference],
+      discriminator: { propertyName: 'type' },
+    });
+
+    expect(type).toMatchObject({
+      kind: TypeReferenceKind.union,
+      discriminatorProperty: 'type',
+      variants: [{ name: 'Card', discriminatorValue: 'card' }],
+    });
+  });
+
+  it('a variant that is itself a union raises no missing-property warning', async () => {
+    const { findings } = await typeUnion({
+      oneOf: [cardReference, { title: 'Either', oneOf: [cardReference, bankReference] }],
+      discriminator: { propertyName: 'type' },
+    });
+
+    expect(findings).toEqual([]);
+  });
 });

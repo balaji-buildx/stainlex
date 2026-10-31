@@ -1,13 +1,21 @@
 import type { IStainlessConfig } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
+import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { ModelNamingService } from './model-naming.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
+
+/** The object fields of a declared model whose schema is not an object: none. */
+const noObjectFields: Pick<
+  IObjectTypeReference,
+  'properties' | 'additionalProperties' | 'composedModels' | 'unmergedTypes'
+> = { properties: [], additionalProperties: null, composedModels: [], unmergedTypes: [] };
 
 /** Where a bare model value such as `Account` points: `#/components/schemas/<value>`. */
 const componentSchemasSegments = ['components', 'schemas'];
@@ -71,28 +79,43 @@ export class ModelDefinitionService {
    * @param declaredModels - the models `resolveDeclaredModels` returned.
    * @param context - the schema context, whose declared models make one model's use of another a
    *   model reference.
-   * @returns one definition per declared model, in the same order.
+   * @returns one definition per declared model, in the same order. A model whose schema is not an
+   *   object (a union, an enum, a scalar) has no properties and its type in `nonObjectType`.
    */
   buildModelDefinitions(
     declaredModels: readonly IDeclaredModel[],
     context: ISchemaContext,
   ): IModelDefinition[] {
-    return declaredModels.map((declaredModel) => {
-      const { properties, additionalProperties, composedModels } =
-        this.typeReferenceService.buildObject(
-          declaredModel.schema,
-          context,
-          this.specPointerService.parse(declaredModel.reference.slice('#'.length)) ?? [],
-        );
-      return {
-        name: declaredModel.name,
-        resourceName: declaredModel.resourceName,
-        properties,
-        additionalProperties,
-        composedModels,
-        description: declaredModel.schema.description ?? null,
-      };
-    });
+    return declaredModels.map((declaredModel) => this.buildModelDefinition(declaredModel, context));
+  }
+
+  /**
+   * Builds one declared model from its schema typed as a whole: an object's fields, or the type of
+   * a schema that is not an object, which a writer must refuse rather than write as an empty model.
+   */
+  private buildModelDefinition(
+    declaredModel: IDeclaredModel,
+    context: ISchemaContext,
+  ): IModelDefinition {
+    const type = this.typeReferenceService.buildTypeReference(
+      declaredModel.schema,
+      context,
+      this.specPointerService.parse(declaredModel.reference.slice('#'.length)) ?? [],
+    );
+    const isObject = type.kind === TypeReferenceKind.object;
+    const { properties, additionalProperties, composedModels, unmergedTypes } = isObject
+      ? type
+      : noObjectFields;
+    return {
+      name: declaredModel.name,
+      resourceName: declaredModel.resourceName,
+      properties,
+      additionalProperties,
+      composedModels,
+      unmergedTypes,
+      nonObjectType: isObject ? null : type,
+      description: declaredModel.schema.description ?? null,
+    };
   }
 
   /**

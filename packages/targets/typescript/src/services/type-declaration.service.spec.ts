@@ -41,6 +41,7 @@ const emptyObject: IObjectTypeReference = {
   properties: [],
   additionalProperties: null,
   composedModels: [],
+  unmergedTypes: [],
   isNullable: false,
 };
 
@@ -164,5 +165,34 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         unmodelledShapes: [],
       }),
     ).toThrow(UnwritableSdkModelException);
+  });
+
+  it('refuses a declared model whose schema is a union rather than writing an empty interface', async () => {
+    const model = await buildShapesModel('declared-union.stainless.yml');
+
+    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
+      /model PaymentMethod.*a declared model whose schema is a union/,
+    );
+  });
+
+  it('refuses a request body with properties beside a oneOf rather than sending the fields alone', async () => {
+    const model = await buildShapesModel('body-union.stainless.yml');
+
+    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
+      /JSON request body with no named fields/,
+    );
+  });
+
+  it('refuses an object with an unmerged part, such as an allOf union entry', () => {
+    const union = {
+      kind: TypeReferenceKind.union,
+      variants: [],
+      discriminatorProperty: null,
+      isNullable: false,
+    } as const;
+
+    expect(() =>
+      typeDeclarationService.renderType({ ...emptyObject, unmergedTypes: [union] }),
+    ).toThrow(/intersection with a union/);
   });
 });

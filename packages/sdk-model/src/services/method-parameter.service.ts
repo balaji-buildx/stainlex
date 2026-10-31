@@ -22,7 +22,8 @@ const pathTemplatePlaceholderPattern = /\{([^{}]+)\}/g;
  * - Not modelled in M0: a parameter, request body or response written as a `$ref` into
  *   `components.parameters` or `components.requestBodies`, which the spec subset does not type, and
  *   a body that is not an object (F6's `body_param_name`).
- * - A JSON object body that composes a declared model through `allOf`, or has
+ * - A JSON object body that composes a declared model through `allOf`, has a part no object can
+ *   merge (a `oneOf` beside its `properties`, a union `allOf` entry), or has
  *   `additionalProperties`, yields no body parameter either: its fields cannot all be named, so the
  *   method records it as unmodelled rather than dropping part of it (F7, D41).
  */
@@ -145,7 +146,8 @@ export class MethodParameterService {
       jsonMediaType,
       'schema',
     ]);
-    if (body.composedModels.length > 0 || body.additionalProperties !== null) {
+    const hasUnnamedParts = body.composedModels.length > 0 || body.unmergedTypes.length > 0;
+    if (hasUnnamedParts || body.additionalProperties !== null) {
       return [];
     }
     return body.properties.map((property) => ({

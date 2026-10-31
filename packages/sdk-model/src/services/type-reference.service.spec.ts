@@ -96,6 +96,7 @@ describe('TypeReferenceService', () => {
       isNullable: false,
       additionalProperties: null,
       composedModels: [],
+      unmergedTypes: [],
       properties: [
         { wireName: 'id', type: stringType, isRequired: true, description: null },
         { wireName: 'name', type: stringType, isRequired: true, description: null },
@@ -148,6 +149,7 @@ describe('TypeReferenceService', () => {
       isNullable: false,
       additionalProperties: null,
       composedModels: [],
+      unmergedTypes: [],
       properties: [{ wireName: 'next', type: unknownType, isRequired: false, description: null }],
     });
     expect(context.collector.list().map(({ code, severity }) => [code, severity])).toEqual([
@@ -306,5 +308,71 @@ describe('TypeReferenceService', () => {
         [],
       ),
     ).toMatchObject({ constraints: { minimum: 0, isMinimumExclusive: true, maximum: null } });
+  });
+
+  it('an allOf entry that is a union is kept as an unmerged type, never merged away', async () => {
+    const context = await loadContext('sdk-model/shapes/openapi.yml');
+
+    expect(
+      typeReferenceService.buildTypeReference(
+        {
+          allOf: [
+            { type: 'object', properties: { id: { type: 'string' } } },
+            {
+              oneOf: [
+                { $ref: '#/components/schemas/CardPayment' },
+                { $ref: '#/components/schemas/BankPayment' },
+              ],
+            },
+          ],
+        },
+        context,
+        [],
+      ),
+    ).toMatchObject({
+      kind: TypeReferenceKind.object,
+      properties: [{ wireName: 'id' }],
+      unmergedTypes: [{ kind: TypeReferenceKind.union }],
+    });
+  });
+
+  it('properties beside a oneOf are an object that keeps the union as an unmerged type', async () => {
+    const context = await loadContext('sdk-model/shapes/openapi.yml');
+
+    expect(
+      typeReferenceService.buildTypeReference(
+        {
+          properties: { amount: { type: 'integer' } },
+          oneOf: [
+            { $ref: '#/components/schemas/CardPayment' },
+            { $ref: '#/components/schemas/BankPayment' },
+          ],
+        },
+        context,
+        [],
+      ),
+    ).toMatchObject({
+      kind: TypeReferenceKind.object,
+      properties: [{ wireName: 'amount' }],
+      unmergedTypes: [{ kind: TypeReferenceKind.union }],
+    });
+  });
+
+  it('an allOf fragment adds only its required, raising nothing', async () => {
+    const context = await loadContext('acme/m0/openapi.yml');
+
+    expect(
+      typeReferenceService.buildTypeReference(
+        {
+          allOf: [
+            { type: 'object', properties: { id: { type: 'string' } } },
+            { required: ['id'], description: 'Requires id.' },
+          ],
+        },
+        context,
+        [],
+      ),
+    ).toMatchObject({ properties: [{ wireName: 'id', isRequired: true }], unmergedTypes: [] });
+    expect(context.collector.list()).toEqual([]);
   });
 });

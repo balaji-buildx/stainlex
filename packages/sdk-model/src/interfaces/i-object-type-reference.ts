@@ -23,6 +23,12 @@ export interface IObjectTypeReference {
   additionalProperties: TypeReference | null;
   /** The declared models an `allOf` composes into this object, in `allOf` order. */
   composedModels: readonly IModelTypeReference[];
+  /**
+   * The parts no object can merge, in spec order: an `allOf` entry whose type is not an object (a
+   * union, an enum, a constant, a scalar or an array), and a `oneOf` or `anyOf` beside the object's
+   * own fields. A writer that cannot express the intersection refuses them, so none is dropped.
+   */
+  unmergedTypes: readonly TypeReference[];
   /** Whether `null` is also a valid value. */
   isNullable: boolean;
 }

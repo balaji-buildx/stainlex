@@ -19,10 +19,13 @@ import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
  *   enum is `Schema/EnumIsAmbiguous`, and its `enum` is ignored.
  * - `x-enum-descriptions` and `x-stainless-enum-deprecations` run parallel to the whole `enum`,
  *   `null` included, so each member reads them at its original index.
- * - Members of different JSON types are `Schema/InconsistentEnumMembers`, and the schema is
- *   `unknown`. An enum of objects or arrays has no SDK-model form: its `enum` is ignored and the
- *   schema read without it (UNCONFIRMED, D38; no source says what Stainless makes of one).
- * - A non-scalar `const` is ignored the same way (UNCONFIRMED, D38).
+ * - A member that is an object or an array is not a primitive: `Schema/EnumMemberTypeNotValid`
+ *   (Note, S9) at that member, which is left out. An enum with no scalar member left is ignored and
+ *   the schema read without it. A non-scalar `const`, a one-value enum, is treated the same way.
+ * - Scalar members of different JSON types are `Schema/InconsistentEnumMembers`, and the schema is
+ *   `unknown`.
+ * - A `const` beside an `enum` that does not list exactly that value is `Schema/ConstAndEnumMismatch`;
+ *   the `const` wins (UNCONFIRMED, D38: the catalogue says only that the outcome is stated).
  * - `x-stainless-const` on a one-member enum makes a constant; on several members it is
  *   `Schema/ConstEnumHasMultipleMembers` and ignored. A one-member enum without it is
  *   `Schema/EnumHasOneMember`, asking the author to confirm it.
@@ -47,16 +50,38 @@ export class EnumModelService {
     jsonPointer: string,
     context: ISpecContext,
   ): TypeReference | null {
-    const isNullable = schema.nullable === true;
     if (schema.const !== undefined) {
-      return this.isScalar(schema.const)
-        ? { kind: TypeReferenceKind.constant, value: schema.const, isNullable }
-        : null;
+      return this.buildConstantType(schema, schema.const, jsonPointer, context);
     }
     if (schema.enum === undefined) {
       return null;
     }
     return this.buildEnumType(schema, schema.enum, jsonPointer, context);
+  }
+
+  /**
+   * Types a 3.1 `const`, checking it against an `enum` beside it.
+   */
+  private buildConstantType(
+    schema: IOpenApiSchema,
+    value: OpenApiEnumMember,
+    jsonPointer: string,
+    context: ISpecContext,
+  ): TypeReference | null {
+    const listedValues = schema.enum?.filter((member) => member !== null);
+    const isEnumOfConst = listedValues?.length === 1 && listedValues[0] === value;
+    if (listedValues !== undefined && !isEnumOfConst) {
+      this.report(context, jsonPointer, {
+        code: 'Schema/ConstAndEnumMismatch',
+        severity: DiagnosticSeverity.warning,
+        message: 'The const and the enum beside it allow different values; the const is used.',
+      });
+    }
+    if (this.isScalar(value)) {
+      return { kind: TypeReferenceKind.constant, value, isNullable: schema.nullable === true };
+    }
+    this.reportNonScalarMember(context, `${jsonPointer}/const`);
+    return null;
   }
 
   private buildEnumType(
@@ -75,7 +100,11 @@ export class EnumModelService {
       return null;
     }
     const isNullable = schema.nullable === true || nonNullValues.length < values.length;
-    if (this.reportMixedTypes(nonNullValues, jsonPointer, context)) {
+    const scalarValues = this.keepScalarValues(values, jsonPointer, context);
+    if (scalarValues.length === 0) {
+      return null;
+    }
+    if (this.reportMixedTypes(scalarValues, jsonPointer, context)) {
       return {
         kind: TypeReferenceKind.primitive,
         primitive: PrimitiveKind.unknown,
@@ -83,10 +112,6 @@ export class EnumModelService {
         constraints: null,
         isNullable,
       };
-    }
-    const scalarValues = nonNullValues.filter((value) => this.isScalar(value));
-    if (scalarValues.length < nonNullValues.length) {
-      return null;
     }
     const [onlyValue] = scalarValues;
     if (
@@ -103,6 +128,31 @@ export class EnumModelService {
       members: this.buildMembers(schema, values),
       isNullable,
     };
+  }
+
+  /**
+   * Keeps the scalar members, raising `Schema/EnumMemberTypeNotValid` at each object or array one.
+   */
+  private keepScalarValues(
+    values: readonly OpenApiEnumMember[],
+    jsonPointer: string,
+    context: ISpecContext,
+  ): Array<IEnumMemberModel['value']> {
+    return values.flatMap((value, index) => {
+      if (value !== null && !this.isScalar(value)) {
+        this.reportNonScalarMember(context, `${jsonPointer}/enum/${String(index)}`);
+      }
+      return value !== null && this.isScalar(value) ? [value] : [];
+    });
+  }
+
+  private reportNonScalarMember(context: ISpecContext, jsonPointer: string): void {
+    this.report(context, jsonPointer, {
+      code: 'Schema/EnumMemberTypeNotValid',
+      severity: DiagnosticSeverity.note,
+      message:
+        'The value is an object or an array, not a primitive, so it is left out of the type.',
+    });
   }
 
   /**

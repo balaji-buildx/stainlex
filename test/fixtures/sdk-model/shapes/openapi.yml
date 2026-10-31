@@ -19,6 +19,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Payment'
+  /payments:
+    post:
+      operationId: createPayment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: integer
+              oneOf:
+                - $ref: '#/components/schemas/CardPayment'
+                - $ref: '#/components/schemas/BankPayment'
+      responses:
+        '200':
+          description: The created payment.
   /models/{model_id}:
     get:
       operationId: retrieveModel

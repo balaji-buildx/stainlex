@@ -21,7 +21,9 @@ const componentSchemaReferencePattern = /^#\/components\/schemas\/([^/]+)$/;
  * nullable, and otherwise names each variant and reads the discriminator (F7).
  *
  * @remarks
- * - `oneOf` and `anyOf` are both a union; `oneOf` is read when a schema has both.
+ * - `oneOf` and `anyOf` are both a union; `oneOf` is read when a schema has both. A single
+ *   non-null entry collapses to that entry, unless the schema has a `discriminator`, which a
+ *   one-variant union keeps rather than drops.
  * - A variant's name is its model name, else `x-stainless-variantName`, else its `title` and its
  *   ref name, title first from edition `2026-02-23` (`prefer_title_over_refnames: false` restores
  *   ref name first), else `UnionVariant<n>` with `Schema/CannotInferUnionVariantName` (S10, S11).
@@ -61,15 +63,19 @@ export class UnionModelService {
     walk: ISchemaWalk,
     builder: ISchemaTypeBuilder,
   ): TypeReference {
-    const entryCount = (schema.oneOf ?? schema.anyOf ?? []).length;
     const variants = this.buildVariantSources(schema, context, walk, builder);
-    const isNullable = schema.nullable === true || variants.length < entryCount;
+    const isNullable = schema.nullable === true || variants.length < this.countEntries(schema);
     const [onlyVariant, ...otherVariants] = variants;
-    if (otherVariants.length === 0) {
+    if (otherVariants.length === 0 && schema.discriminator === undefined) {
       const type = onlyVariant?.type ?? builder.buildType(undefined, context, walk);
       return isNullable ? { ...type, isNullable } : type;
     }
     return this.toUnion(schema, variants, isNullable, context);
+  }
+
+  /** Counts the entries of a schema's `oneOf`, or else its `anyOf`, `null` ones included. */
+  private countEntries(schema: IOpenApiSchema): number {
+    return (schema.oneOf ?? schema.anyOf ?? []).length;
   }
 
   /**
@@ -157,9 +163,13 @@ export class UnionModelService {
     };
   }
 
-  /** Whether a union entry is `{type: 'null'}`, which makes the union nullable. */
+  /** Whether a union entry is `{type: 'null'}`, or 3.1's `{type: ['null']}`: it makes the union nullable. */
   private isNullSchema(entry: OpenApiSchemaNode): boolean {
-    return typeof entry !== 'boolean' && entry.$ref === undefined && entry.type === 'null';
+    if (typeof entry === 'boolean' || entry.$ref !== undefined) {
+      return false;
+    }
+    const { type } = entry;
+    return type === 'null' || (Array.isArray(type) && type.length === 1 && type[0] === 'null');
   }
 
   private buildVariant(
@@ -250,7 +260,8 @@ export class UnionModelService {
    *
    * @remarks
    * A variant whose properties come partly from elsewhere (an inline object composing a declared
-   * model, a model whose schema has an `allOf` or is an alias, an unresolved or `unknown` variant)
+   * model or an unmerged part, a model whose schema has an `allOf` or is an alias, a variant that is
+   * itself a union, an unresolved or `unknown` variant)
    * may carry the property there, as OpenAPI's own Pet, Cat and Dog example does, so it is never
    * reported.
    */
@@ -258,12 +269,16 @@ export class UnionModelService {
     const { type, target } = variant;
     if (type.kind === TypeReferenceKind.object) {
       const hasProperty = type.properties.some(({ wireName }) => wireName === propertyName);
-      return !hasProperty && type.composedModels.length === 0;
+      const isComposed = type.composedModels.length > 0 || type.unmergedTypes.length > 0;
+      return !hasProperty && !isComposed;
     }
     if (type.kind === TypeReferenceKind.model) {
       return target !== null && this.isMissingFromSchema(target, propertyName);
     }
-    return type.kind !== TypeReferenceKind.primitive || type.primitive !== PrimitiveKind.unknown;
+    const isOpaque =
+      type.kind === TypeReferenceKind.union ||
+      (type.kind === TypeReferenceKind.primitive && type.primitive === PrimitiveKind.unknown);
+    return !isOpaque;
   }
 
   /** Whether a model's own schema certainly lacks a property: it lists all its properties itself. */

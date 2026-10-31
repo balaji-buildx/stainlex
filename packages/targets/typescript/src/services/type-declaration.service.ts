@@ -29,8 +29,9 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * - an enum keeps M0's output, its primitive type, until F21's literal unions (M1b; a ruling);
  * - a constant is its literal type (`'model'`);
  * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`;
- * - a union, an `allOf` composing declared models, and properties beside `additionalProperties`
- *   (D41) are refused with `UnwritableSdkModelException`, never widened to `unknown`.
+ * - a union, an `allOf` composing declared models, a part no object can merge (`unmergedTypes`), a
+ *   declared model whose schema is not an object, and properties beside `additionalProperties`
+ *   (D41) are refused with `UnwritableSdkModelException`, never widened to `unknown` or emptied.
  */
 export class TypeDeclarationService {
   /**
@@ -109,6 +110,13 @@ export class TypeDeclarationService {
    *   `additionalProperties`, which an interface of its properties would drop.
    */
   buildModelDeclaration(model: IModelDefinition): ITypeScriptDeclaration {
+    if (model.nonObjectType !== null) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        `model ${model.name}`,
+        `a declared model whose schema is a ${model.nonObjectType.kind}, not an object, is written from F21 (M1b)`,
+      );
+    }
     this.assertObjectWritable(`model ${model.name}`, model, true);
     return this.buildInterface(
       model.name,
@@ -187,10 +195,20 @@ export class TypeDeclarationService {
    */
   private assertObjectWritable(
     subject: string,
-    reference: Pick<IObjectTypeReference, 'composedModels' | 'additionalProperties' | 'properties'>,
+    reference: Pick<
+      IObjectTypeReference,
+      'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties'
+    >,
     isInterface: boolean,
   ): void {
-    const { composedModels, additionalProperties, properties } = reference;
+    const { composedModels, unmergedTypes, additionalProperties, properties } = reference;
+    if (unmergedTypes.length > 0) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        `an intersection with a ${unmergedTypes.map(({ kind }) => kind).join(', ')} (allOf, or oneOf/anyOf beside properties) is written from F21 (M1b)`,
+      );
+    }
     if (composedModels.length > 0) {
       throw new UnwritableSdkModelException(
         typescriptTarget,

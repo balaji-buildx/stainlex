@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
@@ -251,6 +252,26 @@ describe('enums, unions, composition and value constraints (F7)', () => {
         },
       ],
       ['type', { kind: TypeReferenceKind.constant, value: 'model', isNullable: false }],
+    ]);
+  });
+
+  it('a declared model whose schema is a union keeps the union as its non-object type', async () => {
+    const { model } = await buildShapes('declared-union.stainless.yml');
+
+    expect(model.models.find(({ name }) => name === 'PaymentMethod')).toMatchObject({
+      properties: [],
+      nonObjectType: { kind: TypeReferenceKind.union },
+    });
+  });
+
+  it('a request body with properties beside a oneOf has no body fields and is recorded as unmodelled', async () => {
+    const { model } = await buildShapes('body-union.stainless.yml');
+
+    const create = model.resources[0]?.methods[0];
+
+    expect(create?.parameters).toEqual([]);
+    expect(create?.unmodelledShapes).toEqual([
+      { kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null },
     ]);
   });
 });

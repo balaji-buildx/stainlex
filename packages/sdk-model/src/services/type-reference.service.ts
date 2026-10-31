@@ -1,6 +1,7 @@
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { primitiveKindBySchemaType } from '../constants/primitive-kind-by-schema-type.constant.js';
+import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
@@ -12,19 +13,6 @@ import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.js';
 import type { IValueConstraintsModel } from '../interfaces/i-value-constraints-model.js';
-
-/** The keys that give a schema a type; a schema with none of them is a bare `{}`. */
-const typingKeys = [
-  'type',
-  'properties',
-  'items',
-  'allOf',
-  'anyOf',
-  'oneOf',
-  'enum',
-  'const',
-  'additionalProperties',
-] as const;
 
 /**
  * Turns spec schemas into SDK-model type references (F7): the one place a schema walk recurses.
@@ -212,7 +200,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (valueListType !== null) {
       return valueListType;
     }
-    if (schema.oneOf !== undefined || schema.anyOf !== undefined) {
+    if (this.isPureUnion(schema)) {
       return this.parts.unionModelService.buildUnion(schema, context, walk, this);
     }
     if (this.isLoneAllOf(schema)) {
@@ -270,7 +258,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     const primitive =
       typeof schema.type === 'string' ? primitiveKindBySchemaType.get(schema.type) : undefined;
     if (primitive === undefined) {
-      if (!typingKeys.some((key) => schema[key] !== undefined)) {
+      if (!schemaTypingKeys.some((key) => schema[key] !== undefined)) {
         this.parts.schemaDiagnosticService.reportNoProperties(
           context,
           walk.jsonPointer,
@@ -326,9 +314,19 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     return exclusive !== undefined && exclusive !== false;
   }
 
-  /** Whether a schema is one `allOf` entry and nothing that would add fields beside it. */
+  /**
+   * Whether a schema is only a `oneOf` or `anyOf`: one with fields or an `allOf` beside it is an
+   * object that composes the union instead.
+   */
+  private isPureUnion(schema: IOpenApiSchema): boolean {
+    const hasUnion = schema.oneOf !== undefined || schema.anyOf !== undefined;
+    return hasUnion && schema.allOf === undefined && !this.hasOwnFields(schema);
+  }
+
+  /** Whether a schema is one `allOf` entry and nothing that would add fields or a union beside it. */
   private isLoneAllOf(schema: IOpenApiSchema): boolean {
-    return schema.allOf?.length === 1 && !this.hasOwnFields(schema);
+    const hasUnion = schema.oneOf !== undefined || schema.anyOf !== undefined;
+    return schema.allOf?.length === 1 && !hasUnion && !this.hasOwnFields(schema);
   }
 
   /** Whether a schema has fields of its own: `properties` or `additionalProperties`. */

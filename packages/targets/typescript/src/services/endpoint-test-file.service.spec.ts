@@ -229,6 +229,7 @@ describe('EndpointTestFileService', () => {
       ],
       additionalProperties: null,
       composedModels: [],
+      unmergedTypes: [],
       isNullable: true,
     };
     const { model, resource } = buildThingsModel([
@@ -271,6 +272,8 @@ describe('EndpointTestFileService', () => {
       description: null,
       additionalProperties: null,
       composedModels: [],
+      unmergedTypes: [],
+      nonObjectType: null,
       properties: [
         { wireName: 'label', type: text, isRequired: true, description: null },
         { wireName: 'parent', type: nodeModelReference, isRequired: false, description: null },

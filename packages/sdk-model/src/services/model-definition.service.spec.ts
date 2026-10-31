@@ -137,6 +137,8 @@ describe('ModelDefinitionService', () => {
         description: null,
         additionalProperties: null,
         composedModels: [],
+        unmergedTypes: [],
+        nonObjectType: null,
         properties: [
           {
             wireName: 'id',

@@ -127,4 +127,38 @@ describe('EnumModelService', () => {
       primitive: PrimitiveKind.unknown,
     });
   });
+
+  it('an object or array member is Schema/EnumMemberTypeNotValid at that member and left out', async () => {
+    const { type, findings } = await typeSchema({ enum: ['a', { b: 1 }, ['c'], 'd'] });
+
+    expect(findings).toEqual([
+      ['Schema/EnumMemberTypeNotValid', DiagnosticSeverity.note],
+      ['Schema/EnumMemberTypeNotValid', DiagnosticSeverity.note],
+    ]);
+    expect(type).toMatchObject({
+      kind: TypeReferenceKind.enum,
+      members: [{ value: 'a' }, { value: 'd' }],
+    });
+  });
+
+  it('an enum of objects only, and a non-scalar const, are reported and read without them', async () => {
+    const objects = await typeSchema({ type: 'string', enum: [{ a: 1 }] });
+    const constant = await typeSchema({ type: 'string', const: { a: 1 } });
+
+    expect(objects.findings).toEqual([['Schema/EnumMemberTypeNotValid', DiagnosticSeverity.note]]);
+    expect(constant.findings).toEqual([['Schema/EnumMemberTypeNotValid', DiagnosticSeverity.note]]);
+    expect(objects.type).toMatchObject({ primitive: PrimitiveKind.string });
+    expect(constant.type).toMatchObject({ primitive: PrimitiveKind.string });
+  });
+
+  it('a const beside an enum that disagrees is Schema/ConstAndEnumMismatch and the const wins', async () => {
+    const mismatch = await typeSchema({ type: 'string', const: 'a', enum: ['a', 'b'] });
+    const agreeing = await typeSchema({ type: 'string', const: 'a', enum: ['a'] });
+
+    expect(mismatch).toEqual({
+      type: { kind: TypeReferenceKind.constant, value: 'a', isNullable: false },
+      findings: [['Schema/ConstAndEnumMismatch', DiagnosticSeverity.warning]],
+    });
+    expect(agreeing.findings).toEqual([]);
+  });
 });

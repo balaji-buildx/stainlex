@@ -23,6 +23,13 @@ export interface IModelDefinition {
   additionalProperties: TypeReference | null;
   /** The declared models the schema's `allOf` composes into it, in `allOf` order (F7). */
   composedModels: readonly IModelTypeReference[];
+  /** The parts of the schema no object can merge, as `IObjectTypeReference.unmergedTypes` (F7). */
+  unmergedTypes: readonly TypeReference[];
+  /**
+   * The model's type when its schema is not an object (a union, an enum, a constant, a scalar, an
+   * array or another model), or `null` for an object model, whose type is its properties.
+   */
+  nonObjectType: TypeReference | null;
   /** The schema's `description`, or `null` when it has none. */
   description: string | null;
 }
