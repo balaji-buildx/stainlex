@@ -120,4 +120,25 @@ describe('UnionModelService', () => {
     expect(union.type).toMatchObject({ kind: TypeReferenceKind.union, isNullable: true });
     expect(listVariantNames(union.type)).toEqual(['Card', 'Bank']);
   });
+
+  it("OpenAPI's Pet, Cat and Dog raise no missing-property warning, the variants declared or not", async () => {
+    const petUnion: IOpenApiSchema = {
+      oneOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }],
+      discriminator: { propertyName: 'petType' },
+    };
+    const pet: [string, string] = ['#/components/schemas/Pet', 'Pet'];
+
+    const undeclared = await typeUnion(petUnion, new Map([pet]));
+    const declared = await typeUnion(
+      petUnion,
+      new Map([pet, ['#/components/schemas/Cat', 'Cat'], ['#/components/schemas/Dog', 'Dog']]),
+    );
+
+    expect(undeclared.findings).toEqual([]);
+    expect(declared.findings).toEqual([]);
+    expect(listVariantNames(undeclared.type)).toEqual(['Cat', 'Dog']);
+    expect(declared.type).toMatchObject({
+      variants: [{ discriminatorValue: 'Cat' }, { discriminatorValue: 'Dog' }],
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiEnumMember, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js';
@@ -167,7 +168,7 @@ export class UnionModelService {
     discriminatorProperty: string | null,
     context: ISchemaContext,
   ): IUnionVariantModel {
-    if (discriminatorProperty !== null && !this.hasProperty(variant, discriminatorProperty)) {
+    if (discriminatorProperty !== null && this.isMissingProperty(variant, discriminatorProperty)) {
       this.schemaDiagnosticService.report(context, {
         code: 'Schema/DiscriminatedUnionVariantMissingProperty',
         severity: DiagnosticSeverity.warning,
@@ -244,16 +245,31 @@ export class UnionModelService {
   }
 
   /**
-   * Tells whether a variant has the discriminator property: an inline object by its properties, a
-   * model or a referenced schema by the properties of the schema it points at.
+   * Tells whether a variant certainly lacks the discriminator property: only when all its
+   * properties are visible here and none has that name.
+   *
+   * @remarks
+   * A variant whose properties come partly from elsewhere (an inline object composing a declared
+   * model, a model whose schema has an `allOf` or is an alias, an unresolved or `unknown` variant)
+   * may carry the property there, as OpenAPI's own Pet, Cat and Dog example does, so it is never
+   * reported.
    */
-  private hasProperty(variant: IUnionVariantSource, propertyName: string): boolean {
-    if (variant.type.kind === TypeReferenceKind.object) {
-      return variant.type.properties.some(({ wireName }) => wireName === propertyName);
+  private isMissingProperty(variant: IUnionVariantSource, propertyName: string): boolean {
+    const { type, target } = variant;
+    if (type.kind === TypeReferenceKind.object) {
+      const hasProperty = type.properties.some(({ wireName }) => wireName === propertyName);
+      return !hasProperty && type.composedModels.length === 0;
     }
-    return variant.type.kind === TypeReferenceKind.model
-      ? variant.target?.properties?.[propertyName] !== undefined
-      : false;
+    if (type.kind === TypeReferenceKind.model) {
+      return target !== null && this.isMissingFromSchema(target, propertyName);
+    }
+    return type.kind !== TypeReferenceKind.primitive || type.primitive !== PrimitiveKind.unknown;
+  }
+
+  /** Whether a model's own schema certainly lacks a property: it lists all its properties itself. */
+  private isMissingFromSchema(schema: IOpenApiSchema, propertyName: string): boolean {
+    const isSelfContained = schema.$ref === undefined && schema.allOf === undefined;
+    return isSelfContained && schema.properties?.[propertyName] === undefined;
   }
 
   private resolveDiscriminatorValue(

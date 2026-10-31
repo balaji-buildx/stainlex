@@ -150,3 +150,24 @@ components:
             $ref: '#/components/schemas/TreeNode'
     SelfReference:
       $ref: '#/components/schemas/SelfReference'
+    Pet:
+      type: object
+      required:
+        - petType
+      properties:
+        petType:
+          type: string
+    Cat:
+      allOf:
+        - $ref: '#/components/schemas/Pet'
+        - type: object
+          properties:
+            meows:
+              type: boolean
+    Dog:
+      allOf:
+        - $ref: '#/components/schemas/Pet'
+        - type: object
+          properties:
+            barks:
+              type: boolean

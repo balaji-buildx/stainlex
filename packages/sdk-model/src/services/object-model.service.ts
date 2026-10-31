@@ -142,7 +142,12 @@ export class ObjectModelService {
   }
 
   /**
-   * Types `additionalProperties`: `unknown` for `true`, `null` when absent or `false`.
+   * Types `additionalProperties`: `unknown` for `true` and for `{}`, `null` when absent or `false`.
+   *
+   * @remarks
+   * `{}` is typed without walking it, because the spec stage already reports it as
+   * `Unsupported/EmptyAdditionalProperties`; walking it would add `Schema/ObjectHasNoProperties` for
+   * the same node.
    */
   private buildAdditionalProperties(
     node: OpenApiSchemaNode | undefined,
@@ -153,6 +158,7 @@ export class ObjectModelService {
     if (node === undefined || node === false) {
       return null;
     }
-    return builder.buildType(node === true ? undefined : node, context, walk);
+    const isUntyped = node === true || Object.keys(node).length === 0;
+    return builder.buildType(isUntyped ? undefined : node, context, walk);
   }
 }

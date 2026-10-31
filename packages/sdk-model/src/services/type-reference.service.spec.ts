@@ -286,6 +286,14 @@ describe('TypeReferenceService', () => {
         [],
       ),
     ).toMatchObject({ additionalProperties: null });
+    expect(
+      typeReferenceService.buildTypeReference(
+        { type: 'object', additionalProperties: {} },
+        context,
+        [],
+      ),
+    ).toMatchObject({ additionalProperties: unknownType });
+    expect(context.collector.list()).toEqual([]);
   });
 
   it('a 3.0 exclusiveMinimum: true makes minimum exclusive', async () => {
