@@ -20,11 +20,8 @@ describe('FailOnPolicyService', () => {
   const policy = new FailOnPolicyService();
   const oneWarning = [diagnosticOf(DiagnosticSeverity.warning)];
 
-  it('isFailing: warning threshold with one warning is true', () => {
+  it('f4-acceptance-3: --fail-on warning with one warning fails, error does not', () => {
     expect(policy.isFailing(oneWarning, FailOnThreshold.warning)).toBe(true);
-  });
-
-  it('isFailing: error threshold with one warning is false', () => {
     expect(policy.isFailing(oneWarning, FailOnThreshold.error)).toBe(false);
   });
 

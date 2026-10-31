@@ -1,9 +1,71 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
+import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definition.js';
 import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
 import { diagnosticCatalogue, severityRank } from './diagnostic-catalogue.constant.js';
+import { stainlessDiagnostics } from './stainless-diagnostics.constant.js';
+
+/** Looks one code up in the catalogue. */
+function definitionOf(code: string): IDiagnosticDefinition | undefined {
+  return diagnosticCatalogue.find((definition) => definition.code === code);
+}
 
 describe('diagnosticCatalogue', () => {
+  it('holds 218 Stainless codes and every F4 stainlex-only code, each once', () => {
+    const wikiTable = readFileSync(
+      new URL('../../../../wiki/02-spec/f04-diagnostics.md', import.meta.url),
+      'utf8',
+    );
+    const stainlexOnlySection = wikiTable
+      .slice(wikiTable.indexOf('### Stainlex-only codes'))
+      .replace(/\*\*Out of scope\*\*[\s\S]*/, '');
+    const stainlexOnlyCodes = stainlexOnlySection.match(/^\| `[^`]+`/gm) ?? [];
+
+    expect(stainlessDiagnostics).toHaveLength(218);
+    expect(stainlexOnlyCodes.length).toBeGreaterThan(0);
+    expect(diagnosticCatalogue).toHaveLength(218 + stainlexOnlyCodes.length);
+    expect(new Set(diagnosticCatalogue.map((definition) => definition.code)).size).toBe(
+      diagnosticCatalogue.length,
+    );
+  });
+
+  it('FormatterCommandError is fatal-only, as the Stainless catalogue says', () => {
+    expect(definitionOf('FormatterCommandError')?.allowedSeverities).toEqual([
+      DiagnosticSeverity.fatal,
+    ]);
+  });
+
+  it('UserGeneratedFatalError is fatal-only', () => {
+    expect(definitionOf('UserGeneratedFatalError')?.allowedSeverities).toEqual([
+      DiagnosticSeverity.fatal,
+    ]);
+  });
+
+  it('Config/NotYetHonoured allows note, warning and error', () => {
+    expect(definitionOf('Config/NotYetHonoured')?.allowedSeverities).toEqual([
+      DiagnosticSeverity.note,
+      DiagnosticSeverity.warning,
+      DiagnosticSeverity.error,
+    ]);
+  });
+
+  it('OAS/NotValid allows error and warning (D28)', () => {
+    expect(definitionOf('OAS/NotValid')?.allowedSeverities).toEqual([
+      DiagnosticSeverity.warning,
+      DiagnosticSeverity.error,
+    ]);
+  });
+
+  it('Model/Recommended is a note owned by F7', () => {
+    expect(definitionOf('Model/Recommended')).toEqual({
+      code: 'Model/Recommended',
+      allowedSeverities: [DiagnosticSeverity.note],
+      owner: 'F7',
+    });
+  });
+
   it('lists each code once', () => {
     const codes = diagnosticCatalogue.map((definition) => definition.code);
 

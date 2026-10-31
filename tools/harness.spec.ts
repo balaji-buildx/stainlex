@@ -309,3 +309,56 @@ describe('generate-key-ownership', () => {
     );
   });
 });
+
+describe('generate-diagnostic-catalogue', () => {
+  const stainlessTable = [
+    '## Owning feature by category',
+    '',
+    '| Category prefix | Stainlex owner |',
+    '|---|---|',
+    '| `Endpoint` | [F6](../02-spec/f06-resources-and-methods.md) |',
+    '',
+    '## Every documented code',
+    '',
+    '| Code | Sev | Meaning (paraphrased) |',
+    '|---|---|---|',
+    '| `Endpoint/NotFound` | E | A configured endpoint does not exist. |',
+    '',
+    '## Open items',
+    '',
+  ].join('\n');
+  const stainlexTable = [
+    '### Stainlex-only codes',
+    '',
+    '| Code | Severity | Raised when | Specified on |',
+    '|---|---|---|---|',
+    '| `Config/SchemaViolation` | Error | A value fails the schema | [F2](f02-config-file.md) |',
+    '',
+    '**Out of scope**',
+    '',
+  ].join('\n');
+  const stainlessPath = 'wiki/03-stainless-reference/diagnostics-catalogue.md';
+  const stainlexPath = 'wiki/02-spec/f04-diagnostics.md';
+
+  it('fails --check when a wiki row is added', async () => {
+    const root = await createRepositoryWith(stainlessPath, stainlessTable);
+    await mkdir(dirname(join(root, ...stainlexPath.split('/'))), { recursive: true });
+    await writeFile(join(root, ...stainlexPath.split('/')), stainlexTable);
+
+    expect(runChecker('generate-diagnostic-catalogue.mjs', root, '--check').status).toBe(1);
+    expect(runChecker('generate-diagnostic-catalogue.mjs', root).status).toBe(0);
+    expect(runChecker('generate-diagnostic-catalogue.mjs', root, '--check').status).toBe(0);
+
+    await writeFile(
+      join(root, ...stainlessPath.split('/')),
+      stainlessTable.replace(
+        '\n\n## Open items',
+        '\n| `Endpoint/IsIgnored` | N | Deliberately ignored. |\n\n## Open items',
+      ),
+    );
+
+    const staleRun = runChecker('generate-diagnostic-catalogue.mjs', root, '--check');
+    expect(staleRun.status).toBe(1);
+    expect(staleRun.stdout).toContain('stainless-diagnostics.constant.ts: stale');
+  });
+});

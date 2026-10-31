@@ -20,7 +20,7 @@ const scrambledDiagnostic: IDiagnostic = {
 describe('DiagnosticJsonService', () => {
   const service = new DiagnosticJsonService();
 
-  it('toJson is byte-identical across two calls and ends with \\n', () => {
+  it('f4-acceptance-4: toJson is byte-identical across two calls and ends with \\n', () => {
     const diagnostics = [scrambledDiagnostic, scrambledDiagnostic];
 
     const first = service.toJson(diagnostics);

@@ -1,5 +1,7 @@
 import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
 import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definition.js';
+import { stainlessDiagnostics } from './stainless-diagnostics.constant.js';
+import { stainlexDiagnostics } from './stainlex-diagnostics.constant.js';
 
 /**
  * Diagnostic severities from most to least severe.
@@ -21,58 +23,13 @@ export const severityRank: readonly DiagnosticSeverity[] = [
  *
  * @remarks
  * The collector refuses a code that is not listed here, or a listed code at a severity it does not
- * allow, so a stage cannot invent a code or quietly promote a note to an error (P6). This is the
- * M0 set. A code is added here as the feature that raises it ships, and once published a code is
- * never renamed or reused. `owner` is the feature that raises the code.
+ * allow, so a stage cannot invent a code or quietly promote a note to an error (P6). The list is
+ * every code the Stainless catalogue documents followed by every stainlex-only code of F4, both
+ * generated from the wiki by `tools/generate-diagnostic-catalogue.mjs`. A code is added by adding
+ * its wiki row and re-running the generator, and once published a code is never renamed or reused.
+ * `owner` is the feature that raises the code.
  */
 export const diagnosticCatalogue: readonly IDiagnosticDefinition[] = [
-  {
-    code: 'Config/NotYetHonoured',
-    allowedSeverities: [
-      DiagnosticSeverity.note,
-      DiagnosticSeverity.warning,
-      DiagnosticSeverity.error,
-    ],
-    owner: 'F2',
-  },
-  {
-    code: 'Config/UndocumentedKey',
-    allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error],
-    owner: 'F2',
-  },
-  { code: 'Config/UnknownEdition', allowedSeverities: [DiagnosticSeverity.error], owner: 'F3' },
-  { code: 'Config/SchemaViolation', allowedSeverities: [DiagnosticSeverity.error], owner: 'F2' },
-  { code: 'Config/DuplicateKey', allowedSeverities: [DiagnosticSeverity.error], owner: 'F2' },
-  {
-    code: 'Migration/AmbiguousConfigFile',
-    allowedSeverities: [DiagnosticSeverity.fatal],
-    owner: 'F2',
-  },
-  { code: 'OpenAPISpecFatalError', allowedSeverities: [DiagnosticSeverity.fatal], owner: 'F1' },
-  { code: 'OAS/ReferenceNotFound', allowedSeverities: [DiagnosticSeverity.error], owner: 'F1' },
-  // A Warning only for a missing `info.version` (D28); every other shape problem is an Error.
-  {
-    code: 'OAS/NotValid',
-    allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error],
-    owner: 'F1',
-  },
-  { code: 'OAS/DuplicateKey', allowedSeverities: [DiagnosticSeverity.error], owner: 'F1' },
-  { code: 'Endpoint/NotConfigured', allowedSeverities: [DiagnosticSeverity.note], owner: 'F6' },
-  { code: 'Endpoint/IsIgnored', allowedSeverities: [DiagnosticSeverity.note], owner: 'F6' },
-  { code: 'Endpoint/NotFound', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
-  {
-    code: 'Endpoint/BothSpecifiedAndUnspecified',
-    allowedSeverities: [DiagnosticSeverity.error],
-    owner: 'F6',
-  },
-  { code: 'Method/NameNotValid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
-  { code: 'Parameter/NotFound', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F6' },
-  {
-    code: 'Security/SchemeNotFound',
-    allowedSeverities: [DiagnosticSeverity.error],
-    owner: 'F11',
-  },
-  { code: 'FormatterCommandError', allowedSeverities: [DiagnosticSeverity.error], owner: 'F35' },
-  { code: 'LinterCommandError', allowedSeverities: [DiagnosticSeverity.error], owner: 'F35' },
-  { code: 'TestCommandError', allowedSeverities: [DiagnosticSeverity.error], owner: 'F35' },
+  ...stainlessDiagnostics,
+  ...stainlexDiagnostics,
 ];

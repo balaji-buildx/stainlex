@@ -170,7 +170,7 @@ code, except at Fatal severity.
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
 - **Built:** `IDiagnostic`, the collector and its ordering, the JSON form, `--fail-on`, and a catalogue
-  of the codes M0 raises. Ignore rules and `fail_on` in config land in M1.
+  of the codes M0 raises. Ignore rules land in M1. `fail_on` is CLI-only and never a config key ([D39](../06-decisions/decision-log-phase-1.md)).
 - **Added to the M0 catalogue:** `OAS/DuplicateKey` (R24) and Stainless's `OAS/NotValid` (R25), both
   Error (`OAS/NotValid` is a Warning for a missing `info.version` alone,
   [D28](../06-decisions/decision-log-phase-1.md)), owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
