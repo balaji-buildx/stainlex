@@ -194,10 +194,7 @@ export class UnhonouredKeyReportService {
       ownerTargets.length > 0 &&
       !ownerTargets.some((target) => scope.shippedTargets.includes(target))
     ) {
-      return {
-        severity: DiagnosticSeverity.warning,
-        reason: `the ${ownerTargets.join(' and ')} target has no writer yet, so it is skipped`,
-      };
+      return this.resolveNoWriterTier(ownerTargets);
     }
     if (
       this.undocumentedEffectKeys.some((keyPattern) =>
@@ -209,10 +206,55 @@ export class UnhonouredKeyReportService {
         reason: 'Stainless never documented its effect, so the build continues',
       };
     }
-    if (scope.generatedTargets.length > 0) {
+    return this.resolveOutputEffectTier(scope.generatedTargets);
+  }
+
+  /**
+   * Applies F2's tiers to a spec extension that is not honoured yet. Unlike a config key, an
+   * extension names no target: a feature that owns one (F23's Go, F29's Terraform) has its extension
+   * judged by whether that target is enabled at all.
+   *
+   * @param feature - the feature that owns the extension, for example `F29`.
+   * @param enabledTargets - the targets the config enables.
+   * @param generatedTargets - the enabled targets that are shipped.
+   * @returns a Note when the owner's target is not enabled, a Warning when it is enabled but has no
+   *   writer, otherwise the tier the extension's output effect sets: an Error when a target is
+   *   generated, else a Note.
+   */
+  resolveExtensionTier(
+    feature: string,
+    enabledTargets: readonly string[],
+    generatedTargets: readonly string[],
+  ): INotYetHonouredOutcome {
+    const ownerTargets = this.keyOwnershipRegistryService.listTargetsOwnedBy(feature);
+    if (ownerTargets.length === 0) {
+      return this.resolveOutputEffectTier(generatedTargets);
+    }
+    const enabledOwnerTargets = ownerTargets.filter((target) => enabledTargets.includes(target));
+    if (enabledOwnerTargets.length === 0) {
+      return {
+        severity: DiagnosticSeverity.note,
+        reason: `the ${ownerTargets.join(' and ')} target is not enabled`,
+      };
+    }
+    if (!enabledOwnerTargets.some((target) => generatedTargets.includes(target))) {
+      return this.resolveNoWriterTier(enabledOwnerTargets);
+    }
+    return this.resolveOutputEffectTier(generatedTargets);
+  }
+
+  private resolveNoWriterTier(ownerTargets: readonly string[]): INotYetHonouredOutcome {
+    return {
+      severity: DiagnosticSeverity.warning,
+      reason: `the ${ownerTargets.join(' and ')} target has no writer yet, so it is skipped`,
+    };
+  }
+
+  private resolveOutputEffectTier(generatedTargets: readonly string[]): INotYetHonouredOutcome {
+    if (generatedTargets.length > 0) {
       return {
         severity: DiagnosticSeverity.error,
-        reason: `it would change the ${scope.generatedTargets.join(' and ')} output, which must match Stainless`,
+        reason: `it would change the ${generatedTargets.join(' and ')} output, which must match Stainless`,
       };
     }
     return { severity: DiagnosticSeverity.note, reason: 'no target being generated depends on it' };

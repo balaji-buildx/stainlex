@@ -133,6 +133,7 @@ code, except at Fatal severity.
 | `OAS/ConflictingComponent` | Error | Two combined root specs define one component name with different content | [F1](f01-openapi-ingestion.md) |
 | `OAS/DuplicateKey` | Error | A mapping key appears twice in the spec | [F1](f01-openapi-ingestion.md) |
 | `OAS/ExtensionMisplaced` | Warning | An `x-stainless-*` extension sits outside its documented placement | [F8](f08-openapi-extensions.md) |
+| `OAS/ExtensionShapeInvalid` | Warning | A catalogued extension's value has the wrong JSON kind and its owner has no code of its own for it; the extension is ignored | [F8](f08-openapi-extensions.md) |
 | `Unsupported/EmptyAdditionalProperties` | Warning | A schema uses `additionalProperties: {}` | [F1](f01-openapi-ingestion.md) |
 | `Unsupported/PropertyNames` | Warning | A schema uses `propertyNames` | [F1](f01-openapi-ingestion.md) |
 | `Config/SchemaViolation` | Error | A config value fails the bundled JSON schema | [F2](f02-config-file.md) |

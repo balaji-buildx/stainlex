@@ -38,6 +38,23 @@ describe('MockSpecFileService', () => {
     expect(content).toContain('"/internal/health"');
   });
 
+  it('the mock spec has no x-stainless keys', () => {
+    const decorated = {
+      ...spec,
+      bundledDocument: {
+        ...spec.bundledDocument,
+        'x-stainless-skip': true,
+        'x-enum-descriptions': ['kept'],
+        info: { ...spec.document.info, 'x-stainless-model': 'a.b' },
+      },
+    };
+
+    const { content } = service.build(decorated);
+
+    expect(content).not.toContain('x-stainless-');
+    expect(content).toContain('"x-enum-descriptions"');
+  });
+
   it('writes the same bytes on a second run', () => {
     expect(service.build(spec)).toEqual(service.build(spec));
   });

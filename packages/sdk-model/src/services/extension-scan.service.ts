@@ -1,0 +1,274 @@
+import type {
+  IJsonObject,
+  JsonValue,
+  KeyOwnershipRegistryService,
+  UnhonouredKeyReportService,
+} from '@stainlex/config';
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
+
+import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
+import { extensionShapeRules } from '../constants/extension-shape-rules.constant.js';
+import { nodeKindPlacements } from '../constants/node-kind-placements.constant.js';
+import { specDataKeys, specNodeChildren } from '../constants/spec-node-children.constant.js';
+import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
+import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
+import type { IExtensionDefinition } from '../interfaces/i-extension-definition.js';
+import type { IExtensionNode } from '../interfaces/i-extension-node.js';
+import type { IExtensionScanContext } from '../interfaces/i-extension-scan-context.js';
+import type { IExtensionSite } from '../interfaces/i-extension-site.js';
+import type { IExtensionWalk } from '../interfaces/i-extension-walk.js';
+
+/** Every Stainless extension starts with this; one that is not catalogued is probably a typo. */
+const stainlessExtensionPrefix = 'x-stainless-';
+
+/**
+ * Reads every `x-stainless-*` extension of a spec and checks it against F8's catalogue: where it
+ * sits, what shape its value has, and whether stainlex acts on it yet (P1).
+ *
+ * @remarks
+ * The scan reads `bundledDocument`: the spec after `openapi.transforms` and before validation
+ * drops keys, so an extension a transform adds is scanned and one it removes is not (F5, F8).
+ *
+ * Each object is classified from where it sits (`specNodeChildren`), never by resolving a `$ref`.
+ * The one exception is a component schema that a request body's media type points at, which holds
+ * the `requestBodySchema` placement too, because that is how specs usually share a request body.
+ *
+ * Findings, per catalogued key:
+ * 1. an `x-stainless-*` key nothing catalogues: `Config/UndocumentedKey`;
+ * 2. a placement the node does not hold: `OAS/ExtensionMisplaced`;
+ * 3. a value of the wrong JSON kind (for an extension whose owner has no code for it):
+ *    `OAS/ExtensionShapeInvalid`;
+ * 4. an extension missing from the honoured list: `Config/NotYetHonoured`, tiered by F2.
+ *
+ * Keys under `example`, `default` and the like, and the values of extensions, are data and are not
+ * read.
+ */
+export class ExtensionScanService {
+  private readonly catalogueByName: ReadonlyMap<string, IExtensionDefinition> = new Map(
+    extensionCatalogue.map((definition) => [definition.name, definition]),
+  );
+
+  private readonly catalogueNames: readonly string[] = extensionCatalogue.map(({ name }) => name);
+
+  /**
+   * @param specPointerService - writes the pointer that locates each finding.
+   * @param keyOwnershipRegistryService - suggests the catalogued name a typo was meant to be.
+   * @param unhonouredKeyReportService - decides F2's severity tier for an unhonoured extension.
+   * @param honouredExtensions - the catalogued extensions stainlex acts on today.
+   */
+  constructor(
+    private readonly specPointerService: SpecPointerService,
+    private readonly keyOwnershipRegistryService: KeyOwnershipRegistryService,
+    private readonly unhonouredKeyReportService: UnhonouredKeyReportService,
+    private readonly honouredExtensions: readonly string[],
+  ) {}
+
+  /**
+   * Scans one spec and reports what is wrong with its extensions.
+   *
+   * @param spec - the loaded spec, whose bundled document is read.
+   * @param context - the enabled and generated targets that set `Config/NotYetHonoured`'s tier.
+   * @param collector - receives the findings, each located at its key in the spec (or at the
+   *   transform that wrote it).
+   */
+  scan(spec: ISpecDocument, context: IExtensionScanContext, collector: DiagnosticCollector): void {
+    const walk: IExtensionWalk = { sites: [], requestBodyReferences: new Set() };
+    this.collectSites(spec.bundledDocument, SpecNodeKind.root, [], walk);
+    for (const site of walk.sites) {
+      const finding = this.judgeSite(site, walk.requestBodyReferences, context);
+      if (finding !== null) {
+        collector.add({
+          ...finding,
+          location: this.specPointerService.locateNode(spec.positions, site.keyPointer),
+          target: null,
+        });
+      }
+    }
+  }
+
+  /**
+   * Walks the document's objects depth first, recording each extension key it meets.
+   *
+   * @param value - the node being read.
+   * @param kind - what the node is.
+   * @param segments - the node's path from the root.
+   * @param walk - collects the sites and the request-body references.
+   */
+  private collectSites(
+    value: JsonValue,
+    kind: SpecNodeKind,
+    segments: readonly string[],
+    walk: IExtensionWalk,
+  ): void {
+    if (this.isJsonArray(value)) {
+      const itemKind = specNodeChildren[kind].other;
+      if (itemKind !== null) {
+        value.forEach((item, index) => {
+          this.collectSites(item, itemKind, [...segments, String(index)], walk);
+        });
+      }
+    } else if (typeof value === 'object' && value !== null) {
+      this.collectEntries({ node: value, kind, segments }, walk);
+    }
+  }
+
+  private isJsonArray(value: JsonValue): value is readonly JsonValue[] {
+    return Array.isArray(value);
+  }
+
+  /**
+   * Reads the keys of one object: an extension is recorded and not entered, anything else is
+   * entered as the kind its parent says it is.
+   */
+  private collectEntries(owner: IExtensionNode, walk: IExtensionWalk): void {
+    const { node, kind, segments } = owner;
+    const reference = node.$ref;
+    if (kind === SpecNodeKind.requestBodySchema && typeof reference === 'string') {
+      walk.requestBodyReferences.add(reference);
+    }
+    for (const [key, child] of Object.entries(node)) {
+      if (!specNodeChildren[kind].isNameMap && key.startsWith('x-')) {
+        this.recordSite(key, owner, walk);
+        continue;
+      }
+      const childKind = this.resolveChildKind(kind, key);
+      if (childKind !== null) {
+        this.collectSites(child, childKind, [...segments, key], walk);
+      }
+    }
+  }
+
+  /**
+   * Decides what a child of an object is.
+   *
+   * @returns its kind, or `null` for a value the scan never enters (data, or a key it does not read).
+   */
+  private resolveChildKind(kind: SpecNodeKind, key: string): SpecNodeKind | null {
+    const children = specNodeChildren[kind];
+    if (children.isNameMap) {
+      return children.other;
+    }
+    return specDataKeys.includes(key) ? null : (children.named[key] ?? children.other);
+  }
+
+  /** Records a key stainlex catalogues or that looks like a Stainless extension. */
+  private recordSite(name: string, owner: IExtensionNode, walk: IExtensionWalk): void {
+    if (this.catalogueByName.has(name) || name.startsWith(stainlessExtensionPrefix)) {
+      walk.sites.push({
+        ...owner,
+        name,
+        nodePointer: this.specPointerService.format(owner.segments),
+        keyPointer: this.specPointerService.format([...owner.segments, name]),
+      });
+    }
+  }
+
+  /**
+   * Decides what, if anything, is wrong with one extension.
+   *
+   * @returns the finding without its location, or `null` when the extension is placed, shaped and
+   *   honoured correctly.
+   */
+  private judgeSite(
+    site: IExtensionSite,
+    requestBodyReferences: ReadonlySet<string>,
+    context: IExtensionScanContext,
+  ): Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix'> | null {
+    const definition = this.catalogueByName.get(site.name);
+    if (definition === undefined) {
+      return this.buildUndocumentedFinding(site.name);
+    }
+    const placements = this.listNodePlacements(site, requestBodyReferences);
+    if (!definition.placements.some((placement) => placements.includes(placement))) {
+      return {
+        code: 'OAS/ExtensionMisplaced',
+        severity: DiagnosticSeverity.warning,
+        message: `${site.name} is not valid on a ${site.kind} node; valid placements: ${definition.placements.join(', ')}.`,
+        fix: null,
+      };
+    }
+    const shapeRule = definition.shape === null ? null : extensionShapeRules[definition.shape];
+    if (shapeRule !== null && !shapeRule.isSatisfiedBy(site.node[site.name])) {
+      return {
+        code: 'OAS/ExtensionShapeInvalid',
+        severity: DiagnosticSeverity.warning,
+        message: `${site.name} must be ${shapeRule.description}, so it is ignored.`,
+        fix: null,
+      };
+    }
+    return this.honouredExtensions.includes(site.name)
+      ? null
+      : this.buildNotYetHonouredFinding(definition, context);
+  }
+
+  private buildUndocumentedFinding(
+    name: string,
+  ): Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix'> {
+    const suggestion = this.keyOwnershipRegistryService.findNearestName(name, this.catalogueNames);
+    return {
+      code: 'Config/UndocumentedKey',
+      severity: DiagnosticSeverity.warning,
+      message: `${name} is not a documented Stainless extension.`,
+      fix: suggestion === null ? null : `Did you mean ${suggestion}?`,
+    };
+  }
+
+  private buildNotYetHonouredFinding(
+    definition: IExtensionDefinition,
+    context: IExtensionScanContext,
+  ): Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix'> {
+    const outcome = this.unhonouredKeyReportService.resolveExtensionTier(
+      definition.owner,
+      context.enabledTargets,
+      context.generatedTargets,
+    );
+    return {
+      code: 'Config/NotYetHonoured',
+      severity: outcome.severity,
+      message: `${definition.name} is not honoured yet (${definition.owner}); ${outcome.reason}.`,
+      fix: null,
+    };
+  }
+
+  /**
+   * Lists every placement an object holds: the ones its position gives it, plus the ones its own
+   * content adds.
+   */
+  private listNodePlacements(
+    site: IExtensionSite,
+    requestBodyReferences: ReadonlySet<string>,
+  ): readonly ExtensionPlacement[] {
+    const placements = [...(nodeKindPlacements[site.kind] ?? [])];
+    if (site.kind === SpecNodeKind.schema && requestBodyReferences.has(`#${site.nodePointer}`)) {
+      placements.push(ExtensionPlacement.requestBodySchema);
+    }
+    return [...placements, ...this.listContentPlacements(site.node, placements)];
+  }
+
+  /** Lists what an object's own `enum` and `type` add to the placements its position gave it. */
+  private listContentPlacements(
+    node: IJsonObject,
+    placements: readonly ExtensionPlacement[],
+  ): readonly ExtensionPlacement[] {
+    const contentPlacements: ExtensionPlacement[] = [];
+    if (placements.includes(ExtensionPlacement.schema) && Array.isArray(node.enum)) {
+      contentPlacements.push(ExtensionPlacement.enumSchema);
+      if (node.enum.length === 1) {
+        contentPlacements.push(ExtensionPlacement.singleValueEnum);
+      }
+    }
+    if (placements.includes(ExtensionPlacement.property) && this.isArrayType(node.type)) {
+      contentPlacements.push(ExtensionPlacement.arrayProperty);
+    }
+    return contentPlacements;
+  }
+
+  private isArrayType(type: JsonValue | undefined): boolean {
+    return type === 'array' || (Array.isArray(type) && type.includes('array'));
+  }
+}

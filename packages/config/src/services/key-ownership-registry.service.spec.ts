@@ -87,4 +87,11 @@ describe('KeyOwnershipRegistryService', () => {
 
     expect(unowned).toEqual([]);
   });
+
+  it('suggests the nearest of the given names, within three edits, ties to the earlier name', () => {
+    const names = ['x-stainless-model', 'x-stainless-model-skip', 'x-stainless-method'];
+
+    expect(registry.findNearestName('x-stainless-modle', names)).toBe('x-stainless-model');
+    expect(registry.findNearestName('completely-different-name', names)).toBeNull();
+  });
 });

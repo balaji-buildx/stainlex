@@ -23,7 +23,7 @@ const specPath = fileURLToPath(
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-transform-acceptance-'));
 
 interface IBuildOutcome {
@@ -74,7 +74,15 @@ async function buildWithTransforms(transformLines: string): Promise<IBuildOutcom
   if (config === null || spec === null) {
     throw new Error(`the inputs did not load: ${JSON.stringify(collector.list())}`);
   }
-  const model = sdkModelBuilderService.build({ spec, configDocument, config }, collector);
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+    },
+    collector,
+  );
   const paths = spec.document.paths ?? {};
   const descriptions = Object.values(paths).map((pathItem) => pathItem.get?.description);
   return { model, descriptions, diagnostics: collector.list() };

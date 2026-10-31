@@ -28,7 +28,7 @@ const fixtureDirectory = fileURLToPath(
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
 
 interface IBuildOutcome {
   model: ISdkModel;
@@ -60,7 +60,12 @@ async function loadSource(
   if (config === null || spec === null) {
     throw new Error('the acme M0 fixture did not load');
   }
-  return { spec, configDocument, config };
+  return {
+    spec,
+    configDocument,
+    config,
+    extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+  };
 }
 
 /**
@@ -260,5 +265,24 @@ describe('SdkModelBuilderService', () => {
     expect(second.model).toEqual(first.model);
     expect(JSON.stringify(second.model)).toBe(JSON.stringify(first.model));
     expect(second.diagnostics).toEqual(first.diagnostics);
+  });
+
+  it('reports the extension findings of the spec to the collector', async () => {
+    const source = await loadSource();
+    const decoratedSpec = {
+      ...source.spec,
+      bundledDocument: { ...source.spec.bundledDocument, 'x-stainless-modle': true },
+    };
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    sdkModelBuilderService.build({ ...source, spec: decoratedSpec }, collector);
+
+    const extensionFindings = collector
+      .list()
+      .filter(({ code }) => code.startsWith('Config/') || code.startsWith('OAS/'));
+
+    expect(extensionFindings.map(({ code, fix }) => [code, fix])).toEqual([
+      ['Config/UndocumentedKey', 'Did you mean x-stainless-model?'],
+    ]);
   });
 });

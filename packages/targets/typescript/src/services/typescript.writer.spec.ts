@@ -36,7 +36,7 @@ async function buildFixtureModel(): Promise<ISdkModel> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService);
-  const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+  const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
     join(fixtureDirectory, 'stainless.yml'),
@@ -55,7 +55,15 @@ async function buildFixtureModel(): Promise<ISdkModel> {
   if (config === null || spec === null) {
     throw new Error('the acme M0 fixture did not load');
   }
-  return sdkModelBuilderService.build({ spec, configDocument, config }, collector);
+  return sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+    },
+    collector,
+  );
 }
 
 /**

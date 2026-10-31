@@ -3,6 +3,7 @@ import type { InputHashService } from '@stainlex/openapi';
 import type { ClientModelService } from '../services/client-model.service.js';
 import type { ConfigKeyOrderService } from '../services/config-key-order.service.js';
 import type { EndpointAccountingService } from '../services/endpoint-accounting.service.js';
+import type { ExtensionScanService } from '../services/extension-scan.service.js';
 import type { ModelDefinitionService } from '../services/model-definition.service.js';
 import type { ResourceMappingService } from '../services/resource-mapping.service.js';
 
@@ -18,6 +19,8 @@ export interface ISdkModelBuilderParts {
   configKeyOrderService: ConfigKeyOrderService;
   /** Lists the spec's endpoints and reports those left unbound. */
   endpointAccountingService: EndpointAccountingService;
+  /** Checks the spec's `x-stainless-*` extensions against F8's catalogue. */
+  extensionScanService: ExtensionScanService;
   /** Resolves and defines the declared models. */
   modelDefinitionService: ModelDefinitionService;
   /** Maps the config's resources and methods. */

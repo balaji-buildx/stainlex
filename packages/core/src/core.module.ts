@@ -43,7 +43,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const diagnosticsModule = createDiagnosticsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService);
-  const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+  const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const { typeScriptWriter } = createTypescriptModule();
   const writers = [typeScriptWriter];
   const writerKitModule = createWriterKitModule(writers, options.random);

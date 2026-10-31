@@ -16,7 +16,7 @@ const fixtureDirectory = fileURLToPath(
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
 
 interface IBuildOutcome {
   model: ISdkModel;
@@ -48,7 +48,15 @@ async function buildPetstore(specFile: string): Promise<IBuildOutcome> {
   if (config === null || spec === null) {
     throw new Error(`the petstore fixture did not load: ${JSON.stringify(collector.list())}`);
   }
-  const model = sdkModelBuilderService.build({ spec, configDocument, config }, collector);
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+    },
+    collector,
+  );
   return { model, diagnostics: collector.list() };
 }
 

@@ -1,5 +1,9 @@
+import type { JsonValue } from '@stainlex/config';
 import type { ISpecDocument } from '@stainlex/openapi';
 import type { IOutputFile } from '@stainlex/writer-kit';
+
+/** Every Stainless extension starts with this; the mock has no use for one. */
+const stainlessExtensionPrefix = 'x-stainless-';
 
 /** Where the mock's spec sits in an SDK repository, and where `scripts/mock` looks for it. */
 const mockSpecPath = 'scripts/mock-spec.json';
@@ -22,11 +26,21 @@ export class MockSpecFileService {
    * @param spec - the loaded spec, whose bundled document is written.
    * @returns the file, two-space indented with LF endings and a final newline.
    * @remarks
+   * Every `x-stainless-*` key is dropped (F8): they steer the generator, not the mock, and a
+   * mock spec should not advertise SDK decisions. `x-enum-descriptions` is not Stainless-prefixed
+   * and stays. A property or schema that is itself named `x-stainless-…` is dropped too, a rare
+   * clash the mock does not need.
+   *
    * Key order is the spec's own, except that JavaScript lists integer-like keys such as response
    * codes first; JSON objects are unordered, so no reader depends on it, and it is the same on
    * every run.
    */
   build(spec: ISpecDocument): IOutputFile {
-    return { path: mockSpecPath, content: `${JSON.stringify(spec.bundledDocument, null, 2)}\n` };
+    const content = JSON.stringify(
+      spec.bundledDocument,
+      (key, value: JsonValue) => (key.startsWith(stainlessExtensionPrefix) ? undefined : value),
+      2,
+    );
+    return { path: mockSpecPath, content: `${content}\n` };
   }
 }

@@ -28,12 +28,13 @@ export class SdkModelBuilderService {
    *
    * @param source - the spec, the config document and the validated config.
    * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound`,
-   *   `OAS/ReferenceNotFound` and `Security/SchemeNotFound` findings.
+   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound` and the extension findings (F8).
    * @returns the SDK model.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
-    const { spec, configDocument, config } = source;
+    const { spec, configDocument, config, extensionScanContext } = source;
     const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
+    this.parts.extensionScanService.scan(spec, extensionScanContext, collector);
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
     const endpoints = endpointAccountingService.listEndpoints(spec);
     const declaredModels = modelDefinitionService.resolveDeclaredModels(config, keyOrder, {

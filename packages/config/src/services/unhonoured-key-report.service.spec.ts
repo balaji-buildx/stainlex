@@ -210,4 +210,25 @@ describe('UnhonouredKeyReportService', () => {
   it('reports nothing for an empty document', () => {
     expect(reportFixture('empty.yml')).toEqual([]);
   });
+
+  describe('resolveExtensionTier', () => {
+    const { unhonouredKeyReportService } = configModule;
+
+    it('is a Note when the owner target is not enabled, a Warning when it has no writer, an Error when it is generated', () => {
+      const tier = (enabled: readonly string[], generated: readonly string[]): string =>
+        unhonouredKeyReportService.resolveExtensionTier('F29', enabled, generated).severity;
+
+      expect(tier(['typescript'], ['typescript'])).toBe('note');
+      expect(tier(['typescript', 'terraform'], ['typescript'])).toBe('warning');
+      expect(tier(['terraform'], ['terraform'])).toBe('error');
+    });
+
+    it('is judged by the generated targets alone for a feature that owns no target', () => {
+      const tier = (generated: readonly string[]): string =>
+        unhonouredKeyReportService.resolveExtensionTier('F7', ['typescript'], generated).severity;
+
+      expect(tier(['typescript'])).toBe('error');
+      expect(tier([])).toBe('note');
+    });
+  });
 });

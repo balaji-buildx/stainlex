@@ -12,6 +12,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import type { ISpecDocument, ITransformContext } from '@stainlex/openapi';
+import type { ISdkModelSource } from '@stainlex/sdk-model';
 import { typescriptTarget } from '@stainlex/target-typescript';
 
 import { targetCheckCodes } from '../constants/target-check-codes.constant.js';
@@ -164,7 +165,30 @@ export class BuildService {
     return {
       workspace,
       enabledTargets: this.listEnabledTargets(config),
-      modelSource: { spec, configDocument, config },
+      modelSource: this.toModelSource(spec, configDocument, config),
+    };
+  }
+
+  /**
+   * Gathers what the SDK model is built from, including the targets that set the severity of an
+   * unhonoured spec extension (F2's tiers, the same ones the config's report uses).
+   */
+  private toModelSource(
+    spec: ISpecDocument,
+    configDocument: IConfigDocument,
+    config: IStainlessConfig,
+  ): ISdkModelSource {
+    const enabledTargets = this.listEnabledTargets(config);
+    const generatedTargets =
+      this.parts.configModule.unhonouredKeyReportService.listGeneratedTargets(
+        enabledTargets,
+        this.parts.shippedTargets,
+      );
+    return {
+      spec,
+      configDocument,
+      config,
+      extensionScanContext: { enabledTargets, generatedTargets },
     };
   }
 

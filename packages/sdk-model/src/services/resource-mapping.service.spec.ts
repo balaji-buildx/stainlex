@@ -21,7 +21,7 @@ const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-resource-mapping
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
 const fixtureConfigText = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
 
 interface IBuildOutcome {
@@ -60,7 +60,15 @@ async function buildWithMethods(fileName: string, methodLines: string): Promise<
   if (config === null || spec === null) {
     throw new Error(`${fileName} did not load`);
   }
-  const model = sdkModelBuilderService.build({ spec, configDocument, config }, collector);
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+    },
+    collector,
+  );
   return { model, diagnostics: collector.list(), configPath };
 }
 
@@ -163,7 +171,15 @@ describe('ResourceMappingService media types', () => {
     if (config === null || spec === null) {
       throw new Error('the media-types fixture did not load');
     }
-    const model = sdkModelBuilderService.build({ spec, configDocument, config }, collector);
+    const model = sdkModelBuilderService.build(
+      {
+        spec,
+        configDocument,
+        config,
+        extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+      },
+      collector,
+    );
     return model.resources.flatMap((resource) =>
       resource.methods.map((method): [string, IMethodModel] => [
         `${resource.name}.${method.name}`,
