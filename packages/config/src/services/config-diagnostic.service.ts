@@ -6,6 +6,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import type { IDeprecatedKey } from '../interfaces/i-deprecated-key.js';
 import type { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 
 /**
@@ -119,6 +120,47 @@ export class ConfigDiagnosticService {
         `The config file ${relativePath} was found by ${step}.`,
       ),
     );
+  }
+
+  /**
+   * Records a deprecated key, naming the key that replaces it.
+   *
+   * @param collector - the run's collector.
+   * @param location - the deprecated key in the file.
+   * @param deprecatedKey - the rename.
+   */
+  reportDeprecatedKey(
+    collector: DiagnosticCollector,
+    location: IConfigLocation,
+    deprecatedKey: IDeprecatedKey,
+  ): void {
+    collector.add({
+      ...this.build(
+        'Config/Deprecated',
+        DiagnosticSeverity.note,
+        location,
+        `${deprecatedKey.keyPath} is deprecated; use ${deprecatedKey.replacement}.`,
+      ),
+      fix: `Rename ${deprecatedKey.keyPath} to ${deprecatedKey.replacement}.`,
+    });
+  }
+
+  /**
+   * Records that a section the Stainless schema requires was left out and an empty one is used.
+   *
+   * @param collector - the run's collector.
+   * @param location - the start of the file, where the section would sit.
+   */
+  reportDefaultApplied(collector: DiagnosticCollector, location: IConfigLocation): void {
+    collector.add({
+      ...this.build(
+        'Config/DefaultApplied',
+        DiagnosticSeverity.note,
+        location,
+        `${location.keyPath} is not set; an empty mapping is used.`,
+      ),
+      fix: `Add ${location.keyPath}: {} to state it explicitly.`,
+    });
   }
 
   private build(

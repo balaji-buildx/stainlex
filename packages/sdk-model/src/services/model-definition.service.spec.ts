@@ -61,7 +61,7 @@ function resolveModels(
   const configPath = join(temporaryDirectory, 'stainless.yml');
   writeFileSync(
     configPath,
-    `organization: { name: acme }\nresources:\n  accounts:\n    models:\n${modelLines}${otherResourceLines}`,
+    `organization: { name: acme }\nenvironments: {}\nreadme: {}\nresources:\n  accounts:\n    models:\n${modelLines}${otherResourceLines}`,
   );
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const document = configModule.configLoaderService.load(configPath, collector);

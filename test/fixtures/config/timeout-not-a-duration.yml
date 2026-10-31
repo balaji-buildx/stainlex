@@ -1,0 +1,4 @@
+organization:
+  name: acme
+client_settings:
+  default_timeout: fast

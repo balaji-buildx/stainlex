@@ -1,3 +1,6 @@
 organization:
   name: acme
   name: acme-again
+environments: {}
+resources: {}
+readme: {}

@@ -1,0 +1,167 @@
+import type { SchemaObject } from 'ajv';
+
+import {
+  anything,
+  choice,
+  durationSchema,
+  either,
+  flag,
+  group,
+  mapOf,
+  real,
+  text,
+  textList,
+  whole,
+} from '../constants/schema-fragments.constant.js';
+
+const credentialRoles = ['value', 'username', 'password', 'client_id', 'client_secret'];
+const arrayFormats = ['comma', 'repeat', 'indices', 'brackets'];
+
+/**
+ * `environments`: environment name to base URL.
+ *
+ * @remarks
+ * Documentation: config-reference-client-and-runtime, "environments". Stainlex fills an absent
+ * section from `defaultSections` and says so (`Config/DefaultApplied`).
+ */
+export const environmentsSchema: SchemaObject = mapOf(
+  text('A base URL; {var} placeholders are filled from client options with a server_variable.'),
+  'Named base URLs, by environment name. The first one listed is the default.',
+);
+
+/** `security`: alternative sets of schemes that satisfy authentication, each mapping to scopes. */
+export const securitySchema: SchemaObject = {
+  type: 'array',
+  items: mapOf(textList('Scopes needed from this scheme.'), 'A scheme name mapped to its scopes.'),
+  description: 'Replaces the spec security requirements; an empty entry makes auth optional.',
+};
+
+const oauthFlowSchema: SchemaObject = group('One OAuth 2.0 flow.', {
+  tokenUrl: text('The token endpoint; every flow except implicit needs one.'),
+  authorizationUrl: text('The authorization endpoint, for the implicit and code flows.'),
+  refreshUrl: text('The endpoint that refreshes a token.'),
+  scopes: { type: 'object', description: 'The scopes the flow offers, with their descriptions.' },
+});
+
+/** `security_schemes`: scheme definitions, in the OpenAPI shapes plus `x-stainless-auth`. */
+export const securitySchemesSchema: SchemaObject = mapOf(
+  group('One security scheme, written as in OpenAPI.', {
+    type: choice(['http', 'apiKey', 'oauth2'], 'The kind of scheme.'),
+    description: text('A note about the scheme.'),
+    scheme: choice(['bearer', 'basic', 'digest'], 'The HTTP auth scheme, for an http scheme.'),
+    bearerFormat: text('A hint about the bearer token format.'),
+    in: choice(['header', 'query'], 'Where an API key is sent; header when omitted.'),
+    name: text('The header or query parameter that carries an API key.'),
+    flows: mapOf(oauthFlowSchema, 'The OAuth flows: implicit, password, and so on.'),
+    'x-stainless-auth': group('Stainless additions to the scheme.', {
+      scheme_keyword: text('Replaces the Bearer or Basic prefix in the Authorization header.'),
+      disable_base64: flag('Basic auth only: sends the credentials without base64 encoding.'),
+    }),
+  }),
+  'Overrides the scheme definitions in the spec, by scheme name.',
+);
+
+/** One `client_settings.opts.<name>` entry. `type` is required; `auth.security_scheme` too. */
+const clientOptionSchema: SchemaObject = group(
+  'One extra argument of the client constructor.',
+  {
+    type: choice(['boolean', 'number', 'string', 'integer'], 'The type of the value.'),
+    description: text('The docstring for the option.'),
+    example: anything('A value used in tests and snippets.'),
+    default: anything('The value used when the caller gives none.'),
+    nullable: flag('Whether the caller may leave the option out.'),
+    read_env: text('The environment variable the option falls back to.'),
+    auth: group(
+      'Marks the option as the credentials for a security scheme.',
+      {
+        security_scheme: text('The scheme this option supplies credentials for.'),
+        role: choice(credentialRoles, 'Which part of the credentials the option supplies.'),
+      },
+      ['security_scheme'],
+    ),
+    server_variable: text('The {var} in an environment URL that this option fills.'),
+    send_in_header: text('A header that carries the value on every request.'),
+    send_as_query_param: text('A query parameter the value fills.'),
+    send_as_body_param: text('A body parameter the value fills.'),
+    send_as_path_param: text('A path parameter the value fills; the client or call must set it.'),
+    required_in_tests: flag('Passes the option in the generated tests.'),
+  },
+  ['type'],
+);
+
+/** `client_settings`: constructor options, default headers, retries, timeouts and idempotency. */
+export const clientSettingsSchema: SchemaObject = group(
+  'Settings for the generated client: options, headers, retries and timeouts.',
+  {
+    opts: mapOf(clientOptionSchema, 'Extra client constructor arguments, such as API keys.'),
+    default_client_name: text('The name of the generated client class.'),
+    default_client_example_name: text('The variable name the client has in examples.'),
+    default_env_prefix: text('The prefix of generated environment variable names.'),
+    idempotency: group('Idempotency-key handling.', {
+      header: text('The header that carries the idempotency key.'),
+    }),
+    omit_stainless_headers: flag('Stops every X-Stainless-* header from being sent.'),
+    default_headers: { type: 'object', description: 'Headers sent on every request.' },
+    default_timeout: { ...durationSchema, description: 'The default timeout of one request.' },
+    default_retries: group('The retry policy for failed requests.', {
+      max_retries: whole('Retries per request; 0 turns retrying off.'),
+      initial_delay_seconds: real('The wait before the first retry.'),
+      max_delay_seconds: real('The cap on the exponential backoff.'),
+    }),
+    response_headers: mapOf(text('A header value.'), 'Purpose unconfirmed in the reference.'),
+    python: group('Python-only client settings.', {
+      default_http_limits: group('Connection limits of the Python HTTP client.', {
+        max_connections: whole('The size of the connection pool.'),
+        max_keepalive_connections: whole('How many idle connections are kept alive.'),
+        keepalive_expiry: real('Seconds an idle connection is kept alive.'),
+      }),
+    }),
+  },
+);
+
+/** `query_settings`: how nested objects and arrays are written into a query string. */
+export const querySettingsSchema: SchemaObject = group('Query-string serialisation.', {
+  nested_format: choice(['brackets', 'dots'], 'Writes nested objects as a[b]=c or a.b=c.'),
+  array_format: choice(arrayFormats, 'How arrays are written into query strings.'),
+});
+
+/** `multipart_settings`: how arrays are written into multipart bodies. */
+export const multipartSettingsSchema: SchemaObject = group('Multipart serialisation.', {
+  array_format: choice(arrayFormats, 'How arrays are written into multipart bodies.'),
+});
+
+const paginationSchemeSchema: SchemaObject = group('A named pagination scheme.', {
+  name: text('The scheme name that a method refers to with paginated.'),
+  description: text('The docstring for the scheme.'),
+  type: choice(
+    ['cursor', 'cursor_id', 'cursor_url', 'offset', 'page_number', 'fake_page'],
+    'The page type.',
+  ),
+  request: { type: 'object', description: 'The request parameters involved, as schema fragments.' },
+  response: { type: 'object', description: 'The response fields involved, as schema fragments.' },
+  param_location: choice(['query', 'body'], 'Where the page parameters are sent.'),
+  continue_on_empty_items: flag('Keeps fetching after an empty page until no next page exists.'),
+});
+
+/** `pagination`: one scheme, or a list of named schemes. */
+export const paginationSchema: SchemaObject = {
+  anyOf: [paginationSchemeSchema, { type: 'array', items: paginationSchemeSchema }],
+  description: 'The page schemes that paginated methods refer to.',
+};
+
+/** `streaming`: global server-sent-event handlers, tried in order. */
+export const streamingSchema: SchemaObject = group('Global SSE handling.', {
+  on_event: {
+    type: 'array',
+    items: group('One handler; the first one that matches wins.', {
+      kind: choice(['event', 'data', 'fallthrough'], 'What the handler matches.'),
+      handle: choice(['yield', 'done', 'error', 'break', 'continue'], 'What to do on a match.'),
+      event_type: either(['string', 'array', 'null'], 'The SSE event type or types to match.', {
+        items: { type: 'string' },
+      }),
+      data_starts_with: text('Matches when the event data starts with this text.'),
+      error_property: text('A property whose presence marks the chunk as an error.'),
+    }),
+    description: 'The event handlers, in the order they are tried.',
+  },
+});

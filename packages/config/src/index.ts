@@ -1,4 +1,7 @@
 export { createConfigModule } from './config.module.js';
+export { defaultSections } from './constants/default-sections.constant.js';
+export type { DefaultSections } from './constants/default-sections.constant.js';
+export { deprecatedKeys } from './constants/deprecated-keys.constant.js';
 export { editionRegistry, topLevelEditionScope } from './constants/edition-registry.constant.js';
 export { keyOwnership } from './constants/key-ownership.constant.js';
 export { honouredKeys } from './constants/honoured-keys.constant.js';
@@ -11,6 +14,12 @@ export type { IClientOptionConfig } from './interfaces/i-client-option-config.js
 export type { IClientSettingsConfig } from './interfaces/i-client-settings-config.js';
 export type { IConfigDocument } from './interfaces/i-config-document.js';
 export type { IConfigModule } from './interfaces/i-config-module.js';
+export type { IDeprecatedKey } from './interfaces/i-deprecated-key.js';
+export type {
+  DiagnosticIgnoreEntryConfig,
+  IDiagnosticIgnoreEntryConfig,
+} from './interfaces/i-diagnostic-ignore-entry-config.js';
+export type { IDiagnosticsConfig } from './interfaces/i-diagnostics-config.js';
 export type { EditionOptOutValue, IEditionDefinition } from './interfaces/i-edition-definition.js';
 export type { IEditionSwitchReportScope } from './interfaces/i-edition-switch-report-scope.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';

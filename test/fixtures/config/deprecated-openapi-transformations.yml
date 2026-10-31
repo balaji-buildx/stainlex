@@ -1,0 +1,11 @@
+organization:
+  name: acme
+environments: {}
+resources: {}
+readme: {}
+openapi:
+  transformations:
+    - command: remove
+      reason: drop internal paths
+      args:
+        target: $.paths

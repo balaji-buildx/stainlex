@@ -27,10 +27,11 @@ import { WorkspaceFileReaderService } from './services/workspace-file-reader.ser
  * @remarks
  * One Ajv instance compiles both schemas once, at wiring time, rather than on every validation.
  * `allErrors` makes it report every violation instead of stopping at the first (F4 "collect,
- * don't stop").
+ * don't stop"). `allowUnionTypes` lets the stainless.yml schema write "boolean or object" as one
+ * `type` list, so a wrong value is one finding rather than one per alternative.
  */
 export function createConfigModule(yamlSourceService: YamlSourceService): IConfigModule {
-  const ajv = new Ajv({ allErrors: true });
+  const ajv = new Ajv({ allErrors: true, allowUnionTypes: true });
   const keyPathService = new KeyPathService();
   const keyOwnershipRegistryService = new KeyOwnershipRegistryService(keyOwnership, keyPathService);
   const configDiagnosticService = new ConfigDiagnosticService();
@@ -49,7 +50,11 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
       keyPathService,
       configDiagnosticService,
     ),
-    configValidationService: new ConfigValidationService(ajv, keyPathService),
+    configValidationService: new ConfigValidationService(
+      ajv,
+      keyPathService,
+      configDiagnosticService,
+    ),
     keyOwnershipRegistryService,
     editionService: new EditionService(editionRegistry, editionSwitchDefinitions, keyPathService),
     unhonouredKeyReportService: new UnhonouredKeyReportService(

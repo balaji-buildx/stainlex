@@ -4,3 +4,6 @@ targets:
   typescript:
     package_name: acme
     edition: python.2025-10-08
+environments: {}
+resources: {}
+readme: {}

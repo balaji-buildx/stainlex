@@ -1,3 +1,5 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -85,6 +87,19 @@ function validateData(data: unknown): IValidationOutcome {
   return { config, diagnostics: collector.list() };
 }
 
+/** The sections a config may leave out, so a test wanting zero diagnostics writes them itself. */
+const defaultedSections = { environments: {}, resources: {}, readme: {} };
+
+/**
+ * Lists each diagnostic's code and key path.
+ *
+ * @param diagnostics - findings to summarise.
+ * @returns one `[code, keyPath]` pair per finding.
+ */
+function summarise(diagnostics: readonly IDiagnostic[]): Array<Array<string | undefined>> {
+  return diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.location.config?.keyPath]);
+}
+
 describe('ConfigValidationService', () => {
   it('an empty stainless.yml yields one schema error for organization and no exception', () => {
     expectOnlyMissingOrganization('empty.yml');
@@ -135,6 +150,7 @@ describe('ConfigValidationService', () => {
 
   it('accepts a skipped target with no package_name, because only an enabled target needs one', () => {
     const { config, diagnostics } = validateData({
+      ...defaultedSections,
       organization: { name: 'acme' },
       targets: { typescript: { skip: true } },
     });
@@ -199,7 +215,7 @@ describe('ConfigValidationService', () => {
     const { config, diagnostics } = validateData({
       organization: { name: 'Acme' },
       edition: null,
-      settings: { normalizer: 'v2' },
+      settings: { normalizer: 'v3' },
       targets: { typescript: { package_name: 'acme', options: { package_manager: 'bun' } } },
     });
 
@@ -214,6 +230,7 @@ describe('ConfigValidationService', () => {
   it('accepts methods and models in shorthand and object form, typing environments and opts', () => {
     const { config, diagnostics } = validateData({
       organization: { name: 'acme' },
+      readme: {},
       environments: { production: 'https://api.acme.example' },
       client_settings: { opts: { api_key: { type: 'string', read_env: 'ACME_API_KEY' } } },
       resources: {
@@ -247,6 +264,7 @@ describe('ConfigValidationService', () => {
   });
   it('types readme.example_requests.default and rejects a request with no endpoint, at the endpoint key', () => {
     const valid = validateData({
+      ...defaultedSections,
       organization: { name: 'acme' },
       readme: {
         example_requests: {
@@ -269,5 +287,138 @@ describe('ConfigValidationService', () => {
     expect(invalid.diagnostics.map((diagnostic) => diagnostic.location.config?.keyPath)).toEqual([
       'readme.example_requests.default.endpoint',
     ]);
+  });
+
+  it('timeout: "fast" is Config/SchemaViolation at its line', () => {
+    const { config, diagnostics } = validateFixture('timeout-not-a-duration.yml');
+
+    expect(config).toBeNull();
+    expect(
+      diagnostics.filter((diagnostic) => diagnostic.code === 'Config/SchemaViolation'),
+    ).toEqual([
+      expect.objectContaining({
+        severity: DiagnosticSeverity.error,
+        location: {
+          spec: null,
+          config: {
+            file: join(fixtureDirectory, 'timeout-not-a-duration.yml'),
+            line: 4,
+            column: 3,
+            keyPath: 'client_settings.default_timeout',
+          },
+        },
+      }),
+    ]);
+  });
+
+  it('settings.normalizer: v2 validates', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      settings: { normalizer: 'v2' },
+    });
+
+    expect(diagnostics).toEqual([]);
+    expect(config?.settings?.normalizer).toBe('v2');
+  });
+
+  it('client_setings is one Config/UndocumentedKey warning and no Config/SchemaViolation', () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(
+      join(fixtureDirectory, 'misspelled-client-settings.yml'),
+      collector,
+    );
+    configModule.configValidationService.validate(document, collector);
+    configModule.unhonouredKeyReportService.report(
+      document,
+      ['typescript'],
+      ['typescript'],
+      collector,
+    );
+
+    expect(
+      collector
+        .list()
+        .filter((diagnostic) => diagnostic.severity !== DiagnosticSeverity.note)
+        .map((diagnostic) => [diagnostic.code, diagnostic.severity]),
+    ).toEqual([['Config/UndocumentedKey', DiagnosticSeverity.warning]]);
+  });
+
+  it('openapi.transformations raises Config/Deprecated naming openapi.transforms', () => {
+    const { config, diagnostics } = validateFixture('deprecated-openapi-transformations.yml');
+
+    expect(diagnostics).toEqual([
+      {
+        code: 'Config/Deprecated',
+        severity: DiagnosticSeverity.note,
+        message: 'openapi.transformations is deprecated; use openapi.transforms.',
+        location: {
+          spec: null,
+          config: {
+            file: join(fixtureDirectory, 'deprecated-openapi-transformations.yml'),
+            line: 7,
+            column: 3,
+            keyPath: 'openapi.transformations',
+          },
+        },
+        target: null,
+        fix: 'Rename openapi.transformations to openapi.transforms.',
+      },
+    ]);
+    expect(config).toMatchObject({ openapi: { transforms: [{ command: 'remove' }] } });
+  });
+
+  it('reads both spellings of a deprecated key, the new one winning', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      settings: { disable_tests: true, disable_mock_tests: false },
+      openapi: {
+        transformations: [{ command: 'remove', reason: 'old' }],
+        transforms: [{ command: 'copy', reason: 'new' }],
+      },
+    });
+
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Config/Deprecated',
+      'Config/Deprecated',
+    ]);
+    expect(config).toMatchObject({
+      settings: { disable_mock_tests: false },
+      openapi: { transforms: [{ command: 'copy', reason: 'new' }] },
+    });
+  });
+
+  it('a config with only organization raises Config/DefaultApplied for environments, resources and readme', () => {
+    const { config, diagnostics } = validateFixture('organization-only.yml');
+
+    expect(summarise(diagnostics)).toEqual([
+      ['Config/DefaultApplied', 'environments'],
+      ['Config/DefaultApplied', 'resources'],
+      ['Config/DefaultApplied', 'readme'],
+    ]);
+    expect(diagnostics.every((diagnostic) => diagnostic.severity === DiagnosticSeverity.note)).toBe(
+      true,
+    );
+    expect(config).toMatchObject({ environments: {}, resources: {}, readme: {} });
+    expect(Object.isFrozen(config?.resources)).toBe(true);
+  });
+
+  it('a BOM-prefixed CRLF config with the Stainless $schema modeline validates with zero diagnostics', () => {
+    // .gitattributes normalises fixtures to LF, so the BOM and CRLF are added here, not stored.
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-config-'));
+    try {
+      const path = join(directory, 'stainless.yml');
+      const content = readFileSync(join(fixtureDirectory, 'modeline-complete.yml'), 'utf8');
+      writeFileSync(path, `\uFEFF${content.replaceAll('\n', '\r\n')}`);
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const document = configModule.configLoaderService.load(path, collector);
+      const config = configModule.configValidationService.validate(document, collector);
+
+      expect(config?.organization.name).toBe('acme');
+      expect(collector.list()).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

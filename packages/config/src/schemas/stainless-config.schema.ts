@@ -1,247 +1,117 @@
-import type { JSONSchemaType } from 'ajv';
+import type { SchemaObject } from 'ajv';
 
-import type { IClientOptionConfig } from '../interfaces/i-client-option-config.js';
-import type { IMethodConfig } from '../interfaces/i-method-config.js';
-import type { IModelConfig } from '../interfaces/i-model-config.js';
-import type { IReadmeConfig } from '../interfaces/i-readme-config.js';
-import type { IResourceConfig } from '../interfaces/i-resource-config.js';
-import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
+import { flag, group, mapOf, text, textList } from '../constants/schema-fragments.constant.js';
+import {
+  clientSettingsSchema,
+  environmentsSchema,
+  multipartSettingsSchema,
+  paginationSchema,
+  querySettingsSchema,
+  securitySchema,
+  securitySchemesSchema,
+  streamingSchema,
+} from './client-runtime-config.schema.js';
+import { diagnosticsSchema } from './diagnostics-config.schema.js';
+import {
+  openapiSchema,
+  readmeSchema,
+  settingsSchema,
+} from './readme-openapi-settings-config.schema.js';
+import { resourceSchema, resourcesSchema } from './resources-config.schema.js';
+import { targetsSchema } from './targets-config.schema.js';
+
+const casingProperties: SchemaObject = {
+  snake: text('The snake_case rendering.'),
+  pascal: text('The PascalCase rendering.'),
+  capital: text('The spaced Capital Words rendering.'),
+  camel: text('The camelCase rendering.'),
+};
+const casingSchema: SchemaObject = group('How a term renders in each casing.', casingProperties);
+
+const organizationSchema: SchemaObject = group(
+  'Organisation metadata rendered into the README and SECURITY.md.',
+  {
+    name: text('The lowercase organisation name; the client name defaults to it.'),
+    docs: text('A link to the API documentation, shown in the README.'),
+    contact: text('A support email, shown in the README.'),
+    security_contact: text('The email for reporting vulnerabilities, written into SECURITY.md.'),
+    security_policy_url: text('A link to the security policy, written into SECURITY.md.'),
+    security_policy_terms: text('Extra policy terms, written as a section of SECURITY.md.'),
+    github_org: text('The GitHub organisation the production SDKs live in.'),
+    upload_spec: flag('Publishes the input spec with the SDK so CI can run mock-server tests.'),
+  },
+  ['name'],
+);
+
+const codeflowSchema: SchemaObject = group('Release automation in GitHub.', {
+  release_environment: text('The GitHub environment the release workflow runs in.'),
+  publish_packages: flag('Whether the automation also publishes to package registries.'),
+  reviewers: textList('The default reviewers of the release pull request.'),
+  code_owners: mapOf(textList('The owners of the files.'), 'CODEOWNERS entries, by glob.'),
+  detect_breaking_changes: flag('Reports likely breaking changes against the previous release.'),
+});
 
 /**
- * One `client_settings.opts.<name>` entry. `type` is required, as the Stainless config reference
- * says; `auth.security_scheme` is required whenever `auth` is written.
- */
-const clientOptionSchema: JSONSchemaType<IClientOptionConfig> = {
-  type: 'object',
-  additionalProperties: true,
-  required: ['type'],
-  properties: {
-    type: { type: 'string', enum: ['boolean', 'number', 'string', 'integer'] },
-    read_env: { type: 'string', nullable: true, not: { type: 'null' } },
-    auth: {
-      type: 'object',
-      nullable: true,
-      not: { type: 'null' },
-      additionalProperties: true,
-      required: ['security_scheme'],
-      properties: { security_scheme: { type: 'string' } },
-    },
-  },
-};
-
-/**
- * A method entry: the shorthand string, or the object form. `anyOf` rather than a type array,
- * because the shared Ajv instance runs in strict mode without `allowUnionTypes`.
- */
-const methodEntrySchema: JSONSchemaType<string | IMethodConfig> = {
-  anyOf: [
-    { type: 'string' },
-    {
-      type: 'object',
-      additionalProperties: true,
-      required: [],
-      properties: {
-        type: { type: 'string', nullable: true, not: { type: 'null' } },
-        endpoint: { type: 'string', nullable: true, not: { type: 'null' } },
-      },
-    },
-  ],
-};
-
-/** A model entry: a schema reference string, or the object form. */
-const modelEntrySchema: JSONSchemaType<string | IModelConfig> = {
-  anyOf: [
-    { type: 'string' },
-    {
-      type: 'object',
-      additionalProperties: true,
-      required: [],
-      properties: {
-        openapi_uri: { type: 'string', nullable: true, not: { type: 'null' } },
-      },
-    },
-  ],
-};
-
-/** One `resources.<name>` entry. Sub-resources and the other keys are left to the report. */
-const resourceSchema: JSONSchemaType<IResourceConfig> = {
-  type: 'object',
-  additionalProperties: true,
-  required: [],
-  properties: {
-    models: {
-      type: 'object',
-      nullable: true,
-      not: { type: 'null' },
-      required: [],
-      additionalProperties: modelEntrySchema,
-    },
-    methods: {
-      type: 'object',
-      nullable: true,
-      not: { type: 'null' },
-      required: [],
-      additionalProperties: methodEntrySchema,
-    },
-  },
-};
-
-/** The `readme` section: only `example_requests.default` is typed; every other key is left to the report. */
-const readmeSchema: JSONSchemaType<IReadmeConfig> = {
-  type: 'object',
-  additionalProperties: true,
-  required: [],
-  properties: {
-    example_requests: {
-      type: 'object',
-      nullable: true,
-      not: { type: 'null' },
-      additionalProperties: true,
-      required: [],
-      properties: {
-        default: {
-          type: 'object',
-          nullable: true,
-          not: { type: 'null' },
-          additionalProperties: true,
-          required: ['endpoint'],
-          properties: {
-            type: { type: 'string', enum: ['request'], nullable: true, not: { type: 'null' } },
-            endpoint: { type: 'string' },
-            params: {
-              type: 'object',
-              nullable: true,
-              not: { type: 'null' },
-              required: [],
-              additionalProperties: true,
-            },
-          },
-        },
-      },
-    },
-  },
-};
-
-/**
- * The JSON Schema for the M0 subset of `stainless.yml`, bound to `IStainlessConfig` so the two
- * cannot drift.
+ * The published JSON Schema of `stainless.yml`: every key the config reference documents, typed and
+ * described (F2, ruling R3).
  *
  * @remarks
- * - `additionalProperties: true` at every level (ruling R3). The schema only checks the keys it
- *   models; an unmodelled key is never a schema error, because a real customer file must validate
- *   (F2 acceptance 1) and whether a key is documented is the key-ownership registry's call.
- * - Every optional key carries `nullable: true`, because `JSONSchemaType` requires it, and
- *   `not: { type: 'null' }`, because the interfaces do not admit `null`. An empty YAML value is a
- *   finding, not a silently absent key.
- * - `package_name` is required only of an enabled target, so a target with `skip: true` needs none
- *   (D21).
+ * - **Tighten, never close.** Every documented key has a type, an enum or an item shape, and a
+ *   description. Every object keeps `additionalProperties: true`, so whether a key is documented
+ *   stays the key-ownership registry's decision and an unknown key is one `Config/UndocumentedKey`
+ *   warning, never a `Config/SchemaViolation`.
+ * - **A type guard, not a derivation.** The schema is plain JSON Schema, checked against
+ *   `IStainlessConfig` through `ajv.compile<IStainlessConfig>()`. `JSONSchemaType` cannot express
+ *   the unions the reference documents, and `IStainlessConfig` types only the keys a task honours,
+ *   so the two are aligned by hand, as the OpenAPI subset's schema is.
+ * - Each section lives in the schema file named for its config-reference page. `$defs.resource` is
+ *   the one recursive shape, because a sub-resource has the shape of a resource.
+ * - `environments`, `resources` and `readme` are required by the Stainless schema but not by this
+ *   one: an absent section is filled from `defaultSections` and reported as `Config/DefaultApplied`.
  */
-export const stainlessConfigSchema: JSONSchemaType<IStainlessConfig> = {
+export const stainlessConfigSchema: SchemaObject = {
   type: 'object',
   additionalProperties: true,
   required: ['organization'],
+  $defs: { resource: resourceSchema },
   properties: {
-    organization: {
-      type: 'object',
-      additionalProperties: true,
-      required: ['name'],
-      properties: {
-        name: { type: 'string' },
-        docs: { type: 'string', nullable: true, not: { type: 'null' } },
-        contact: { type: 'string', nullable: true, not: { type: 'null' } },
-      },
-    },
-    edition: { type: 'string', nullable: true, not: { type: 'null' } },
-    prefer_title_over_refnames: { type: 'boolean', nullable: true, not: { type: 'null' } },
-    environments: {
-      type: 'object',
-      nullable: true,
-      not: { type: 'null' },
-      required: [],
-      additionalProperties: { type: 'string' },
-    },
-    client_settings: {
-      type: 'object',
-      nullable: true,
-      not: { type: 'null' },
-      additionalProperties: true,
-      required: [],
-      properties: {
-        opts: {
-          type: 'object',
-          nullable: true,
-          not: { type: 'null' },
-          required: [],
-          additionalProperties: clientOptionSchema,
+    organization: organizationSchema,
+    edition: text('The top-level edition, a dated opt-in to breaking changes in interpretation.'),
+    prefer_title_over_refnames: flag('false names union variants by ref name rather than title.'),
+    environments: environmentsSchema,
+    client_settings: clientSettingsSchema,
+    readme: readmeSchema,
+    resources: resourcesSchema,
+    settings: settingsSchema,
+    targets: targetsSchema,
+    query_settings: querySettingsSchema,
+    multipart_settings: multipartSettingsSchema,
+    security: securitySchema,
+    security_schemes: securitySchemesSchema,
+    pagination: paginationSchema,
+    unspecified_endpoints: textList(
+      'Endpoints, as "verb /path", that every SDK deliberately omits.',
+    ),
+    codeflow: codeflowSchema,
+    custom_casings: mapOf(
+      group(
+        'The casing of one term: an initialism flag, casings, or singular and plural casings.',
+        {
+          initialism: flag(
+            'true treats the term as an abbreviation; false removes a built-in one.',
+          ),
+          ...casingProperties,
+          singular: { ...casingSchema, description: 'The casings of the singular form.' },
+          plural: { ...casingSchema, description: 'The casings of the plural form.' },
         },
-      },
-    },
-    readme: { ...readmeSchema, nullable: true, not: { type: 'null' } },
-    resources: {
-      type: 'object',
-      nullable: true,
-      not: { type: 'null' },
-      required: [],
-      additionalProperties: resourceSchema,
-    },
-    settings: {
-      type: 'object',
-      nullable: true,
-      not: { type: 'null' },
-      additionalProperties: true,
-      required: [],
-      properties: {
-        per_endpoint_security: { type: 'boolean', nullable: true, not: { type: 'null' } },
-        normalizer: { type: 'string', enum: ['v1'], nullable: true, not: { type: 'null' } },
-      },
-    },
-    targets: {
-      type: 'object',
-      nullable: true,
-      not: { type: 'null' },
-      additionalProperties: true,
-      required: [],
-      properties: {
-        typescript: {
-          type: 'object',
-          nullable: true,
-          not: { type: 'null' },
-          additionalProperties: true,
-          required: [],
-          properties: {
-            package_name: { type: 'string', nullable: true, not: { type: 'null' } },
-            skip: { type: 'boolean', nullable: true, not: { type: 'null' } },
-            edition: { type: 'string', nullable: true, not: { type: 'null' } },
-            options: {
-              type: 'object',
-              nullable: true,
-              not: { type: 'null' },
-              additionalProperties: true,
-              required: [],
-              properties: {
-                package_manager: {
-                  type: 'string',
-                  enum: ['pnpm', 'yarn', 'npm'],
-                  nullable: true,
-                  not: { type: 'null' },
-                },
-              },
-            },
-          },
-          if: { properties: { skip: { const: true } }, required: ['skip'] },
-          else: { required: ['package_name'] },
-        },
-        python: {
-          type: 'object',
-          nullable: true,
-          not: { type: 'null' },
-          additionalProperties: true,
-          required: [],
-          properties: {
-            edition: { type: 'string', nullable: true, not: { type: 'null' } },
-          },
-        },
-      },
-    },
+      ),
+      'Per-term casing and initialism overrides.',
+    ),
+    openapi: openapiSchema,
+    streaming: streamingSchema,
+    constants: group('Constants exported from the root package (Python and TypeScript).', {
+      package: { type: 'object', description: 'Values exported from the SDK root package.' },
+    }),
+    diagnostics: diagnosticsSchema,
   },
 };

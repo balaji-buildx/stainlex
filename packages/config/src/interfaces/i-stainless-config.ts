@@ -1,4 +1,5 @@
 import type { IClientSettingsConfig } from './i-client-settings-config.js';
+import type { IDiagnosticsConfig } from './i-diagnostics-config.js';
 import type { IOrganizationConfig } from './i-organization-config.js';
 import type { IReadmeConfig } from './i-readme-config.js';
 import type { IResourceConfig } from './i-resource-config.js';
@@ -36,4 +37,6 @@ export interface IStainlessConfig {
   readonly settings?: ISettingsConfig;
   /** The SDKs to generate. */
   readonly targets?: ITargetsConfig;
+  /** Suppression of individual diagnostics (F4). */
+  readonly diagnostics?: IDiagnosticsConfig;
 }
