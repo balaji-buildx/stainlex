@@ -47,6 +47,12 @@ server ([F44](f44-language-server.md)) all show the same diagnostics, produced b
   - A list form silences specific instances. Each entry is `{location, reason}` or `{target, reason}`.
   - Stainlex requires a `reason` on list entries and warns when one is missing. Whether Stainless required
     it is UNCONFIRMED.
+  - A plain-string entry is Stainless's documented shorthand and cannot carry a reason, so only an object
+    entry without `reason` is warned about (D38: whether Stainless requires a reason is UNCONFIRMED).
+  - An entry naming both `location` and `target` suppresses only a diagnostic matching both.
+  - A plain-string entry is Stainless's documented shorthand and cannot carry a reason, so only an object
+    entry without `reason` is warned about (D38: whether Stainless requires a reason is UNCONFIRMED).
+  - An entry naming both `location` and `target` suppresses only a diagnostic matching both.
   - Fatal diagnostics cannot be suppressed.
   - A suppression that matches nothing is a Note, so stale ignores are surfaced.
   - The `location` format inside `ignored` is UNCONFIRMED: Stainless messages mention `oas_path` and

@@ -92,8 +92,9 @@ describe('DiagnosticIgnoreRuleService', () => {
   });
 
   it('a plain-string entry "get /health" suppresses Endpoint/NotConfigured at #/paths/~1health/get', () => {
-    const { rules } = mapRules('    Endpoint/NotConfigured:\n      - get /health\n');
+    const { rules, diagnostics } = mapRules('    Endpoint/NotConfigured:\n      - get /health\n');
 
+    expect(diagnostics).toEqual([]);
     expect(rules).toMatchObject([
       {
         code: 'Endpoint/NotConfigured',
@@ -116,6 +117,20 @@ describe('DiagnosticIgnoreRuleService', () => {
       [SuppressionKind.everywhere, null],
     ]);
     expect(diagnostics).toEqual([]);
+  });
+
+  it('an entry with location and target is one rule carrying both', () => {
+    const { rules } = mapRules(
+      '    Model/NotFound:\n      - { location: /components/schemas/Widget, target: typescript, reason: planned }\n',
+    );
+
+    expect(rules).toMatchObject([
+      {
+        kind: SuppressionKind.location,
+        value: '/components/schemas/Widget',
+        target: 'typescript',
+      },
+    ]);
   });
 
   it('an entry without reason raises Config/IgnoreWithoutReason and still applies', () => {

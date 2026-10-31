@@ -137,9 +137,7 @@ describe('createStainlexCore', () => {
 
     const outcome = await core.lint(request);
 
-    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
-      'Config/IgnoreWithoutReason',
-    ]);
+    expect(outcome.diagnostics).toEqual([]);
   });
 
   it('f4-acceptance-2: a location entry that matches nothing yields one Config/UnusedIgnore naming the entry', async () => {

@@ -64,9 +64,11 @@ export class DiagnosticIgnoreRuleService {
    * - A location is a spec JSON pointer (with or without a leading `#`), a config key path, or
    *   `<verb> <path>`, which becomes the pointer of that operation. A plain-string entry is read as
    *   a location (D38, UNCONFIRMED: Stainless's own form is not documented).
-   * - An object entry naming both `location` and `target` is read by its `location`. An object
-   *   naming neither applies everywhere.
-   * - An entry without a reason still applies.
+   * - An object entry naming both `location` and `target` matches only a diagnostic matching both.
+   *   An object naming neither applies everywhere.
+   * - A plain-string entry is Stainless's documented shorthand and cannot carry a reason, so only an
+   *   object entry without `reason` raises `Config/IgnoreWithoutReason` (D38: whether Stainless
+   *   requires a reason is UNCONFIRMED). The entry still applies.
    */
   toSuppressionRules(
     config: IStainlessConfig,
@@ -106,16 +108,19 @@ export class DiagnosticIgnoreRuleService {
     collector: DiagnosticCollector,
   ): ISuppressionRule {
     const objectEntry = typeof entry === 'string' ? { location: entry } : entry;
-    if (objectEntry.reason === undefined || objectEntry.reason.trim() === '') {
+    if (typeof entry !== 'string' && (entry.reason === undefined || entry.reason.trim() === '')) {
       this.configDiagnosticService.reportIgnoreWithoutReason(collector, entryLocation, code);
     }
     if (objectEntry.location !== undefined) {
-      return this.buildRule(
-        code,
-        SuppressionKind.location,
-        this.toLocationValue(objectEntry.location),
-        entryLocation,
-      );
+      return {
+        ...this.buildRule(
+          code,
+          SuppressionKind.location,
+          this.toLocationValue(objectEntry.location),
+          entryLocation,
+        ),
+        target: objectEntry.target ?? null,
+      };
     }
     return objectEntry.target === undefined
       ? this.buildRule(code, SuppressionKind.everywhere, null, entryLocation)
@@ -142,6 +147,6 @@ export class DiagnosticIgnoreRuleService {
     value: string | null,
     ruleLocation: IConfigLocation | null,
   ): ISuppressionRule {
-    return { code, kind, value, ruleLocation };
+    return { code, kind, value, target: null, ruleLocation };
   }
 }

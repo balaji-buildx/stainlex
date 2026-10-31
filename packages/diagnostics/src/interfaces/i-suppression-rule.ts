@@ -14,6 +14,11 @@ export interface ISuppressionRule {
    * starts with `/`) or a config key path; for `target`, the target's name.
    */
   value: string | null;
+  /**
+   * A target the diagnostic must also be for, or `null`. Set only with a `location` rule that
+   * names both, which matches only a diagnostic matching both.
+   */
+  target: string | null;
   /** Where the rule is written in the config, so a stale rule can be pointed at. */
   ruleLocation: IConfigLocation | null;
 }

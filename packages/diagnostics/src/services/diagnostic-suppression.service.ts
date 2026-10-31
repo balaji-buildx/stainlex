@@ -56,9 +56,15 @@ export class DiagnosticSuppressionService {
   }
 
   private isMatch(rule: ISuppressionRule, diagnostic: IDiagnostic): boolean {
-    if (rule.code !== diagnostic.code) {
-      return false;
-    }
+    return (
+      rule.code === diagnostic.code &&
+      (rule.target === null || diagnostic.target === rule.target) &&
+      this.isAtPlace(rule, diagnostic)
+    );
+  }
+
+  /** Tells whether the diagnostic is where the rule's kind says. */
+  private isAtPlace(rule: ISuppressionRule, diagnostic: IDiagnostic): boolean {
     if (rule.kind === SuppressionKind.everywhere || rule.value === null) {
       return true;
     }
@@ -96,7 +102,7 @@ export class DiagnosticSuppressionService {
 
   private describeScope(rule: ISuppressionRule): string {
     if (rule.kind === SuppressionKind.location) {
-      return ` at ${rule.value}`;
+      return ` at ${rule.value}${rule.target === null ? '' : ` for target ${rule.target}`}`;
     }
     return rule.kind === SuppressionKind.target ? ` for target ${rule.value}` : '';
   }

@@ -39,7 +39,7 @@ function diagnostic(
 }
 
 function rule(code: string, kind: SuppressionKind, value: string | null): ISuppressionRule {
-  return { code, kind, value, ruleLocation };
+  return { code, kind, value, target: null, ruleLocation };
 }
 
 describe('DiagnosticSuppressionService', () => {
@@ -116,6 +116,27 @@ describe('DiagnosticSuppressionService', () => {
     );
 
     expect(kept).toEqual([python]);
+  });
+
+  it('an entry with location and target suppresses only the diagnostic matching both', () => {
+    const at = (jsonPointer: string, target: string): IDiagnostic =>
+      diagnostic('Model/NotFound', DiagnosticSeverity.error, { jsonPointer, target });
+    const both = at('/components/schemas/Widget', 'typescript');
+    const wrongTarget = at('/components/schemas/Widget', 'python');
+    const wrongLocation = at('/components/schemas/Other', 'typescript');
+
+    const kept = service.apply(
+      [both, wrongTarget, wrongLocation],
+      [
+        {
+          ...rule('Model/NotFound', SuppressionKind.location, '/components/schemas/Widget'),
+          target: 'typescript',
+        },
+      ],
+      completeRun,
+    );
+
+    expect(kept).toEqual([wrongTarget, wrongLocation]);
   });
 
   it('f4-acceptance-5: never suppresses a Fatal, even when a rule names its code', () => {
