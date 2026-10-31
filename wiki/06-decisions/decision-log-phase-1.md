@@ -151,3 +151,32 @@ Decided by the user on 2026-10-31. This amends [F1](../02-spec/f01-openapi-inges
 - Stainless accepted real specs with no `info.version`, so an unchanged Stainless spec must still build.
 - The finding stays `OAS/NotValid`, raised at Warning severity for this one problem. Every other shape
   problem remains an Error.
+
+---
+
+### D29–D42 — M1 scope: the pipeline to spec, plus the first real API built end to end
+
+Decided by the user on 2026-10-31 and set out in the [M1 design](../07-implementation/phase-1/m1-design-v1.md) §2,
+which holds each decision's full wording:
+
+- **D29:** M1 makes the Atoa SDK build with all 41 operations, pulling forward from M2:
+  - test values that respect the spec;
+  - query and body in one method;
+  - methods with several path parameters.
+- **D30:** criteria needing TypeScript-output features owned by later milestones pull those owners into M1.
+- **D31:** criteria needing Go, Terraform, docs or code samples are proven at the SDK-model level.
+- **D32:** real `stainless.yml` fixtures come from public GitHub repositories, plus a synthetic config.
+- **D33:** the S12 transform examples are recovered from archive.org.
+- **D34:** normalizer `v2` implements every documented difference and raises a Warning about undocumented ones.
+- **D35:** `--allow-remote-refs` fetches over HTTPS, and is the only networked path.
+- **D36:** a missing `output_path` is still refused.
+- **D37:** the output-folder rule stays strict until F37.
+- **D38:** UNCONFIRMED Stainless behaviour is researched, then decided, labelled and recorded as a ruling.
+- **D39:** `fail_on` stays a CLI flag only.
+- **D40:** execution is like M0: approved plans, then subagent-driven tasks committed on a local branch.
+- **D41:** the Atoa check passes with no workarounds, which adds:
+  - deepObject query objects;
+  - `pattern` and array-bound test values;
+  - `properties` together with `additionalProperties`.
+- **D42:** normalizer `v1` reproduces Stainless's v1 output exactly, with a Warning wherever a v1 bug changes it.
+
