@@ -114,6 +114,90 @@ describe('createStainlexCore', () => {
     expect(outcome.isFailing).toBe(false);
   });
 
+  /** Appends a `diagnostics.ignored` section, given as the YAML lines under `ignored:`. */
+  function withIgnored(ignoredYaml: string, failOn?: FailOnThreshold): IBuildRequest {
+    return prepareFixture(
+      'stainless.yml',
+      (text) => `${text}diagnostics:\n  ignored:\n${ignoredYaml}`,
+      failOn,
+    );
+  }
+
+  it('lint omits what diagnostics.ignored suppresses, and the exit follows the rest', async () => {
+    const request = withIgnored('    Endpoint/NotConfigured: true\n', FailOnThreshold.note);
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics).toEqual([]);
+    expect(outcome.isFailing).toBe(false);
+  });
+
+  it('a plain-string entry "get /internal/health" suppresses Endpoint/NotConfigured at that operation', async () => {
+    const request = withIgnored('    Endpoint/NotConfigured:\n      - get /internal/health\n');
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Config/IgnoreWithoutReason',
+    ]);
+  });
+
+  it('f4-acceptance-2: a location entry that matches nothing yields one Config/UnusedIgnore naming the entry', async () => {
+    const request = withIgnored(
+      '    Endpoint/NotConfigured:\n      - { location: get /gone, reason: removed }\n',
+    );
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.severity])).toEqual(
+      [
+        ['Endpoint/NotConfigured', 'note'],
+        ['Config/UnusedIgnore', 'note'],
+      ],
+    );
+    expect(outcome.diagnostics[1]?.message).toContain('/paths/~1gone/get');
+  });
+
+  it('f4-acceptance-5: ignoring OpenAPISpecFatalError is Config/FatalNotSuppressible, and the Fatal still stops the run', async () => {
+    const request = prepareFixture('openapi.yml', () => 'openapi: [unclosed\n');
+    const configPath = join(request.startDirectory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      `${readFileSync(configPath, 'utf8')}diagnostics:\n  ignored:\n    OpenAPISpecFatalError: true\n`,
+    );
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
+      expect.arrayContaining(['Config/FatalNotSuppressible', 'OpenAPISpecFatalError']),
+    );
+    expect(outcome.isFailing).toBe(true);
+  });
+
+  it('lint never reports an ignore of TestCommandError as unused', async () => {
+    const request = withIgnored('    TestCommandError: true\n');
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Endpoint/NotConfigured',
+    ]);
+  });
+
+  it('reports no stale ignore when the config is invalid', async () => {
+    const request = prepareFixture(
+      'stainless.yml',
+      (text) =>
+        `${text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }')}diagnostics:\n  ignored:\n    Model/Recommended: true\n`,
+    );
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
+      'Config/UnusedIgnore',
+    );
+  });
+
   it('stops before the SDK model on an invalid config: failing, nothing written', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),

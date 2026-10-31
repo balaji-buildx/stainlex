@@ -81,7 +81,9 @@ describe('KeyOwnershipRegistryService', () => {
   });
 
   it('has an owner for every M0 honoured key', () => {
-    const unowned = honouredKeys.filter((keyPattern) => registry.ownerOf(keyPattern) === null);
+    const unowned = honouredKeys.filter(
+      (keyPattern) => registry.ownerOf(keyPattern.replaceAll('[]', '[0]')) === null,
+    );
 
     expect(unowned).toEqual([]);
   });

@@ -49,6 +49,7 @@ export type { IWorkspace } from './interfaces/i-workspace.js';
 export { stainlessConfigSchema } from './schemas/stainless-config.schema.js';
 export { ConfigLoaderService } from './services/config-loader.service.js';
 export { ConfigValidationService } from './services/config-validation.service.js';
+export { DiagnosticIgnoreRuleService } from './services/diagnostic-ignore-rule.service.js';
 export { EditionService } from './services/edition.service.js';
 export { KeyOwnershipRegistryService } from './services/key-ownership-registry.service.js';
 export { KeyPathService } from './services/key-path.service.js';

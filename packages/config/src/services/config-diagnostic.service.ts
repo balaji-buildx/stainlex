@@ -163,6 +163,52 @@ export class ConfigDiagnosticService {
     });
   }
 
+  /**
+   * Records a list-form `diagnostics.ignored` entry that gives no reason. The entry still applies.
+   *
+   * @param collector - the run's collector.
+   * @param location - the entry.
+   * @param code - the code the entry suppresses.
+   */
+  reportIgnoreWithoutReason(
+    collector: DiagnosticCollector,
+    location: IConfigLocation | null,
+    code: string,
+  ): void {
+    collector.add({
+      ...this.build(
+        'Config/IgnoreWithoutReason',
+        DiagnosticSeverity.warning,
+        location,
+        `The diagnostics.ignored entry for ${code} gives no reason.`,
+      ),
+      fix: 'Add a reason saying why the diagnostic is suppressed.',
+    });
+  }
+
+  /**
+   * Records a `diagnostics.ignored` entry for a code that is only ever Fatal. The entry is dropped.
+   *
+   * @param collector - the run's collector.
+   * @param location - the code's key.
+   * @param code - the Fatal code.
+   */
+  reportFatalNotSuppressible(
+    collector: DiagnosticCollector,
+    location: IConfigLocation | null,
+    code: string,
+  ): void {
+    collector.add({
+      ...this.build(
+        'Config/FatalNotSuppressible',
+        DiagnosticSeverity.error,
+        location,
+        `${code} is a Fatal and cannot be suppressed, so its diagnostics.ignored entry is dropped.`,
+      ),
+      fix: `Remove ${code} from diagnostics.ignored.`,
+    });
+  }
+
   private build(
     code: string,
     severity: DiagnosticSeverity,

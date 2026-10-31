@@ -8,15 +8,18 @@ import {
   DiagnosticSeverity,
   type DiagnosticCollector,
   DomainException,
+  type IDiagnostic,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
 import { typescriptTarget } from '@stainlex/target-typescript';
 
+import { targetCheckCodes } from '../constants/target-check-codes.constant.js';
 import { BuildStage } from '../enums/build-stage.enum.js';
 import { MultipleSpecsNotYetSupportedException } from '../exceptions/multiple-specs-not-yet-supported.exception.js';
 import { SpecFileNotFoundException } from '../exceptions/spec-file-not-found.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
+import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
@@ -42,6 +45,10 @@ const noTargets: ITargetsOutcome = { writtenTargets: [], failedTargets: [], erro
  *   ends the run as an outcome, carrying the exception beside every finding collected so far, so
  *   the front end reports both and exits with the exception's own code.
  * - Anything else is an internal fault and passes through unchanged (exit `3`).
+ * - `diagnostics.ignored` is applied once, over the final list of every outcome, before `--fail-on`
+ *   reads it (F4). A stale rule is reported only by a run that completed: a config that did not
+ *   validate gave no rules, and a Fatal, an error or a stop before the SDK model means the checks a
+ *   rule is about did not all run. `lint` never ran the target checks, so it leaves their rules be.
  */
 export class BuildService {
   /**
@@ -74,15 +81,19 @@ export class BuildService {
    * outcome.
    */
   private async run(request: IBuildRequest, lastStage: BuildStage): Promise<IBuildOutcome> {
-    const collector = this.parts.diagnosticsModule.createCollector();
+    const run: IBuildRun = {
+      collector: this.parts.diagnosticsModule.createCollector(),
+      suppressionRules: [],
+      lastStage,
+    };
     try {
-      return await this.runStages(request, lastStage, collector);
+      return await this.runStages(request, run);
     } catch (error) {
       if (error instanceof PipelineStoppedException) {
-        return this.toStoppedOutcome(error, collector);
+        return this.toStoppedOutcome(error, run);
       }
       if (error instanceof DomainException) {
-        return this.toOutcome(request, collector, { ...noTargets, error });
+        return this.toOutcome(request, run, { ...noTargets, error }, false);
       }
       throw error;
     }
@@ -91,21 +102,18 @@ export class BuildService {
   /**
    * Stages 1 to 9.
    */
-  private async runStages(
-    request: IBuildRequest,
-    lastStage: BuildStage,
-    collector: DiagnosticCollector,
-  ): Promise<IBuildOutcome> {
-    const sources = this.loadSources(request, collector);
+  private async runStages(request: IBuildRequest, run: IBuildRun): Promise<IBuildOutcome> {
+    const { collector, lastStage } = run;
+    const sources = this.loadSources(request, run);
     if (sources === null) {
-      const outcome = this.toOutcome(request, collector, noTargets);
+      const outcome = this.toOutcome(request, run, noTargets, false);
       // A build that stops before the SDK model writes nothing: a failed build step (F42), so
       // `--fail-on never` cannot turn it into a success (ruling G45).
       return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
     }
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
     if (lastStage === BuildStage.buildSdkModel) {
-      return this.toOutcome(request, collector, noTargets);
+      return this.toOutcome(request, run, noTargets, true);
     }
     const targetsOutcome = await this.parts.targetBuildService.buildTargets(
       {
@@ -117,19 +125,17 @@ export class BuildService {
       },
       collector,
     );
-    return this.toOutcome(request, collector, targetsOutcome);
+    return this.toOutcome(request, run, targetsOutcome, true);
   }
 
   /**
-   * Stages 1 to 7: discover, load and validate the config, resolve editions, load the spec, report
-   * unhonoured keys and stop on a Fatal.
+   * Stages 1 to 7: discover, load and validate the config, resolve editions, read its ignore rules,
+   * load the spec, report unhonoured keys and stop on a Fatal.
    *
    * @returns the validated inputs, or `null` when the config or the spec is invalid.
    */
-  private loadSources(
-    request: IBuildRequest,
-    collector: DiagnosticCollector,
-  ): IBuildSources | null {
+  private loadSources(request: IBuildRequest, run: IBuildRun): IBuildSources | null {
+    const { collector } = run;
     const { configModule } = this.parts;
     const workspace = configModule.workspaceDiscoveryService.discover(request, collector);
     const configDocument = configModule.configLoaderService.load(workspace.configPath, collector);
@@ -138,6 +144,15 @@ export class BuildService {
       config === null
         ? null
         : configModule.editionService.resolve(config, collector, configDocument.positions);
+    if (config !== null) {
+      run.suppressionRules.push(
+        ...configModule.diagnosticIgnoreRuleService.toSuppressionRules(
+          config,
+          configDocument.positions,
+          collector,
+        ),
+      );
+    }
     const spec = this.loadSpec(workspace, collector);
     this.reportUnhonouredKeys(configDocument, config, editions, collector);
     this.stopOnFatal(collector);
@@ -237,13 +252,16 @@ export class BuildService {
   /**
    * The outcome of a run that was not stopped by a Fatal: failing at the threshold, on a failed
    * step, or on a deliberate failure.
+   *
+   * @param isRunComplete - whether every stage up to the run's last one ran.
    */
   private toOutcome(
     request: IBuildRequest,
-    collector: DiagnosticCollector,
+    run: IBuildRun,
     targetsOutcome: ITargetsOutcome,
+    isRunComplete: boolean,
   ): IBuildOutcome {
-    const diagnostics = collector.list();
+    const diagnostics = this.suppress(run, isRunComplete && targetsOutcome.error === null);
     const isFailing =
       this.parts.diagnosticsModule.failOnPolicyService.isFailing(diagnostics, request.failOn) ||
       targetsOutcome.failedTargets.length > 0 ||
@@ -259,13 +277,26 @@ export class BuildService {
    * is added only when it is not already there. The Fatal is a diagnostic, not an `error`: the
    * exit code is `1`, the same as any failing run.
    */
-  private toStoppedOutcome(
-    stop: PipelineStoppedException,
-    collector: DiagnosticCollector,
-  ): IBuildOutcome {
-    if (!collector.list().includes(stop.diagnostic)) {
-      collector.add(stop.diagnostic);
+  private toStoppedOutcome(stop: PipelineStoppedException, run: IBuildRun): IBuildOutcome {
+    if (!run.collector.list().includes(stop.diagnostic)) {
+      run.collector.add(stop.diagnostic);
     }
-    return { diagnostics: collector.list(), ...noTargets, isFailing: true };
+    return { diagnostics: this.suppress(run, false), ...noTargets, isFailing: true };
+  }
+
+  /**
+   * Applies the `diagnostics.ignored` rules to the run's final list (F4). A Fatal is never removed.
+   *
+   * @param reportsUnused - whether a rule that matched nothing is reported as stale.
+   */
+  private suppress(run: IBuildRun, reportsUnused: boolean): IDiagnostic[] {
+    return this.parts.diagnosticsModule.diagnosticSuppressionService.apply(
+      run.collector.list(),
+      run.suppressionRules,
+      {
+        reportsUnused,
+        unreachedCodes: run.lastStage === BuildStage.buildSdkModel ? targetCheckCodes : [],
+      },
+    );
   }
 }

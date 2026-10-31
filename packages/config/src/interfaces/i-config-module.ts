@@ -1,5 +1,6 @@
 import type { ConfigLoaderService } from '../services/config-loader.service.js';
 import type { ConfigValidationService } from '../services/config-validation.service.js';
+import type { DiagnosticIgnoreRuleService } from '../services/diagnostic-ignore-rule.service.js';
 import type { EditionService } from '../services/edition.service.js';
 import type { KeyOwnershipRegistryService } from '../services/key-ownership-registry.service.js';
 import type { UnhonouredKeyReportService } from '../services/unhonoured-key-report.service.js';
@@ -17,6 +18,8 @@ export interface IConfigModule {
   configValidationService: ConfigValidationService;
   /** Says which feature owns a key, and suggests the key a typo meant. */
   keyOwnershipRegistryService: KeyOwnershipRegistryService;
+  /** Reads the `diagnostics.ignored` section as suppression rules. */
+  diagnosticIgnoreRuleService: DiagnosticIgnoreRuleService;
   /** Resolves editions and says which edition switches are on. */
   editionService: EditionService;
   /** Reports every key stainlex does not honour or does not know (P1). */

@@ -1,4 +1,5 @@
 import type { YamlSourceService } from '@stainlex/source-positions';
+import { diagnosticCatalogue } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
 
 import {
@@ -12,6 +13,7 @@ import type { IConfigModule } from './interfaces/i-config-module.js';
 import { ConfigDiagnosticService } from './services/config-diagnostic.service.js';
 import { ConfigLoaderService } from './services/config-loader.service.js';
 import { ConfigValidationService } from './services/config-validation.service.js';
+import { DiagnosticIgnoreRuleService } from './services/diagnostic-ignore-rule.service.js';
 import { EditionService } from './services/edition.service.js';
 import { KeyOwnershipRegistryService } from './services/key-ownership-registry.service.js';
 import { KeyPathService } from './services/key-path.service.js';
@@ -56,6 +58,11 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
       configDiagnosticService,
     ),
     keyOwnershipRegistryService,
+    diagnosticIgnoreRuleService: new DiagnosticIgnoreRuleService(
+      keyPathService,
+      configDiagnosticService,
+      diagnosticCatalogue,
+    ),
     editionService: new EditionService(editionRegistry, editionSwitchDefinitions, keyPathService),
     unhonouredKeyReportService: new UnhonouredKeyReportService(
       keyOwnershipRegistryService,

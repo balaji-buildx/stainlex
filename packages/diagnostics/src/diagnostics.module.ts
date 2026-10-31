@@ -2,6 +2,7 @@ import { diagnosticCatalogue } from './constants/diagnostic-catalogue.constant.j
 import type { IDiagnosticsModule } from './interfaces/i-diagnostics-module.js';
 import { DiagnosticCollector } from './services/diagnostic-collector.service.js';
 import { DiagnosticJsonService } from './services/diagnostic-json.service.js';
+import { DiagnosticSuppressionService } from './services/diagnostic-suppression.service.js';
 import { FailOnPolicyService } from './services/fail-on-policy.service.js';
 
 /**
@@ -17,5 +18,6 @@ export function createDiagnosticsModule(): IDiagnosticsModule {
     createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
     failOnPolicyService: new FailOnPolicyService(),
     diagnosticJsonService: new DiagnosticJsonService(),
+    diagnosticSuppressionService: new DiagnosticSuppressionService(diagnosticCatalogue),
   };
 }

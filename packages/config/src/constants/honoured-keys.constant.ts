@@ -9,6 +9,8 @@
  * shorthand form, a name mapped to a string. An entry written in object form still has its own keys
  * (`type`, `endpoint`…) reported, because M0 does not read them.
  *
+ * The `diagnostics.ignored` keys are the F4 ignore rules, read by `DiagnosticIgnoreRuleService`.
+ *
  * `settings.per_endpoint_security`, `settings.normalizer`, `prefer_title_over_refnames` and
  * `targets.typescript.options.package_manager` are the edition opt-out keys task 4 reads.
  */
@@ -35,4 +37,10 @@ export const honouredKeys: readonly string[] = [
   'settings.normalizer',
   'prefer_title_over_refnames',
   'targets.typescript.options.package_manager',
+  'diagnostics',
+  'diagnostics.ignored',
+  'diagnostics.ignored.*',
+  'diagnostics.ignored.*[].reason',
+  'diagnostics.ignored.*[].location',
+  'diagnostics.ignored.*[].target',
 ];
