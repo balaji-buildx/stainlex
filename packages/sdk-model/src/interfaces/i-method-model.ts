@@ -1,6 +1,7 @@
 import type { HttpMethod } from '../enums/http-method.enum.js';
 import type { IParameterModel } from './i-parameter-model.js';
 import type { TypeReference } from './i-type-reference.js';
+import type { IUnmodelledShape } from './i-unmodelled-shape.js';
 
 /**
  * One SDK method, bound to exactly one spec endpoint (F6).
@@ -24,6 +25,33 @@ export interface IMethodModel {
    * params object exists.
    */
   paramsTypeName: string | null;
+  /**
+   * The media type the request body is sent as, or `null` when the endpoint takes no body.
+   *
+   * @remarks
+   * `application/json` whenever the spec offers it, otherwise the first media type the spec lists,
+   * in code-unit order. Recorded even when the SDK model cannot describe the body, so a target
+   * writer that cannot send it refuses the method instead of writing it without its body (P1).
+   */
+  requestMediaType: string | null;
   /** The JSON type of the success response, or `null` when it has no JSON body. */
   responseType: TypeReference | null;
+  /**
+   * The media type of the success response's body, or `null` when it has none (a `204`).
+   *
+   * @remarks
+   * Chosen as {@link requestMediaType} is. A response that is not JSON has a `null`
+   * `responseType`, so this is what tells a writer that a body exists which it would otherwise
+   * type `void`.
+   */
+  responseMediaType: string | null;
+  /**
+   * Every part of the endpoint the SDK model cannot describe yet, in spec order: parameters, then
+   * the request body, then the success response. Empty when the model describes the whole endpoint.
+   *
+   * @remarks
+   * Such a part is left out of {@link parameters}, {@link responseType} and the media types, so a
+   * target writer must refuse a method whose list is not empty rather than write it without that part.
+   */
+  unmodelledShapes: readonly IUnmodelledShape[];
 }

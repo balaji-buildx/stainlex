@@ -1,0 +1,20 @@
+organization: { name: media }
+environments: { production: https://api.media.example }
+resources:
+  files:
+    methods:
+      upload: post /files
+      content: get /files/{file_id}/content
+      delete: delete /files/{file_id}
+  notes:
+    methods:
+      create: post /notes
+      convert: post /convert
+  shapes:
+    methods:
+      upload: post /uploads
+      search: get /search
+      batch: post /batch
+      lookup: post /lookup
+targets:
+  typescript: { package_name: media }

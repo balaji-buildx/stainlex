@@ -1,0 +1,129 @@
+openapi: 3.1.0
+info:
+  title: Media types
+  version: 1.0.0
+paths:
+  /files:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: The stored file's metadata.
+          content:
+            application/json:
+              schema: { type: object, properties: { id: { type: string } } }
+  /files/{file_id}/content:
+    get:
+      parameters:
+        - { name: file_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The file's bytes.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+  /files/{file_id}:
+    delete:
+      parameters:
+        - { name: file_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204':
+          description: Deleted, with no body.
+  /notes:
+    post:
+      requestBody:
+        content:
+          text/plain:
+            schema: { type: string }
+          multipart/form-data:
+            schema: { type: object, properties: { text: { type: string } } }
+          application/json:
+            schema: { type: object, properties: { text: { type: string } } }
+      responses:
+        '201':
+          description: The note, as JSON or plain text.
+          content:
+            text/plain:
+              schema: { type: string }
+            application/json:
+              schema: { type: object, properties: { id: { type: string } } }
+  /convert:
+    post:
+      requestBody:
+        content:
+          text/plain:
+            schema: { type: string }
+          application/xml:
+            schema: { type: string }
+      responses:
+        '200':
+          description: The converted text, in either form.
+          content:
+            text/plain:
+              schema: { type: string }
+            text/csv:
+              schema: { type: string }
+  /uploads:
+    post:
+      requestBody:
+        $ref: '#/components/requestBodies/Upload'
+      responses:
+        '200':
+          $ref: '#/components/responses/Stored'
+  /search:
+    get:
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The matches.
+          content:
+            application/json:
+              schema: { type: object, properties: { total: { type: integer } } }
+  /batch:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: The batch.
+          content:
+            application/json:
+              schema: { type: object, properties: { id: { type: string } } }
+  /lookup:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: string }
+                - { type: integer }
+      responses:
+        '200':
+          description: The match.
+          content:
+            application/json:
+              schema: { type: object, properties: { id: { type: string } } }
+components:
+  requestBodies:
+    Upload:
+      content:
+        multipart/form-data:
+          schema: { type: object, properties: { file: { type: string, format: binary } } }
+  responses:
+    Stored:
+      description: The stored file's metadata.
+      content:
+        application/json:
+          schema: { type: object, properties: { id: { type: string } } }
+  parameters:
+    Limit: { name: limit, in: query, schema: { type: integer } }

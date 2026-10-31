@@ -9,6 +9,8 @@ import { createOpenapiModule } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import { createSdkModelModule } from '../sdk-model.module.js';
 
@@ -122,6 +124,103 @@ describe('ResourceMappingService', () => {
     expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
       'Endpoint/NotConfigured',
       'Endpoint/NotConfigured',
+    ]);
+  });
+});
+
+describe('ResourceMappingService media types', () => {
+  const mediaTypesDirectory = fileURLToPath(
+    new URL('../../../../test/fixtures/sdk-model/media-types/', import.meta.url),
+  );
+
+  /**
+   * Builds the media-types fixture, whose endpoints take and return bodies in other media types
+   * than JSON, or in shapes the SDK model does not describe.
+   *
+   * @returns every method of the fixture, as `resource.method` with the method.
+   */
+  function buildMediaTypes(): Array<[string, IMethodModel]> {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const configDocument = configModule.configLoaderService.load(
+      join(mediaTypesDirectory, 'stainless.yml'),
+    );
+    const config = configModule.configValidationService.validate(configDocument, collector);
+    const spec = openapiModule.specLoaderService.load(
+      join(mediaTypesDirectory, 'openapi.yml'),
+      collector,
+    );
+    if (config === null || spec === null) {
+      throw new Error('the media-types fixture did not load');
+    }
+    const model = sdkModelBuilderService.build({ spec, configDocument, config }, collector);
+    return model.resources.flatMap((resource) =>
+      resource.methods.map((method): [string, IMethodModel] => [
+        `${resource.name}.${method.name}`,
+        method,
+      ]),
+    );
+  }
+
+  it('records a non-JSON request body and success response instead of dropping them, and prefers JSON when offered', () => {
+    expect(
+      buildMediaTypes().map(([name, method]) => [
+        name,
+        method.requestMediaType,
+        method.responseMediaType,
+      ]),
+    ).toEqual([
+      ['files.upload', 'multipart/form-data', 'application/json'],
+      ['files.content', null, 'application/octet-stream'],
+      ['files.delete', null, null],
+      ['notes.create', 'application/json', 'application/json'],
+      ['notes.convert', 'application/xml', 'text/csv'],
+      ['shapes.upload', null, null],
+      ['shapes.search', null, 'application/json'],
+      ['shapes.batch', 'application/json', 'application/json'],
+      ['shapes.lookup', 'application/json', 'application/json'],
+    ]);
+  });
+
+  it('picks the first media type in code-unit order when JSON is not offered, whatever the spec order', () => {
+    const [, convert] = buildMediaTypes().find(([name]) => name === 'notes.convert') ?? [];
+
+    expect([convert?.requestMediaType, convert?.responseMediaType]).toEqual([
+      'application/xml',
+      'text/csv',
+    ]);
+  });
+
+  it('records every shape the SDK model cannot describe instead of dropping it', () => {
+    expect(buildMediaTypes().map(([name, method]) => [name, method.unmodelledShapes])).toEqual([
+      ['files.upload', []],
+      ['files.content', []],
+      ['files.delete', []],
+      ['notes.create', []],
+      ['notes.convert', []],
+      [
+        'shapes.upload',
+        [
+          {
+            kind: UnmodelledShapeKind.requestBodyReference,
+            reference: '#/components/requestBodies/Upload',
+          },
+          {
+            kind: UnmodelledShapeKind.responseReference,
+            reference: '#/components/responses/Stored',
+          },
+        ],
+      ],
+      [
+        'shapes.search',
+        [
+          {
+            kind: UnmodelledShapeKind.parameterReference,
+            reference: '#/components/parameters/Limit',
+          },
+        ],
+      ],
+      ['shapes.batch', [{ kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null }]],
+      ['shapes.lookup', [{ kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null }]],
     ]);
   });
 });

@@ -9,6 +9,7 @@ import {
   type ISdkModel,
   ParameterLocation,
   SecuritySchemeKind,
+  UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
@@ -240,6 +241,109 @@ describe('TypeScriptWriter', () => {
 
     await expect(typeScriptWriter.write(headerModel, context)).rejects.toThrow(
       'cannot write method accounts.create yet: params sent in header',
+    );
+  });
+
+  it('refuses a request body that is not JSON rather than writing the method without it', async () => {
+    const multipartModel: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => ({
+          ...method,
+          requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+        })),
+      })),
+    };
+
+    await expect(typeScriptWriter.write(multipartModel, context)).rejects.toThrow(
+      new UnwritableSdkModelException(
+        'typescript',
+        'method accounts.create',
+        'request body sent as multipart/form-data; M0 writes application/json bodies only',
+      ),
+    );
+  });
+
+  it('refuses a success response that is not JSON rather than typing it void', async () => {
+    const binaryModel: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => ({
+          ...method,
+          responseType: method.name === 'retrieve' ? null : method.responseType,
+          responseMediaType:
+            method.name === 'retrieve' ? 'application/octet-stream' : method.responseMediaType,
+        })),
+      })),
+    };
+
+    await expect(typeScriptWriter.write(binaryModel, context)).rejects.toThrow(
+      new UnwritableSdkModelException(
+        'typescript',
+        'method accounts.retrieve',
+        'success response sent as application/octet-stream; M0 reads application/json responses only',
+      ),
+    );
+  });
+
+  it('refuses a non-JSON body before a header parameter, so the reason names the body', async () => {
+    const headerAndMultipartModel: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => ({
+          ...method,
+          requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+          parameters: method.parameters.map((parameter) => ({
+            ...parameter,
+            location: parameter.isPositional ? parameter.location : ParameterLocation.header,
+          })),
+        })),
+      })),
+    };
+
+    await expect(typeScriptWriter.write(headerAndMultipartModel, context)).rejects.toThrow(
+      'cannot write method accounts.create yet: request body sent as multipart/form-data',
+    );
+  });
+
+  it.each([
+    [
+      UnmodelledShapeKind.requestBodyReference,
+      '#/components/requestBodies/Upload',
+      "request body written as a $ref to '#/components/requestBodies/Upload'; M0 reads inline request bodies only",
+    ],
+    [
+      UnmodelledShapeKind.responseReference,
+      '#/components/responses/Stored',
+      "success response written as a $ref to '#/components/responses/Stored'; M0 reads inline responses only",
+    ],
+    [
+      UnmodelledShapeKind.parameterReference,
+      '#/components/parameters/Limit',
+      "parameter written as a $ref to '#/components/parameters/Limit'; M0 reads inline parameters only",
+    ],
+    [
+      UnmodelledShapeKind.jsonBodyWithoutFields,
+      null,
+      'JSON request body with no named fields (an array, a union or a free-form object); M0 sends a body as named fields only',
+    ],
+  ])('refuses a %s rather than writing the method without it', async (kind, reference, reason) => {
+    const unmodelledModel: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => ({
+          ...method,
+          unmodelledShapes: method.name === 'create' ? [{ kind, reference }] : [],
+        })),
+      })),
+    };
+
+    await expect(typeScriptWriter.write(unmodelledModel, context)).rejects.toThrow(
+      new UnwritableSdkModelException('typescript', 'method accounts.create', reason),
     );
   });
 

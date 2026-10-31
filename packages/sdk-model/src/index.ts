@@ -4,12 +4,14 @@ export {
   mockServerPort,
   testBaseUrlVariable,
 } from './constants/mock-server-address.constant.js';
+export { jsonMediaType } from './constants/openapi.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { ParameterLocation } from './enums/parameter-location.enum.js';
 export { PrimitiveKind } from './enums/primitive-kind.enum.js';
 export { SecuritySchemeKind } from './enums/security-scheme-kind.enum.js';
 export { TypeReferenceKind } from './enums/type-reference-kind.enum.js';
+export { UnmodelledShapeKind } from './enums/unmodelled-shape-kind.enum.js';
 export type { IArrayTypeReference } from './interfaces/i-array-type-reference.js';
 export type { IClientModel } from './interfaces/i-client-model.js';
 export type { IClientOptionModel } from './interfaces/i-client-option-model.js';
@@ -28,6 +30,7 @@ export type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 export type { ISdkModelSource } from './interfaces/i-sdk-model-source.js';
 export type { ISecuritySchemeModel } from './interfaces/i-security-scheme-model.js';
 export type { TypeReference } from './interfaces/i-type-reference.js';
+export type { IUnmodelledShape } from './interfaces/i-unmodelled-shape.js';
 export { createSdkModelModule } from './sdk-model.module.js';
 export { ModelNamingService } from './services/model-naming.service.js';
 export { SdkModelBuilderService } from './services/sdk-model-builder.service.js';

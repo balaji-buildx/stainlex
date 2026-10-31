@@ -162,6 +162,31 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('streaming, at the top level and on a method, raises Config/NotYetHonoured errors naming F14', () => {
+    const diagnostics = reportFixture('streaming.yml');
+
+    expect(summarise(diagnostics)).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'streaming'],
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'resources.messages.methods.create.endpoint',
+      ],
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'resources.messages.methods.create.streaming',
+      ],
+    ]);
+    const streamingFindings = diagnostics.filter(
+      (diagnostic) => diagnostic.location.config?.keyPath.endsWith('streaming') === true,
+    );
+    expect(streamingFindings.map((diagnostic) => diagnostic.message)).toEqual([
+      expect.stringContaining('F14'),
+      expect.stringContaining('F14'),
+    ]);
+  });
+
   it('reports nothing for an empty document', () => {
     expect(reportFixture('empty.yml')).toEqual([]);
   });

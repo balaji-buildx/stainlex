@@ -1,13 +1,17 @@
 import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import type { IOpenApiMediaType, IOpenApiResponse } from '@stainlex/openapi';
 
 import { jsonMediaType } from '../constants/openapi.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
+import { ParameterLocation } from '../enums/parameter-location.enum.js';
+import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
-import type { TypeReference } from '../interfaces/i-type-reference.js';
+import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
 import type { MethodParameterService } from './method-parameter.service.js';
 import type { ModelNamingService } from './model-naming.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
@@ -25,6 +29,10 @@ const successStatusPattern = /^2(?:\d\d|XX)$/;
  * M0 honours the method shorthand `"<verb> <path>"` alone. An object-form method is skipped,
  * because its keys are already reported as not yet honoured, so its endpoint stays not configured.
  * `subresources` is not honoured either, so every resource's `subresources` is empty.
+ *
+ * Each method records the media types of its request body and success response, and every part of
+ * the endpoint the SDK model cannot describe, so a target writer refuses what it cannot write
+ * instead of dropping it (P1).
  */
 export class ResourceMappingService {
   /**
@@ -107,6 +115,10 @@ export class ResourceMappingService {
   ): IMethodModel {
     const parameters = this.methodParameterService.buildParameters(endpoint, context);
     const hasParamsObject = parameters.some((parameter) => !parameter.isPositional);
+    const successResponse = this.findSuccessResponse(endpoint);
+    const successContent = successResponse?.content;
+    const responseSchema = successContent?.[jsonMediaType]?.schema;
+    const requestMediaType = this.resolveMediaType(endpoint.operation.requestBody?.content);
     return {
       name: methodName,
       httpMethod: endpoint.httpMethod,
@@ -115,28 +127,96 @@ export class ResourceMappingService {
       paramsTypeName: hasParamsObject
         ? this.modelNamingService.resolveParamsTypeName(resourceName, methodName)
         : null,
-      responseType: this.buildResponseType(endpoint, context),
+      requestMediaType,
+      responseType:
+        responseSchema === undefined
+          ? null
+          : this.typeReferenceService.buildTypeReference(responseSchema, context),
+      responseMediaType: this.resolveMediaType(successContent),
+      unmodelledShapes: this.listUnmodelledShapes(
+        endpoint,
+        parameters,
+        requestMediaType,
+        successResponse,
+      ),
     };
   }
 
   /**
-   * Types the JSON body of the endpoint's success response: the lowest `2xx` status it declares.
+   * Lists the endpoint's parameters written as a `$ref`, path-item level first. They are read from
+   * the spec directly, because a `$ref` parameter has no name or location to merge by.
    */
-  private buildResponseType(
+  private listParameterReferences(endpoint: IEndpoint): IUnmodelledShape[] {
+    const { pathItem, operation } = endpoint;
+    return [...(pathItem.parameters ?? []), ...(operation.parameters ?? [])].flatMap((parameter) =>
+      parameter.$ref === undefined
+        ? []
+        : [{ kind: UnmodelledShapeKind.parameterReference, reference: parameter.$ref }],
+    );
+  }
+
+  /**
+   * Lists the parts of an endpoint the SDK model cannot describe yet, in spec order.
+   *
+   * @param endpoint - the endpoint.
+   * @param parameters - the parameters built for it.
+   * @param requestMediaType - its request body's media type, or `null`.
+   * @param successResponse - its success response, if it declares one.
+   * @returns the parts, each of which a writer must refuse rather than drop.
+   * @remarks
+   * The spec subset types no `components.parameters`, `requestBodies` or `responses`, so a `$ref`
+   * into them is recorded, not followed. A JSON body that yields no body parameter (an array, a
+   * union, a free-form object, no schema) is recorded too, because M0 sends a body only as named
+   * fields.
+   */
+  private listUnmodelledShapes(
     endpoint: IEndpoint,
-    context: ISdkModelBuildContext,
-  ): TypeReference | null {
+    parameters: readonly IParameterModel[],
+    requestMediaType: string | null,
+    successResponse: IOpenApiResponse | undefined,
+  ): IUnmodelledShape[] {
+    const requestBodyReference = endpoint.operation.requestBody?.$ref;
+    const responseReference = successResponse?.$ref;
+    const hasBodyFields = parameters.some(
+      (parameter) => parameter.location === ParameterLocation.body,
+    );
+    return [
+      ...this.listParameterReferences(endpoint),
+      ...(requestBodyReference === undefined
+        ? []
+        : [{ kind: UnmodelledShapeKind.requestBodyReference, reference: requestBodyReference }]),
+      ...(requestMediaType === jsonMediaType && !hasBodyFields
+        ? [{ kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null }]
+        : []),
+      ...(responseReference === undefined
+        ? []
+        : [{ kind: UnmodelledShapeKind.responseReference, reference: responseReference }]),
+    ];
+  }
+
+  /**
+   * Finds the endpoint's success response: the lowest `2xx` status it declares.
+   */
+  private findSuccessResponse(endpoint: IEndpoint): IOpenApiResponse | undefined {
     const responses = endpoint.operation.responses ?? {};
     const successStatus = Object.keys(responses)
       .filter((status) => successStatusPattern.test(status))
       .sort()
       .at(0);
-    const schema =
-      successStatus === undefined
-        ? undefined
-        : responses[successStatus]?.content?.[jsonMediaType]?.schema;
-    return schema === undefined
-      ? null
-      : this.typeReferenceService.buildTypeReference(schema, context);
+    return successStatus === undefined ? undefined : responses[successStatus];
+  }
+
+  /**
+   * Picks the media type a body travels as: JSON when offered, otherwise the first in code-unit
+   * order, so the choice never depends on the order of keys in the spec (P3).
+   *
+   * @returns the media type, or `null` when there is no body.
+   */
+  private resolveMediaType(content: Record<string, IOpenApiMediaType> | undefined): string | null {
+    const mediaTypes = Object.keys(content ?? {});
+    if (mediaTypes.includes(jsonMediaType)) {
+      return jsonMediaType;
+    }
+    return mediaTypes.sort().at(0) ?? null;
   }
 }

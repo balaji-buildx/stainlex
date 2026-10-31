@@ -1,4 +1,11 @@
-import { type IMethodModel, type IParameterModel, ParameterLocation } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IParameterModel,
+  type IUnmodelledShape,
+  jsonMediaType,
+  ParameterLocation,
+  UnmodelledShapeKind,
+} from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
@@ -24,8 +31,9 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * Positional parameters come first, camelCased, then the params object, then the per-call
  * `RequestOptions` (F21, idioms). Path parameters are percent-encoded into the path.
  *
- * M0 writes the shapes the SDK model produces by default: positional path parameters, and a params
- * object whose fields all travel in the body or all in the query. Anything else raises
+ * M0 writes the shapes the SDK model produces by default: positional path parameters, a params
+ * object whose fields all travel in the body or all in the query, and JSON request and response
+ * bodies. Anything else raises
  * `UnwritableSdkModelException` rather than being written approximately.
  */
 export class ResourceMethodService {
@@ -55,6 +63,8 @@ export class ResourceMethodService {
         `HTTP method ${method.httpMethod}`,
       );
     }
+    this.assertModelled(subject, method);
+    this.assertJsonBodies(subject, method);
     const positional = method.parameters.filter((parameter) => parameter.isPositional);
     this.assertPositionalAreInPath(subject, positional);
     const paramsArgument = this.resolveParamsArgument(subject, method);
@@ -83,6 +93,64 @@ export class ResourceMethodService {
         '}',
       ].join('\n'),
     };
+  }
+
+  /**
+   * Rejects a method with a part the SDK model could not describe, which would otherwise be written
+   * as if it were absent (P1, D26).
+   */
+  private assertModelled(subject: string, method: IMethodModel): void {
+    const [shape] = method.unmodelledShapes;
+    if (shape !== undefined) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        this.describeUnmodelledShape(shape),
+      );
+    }
+  }
+
+  /**
+   * Says what about an unmodelled part M0 cannot write.
+   */
+  private describeUnmodelledShape(shape: IUnmodelledShape): string {
+    const reference = `'${shape.reference ?? ''}'`;
+    switch (shape.kind) {
+      case UnmodelledShapeKind.requestBodyReference:
+        return `request body written as a $ref to ${reference}; M0 reads inline request bodies only`;
+      case UnmodelledShapeKind.responseReference:
+        return `success response written as a $ref to ${reference}; M0 reads inline responses only`;
+      case UnmodelledShapeKind.parameterReference:
+        return `parameter written as a $ref to ${reference}; M0 reads inline parameters only`;
+      case UnmodelledShapeKind.jsonBodyWithoutFields:
+        return 'JSON request body with no named fields (an array, a union or a free-form object); M0 sends a body as named fields only';
+    }
+  }
+
+  /**
+   * Rejects a request body or success response that is not JSON, the only body M0 sends and reads.
+   *
+   * @remarks
+   * Without this, a multipart upload would be written with no body parameter and a binary, JSONL or
+   * event-stream response typed `void`: code that compiles and cannot work (P1). Checked before the
+   * parameters, so the reason names the body even when the method has other unwritable shapes.
+   */
+  private assertJsonBodies(subject: string, method: IMethodModel): void {
+    const { requestMediaType, responseMediaType } = method;
+    if (requestMediaType !== null && requestMediaType !== jsonMediaType) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        `request body sent as ${requestMediaType}; M0 writes ${jsonMediaType} bodies only`,
+      );
+    }
+    if (responseMediaType !== null && responseMediaType !== jsonMediaType) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        `success response sent as ${responseMediaType}; M0 reads ${jsonMediaType} responses only`,
+      );
+    }
   }
 
   /**

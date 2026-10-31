@@ -91,7 +91,10 @@ function buildMethod(
     path: `/${name}`,
     parameters,
     paramsTypeName: parameters.length === 0 ? null : 'ThingParams',
+    requestMediaType: null,
     responseType: null,
+    responseMediaType: null,
+    unmodelledShapes: [],
   };
 }
 
