@@ -11,6 +11,11 @@ import type { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js
 /**
  * Builds and records the diagnostics F2 raises while it finds and reads the config and the
  * workspace file, so each code is declared with its severity in one place.
+ *
+ * @remarks
+ * Every path in a message or a location is relative to the project root and POSIX, so output does
+ * not depend on where the project sits on disk (P3). The caller relativises; this service writes
+ * what it is given. Only `UserGeneratedFatalError` stops the run; the rest are findings.
  */
 export class ConfigDiagnosticService {
   /**

@@ -8,10 +8,6 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
-import {
-  stainlexDirectoryName,
-  stainlessDirectoryName,
-} from '../constants/workspace-file-names.constant.js';
 import { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import { OutputPathOverlapException } from '../exceptions/output-path-overlap.exception.js';
@@ -72,13 +68,13 @@ export class WorkspaceDiscoveryService {
     const start = resolve(request.startDirectory);
     const {
       path: workspaceFilePath,
+      rootDirectory: workspaceRoot,
       file: workspaceFile,
       generatorVersion,
     } = this.workspaceFileReaderService.read(start, collector);
     // Paths in a workspace file are relative to the file itself (S14).
     const workspaceDirectory = workspaceFilePath === null ? start : dirname(workspaceFilePath);
-    const rootDirectory =
-      workspaceFilePath === null ? start : this.resolveProjectRoot(workspaceFilePath);
+    const rootDirectory = workspaceRoot ?? start;
     const configChoice = this.chooseConfig(request, start, workspaceDirectory, workspaceFile);
     this.noteDiscoveryStep(request, rootDirectory, configChoice, collector);
     const workspace: IWorkspace = {
@@ -216,14 +212,6 @@ export class WorkspaceDiscoveryService {
         this.toPosixPath(relative(rootDirectory, configChoice.path)),
       );
     }
-  }
-
-  /** `.stainlex/` and `.stainless/` describe their parent directory; the legacy file, its own. */
-  private resolveProjectRoot(workspaceFilePath: string): string {
-    const workspaceDirectory = dirname(workspaceFilePath);
-    return [stainlexDirectoryName, stainlessDirectoryName].includes(basename(workspaceDirectory))
-      ? dirname(workspaceDirectory)
-      : workspaceDirectory;
   }
 
   /** Applies F2's precedence: `--config`, then the workspace file's `stainless_config`, then the current directory. */

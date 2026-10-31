@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 
 import type { DiagnosticCollector, IConfigLocation } from '@stainlex/diagnostics';
 import {
@@ -11,6 +11,7 @@ import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 
 import { schemaErrorMessages } from '../constants/schema-error-messages.constant.js';
 import {
+  stainlessDirectoryName,
   stainlessWorkspaceFileName,
   stainlexDirectoryName,
   stainlexWorkspaceFileName,
@@ -21,6 +22,7 @@ import type { ILoadedWorkspaceFile } from '../interfaces/i-loaded-workspace-file
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
 import { workspaceFileSchema } from '../schemas/workspace-file.schema.js';
 import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
+import type { KeyPathService } from './key-path.service.js';
 
 /** The `(line L column C)` the JSON parser appends to a syntax error's message. */
 const jsonErrorPosition = /\(line (\d+) column (\d+)\)/;
@@ -34,7 +36,9 @@ const repositoryMarker = '.git';
  *
  * @remarks
  * A file that cannot be read, parsed or shaped is a `UserGeneratedFatalError` at the offending
- * node, and the run stops (R13).
+ * node, and the run stops (R13). The file is read as strict JSON, because the YAML parser that
+ * gives key positions also accepts what JSON forbids. Every path in a finding is relative to the
+ * project root, which is the file's directory, or its parent for `.stainlex/` and `.stainless/`.
  */
 export class WorkspaceFileReaderService {
   private readonly validateWorkspaceFile: ValidateFunction<IWorkspaceFile>;
@@ -43,11 +47,13 @@ export class WorkspaceFileReaderService {
    * @param yamlSourceService - parses the workspace file (JSON is YAML), BOM and all.
    * @param ajv - the shared Ajv instance.
    * @param configDiagnosticService - records the findings.
+   * @param keyPathService - writes the key path of a located key.
    */
   constructor(
     private readonly yamlSourceService: YamlSourceService,
     ajv: Ajv,
     private readonly configDiagnosticService: ConfigDiagnosticService,
+    private readonly keyPathService: KeyPathService,
   ) {
     this.validateWorkspaceFile = ajv.compile(workspaceFileSchema);
   }
@@ -70,22 +76,28 @@ export class WorkspaceFileReaderService {
   read(startDirectory: string, collector: DiagnosticCollector): ILoadedWorkspaceFile {
     const found = this.find(startDirectory);
     if (found === null) {
-      return { path: null, file: null, generatorVersion: null };
+      return { path: null, rootDirectory: null, file: null, generatorVersion: null };
     }
-    const path = this.toPosixPath(found.path);
+    const root = this.resolveProjectRoot(found.path);
+    const shownPath = this.toPosixPath(relative(root, found.path));
     if (found.shadowedPath !== null) {
       this.configDiagnosticService.reportWorkspaceFileShadowed(
         collector,
-        path,
-        this.toPosixPath(found.shadowedPath),
+        shownPath,
+        this.toPosixPath(relative(root, found.shadowedPath)),
       );
     }
-    const parsed = this.parse(path, this.readBytes(found.path, path, collector), collector);
-    const file = this.validate(parsed, path, collector);
+    const parsed = this.parse(
+      shownPath,
+      this.readBytes(found.path, shownPath, collector),
+      collector,
+    );
+    const file = this.validate(parsed, shownPath, collector);
     return {
-      path,
+      path: this.toPosixPath(found.path),
+      rootDirectory: this.toPosixPath(root),
       file,
-      generatorVersion: this.reportSpecialKeys(file, parsed, found, collector),
+      generatorVersion: this.reportSpecialKeys(file, parsed, shownPath, collector),
     };
   }
 
@@ -105,6 +117,14 @@ export class WorkspaceFileReaderService {
     return isLastDirectory ? null : this.find(parent);
   }
 
+  /** `.stainlex/` and `.stainless/` describe their parent directory; the legacy file, its own. */
+  private resolveProjectRoot(workspaceFilePath: string): string {
+    const workspaceDirectory = dirname(workspaceFilePath);
+    return [stainlexDirectoryName, stainlessDirectoryName].includes(basename(workspaceDirectory))
+      ? dirname(workspaceDirectory)
+      : workspaceDirectory;
+  }
+
   /**
    * Reads the file's bytes, turning a file-system refusal (a directory, no permission) into a
    * fatal finding, because the path is the user's input.
@@ -119,7 +139,7 @@ export class WorkspaceFileReaderService {
       return this.configDiagnosticService.raiseFatal(
         collector,
         null,
-        `The workspace file ${path} cannot be read (${error.message}).`,
+        `The workspace file ${path} cannot be read (${String(error.code)}).`,
       );
     }
   }
@@ -202,7 +222,14 @@ export class WorkspaceFileReaderService {
     const position = parsed.positionOf(segments);
     return position === null
       ? null
-      : { file: path, line: position.line, column: position.column, keyPath: segments.join('.') };
+      : {
+          file: path,
+          line: position.line,
+          column: position.column,
+          keyPath: this.keyPathService.format(
+            segments.map((segment) => this.keyPathService.toToken(segment, false)),
+          ),
+        };
   }
 
   /**
@@ -213,10 +240,9 @@ export class WorkspaceFileReaderService {
   private reportSpecialKeys(
     file: IWorkspaceFile,
     parsed: IParsedYaml,
-    found: IFoundWorkspaceFile,
+    path: string,
     collector: DiagnosticCollector,
   ): string | null {
-    const path = this.toPosixPath(found.path);
     if (file.project !== undefined) {
       this.configDiagnosticService.reportHostedServiceKey(
         collector,
@@ -226,7 +252,7 @@ export class WorkspaceFileReaderService {
     if (file.generator_version === undefined) {
       return null;
     }
-    if (basename(dirname(found.path)) === stainlexDirectoryName) {
+    if (path === this.toPosixPath(stainlexWorkspaceFileName)) {
       return file.generator_version;
     }
     this.configDiagnosticService.reportMisplacedGeneratorVersion(

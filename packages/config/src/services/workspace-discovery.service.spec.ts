@@ -220,7 +220,7 @@ describe('WorkspaceDiscoveryService', () => {
 
     expect(fatal.message).toContain('/openapi_spec');
     expect(fatal.location.config).toEqual({
-      file: `${toPosixPath(root)}/.stainless/workspace.json`,
+      file: '.stainless/workspace.json',
       line: 2,
       column: 3,
       keyPath: 'openapi_spec',
@@ -250,7 +250,9 @@ describe('WorkspaceDiscoveryService', () => {
 
     const fatal = captureFatal(() => discoverFrom(root));
 
-    expect(fatal.message).toMatch(/cannot be read \(EISDIR/);
+    expect(fatal.message).toBe(
+      'The workspace file .stainless/workspace.json cannot be read (EISDIR).',
+    );
     expect(fatal.location.config).toBeNull();
   });
 
@@ -271,7 +273,7 @@ describe('WorkspaceDiscoveryService', () => {
       severity: DiagnosticSeverity.fatal,
     });
     expect(fatal?.location.config).toMatchObject({
-      file: `${toPosixPath(root)}/.stainless/workspace.json`,
+      file: '.stainless/workspace.json',
       line: 3,
     });
   });
@@ -295,8 +297,12 @@ describe('WorkspaceDiscoveryService', () => {
       code: 'Config/WorkspaceFileShadowed',
       severity: DiagnosticSeverity.warning,
     });
-    expect(shadowed?.message).toContain(`${toPosixPath(root)}/.stainlex/workspace.json`);
-    expect(shadowed?.message).toContain(`${toPosixPath(root)}/.stainless/workspace.json`);
+    expect(shadowed?.message).toBe(
+      '.stainlex/workspace.json and .stainless/workspace.json both exist; only .stainlex/workspace.json is read.',
+    );
+    expect(shadowed?.fix).toBe(
+      'Delete .stainless/workspace.json, or merge it into .stainlex/workspace.json.',
+    );
   });
 
   it('.stainless here and .stainlex one level up: the nearer wins and nothing is shadowed', () => {
@@ -329,7 +335,7 @@ describe('WorkspaceDiscoveryService', () => {
       severity: DiagnosticSeverity.note,
       location: {
         config: {
-          file: `${toPosixPath(root)}/.stainless/workspace.json`,
+          file: '.stainless/workspace.json',
           line: 2,
           column: 3,
           keyPath: 'project',
@@ -415,7 +421,7 @@ describe('WorkspaceDiscoveryService', () => {
     const fatal = captureFatal(() => discoverFrom(root));
 
     expect(fatal.location.config).toMatchObject({
-      file: `${toPosixPath(root)}/stainless-workspace.json`,
+      file: 'stainless-workspace.json',
     });
     expect(fatal.message).toContain('not well-formed JSON');
   });

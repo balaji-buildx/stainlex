@@ -36,7 +36,12 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
   const configDiagnosticService = new ConfigDiagnosticService();
   return {
     workspaceDiscoveryService: new WorkspaceDiscoveryService(
-      new WorkspaceFileReaderService(yamlSourceService, ajv, configDiagnosticService),
+      new WorkspaceFileReaderService(
+        yamlSourceService,
+        ajv,
+        configDiagnosticService,
+        keyPathService,
+      ),
       configDiagnosticService,
     ),
     configLoaderService: new ConfigLoaderService(

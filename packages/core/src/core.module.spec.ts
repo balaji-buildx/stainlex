@@ -226,6 +226,46 @@ describe('createStainlexCore', () => {
     expect(outcome.isFailing).toBe(true);
   });
 
+  it.each([
+    ['build', 'a workspace file with a trailing comma', '.stainless/workspace.json', 3],
+    ['lint', 'a workspace file with a trailing comma', '.stainless/workspace.json', 3],
+  ] as const)(
+    '%s ends with the located UserGeneratedFatalError for %s, failing and writing nothing',
+    async (command, _label, file, line) => {
+      const request = prepareFixture(file, () => '{\n  "openapi_spec": "../openapi.yml",\n}\n');
+
+      const outcome = await core[command](request);
+
+      expect(outcome.diagnostics).toHaveLength(1);
+      expect(outcome.diagnostics[0]).toMatchObject({
+        code: 'UserGeneratedFatalError',
+        severity: 'fatal',
+        location: { spec: null, config: { file, line } },
+      });
+      expect(outcome).toMatchObject({
+        writtenTargets: [],
+        failedTargets: [],
+        error: null,
+        isFailing: true,
+      });
+      expect(existsSync(outputPathOf(request))).toBe(false);
+    },
+  );
+
+  it('ends with a located UserGeneratedFatalError for an unclosed flow map in the config', async () => {
+    const request = prepareFixture('stainless.yml', () => 'organization: {name: acme\nname: x\n');
+
+    const outcome = await core.build(request);
+
+    expect(outcome.diagnostics).toHaveLength(1);
+    expect(outcome.diagnostics[0]).toMatchObject({
+      code: 'UserGeneratedFatalError',
+      location: { config: { line: 2 } },
+    });
+    expect(outcome).toMatchObject({ writtenTargets: [], error: null, isFailing: true });
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
   it('writes nothing for a target with skip: true', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       text.replace('typescript: { package_name: acme }', 'typescript: { skip: true }'),

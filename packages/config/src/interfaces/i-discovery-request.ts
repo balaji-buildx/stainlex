@@ -1,5 +1,9 @@
 /**
  * What discovery needs to know about a run.
+ *
+ * @remarks
+ * A subset of the core's build request, so the core passes its request straight through. Every
+ * relative path is relative to `startDirectory`.
  */
 export interface IDiscoveryRequest {
   /** Where stainlex was run; the search for a workspace file starts here. */
