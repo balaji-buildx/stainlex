@@ -1,4 +1,8 @@
-import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IDiagnosticLocation,
+} from '@stainlex/diagnostics';
 import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 
 import { HttpMethod } from '../enums/http-method.enum.js';
@@ -74,16 +78,30 @@ export class EndpointAccountingService {
         code: 'Endpoint/NotConfigured',
         severity: DiagnosticSeverity.note,
         message: `${endpoint.key} is not bound to any method in the config, so no code is generated for it.`,
-        location: {
-          spec: spec.positions.positionOf(
-            this.specPointerService.format(['paths', endpoint.path, endpoint.httpMethod]),
-          ),
-          config: null,
-        },
+        location: this.locateEndpoint(spec, endpoint),
         target: null,
         fix: null,
       });
     }
     return configuredEndpointCount;
+  }
+
+  /**
+   * Locates an endpoint in the spec and, when a transform wrote it, in the config too (F5).
+   *
+   * @param spec - the loaded spec.
+   * @param endpoint - the endpoint.
+   * @returns both halves of the location; either is `null` when it does not apply.
+   */
+  private locateEndpoint(spec: ISpecDocument, endpoint: IEndpoint): IDiagnosticLocation {
+    const jsonPointer = this.specPointerService.format([
+      'paths',
+      endpoint.path,
+      endpoint.httpMethod,
+    ]);
+    return {
+      spec: spec.positions.positionOf(jsonPointer),
+      config: spec.positions.configOriginOf(jsonPointer),
+    };
   }
 }

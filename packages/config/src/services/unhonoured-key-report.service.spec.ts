@@ -190,6 +190,13 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('raises nothing for the transform keys F5 honours, and still reports what it does not read', () => {
+    expect(summarise(reportFixture('openapi-transforms.yml'))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'openapi.code_samples'],
+      ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'openapi.transforms[3].args.ref'],
+    ]);
+  });
+
   it('reports nothing for an empty document', () => {
     expect(reportFixture('empty.yml')).toEqual([]);
   });

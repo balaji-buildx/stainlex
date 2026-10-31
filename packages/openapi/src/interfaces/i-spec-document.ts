@@ -14,13 +14,13 @@ export interface ISpecDocument {
   /** Every file read, in load order, so the input hash covers the bytes on disk (D24). */
   sourceFiles: readonly ISpecSourceFile[];
   /**
-   * The bundled data before validation and normalisation, so a 3.1 `type: [T, "null"]` is still
-   * as written. The mock spec serves it.
+   * The bundled data after `openapi.transforms` but before validation and normalisation, so a 3.1
+   * `type: [T, "null"]` is still as written. The mock spec serves it.
    */
   bundledDocument: IJsonObject;
   /** The typed subset of the spec, with 3.1 nullable types normalised. */
   document: IOpenApiDocument;
-  /** The source position of every node, in the file it was read from. */
+  /** The source position of every node, in the file it was read from, and the transform that wrote it. */
   positions: IPointerPositionIndex;
   /** The spec's major.minor version. */
   openapiVersion: '3.0' | '3.1';

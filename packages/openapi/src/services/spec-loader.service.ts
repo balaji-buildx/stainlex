@@ -33,12 +33,15 @@ export class SpecLoaderService {
   /**
    * Loads the root specs and the files they reference, and combines them into one document.
    *
-   * @param request - the root specs, in the order the user named them, and whether remote
-   *   references may be fetched. Each URL is fetched at most once per load, for all roots, and
+   * @param request - the root specs, in the order the user named them, whether remote
+   *   references may be fetched, and the `openapi.transforms` applied to the combined document
+   *   before it is validated, so a transform can repair a spec and every later stage sees only the
+   *   transformed one (F5). Each URL is fetched at most once per load, for all roots, and
    *   nothing fetched survives into the next load. Locations in diagnostics report each file with `/` separators,
    *   whatever the operating system, so output does not depend on the machine (P3).
    * @param collector - receives every finding.
-   * @returns the source files, the bundled data, the typed document and the position index, or
+   * @returns the source files, the bundled data after the transforms, the typed document and the
+   *   position index, which also names the transform that wrote a node, or
    *   `null` when the document does not have the shape OpenAPI requires. Each such problem is an
    *   `OAS/NotValid` error in the collector, and the caller stops before building the SDK model
    *   (ruling R28, as config R12). Several roots are one document whose `path` and
@@ -64,13 +67,20 @@ export class SpecLoaderService {
     for (const rootPath of request.specPaths) {
       roots.push(await this.loadRoot(rootPath, collector, remoteScope));
     }
-    const bundled = this.parts.specCombinerService.combine(
-      roots.map((root) => root.bundled),
+    const transformed = this.parts.specTransformService.apply(
+      this.parts.specCombinerService.combine(
+        roots.map((root) => root.bundled),
+        collector,
+      ),
+      request,
       collector,
     );
-    const positions = this.parts.originMappedPositionIndexService.build(bundled);
+    const positions = this.parts.originMappedPositionIndexService.build(
+      transformed,
+      transformed.configOrigins,
+    );
     const document = this.parts.specValidationService.validateDocument(
-      bundled.data,
+      transformed.data,
       positions,
       collector,
     );
@@ -85,8 +95,8 @@ export class SpecLoaderService {
     );
     return {
       path,
-      sourceFiles: bundled.sourceFiles,
-      bundledDocument: bundled.data,
+      sourceFiles: transformed.sourceFiles,
+      bundledDocument: transformed.data,
       document: normalised,
       positions,
       openapiVersion: roots[0]?.openapiVersion ?? '3.0',

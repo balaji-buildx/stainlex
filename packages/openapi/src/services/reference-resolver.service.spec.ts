@@ -27,7 +27,7 @@ async function loadFixture(
     new URL(`../../../../test/fixtures/openapi/${fileName}`, import.meta.url),
   );
   const spec = await specLoaderService.load(
-    { specPaths: [path], allowRemoteRefs: false },
+    { specPaths: [path], allowRemoteRefs: false, transforms: [], configPositions: null },
     collector,
   );
   expect(collector.list().map((diagnostic) => diagnostic.code)).toEqual(expectedCodes);
@@ -103,7 +103,7 @@ describe('ReferenceResolverService', () => {
       new URL('../../../../test/fixtures/openapi/remote-reference.yaml', import.meta.url),
     );
     const spec = await specLoaderService.load(
-      { specPaths: [path], allowRemoteRefs: false },
+      { specPaths: [path], allowRemoteRefs: false, transforms: [], configPositions: null },
       collector,
     );
     const [remoteDiagnostic, loadDiagnostic] = collector.list();

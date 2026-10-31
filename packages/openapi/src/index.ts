@@ -12,6 +12,8 @@ export type { IOpenApiSchema, OpenApiEnumMember } from './interfaces/i-openapi-s
 export type { OpenApiSecurityRequirement } from './interfaces/i-openapi-security-requirement.js';
 export type { IOpenApiSecurityScheme } from './interfaces/i-openapi-security-scheme.js';
 export type { IBundledSpec } from './interfaces/i-bundled-spec.js';
+export type { IConfigOrigin } from './interfaces/i-config-origin.js';
+export type { ITransformContext } from './interfaces/i-transform-context.js';
 export type { IPointerOrigin } from './interfaces/i-pointer-origin.js';
 export type { IPointerPositionIndex } from './interfaces/i-pointer-position-index.js';
 export type { ISpecDocument } from './interfaces/i-spec-document.js';

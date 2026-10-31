@@ -32,7 +32,12 @@ export async function loadAcmeFixture(): Promise<IAcmeFixture> {
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
-    { specPaths: [join(fixtureDirectory, 'openapi.yml')], allowRemoteRefs: false },
+    {
+      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      allowRemoteRefs: false,
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (config === null || spec === null) {

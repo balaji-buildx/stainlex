@@ -19,9 +19,13 @@ import { SpecLoaderService } from './services/spec-loader.service.js';
 import { SpecParserService } from './services/spec-parser.service.js';
 import { SpecPointerService } from './services/spec-pointer.service.js';
 import { SpecTopLevelMergeService } from './services/spec-top-level-merge.service.js';
+import { SpecTransformService } from './services/spec-transform.service.js';
 import { SpecValidationService } from './services/spec-validation.service.js';
 import { Swagger2PointerMapService } from './services/swagger2-pointer-map.service.js';
 import { Swagger2UpgradeService } from './services/swagger2-upgrade.service.js';
+import { TransformCommandService } from './services/transform-command.service.js';
+import { TransformEditService } from './services/transform-edit.service.js';
+import { TransformTargetService } from './services/transform-target.service.js';
 
 /**
  * Wires the openapi package: constructs its services and hands them to the composition root.
@@ -79,6 +83,7 @@ export function createOpenapiModule(
       specBundlerService: createSpecBundlerService(stageParts),
       swagger2UpgradeService: createSwagger2UpgradeService(stageParts),
       specCombinerService: createSpecCombinerService(stageParts),
+      specTransformService: createSpecTransformService(stageParts),
       originMappedPositionIndexService: stageParts.originMappedPositionIndexService,
       openApiNormaliserService: new OpenApiNormaliserService(),
       specConstructReportService: new SpecConstructReportService(
@@ -159,4 +164,24 @@ function createSpecCombinerService(
       referenceTargetService,
     ),
   });
+}
+
+/**
+ * Wires the transform stage, which the loader runs on the combined document before validation.
+ *
+ * @param parts - the services the loader's stages share; the transforms use the pointer service
+ *   and the origin mapper, which keeps every moved node pointing at its source line.
+ * @returns the transform stage.
+ */
+function createSpecTransformService(
+  parts: Omit<ISpecCombinerParts, 'specTopLevelMergeService'>,
+): SpecTransformService {
+  const { specPointerService, originMappedPositionIndexService } = parts;
+  return new SpecTransformService(
+    new TransformCommandService(
+      new TransformTargetService(specPointerService),
+      new TransformEditService(specPointerService, originMappedPositionIndexService),
+      specPointerService,
+    ),
+  );
 }

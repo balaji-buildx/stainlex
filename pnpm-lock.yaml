@@ -196,6 +196,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      jsonpath-plus:
+        specifier: ^10.3.0
+        version: 10.4.0
       swagger2openapi:
         specifier: ^7.0.8
         version: 7.0.8

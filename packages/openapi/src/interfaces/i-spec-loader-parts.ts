@@ -5,6 +5,7 @@ import type { SpecCombinerService } from '../services/spec-combiner.service.js';
 import type { SpecConstructReportService } from '../services/spec-construct-report.service.js';
 import type { SpecDiagnosticService } from '../services/spec-diagnostic.service.js';
 import type { SpecParserService } from '../services/spec-parser.service.js';
+import type { SpecTransformService } from '../services/spec-transform.service.js';
 import type { SpecValidationService } from '../services/spec-validation.service.js';
 import type { Swagger2UpgradeService } from '../services/swagger2-upgrade.service.js';
 
@@ -26,6 +27,8 @@ export interface ISpecLoaderParts {
   swagger2UpgradeService: Swagger2UpgradeService;
   /** Combines the bundled roots into one. */
   specCombinerService: SpecCombinerService;
+  /** Applies `openapi.transforms` to the combined document. */
+  specTransformService: SpecTransformService;
   /** Maps each bundled node back to its own file. */
   originMappedPositionIndexService: OriginMappedPositionIndexService;
   /** Puts the document into the one form later stages read. */

@@ -1,5 +1,6 @@
 import type { IClientSettingsConfig } from './i-client-settings-config.js';
 import type { IDiagnosticsConfig } from './i-diagnostics-config.js';
+import type { IOpenApiConfig } from './i-openapi-config.js';
 import type { IOrganizationConfig } from './i-organization-config.js';
 import type { IReadmeConfig } from './i-readme-config.js';
 import type { IResourceConfig } from './i-resource-config.js';
@@ -37,6 +38,8 @@ export interface IStainlessConfig {
   readonly settings?: ISettingsConfig;
   /** The SDKs to generate. */
   readonly targets?: ITargetsConfig;
+  /** Edits applied to the spec before it is validated (F5). */
+  readonly openapi?: IOpenApiConfig;
   /** Suppression of individual diagnostics (F4). */
   readonly diagnostics?: IDiagnosticsConfig;
 }

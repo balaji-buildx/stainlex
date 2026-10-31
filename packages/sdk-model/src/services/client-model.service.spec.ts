@@ -49,7 +49,12 @@ afterAll(() => {
 async function loadSpec(): Promise<ISpecDocument> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const spec = await openapiModule.specLoaderService.load(
-    { specPaths: [join(fixtureDirectory, 'openapi.yml')], allowRemoteRefs: false },
+    {
+      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      allowRemoteRefs: false,
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (spec === null) {

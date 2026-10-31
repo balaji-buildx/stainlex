@@ -22,7 +22,10 @@ async function loadDiagnostics(relativePath: string): Promise<readonly IDiagnost
   const path = fileURLToPath(
     new URL(`../../../../test/fixtures/openapi/${relativePath}`, import.meta.url),
   );
-  await specLoaderService.load({ specPaths: [path], allowRemoteRefs: false }, collector);
+  await specLoaderService.load(
+    { specPaths: [path], allowRemoteRefs: false, transforms: [], configPositions: null },
+    collector,
+  );
   return collector.list();
 }
 

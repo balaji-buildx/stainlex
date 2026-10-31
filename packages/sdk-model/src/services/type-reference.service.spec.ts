@@ -38,7 +38,12 @@ async function loadContext(
 ): Promise<ISchemaContext> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const spec: ISpecDocument | null = await openapiModule.specLoaderService.load(
-    { specPaths: [join(fixtureRoot, relativePath)], allowRemoteRefs: false },
+    {
+      specPaths: [join(fixtureRoot, relativePath)],
+      allowRemoteRefs: false,
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (spec === null) {

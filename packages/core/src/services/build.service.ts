@@ -11,7 +11,7 @@ import {
   type IDiagnostic,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
-import type { ISpecDocument } from '@stainlex/openapi';
+import type { ISpecDocument, ITransformContext } from '@stainlex/openapi';
 import { typescriptTarget } from '@stainlex/target-typescript';
 
 import { targetCheckCodes } from '../constants/target-check-codes.constant.js';
@@ -147,7 +147,12 @@ export class BuildService {
     const configDocument = configModule.configLoaderService.load(workspace.configPath, collector);
     const config = configModule.configValidationService.validate(configDocument, collector);
     const editions = this.resolveEditionsAndIgnoreRules(configDocument, config, run);
-    const spec = await this.loadSpec(workspace, request, collector);
+    const spec = await this.loadSpec(
+      workspace,
+      request,
+      { transforms: config?.openapi?.transforms ?? [], configPositions: configDocument.positions },
+      collector,
+    );
     this.reportUnhonouredKeys(configDocument, config, editions, collector);
     if (request.isVerbose) {
       this.reportResolvedEditions(configDocument, config, editions, collector);
@@ -210,21 +215,27 @@ export class BuildService {
   }
 
   /**
-   * Stage 5: loads every root spec, with the files its relative references reach, and combines
-   * them.
+   * Stage 5: loads every root spec, with the files its relative references reach, combines them
+   * and applies `openapi.transforms` (F5). A config that did not validate has no transforms to
+   * apply; its own findings already fail the run.
    *
    * @throws SpecFileNotFoundException when discovery found no spec.
    */
   private loadSpec(
     workspace: IWorkspace,
     request: IBuildRequest,
+    transformContext: ITransformContext,
     collector: DiagnosticCollector,
   ): Promise<ISpecDocument | null> {
     if (workspace.specPaths.length === 0) {
       throw new SpecFileNotFoundException(workspace.rootDirectory);
     }
     return this.parts.openapiModule.specLoaderService.load(
-      { specPaths: workspace.specPaths, allowRemoteRefs: request.allowRemoteRefs },
+      {
+        specPaths: workspace.specPaths,
+        allowRemoteRefs: request.allowRemoteRefs,
+        ...transformContext,
+      },
       collector,
     );
   }

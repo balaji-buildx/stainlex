@@ -34,7 +34,12 @@ interface IBundleOutcome {
 async function loadMultiFile(rootFile: string): Promise<IBundleOutcome> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const spec = await specLoaderService.load(
-    { specPaths: [`${multiFileDirectory}${rootFile}`], allowRemoteRefs: false },
+    {
+      specPaths: [`${multiFileDirectory}${rootFile}`],
+      allowRemoteRefs: false,
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   return { spec, diagnostics: collector.list() };
@@ -334,7 +339,12 @@ async function loadRemote(
     fetcher,
   );
   const spec = await loader.load(
-    { specPaths: rootFiles.map((rootFile) => `${remoteDirectory}${rootFile}`), allowRemoteRefs },
+    {
+      specPaths: rootFiles.map((rootFile) => `${remoteDirectory}${rootFile}`),
+      allowRemoteRefs,
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   return { spec, diagnostics: collector.list() };

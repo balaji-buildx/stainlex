@@ -48,7 +48,12 @@ async function loadSource(
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
-    { specPaths: [join(fixtureDirectory, 'openapi.yml')], allowRemoteRefs: false },
+    {
+      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      allowRemoteRefs: false,
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   expect(collector.list()).toEqual([]);

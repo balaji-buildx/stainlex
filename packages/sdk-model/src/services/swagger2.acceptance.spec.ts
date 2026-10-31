@@ -37,7 +37,12 @@ async function buildPetstore(specFile: string): Promise<IBuildOutcome> {
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
-    { specPaths: [join(fixtureDirectory, specFile)], allowRemoteRefs: false },
+    {
+      specPaths: [join(fixtureDirectory, specFile)],
+      allowRemoteRefs: false,
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (config === null || spec === null) {

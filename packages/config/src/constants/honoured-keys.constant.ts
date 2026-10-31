@@ -13,6 +13,10 @@
  *
  * `settings.per_endpoint_security`, `settings.normalizer`, `prefer_title_over_refnames` and
  * `targets.typescript.options.package_manager` are the edition opt-out keys task 4 reads.
+ *
+ * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
+ * `openapi.transformations` is their deprecated spelling: validation copies it under `transforms`,
+ * so the same entries are applied whichever spelling the file uses.
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -43,4 +47,17 @@ export const honouredKeys: readonly string[] = [
   'diagnostics.ignored.*[].reason',
   'diagnostics.ignored.*[].location',
   'diagnostics.ignored.*[].target',
+  'openapi.transforms',
+  'openapi.transforms[].command',
+  'openapi.transforms[].reason',
+  'openapi.transforms[].args',
+  'openapi.transforms[].args.target',
+  'openapi.transforms[].args.target[].matches_schema',
+  'openapi.transforms[].args.target[].ignore',
+  'openapi.transforms[].args.value',
+  'openapi.transforms[].args.template',
+  'openapi.transforms[].args.keys',
+  'openapi.transforms[].args.from',
+  'openapi.transforms[].args.to',
+  'openapi.transformations',
 ];
