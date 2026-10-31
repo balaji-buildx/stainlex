@@ -14,10 +14,14 @@ export interface ICombineRun {
   collector: DiagnosticCollector;
   /** The first root's data, which `info` comes from and later roots' `servers` and `security` are compared with. */
   firstData: IJsonObject;
-  /** The merged `paths`, in root order. */
-  paths: Map<string, JsonValue>;
+  /** The merged `paths` and `webhooks`, each by path or name, in root order. */
+  pathSections: Map<string, Map<string, JsonValue>>;
   /** The merged `components`, sections in first-appearance order. */
   components: Map<string, JsonValue>;
+  /** The merged `tags`, in root order. */
+  tags: JsonValue[];
+  /** The top-level keys that are neither merged nor compared, such as `x-` extensions, by key. */
+  extraKeys: Map<string, JsonValue>;
   /** The origins of every root's kept subtrees. */
   origins: IPointerOrigin[];
   /** Every file read by any root, once each, in load order. */

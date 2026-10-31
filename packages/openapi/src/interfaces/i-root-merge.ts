@@ -1,5 +1,6 @@
 import type { IBundledSpec } from './i-bundled-spec.js';
 import type { ICombineRun } from './i-combine-run.js';
+import type { IKeptSubtree } from './i-kept-subtree.js';
 import type { IPointerPositionIndex } from './i-pointer-position-index.js';
 
 /**
@@ -15,6 +16,6 @@ export interface IRootMerge {
   earlier: IPointerPositionIndex;
   /** Locates a node in this root. */
   own: IPointerPositionIndex;
-  /** The pointers of the subtrees of this root that were kept, in the order they were added. */
-  keptPointers: string[];
+  /** The subtrees of this root that were kept, in the order they were added. */
+  keptSubtrees: IKeptSubtree[];
 }

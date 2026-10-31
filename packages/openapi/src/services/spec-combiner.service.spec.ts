@@ -1,13 +1,22 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { createOpenapiModule } from '../openapi.module.js';
 
 const { specLoaderService } = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
+
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-spec-combiner-'));
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
 
 interface ICombineOutcome {
   spec: ISpecDocument | null;
@@ -25,15 +34,35 @@ function rootPath(fileName: string): string {
 }
 
 /**
- * Loads the named roots together, in the order given.
+ * Writes a root spec to the temporary directory.
+ *
+ * @param fileName - the file to create.
+ * @param lines - its lines.
+ * @returns its path.
  */
-async function combine(...fileNames: string[]): Promise<ICombineOutcome> {
+function writeRoot(fileName: string, lines: readonly string[]): string {
+  const path = join(temporaryDirectory, fileName);
+  writeFileSync(path, `${lines.join('\n')}\n`);
+  return path;
+}
+
+/**
+ * Loads root specs together, in the order given.
+ */
+async function combinePaths(paths: readonly string[]): Promise<ICombineOutcome> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const spec = await specLoaderService.load(
-    { specPaths: fileNames.map(rootPath), allowRemoteRefs: false },
+    { specPaths: paths, allowRemoteRefs: false },
     collector,
   );
   return { spec, diagnostics: collector.list() };
+}
+
+/**
+ * Loads the named multi-root fixtures together, in the order given.
+ */
+function combine(...fileNames: string[]): Promise<ICombineOutcome> {
+  return combinePaths(fileNames.map(rootPath));
 }
 
 /**
@@ -112,5 +141,170 @@ describe('SpecCombinerService', () => {
     ]);
     expect(forward.spec?.document.info.title).toBe('Accounts side');
     expect(reversed.spec?.document.info.title).toBe('Cards side');
+  });
+
+  it('a later root of another OpenAPI version is OAS/ConflictingComponent at its openapi key', async () => {
+    const first = writeRoot('v30.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'paths: {}',
+    ]);
+    const second = writeRoot('v31.yaml', [
+      'openapi: 3.1.0',
+      'info: {title: B, version: "1"}',
+      'paths: {}',
+    ]);
+    const { spec, diagnostics } = await combinePaths([first, second]);
+    const conflicts = withCode(diagnostics, 'OAS/ConflictingComponent');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.message).toContain("'openapi'");
+    expect(conflicts[0]?.location.spec?.file).toMatch(/v31\.yaml$/);
+    expect(spec?.openapiVersion).toBe('3.0');
+  });
+
+  it('a path only a later root has keeps its whole path item, path-level keys included', async () => {
+    const first = writeRoot('keep-a.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'paths:',
+      '  /a:',
+      '    get: {responses: {"200": {description: ok}}}',
+    ]);
+    const second = writeRoot('keep-b.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: B, version: "1"}',
+      'paths:',
+      '  /b:',
+      '    summary: The b',
+      '    x-owner: team-b',
+      '    parameters:',
+      '      - {name: q, in: query, schema: {type: string}}',
+      '    get: {responses: {"200": {description: ok}}}',
+    ]);
+    const { spec, diagnostics } = await combinePaths([first, second]);
+    expect(diagnostics).toEqual([]);
+    expect(spec?.bundledDocument).toMatchObject({
+      paths: { '/b': { summary: 'The b', 'x-owner': 'team-b', parameters: [{ name: 'q' }] } },
+    });
+    expect(spec?.positions.positionOf('/paths/~1b/summary')?.file).toMatch(/keep-b\.yaml$/);
+  });
+
+  it('on a path both roots have, equal path-level keys merge once and differing ones conflict', async () => {
+    const first = writeRoot('item-a.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'paths:',
+      '  /x:',
+      '    summary: One',
+      '    description: Same',
+      '    get: {responses: {"200": {description: ok}}}',
+    ]);
+    const second = writeRoot('item-b.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: B, version: "1"}',
+      'paths:',
+      '  /x:',
+      '    summary: Two',
+      '    description: Same',
+      '    x-extra: added',
+      '    post: {responses: {"201": {description: made}}}',
+    ]);
+    const { spec, diagnostics } = await combinePaths([first, second]);
+    const conflicts = withCode(diagnostics, 'OAS/ConflictingComponent');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.message).toContain("'summary'");
+    expect(conflicts[0]?.location.spec?.file).toMatch(/item-b\.yaml$/);
+    expect(withCode(diagnostics, 'OAS/DuplicateOperation')).toHaveLength(0);
+    expect(spec?.bundledDocument).toMatchObject({
+      paths: { '/x': { summary: 'One', description: 'Same', 'x-extra': 'added' } },
+    });
+    expect(Object.keys(spec?.document.paths?.['/x'] ?? {})).toEqual(
+      expect.arrayContaining(['get', 'post']),
+    );
+    expect(spec?.positions.positionOf('/paths/~1x/x-extra')?.file).toMatch(/item-b\.yaml$/);
+  });
+
+  it('tags merge by name in root order: equal once, same name with other content conflicts', async () => {
+    const first = writeRoot('tags-a.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'paths: {}',
+      'tags:',
+      '  - {name: accounts, description: Accounts}',
+      '  - {name: cards}',
+    ]);
+    const second = writeRoot('tags-b.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: B, version: "1"}',
+      'paths: {}',
+      'tags:',
+      '  - {name: cards}',
+      '  - {name: limits}',
+      '  - {name: accounts, description: Other}',
+    ]);
+    const { spec, diagnostics } = await combinePaths([first, second]);
+    const conflicts = withCode(diagnostics, 'OAS/ConflictingComponent');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.location.spec?.file).toMatch(/tags-b\.yaml$/);
+    expect(spec?.bundledDocument.tags).toEqual([
+      { name: 'accounts', description: 'Accounts' },
+      { name: 'cards' },
+      { name: 'limits' },
+    ]);
+    expect(spec?.positions.positionOf('/tags/2')?.file).toMatch(/tags-b\.yaml$/);
+    expect(spec?.positions.positionOf('/tags/0')?.file).toMatch(/tags-a\.yaml$/);
+  });
+
+  it('webhooks merge like paths: the same name and method in two roots is OAS/DuplicateOperation', async () => {
+    const first = writeRoot('hooks-a.yaml', [
+      'openapi: 3.1.0',
+      'info: {title: A, version: "1"}',
+      'webhooks:',
+      '  newPet:',
+      '    post: {responses: {"200": {description: ok}}}',
+    ]);
+    const second = writeRoot('hooks-b.yaml', [
+      'openapi: 3.1.0',
+      'info: {title: B, version: "1"}',
+      'webhooks:',
+      '  newPet:',
+      '    post: {responses: {"200": {description: again}}}',
+      '  oldPet:',
+      '    post: {responses: {"200": {description: ok}}}',
+    ]);
+    const { spec, diagnostics } = await combinePaths([first, second]);
+    const duplicates = withCode(diagnostics, 'OAS/DuplicateOperation');
+    expect(duplicates).toHaveLength(1);
+    expect(duplicates[0]?.message).toContain('post newPet');
+    expect(spec?.bundledDocument).toMatchObject({ webhooks: { newPet: {}, oldPet: {} } });
+    expect(spec?.positions.positionOf('/webhooks/oldPet')?.file).toMatch(/hooks-b\.yaml$/);
+  });
+
+  it('top-level x- keys: new ones are kept, equal ones merge once, differing ones conflict', async () => {
+    const first = writeRoot('ext-a.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: A, version: "1"}',
+      'paths: {}',
+      'x-same: 1',
+      'x-differs: one',
+    ]);
+    const second = writeRoot('ext-b.yaml', [
+      'openapi: 3.0.3',
+      'info: {title: B, version: "1"}',
+      'paths: {}',
+      'x-same: 1',
+      'x-differs: two',
+      'x-new: kept',
+    ]);
+    const { spec, diagnostics } = await combinePaths([first, second]);
+    const conflicts = withCode(diagnostics, 'OAS/ConflictingComponent');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.message).toContain("'x-differs'");
+    expect(spec?.bundledDocument).toMatchObject({
+      'x-same': 1,
+      'x-differs': 'one',
+      'x-new': 'kept',
+    });
+    expect(spec?.positions.positionOf('/x-new')?.file).toMatch(/ext-b\.yaml$/);
   });
 });

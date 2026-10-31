@@ -14,6 +14,7 @@ import { SpecDiagnosticService } from './services/spec-diagnostic.service.js';
 import { SpecLoaderService } from './services/spec-loader.service.js';
 import { SpecParserService } from './services/spec-parser.service.js';
 import { SpecPointerService } from './services/spec-pointer.service.js';
+import { SpecTopLevelMergeService } from './services/spec-top-level-merge.service.js';
 import { SpecValidationService } from './services/spec-validation.service.js';
 
 /**
@@ -64,6 +65,12 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
         specPointerService,
         specDiagnosticService,
         componentPlacementService,
+        specTopLevelMergeService: new SpecTopLevelMergeService(
+          specPointerService,
+          specDiagnosticService,
+          componentPlacementService,
+          referenceTargetService,
+        ),
         referenceTargetService,
         originMappedPositionIndexService,
       }),
