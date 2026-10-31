@@ -616,7 +616,8 @@ workspace file ([F2](f02-config-file.md)).
 - **Preserve source order** of paths, operations, properties and enum members. YAML anchors and aliases
   are expanded. A duplicate mapping key is an Error, never last-one-wins.
 - **Fail fast on unusable input** with Stainless's codes: an unparsable document is
-  `OpenAPISpecFatalError` (Fatal), structurally invalid OpenAPI is `OAS/NotValid` (Error), a dangling ref
+  `OpenAPISpecFatalError` (Fatal), structurally invalid OpenAPI is `OAS/NotValid` (Error; a missing `info.version` alone is a Warning,
+  [D28](../06-decisions/decision-log-phase-1.md), because Stainless built such specs), a dangling ref
   is `OAS/ReferenceNotFound` (Error), and a spec with no operations is `NoHTTPMethodFound` (Fatal).
 - **Report constructs Stainless does not support** instead of guessing:
   - `additionalProperties: {}` (use `true`)
@@ -1116,7 +1117,8 @@ code, except at Fatal severity.
 - **Built:** `IDiagnostic`, the collector and its ordering, the JSON form, `--fail-on`, and a catalogue
   of the codes M0 raises. Ignore rules and `fail_on` in config land in M1.
 - **Added to the M0 catalogue:** `OAS/DuplicateKey` (R24) and Stainless's `OAS/NotValid` (R25), both
-  Error, owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
+  Error (`OAS/NotValid` is a Warning for a missing `info.version` alone,
+  [D28](../06-decisions/decision-log-phase-1.md)), owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
   [F11](f11-authentication.md)) is raised from M0 for a `client_settings.opts.*.auth.security_scheme`
   naming no scheme in the spec (G44).
 - **Deviation.** M0 does not type-check the README example, so it never raises
@@ -4668,6 +4670,10 @@ reaches the `generated` branch unnoticed.
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
 - **Built:** two tests per method, the Prism adapter, `scripts/test` and `scripts/mock` with the bundled
   `scripts/mock-spec.json` (G28), and `LinterCommandError` and `TestCommandError` naming the target.
+- **Known limit:** test values come from types only, so they ignore enums, unions and numeric bounds. A real
+  spec with `minimum: 1` on a parameter fails the build's own test step (`limit: 0` gets a 422 from Prism).
+  The [parity gate](../07-implementation/phase-1/parity-gate-plan-v1.md) works around it with a named
+  adaptation until M2.
   Test values come from types only; examples, enums and formats land in M2.
 - **The build's own test step** runs Prism on an OS-assigned free port, so it never collides with a
   mock already running. The generated SDK's own scripts keep `127.0.0.1:4010` (G36).

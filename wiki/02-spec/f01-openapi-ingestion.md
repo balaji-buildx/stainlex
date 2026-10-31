@@ -52,7 +52,8 @@ workspace file ([F2](f02-config-file.md)).
 - **Preserve source order** of paths, operations, properties and enum members. YAML anchors and aliases
   are expanded. A duplicate mapping key is an Error, never last-one-wins.
 - **Fail fast on unusable input** with Stainless's codes: an unparsable document is
-  `OpenAPISpecFatalError` (Fatal), structurally invalid OpenAPI is `OAS/NotValid` (Error), a dangling ref
+  `OpenAPISpecFatalError` (Fatal), structurally invalid OpenAPI is `OAS/NotValid` (Error; a missing `info.version` alone is a Warning,
+  [D28](../06-decisions/decision-log-phase-1.md), because Stainless built such specs), a dangling ref
   is `OAS/ReferenceNotFound` (Error), and a spec with no operations is `NoHTTPMethodFound` (Fatal).
 - **Report constructs Stainless does not support** instead of guessing:
   - `additionalProperties: {}` (use `true`)

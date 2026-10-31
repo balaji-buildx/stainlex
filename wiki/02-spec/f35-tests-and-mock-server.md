@@ -92,6 +92,10 @@ reaches the `generated` branch unnoticed.
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
 - **Built:** two tests per method, the Prism adapter, `scripts/test` and `scripts/mock` with the bundled
   `scripts/mock-spec.json` (G28), and `LinterCommandError` and `TestCommandError` naming the target.
+- **Known limit:** test values come from types only, so they ignore enums, unions and numeric bounds. A real
+  spec with `minimum: 1` on a parameter fails the build's own test step (`limit: 0` gets a 422 from Prism).
+  The [parity gate](../07-implementation/phase-1/parity-gate-plan-v1.md) works around it with a named
+  adaptation until M2.
   Test values come from types only; examples, enums and formats land in M2.
 - **The build's own test step** runs Prism on an OS-assigned free port, so it never collides with a
   mock already running. The generated SDK's own scripts keep `127.0.0.1:4010` (G36).

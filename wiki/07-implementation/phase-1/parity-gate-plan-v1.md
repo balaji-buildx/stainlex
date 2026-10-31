@@ -1,0 +1,161 @@
+---
+title: Real-SDK parity gate plan (v1) — staged from M0 to M3
+version: 1
+status: approved 2026-10-31 (D26–D28)
+milestone: M0–M3
+---
+
+# Real-SDK parity gate plan
+
+This plan adds a **real-SDK parity check** to **stainlex**, the open-source SDK generator with the full
+functionality of Stainless and native `stainless.yml` migration. The check runs a real Stainless-generated
+SDK and the SDK stainlex generates from the same spec side by side, and compares what they do. The
+[phase 1 plan](../phase-1-plan-v1.md) put the first parity check at M3. The user asked on 2026-10-31 for it to
+start at M0 and **grow with each milestone**: M0 builds the check and its first goals, and M1, M2 and M3 each
+add cases and remove workarounds. The method is [output parity](../../04-migration/output-parity.md) checks 1–3.
+
+It is based on a manual run against the Anthropic TypeScript SDK on 2026-10-31. That run's results are the
+starting numbers below.
+
+## 1. The reference SDK
+
+| Item | Value |
+|---|---|
+| SDK | `@anthropic-ai/sdk` **0.85.0** (MIT), git tag `sdk-v0.85.0`, 33 methods |
+| Spec | The exact spec that release was built from, recovered from an archive.org copy of the Stainless spec bucket. Its SHA-256 equals the hash in its original URL, `04225437…c83cc9`, which proves the pairing |
+| Config | **Derived**: Stainless SDK repos do not ship `stainless.yml`. It is built mechanically from the SDK's `api.md`, `package.json` and the spec's `servers`, and every choice is logged |
+| Why not lithic-node | The phase 1 plan's reference ([D19](../../06-decisions/decision-log-phase-1.md)) cannot be paired with its spec: the bucket copies are gone, and no commit of `lithic-openapi` matches any release's spec hash |
+
+## 2. How the check is built
+
+**Location.** A new vitest project, `parity`, beside `unit` and `e2e`:
+
+| Path | Holds |
+|---|---|
+| `test/parity/anthropic-0.85.0/stainless.yml` | The derived config, committed, with `derivation-log.md` beside it |
+| `test/parity/anthropic-0.85.0/cases.ts` | The case manifest (§3) |
+| `test/parity/anthropic-0.85.0/adaptations.ts` | The named spec adaptations (§4) |
+| `test/parity/*.ts` | The runner: the fetch step, the recording proxy, the comparisons. TypeScript under the repo's lint, placement checker and no-`eslint-disable` rule |
+| `test/parity/parity.spec.ts` | One vitest test per case |
+| `test/parity/.cache/` | Git-ignored: the fetched spec |
+
+**Inputs.**
+- **The real SDK** is a pinned devDependency, `@anthropic-ai/sdk@0.85.0`, of the root workspace. If
+  `pnpm install` needs a trust-policy or build exemption, the user decides, as with `semver@6.3.1`.
+- **The spec is not committed**, because its licence is unclear. `pnpm parity:fetch` downloads it once from
+  archive.org, refuses it unless its SHA-256 matches, and stores it in the cache. After that the check runs
+  offline.
+- `api.md` and the SDK's tests are not in the npm package. They are fetched the same way at the pinned
+  tag's commit, but only when M2's compile check needs them.
+
+**One run.**
+1. Apply the adaptations due at the current milestone to a copy of the spec.
+2. Run `stainlex build` on the adapted copy with the derived config, through the real CLI. **No test-step
+   stub**: the generated tests run against Prism as they do for a user.
+3. Start one Prism on the **unadapted** spec and one recording proxy, both on free ports (G36).
+4. Run each wire case through the real SDK, then through the generated SDK, and compare what the proxy
+   recorded.
+
+**What is compared, and how.**
+
+| Aspect | Rule |
+|---|---|
+| Method, path, query (sorted), JSON body | Exact |
+| Retry count, error class, status | Exact |
+| Parsed result | Deep-equal JSON |
+| Headers | Exact, by named group: `X-Stainless-*`, `user-agent`, auth, API headers. Values that vary by machine (os, arch, runtime version) are compared by presence, not value |
+| Timing | Never compared. Backoff is jittered |
+
+## 3. The case manifest
+
+Every case has:
+
+| Field | Meaning |
+|---|---|
+| `id` | A stable name, for example `wire.models.retrieve.retry-429` |
+| `kind` | `wire` (both SDKs through the proxy), `refuse` (stainlex must refuse with a named diagnostic), `compile` (the real tests against the generated SDK, M2) or `surface` (type names, M1) |
+| `dueAt` | The milestone at which it must pass: `M0`, `M1`, `M2` or `M3` |
+| `needsRealConfig` | `true` when only the real Stainless config could make the case pass (for example the `x-api-key` header, or `authToken`). These never count against any milestone |
+
+The current milestone is declared **once**, in one constant. A case due at or before it must pass, or the
+check fails. A case due later runs as an **expected failure**. If it passes unexpectedly the check fails too,
+saying "promote this case", so the manifest never lags the code. That is vitest's `test.fails` behaviour.
+
+## 4. Adaptations: workarounds that milestones remove
+
+The real spec cannot reach `build` in M0. Each workaround is named and tagged with the feature that removes
+it. **Removing an adaptation is a milestone goal**, and that is what makes the check incremental rather than
+permanently patched.
+
+| Adaptation | Why | Removed by |
+|---|---|---|
+| `addInfoVersion` | The spec has no `info.version`; stainlex raised `OAS/NotValid` as an Error; Stainless accepted it | M0: [D28](../../06-decisions/decision-log-phase-1.md) makes it a Warning, so this adaptation is never needed |
+| `flattenSubresources` | Nested resources (`messages.batches`, `beta.*`) are not honoured in M0 | M1, F6 |
+| `stripHeaderParameters` | Every endpoint has header parameters (`anthropic-version`, `x-api-key`, `anthropic-beta`) | M2, F10 / F11, with F8 for `x-stainless-override-schema` |
+
+## 5. Goals per milestone
+
+| Milestone | Cases that must pass | Adaptations left |
+|---|---|---|
+| **M0** | **Wire**, for `models.retrieve` and `models.list`: method, path, query, body; error class for 400, 404, 422, 500 and 529; retries with `Retry-After`, `x-should-retry` and `maxRetries` (client and per request); timeout; connection error; abort; per-request headers; `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL`. **Refuse**: a multipart request body, a binary response, a JSONL response and `stream: true` are each refused with a diagnostic, never written as code that cannot work. **Build**: the adapted build passes its own generated tests | `flattenSubresources`, `stripHeaderParameters` |
+| **M1** | Wire cases for `messages.create` and `countTokens`, including the invalid-body error class, once enums and unions reach the SDK model and generated test values (F7). Nested resources (F6). Surface: every `api.md` type name exists, with Stainless's casing (`Base64PDFSource`, not `Base64PdfSource`) | `stripHeaderParameters` |
+| **M2** | `X-Stainless-*` headers and `user-agent` (F18); auth and client headers (F10, F11); pagination objects (F13); multipart and binary (F15, so the refuse cases become wire cases); streaming and JSONL (F14); `withResponse` / `asResponse` (F18). **Compile**: the real SDK's `tests/api-resources` compile against the generated SDK with zero errors | none |
+| **M3** | All 33 methods as wire cases; check 2 as a surface diff; the parity run in CI on Linux and Windows | none |
+
+**M0 starts red.** The four `refuse` cases fail today: stainlex silently writes a multipart method with no
+body parameter, types binary and JSONL responses `void`, and passes `stream: true` through as a body field.
+The fix is part of this plan's M0 scope, test first: refuse a non-JSON request body or response, and the
+`stream` parameter, the same way two path parameters are already refused.
+
+## 6. How it runs
+
+- `pnpm parity:fetch` needs the network, once per machine.
+- `pnpm test:parity` runs offline and prints the per-milestone tally: passing, expected failure, promote.
+- It is not part of `pnpm check` or the pre-push hook. Until M3's CI it runs on demand (D26).
+
+## 7. Decisions (settled 2026-10-31)
+
+1. **Gate placement**: a separate `pnpm test:parity`, not part of `pnpm check` until CI at M3 ([D26](../../06-decisions/decision-log-phase-1.md)).
+2. **Reference**: Anthropic 0.85.0 replaces lithic-node ([D27](../../06-decisions/decision-log-phase-1.md)).
+3. **A spec without `info.version`**: a Warning ([D28](../../06-decisions/decision-log-phase-1.md)), implemented in M0.
+
+## 8. Out of scope
+
+- Anything the derived config cannot express (`needsRealConfig` cases).
+- Byte parity ([D15](../../06-decisions/decision-log.md)).
+- Other reference SDKs. Each one would be one more folder under `test/parity/` with the same runner.
+
+## 9. Verification
+
+- `pnpm test:parity` at M0: every M0 case passes, and every later case is an expected failure.
+- `pnpm check` stays green, and `python tools/verify-wiki.py` passes.
+- No commit or push without the user's say-so.
+
+## 10. Amendments during the M0 build (2026-10-31)
+
+The v1 text above is kept. These changes came out of building M0:
+
+- **A fifth case kind, `build`**: the adapted build passes its own generated tests. Checks that cannot be
+  written yet (the `api.md` surface, the compile check, multipart / binary / JSONL / SSE wire cases, raw
+  responses, all 33 methods) are registered as **planned** cases that always fail, so the tally shows the
+  roadmap.
+- **A third adaptation, `dropBoundsExcludingZero`**, removed at M2 with [F35](../../02-spec/f35-tests-and-mock-server.md):
+  generated test values ignore numeric bounds, so `models.list({ limit: 0 })` breaks `minimum: 1`. It drops
+  lower bounds that exclude 0 from the spec bundled for the build's own tests (6 parameters). The generated
+  `src/` is unchanged, and the wire comparison's Prism still serves the unadapted spec.
+- **Streaming is refused by its config, not guessed.** Stainless configures streaming with the `streaming`
+  key; without it, Stainless also sends `stream` as a plain body field. So the M0 refuse case is "a method
+  with a `streaming` block raises `Config/NotYetHonoured` (F14)". The manual run's `stream: true` finding
+  came from the derived config.
+- **Media types**: `application/json; charset=utf-8` and `+json` types are refused for now, loudly, until F6
+  reads them as JSON in M1.
+- **More shapes are refused, not dropped**: a request body, success response or parameter written as a `$ref`,
+  and a JSON request body with no named fields (array, union, free-form, no schema), each fail the build with
+  a reason instead of producing a method that cannot work.
+- **Silent drops left for M1** (none occurs in the reference spec; each needs F7 schema modelling or F1 spec
+  validation): `allOf` beside `properties`; `properties` with `additionalProperties`; a parameter with no or an
+  invalid `in`; a `requestBody` with no or empty `content`; a `default`-only response; a JSON success response
+  with no schema, typed `void`. M1 must refuse or model each one.
+- **Results at the M0 build**: 23 M0 cases pass (18 wire, 4 refuse, 1 build); 17 later cases fail as expected;
+  2 are skipped as `needsRealConfig`.
+

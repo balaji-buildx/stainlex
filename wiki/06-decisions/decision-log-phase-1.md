@@ -121,3 +121,33 @@ Decided by the user on 2026-10-28, when M0 execution started.
   - Nothing is pushed.
   - Commit messages carry no `Co-Authored-By` line.
   - The user decides when and how the branch is merged.
+
+---
+
+### D26 — A real-SDK parity check starts at M0 and grows each milestone
+
+Decided by the user on 2026-10-31, after a manual parity run against a real Stainless-generated SDK.
+
+- The first parity check no longer waits for M3. It is built at M0 and each milestone adds cases and removes
+  spec workarounds, as set out in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md).
+- It runs as a separate `pnpm test:parity`, after a one-time `pnpm parity:fetch`. It is not part of
+  `pnpm check` or the pre-push hook until it joins CI at M3.
+- M0's scope includes refusing what M0 cannot write (a non-JSON request body or response, and `stream`),
+  instead of writing code that cannot work.
+
+### D27 — The parity reference is the Anthropic TypeScript SDK 0.85.0
+
+Decided by the user on 2026-10-31. This amends [D19](#d19--phase-1-inputs-node-24-the-remaining-stack-settled-a-git-repository-synthetic-plus-real-fixtures).
+
+- lithic-node cannot be paired with the spec it was built from. Anthropic 0.85.0 can: the archived spec's
+  SHA-256 equals the hash in its original URL.
+- The config is derived mechanically from the SDK's `api.md`, because Stainless SDK repositories do not ship
+  `stainless.yml`.
+
+### D28 — A spec without `info.version` is a Warning, not an Error
+
+Decided by the user on 2026-10-31. This amends [F1](../02-spec/f01-openapi-ingestion.md).
+
+- Stainless accepted real specs with no `info.version`, so an unchanged Stainless spec must still build.
+- The finding stays `OAS/NotValid`, raised at Warning severity for this one problem. Every other shape
+  problem remains an Error.
