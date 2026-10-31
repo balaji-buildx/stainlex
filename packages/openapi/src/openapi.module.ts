@@ -2,6 +2,7 @@ import type { YamlSourceService } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 
 import type { IOpenapiModule } from './interfaces/i-openapi-module.js';
+import type { ISpecCombinerParts } from './interfaces/i-spec-combiner-parts.js';
 import { ComponentPlacementService } from './services/component-placement.service.js';
 import { InputHashService } from './services/input-hash.service.js';
 import { OpenApiNormaliserService } from './services/openapi-normaliser.service.js';
@@ -16,6 +17,8 @@ import { SpecParserService } from './services/spec-parser.service.js';
 import { SpecPointerService } from './services/spec-pointer.service.js';
 import { SpecTopLevelMergeService } from './services/spec-top-level-merge.service.js';
 import { SpecValidationService } from './services/spec-validation.service.js';
+import { Swagger2PointerMapService } from './services/swagger2-pointer-map.service.js';
+import { Swagger2UpgradeService } from './services/swagger2-upgrade.service.js';
 
 /**
  * Wires the openapi package: constructs its services and hands them to the composition root.
@@ -61,16 +64,15 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
         componentPlacementService,
         specPointerService,
       ),
-      specCombinerService: new SpecCombinerService({
+      swagger2UpgradeService: createSwagger2UpgradeService(
+        specPointerService,
+        specDiagnosticService,
+        referenceTargetService,
+      ),
+      specCombinerService: createSpecCombinerService({
         specPointerService,
         specDiagnosticService,
         componentPlacementService,
-        specTopLevelMergeService: new SpecTopLevelMergeService(
-          specPointerService,
-          specDiagnosticService,
-          componentPlacementService,
-          referenceTargetService,
-        ),
         referenceTargetService,
         originMappedPositionIndexService,
       }),
@@ -86,4 +88,47 @@ export function createOpenapiModule(yamlSourceService: YamlSourceService): IOpen
     inputHashService: new InputHashService(),
     specPointerService,
   };
+}
+
+/**
+ * Wires the Swagger 2 upgrade, which is the one stage that needs a service of its own beside the
+ * ones the loader shares.
+ */
+function createSwagger2UpgradeService(
+  specPointerService: SpecPointerService,
+  specDiagnosticService: SpecDiagnosticService,
+  referenceTargetService: ReferenceTargetService,
+): Swagger2UpgradeService {
+  return new Swagger2UpgradeService(
+    new Swagger2PointerMapService(specPointerService),
+    specDiagnosticService,
+    specPointerService,
+    referenceTargetService,
+  );
+}
+
+/**
+ * Wires the combiner and the top-level merge it runs.
+ *
+ * @param parts - the combiner's services other than the merge, which is built here.
+ * @returns the combiner.
+ */
+function createSpecCombinerService(
+  parts: Omit<ISpecCombinerParts, 'specTopLevelMergeService'>,
+): SpecCombinerService {
+  const {
+    specPointerService,
+    specDiagnosticService,
+    componentPlacementService,
+    referenceTargetService,
+  } = parts;
+  return new SpecCombinerService({
+    ...parts,
+    specTopLevelMergeService: new SpecTopLevelMergeService(
+      specPointerService,
+      specDiagnosticService,
+      componentPlacementService,
+      referenceTargetService,
+    ),
+  });
 }

@@ -100,16 +100,17 @@ describe('SpecLoaderService', () => {
     expect(spec?.positions.positionOf('/paths/~1nope')).toBeNull();
   });
 
-  it('a 2.0 document raises OpenAPISpecFatalError naming Swagger 2 support in M1', async () => {
-    const { diagnostics, stopped } = await load(fixturePath('swagger2.yaml'));
+  it('a 2.0 document is upgraded to 3.0 with one OAS/Swagger2Upgraded note', async () => {
+    const { spec, diagnostics, stopped } = await load(fixturePath('swagger2.yaml'));
 
-    expect(stopped).toBeInstanceOf(PipelineStoppedException);
-    expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]?.code).toBe('OpenAPISpecFatalError');
-    expect(diagnostics[0]?.severity).toBe('fatal');
-    expect(diagnostics[0]?.message).toContain('Swagger 2');
-    expect(diagnostics[0]?.message).toContain('M1');
+    expect(stopped).toBeNull();
+    expect(diagnostics.map(({ code }) => code)).toEqual(['OAS/Swagger2Upgraded']);
     expect(diagnostics[0]?.location.spec).toMatchObject({ line: 1, jsonPointer: '/swagger' });
+    expect(spec?.openapiVersion).toBe('3.0');
+    expect(spec?.positions.positionOf('/paths/~1pets/get')).toMatchObject({
+      line: 7,
+      jsonPointer: '/paths/~1pets/get',
+    });
   });
 
   it('raises a fatal at the syntax error of a malformed document', async () => {

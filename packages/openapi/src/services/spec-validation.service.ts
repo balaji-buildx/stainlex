@@ -16,8 +16,8 @@ const summaryKeywords: readonly string[] = ['if', 'anyOf', 'oneOf'];
  * Decides whether a parsed spec is a version stainlex reads and is shaped like the typed subset.
  *
  * @remarks
- * Two different failures, two different severities (ruling R25). A document that is not OpenAPI
- * 3.0.x or 3.1.x cannot be read at all, so it is fatal. A document of a supported version whose
+ * Two different failures, two different severities (ruling R25). A document that is not Swagger 2.0
+ * or OpenAPI 3.0.x or 3.1.x cannot be read at all, so it is fatal. A document of a supported version whose
  * nodes have the wrong shape is `OAS/NotValid`, an error per problem, so the user sees them all.
  * A missing `info.version` alone is `OAS/NotValid` at Warning severity, and the spec is used (D28).
  */
@@ -41,26 +41,26 @@ export class SpecValidationService {
   }
 
   /**
-   * Reads the version fields and accepts only OpenAPI 3.0.x and 3.1.x.
+   * Reads the version fields and accepts only Swagger 2.0 and OpenAPI 3.0.x and 3.1.x.
    *
    * @param data - the parsed spec.
    * @param positions - where each node sits, for the finding's location.
    * @param collector - receives the fatal finding.
-   * @returns the spec's major.minor version.
-   * @throws PipelineStoppedException when the spec is not a mapping, names no version, is Swagger 2
-   *   (told apart so the user is pointed at M1), or is any other version.
+   * @returns the spec's major.minor version. `2.0` is upgraded before anything else reads it.
+   * @throws PipelineStoppedException when the spec is not a mapping, names no version, is Swagger
+   *   1.x, or is any other version.
    */
   requireSupportedVersion(
     data: unknown,
     positions: IPointerPositionIndex,
     collector: DiagnosticCollector,
-  ): '3.0' | '3.1' {
+  ): '2.0' | '3.0' | '3.1' {
     if (!this.validateVersionProbe(data)) {
       return this.rejectUnreadableProbe(positions, collector);
     }
-    const { openapi, swagger } = data;
+    const { openapi, swagger, swaggerVersion } = data;
     if (openapi === undefined) {
-      return this.rejectMissingOpenapi(swagger, positions, collector);
+      return this.acceptSwagger(swagger, swaggerVersion, positions, collector);
     }
     return this.parseOpenapiVersion(openapi, positions, collector);
   }
@@ -144,23 +144,37 @@ export class SpecValidationService {
     );
   }
 
-  private rejectMissingOpenapi(
+  private acceptSwagger(
     swagger: string | number | undefined,
+    swaggerVersion: string | number | undefined,
     positions: IPointerPositionIndex,
     collector: DiagnosticCollector,
-  ): never {
-    if (swagger === undefined) {
+  ): '2.0' {
+    if (swagger !== undefined && swaggerTwoVersion.test(String(swagger))) {
+      return '2.0';
+    }
+    if (swagger !== undefined) {
       return this.rejectUnreadable(
         collector,
         positions,
-        '',
-        'The spec has neither an openapi nor a swagger field, so its format is unknown.',
+        '/swagger',
+        `The swagger version ${JSON.stringify(swagger)} is not supported: stainlex reads Swagger 2.0 and OpenAPI 3.0.x and 3.1.x.`,
       );
     }
-    const message = swaggerTwoVersion.test(String(swagger))
-      ? 'Swagger 2 documents are not supported yet: Swagger 2 support lands in M1. Convert the spec to OpenAPI 3.0 for now.'
-      : `The swagger version ${JSON.stringify(swagger)} is not supported: stainlex reads OpenAPI 3.0.x and 3.1.x.`;
-    return this.rejectUnreadable(collector, positions, '/swagger', message);
+    if (swaggerVersion !== undefined) {
+      return this.rejectUnreadable(
+        collector,
+        positions,
+        '/swaggerVersion',
+        `Swagger 1.x documents (swaggerVersion ${JSON.stringify(swaggerVersion)}) are not supported: stainlex reads Swagger 2.0 and OpenAPI 3.0.x and 3.1.x.`,
+      );
+    }
+    return this.rejectUnreadable(
+      collector,
+      positions,
+      '',
+      'The spec has neither an openapi nor a swagger field, so its format is unknown.',
+    );
   }
 
   /**

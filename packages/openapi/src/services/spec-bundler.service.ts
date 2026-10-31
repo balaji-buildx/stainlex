@@ -89,6 +89,28 @@ export class SpecBundlerService {
   }
 
   /**
+   * Takes a root as one document without following its references: a Swagger 2 spec, which is
+   * upgraded as it stands, because the bundler places components where OpenAPI 3 keeps them.
+   *
+   * @param root - the root file as read.
+   * @param parsed - the root parsed, already known to be a mapping.
+   * @returns the root's data, one origin for the whole of it, and its own position index.
+   * @throws Error when the parsed root is not a mapping, which would be a parser fault.
+   */
+  adoptWithoutBundling(root: ISpecSourceFile, parsed: IParsedSpec): IBundledSpec {
+    const rootFile = this.referenceTargetService.toLoadedFile(root.path, parsed);
+    if (!this.componentPlacementService.isJsonObject(rootFile.data)) {
+      throw new Error(`the parsed spec file ${rootFile.file} is not a mapping`);
+    }
+    return {
+      data: rootFile.data,
+      origins: [{ pointerPrefix: '', file: rootFile.file, sourcePointer: '' }],
+      sourceFiles: [root],
+      positionsByFile: new Map([[rootFile.file, parsed.positions]]),
+    };
+  }
+
+  /**
    * Copies a node into the bundle, rewriting every relative reference in it.
    */
   private rewriteNode(node: JsonValue, context: IBundleContext, run: IBundleRun): JsonValue {

@@ -145,6 +145,23 @@ export class SpecDiagnosticService {
     );
   }
 
+  /**
+   * Records that a Swagger 2.0 spec was upgraded to OpenAPI 3.0 in memory. The run carries on.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `swagger` field, or `null` when it cannot be placed.
+   */
+  reportSwagger2Upgraded(collector: DiagnosticCollector, location: ISpecLocation | null): void {
+    collector.add(
+      this.build(
+        'OAS/Swagger2Upgraded',
+        DiagnosticSeverity.note,
+        location,
+        'The spec is Swagger 2.0, so stainlex upgraded it to OpenAPI 3.0 in memory. The file is not changed, and locations still point at it.',
+      ),
+    );
+  }
+
   private build(
     code: string,
     severity: DiagnosticSeverity,

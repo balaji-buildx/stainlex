@@ -237,8 +237,11 @@ export class ReferenceTargetService {
 
   /**
    * Whether parsed data is plain JSON all the way down: what YAML parsed to plain data holds.
+   *
+   * @param value - the data.
+   * @returns the narrowing.
    */
-  private isJsonValue(value: unknown): value is JsonValue {
+  isJsonValue(value: unknown): value is JsonValue {
     if (Array.isArray(value)) {
       return value.every((item: unknown) => this.isJsonValue(item));
     }

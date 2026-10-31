@@ -19,6 +19,11 @@
     "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
-    "ajv": "^8.20.0"
+    "ajv": "^8.20.0",
+    "swagger2openapi": "^7.0.8"
+  },
+  "devDependencies": {
+    "@types/swagger2openapi": "^7.0.4",
+    "openapi-types": "12.1.3"
   }
 }

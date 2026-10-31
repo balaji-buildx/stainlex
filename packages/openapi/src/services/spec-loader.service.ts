@@ -10,11 +10,12 @@ import type { ISpecLoadRequest } from '../interfaces/i-spec-load-request.js';
 import type { ISpecLoaderParts } from '../interfaces/i-spec-loader-parts.js';
 
 /**
- * Reads an OpenAPI 3.0 or 3.1 spec, with every file its relative `$ref`s reach, into a typed
+ * Reads a Swagger 2.0, OpenAPI 3.0 or OpenAPI 3.1 spec, with every file its relative `$ref`s reach, into a typed
  * document that remembers which file and line each node came from.
  *
  * @remarks
- * A spec it cannot use is a fatal diagnostic at the best known position; a repeated key is an error
+ * A Swagger 2.0 spec is upgraded to OpenAPI 3.0 in memory, and its locations still point at the
+ * Swagger file. A spec it cannot use is a fatal diagnostic at the best known position; a repeated key is an error
  * and loading carries on. Relative file references are bundled in here; internal references are
  * neither followed nor checked: the reference resolver does that, when the SDK model asks.
  */
@@ -39,7 +40,7 @@ export class SpecLoaderService {
    *   `openapiVersion` are the first root's.
    * @throws PipelineStoppedException when a root file is missing or cannot be read (a
    *   directory, no permission), when it or a referenced file is not well-formed YAML or JSON, or
-   *   when a root is not OpenAPI 3.0.x or 3.1.x.
+   *   when a root is not Swagger 2.0 or OpenAPI 3.0.x or 3.1.x, or Swagger 2.0 cannot be upgraded.
    * @throws Error when the request names no root, which is a caller fault.
    */
   async load(
@@ -78,7 +79,7 @@ export class SpecLoaderService {
   }
 
   /**
-   * Reads, parses, version-checks and bundles one root spec.
+   * Reads, parses, version-checks and bundles one root spec, upgrading it first when it is Swagger 2.0.
    *
    * @param path - the root spec file.
    * @param collector - receives every finding.
@@ -101,12 +102,18 @@ export class SpecLoaderService {
       parsed.positions,
       collector,
     );
-    const bundled = this.parts.specBundlerService.bundle(
-      { path, rawBytes, isRemote: false },
-      parsed,
-      collector,
-    );
-    return { bundled, openapiVersion };
+    const source = { path, rawBytes, isRemote: false };
+    if (openapiVersion === '2.0') {
+      const bundled = await this.parts.swagger2UpgradeService.upgrade(
+        this.parts.specBundlerService.adoptWithoutBundling(source, parsed),
+        collector,
+      );
+      return { bundled, openapiVersion: '3.0' };
+    }
+    return {
+      bundled: this.parts.specBundlerService.bundle(source, parsed, collector),
+      openapiVersion,
+    };
   }
 
   /**

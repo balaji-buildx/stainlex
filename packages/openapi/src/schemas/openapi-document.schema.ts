@@ -197,13 +197,14 @@ export const openApiSchemaObjectSchema: SchemaObject = {
 };
 
 /**
- * The JSON Schema for the two version fields, read before anything else so that a Swagger 2 file
- * is told so instead of being rejected for lacking `openapi`.
+ * The JSON Schema for the version fields, read before anything else so that a Swagger file is told
+ * so instead of being rejected for lacking `openapi`.
  */
 export const versionProbeSchema: SchemaObject = {
   type: 'object',
   properties: {
     openapi: { type: ['string', 'number'] },
     swagger: { type: ['string', 'number'] },
+    swaggerVersion: { type: ['string', 'number'] },
   },
 };
