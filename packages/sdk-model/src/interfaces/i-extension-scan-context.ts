@@ -1,9 +1,17 @@
+import type { IEndpoint } from './i-endpoint.js';
+import type { IExtensionScanTargets } from './i-extension-scan-targets.js';
+
 /**
- * The targets an extension scan judges `Config/NotYetHonoured` severity by (F2's tiers).
+ * Everything an extension scan judges `Config/NotYetHonoured` severity by: which targets generate,
+ * and which parts of the spec they write.
+ *
+ * @remarks
+ * F2's Error tier is for a key that would change a generated target's output. An extension on a node
+ * no generated target writes changes nothing, so it is a Note.
  */
-export interface IExtensionScanContext {
-  /** The targets the config enables, shipped or not. */
-  enabledTargets: readonly string[];
-  /** The enabled targets that also have a writer: the ones whose output an unhonoured extension would change. */
-  generatedTargets: readonly string[];
+export interface IExtensionScanContext extends IExtensionScanTargets {
+  /** The endpoints a configured method is bound to: their parameters, bodies and responses are written. */
+  writtenEndpoints: readonly IEndpoint[];
+  /** The `$ref` of every declared model, such as `#/components/schemas/Account`. */
+  writtenModelReferences: readonly string[];
 }

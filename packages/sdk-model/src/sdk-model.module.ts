@@ -12,6 +12,7 @@ import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelNamingService } from './services/model-naming.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
+import { SpecReachabilityService } from './services/spec-reachability.service.js';
 import { TypeReferenceService } from './services/type-reference.service.js';
 
 /**
@@ -38,9 +39,12 @@ export function createSdkModelModule(
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
     endpointAccountingService: new EndpointAccountingService(openapiModule.specPointerService),
     extensionScanService: new ExtensionScanService(
-      openapiModule.specPointerService,
-      configModule.keyOwnershipRegistryService,
-      configModule.unhonouredKeyReportService,
+      {
+        specPointerService: openapiModule.specPointerService,
+        keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
+        unhonouredKeyReportService: configModule.unhonouredKeyReportService,
+        specReachabilityService: new SpecReachabilityService(openapiModule.specPointerService),
+      },
       honouredExtensions,
     ),
     modelDefinitionService: new ModelDefinitionService(

@@ -73,7 +73,7 @@ async function loadAcmeModel(): Promise<ISdkModel> {
       spec,
       configDocument,
       config,
-      extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
     },
     collector,
   );

@@ -1,0 +1,19 @@
+import type { KeyOwnershipRegistryService, UnhonouredKeyReportService } from '@stainlex/config';
+import type { SpecPointerService } from '@stainlex/openapi';
+
+import type { SpecReachabilityService } from '../services/spec-reachability.service.js';
+
+/**
+ * The services the extension scan runs, grouped because they travel together and the constructor
+ * would otherwise pass the parameter cap.
+ */
+export interface IExtensionScanParts {
+  /** Writes the pointer that locates each finding. */
+  specPointerService: SpecPointerService;
+  /** Suggests the catalogued name a typo was meant to be. */
+  keyOwnershipRegistryService: KeyOwnershipRegistryService;
+  /** Decides the F2 severity tier for an unhonoured extension. */
+  unhonouredKeyReportService: UnhonouredKeyReportService;
+  /** Says which parts of the spec a generated target writes. */
+  specReachabilityService: SpecReachabilityService;
+}

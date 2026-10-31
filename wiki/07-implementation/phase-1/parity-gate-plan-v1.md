@@ -158,4 +158,9 @@ The v1 text above is kept. These changes came out of building M0:
   with no schema, typed `void`. M1 must refuse or model each one.
 - **Results at the M0 build**: 23 M0 cases pass (18 wire, 4 refuse, 1 build); 17 later cases fail as expected;
   2 are skipped as `needsRealConfig`.
+- **No adaptation for spec extensions (model plan task 14)**: the real spec carries `x-stainless-skip`,
+  `-naming`, `-deprecation-message`, `-renameMap`, `-nominal` and `-pagination-property`, unhonoured until
+  M1b. None is on a node the M0 config's methods or models reach, so each is a `Config/NotYetHonoured`
+  Note (F2's tiers judge by reach), and the M0 build needs no adaptation. When a later config reaches one,
+  add a named adaptation here, removed by its honouring feature (F6, F7, F13).
 

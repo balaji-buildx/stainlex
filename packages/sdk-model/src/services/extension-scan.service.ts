@@ -1,15 +1,6 @@
-import type {
-  IJsonObject,
-  JsonValue,
-  KeyOwnershipRegistryService,
-  UnhonouredKeyReportService,
-} from '@stainlex/config';
-import {
-  type DiagnosticCollector,
-  DiagnosticSeverity,
-  type IDiagnostic,
-} from '@stainlex/diagnostics';
-import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
+import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
+import type { ISpecDocument } from '@stainlex/openapi';
 
 import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
 import { extensionShapeRules } from '../constants/extension-shape-rules.constant.js';
@@ -18,8 +9,10 @@ import { specDataKeys, specNodeChildren } from '../constants/spec-node-children.
 import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
 import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
 import type { IExtensionDefinition } from '../interfaces/i-extension-definition.js';
+import type { IExtensionFinding } from '../interfaces/i-extension-finding.js';
 import type { IExtensionNode } from '../interfaces/i-extension-node.js';
 import type { IExtensionScanContext } from '../interfaces/i-extension-scan-context.js';
+import type { IExtensionScanParts } from '../interfaces/i-extension-scan-parts.js';
 import type { IExtensionSite } from '../interfaces/i-extension-site.js';
 import type { IExtensionWalk } from '../interfaces/i-extension-walk.js';
 
@@ -43,7 +36,9 @@ const stainlessExtensionPrefix = 'x-stainless-';
  * 2. a placement the node does not hold: `OAS/ExtensionMisplaced`;
  * 3. a value of the wrong JSON kind (for an extension whose owner has no code for it):
  *    `OAS/ExtensionShapeInvalid`;
- * 4. an extension missing from the honoured list: `Config/NotYetHonoured`, tiered by F2.
+ * 4. an extension missing from the honoured list: `Config/NotYetHonoured`, tiered by F2: a Note
+ *    when no generated target writes the node (nothing a configured method or declared model
+ *    reaches, `$ref`s followed), otherwise the output-effect tier.
  *
  * Keys under `example`, `default` and the like, and the values of extensions, are data and are not
  * read.
@@ -56,15 +51,11 @@ export class ExtensionScanService {
   private readonly catalogueNames: readonly string[] = extensionCatalogue.map(({ name }) => name);
 
   /**
-   * @param specPointerService - writes the pointer that locates each finding.
-   * @param keyOwnershipRegistryService - suggests the catalogued name a typo was meant to be.
-   * @param unhonouredKeyReportService - decides F2's severity tier for an unhonoured extension.
+   * @param parts - the services the scan runs.
    * @param honouredExtensions - the catalogued extensions stainlex acts on today.
    */
   constructor(
-    private readonly specPointerService: SpecPointerService,
-    private readonly keyOwnershipRegistryService: KeyOwnershipRegistryService,
-    private readonly unhonouredKeyReportService: UnhonouredKeyReportService,
+    private readonly parts: IExtensionScanParts,
     private readonly honouredExtensions: readonly string[],
   ) {}
 
@@ -72,19 +63,28 @@ export class ExtensionScanService {
    * Scans one spec and reports what is wrong with its extensions.
    *
    * @param spec - the loaded spec, whose bundled document is read.
-   * @param context - the enabled and generated targets that set `Config/NotYetHonoured`'s tier.
+   * @param context - the targets generated and the endpoints and models they write, which set
+   *   `Config/NotYetHonoured`'s tier.
    * @param collector - receives the findings, each located at its key in the spec (or at the
    *   transform that wrote it).
    */
   scan(spec: ISpecDocument, context: IExtensionScanContext, collector: DiagnosticCollector): void {
     const walk: IExtensionWalk = { sites: [], requestBodyReferences: new Set() };
     this.collectSites(spec.bundledDocument, SpecNodeKind.root, [], walk);
+    const writtenRoots = this.parts.specReachabilityService.listWrittenRoots(
+      spec.bundledDocument,
+      context,
+    );
     for (const site of walk.sites) {
-      const finding = this.judgeSite(site, walk.requestBodyReferences, context);
+      const isWritten = this.parts.specReachabilityService.isWritten(
+        writtenRoots,
+        site.nodePointer,
+      );
+      const finding = this.judgeSite(site, walk.requestBodyReferences, context, isWritten);
       if (finding !== null) {
         collector.add({
           ...finding,
-          location: this.specPointerService.locateNode(spec.positions, site.keyPointer),
+          location: this.parts.specPointerService.locateNode(spec.positions, site.keyPointer),
           target: null,
         });
       }
@@ -162,8 +162,8 @@ export class ExtensionScanService {
       walk.sites.push({
         ...owner,
         name,
-        nodePointer: this.specPointerService.format(owner.segments),
-        keyPointer: this.specPointerService.format([...owner.segments, name]),
+        nodePointer: this.parts.specPointerService.format(owner.segments),
+        keyPointer: this.parts.specPointerService.format([...owner.segments, name]),
       });
     }
   }
@@ -171,6 +171,7 @@ export class ExtensionScanService {
   /**
    * Decides what, if anything, is wrong with one extension.
    *
+   * @param isWritten - whether a generated target writes the node the extension sits on.
    * @returns the finding without its location, or `null` when the extension is placed, shaped and
    *   honoured correctly.
    */
@@ -178,7 +179,8 @@ export class ExtensionScanService {
     site: IExtensionSite,
     requestBodyReferences: ReadonlySet<string>,
     context: IExtensionScanContext,
-  ): Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix'> | null {
+    isWritten: boolean,
+  ): IExtensionFinding | null {
     const definition = this.catalogueByName.get(site.name);
     if (definition === undefined) {
       return this.buildUndocumentedFinding(site.name);
@@ -203,13 +205,14 @@ export class ExtensionScanService {
     }
     return this.honouredExtensions.includes(site.name)
       ? null
-      : this.buildNotYetHonouredFinding(definition, context);
+      : this.buildNotYetHonouredFinding(definition, context, isWritten);
   }
 
-  private buildUndocumentedFinding(
-    name: string,
-  ): Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix'> {
-    const suggestion = this.keyOwnershipRegistryService.findNearestName(name, this.catalogueNames);
+  private buildUndocumentedFinding(name: string): IExtensionFinding {
+    const suggestion = this.parts.keyOwnershipRegistryService.findNearestName(
+      name,
+      this.catalogueNames,
+    );
     return {
       code: 'Config/UndocumentedKey',
       severity: DiagnosticSeverity.warning,
@@ -221,12 +224,18 @@ export class ExtensionScanService {
   private buildNotYetHonouredFinding(
     definition: IExtensionDefinition,
     context: IExtensionScanContext,
-  ): Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix'> {
-    const outcome = this.unhonouredKeyReportService.resolveExtensionTier(
-      definition.owner,
-      context.enabledTargets,
-      context.generatedTargets,
-    );
+    isWritten: boolean,
+  ): IExtensionFinding {
+    const outcome = isWritten
+      ? this.parts.unhonouredKeyReportService.resolveExtensionTier(
+          definition.owner,
+          context.enabledTargets,
+          context.generatedTargets,
+        )
+      : {
+          severity: DiagnosticSeverity.note,
+          reason: 'no generated target writes the node it sits on',
+        };
     return {
       code: 'Config/NotYetHonoured',
       severity: outcome.severity,
@@ -250,15 +259,22 @@ export class ExtensionScanService {
     return [...placements, ...this.listContentPlacements(site.node, placements)];
   }
 
-  /** Lists what an object's own `enum` and `type` add to the placements its position gave it. */
+  /**
+   * Lists what an object's own `enum`, `const` and `type` add to the placements its position gave it.
+   *
+   * @remarks
+   * A `const` is a one-value enum: the reference Anthropic spec puts `x-stainless-nominal` on
+   * `{const, description}` union variants (UNCONFIRMED, D38).
+   */
   private listContentPlacements(
     node: IJsonObject,
     placements: readonly ExtensionPlacement[],
   ): readonly ExtensionPlacement[] {
     const contentPlacements: ExtensionPlacement[] = [];
-    if (placements.includes(ExtensionPlacement.schema) && Array.isArray(node.enum)) {
+    const enumValues = this.listEnumValues(node);
+    if (placements.includes(ExtensionPlacement.schema) && enumValues !== null) {
       contentPlacements.push(ExtensionPlacement.enumSchema);
-      if (node.enum.length === 1) {
+      if (enumValues.length === 1) {
         contentPlacements.push(ExtensionPlacement.singleValueEnum);
       }
     }
@@ -266,6 +282,15 @@ export class ExtensionScanService {
       contentPlacements.push(ExtensionPlacement.arrayProperty);
     }
     return contentPlacements;
+  }
+
+  /** Reads a schema's `enum`, or its `const` as the one-value enum it is; `null` for neither. */
+  private listEnumValues(node: IJsonObject): readonly JsonValue[] | null {
+    if (Object.hasOwn(node, 'const')) {
+      return [node.const ?? null];
+    }
+    const enumValues = node.enum;
+    return enumValues !== undefined && this.isJsonArray(enumValues) ? enumValues : null;
   }
 
   private isArrayType(type: JsonValue | undefined): boolean {

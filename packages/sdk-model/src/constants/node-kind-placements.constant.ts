@@ -8,7 +8,8 @@ import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
  * @remarks
  * A kind not listed holds none: an extension on it is misplaced. Any property can be a pagination
  * property, because the pagination scheme that would single one out lives in the config and the scan
- * has not read it (UNCONFIRMED, D38).
+ * has not read it (UNCONFIRMED, D38). So can a parameter schema: the reference Anthropic spec puts
+ * `x-stainless-pagination-property` on request query-parameter schemas (UNCONFIRMED, D38).
  */
 export const nodeKindPlacements: Readonly<
   Partial<Record<SpecNodeKind, readonly ExtensionPlacement[]>>
@@ -19,6 +20,10 @@ export const nodeKindPlacements: Readonly<
   [SpecNodeKind.requestBodyMediaType]: [ExtensionPlacement.mediaType],
   [SpecNodeKind.securityScheme]: [ExtensionPlacement.securityScheme],
   [SpecNodeKind.schema]: [ExtensionPlacement.schema],
+  [SpecNodeKind.parameterSchema]: [
+    ExtensionPlacement.schema,
+    ExtensionPlacement.paginationProperty,
+  ],
   [SpecNodeKind.requestBodySchema]: [
     ExtensionPlacement.schema,
     ExtensionPlacement.requestBodySchema,

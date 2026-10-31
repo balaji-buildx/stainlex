@@ -48,7 +48,7 @@ export async function loadAcmeFixture(): Promise<IAcmeFixture> {
       spec,
       configDocument,
       config,
-      extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
     },
     collector,
   );

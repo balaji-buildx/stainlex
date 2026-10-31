@@ -79,7 +79,7 @@ async function buildWithTransforms(transformLines: string): Promise<IBuildOutcom
       spec,
       configDocument,
       config,
-      extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
     },
     collector,
   );

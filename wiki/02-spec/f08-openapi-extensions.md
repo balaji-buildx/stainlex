@@ -78,6 +78,16 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
   - `x-stainless-auth` is documented only inside the config's `security_schemes` (S3).
   - Whether it is also read from `components.securitySchemes` is UNCONFIRMED. Stainlex reads it in both
     places, with config winning.
+- **Two placements are widened beyond S1's table, from real usage (UNCONFIRMED, D38).** The Anthropic
+  OpenAPI spec the parity gate uses (`test/parity/anthropic-0.85.0`, SDK 0.85.0) carries both:
+  - `x-stainless-nominal` on `{const, description}` union variants: a `const` schema holds the enum
+    and single-value-enum placements.
+  - `x-stainless-pagination-property` on request query-parameter schemas: a parameter's schema holds
+    the pagination-property placement. Any property also does, because the pagination scheme is in
+    the config.
+- **`Config/NotYetHonoured` for an extension follows F2's tiers by reach.** An extension on a node no
+  generated target writes (nothing under a configured method's operation or a declared model, `$ref`s
+  followed) is a Note. Only a reachable one takes the output-effect tier.
 
 **Stainless behaviour honoured**
 - The catalogue, placements and shapes come from S1. `x-enum-descriptions` comes from S11, and

@@ -63,7 +63,7 @@ export const specNodeChildren: Readonly<Record<SpecNodeKind, ISpecNodeChildren>>
   },
   [SpecNodeKind.parameterList]: { named: {}, other: SpecNodeKind.parameter, isNameMap: true },
   [SpecNodeKind.parameter]: {
-    named: { schema: SpecNodeKind.schema, content: SpecNodeKind.contentMap },
+    named: { schema: SpecNodeKind.parameterSchema, content: SpecNodeKind.contentMap },
     other: SpecNodeKind.other,
     isNameMap: false,
   },
@@ -130,6 +130,7 @@ export const specNodeChildren: Readonly<Record<SpecNodeKind, ISpecNodeChildren>>
   },
   [SpecNodeKind.securityScheme]: { named: {}, other: SpecNodeKind.other, isNameMap: false },
   [SpecNodeKind.schema]: schemaChildren,
+  [SpecNodeKind.parameterSchema]: schemaChildren,
   [SpecNodeKind.requestBodySchema]: schemaChildren,
   [SpecNodeKind.propertiesMap]: { named: {}, other: SpecNodeKind.property, isNameMap: true },
   [SpecNodeKind.property]: schemaChildren,

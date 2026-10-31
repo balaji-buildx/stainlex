@@ -32,9 +32,8 @@ export class SdkModelBuilderService {
    * @returns the SDK model.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
-    const { spec, configDocument, config, extensionScanContext } = source;
+    const { spec, configDocument, config } = source;
     const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
-    this.parts.extensionScanService.scan(spec, extensionScanContext, collector);
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
     const endpoints = endpointAccountingService.listEndpoints(spec);
     const declaredModels = modelDefinitionService.resolveDeclaredModels(config, keyOrder, {
@@ -51,6 +50,16 @@ export class SdkModelBuilderService {
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
     };
     const resources = this.parts.resourceMappingService.mapResources(context);
+    const boundEndpointKeys = this.collectBoundEndpointKeys(resources);
+    this.parts.extensionScanService.scan(
+      spec,
+      {
+        ...source.extensionScanTargets,
+        writtenEndpoints: endpoints.filter(({ key }) => boundEndpointKeys.has(key)),
+        writtenModelReferences: declaredModels.map(({ reference }) => reference),
+      },
+      collector,
+    );
     return {
       client: this.parts.clientModelService.buildClient(context),
       resources,
@@ -58,7 +67,7 @@ export class SdkModelBuilderService {
       configuredEndpointCount: endpointAccountingService.reportNotConfigured(
         spec,
         endpoints,
-        this.collectBoundEndpointKeys(resources),
+        boundEndpointKeys,
         collector,
       ),
       specHash: inputHashService.hashSpecSources(spec.sourceFiles),

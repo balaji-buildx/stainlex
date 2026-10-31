@@ -31,6 +31,7 @@ export enum SpecNodeKind {
   securitySchemesMap = 'securitySchemesMap',
   securityScheme = 'securityScheme',
   schema = 'schema',
+  parameterSchema = 'parameterSchema',
   requestBodySchema = 'requestBodySchema',
   propertiesMap = 'propertiesMap',
   property = 'property',

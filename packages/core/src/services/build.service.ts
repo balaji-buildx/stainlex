@@ -188,7 +188,7 @@ export class BuildService {
       spec,
       configDocument,
       config,
-      extensionScanContext: { enabledTargets, generatedTargets },
+      extensionScanTargets: { enabledTargets, generatedTargets },
     };
   }
 

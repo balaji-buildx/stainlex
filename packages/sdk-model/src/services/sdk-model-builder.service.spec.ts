@@ -64,7 +64,7 @@ async function loadSource(
     spec,
     configDocument,
     config,
-    extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+    extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
   };
 }
 

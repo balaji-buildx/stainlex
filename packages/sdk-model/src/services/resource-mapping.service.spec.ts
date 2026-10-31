@@ -65,7 +65,7 @@ async function buildWithMethods(fileName: string, methodLines: string): Promise<
       spec,
       configDocument,
       config,
-      extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
     },
     collector,
   );
@@ -176,7 +176,7 @@ describe('ResourceMappingService media types', () => {
         spec,
         configDocument,
         config,
-        extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+        extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
       },
       collector,
     );

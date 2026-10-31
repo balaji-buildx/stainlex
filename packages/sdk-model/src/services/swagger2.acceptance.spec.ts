@@ -53,7 +53,7 @@ async function buildPetstore(specFile: string): Promise<IBuildOutcome> {
       spec,
       configDocument,
       config,
-      extensionScanContext: { enabledTargets: [], generatedTargets: [] },
+      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
     },
     collector,
   );

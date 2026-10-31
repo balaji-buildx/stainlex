@@ -22,8 +22,10 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
-import type { IExtensionScanContext } from '../interfaces/i-extension-scan-context.js';
+import type { IExtensionScanTargets } from '../interfaces/i-extension-scan-targets.js';
+import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
+import { SpecReachabilityService } from './spec-reachability.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const openapiModule = createOpenapiModule(yamlSourceService);
@@ -36,14 +38,20 @@ const unhonouredKeyReportService = new UnhonouredKeyReportService(
   undocumentedEffectKeys,
 );
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-extension-scan-'));
-const typescriptOnly: IExtensionScanContext = {
+const typescriptOnly: IExtensionScanTargets = {
   enabledTargets: ['typescript'],
   generatedTargets: ['typescript'],
 };
 
 interface IScanOptions {
-  context?: IExtensionScanContext;
+  targets?: IExtensionScanTargets;
   transforms?: readonly ITransformConfig[];
+  /** The honoured extensions; none by default. */
+  honoured?: readonly string[];
+  /** The component schemas a declared model names; every one by default. */
+  writtenModels?: readonly string[];
+  /** Whether every endpoint is bound to a method; true by default. */
+  hasWrittenEndpoints?: boolean;
 }
 
 afterAll(() => {
@@ -55,7 +63,7 @@ afterAll(() => {
  * placement is `Config/NotYetHonoured`.
  *
  * @param specLines - the spec after its `openapi` and `info` header, already indented.
- * @param options - the scan context and any transforms.
+ * @param options - the targets, the written endpoints and models, any transforms and honoured list.
  * @returns every diagnostic the scan raised.
  */
 async function scan(
@@ -80,12 +88,30 @@ async function scan(
   if (spec === null) {
     throw new Error(`the spec did not load: ${JSON.stringify(collector.list())}`);
   }
+  const { specPointerService } = openapiModule;
+  const writtenEndpoints =
+    options.hasWrittenEndpoints === false
+      ? []
+      : new EndpointAccountingService(specPointerService).listEndpoints(spec);
+  const writtenModels =
+    options.writtenModels ?? Object.keys(spec.document.components?.schemas ?? {});
   new ExtensionScanService(
-    openapiModule.specPointerService,
-    keyOwnershipRegistryService,
-    unhonouredKeyReportService,
-    [],
-  ).scan(spec, options.context ?? typescriptOnly, collector);
+    {
+      specPointerService,
+      keyOwnershipRegistryService,
+      unhonouredKeyReportService,
+      specReachabilityService: new SpecReachabilityService(specPointerService),
+    },
+    options.honoured ?? [],
+  ).scan(
+    spec,
+    {
+      ...(options.targets ?? typescriptOnly),
+      writtenEndpoints,
+      writtenModelReferences: writtenModels.map((name) => `#/components/schemas/${name}`),
+    },
+    collector,
+  );
   return collector.list();
 }
 
@@ -165,10 +191,10 @@ describe('ExtensionScanService', () => {
       '        name: { type: string, x-stainless-terraform-configurability: computed }',
     ];
     const unshipped = await scan(lines, {
-      context: { enabledTargets: ['typescript', 'terraform'], generatedTargets: ['typescript'] },
+      targets: { enabledTargets: ['typescript', 'terraform'], generatedTargets: ['typescript'] },
     });
     const generated = await scan(lines, {
-      context: { enabledTargets: ['terraform'], generatedTargets: ['terraform'] },
+      targets: { enabledTargets: ['terraform'], generatedTargets: ['terraform'] },
     });
     const featureOwned = await scan([...accountSchema, '      x-stainless-skip: true']);
 
@@ -286,6 +312,88 @@ describe('ExtensionScanService', () => {
       '      properties:',
       '        x-stainless-bogus: { type: string }',
     ]);
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it('an unhonoured extension is a Note on a schema no method or model reaches, an Error on one a method returns', async () => {
+    const lines = [
+      'paths:',
+      '  /accounts:',
+      '    get:',
+      '      responses:',
+      '        "200":',
+      '          description: ok',
+      '          content:',
+      '            application/json:',
+      '              schema: { $ref: "#/components/schemas/Used" }',
+      'components:',
+      '  schemas:',
+      '    Used: { type: object, properties: { part: { $ref: "#/components/schemas/Nested" } } }',
+      '    Nested: { type: object, x-stainless-skip: true }',
+      '    Unused: { type: object, x-stainless-skip: true }',
+    ];
+
+    const diagnostics = await scan(lines, { writtenModels: [] });
+
+    expect(
+      diagnostics.map(({ severity, location }) => [severity, location.spec?.jsonPointer]),
+    ).toEqual([
+      [DiagnosticSeverity.error, '/components/schemas/Nested/x-stainless-skip'],
+      [DiagnosticSeverity.note, '/components/schemas/Unused/x-stainless-skip'],
+    ]);
+  });
+
+  it('an extension on an operation no method binds is a Note; a declared model makes its schema written', async () => {
+    const lines = [
+      'paths:',
+      '  /accounts:',
+      '    get: { x-stainless-snippets: {}, responses: { "200": { description: ok } } }',
+      'components:',
+      '  schemas:',
+      '    Account: { type: object, x-stainless-skip: true }',
+    ];
+
+    const unbound = await scan(lines, { hasWrittenEndpoints: false, writtenModels: [] });
+    const declared = await scan(lines, { hasWrittenEndpoints: false });
+
+    expect(unbound.map(({ severity }) => severity)).toEqual([
+      DiagnosticSeverity.note,
+      DiagnosticSeverity.note,
+    ]);
+    expect(declared.map(({ severity }) => severity)).toEqual([
+      DiagnosticSeverity.error,
+      DiagnosticSeverity.note,
+    ]);
+  });
+
+  it('reads x-stainless-nominal on a const union variant and x-stainless-pagination-property on a query parameter schema as placed', async () => {
+    const diagnostics = await scan([
+      'paths:',
+      '  /accounts:',
+      '    get:',
+      '      parameters:',
+      '        - name: after_id',
+      '          in: query',
+      '          schema: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+      '      responses: { "200": { description: ok } }',
+      'components:',
+      '  schemas:',
+      '    Either:',
+      '      anyOf:',
+      '        - { const: a, description: A, x-stainless-nominal: true }',
+    ]);
+
+    expect(diagnostics.map(({ code }) => code)).toEqual([
+      'Config/NotYetHonoured',
+      'Config/NotYetHonoured',
+    ]);
+  });
+
+  it('is silent about an extension in the honoured list', async () => {
+    const diagnostics = await scan([...accountSchema, '      x-stainless-skip: true'], {
+      honoured: ['x-stainless-skip'],
+    });
 
     expect(diagnostics).toEqual([]);
   });
