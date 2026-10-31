@@ -8,9 +8,15 @@ import type { IPointerPositionIndex } from './i-pointer-position-index.js';
 export interface ILoadedSpecFile {
   /** The file's identity: its real path, lower-cased on Windows, so two spellings are one file. */
   key: string;
-  /** The path it was read from, which relative references in it resolve against. */
+  /**
+   * The path it was read from, which relative references in it resolve against. For a remote
+   * document, the URL it was finally served from after any redirects.
+   */
   path: string;
-  /** The same path with `/` separators, as every location names it. */
+  /**
+   * The same path with `/` separators, as every location names it. For a remote document, the URL
+   * that was asked for.
+   */
   file: string;
   /** The parsed file as plain JSON data, narrowed when it was parsed. */
   data: JsonValue;

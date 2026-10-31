@@ -291,8 +291,13 @@ class FakeRemoteDocumentFetcher implements IRemoteDocumentFetcher {
 
   /**
    * @param bodiesByUrl - the text each URL answers with. Any other URL fails.
+   * @param finalUrlsByUrl - where a URL is redirected to before its body is served; a URL not
+   *   listed is served where it was asked for.
    */
-  constructor(private readonly bodiesByUrl: ReadonlyMap<string, string>) {}
+  constructor(
+    private readonly bodiesByUrl: ReadonlyMap<string, string>,
+    private readonly finalUrlsByUrl: ReadonlyMap<string, string> = new Map(),
+  ) {}
 
   fetch(url: string): Promise<IRemoteDocument> {
     this.fetchedUrls.push(url);
@@ -300,7 +305,8 @@ class FakeRemoteDocumentFetcher implements IRemoteDocumentFetcher {
     if (body === undefined) {
       return Promise.reject(new RemoteFetchFailedException(url, 'the server answered 404'));
     }
-    return Promise.resolve({ url, rawBytes: new TextEncoder().encode(body) });
+    const finalUrl = this.finalUrlsByUrl.get(url) ?? url;
+    return Promise.resolve({ url, finalUrl, rawBytes: new TextEncoder().encode(body) });
   }
 }
 
@@ -421,6 +427,68 @@ describe('SpecBundlerService remote references', () => {
       Account: { type: 'object', properties: { owner: { $ref: '#/components/schemas/Owner' } } },
       Owner: { type: 'string' },
     });
+  });
+
+  it('a relative ref inside a redirected document resolves against the URL it was served from', async () => {
+    const fetcher = new FakeRemoteDocumentFetcher(
+      new Map([
+        [
+          'https://example.com/a.yaml',
+          "Account:\n  type: object\n  properties:\n    owner:\n      $ref: './b.yaml#/Owner'\n",
+        ],
+        ['https://cdn.example.com/v2/b.yaml', 'Owner:\n  type: string\n'],
+      ]),
+      new Map([['https://example.com/a.yaml', 'https://cdn.example.com/v2/a.yaml']]),
+    );
+
+    const { spec, diagnostics } = await loadRemote(['relative-root.yaml'], fetcher, true);
+
+    expect(diagnostics).toEqual([]);
+    expect(fetcher.fetchedUrls).toEqual([
+      'https://example.com/a.yaml',
+      'https://cdn.example.com/v2/b.yaml',
+    ]);
+    expect(spec?.sourceFiles.map((file) => file.path).slice(1)).toEqual([
+      'https://example.com/a.yaml',
+      'https://cdn.example.com/v2/b.yaml',
+    ]);
+    expect(spec?.positions.positionOf('/components/schemas/Account')?.file).toBe(
+      'https://example.com/a.yaml',
+    );
+    expect(spec?.document.components?.schemas?.Owner).toEqual({ type: 'string' });
+  });
+
+  it('a remote discriminator.mapping value without the flag is Schema/ExternalReference and kept as written', async () => {
+    const fetcher = new FakeRemoteDocumentFetcher(
+      new Map([['https://example.com/x.yaml', cardBody]]),
+    );
+
+    const { spec, diagnostics } = await loadRemote(['discriminator-root.yaml'], fetcher, false);
+
+    expect(fetcher.fetchedUrls).toEqual([]);
+    expect(
+      diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.location.spec?.line]),
+    ).toEqual([
+      ['Schema/ExternalReference', 15],
+      ['Schema/ExternalReference', 19],
+    ]);
+    expect(JSON.stringify(spec?.bundledDocument.paths ?? {})).toContain(
+      '"mapping":{"card":"https://example.com/x.yaml#/Card"}',
+    );
+  });
+
+  it('a remote discriminator.mapping value with the flag is followed like the $ref to the same schema', async () => {
+    const fetcher = new FakeRemoteDocumentFetcher(
+      new Map([['https://example.com/x.yaml', cardBody]]),
+    );
+
+    const { spec, diagnostics } = await loadRemote(['discriminator-root.yaml'], fetcher, true);
+
+    expect(diagnostics).toEqual([]);
+    expect(fetcher.fetchedUrls).toEqual(['https://example.com/x.yaml']);
+    expect(JSON.stringify(spec?.bundledDocument.paths ?? {})).toContain(
+      '"oneOf":[{"$ref":"#/components/schemas/Card"}],"discriminator":{"propertyName":"kind","mapping":{"card":"#/components/schemas/Card"}}',
+    );
   });
 
   it('a failed fetch is Schema/ExternalReference at each $ref naming the URL and the reason, fetched once', async () => {

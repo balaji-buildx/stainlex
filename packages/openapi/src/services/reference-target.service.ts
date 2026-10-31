@@ -27,8 +27,9 @@ import type { SpecPointerService } from './spec-pointer.service.js';
  * - A remote document is known by its URL without the fragment. It is fetched only under
  *   `--allow-remote-refs`; without it, an `http(s)` reference is `Schema/ExternalReference` at
  *   the `$ref` and nothing is fetched (D35, P8).
- * - Every reference inside a remote document, relative or not, resolves as a URL against that
- *   document's URL, never against the local disk, and only an `https:` result is fetched.
+ * - Every reference inside a remote document, relative or not, resolves as a URL against the URL
+ *   the document was finally served from (RFC 3986 §5.1.3), never against the local disk, and
+ *   only an `https:` result is fetched. Its identity and locations keep the URL asked for.
  */
 export class ReferenceTargetService {
   /**
@@ -115,10 +116,12 @@ export class ReferenceTargetService {
    */
   toUnresolvedReference(reference: string, context: IBundleContext, run: IBundleRun): string {
     const [filePart, fragment] = this.splitReference(reference);
+    if (this.isRemote(filePart, context)) {
+      const url = filePart === '' ? context.file.file : this.resolveLocation(filePart, context);
+      return fragment === '' ? url : `${url}#${fragment}`;
+    }
     const location = filePart === '' ? context.file.path : this.resolveLocation(filePart, context);
-    const file = this.isRemote(filePart, context)
-      ? location
-      : relative(dirname(run.rootFile.path), location).split(sep).join('/');
+    const file = relative(dirname(run.rootFile.path), location).split(sep).join('/');
     return fragment === '' ? file : `${file}#${fragment}`;
   }
 
@@ -269,15 +272,20 @@ export class ReferenceTargetService {
   }
 
   /**
-   * Parses a fetched document and records it as a source file of the bundle, in load order.
+   * Parses a fetched document and records it as a source file of the bundle, in load order. It
+   * is known and located by the URL asked for, and its `path`, the base of its relative
+   * references, is the URL it was finally served from.
    *
    * @throws RemoteFetchFailedException when the body is not well-formed YAML or JSON.
    */
   private addRemoteDocument(document: IRemoteDocument, run: IBundleRun): ILoadedSpecFile {
-    const loadedFile = this.toLoadedFile(
-      document.url,
-      this.specParserService.parseFetched(document.url, document.rawBytes, run.collector),
-    );
+    const loadedFile = {
+      ...this.toLoadedFile(
+        document.url,
+        this.specParserService.parseFetched(document.url, document.rawBytes, run.collector),
+      ),
+      path: document.finalUrl,
+    };
     run.filesByKey.set(loadedFile.key, loadedFile);
     run.sourceFiles.push({ path: document.url, rawBytes: document.rawBytes, isRemote: true });
     run.positionsByFile.set(loadedFile.file, loadedFile.positions);

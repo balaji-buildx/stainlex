@@ -21,7 +21,8 @@ const redirectStatuses: readonly number[] = [301, 302, 303, 307, 308];
  *   followed by hand so a hop to `http:` (or `file:`, `data:`) is refused before it is made.
  * - The body is counted while it streams and the response destroyed past `maxBytes`;
  *   `Content-Length` is never read.
- * - One timer covers the whole fetch, every hop included, and aborts the request in flight.
+ * - One timer covers the whole fetch, every hop included, and aborts the request in flight. The
+ *   fetch's signal is aborted again once it settles, so no request it made outlives it.
  * - Each request gets its own connection (`agent: false`), so nothing is kept alive after a run.
  * - Certificates are always verified. `ca` adds a trusted root (the tests' self-signed server);
  *   `null` keeps Node's default roots.
@@ -40,21 +41,22 @@ export class NodeRemoteDocumentFetcher implements IRemoteDocumentFetcher {
       controller.abort();
     }, remoteReferenceLimits.timeoutMs);
     try {
-      return { url, rawBytes: await this.followRedirects(url, controller.signal) };
+      return await this.followRedirects(url, controller.signal);
     } finally {
       clearTimeout(timer);
+      controller.abort();
     }
   }
 
   /**
    * Requests the URL, then each redirect in turn, until one answers with a body.
    */
-  private async followRedirects(url: string, signal: AbortSignal): Promise<Uint8Array> {
+  private async followRedirects(url: string, signal: AbortSignal): Promise<IRemoteDocument> {
     let hopUrl = this.toHttpsUrl(url, url, undefined);
     for (let redirects = 0; redirects <= remoteReferenceLimits.maxRedirects; redirects += 1) {
       const hop = await this.fetchHop(url, hopUrl, signal);
       if (hop.redirectUrl === null) {
-        return hop.rawBytes;
+        return { url, finalUrl: hopUrl.href, rawBytes: hop.rawBytes };
       }
       hopUrl = hop.redirectUrl;
     }
@@ -67,20 +69,24 @@ export class NodeRemoteDocumentFetcher implements IRemoteDocumentFetcher {
   /**
    * Makes one request: a redirect status gives the next URL, a success gives the body, anything
    * else fails.
+   *
+   * @remarks
+   * A redirect's or failure's body is never read: the response is destroyed at once, closing the
+   * connection, so a server cannot keep streaming an unbounded body after the head is known.
    */
   private async fetchHop(url: string, hopUrl: URL, signal: AbortSignal): Promise<IRemoteFetchHop> {
     const response = await this.openResponse(url, hopUrl, signal);
     const status = response.statusCode ?? 0;
     const { location } = response.headers;
     if (redirectStatuses.includes(status) && location !== undefined) {
-      response.resume();
+      response.destroy();
       return {
         redirectUrl: this.toHttpsUrl(url, location, hopUrl.href),
         rawBytes: new Uint8Array(),
       };
     }
     if (status < 200 || status > 299) {
-      response.resume();
+      response.destroy();
       throw new RemoteFetchFailedException(url, `${hopUrl.href} answered HTTP ${status}`);
     }
     return { redirectUrl: null, rawBytes: await this.readBody(url, response, signal) };

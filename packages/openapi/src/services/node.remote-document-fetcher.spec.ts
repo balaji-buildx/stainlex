@@ -98,6 +98,7 @@ describe('NodeRemoteDocumentFetcher', () => {
     const document = await fetcher.fetch(`${server.origin}/moved.yaml`);
 
     expect(document.url).toBe(`${server.origin}/moved.yaml`);
+    expect(document.finalUrl).toBe(`${server.origin}/x.yaml`);
     expect(Buffer.from(document.rawBytes).toString('utf8')).toBe('Card:\n  type: object\n');
     expect(server.requestedPaths).toEqual(['/moved.yaml', '/x.yaml']);
   });
@@ -161,10 +162,10 @@ describe('NodeRemoteDocumentFetcher', () => {
     expect(failure.reason).toContain('404');
   });
 
-  it('a body over maxBytes with a lying Content-Length is refused', async () => {
+  it('a chunked body over maxBytes, with no Content-Length, is refused while it streams', async () => {
     // Node's HTTP client stops reading at a declared Content-Length, so an understated header can
-    // never deliver the extra bytes. The over-limit body that reaches the fetcher is one whose
-    // length is not declared at all: a chunked body, which only counting while streaming stops.
+    // never deliver extra bytes. The over-limit body that reaches the fetcher is one whose length
+    // is not declared at all, which only counting while streaming stops.
     const chunk = Buffer.alloc(1_048_576, 0x61);
     const server = await startServer((_path, response) => {
       response.writeHead(200, { 'transfer-encoding': 'chunked' });
@@ -178,6 +179,39 @@ describe('NodeRemoteDocumentFetcher', () => {
 
     expect(failure.reason).toContain(String(remoteReferenceLimits.maxBytes));
   });
+
+  it.each([
+    ['followed', '/x.yaml'],
+    ['refused', 'http://127.0.0.1:1/x.yaml'],
+  ])(
+    'a %s redirect whose body never ends is closed once the fetch settles',
+    async (_outcome, location) => {
+      const chunk = Buffer.alloc(65_536, 0x61);
+      let markClosed = (): void => undefined;
+      const redirectClosed = new Promise<string>((resolve) => {
+        markClosed = (): void => resolve('closed');
+      });
+      const server = await startServer((path, response) => {
+        if (path !== '/endless') {
+          response.end('{}');
+          return;
+        }
+        response.writeHead(302, { location });
+        const writer = setInterval(() => response.write(chunk), 1);
+        response.on('close', () => {
+          clearInterval(writer);
+          markClosed();
+        });
+      });
+
+      await fetcher.fetch(`${server.origin}/endless`).catch(() => null);
+      const stillOpen = new Promise<string>((resolve) => {
+        setTimeout(() => resolve('still streaming'), 2000).unref();
+      });
+
+      expect(await Promise.race([redirectClosed, stillOpen])).toBe('closed');
+    },
+  );
 
   it('a stalled server is cut at the timeout', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
