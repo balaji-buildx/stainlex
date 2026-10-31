@@ -2,6 +2,10 @@ import type { DiagnosticIgnoreEntryConfig } from './i-diagnostic-ignore-entry-co
 
 /**
  * The `diagnostics` section of `stainless.yml`: suppression of individual diagnostic codes (F4).
+ *
+ * @remarks
+ * Typed here but not yet honoured: F4 reads it when it applies suppression. The schema already
+ * validates the shape, so a later task can consume it without changing the schema.
  */
 export interface IDiagnosticsConfig {
   /**
