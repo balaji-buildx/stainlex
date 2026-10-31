@@ -47,6 +47,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Config/FatalNotSuppressible', allowedSeverities: [DiagnosticSeverity.error], owner: 'F4' },
   { code: 'Config/UnverifiedEdition', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F3' },
   { code: 'Config/GeneratorVersionMismatch', allowedSeverities: [DiagnosticSeverity.error], owner: 'F3' },
+  { code: 'Config/EditionsResolved', allowedSeverities: [DiagnosticSeverity.note], owner: 'F3' },
   { code: 'Config/TargetDependencyMissing', allowedSeverities: [DiagnosticSeverity.error], owner: 'F20' },
   { code: 'Config/InvalidDuration', allowedSeverities: [DiagnosticSeverity.error], owner: 'F12' },
   { code: 'Config/MockServerSubstituted', allowedSeverities: [DiagnosticSeverity.note], owner: 'F35' },

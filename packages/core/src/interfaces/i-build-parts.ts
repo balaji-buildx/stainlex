@@ -19,6 +19,8 @@ export interface IBuildParts {
   sdkModelBuilderService: SdkModelBuilderService;
   /** Writes and checks each target. */
   targetBuildService: TargetBuildService;
+  /** The running generator's version, which a workspace's `generator_version` must equal. */
+  generatorVersion: string;
   /** The targets with a registered writer, in registry order. */
   shippedTargets: readonly string[];
 }

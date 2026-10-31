@@ -50,9 +50,6 @@ server ([F44](f44-language-server.md)) all show the same diagnostics, produced b
   - A plain-string entry is Stainless's documented shorthand and cannot carry a reason, so only an object
     entry without `reason` is warned about (D38: whether Stainless requires a reason is UNCONFIRMED).
   - An entry naming both `location` and `target` suppresses only a diagnostic matching both.
-  - A plain-string entry is Stainless's documented shorthand and cannot carry a reason, so only an object
-    entry without `reason` is warned about (D38: whether Stainless requires a reason is UNCONFIRMED).
-  - An entry naming both `location` and `target` suppresses only a diagnostic matching both.
   - Fatal diagnostics cannot be suppressed.
   - A suppression that matches nothing is a Note, so stale ignores are surfaced.
   - The `location` format inside `ignored` is UNCONFIRMED: Stainless messages mention `oas_path` and
@@ -144,8 +141,9 @@ code, except at Fatal severity.
 | `Config/IgnoreWithoutReason` | Warning | A list-form `diagnostics.ignored` entry has no `reason` | [F4](f04-diagnostics.md) |
 | `Config/UnusedIgnore` | Note | A `diagnostics.ignored` entry matches nothing | [F4](f04-diagnostics.md) |
 | `Config/FatalNotSuppressible` | Error | A `diagnostics.ignored` entry names a Fatal code | [F4](f04-diagnostics.md) |
-| `Config/UnverifiedEdition` | Warning | A target edition stainlex has no verified behaviour for is used | [F3](f03-editions.md) |
+| `Config/UnverifiedEdition` | Warning | An edition whose changes stainlex has no verified source for is used (UNCONFIRMED, D38) | [F3](f03-editions.md) |
 | `Config/GeneratorVersionMismatch` | Error | The running generator differs from the pinned `generator_version` | [F3](f03-editions.md) |
+| `Config/EditionsResolved` | Note | `--verbose` is on; it lists the edition of each scope and the switches that are on | [F3](f03-editions.md) |
 | `Config/TargetDependencyMissing` | Error | `terraform` or `cli` is enabled without `go`, or `sql` without `python` | [F20](f20-target-contract.md) |
 | `Config/InvalidDuration` | Error | A timeout is neither milliseconds nor ISO 8601 | [F12](f12-retries-timeouts-idempotency.md) |
 | `Config/MockServerSubstituted` | Note | `settings.mock_server: steady` runs upstream Prism instead ([D11](../06-decisions/decision-log.md)) | [F35](f35-tests-and-mock-server.md) |

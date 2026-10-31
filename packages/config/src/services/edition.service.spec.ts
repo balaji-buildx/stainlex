@@ -85,8 +85,48 @@ function isPnpmOn(config: IStainlessConfig): boolean {
   );
 }
 
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-edition-text-'));
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/** A config that names one target edition, on the fifth line. */
+function targetEditionText(edition: string): string {
+  const [target] = edition.split('.');
+  return `organization:
+  name: Acme
+targets:
+  ${target}:
+    edition: ${edition}
+environments: {}
+resources: {}
+readme: {}
+`;
+}
+
+/**
+ * Resolves the editions of a config written from text, loaded and validated the way a build does.
+ *
+ * @param name - the file name.
+ * @param text - the config's text.
+ * @returns the resolved editions and every diagnostic raised.
+ */
+function resolveText(name: string, text: string): IEditionOutcome {
+  const configPath = join(temporaryDirectory, name);
+  writeFileSync(configPath, text);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const document = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(document, collector);
+  if (config === null) {
+    throw new Error(`${name} does not validate`);
+  }
+  const editions = editionService.resolve(config, collector, document.positions);
+  return { editions, diagnostics: collector.list() };
+}
+
 describe('EditionService', () => {
-  it('edition 2026-01-30 with no typescript edition: perEndpointSecurity on, typescriptPnpm off', () => {
+  it('f3-acceptance-1: 2026-01-30 without a typescript edition: perEndpointSecurity on, typescript.2025-10-08, typescriptPnpm off', () => {
     const { config, editions, diagnostics } = resolveFixture('edition-2026-01-30.yml');
 
     expect(diagnostics).toEqual([]);
@@ -105,7 +145,7 @@ describe('EditionService', () => {
     ).toBe(false);
   });
 
-  it('edition 2026-13-01 raises Config/UnknownEdition listing the five valid dates', () => {
+  it('f3-acceptance-3: 2026-13-01 raises Config/UnknownEdition listing the five valid dates', () => {
     const { editions, diagnostics } = resolveFixture('edition-unknown.yml');
 
     expect(editions.topLevel).toBe('2025-10-08');
@@ -234,6 +274,48 @@ describe('EditionService', () => {
     expect(editionService.isSwitchOn(EditionSwitch.typescriptPnpm, editions, config, null)).toBe(
       false,
     );
+  });
+
+  it('go.2026-2-3 raises Config/UnverifiedEdition, not Config/UnknownEdition', () => {
+    const { editions, diagnostics } = resolveText(
+      'go-2026-2-3.yml',
+      targetEditionText('go.2026-2-3'),
+    );
+
+    expect(editions.byTarget).toEqual([{ target: 'go', edition: 'go.2026-2-3' }]);
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({
+      code: 'Config/UnverifiedEdition',
+      severity: DiagnosticSeverity.warning,
+      target: 'go',
+      location: { config: { keyPath: 'targets.go.edition', line: 5 } },
+    });
+    expect(diagnostics[0]?.message).toContain('go.2026-2-3');
+  });
+
+  it.each(['go.2026-03-10', 'go.2026-04-15'])('%s is unverified too', (edition) => {
+    const { diagnostics } = resolveText(`${edition}.yml`, targetEditionText(edition));
+
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['Config/UnverifiedEdition']);
+  });
+
+  it.each([
+    'go.2025-10-08',
+    'java.2025-10-08',
+    'kotlin.2025-10-08',
+    'ruby.2025-10-08',
+    'php.2025-10-08',
+    'csharp.2025-10-08',
+    'terraform.2025-10-08',
+    'cli.2025-10-08',
+    'openapi.2025-10-08',
+    'sql.2025-12-08',
+    'node.2025-10-08',
+  ])('accepts %s as a verified edition', (edition) => {
+    const { editions, diagnostics } = resolveText(`${edition}.yml`, targetEditionText(edition));
+
+    expect(diagnostics).toEqual([]);
+    expect(editions.byTarget).toEqual([{ target: edition.split('.')[0], edition }]);
   });
 
   it('accepts python.2025-11-20 as a known edition', () => {
@@ -400,5 +482,46 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         [],
       ).map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
     ).toEqual([[DiagnosticSeverity.note, 'edition']]);
+  });
+});
+
+describe('EditionService.reportResolvedEditions', () => {
+  it("names each scope's edition and its active switches", () => {
+    const { config, editions } = resolveFixture('edition-2026-01-30.yml');
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(
+      join(fixtureDirectory, 'edition-2026-01-30.yml'),
+      collector,
+    );
+
+    editionService.reportResolvedEditions(editions, config, document.positions, collector);
+
+    const [diagnostic, ...others] = collector.list();
+    expect(others).toEqual([]);
+    expect(diagnostic).toMatchObject({
+      code: 'Config/EditionsResolved',
+      severity: DiagnosticSeverity.note,
+    });
+    expect(diagnostic?.message).toBe(
+      'Editions resolved: 2026-01-30 (switches on: perEndpointSecurity); typescript.2025-10-08 (no switches on).',
+    );
+  });
+
+  it('leaves out a switch the config opts out of', () => {
+    const config: IStainlessConfig = {
+      organization,
+      edition: '2026-01-30',
+      settings: { per_endpoint_security: false },
+    };
+    const { editions } = resolveConfig(config);
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(
+      join(fixtureDirectory, 'empty.yml'),
+      collector,
+    );
+
+    editionService.reportResolvedEditions(editions, config, document.positions, collector);
+
+    expect(collector.list()[0]?.message).toBe('Editions resolved: 2026-01-30 (no switches on).');
   });
 });

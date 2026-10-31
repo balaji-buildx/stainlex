@@ -126,6 +126,7 @@ describe('WorkspaceDiscoveryService', () => {
         { target: 'typescript', outputPath: `${toPosixPath(root)}/sdks/typescript` },
       ],
       generatorVersion: null,
+      generatorVersionLocation: null,
     });
   });
 
@@ -146,6 +147,7 @@ describe('WorkspaceDiscoveryService', () => {
       configPath: `${toPosixPath(start)}/stainless.yml`,
       targetOutputPaths: [],
       generatorVersion: null,
+      generatorVersionLocation: null,
     });
   });
 
@@ -355,6 +357,12 @@ describe('WorkspaceDiscoveryService', () => {
     const workspace = discoverFrom(root, {}, collector);
 
     expect(workspace.generatorVersion).toBe('1.2.3');
+    expect(workspace.generatorVersionLocation).toEqual({
+      file: '.stainlex/workspace.json',
+      line: 1,
+      column: 2,
+      keyPath: 'generator_version',
+    });
     expect(collector.list()).toEqual([]);
   });
 

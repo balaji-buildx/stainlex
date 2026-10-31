@@ -1,4 +1,12 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -91,6 +99,74 @@ describe('createStainlexCore', () => {
       ['error', 'The V2 normalizer, whi'],
     ]);
     expect(outcome.isFailing).toBe(true);
+  });
+
+  /**
+   * Moves the fixture's workspace file to `.stainlex/workspace.json`, the only place a
+   * `generator_version` is read from, and pins it.
+   */
+  function pinGeneratorVersion(request: IBuildRequest, version: string): void {
+    const stainlessDirectory = join(request.startDirectory, '.stainless');
+    const workspaceText = readFileSync(join(stainlessDirectory, 'workspace.json'), 'utf8');
+    rmSync(stainlessDirectory, { recursive: true });
+    mkdirSync(join(request.startDirectory, '.stainlex'));
+    writeFileSync(
+      join(request.startDirectory, '.stainlex/workspace.json'),
+      workspaceText.replace('{', `{"generator_version":"${version}",`),
+    );
+  }
+
+  it('f3-acceptance-4: a workspace pinned to 0.0.0-other stops build before any file is written', async () => {
+    const request = prepareFixture('stainless.yml', (text) => text);
+    pinGeneratorVersion(request, '0.0.0-other');
+
+    const outcome = await core.build({ ...request, failOn: FailOnThreshold.never });
+
+    expect(
+      outcome.diagnostics.filter(
+        (diagnostic) => diagnostic.code === 'Config/GeneratorVersionMismatch',
+      ),
+    ).toMatchObject([
+      {
+        severity: 'error',
+        location: { config: { file: '.stainlex/workspace.json', keyPath: 'generator_version' } },
+      },
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('0.0.0-other');
+    expect(outcome.diagnostics[0]?.message).toContain(core.version);
+    expect(outcome).toMatchObject({ writtenTargets: [], failedTargets: [], isFailing: true });
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('a workspace pinned to the running version raises nothing', async () => {
+    const request = prepareFixture('stainless.yml', (text) => text);
+    pinGeneratorVersion(request, core.version);
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Endpoint/NotConfigured',
+    ]);
+  });
+
+  it('with isVerbose, Config/EditionsResolved names 2026-01-30 and perEndpointSecurity', async () => {
+    const request = prepareFixture(
+      'stainless.yml',
+      (text) => `edition: 2026-01-30
+${text}`,
+    );
+
+    const quiet = await core.lint(request);
+    const verbose = await core.lint({ ...request, isVerbose: true });
+
+    expect(quiet.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
+      'Config/EditionsResolved',
+    );
+    const resolved = verbose.diagnostics.find(
+      (diagnostic) => diagnostic.code === 'Config/EditionsResolved',
+    );
+    expect(resolved?.message).toContain('2026-01-30');
+    expect(resolved?.message).toContain('perEndpointSecurity');
   });
 
   it('lint reports a skipped target edition switch as a Note, like the skipped key, and passes', async () => {

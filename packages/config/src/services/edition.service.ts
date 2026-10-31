@@ -13,6 +13,7 @@ import type { IEditionSwitchDefinition } from '../interfaces/i-edition-switch-de
 import type { IEditionSwitchReportScope } from '../interfaces/i-edition-switch-report-scope.js';
 import type { IKeyPositionIndex } from '../interfaces/i-key-position-index.js';
 import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
+import type { IWorkspace } from '../interfaces/i-workspace.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
 import type { KeyPathService } from './key-path.service.js';
 
@@ -143,6 +144,87 @@ export class EditionService {
   }
 
   /**
+   * Checks the workspace's pinned `generator_version` against the running generator (F3).
+   *
+   * @param workspace - the resolved workspace.
+   * @param runningVersion - the version of the running generator.
+   * @param collector - receives a `Config/GeneratorVersionMismatch` error on a difference.
+   * @returns `true` when the workspace pins another version, so the caller stops the build. A
+   *   workspace with no pin matches any version.
+   */
+  reportGeneratorVersionMismatch(
+    workspace: IWorkspace,
+    runningVersion: string,
+    collector: DiagnosticCollector,
+  ): boolean {
+    const { generatorVersion, generatorVersionLocation } = workspace;
+    if (generatorVersion === null || generatorVersion === runningVersion) {
+      return false;
+    }
+    collector.add({
+      code: 'Config/GeneratorVersionMismatch',
+      severity: DiagnosticSeverity.error,
+      message: `The workspace pins generator_version ${generatorVersion}, but this is stainlex ${runningVersion}; the build stops before writing anything.`,
+      location: { spec: null, config: generatorVersionLocation },
+      target: null,
+      fix: `Run stainlex ${generatorVersion}, or change generator_version to ${runningVersion}.`,
+    });
+    return true;
+  }
+
+  /**
+   * Reports the edition of every scope and the switches each has on, for `--verbose`.
+   *
+   * @param editions - what `resolve` returned for this config.
+   * @param config - the validated config, which holds the opt-out keys.
+   * @param positions - where the config's keys sit.
+   * @param collector - receives one `Config/EditionsResolved` Note.
+   * @remarks
+   * Scopes are listed top level first, then each target in registry order, so the text is the same
+   * on every run. A switch an opt-out key turned off is not listed: the report says what the build
+   * will do, not what the edition alone would do.
+   */
+  reportResolvedEditions(
+    editions: IResolvedEditions,
+    config: IStainlessConfig,
+    positions: IKeyPositionIndex,
+    collector: DiagnosticCollector,
+  ): void {
+    const scopes = [{ edition: editions.topLevel, target: null }, ...editions.byTarget];
+    const listing = scopes
+      .map(({ edition, target }) => {
+        const active = this.listSwitchesOn(editions, config, target);
+        return `${edition} (${active.length === 0 ? 'no switches on' : `switches on: ${active.join(', ')}`})`;
+      })
+      .join('; ');
+    const position = positions.positionOf(editionKey);
+    collector.add({
+      code: 'Config/EditionsResolved',
+      severity: DiagnosticSeverity.note,
+      message: `Editions resolved: ${listing}.`,
+      location: {
+        spec: null,
+        config: position === null ? null : { ...position, keyPath: editionKey },
+      },
+      target: null,
+      fix: null,
+    });
+  }
+
+  /** Lists the switches that are on for one scope, in registry order. */
+  private listSwitchesOn(
+    editions: IResolvedEditions,
+    config: IStainlessConfig,
+    target: string | null,
+  ): readonly EditionSwitch[] {
+    const scope = target ?? topLevelEditionScope;
+    return this.editionRegistry
+      .filter((row) => row.scope === scope)
+      .flatMap((row) => row.switchesOn)
+      .filter((editionSwitch) => this.isSwitchOn(editionSwitch, editions, config, target));
+  }
+
+  /**
    * Picks the key a switch's finding sits on: the opt-out key when the config writes it, else the
    * edition key of the switch's scope.
    */
@@ -192,11 +274,32 @@ export class EditionService {
     if (typeof written !== 'string') {
       return oldest;
     }
-    if (knownEditions.includes(written)) {
-      return written;
+    if (!knownEditions.includes(written)) {
+      collector.add(this.toUnknownEditionDiagnostic(scope, written, positions));
+      return oldest;
     }
-    collector.add(this.toUnknownEditionDiagnostic(scope, written, positions));
-    return oldest;
+    if (this.editionRegistry.some((row) => row.edition === written && !row.isVerified)) {
+      collector.add(this.toUnverifiedEditionDiagnostic(scope, written, positions));
+    }
+    return written;
+  }
+
+  private toUnverifiedEditionDiagnostic(
+    scope: string,
+    written: string,
+    positions: IKeyPositionIndex,
+  ): IDiagnostic {
+    const keyPath = this.keyPathService.format(this.toEditionKeyTokens(scope));
+    const position = positions.positionOf(keyPath);
+    const location: IConfigLocation | null = position === null ? null : { ...position, keyPath };
+    return {
+      code: 'Config/UnverifiedEdition',
+      severity: DiagnosticSeverity.warning,
+      message: `${keyPath}: ${written} is a known edition, but what it changes is unconfirmed, so stainlex cannot honour it.`,
+      location: { spec: null, config: location },
+      target: scope === topLevelEditionScope ? null : scope,
+      fix: null,
+    };
   }
 
   private toUnknownEditionDiagnostic(

@@ -1,3 +1,5 @@
+import type { IConfigLocation } from '@stainlex/diagnostics';
+
 import type { IWorkspaceFile } from './i-workspace-file.js';
 
 /**
@@ -17,4 +19,6 @@ export interface ILoadedWorkspaceFile {
   file: IWorkspaceFile | null;
   /** `generator_version`, read only from `.stainlex/workspace.json`; `null` otherwise. */
   generatorVersion: string | null;
+  /** Where `generator_version` sits, relative to the project root; `null` when it is not read. */
+  generatorVersionLocation: IConfigLocation | null;
 }

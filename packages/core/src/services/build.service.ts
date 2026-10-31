@@ -39,6 +39,8 @@ const noTargets: ITargetsOutcome = { writtenTargets: [], failedTargets: [], erro
  *     which then writes nothing, the run fails whatever `--fail-on` says (ruling G45);
  *   - a Fatal. The stage that finds it throws `PipelineStoppedException`; this service turns that
  *     into a failing outcome holding every finding, the Fatal included, so none is lost.
+ * - A workspace pinned to another `generator_version` is the same kind of stop: an Error, then the
+ *   remaining stages report their findings, and nothing is built (F3).
  * - Diagnostics below the Fatal do not stop the build: with `--fail-on warning` a build with one
  *   Warning still writes its output and then fails (F4 acceptance 3).
  * - Any other deliberate failure (a `DomainException`, such as a missing spec or output path) also
@@ -138,25 +140,21 @@ export class BuildService {
     const { collector } = run;
     const { configModule } = this.parts;
     const workspace = configModule.workspaceDiscoveryService.discover(request, collector);
+    const isPinMismatched = configModule.editionService.reportGeneratorVersionMismatch(
+      workspace,
+      this.parts.generatorVersion,
+      collector,
+    );
     const configDocument = configModule.configLoaderService.load(workspace.configPath, collector);
     const config = configModule.configValidationService.validate(configDocument, collector);
-    const editions =
-      config === null
-        ? null
-        : configModule.editionService.resolve(config, collector, configDocument.positions);
-    if (config !== null) {
-      run.suppressionRules.push(
-        ...configModule.diagnosticIgnoreRuleService.toSuppressionRules(
-          config,
-          configDocument.positions,
-          collector,
-        ),
-      );
-    }
+    const editions = this.resolveEditionsAndIgnoreRules(configDocument, config, run);
     const spec = this.loadSpec(workspace, collector);
     this.reportUnhonouredKeys(configDocument, config, editions, collector);
+    if (request.isVerbose) {
+      this.reportResolvedEditions(configDocument, config, editions, collector);
+    }
     this.stopOnFatal(collector);
-    if (config === null || spec === null) {
+    if (isPinMismatched || config === null || spec === null) {
       return null;
     }
     return {
@@ -164,6 +162,52 @@ export class BuildService {
       enabledTargets: this.listEnabledTargets(config),
       modelSource: { spec, configDocument, config },
     };
+  }
+
+  /**
+   * Stages 3 and 4: resolves the editions and reads the ignore rules of a valid config.
+   *
+   * @returns the resolved editions, or `null` when the config is invalid and has none.
+   */
+  private resolveEditionsAndIgnoreRules(
+    configDocument: IConfigDocument,
+    config: IStainlessConfig | null,
+    run: IBuildRun,
+  ): IResolvedEditions | null {
+    if (config === null) {
+      return null;
+    }
+    const { editionService, diagnosticIgnoreRuleService } = this.parts.configModule;
+    const editions = editionService.resolve(config, run.collector, configDocument.positions);
+    run.suppressionRules.push(
+      ...diagnosticIgnoreRuleService.toSuppressionRules(
+        config,
+        configDocument.positions,
+        run.collector,
+      ),
+    );
+    return editions;
+  }
+
+  /**
+   * Stage 6, run for `--verbose` only: lists each scope's edition and its switches. Without it
+   * there is no such Note, so `--fail-on note` can pass.
+   */
+  private reportResolvedEditions(
+    configDocument: IConfigDocument,
+    config: IStainlessConfig | null,
+    editions: IResolvedEditions | null,
+    collector: DiagnosticCollector,
+  ): void {
+    if (config === null || editions === null) {
+      return;
+    }
+    this.parts.configModule.editionService.reportResolvedEditions(
+      editions,
+      config,
+      configDocument.positions,
+      collector,
+    );
   }
 
   /**

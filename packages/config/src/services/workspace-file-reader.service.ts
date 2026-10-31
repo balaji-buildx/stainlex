@@ -76,7 +76,13 @@ export class WorkspaceFileReaderService {
   read(startDirectory: string, collector: DiagnosticCollector): ILoadedWorkspaceFile {
     const found = this.find(startDirectory);
     if (found === null) {
-      return { path: null, rootDirectory: null, file: null, generatorVersion: null };
+      return {
+        path: null,
+        rootDirectory: null,
+        file: null,
+        generatorVersion: null,
+        generatorVersionLocation: null,
+      };
     }
     const root = this.resolveProjectRoot(found.path);
     const shownPath = this.toPosixPath(relative(root, found.path));
@@ -93,11 +99,14 @@ export class WorkspaceFileReaderService {
       collector,
     );
     const file = this.validate(parsed, shownPath, collector);
+    const generatorVersion = this.reportSpecialKeys(file, parsed, shownPath, collector);
     return {
       path: this.toPosixPath(found.path),
       rootDirectory: this.toPosixPath(root),
       file,
-      generatorVersion: this.reportSpecialKeys(file, parsed, shownPath, collector),
+      generatorVersion,
+      generatorVersionLocation:
+        generatorVersion === null ? null : this.locateKey(parsed, shownPath, 'generator_version'),
     };
   }
 

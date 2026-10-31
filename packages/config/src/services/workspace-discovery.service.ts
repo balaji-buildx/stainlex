@@ -71,6 +71,7 @@ export class WorkspaceDiscoveryService {
       rootDirectory: workspaceRoot,
       file: workspaceFile,
       generatorVersion,
+      generatorVersionLocation,
     } = this.workspaceFileReaderService.read(start, collector);
     // Paths in a workspace file are relative to the file itself (S14).
     const workspaceDirectory = workspaceFilePath === null ? start : dirname(workspaceFilePath);
@@ -89,6 +90,7 @@ export class WorkspaceDiscoveryService {
       configPath: this.toPosixPath(configChoice.path),
       targetOutputPaths: this.resolveTargetOutputPaths(workspaceDirectory, workspaceFile),
       generatorVersion,
+      generatorVersionLocation,
     };
     // Widest first, so an output path overlapping several is named by the one that says most.
     this.assertOutputPathsApart(workspace, [

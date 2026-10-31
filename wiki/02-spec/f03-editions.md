@@ -109,13 +109,15 @@ reproducible (P3).
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** the edition registry with every edition in the table above, resolution by the oldest and
-  no-cascade rules, the opt-outs, and `Config/UnknownEdition`. Generator pinning and the
-  resolved-editions report land in M1.
+- **Built:** the edition registry with every edition in the table above (R22), resolution by the oldest
+  and no-cascade rules, the opt-outs, and `Config/UnknownEdition`. **M1a (built):** generator pinning
+  (`Config/GeneratorVersionMismatch` stops `build` before the SDK model, writing nothing, as a null
+  config does, G45) and the `--verbose` resolved-editions Note (`Config/EditionsResolved`). Acceptance 2
+  is proven in the model plan, task 17.
 - **`package_manager: npm`** also opts out of the pnpm switch: an explicit package manager overrides
   the edition default, though only `yarn` is documented (R21).
-- **The Warning for an unverified target edition** (`Config/UnverifiedEdition`) is deferred to M1; no
-  target with unverified editions ships in M0 (R22).
+- **The Warning for an unverified edition** (`Config/UnverifiedEdition`) is built: the three later Go
+  editions are known but their changes are UNCONFIRMED (D38), so using one warns at its key (R22).
 - **`settings.normalizer`** accepts only the documented `v1`. Any other value is a
   `Config/SchemaViolation` until a real customer config shows otherwise (R23).
 - **No M0 feature honours a switch yet**, so every switch that is on raises `Config/NotYetHonoured`

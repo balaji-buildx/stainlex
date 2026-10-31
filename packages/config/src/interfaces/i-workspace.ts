@@ -1,3 +1,5 @@
+import type { IConfigLocation } from '@stainlex/diagnostics';
+
 import type { ITargetOutputPath } from './i-target-output-path.js';
 
 /**
@@ -20,4 +22,6 @@ export interface IWorkspace {
   targetOutputPaths: readonly ITargetOutputPath[];
   /** The pinned generator version, or `null`. Read only from `.stainlex/workspace.json`. */
   generatorVersion: string | null;
+  /** Where the pinned `generator_version` sits, to point a mismatch at it; `null` with no pin. */
+  generatorVersionLocation: IConfigLocation | null;
 }

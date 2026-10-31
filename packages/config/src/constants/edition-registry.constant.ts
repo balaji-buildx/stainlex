@@ -61,8 +61,10 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
  *   default package manager", and naming any other manager means the default is not in use.
  * - `python.2025-11-20` switches on the Rye to uv change, but no feature reads it yet, so it has no
  *   `EditionSwitch`. The row is kept so that the edition is known and its opt-out documented.
- * - Editions of targets with no row here (Go, Java and so on) are not yet recorded as verified (F3
- *   "Other target editions").
+ * - `isVerified` is false only for the three later Go editions: the editions reference lists them
+ *   but no source says what they change (D38), so using one raises `Config/UnverifiedEdition`. An
+ *   initial edition changes nothing, so it is verified. The Go rows list no switch and no opt-out
+ *   for that reason.
  */
 export const editionRegistry: readonly IEditionDefinition[] = [
   {
@@ -71,6 +73,7 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     switchesOn: [],
     optOutKeyPath: null,
     optOutValues: [],
+    isVerified: true,
   },
   {
     edition: '2025-10-10',
@@ -78,6 +81,7 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     switchesOn: [],
     optOutKeyPath: null,
     optOutValues: [],
+    isVerified: true,
   },
   {
     edition: '2026-01-30',
@@ -85,6 +89,7 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     switchesOn: [EditionSwitch.perEndpointSecurity],
     optOutKeyPath: 'settings.per_endpoint_security',
     optOutValues: [false],
+    isVerified: true,
   },
   {
     edition: '2026-02-23',
@@ -92,6 +97,7 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     switchesOn: [EditionSwitch.unionVariantNameFromTitle],
     optOutKeyPath: 'prefer_title_over_refnames',
     optOutValues: [false],
+    isVerified: true,
   },
   {
     edition: '2026-05-06',
@@ -99,6 +105,7 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     switchesOn: [EditionSwitch.normalizerV2],
     optOutKeyPath: 'settings.normalizer',
     optOutValues: ['v1'],
+    isVerified: true,
   },
   {
     edition: 'typescript.2025-10-08',
@@ -106,6 +113,7 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     switchesOn: [],
     optOutKeyPath: null,
     optOutValues: [],
+    isVerified: true,
   },
   {
     edition: 'typescript.2025-10-10',
@@ -113,6 +121,7 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     switchesOn: [EditionSwitch.typescriptPnpm],
     optOutKeyPath: 'targets.typescript.options.package_manager',
     optOutValues: ['yarn', 'npm'],
+    isVerified: true,
   },
   {
     edition: 'python.2025-10-08',
@@ -120,6 +129,7 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     switchesOn: [],
     optOutKeyPath: null,
     optOutValues: [],
+    isVerified: true,
   },
   {
     edition: 'python.2025-11-20',
@@ -127,5 +137,118 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     switchesOn: [],
     optOutKeyPath: 'targets.python.options.use_uv',
     optOutValues: [false],
+    isVerified: true,
+  },
+  {
+    edition: 'node.2025-10-08',
+    scope: 'node',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'go.2025-10-08',
+    scope: 'go',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'go.2026-2-3',
+    scope: 'go',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: false,
+  },
+  {
+    edition: 'go.2026-03-10',
+    scope: 'go',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: false,
+  },
+  {
+    edition: 'go.2026-04-15',
+    scope: 'go',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: false,
+  },
+  {
+    edition: 'java.2025-10-08',
+    scope: 'java',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'kotlin.2025-10-08',
+    scope: 'kotlin',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'ruby.2025-10-08',
+    scope: 'ruby',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'php.2025-10-08',
+    scope: 'php',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'csharp.2025-10-08',
+    scope: 'csharp',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'terraform.2025-10-08',
+    scope: 'terraform',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'cli.2025-10-08',
+    scope: 'cli',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'openapi.2025-10-08',
+    scope: 'openapi',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
+  },
+  {
+    edition: 'sql.2025-12-08',
+    scope: 'sql',
+    switchesOn: [],
+    optOutKeyPath: null,
+    optOutValues: [],
+    isVerified: true,
   },
 ];

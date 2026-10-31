@@ -69,6 +69,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     openapiModule,
     sdkModelBuilderService,
     targetBuildService,
+    generatorVersion: version,
     shippedTargets: writers.map((writer) => writer.target),
   });
   return {
