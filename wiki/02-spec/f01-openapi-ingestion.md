@@ -59,7 +59,8 @@ workspace file ([F2](f02-config-file.md)).
 - **Fail fast on unusable input** with Stainless's codes: an unparsable document is
   `OpenAPISpecFatalError` (Fatal), structurally invalid OpenAPI is `OAS/NotValid` (Error; a missing `info.version` alone is a Warning,
   [D28](../06-decisions/decision-log-phase-1.md), because Stainless built such specs), a dangling ref
-  is `OAS/ReferenceNotFound` (Error), and a spec with no operations is `NoHTTPMethodFound` (Fatal).
+  is `OAS/ReferenceNotFound` (Error), and `NoHTTPMethodFound` (Fatal) means no endpoints are configured. The SDK model raises it
+  (model plan task 18), and a spec with no operations is not by itself Fatal here.
 - **Report constructs Stainless does not support** instead of guessing:
   - `additionalProperties: {}` raises `Unsupported/EmptyAdditionalProperties` (Warning; write `true` instead).
   - `propertyNames` raises `Unsupported/PropertyNames` (Warning).
@@ -117,7 +118,9 @@ workspace file ([F2](f02-config-file.md)).
 that criterion 4 is covered at the loader (the fetcher is called zero times). Its CLI half, that
 `stainlex build` itself makes no request without the flag, is owned by model plan task 21, where
 `--allow-remote-refs` is added to the CLI. The spec is read as far as the typed subset: unsupported-construct
-warnings run after normalisation today and move after the transforms with F5.
+warnings cover schemas in `paths` and `components` (schemas, parameters, request bodies, responses) and
+run after normalisation today, moving after the transforms with F5. Schemas under `webhooks` are not in the
+typed subset yet, so they are not checked until F17 reads them.
 
 **Depends on:** none · **Feeds:** [F5](f05-openapi-transforms.md), [F6](f06-resources-and-methods.md),
 [F7](f07-models-and-naming.md), [F17](f17-webhooks.md)

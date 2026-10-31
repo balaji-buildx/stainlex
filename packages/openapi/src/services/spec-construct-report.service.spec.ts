@@ -42,19 +42,38 @@ describe('SpecConstructReportService', () => {
         line: 31,
         jsonPointer: '/components/schemas/Thing/properties/open/additionalProperties',
       }),
+      expect.objectContaining({
+        line: 51,
+        jsonPointer: '/components/parameters/Filter/schema/additionalProperties',
+      }),
+      expect.objectContaining({
+        line: 67,
+        jsonPointer:
+          '/components/responses/Problem/content/application~1json/schema/additionalProperties',
+      }),
     ]);
     expect(empty.every(({ severity }) => severity === DiagnosticSeverity.warning)).toBe(true);
   });
 
   it('reports each schema node once and does not follow a $ref cycle', async () => {
     const diagnostics = await loadDiagnostics('unsupported-constructs.yaml');
-    const propertyNames = diagnostics.filter(({ code }) => code === 'Unsupported/PropertyNames');
 
-    expect(propertyNames).toHaveLength(1);
-    expect(propertyNames[0]?.location.spec).toMatchObject({
-      line: 41,
-      jsonPointer: '/components/schemas/Thing/properties/keyed/propertyNames',
-    });
+    expect(diagnostics).toHaveLength(6);
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Unsupported/PropertyNames')
+        .map(({ location }) => location.spec),
+    ).toEqual([
+      expect.objectContaining({
+        line: 41,
+        jsonPointer: '/components/schemas/Thing/properties/keyed/propertyNames',
+      }),
+      expect.objectContaining({
+        line: 58,
+        jsonPointer:
+          '/components/requestBodies/Body/content/application~1json/schema/propertyNames',
+      }),
+    ]);
   });
 
   it('propertyNames inside an inline response schema in schemas/card.yaml reports that file', async () => {

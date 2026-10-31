@@ -1,6 +1,7 @@
 import type { DiagnosticCollector, ISpecLocation } from '@stainlex/diagnostics';
 
 import type { IConstructReportRun } from '../interfaces/i-construct-report-run.js';
+import type { IOpenApiComponents } from '../interfaces/i-openapi-components.js';
 import type { IOpenApiDocument } from '../interfaces/i-openapi-document.js';
 import type { IOpenApiMediaType } from '../interfaces/i-openapi-media-type.js';
 import type { IOpenApiOperation } from '../interfaces/i-openapi-operation.js';
@@ -68,6 +69,33 @@ export class SpecConstructReportService {
     }
     for (const [name, schema] of Object.entries(document.components?.schemas ?? {})) {
       this.visitSchema(run, ['components', 'schemas', name], schema);
+    }
+    this.visitComponentSections(run, document.components);
+  }
+
+  private visitComponentSections(
+    run: IConstructReportRun,
+    components: IOpenApiComponents | undefined,
+  ): void {
+    const { parameters, requestBodies, responses } = components ?? {};
+    for (const [name, { schema }] of Object.entries(parameters ?? {})) {
+      this.visitOptionalSchema(run, ['components', 'parameters', name, 'schema'], schema);
+    }
+    for (const [name, { content }] of Object.entries(requestBodies ?? {})) {
+      this.visitContent(run, ['components', 'requestBodies', name, 'content'], content);
+    }
+    for (const [name, { content }] of Object.entries(responses ?? {})) {
+      this.visitContent(run, ['components', 'responses', name, 'content'], content);
+    }
+  }
+
+  private visitOptionalSchema(
+    run: IConstructReportRun,
+    segments: readonly string[],
+    schema: IOpenApiSchema | undefined,
+  ): void {
+    if (schema !== undefined) {
+      this.visitSchema(run, segments, schema);
     }
   }
 

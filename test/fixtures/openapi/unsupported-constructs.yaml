@@ -42,3 +42,26 @@ components:
             pattern: '^[a-z]+$'
         parent:
           $ref: '#/components/schemas/Thing'
+  parameters:
+    Filter:
+      name: filter
+      in: query
+      schema:
+        type: object
+        additionalProperties: {}
+  requestBodies:
+    Body:
+      content:
+        application/json:
+          schema:
+            type: object
+            propertyNames:
+              maxLength: 4
+  responses:
+    Problem:
+      description: A problem.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: {}

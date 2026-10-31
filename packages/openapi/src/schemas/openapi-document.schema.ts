@@ -61,6 +61,25 @@ const parameterDefinition: SchemaObject = {
   },
 };
 
+const requestBodyDefinition: SchemaObject = {
+  type: 'object',
+  properties: {
+    $ref: { type: 'string' },
+    description: { type: 'string' },
+    required: { type: 'boolean' },
+    content: { $ref: '#/$defs/mediaTypeMap' },
+  },
+};
+
+const responseDefinition: SchemaObject = {
+  type: 'object',
+  properties: {
+    $ref: { type: 'string' },
+    description: { type: 'string' },
+    content: { $ref: '#/$defs/mediaTypeMap' },
+  },
+};
+
 const operationDefinition: SchemaObject = {
   type: 'object',
   properties: {
@@ -70,26 +89,11 @@ const operationDefinition: SchemaObject = {
     tags: { type: 'array', items: { type: 'string' } },
     deprecated: { type: 'boolean' },
     parameters: { type: 'array', items: { $ref: '#/$defs/parameter' } },
-    requestBody: {
-      type: 'object',
-      properties: {
-        $ref: { type: 'string' },
-        description: { type: 'string' },
-        required: { type: 'boolean' },
-        content: { $ref: '#/$defs/mediaTypeMap' },
-      },
-    },
+    requestBody: { $ref: '#/$defs/requestBody' },
     responses: {
       type: 'object',
       patternProperties: { '^x-': {} },
-      additionalProperties: {
-        type: 'object',
-        properties: {
-          $ref: { type: 'string' },
-          description: { type: 'string' },
-          content: { $ref: '#/$defs/mediaTypeMap' },
-        },
-      },
+      additionalProperties: { $ref: '#/$defs/response' },
     },
   },
 };
@@ -132,6 +136,8 @@ export const openApiDefinitions: SchemaObject = {
   schemaNode: schemaNodeDefinition,
   mediaTypeMap: mediaTypeMapDefinition,
   parameter: parameterDefinition,
+  requestBody: requestBodyDefinition,
+  response: responseDefinition,
   operation: operationDefinition,
   pathItem: pathItemDefinition,
   securityScheme: securitySchemeDefinition,
@@ -172,6 +178,9 @@ export const openApiDocumentSchema: SchemaObject = {
       type: 'object',
       properties: {
         schemas: { type: 'object', additionalProperties: { $ref: '#/$defs/schema' } },
+        parameters: { type: 'object', additionalProperties: { $ref: '#/$defs/parameter' } },
+        requestBodies: { type: 'object', additionalProperties: { $ref: '#/$defs/requestBody' } },
+        responses: { type: 'object', additionalProperties: { $ref: '#/$defs/response' } },
         securitySchemes: {
           type: 'object',
           additionalProperties: { $ref: '#/$defs/securityScheme' },
