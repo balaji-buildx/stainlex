@@ -110,6 +110,17 @@ describe('F2 acceptance 1: real and synthetic configs', () => {
     },
   );
 
+  it('real configs using undocumented transform commands validate with zero errors', () => {
+    const undocumentedCommandConfigs = [
+      'scaleapi-scale-agentex',
+      'stainless-docs-platform-stainless-v0',
+    ].map((directory) => join(realDirectory, directory, 'stainless.yml'));
+
+    for (const configPath of undocumentedCommandConfigs) {
+      expect(checkConfig(configPath).validationErrors).toEqual([]);
+    }
+  });
+
   it('every-key config contains every keyOwnership config key at least once', () => {
     const { document } = checkConfig(everyKeyConfigPath);
     const documentTokens = document.positions

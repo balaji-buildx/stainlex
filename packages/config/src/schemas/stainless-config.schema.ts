@@ -94,17 +94,26 @@ export const stainlessConfigSchema: SchemaObject = {
     ),
     codeflow: codeflowSchema,
     custom_casings: mapOf(
-      group(
-        'The casing of one term: an initialism flag, casings, or singular and plural casings.',
-        {
-          initialism: flag(
-            'true treats the term as an abbreviation; false removes a built-in one.',
+      {
+        description: 'The casing of one term, as an object or as a plain string.',
+        anyOf: [
+          group(
+            'The casing of one term: an initialism flag, casings, or singular and plural casings.',
+            {
+              initialism: flag(
+                'true treats the term as an abbreviation; false removes a built-in one.',
+              ),
+              ...casingProperties,
+              singular: { ...casingSchema, description: 'The casings of the singular form.' },
+              plural: { ...casingSchema, description: 'The casings of the plural form.' },
+            },
           ),
-          ...casingProperties,
-          singular: { ...casingSchema, description: 'The casings of the singular form.' },
-          plural: { ...casingSchema, description: 'The casings of the plural form.' },
-        },
-      ),
+          text(
+            'A plain string: the one casing the term renders as. UNCONFIRMED (D38): seen in ' +
+              'stainlu/stainful tests/fixtures/custom_casings, not in the reference.',
+          ),
+        ],
+      },
       'Per-term casing and initialism overrides.',
     ),
     openapi: openapiSchema,

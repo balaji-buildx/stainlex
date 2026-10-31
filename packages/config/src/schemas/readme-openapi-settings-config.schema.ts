@@ -158,7 +158,12 @@ const transformArgs: SchemaObject = group('The arguments of the command.', {
 const transformSchema: SchemaObject = group(
   'One transform applied to the spec before generation.',
   {
-    command: choice(['update', 'append', 'merge', 'remove', 'copy', 'move'], 'The transform.'),
+    command: text(
+      'The transform: update, append, merge, remove, copy or move. Real configs also use ' +
+        'extractToRefs (scaleapi/scale-agentex), mergeObject and guessDiscriminantUnions ' +
+        "(Stainless's own docs-platform v0 sample), UNCONFIRMED (D38): no reference documents them, " +
+        'so any name passes the schema and F5 decides whether it is honoured.',
+    ),
     reason: text('Why the transform exists.'),
     args: transformArgs,
   },

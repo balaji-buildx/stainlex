@@ -102,6 +102,11 @@ every later stage sees only the transformed spec.
 5. Every worked example on the Stainless transforms reference (S12), rebuilt as a fixture, produces the
    result the reference describes.
 
+**Open item (from M1a task 4):** real configs use transform commands the reference does not list: `extractToRefs`
+(scaleapi/scale-agentex `stainless/stainless.yml`), `mergeObject` and `guessDiscriminantUnions` (Stainless's
+docs-platform `sample-configs/stainless-v0/stainless.yml`). The config schema accepts any command name, so F5 decides
+whether each is honoured or reported (UNCONFIRMED, D38).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md)
