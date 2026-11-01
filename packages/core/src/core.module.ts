@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 
 import { createArtefactsModule } from '@stainlex/artefacts';
-import { createConfigModule } from '@stainlex/config';
+import { createConfigModule, stainlessConfigSchema } from '@stainlex/config';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { createTypescriptModule } from '@stainlex/target-typescript';
@@ -20,6 +20,7 @@ import { CheckCommandRunnerService } from './services/check-command-runner.servi
 import { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
+import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
 
 /**
  * The composition root: joins every package's module and binds each port to its adapter
@@ -33,7 +34,9 @@ import { TargetBuildService } from './services/target-build.service.js';
  *   `finally`, once `stop` has ended that check's test command. `kill` reaches both at once: the
  *   check commands' trees and every Prism the mock-server adapter has running, starting ones too.
  * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
- *   Prism; `IClock` and `IRandom` to `options`. Nothing in M0 reads the clock yet; it is bound here
+ *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
+ *   the spec loader calls only under `--allow-remote-refs` (D35); `IClock` and `IRandom` to
+ *   `options`. Nothing in M0 reads the clock yet; it is bound here
  *   so the first stage that needs time takes it from the port rather than from `Date`.
  * - There is no dependency-injection framework. Each module is created once, so a stateless service
  *   is shared by every stage that needs it.
@@ -42,7 +45,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const { yamlSourceService } = createSourcePositionsModule();
   const diagnosticsModule = createDiagnosticsModule();
   const configModule = createConfigModule(yamlSourceService);
-  const openapiModule = createOpenapiModule(yamlSourceService);
+  const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const { typeScriptWriter } = createTypescriptModule();
   const writers = [typeScriptWriter];
@@ -69,13 +72,16 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     openapiModule,
     sdkModelBuilderService,
     targetBuildService,
+    workspaceRelativePathService: new WorkspaceRelativePathService(),
     generatorVersion: version,
     shippedTargets: writers.map((writer) => writer.target),
   });
   return {
     version,
+    configSchema: stainlessConfigSchema,
     build: (request) => buildService.build(request),
     lint: (request) => buildService.lint(request),
+    transformSpec: (request) => buildService.transformSpec(request),
     stop: () => childProcessService.stopAll(),
     kill: (): void => {
       childProcessService.killAllNow();

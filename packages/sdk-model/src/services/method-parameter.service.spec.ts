@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createConfigModule, KeyPathService } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
@@ -23,7 +23,7 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 const { yamlSourceService } = createSourcePositionsModule();
-const openapiModule = createOpenapiModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const configModule = createConfigModule(yamlSourceService);
 const keyPathService = new KeyPathService();
 const methodParameterService = new MethodParameterService(

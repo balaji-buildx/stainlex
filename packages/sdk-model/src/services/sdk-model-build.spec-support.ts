@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
@@ -12,7 +12,7 @@ import { createSdkModelModule } from '../sdk-model.module.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
-const openapiModule = createOpenapiModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
 
 /** One SDK-model build of an inline spec and config. */

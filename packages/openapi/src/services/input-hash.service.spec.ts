@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ISpecSourceFile } from '../interfaces/i-spec-source-file.js';
 import { createOpenapiModule } from '../openapi.module.js';
+import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 import { InputHashService } from './input-hash.service.js';
 
 describe('InputHashService', () => {
@@ -32,6 +33,7 @@ describe('InputHashService', () => {
   it('a single-file spec still hashes as md5 of its raw bytes', async () => {
     const { specLoaderService } = createOpenapiModule(
       createSourcePositionsModule().yamlSourceService,
+      new NodeRemoteDocumentFetcher(null),
     );
     const path = fileURLToPath(
       new URL('../../../../test/fixtures/acme/m0/openapi.yml', import.meta.url),

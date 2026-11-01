@@ -14,8 +14,12 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { createOpenapiModule } from '../openapi.module.js';
+import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 
-const { specLoaderService } = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
+const { specLoaderService } = createOpenapiModule(
+  createSourcePositionsModule().yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
+);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-swagger2-'));
 const petstorePath = fileURLToPath(
   new URL('../../../../test/fixtures/openapi/petstore-swagger2/swagger.json', import.meta.url),

@@ -15,10 +15,14 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { createOpenapiModule } from '../openapi.module.js';
+import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
-const { specLoaderService } = createOpenapiModule(yamlSourceService);
+const { specLoaderService } = createOpenapiModule(
+  yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
+);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-spec-transform-'));
 const specPath = fileURLToPath(
   new URL('../../../../test/fixtures/openapi/transforms.yaml', import.meta.url),

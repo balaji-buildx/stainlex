@@ -10,8 +10,12 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { createOpenapiModule } from '../openapi.module.js';
+import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 
-const { specLoaderService } = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
+const { specLoaderService } = createOpenapiModule(
+  createSourcePositionsModule().yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
+);
 
 /**
  * @param relativePath - a file under `test/fixtures/openapi`.

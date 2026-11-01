@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +15,7 @@ const fixtureDirectory = fileURLToPath(
 );
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
-const openapiModule = createOpenapiModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
 
 interface IBuildOutcome {

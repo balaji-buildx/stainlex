@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import {
   createSdkModelModule,
   type ISdkModel,
@@ -35,7 +35,7 @@ const context = { generatorVersion: '0.0.0-test' };
 async function buildFixtureModel(): Promise<ISdkModel> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
-  const openapiModule = createOpenapiModule(yamlSourceService);
+  const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(

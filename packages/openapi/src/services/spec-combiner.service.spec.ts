@@ -22,7 +22,10 @@ import { SpecPointerService } from './spec-pointer.service.js';
 import { SpecTopLevelMergeService } from './spec-top-level-merge.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
-const { specLoaderService } = createOpenapiModule(yamlSourceService);
+const { specLoaderService } = createOpenapiModule(
+  yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
+);
 const specPointerService = new SpecPointerService();
 const specDiagnosticService = new SpecDiagnosticService();
 const componentPlacementService = new ComponentPlacementService(

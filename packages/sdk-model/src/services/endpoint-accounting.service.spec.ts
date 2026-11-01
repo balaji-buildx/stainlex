@@ -4,7 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 import { KeyPathService } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule, type ISpecDocument } from '@stainlex/openapi';
+import {
+  createOpenapiModule,
+  type ISpecDocument,
+  NodeRemoteDocumentFetcher,
+} from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +19,10 @@ import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
-const openapiModule = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
+const openapiModule = createOpenapiModule(
+  createSourcePositionsModule().yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
+);
 const endpointAccountingService = new EndpointAccountingService(
   openapiModule.specPointerService,
   new KeyPathService(),

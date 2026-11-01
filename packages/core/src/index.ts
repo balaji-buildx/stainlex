@@ -12,6 +12,7 @@ export type { ICheckCommandRequest } from './interfaces/i-check-command-request.
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';
+export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
 export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 export type { ITargetsOutcome } from './interfaces/i-targets-outcome.js';
 export type { IWrittenTarget } from './interfaces/i-written-target.js';

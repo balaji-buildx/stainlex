@@ -6,9 +6,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { createOpenapiModule } from '../openapi.module.js';
+import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 
 const { specLoaderService, referenceResolverService } = createOpenapiModule(
   createSourcePositionsModule().yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
 );
 
 /**

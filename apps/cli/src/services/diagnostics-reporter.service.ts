@@ -1,4 +1,4 @@
-import type { IBuildOutcome, IWrittenTarget } from '@stainlex/core';
+import type { IBuildOutcome, ISpecOutcome, IWrittenTarget } from '@stainlex/core';
 import {
   DomainException,
   type DiagnosticJsonService,
@@ -6,8 +6,12 @@ import {
   type IDiagnostic,
   type ISpecLocation,
 } from '@stainlex/diagnostics';
+import type { SchemaObject } from 'ajv';
 import { CommanderError } from 'commander';
+import { stringify } from 'yaml';
 
+import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
+import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 
@@ -20,6 +24,9 @@ import type { IJsonReport } from '../interfaces/i-json-report.js';
  *   if any ({@link IJsonReport}), so a CI step can parse every finished run.
  * - `--format pretty` prints each diagnostic, a line per target and a summary on stdout, and a
  *   deliberate failure that ended the run on stderr.
+ * - `spec --transformed` prints the document on stdout, YAML under `pretty` and JSON under `json`,
+ *   and its diagnostics on stderr: each one under `pretty`, F4's JSON array under `json`.
+ * - `schema` prints a JSON schema on stdout.
  * - A run that never produced an outcome (a usage error, an internal fault) is reported on stderr,
  *   in either format.
  * - Every write is one string with LF line endings, so output is the same on every platform (P3).
@@ -35,10 +42,12 @@ export class DiagnosticsReporterService {
    *
    * @param outcome - its diagnostics, its targets and the failure that ended it, if any.
    * @param format - `--format`.
+   * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
+   *   is `1`.
    */
-  reportOutcome(outcome: IBuildOutcome, format: OutputFormat): void {
+  reportOutcome(outcome: IBuildOutcome, format: OutputFormat, exitCode: ExitCode): void {
     if (format === OutputFormat.json) {
-      this.writeOut(`${JSON.stringify(this.toJsonReport(outcome), null, 2)}\n`);
+      this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
       return;
     }
     const lines = [
@@ -54,6 +63,43 @@ export class DiagnosticsReporterService {
     if (outcome.error !== null) {
       this.writeErr(`error: ${outcome.error.message}\n`);
     }
+  }
+
+  /**
+   * Prints a finished `spec --transformed` run: the document on stdout, when there is one, and the
+   * diagnostics on stderr.
+   *
+   * @param outcome - the transformed document and the findings.
+   * @param format - `--format`: YAML or JSON for the document, lines or F4's JSON array for the
+   *   diagnostics.
+   * @remarks
+   * The YAML is written without anchors or aliases and without folding long lines, so it reads as
+   * the document is, in source key order.
+   */
+  reportSpecOutcome(outcome: ISpecOutcome, format: OutputFormat): void {
+    if (format === OutputFormat.json) {
+      if (outcome.document !== null) {
+        this.writeJson(outcome.document);
+      }
+      this.writeErr(this.diagnosticJsonService.toJson(outcome.diagnostics));
+      return;
+    }
+    if (outcome.document !== null) {
+      this.writeOut(stringify(outcome.document, { aliasDuplicateObjects: false, lineWidth: 0 }));
+    }
+    if (outcome.diagnostics.length > 0) {
+      const lines = outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic));
+      this.writeErr(`${lines.join('\n')}\n`);
+    }
+  }
+
+  /**
+   * Prints a JSON schema: the config schema for `schema`, the result schema for `schema --result`.
+   *
+   * @param schema - the schema.
+   */
+  reportSchema(schema: SchemaObject): void {
+    this.writeJson(schema);
   }
 
   /**
@@ -100,10 +146,23 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * The `--format json` document, with every key in a fixed order (P3).
+   * Writes one JSON document on stdout: two-space indented, ending in a line feed.
    */
-  private toJsonReport(outcome: IBuildOutcome): IJsonReport {
+  private writeJson(
+    document: IJsonReport | SchemaObject | NonNullable<ISpecOutcome['document']>,
+  ): void {
+    this.writeOut(`${JSON.stringify(document, null, 2)}\n`);
+  }
+
+  /**
+   * The `--format json` document, with every key in a fixed order (P3).
+   *
+   * @param isFailing - whether the run exits `1`.
+   */
+  private toJsonReport(outcome: IBuildOutcome, isFailing: boolean): IJsonReport {
     return {
+      schemaVersion: cliResultSchemaVersion,
+      isFailing,
       diagnostics: this.diagnosticJsonService.toOrderedDiagnostics(outcome.diagnostics),
       writtenTargets: outcome.writtenTargets.map((writtenTarget) => ({
         target: writtenTarget.target,

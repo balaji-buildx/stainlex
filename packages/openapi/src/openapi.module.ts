@@ -6,7 +6,6 @@ import type { ISpecCombinerParts } from './interfaces/i-spec-combiner-parts.js';
 import type { IRemoteDocumentFetcher } from './ports/remote-document-fetcher.port.js';
 import { ComponentPlacementService } from './services/component-placement.service.js';
 import { InputHashService } from './services/input-hash.service.js';
-import { NodeRemoteDocumentFetcher } from './services/node.remote-document-fetcher.js';
 import { OpenApiNormaliserService } from './services/openapi-normaliser.service.js';
 import { OriginMappedPositionIndexService } from './services/origin-mapped-position-index.service.js';
 import { ReferenceResolverService } from './services/reference-resolver.service.js';
@@ -32,8 +31,9 @@ import { TransformTargetService } from './services/transform-target.service.js';
  *
  * @param yamlSourceService - the shared YAML parser from `@stainlex/source-positions`.
  * @param remoteDocumentFetcher - fetches remote `$ref` documents under `--allow-remote-refs`.
- *   Production binds `NodeRemoteDocumentFetcher` with Node's default roots; a test passes a fake
- *   so it never touches the network.
+ *   The core composition root binds `NodeRemoteDocumentFetcher` with Node's default roots; a test
+ *   passes a fake, or the real adapter where no load allows remote refs, so it never touches the
+ *   network.
  * @returns the openapi services. All are stateless, so one instance serves the whole run: what a
  *   load fetches lives in that load alone.
  * @remarks
@@ -44,7 +44,7 @@ import { TransformTargetService } from './services/transform-target.service.js';
  */
 export function createOpenapiModule(
   yamlSourceService: YamlSourceService,
-  remoteDocumentFetcher: IRemoteDocumentFetcher = new NodeRemoteDocumentFetcher(null),
+  remoteDocumentFetcher: IRemoteDocumentFetcher,
 ): IOpenapiModule {
   const ajv = new Ajv({ allowUnionTypes: true, allErrors: true });
   const specPointerService = new SpecPointerService();

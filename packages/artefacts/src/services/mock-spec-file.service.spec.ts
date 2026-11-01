@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
@@ -60,7 +60,10 @@ describe('MockSpecFileService', () => {
   });
 
   it('the mock spec keeps a 3.1 type: [string, "null"] as written', async () => {
-    const { specLoaderService } = createOpenapiModule(yamlSourceService);
+    const { specLoaderService } = createOpenapiModule(
+      yamlSourceService,
+      new NodeRemoteDocumentFetcher(null),
+    );
     const path = fileURLToPath(
       new URL('../../../../test/fixtures/openapi/nullable-31.yaml', import.meta.url),
     );

@@ -17,7 +17,7 @@ import {
   DiagnosticSeverity,
   type IDiagnostic,
 } from '@stainlex/diagnostics';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -32,7 +32,7 @@ import { ExtensionValueService } from './extension-value.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
-const openapiModule = createOpenapiModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const keyPathService = new KeyPathService();
 const keyOwnershipRegistryService = new KeyOwnershipRegistryService(keyOwnership, keyPathService);
 const unhonouredKeyReportService = new UnhonouredKeyReportService(

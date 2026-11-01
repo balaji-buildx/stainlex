@@ -5,7 +5,11 @@ import {
   diagnosticCatalogue,
   DiagnosticSeverity,
 } from '@stainlex/diagnostics';
-import { createOpenapiModule, type IOpenApiSchema } from '@stainlex/openapi';
+import {
+  createOpenapiModule,
+  type IOpenApiSchema,
+  NodeRemoteDocumentFetcher,
+} from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
@@ -18,7 +22,10 @@ import { createTypeReferenceService, defaultCasing } from './type-reference.spec
 const specPath = fileURLToPath(
   new URL('../../../../test/fixtures/sdk-model/shapes/openapi.yml', import.meta.url),
 );
-const openapiModule = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
+const openapiModule = createOpenapiModule(
+  createSourcePositionsModule().yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
+);
 const typeReferenceService = createTypeReferenceService(openapiModule);
 
 interface ITypedSchema {

@@ -12,10 +12,14 @@ import { TransformCommand } from '../enums/transform-command.enum.js';
 import type { IS12ExampleSource } from '../interfaces/i-s12-example-source.js';
 import type { IS12FixtureRun } from '../interfaces/i-s12-fixture-run.js';
 import { createOpenapiModule } from '../openapi.module.js';
+import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
-const { specLoaderService } = createOpenapiModule(yamlSourceService);
+const { specLoaderService } = createOpenapiModule(
+  yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
+);
 const fixturesDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/transforms/s12/', import.meta.url),
 );

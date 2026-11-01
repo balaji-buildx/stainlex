@@ -103,13 +103,14 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 4. `stainlex build` run twice produces byte-identical output trees.
 5. `stainlex lint --format json` output validates against the published result schema.
 
-**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
+**Status** (M0 2026-10-29, M1a 2026-11-01, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `build` and `lint`. Every other command in the table prints "lands in phase N" and exits
-  `2`. Flags: one `--spec`, `--config`, `--format pretty|json`, `--fail-on`, `--debug`, `--version`.
-  `jsonl` and `yaml` are refused as invalid usage; several `--spec`s and `--allow-remote-refs` land in
-  M1.
+- **Built:** `build` and `lint`; in M1a also `schema [--result]` and `spec --transformed` (below).
+  Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
+  (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
+  `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
+  `jsonl` and `yaml` are refused as invalid usage.
 - **Signals.** SIGINT exits `130` and SIGTERM `143`, the POSIX `128 + n` convention, after every child
   process stainlex started has been stopped (G39). Exit codes `0`–`3` describe a normal run.
 - **Acceptance 1** needs a workspace file naming `output_path` in M0. Without one, `build` stops with
@@ -118,17 +119,39 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   discovery Notes (R14).
 - **`--fail-on` and `build`.** A build that stops before the SDK model (an invalid config or spec,
   nothing written) fails whatever `--fail-on` says. `lint` follows `--fail-on` alone (G45).
-- **`--format json`** prints one JSON document on stdout, keys in this order. Its schema is not yet
-  versioned or published (acceptance 5, M1). Whether the run failed is read from the exit code; the
-  document carries no flag for it.
+- **`--format json`** prints one JSON document on stdout, two-space indented with a final LF, keys in
+  this order. It is the **result schema v1**: `stainlex schema --result` prints it as a JSON schema
+  (`apps/cli/src/schemas/cli-result.schema.ts`), and every result validates against it
+  (acceptance 5). The version is `cliResultSchemaVersion`, bumped only on a breaking change: a key
+  removed, renamed or retyped, or a value an earlier consumer could not accept. Two runs on the same
+  inputs print the same bytes ([F4](f04-diagnostics.md) acceptance 4).
 
 | Key | Holds |
 |---|---|
+| `schemaVersion` | `1`, the result schema's version |
+| `isFailing` | `true` exactly when the exit code is `1`: a diagnostic at or above `--fail-on`, a Fatal, or a failed step. A deliberate failure that exits `2` (for example `missingOutputPath`) is `false`, with the failure in `error` |
 | `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
 | `writtenTargets` | one `{ target, outputPath, fileCount }` per target written |
 | `failedTargets` | the names of targets not written because a lint or test step failed |
 | `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
 
+- **Paths are relative to the workspace root** (the workspace file's project directory, or the
+  current directory when there is none), POSIX-separated: every location `file`, every
+  `outputPath`, and every path in a diagnostic's `message` and `fix` that is one of its location files
+  or lies below the root. A remote document's URL stays a URL. Before discovery has found the root
+  (a workspace file that cannot be read, for example) paths are relative to the current directory.
+  The message of the deliberate failure in `error` is printed as the failure wrote it, and may hold
+  an absolute path.
+- **`stainlex schema`** prints the bundled `stainless.yml` JSON schema ([F2](f02-config-file.md)), and
+  **`stainlex schema --result`** the result schema v1, both as two-space JSON with a final LF.
+- **`stainlex spec --transformed`** runs discovery, the config stages and the spec load, then prints the
+  spec after `openapi.transforms` ([F5](f05-openapi-transforms.md)), before validation and
+  normalisation, in source key order: YAML under `--format pretty` (no anchors, no folded lines),
+  JSON under `--format json`. Diagnostics go to stderr, as lines under `pretty` and as F4's JSON array
+  under `json`. The exit follows `--fail-on`; an invalid config or spec, a pinned-version mismatch or
+  a Fatal prints no document and exits `1` whatever `--fail-on` says. `spec` without `--transformed`
+  is invalid usage (exit `2`). A deliberate failure (no config, no spec) is printed on stderr and
+  exits with its own code.
 - **Codes `error` can hold:** `configFileNotFound` (`2`), `specFileNotFound` (`2`),
   `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
   `missingPackageName` (`1`), `invalidReadmeExample` (`1`), `unwritableSdkModel` (`1`),

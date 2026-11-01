@@ -334,6 +334,44 @@ ${text}`,
     expect(outcome.isFailing).toBe(false);
   });
 
+  it('transformSpec gives no document and fails, even with --fail-on never, on an invalid config or a Fatal', async () => {
+    const invalidConfig = prepareFixture(
+      'stainless.yml',
+      (text) =>
+        text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+      FailOnThreshold.never,
+    );
+    const fatal = prepareFixture(
+      'openapi.yml',
+      () => 'openapi: [unclosed\n',
+      FailOnThreshold.never,
+    );
+
+    const invalidConfigOutcome = await core.transformSpec(invalidConfig);
+    const fatalOutcome = await core.transformSpec(fatal);
+
+    expect(invalidConfigOutcome).toMatchObject({ document: null, isFailing: true });
+    expect(invalidConfigOutcome.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      'Config/SchemaViolation',
+    );
+    expect(fatalOutcome).toMatchObject({ document: null, isFailing: true });
+    expect(fatalOutcome.diagnostics.map((diagnostic) => diagnostic.severity)).toContain('fatal');
+  });
+
+  it('transformSpec reports no ignore of an SDK-model code as unused', async () => {
+    const request = prepareFixture(
+      'stainless.yml',
+      (text) => `${text}diagnostics:\n  ignored:\n    Endpoint/NotConfigured: true\n`,
+    );
+
+    const outcome = await core.transformSpec(request);
+
+    expect(outcome.document).toMatchObject({ openapi: '3.0.3' });
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
+      'Config/UnusedIgnore',
+    );
+  });
+
   it('turns a Fatal into a failing outcome holding it, with nothing written', async () => {
     const request = prepareFixture('openapi.yml', () => 'openapi: [unclosed\n');
 

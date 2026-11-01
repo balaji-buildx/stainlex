@@ -11,10 +11,12 @@ import { RemoteFetchFailedException } from '../exceptions/remote-fetch-failed.ex
 import type { IRemoteDocument } from '../interfaces/i-remote-document.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { createOpenapiModule } from '../openapi.module.js';
+import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 import type { IRemoteDocumentFetcher } from '../ports/remote-document-fetcher.port.js';
 
 const { specLoaderService, referenceResolverService, inputHashService } = createOpenapiModule(
   createSourcePositionsModule().yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
 );
 const multiFileDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/openapi/multi-file/', import.meta.url),

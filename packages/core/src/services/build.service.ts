@@ -1,3 +1,5 @@
+import { resolve, sep } from 'node:path';
+
 import type {
   IConfigDocument,
   IResolvedEditions,
@@ -23,6 +25,7 @@ import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
+import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 
 /** The target fields of a run that ends before the write-targets stage writes anything. */
@@ -51,6 +54,9 @@ const noTargets: ITargetsOutcome = { writtenTargets: [], failedTargets: [], erro
  *   reads it (F4). A stale rule is reported only by a run that completed: a config that did not
  *   validate gave no rules, and a Fatal, an error or a stop before the SDK model means the checks a
  *   rule is about did not all run. `lint` never ran the target checks, so it leaves their rules be.
+ * - Every path in the final diagnostics and written targets is made relative to the workspace root
+ *   (ruling T2a), once, after suppression; before discovery returns, the root is the start
+ *   directory.
  */
 export class BuildService {
   /**
@@ -79,15 +85,56 @@ export class BuildService {
   }
 
   /**
+   * Runs the stages up to and including loading the spec, and returns the spec after
+   * `openapi.transforms` (F42 `spec --transformed`).
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the transformed document, or `null` when it cannot be produced, with the findings.
+   * @throws DomainException for a deliberate failure, such as a missing spec.
+   * @remarks
+   * - No ignore rule is reported as stale: the SDK model and the target checks never run, so the
+   *   findings a rule is about were not all looked for.
+   * - A run with no document fails whatever `--fail-on` says, as a build that writes nothing does
+   *   (ruling G45).
+   */
+  async transformSpec(request: IBuildRequest): Promise<ISpecOutcome> {
+    const run = this.createRun(request, BuildStage.loadSpec);
+    try {
+      const sources = await this.loadSources(request, run);
+      const diagnostics = this.suppress(run, false);
+      const document = sources?.modelSource.spec.bundledDocument ?? null;
+      const isFailing =
+        document === null ||
+        this.parts.diagnosticsModule.failOnPolicyService.isFailing(diagnostics, request.failOn);
+      return { diagnostics, document, isFailing };
+    } catch (error) {
+      if (error instanceof PipelineStoppedException) {
+        const { diagnostics, isFailing } = this.toStoppedOutcome(error, run);
+        return { diagnostics, document: null, isFailing };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * A run's starting state: an empty collector, no ignore rules yet, and the start directory as
+   * the root until discovery finds the workspace's.
+   */
+  private createRun(request: IBuildRequest, lastStage: BuildStage): IBuildRun {
+    return {
+      collector: this.parts.diagnosticsModule.createCollector(),
+      suppressionRules: [],
+      lastStage,
+      rootDirectory: resolve(request.startDirectory).split(sep).join('/'),
+    };
+  }
+
+  /**
    * Runs the stages up to `lastStage` with one collector, and converts a deliberate stop to an
    * outcome.
    */
   private async run(request: IBuildRequest, lastStage: BuildStage): Promise<IBuildOutcome> {
-    const run: IBuildRun = {
-      collector: this.parts.diagnosticsModule.createCollector(),
-      suppressionRules: [],
-      lastStage,
-    };
+    const run = this.createRun(request, lastStage);
     try {
       return await this.runStages(request, run);
     } catch (error) {
@@ -139,7 +186,7 @@ export class BuildService {
   private async loadSources(request: IBuildRequest, run: IBuildRun): Promise<IBuildSources | null> {
     const { collector } = run;
     const { configModule } = this.parts;
-    const workspace = configModule.workspaceDiscoveryService.discover(request, collector);
+    const workspace = this.discoverWorkspace(request, run);
     const isPinMismatched = configModule.editionService.reportGeneratorVersionMismatch(
       workspace,
       this.parts.generatorVersion,
@@ -167,6 +214,18 @@ export class BuildService {
       enabledTargets: this.listEnabledTargets(config),
       modelSource: this.toModelSource(spec, configDocument, config, editions),
     };
+  }
+
+  /**
+   * Stage 1: discovers the workspace, and from then on reports paths relative to its root.
+   */
+  private discoverWorkspace(request: IBuildRequest, run: IBuildRun): IWorkspace {
+    const workspace = this.parts.configModule.workspaceDiscoveryService.discover(
+      request,
+      run.collector,
+    );
+    run.rootDirectory = workspace.rootDirectory;
+    return workspace;
   }
 
   /**
@@ -365,7 +424,11 @@ export class BuildService {
       this.parts.diagnosticsModule.failOnPolicyService.isFailing(diagnostics, request.failOn) ||
       targetsOutcome.failedTargets.length > 0 ||
       targetsOutcome.error !== null;
-    return { diagnostics, ...targetsOutcome, isFailing };
+    const writtenTargets = this.parts.workspaceRelativePathService.toRelativeWrittenTargets(
+      targetsOutcome.writtenTargets,
+      run.rootDirectory,
+    );
+    return { diagnostics, ...targetsOutcome, writtenTargets, isFailing };
   }
 
   /**
@@ -384,18 +447,23 @@ export class BuildService {
   }
 
   /**
-   * Applies the `diagnostics.ignored` rules to the run's final list (F4). A Fatal is never removed.
+   * Applies the `diagnostics.ignored` rules to the run's final list (F4), then makes its paths
+   * relative to the workspace root (ruling T2a). A Fatal is never removed.
    *
    * @param reportsUnused - whether a rule that matched nothing is reported as stale.
    */
   private suppress(run: IBuildRun, reportsUnused: boolean): IDiagnostic[] {
-    return this.parts.diagnosticsModule.diagnosticSuppressionService.apply(
+    const diagnostics = this.parts.diagnosticsModule.diagnosticSuppressionService.apply(
       run.collector.list(),
       run.suppressionRules,
       {
         reportsUnused,
         unreachedCodes: run.lastStage === BuildStage.buildSdkModel ? targetCheckCodes : [],
       },
+    );
+    return this.parts.workspaceRelativePathService.toRelativeDiagnostics(
+      diagnostics,
+      run.rootDirectory,
     );
   }
 }

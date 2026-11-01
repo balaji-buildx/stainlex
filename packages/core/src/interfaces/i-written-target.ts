@@ -5,7 +5,10 @@
 export interface IWrittenTarget {
   /** The target name, for example `typescript`. */
   target: string;
-  /** The directory it was written to, absolute and POSIX. */
+  /**
+   * The directory it was written to, POSIX: absolute as the target build reports it, relative to
+   * the workspace root in a run's outcome (ruling T2a).
+   */
   outputPath: string;
   /** How many files the output path now holds. */
   fileCount: number;

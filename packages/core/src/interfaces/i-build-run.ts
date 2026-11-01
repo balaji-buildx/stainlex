@@ -12,4 +12,9 @@ export interface IBuildRun {
   suppressionRules: ISuppressionRule[];
   /** The last stage the run was asked to reach. */
   lastStage: BuildStage;
+  /**
+   * What every path the run reports is made relative to: the start directory, absolute and POSIX,
+   * until discovery returns, then the workspace root.
+   */
+  rootDirectory: string;
 }

@@ -1,13 +1,13 @@
-import type { IBuildOutcome, IBuildRequest, IStainlexCore } from '@stainlex/core';
+import type { IStainlexCore } from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { Command, Option } from 'commander';
 
-import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
-import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-available.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
+import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IHostProcess } from '../interfaces/i-host-process.js';
+import { CommandRegistrationService } from './command-registration.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 
@@ -15,10 +15,10 @@ import type { ExitCodeService } from './exit-code.service.js';
  * The `stainlex` command line (F42): parses it, runs the pipeline, and returns the exit code.
  *
  * @remarks
- * - A thin front end. `build` and `lint` call `@stainlex/core`, which does all the work
- *   (architecture v2, goal 1), and every other F42 command answers "lands in phase N".
- * - The global flags (`--spec`, `--config`, `--format`, `--fail-on`, `--debug`, `--version`) may
- *   come before or after the command. `--format` and `--fail-on` are checked against their choices
+ * - A thin front end. Its commands, added by `CommandRegistrationService`, call `@stainlex/core`,
+ *   which does all the work (architecture v2, goal 1).
+ * - The global flags (`--spec`, repeatable, `--allow-remote-refs`, `--config`, `--format`,
+ *   `--fail-on`, `--verbose`, `--debug`, `--version`) may come before or after the command. `--format` and `--fail-on` are checked against their choices
  *   by commander, so an invalid threshold is a usage error (exit `2`) and never reaches the fail-on
  *   policy (ruling G5).
  * - Commander never exits the process or writes to a stream itself: `exitOverride` turns its exits
@@ -36,6 +36,8 @@ import type { ExitCodeService } from './exit-code.service.js';
  *     place until that stop has finished, so a signal during it is still handled.
  */
 export class CliProgramService {
+  private readonly commandRegistrationService: CommandRegistrationService;
+
   /**
    * @param createStainlexCore - creates the pipeline; called once per run.
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
@@ -48,7 +50,12 @@ export class CliProgramService {
     private readonly diagnosticsReporterService: DiagnosticsReporterService,
     private readonly exitCodeService: ExitCodeService,
     private readonly hostProcess: IHostProcess,
-  ) {}
+  ) {
+    this.commandRegistrationService = new CommandRegistrationService(
+      diagnosticsReporterService,
+      exitCodeService,
+    );
+  }
 
   /**
    * Runs one command line.
@@ -113,36 +120,16 @@ export class CliProgramService {
     argv: readonly string[],
     startDirectory: string,
   ): Promise<ExitCode> {
-    let exitCode = ExitCode.success;
     const program = this.createProgram(stainlexCore.version);
-    const runPipeline = async (
-      runCommand: (request: IBuildRequest) => Promise<IBuildOutcome>,
-      options: ICliOptions,
-    ): Promise<void> => {
-      const outcome = await runCommand(this.toBuildRequest(options, startDirectory));
-      this.diagnosticsReporterService.reportOutcome(outcome, options.format);
-      exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
-    };
-    program
-      .command('build')
-      .description('Build every enabled target and run its checks.')
-      .action((_options, command: Command) =>
-        runPipeline((request) => stainlexCore.build(request), command.optsWithGlobals()),
-      );
-    program
-      .command('lint')
-      .description('Load the config and spec and print diagnostics only.')
-      .action((_options, command: Command) =>
-        runPipeline((request) => stainlexCore.lint(request), command.optsWithGlobals()),
-      );
-    this.addLaterPhaseCommands(program);
+    const commandRun: ICommandRun = { stainlexCore, startDirectory, exitCode: ExitCode.success };
+    this.commandRegistrationService.register(program, commandRun);
     try {
       await program.parseAsync([...argv]);
     } catch (error) {
       this.diagnosticsReporterService.reportError(error, program.opts<ICliOptions>().debug);
-      exitCode = this.exitCodeService.resolveErrorExitCode(error);
+      commandRun.exitCode = this.exitCodeService.resolveErrorExitCode(error);
     }
-    return exitCode;
+    return commandRun.exitCode;
   }
 
   /**
@@ -159,6 +146,7 @@ export class CliProgramService {
           .argParser((path: string, paths: string[]) => [...paths, path])
           .default([]),
       )
+      .option('--allow-remote-refs', 'fetch remote $ref documents over HTTPS', false)
       .option('--config <path>', 'the stainless.yml to read')
       .addOption(
         new Option('--format <format>', 'how results are printed')
@@ -170,43 +158,12 @@ export class CliProgramService {
           .choices(Object.values(FailOnThreshold))
           .default(FailOnThreshold.error),
       )
+      .option('--verbose', 'report each discovery step and the resolved editions as notes', false)
       .option('--debug', 'print the stack trace of an internal error', false)
       .exitOverride()
       .configureOutput({
         writeOut: (text) => this.diagnosticsReporterService.writeOut(text),
         writeErr: (text) => this.diagnosticsReporterService.writeErr(text),
       });
-  }
-
-  /**
-   * Adds every F42 command whose feature has not landed; each one fails with "lands in phase N".
-   * They come after `build` and `lint`, so help lists the working commands first.
-   */
-  private addLaterPhaseCommands(program: Command): void {
-    for (const laterPhaseCommand of laterPhaseCommands) {
-      program
-        .command(laterPhaseCommand.name)
-        .description(`lands in phase ${laterPhaseCommand.phase} (${laterPhaseCommand.feature})`)
-        .allowUnknownOption()
-        .allowExcessArguments()
-        .action(() => {
-          throw new CommandNotYetAvailableException(laterPhaseCommand);
-        });
-    }
-  }
-
-  /**
-   * Turns the parsed flags into the pipeline's request.
-   */
-  private toBuildRequest(options: ICliOptions, startDirectory: string): IBuildRequest {
-    return {
-      startDirectory,
-      configOverride: options.config ?? null,
-      specOverrides: options.spec,
-      // The flags arrive with the CLI task of the M1a model plan; until then neither is on.
-      isVerbose: false,
-      allowRemoteRefs: false,
-      failOn: options.failOn,
-    };
   }
 }

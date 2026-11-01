@@ -14,6 +14,7 @@ import {
   createOpenapiModule,
   type IOpenApiSecurityScheme,
   type ISpecDocument,
+  NodeRemoteDocumentFetcher,
 } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -36,7 +37,7 @@ const fixtureDirectory = fileURLToPath(
 );
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
-const openapiModule = createOpenapiModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const keyPathService = new KeyPathService();
 const configKeyOrderService = new ConfigKeyOrderService(keyPathService);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);

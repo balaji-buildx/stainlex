@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -15,7 +15,7 @@ import { createTypescriptModule } from '../typescript.module.js';
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
-const openapiModule = createOpenapiModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
 const { typeScriptWriter } = createTypescriptModule();
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-carried-extensions-'));

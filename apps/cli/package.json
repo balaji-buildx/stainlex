@@ -14,6 +14,8 @@
   "dependencies": {
     "@stainlex/core": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
-    "commander": "13.1.0"
+    "ajv": "^8.20.0",
+    "commander": "13.1.0",
+    "yaml": "^2.9.1"
   }
 }

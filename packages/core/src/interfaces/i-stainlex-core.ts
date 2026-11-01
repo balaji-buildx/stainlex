@@ -1,5 +1,8 @@
+import type { SchemaObject } from 'ajv';
+
 import type { IBuildOutcome } from './i-build-outcome.js';
 import type { IBuildRequest } from './i-build-request.js';
+import type { ISpecOutcome } from './i-spec-outcome.js';
 
 /**
  * The pipeline, as every front end sees it (architecture v2, goal 1).
@@ -7,6 +10,9 @@ import type { IBuildRequest } from './i-build-request.js';
 export interface IStainlexCore {
   /** The generator's version: what `--version` prints and what generated file headers name. */
   readonly version: string;
+
+  /** The bundled `stainless.yml` JSON schema, which `stainlex schema` prints (F2). */
+  readonly configSchema: SchemaObject;
 
   /**
    * Runs every stage and writes each enabled, shipped target to its output path.
@@ -23,6 +29,17 @@ export interface IStainlexCore {
    * @returns the findings and whether the run failed.
    */
   lint(request: IBuildRequest): Promise<IBuildOutcome>;
+
+  /**
+   * Runs the stages up to and including loading the spec, and returns the spec after
+   * `openapi.transforms` (F5). Writes nothing.
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the transformed document, the findings and whether the run failed.
+   * @throws DomainException for a deliberate failure, such as a missing config or spec: the
+   *   outcome has no `error` field, so the front end reports it as a thrown failure.
+   */
+  transformSpec(request: IBuildRequest): Promise<ISpecOutcome>;
 
   /**
    * Kills every child process the pipeline is running, with its whole process tree, and refuses to

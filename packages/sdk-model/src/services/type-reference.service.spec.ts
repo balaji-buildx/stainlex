@@ -6,7 +6,11 @@ import {
   diagnosticCatalogue,
   DiagnosticSeverity,
 } from '@stainlex/diagnostics';
-import { createOpenapiModule, type ISpecDocument } from '@stainlex/openapi';
+import {
+  createOpenapiModule,
+  type ISpecDocument,
+  NodeRemoteDocumentFetcher,
+} from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
@@ -16,7 +20,10 @@ import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
 const fixtureRoot = fileURLToPath(new URL('../../../../test/fixtures/', import.meta.url));
-const openapiModule = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
+const openapiModule = createOpenapiModule(
+  createSourcePositionsModule().yamlSourceService,
+  new NodeRemoteDocumentFetcher(null),
+);
 const typeReferenceService = createTypeReferenceService(openapiModule);
 const unknownType = {
   kind: TypeReferenceKind.primitive,
