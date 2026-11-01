@@ -235,6 +235,7 @@ export class KeyPathService {
   /** Whether a key path is a `subresources` map: one name under it folds to a top-level resource. */
   private isSubresourceMap(tokens: readonly string[]): boolean {
     return (
+      tokens[0] === resourcesSection &&
       tokens.at(-1) === subresourcesKey &&
       this.foldSubresources([...tokens, anyNameToken]).length === 2
     );

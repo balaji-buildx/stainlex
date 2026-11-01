@@ -88,14 +88,17 @@ export class ClientClassService {
   /**
    * Writes the client's own methods, `client.health()`, which call its HTTP helpers directly.
    *
-   * @throws UnwritableSdkModelException for a method named like an option or another member, which
-   *   it would replace.
+   * @throws UnwritableSdkModelException for a method named, once cased, like an option, a resource
+   *   property or another member, which it would replace.
    */
   private buildClientMethodMembers(model: ISdkModel): ITypeScriptMember[] {
     const { client, casing } = model;
     const takenNames = [
       ...clientMemberNames,
       ...client.options.map((option) => this.toOptionName(option, casing)),
+      ...this.resourceLayoutService
+        .listWrittenResources(model)
+        .flatMap(({ propertyPath }) => (propertyPath.length === 1 ? propertyPath : [])),
     ];
     return this.resourceLayoutService.listWrittenMethods(client.methods).map((method) => {
       const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);

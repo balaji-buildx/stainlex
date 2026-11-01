@@ -107,6 +107,24 @@ describe('ReadmeFileService', () => {
     );
   });
 
+  it('calls the method an alias points to, not the alias, when both are bound to the endpoint', () => {
+    const withAlias = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.flatMap((method) =>
+          method.name === 'create'
+            ? [{ ...method, name: 'make', aliasOf: 'create' }, method]
+            : [method],
+        ),
+      })),
+    };
+
+    expect(readmeFileService.build(withAlias, config).content).toContain(
+      "client.accounts.create({ name: 'Jane' })",
+    );
+  });
+
   it('refuses an example with a parameter the method does not take, or without a required one', () => {
     const request = (params: Record<string, string>): typeof config => ({
       ...config,

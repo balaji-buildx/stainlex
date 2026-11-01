@@ -14,8 +14,9 @@ import type { TypeDeclarationService } from './type-declaration.service.js';
  * the models a resource declares, and its methods' response and params types.
  *
  * @remarks
- * An alias method reuses its target's types, so it declares none and names none: its target does,
- * once (F6, acceptance 3).
+ * An alias method reuses its target's types, so the types of a method and its aliases are declared
+ * once, by the first of them the file writes: the target, or an alias when the target is excluded
+ * from TypeScript (F6, acceptance 3).
  */
 export class ResourceTypeDeclarationService {
   /**
@@ -32,10 +33,10 @@ export class ResourceTypeDeclarationService {
    * params type.
    *
    * @param methods - the written methods of one resource or of the client.
-   * @returns the type names, in declaration order; none for an alias.
+   * @returns the type names, in declaration order; one set per method and its aliases.
    */
   listMethodTypeNames(methods: readonly IMethodModel[]): string[] {
-    const declaringMethods = methods.filter(({ aliasOf }) => aliasOf === null);
+    const declaringMethods = this.listDeclaringMethods(methods);
     return [
       ...declaringMethods.flatMap(({ responseTypeName }) =>
         responseTypeName === null ? [] : [responseTypeName],
@@ -70,10 +71,10 @@ export class ResourceTypeDeclarationService {
    * type, each with its nested types.
    *
    * @param methods - the written methods of one resource or of the client.
-   * @returns the declarations; none for an alias.
+   * @returns the declarations; one set per method and its aliases.
    */
   buildMethodTypeDeclarations(methods: readonly IMethodModel[]): ITypeScriptDeclaration[] {
-    const declaringMethods = methods.filter(({ aliasOf }) => aliasOf === null);
+    const declaringMethods = this.listDeclaringMethods(methods);
     return [
       ...declaringMethods.flatMap((method) => this.buildResponseDeclarations(method)),
       ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method)),
@@ -125,6 +126,19 @@ export class ResourceTypeDeclarationService {
         this.typeDeclarationService.listModelNames(property.type),
       ),
     ];
+  }
+
+  /**
+   * Picks the methods that declare types: the first written one of each method and its aliases,
+   * which share the same types.
+   */
+  private listDeclaringMethods(methods: readonly IMethodModel[]): IMethodModel[] {
+    return methods.filter(
+      (method, index) =>
+        methods.findIndex(
+          (earlier) => (earlier.aliasOf ?? earlier.name) === (method.aliasOf ?? method.name),
+        ) === index,
+    );
   }
 
   /** Declares a method's response type when it has an inferred name. */

@@ -8,7 +8,8 @@ import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
-import { type ResourceLayoutService, topLevelFilePath } from './resource-layout.service.js';
+import { topLevelFilePath } from '../constants/resource-file-paths.constant.js';
+import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceMethodService } from './resource-method.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { ResourceTypeDeclarationService } from './resource-type-declaration.service.js';
@@ -118,7 +119,7 @@ export class ResourceFileService {
     model: ISdkModel,
   ): ITypeScriptSourceFile[] {
     return this.resourceLayoutService.listModelOnlyResourceNames(model).map((resourceName) => {
-      const path = this.claimModelOnlyPath(resourceName, locations);
+      const path = this.claimModelOnlyPath(resourceName, locations, model);
       return {
         path,
         imports: this.buildModelImports(
@@ -190,20 +191,19 @@ export class ResourceFileService {
   private claimModelOnlyPath(
     resourceName: string,
     locations: readonly IResourceLocation[],
+    model: ISdkModel,
   ): string {
-    const path = this.resourceLayoutService.toTopLevelFilePath(resourceName);
-    const location = locations.find(
-      ({ names, filePath, hasSubresources }) =>
-        filePath === path ||
-        (names.length === 1 &&
-          hasSubresources &&
-          this.resourceLayoutService.toTopLevelFilePath(names[0] ?? '') === path),
+    const { resourceLayoutService } = this;
+    const path = resourceLayoutService.toTopLevelFilePath(resourceName);
+    const owner = resourceLayoutService.findPathOwner(
+      path,
+      resourceLayoutService.listPathClaims(locations, model),
     );
-    if (location !== undefined) {
+    if (owner !== null) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         `the models of ${resourceName}`,
-        `they would be written to ${path}, which is the file of resource ${location.names.join('.')}`,
+        `they would be written to ${path}, which is the file of ${owner}`,
       );
     }
     return path;

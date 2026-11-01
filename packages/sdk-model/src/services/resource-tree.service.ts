@@ -15,6 +15,25 @@ const clientResourceName = '$client';
 /** The reserved resource that holds models shared across resources, and never methods (F6). */
 const sharedResourceName = '$shared';
 
+/**
+ * The resource keys each reserved resource cannot apply, refused rather than ignored (P1):
+ * `$client` is no resource class, and `$shared` holds models only.
+ */
+const unappliedKeysByReservedName: ReadonlyMap<string, readonly string[]> = new Map([
+  [
+    clientResourceName,
+    [
+      'subresources',
+      'description',
+      'custom',
+      'deprecated',
+      'standalone_api',
+      'use_namespace_in_type_names',
+    ],
+  ],
+  [sharedResourceName, ['subresources', 'description', 'custom', 'skip', 'only', 'deprecated']],
+]);
+
 /** The first character of a reserved resource name. */
 const reservedNamePrefix = '$';
 
@@ -34,9 +53,13 @@ const snakeCasePattern = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
  * - A sub-resource named like a method of the same resource, or a top-level resource named like a
  *   `$client` method, is `Resource/HasConflict` (Error), and both are left out, so neither shadows
  *   the other (UNCONFIRMED, D38: which one Stainless keeps is not documented).
- * - Read only at the top level, and refused below it with `Config/NotYetHonoured` (Error) rather
- *   than ignored: `models` declared under a sub-resource (F7 reads top-level models), a `$`-reserved
- *   name used as a sub-resource, and sub-resources of `$client` or `$shared` (UNCONFIRMED, D38).
+ * - Refused with `Config/NotYetHonoured` (Error) rather than ignored: `models` declared under a
+ *   sub-resource (F7 reads top-level models), a `$`-reserved name used as a sub-resource, and the
+ *   keys a reserved resource cannot apply (`$client`: `subresources`, `description`, `custom`,
+ *   `deprecated` and the type-name keys; `$shared`: `subresources`, `description`, `custom`, `skip`,
+ *   `only` and `deprecated`) (UNCONFIRMED, D38).
+ * - A conflicting method is left out before mapping, so it claims no type name and raises nothing
+ *   of its own, and an alias of it is left out too.
  * - Each resource's excluded targets include its ancestors', and its methods' include its own.
  */
 export class ResourceTreeService {
@@ -61,8 +84,8 @@ export class ResourceTreeService {
    */
   buildTree(context: ISdkModelBuildContext): IResourceTree {
     const names = context.keyOrder.listChildNames(['resources']);
-    for (const reservedName of [clientResourceName, sharedResourceName]) {
-      this.refuseSubresources(['resources', reservedName], context);
+    for (const [reservedName, keyNames] of unappliedKeysByReservedName) {
+      this.refuseUnappliedKeys(reservedName, keyNames, context);
     }
     this.reportSharedMethods(context);
     const resourceNames = names.filter(
@@ -79,7 +102,7 @@ export class ResourceTreeService {
         .filter((name) => !conflictingNames.includes(name))
         .flatMap((name) => this.buildResource(['resources', name], [], context) ?? []),
       clientMethods: names.includes(clientResourceName)
-        ? this.mapClientMethods(context).filter(({ name }) => !conflictingNames.includes(name))
+        ? this.mapClientMethods(conflictingNames, context)
         : [],
     };
   }
@@ -118,13 +141,14 @@ export class ResourceTreeService {
         config,
         typePrefix: this.resolveTypePrefix(keyTokens, config, context),
         excludedTargets,
+        droppedMethodNames: conflictingNames,
       },
       context,
     );
     return {
       name: keyTokens.at(-1) ?? '',
       description: config?.description ?? null,
-      methods: methods.filter((method) => !conflictingNames.includes(method.name)),
+      methods,
       subresources: context.keyOrder
         .listChildNames(subresourceTokens)
         .filter((name) => !conflictingNames.includes(name))
@@ -142,7 +166,10 @@ export class ResourceTreeService {
    * Maps the methods of `$client`, whose inferred type names have no resource prefix
    * (UNCONFIRMED, D38).
    */
-  private mapClientMethods(context: ISdkModelBuildContext): IMethodModel[] {
+  private mapClientMethods(
+    droppedMethodNames: readonly string[],
+    context: ISdkModelBuildContext,
+  ): IMethodModel[] {
     const keyTokens = ['resources', clientResourceName];
     const config = context.config.resources?.[clientResourceName];
     this.reportMethodNames(keyTokens, context);
@@ -151,6 +178,7 @@ export class ResourceTreeService {
         keyTokens,
         config,
         typePrefix: '',
+        droppedMethodNames,
         excludedTargets: this.targetAttributeService.resolveExcludedTargets(
           config ?? {},
           [],
@@ -282,15 +310,21 @@ export class ResourceTreeService {
     }
   }
 
-  /** Refuses the sub-resources of a reserved resource, which are not read. */
-  private refuseSubresources(keyTokens: readonly string[], context: ISdkModelBuildContext): void {
-    const subresourcesTokens = [...keyTokens, 'subresources'];
-    if (context.keyOrder.listChildNames(subresourcesTokens).length > 0) {
-      this.refuse(
-        this.locate(subresourcesTokens, context),
-        `the sub-resources of ${keyTokens.at(-1) ?? ''} are not read, so they are not generated`,
-        context,
-      );
+  /** Refuses each key a reserved resource sets but cannot apply. */
+  private refuseUnappliedKeys(
+    reservedName: string,
+    keyNames: readonly string[],
+    context: ISdkModelBuildContext,
+  ): void {
+    const keyTokens = ['resources', reservedName];
+    for (const keyName of context.keyOrder.listChildNames(keyTokens)) {
+      if (keyNames.includes(keyName)) {
+        this.refuse(
+          this.locate([...keyTokens, keyName], context),
+          `${keyName} does not apply to ${reservedName}, so it is ignored`,
+          context,
+        );
+      }
     }
   }
 

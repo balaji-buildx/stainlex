@@ -16,4 +16,10 @@ export interface IResourceScope {
   typePrefix: string;
   /** The targets the resource is excluded from, which each of its methods inherits. */
   excludedTargets: readonly string[];
+  /**
+   * The methods left out before mapping, because a sub-resource (or, for `$client`, a top-level
+   * resource) has the same name (`Resource/HasConflict`): they are neither mapped nor reported, and
+   * claim no type name. An alias of one is left out without a finding of its own.
+   */
+  droppedMethodNames: readonly string[];
 }

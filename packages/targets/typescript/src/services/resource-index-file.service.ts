@@ -5,12 +5,13 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
-import { type ResourceLayoutService, topLevelFilePath } from './resource-layout.service.js';
+import {
+  resourceIndexFilePath,
+  topLevelFilePath,
+} from '../constants/resource-file-paths.constant.js';
+import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceTypeDeclarationService } from './resource-type-declaration.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
-
-/** The file that re-exports every top-level resource, models-only file and top-level type. */
-const resourceIndexFilePath = 'src/resources/index.ts';
 
 /**
  * Builds the files that only re-export: `src/resources/index.ts`, and for each resource with

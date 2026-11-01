@@ -322,6 +322,33 @@ describe('ConfigValidationService', () => {
     expect(config?.settings?.normalizer).toBe('v2');
   });
 
+  it('a deprecated map key that is neither default nor a language is Config/SchemaViolation', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      resources: {
+        accounts: {
+          deprecated: { default: 'Gone.', node: 'Use wallets.' },
+          methods: { list: { endpoint: 'get /accounts', deprecated: { typescirpt: 'Typo.' } } },
+        },
+      },
+    });
+
+    expect(config).toBeNull();
+    expect(new Set(diagnostics.map((diagnostic) => diagnostic.code))).toEqual(
+      new Set(['Config/SchemaViolation']),
+    );
+    expect(summarise(diagnostics)).toContainEqual([
+      'Config/SchemaViolation',
+      'resources.accounts.methods.list.deprecated',
+    ]);
+    expect(
+      diagnostics.every((diagnostic) =>
+        (diagnostic.location.config?.keyPath ?? '').startsWith('resources.accounts.methods.list'),
+      ),
+    ).toBe(true);
+  });
+
   it('client_setings is one Config/UndocumentedKey warning and no Config/SchemaViolation', () => {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const document = configModule.configLoaderService.load(

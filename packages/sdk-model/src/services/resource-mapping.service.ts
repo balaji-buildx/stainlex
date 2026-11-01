@@ -54,7 +54,9 @@ export class ResourceMappingService {
    * @returns the methods that could be bound, in the config's source order.
    */
   mapMethods(scope: IResourceScope, context: ISdkModelBuildContext): IMethodModel[] {
-    const methodNames = context.keyOrder.listChildNames([...scope.keyTokens, 'methods']);
+    const methodNames = context.keyOrder
+      .listChildNames([...scope.keyTokens, 'methods'])
+      .filter((methodName) => !scope.droppedMethodNames.includes(methodName));
     const boundMethods = new Map<string, IMethodModel>();
     for (const methodName of methodNames) {
       const method = this.mapNonAliasMethod(scope, methodName, context);
@@ -90,6 +92,12 @@ export class ResourceMappingService {
       this.reportUnhonouredType(type, location, context);
       return null;
     }
+    this.reportIgnoredKey(
+      [...methodTokens, 'to'],
+      declaration.to !== undefined,
+      'an http method is not an alias, so to does not apply',
+      context,
+    );
     const endpoint = this.resolveEndpoint(declaration, location, context);
     return endpoint === null
       ? null
@@ -117,7 +125,14 @@ export class ResourceMappingService {
     if (declaration.type !== aliasMethodType) {
       return null;
     }
-    const location = this.locate([...scope.keyTokens, 'methods', methodName], context);
+    const methodTokens = [...scope.keyTokens, 'methods', methodName];
+    const location = this.locate(methodTokens, context);
+    this.reportIgnoredKey(
+      [...methodTokens, 'endpoint'],
+      declaration.endpoint !== undefined,
+      'an alias calls the endpoint of the method it points to, so endpoint does not apply',
+      context,
+    );
     const target = declaration.to ?? null;
     const targetMethod = target === null ? undefined : boundMethods.get(target);
     if (targetMethod !== undefined) {
@@ -189,6 +204,34 @@ export class ResourceMappingService {
       fix: "Add endpoint: '<verb> <path>'.",
     });
     return null;
+  }
+
+  /**
+   * Reports a key a method's variant cannot apply, which is ignored rather than dropped silently.
+   *
+   * @param keyTokens - the key's tokens.
+   * @param isSet - whether the method sets it; nothing is reported otherwise.
+   * @param reason - why it does not apply, as a clause.
+   * @param context - the build context.
+   */
+  private reportIgnoredKey(
+    keyTokens: readonly string[],
+    isSet: boolean,
+    reason: string,
+    context: ISdkModelBuildContext,
+  ): void {
+    if (!isSet) {
+      return;
+    }
+    const location = this.locate(keyTokens, context);
+    context.collector.add({
+      code: 'Config/NotYetHonoured',
+      severity: DiagnosticSeverity.error,
+      message: `${location.config?.keyPath ?? keyTokens.join('.')} is ignored: ${reason}.`,
+      location,
+      target: null,
+      fix: `Remove ${keyTokens.at(-1) ?? 'the key'}.`,
+    });
   }
 
   /**

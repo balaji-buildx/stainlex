@@ -79,6 +79,11 @@ async function buildModel(
   return { model, diagnostics: collector.list() };
 }
 
+/** Reads the fixture's config, for the variants to edit. */
+function readFixtureConfig(): string {
+  return readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
+}
+
 /**
  * Finds one output file by path.
  *
@@ -176,6 +181,90 @@ describe('the resource tree in TypeScript (F6)', () => {
       '/**\n * Accounts hold money.\n *\n * @deprecated Use wallets instead.\n */\nexport class Accounts',
     );
     expect(accounts).toContain('  /**\n   * @deprecated Use retrieve instead.\n   */\n  legacy(');
+  });
+
+  it('an alias whose target is excluded from typescript declares the shared types itself, and the SDK compiles', async () => {
+    const config = readFixtureConfig().replace(
+      '      create_v2: post /accounts',
+      '      create_v2: { endpoint: post /accounts, skip: [typescript] }',
+    );
+    const files = await typeScriptWriter.write((await buildModel(config)).model, context);
+    const accounts = contentOf(files, 'src/resources/accounts/accounts.ts');
+
+    expect(accounts).toContain(
+      'create(body: AccountCreateV2Params, options?: RequestOptions): APIPromise<Account> {',
+    );
+    expect(accounts).not.toContain('createV2(');
+    expect(accounts.match(/export interface AccountCreateV2Params/g)).toHaveLength(1);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it.each([
+    [
+      'a top-level resource named top_level beside client methods',
+      ['  top_level:', '    methods:', '      list: get /accounts/legacy'],
+      /top-level/,
+    ],
+    [
+      'a sub-resource named like its parent',
+      [
+        '  wallets:',
+        '    subresources:',
+        '      wallets:',
+        '        methods:',
+        '          list: get /accounts/legacy',
+        '      cards:',
+        '        methods:',
+        '          list: get /accounts/internal',
+      ],
+      /src\/resources\/wallets\/wallets\.ts/,
+    ],
+    [
+      'a sub-resource named index',
+      [
+        '  wallets:',
+        '    subresources:',
+        '      index:',
+        '        methods:',
+        '          list: get /accounts/legacy',
+      ],
+      /src\/resources\/wallets\/index\.ts/,
+    ],
+    [
+      'a top-level resource named index',
+      ['  index:', '    methods:', '      list: get /accounts/legacy'],
+      /src\/resources\/index\.ts/,
+    ],
+  ])(
+    'refuses %s, whose files would collide, naming the path',
+    async (_title, resourceLines, path) => {
+      const config = readFixtureConfig().replace(
+        'targets:',
+        [...resourceLines, 'targets:'].join('\n'),
+      );
+      const { model } = await buildModel(config);
+      const write = typeScriptWriter.write(model, context);
+
+      await expect(write).rejects.toBeInstanceOf(UnwritableSdkModelException);
+      await expect(write).rejects.toThrow(path);
+    },
+  );
+
+  it('refuses a $client method whose name, cased, is a resource property of the client', async () => {
+    const config = readFixtureConfig()
+      .replace(
+        '      health: get /health',
+        ['      health: get /health', '      fooBar: get /accounts/legacy'].join('\n'),
+      )
+      .replace(
+        'targets:',
+        ['  foo_bar:', '    methods:', '      list: get /accounts/internal', 'targets:'].join('\n'),
+      );
+    const { model } = await buildModel(config);
+
+    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
+      /fooBar is already a member/,
+    );
   });
 
   it('refuses a custom resource until F37, rather than writing it', async () => {

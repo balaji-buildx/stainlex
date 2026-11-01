@@ -314,6 +314,71 @@ describe('ResourceTreeService', () => {
     expect(model.resources.map(({ name }) => name)).toEqual(['Accounts']);
   });
 
+  it('a conflicting method is not mapped, so an alias of it is dropped and it raises nothing of its own', async () => {
+    const { model, diagnostics } = await buildWithResources([
+      '  accounts:',
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+      '      card: { type: alias, to: cards }',
+      '      cards: GET /accounts/legacy',
+      '    subresources:',
+      '      cards:',
+      '        methods:',
+      '          retrieve: GET /accounts/cards/{card_id}',
+    ]);
+
+    expect(listCodes(diagnostics)).toEqual(['Resource/HasConflict']);
+    expect(findResource(model.resources, 'accounts').methods.map(({ name }) => name)).toEqual([
+      'retrieve',
+    ]);
+  });
+
+  it('keys $client and $shared cannot apply are Config/NotYetHonoured, never silently dropped', async () => {
+    const { diagnostics } = await buildWithResources([
+      '  $client:',
+      '    description: The client.',
+      '    custom: true',
+      '    deprecated: Old.',
+      '    methods:',
+      '      health: get /health',
+      '  $shared:',
+      '    description: Shared models.',
+      '    skip: [go]',
+      '    models: { account: Account }',
+      '  accounts:',
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+    ]);
+
+    expect(
+      listTreeFindings(diagnostics)
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ location }) => location.config?.keyPath),
+    ).toEqual([
+      'resources.$client.description',
+      'resources.$client.custom',
+      'resources.$client.deprecated',
+      'resources.$shared.description',
+      'resources.$shared.skip',
+    ]);
+  });
+
+  it('to on an http method and endpoint on an alias are Config/NotYetHonoured, never silently dropped', async () => {
+    const { diagnostics } = await buildWithResources([
+      '  accounts:',
+      '    methods:',
+      "      retrieve: { endpoint: 'get /accounts/{id}', to: fetch }",
+      "      fetch: { type: alias, to: retrieve, endpoint: 'get /accounts/legacy' }",
+    ]);
+
+    expect(
+      listTreeFindings(diagnostics).map(({ code, location }) => [code, location.config?.keyPath]),
+    ).toEqual([
+      ['Config/NotYetHonoured', 'resources.accounts.methods.retrieve.to'],
+      ['Config/NotYetHonoured', 'resources.accounts.methods.fetch.endpoint'],
+    ]);
+  });
+
   it('custom: true sets isCustom', async () => {
     const { model } = await buildWithResources([
       '  accounts:',

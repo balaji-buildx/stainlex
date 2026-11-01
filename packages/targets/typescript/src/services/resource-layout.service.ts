@@ -8,12 +8,15 @@ import type {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import {
+  resourceIndexFilePath,
+  topLevelFilePath,
+  topLevelTestFilePath,
+} from '../constants/resource-file-paths.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import type { IFilePathClaim } from '../interfaces/i-file-path-claim.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
-
-/** The file that holds the types of the methods that sit on the client (F6, `$client`). */
-export const topLevelFilePath = 'src/resources/top-level.ts';
 
 /**
  * Decides which resources, methods and models the TypeScript SDK writes, where each one's file goes
@@ -39,10 +42,72 @@ export class ResourceLayoutService {
    *
    * @param model - the SDK model.
    * @returns the written resources, depth first, each before its sub-resources, in config order.
-   * @throws UnwritableSdkModelException for a written `custom: true` resource.
+   * @throws UnwritableSdkModelException for a written `custom: true` resource, or two resources
+   *   (or a resource and the client's or index files) that would write one path.
    */
   listWrittenResources(model: ISdkModel): IResourceLocation[] {
-    return this.listLocations(model.resources, [], model);
+    const locations = this.listLocations(model.resources, [], model);
+    const claims: IFilePathClaim[] = [];
+    for (const claim of this.listPathClaims(locations, model)) {
+      const owner = this.findPathOwner(claim.path, claims);
+      if (owner !== null) {
+        throw new UnwritableSdkModelException(
+          typescriptTarget,
+          claim.owner,
+          `its file ${claim.path} would replace that of ${owner}`,
+        );
+      }
+      claims.push(claim);
+    }
+    return locations;
+  }
+
+  /**
+   * Lists every path the SDK writes for its resources: the resource index, the client methods'
+   * types and tests when there are written client methods, and each resource's file, test file and,
+   * with sub-resources, its directory's index and the re-export beside it.
+   *
+   * @param locations - every written resource.
+   * @param model - the SDK model.
+   * @returns the claims, in that order.
+   */
+  listPathClaims(locations: readonly IResourceLocation[], model: ISdkModel): IFilePathClaim[] {
+    const clientClaims =
+      this.listWrittenMethods(model.client.methods).length === 0
+        ? []
+        : [
+            { path: topLevelFilePath, owner: "the client methods' types" },
+            { path: topLevelTestFilePath, owner: "the client methods' tests" },
+          ];
+    return [
+      { path: resourceIndexFilePath, owner: 'the resource index' },
+      ...clientClaims,
+      ...locations.flatMap((location) => {
+        const owner = `resource ${location.names.join('.')}`;
+        const directory = posix.dirname(location.filePath);
+        return [
+          { path: location.filePath, owner },
+          { path: location.testFilePath, owner },
+          ...(location.hasSubresources
+            ? [
+                { path: `${directory}/index.ts`, owner: `the index of ${owner}` },
+                { path: `${directory}.ts`, owner: `the re-export of ${owner}` },
+              ]
+            : []),
+        ];
+      }),
+    ];
+  }
+
+  /**
+   * Finds what already writes a path.
+   *
+   * @param path - the path.
+   * @param claims - the paths claimed so far.
+   * @returns the owner, or `null` when the path is free.
+   */
+  findPathOwner(path: string, claims: readonly IFilePathClaim[]): string | null {
+    return claims.find((claim) => claim.path === path)?.owner ?? null;
   }
 
   /**

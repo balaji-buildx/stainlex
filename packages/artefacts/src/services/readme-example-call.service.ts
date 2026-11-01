@@ -92,7 +92,8 @@ export class ReadmeExampleCallService {
    * @param path - the endpoint's path template.
    * @returns the match, or `null` when no method the TypeScript SDK writes is bound to the
    *   endpoint: a resource or method excluded from `typescript` is skipped, because the README
-   *   would otherwise call a method the SDK does not have.
+   *   would otherwise call a method the SDK does not have. Of a method and its aliases, which share
+   *   the endpoint, the method itself is preferred.
    */
   private findMethod(
     resources: readonly IResourceModel[],
@@ -105,12 +106,13 @@ export class ReadmeExampleCallService {
     );
     for (const resource of writtenResources) {
       const resourceNames = [...parentNames, resource.name];
-      const method = resource.methods.find(
+      const matches = resource.methods.filter(
         (candidate) =>
           candidate.httpMethod.toString() === verb.toLowerCase() &&
           candidate.path === path &&
           !candidate.excludedTargets.includes(typescriptTarget),
       );
+      const method = matches.find(({ aliasOf }) => aliasOf === null) ?? matches.at(0);
       const found =
         method === undefined
           ? this.findMethod(resource.subresources, resourceNames, verb, path)

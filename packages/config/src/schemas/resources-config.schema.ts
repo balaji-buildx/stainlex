@@ -28,9 +28,12 @@ const skipOrOnly = {
   ),
   only: { ...languageList, description: 'Generates it only for these languages.' },
 };
+/** The keys of a per-language `deprecated` map: a language, or `default` for every other one. */
+const deprecationKeys: SchemaObject = { enum: [...languageNames, 'default'] };
 const deprecation = (subject: string): SchemaObject =>
   either(['string', 'object'], `The deprecation message for ${subject}; a map is per language.`, {
     additionalProperties: { type: 'string' },
+    propertyNames: deprecationKeys,
   });
 const mcpExposure = (subject: string, extra: SchemaObject = {}): SchemaObject =>
   either(['boolean', 'object'], `Whether MCP tools are generated for ${subject}.`, {

@@ -7,6 +7,7 @@ import {
   TargetCheckStep,
 } from '@stainlex/writer-kit';
 
+import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
@@ -106,7 +107,7 @@ export class TypeScriptWriter implements ITargetWriter {
         : [
             endpointTestFileService.buildTestFile(
               {
-                path: 'tests/api-resources/top-level.test.ts',
+                path: topLevelTestFilePath,
                 receiver: 'client',
                 title: 'top level methods',
                 methods: clientMethods,
