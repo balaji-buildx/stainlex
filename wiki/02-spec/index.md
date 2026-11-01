@@ -31,9 +31,9 @@ page.
 **Phase** is defined in [build order](../05-roadmap/build-order.md); phases 1–3 together are v1.0.
 
 **Status** doubles as the build tracker. Every page's front-matter carries `status: specified | in-progress | built`.
-The 13 `in-progress` features are the ones the M0 walking skeleton built in part
-([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)); that plan's scope table says how much of
-each. F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where
+The `in-progress` features are the ones the M0 walking skeleton built in part
+([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)), whose scope table says how much of
+each, and F8, which M1a started; its page ends with an **M1a status** note. F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where
 it departs from the page; F37's note gives the M0 limit that stands in for it.
 
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
@@ -53,7 +53,7 @@ documented key at exactly one owning feature.
 | **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | built |
 | **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | in-progress |
 | **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | in-progress |
-| **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | specified |
+| **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | in-progress |
 | **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
 | **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | in-progress |
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |

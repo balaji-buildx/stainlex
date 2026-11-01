@@ -17,4 +17,8 @@ export interface IOpenApiParameter {
   schema?: IOpenApiSchema;
   /** Required in the method signature, without being enforced on the wire (F6). */
   'x-stainless-soft-required'?: boolean;
+  /** Sends the schema's `default` when the caller omits the value (F8, F19). */
+  'x-stainless-useDefault'?: boolean;
+  /** Marks the parameter's object schema as deliberately empty, not unknown (F8, F19). */
+  'x-stainless-empty-object'?: boolean;
 }

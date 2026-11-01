@@ -10,6 +10,7 @@ import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js'
 import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { NormalizerService } from './normalizer.service.js';
+import type { PropertyExtensionService } from './property-extension.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 
 /** A lower-case letter or digit followed by a capital: a camelCase word boundary. */
@@ -27,6 +28,7 @@ const emptyObject: IObjectTypeReference = {
   unmergedTypes: [],
   isNullable: false,
   nestedName: null,
+  isEmptyObject: false,
 };
 
 /**
@@ -51,15 +53,19 @@ const emptyObject: IObjectTypeReference = {
  * - A property's description is the one the normalizer in force picks (`genericMetadataWins`).
  * - Two properties whose names are one name in snake_case (`fooBar` and `foo_bar`) would be one
  *   property in a target that cases them: `Schema/PropertyNameCollision`.
+ * - Each property carries its schema's pagination purpose and Terraform extensions (F8, D31), and
+ *   the object its `x-stainless-empty-object`.
  */
 export class ObjectModelService {
   /**
    * @param schemaDiagnosticService - reports a property name collision, once per pointer.
    * @param normalizerService - reads each property's description as the normalizer in force does.
+   * @param propertyExtensionService - reads each property's pagination and Terraform extensions.
    */
   constructor(
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly normalizerService: NormalizerService,
+    private readonly propertyExtensionService: PropertyExtensionService,
   ) {}
 
   /**
@@ -113,6 +119,7 @@ export class ObjectModelService {
       unmergedTypes: parts.flatMap((part) => part.unmergedTypes),
       isNullable: schema.nullable === true,
       nestedName: null,
+      isEmptyObject: schema['x-stainless-empty-object'] === true,
     };
   }
 
@@ -204,6 +211,11 @@ export class ObjectModelService {
           node,
           context,
           propertyWalk.jsonPointer,
+        ),
+        ...this.propertyExtensionService.readPropertyExtensions(
+          node,
+          propertyWalk.jsonPointer,
+          context,
         ),
       };
     });

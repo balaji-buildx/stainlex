@@ -134,6 +134,7 @@ code, except at Fatal severity.
 | `OAS/DuplicateKey` | Error | A mapping key appears twice in the spec | [F1](f01-openapi-ingestion.md) |
 | `OAS/ExtensionMisplaced` | Warning | An `x-stainless-*` extension sits outside its documented placement | [F8](f08-openapi-extensions.md) |
 | `OAS/ExtensionShapeInvalid` | Warning | A catalogued extension's value has the wrong JSON kind and its owner has no code of its own for it; the extension is ignored | [F8](f08-openapi-extensions.md) |
+| `OAS/ExtensionOverriddenByConfig` | Note | The config and an `x-stainless-*` extension configure the same thing and no documented code covers it (for example `x-stainless-auth` in `security_schemes` and in `components.securitySchemes`); the config wins | [F8](f08-openapi-extensions.md) |
 | `Unsupported/EmptyAdditionalProperties` | Warning | A schema uses `additionalProperties: {}` | [F1](f01-openapi-ingestion.md) |
 | `Unsupported/PropertyNames` | Warning | A schema uses `propertyNames` | [F1](f01-openapi-ingestion.md) |
 | `Schema/NormalizerV1Difference` | Warning | Normalizer V1 is on and one of its documented bugs changes the output at this schema; V2 would not ([D42](../06-decisions/decision-log-phase-1.md)) | [F7](f07-models-and-naming.md) |

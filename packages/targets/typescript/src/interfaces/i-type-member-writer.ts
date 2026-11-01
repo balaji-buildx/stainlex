@@ -19,7 +19,8 @@ export interface ITypeMemberWriter {
   buildPropertyMember(property: IPropertyModel): ITypeScriptMember;
   /**
    * Refuses an object whose type would lose part of it: composed models, parts no object can
-   * merge, or extra properties beside named ones (always, for an interface).
+   * merge, or extra properties beside named ones (always, for an interface); and an
+   * `x-stainless-empty-object` object, not written before F19 (M1b).
    *
    * @param subject - what is being written, for the refusal.
    * @param reference - the object, or a declared model, which has the same fields.
@@ -29,7 +30,7 @@ export interface ITypeMemberWriter {
     subject: string,
     reference: Pick<
       IObjectTypeReference,
-      'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties'
+      'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties' | 'isEmptyObject'
     >,
     isInterface: boolean,
   ): void;

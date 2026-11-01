@@ -16,6 +16,8 @@ export enum ExtensionShape {
   object = 'object',
   /** A sequence. */
   array = 'array',
+  /** A mapping, or a sequence of them. */
+  objectOrArray = 'objectOrArray',
   /** A sequence of strings, such as a language list. */
   stringArray = 'stringArray',
 }

@@ -1,3 +1,4 @@
+import type { ITerraformPropertyModel } from './i-terraform-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
 /**
@@ -12,4 +13,11 @@ export interface IPropertyModel {
   isRequired: boolean;
   /** The schema's `description`, or `null` when it has none. */
   description: string | null;
+  /**
+   * Its purpose in a pagination scheme, from `x-stainless-pagination-property`, for example
+   * `next_cursor_field`; `null` when it has none. Pagination itself is F13's (M1b).
+   */
+  paginationPurpose: string | null;
+  /** What its Terraform extensions say, or `null` when it has none (D31: carried only). */
+  terraform: ITerraformPropertyModel | null;
 }

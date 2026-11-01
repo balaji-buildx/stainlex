@@ -11,6 +11,7 @@ import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
 import type { ModelRecommendationService } from '../services/model-recommendation.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
+import type { SpecBindingService } from '../services/spec-binding.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
 
 /**
@@ -37,6 +38,8 @@ export interface ISdkModelBuilderParts {
   modelRecommendationService: ModelRecommendationService;
   /** Builds the resource tree: the resources and the client's methods (F6). */
   resourceTreeService: ResourceTreeService;
+  /** Lists the methods operations declare with `x-stainless-method`, the config winning (F8). */
+  specBindingService: SpecBindingService;
   /** Builds the client. */
   clientModelService: ClientModelService;
   /** Fingerprints each declared model's schema, so an inline copy of it is that model. */

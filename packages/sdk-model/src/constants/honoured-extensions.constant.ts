@@ -16,6 +16,15 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  *   params type name on a request body's schema (its `false` form, and its parameter placement,
  *   are not honoured yet).
  * - Task 19 (F6) reads `x-stainless-soft-required` on a parameter, its only placement.
+ * - Task 20 (F8) binds operations with `x-stainless-method`, applies `x-stainless-override-schema`
+ *   and reads `x-stainless-auth` (config winning), and carries every other catalogued extension
+ *   into a model field (D31: the Go, Terraform and docs fields are carried only, and a writer
+ *   refuses a field that would change its output before its owner lands). `x-stainless-only` is
+ *   carried on a request body's media types; `x-stainless-typescript-use-array-suffix` and
+ *   `x-stainless-go-rename-response-model` on a declared model; `x-stainless-naming` on a declared
+ *   model and on an operation. Elsewhere those four stay not honoured, as do the operation
+ *   placement of `x-stainless-deprecation-message`, the model extensions on a schema that is not a
+ *   declared model, and `x-stainless-param` beyond a params type name.
  */
 export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-any', scope: HonouredExtensionScope.anywhere },
@@ -31,4 +40,29 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-deprecation-message', scope: HonouredExtensionScope.declaredModelSchema },
   { name: 'x-stainless-param', scope: HonouredExtensionScope.paramsTypeName },
   { name: 'x-stainless-soft-required', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-method', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-override-schema', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-empty-object', scope: HonouredExtensionScope.anywhere },
+  {
+    name: 'x-stainless-naming',
+    scope: HonouredExtensionScope.declaredModelSchemaOrOperation,
+  },
+  { name: 'x-stainless-nominal', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-pagination-property', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-useDefault', scope: HonouredExtensionScope.anywhere },
+  {
+    name: 'x-stainless-typescript-use-array-suffix',
+    scope: HonouredExtensionScope.declaredModelSchema,
+  },
+  {
+    name: 'x-stainless-go-rename-response-model',
+    scope: HonouredExtensionScope.declaredModelSchema,
+  },
+  { name: 'x-stainless-only', scope: HonouredExtensionScope.requestMediaType },
+  { name: 'x-stainless-snippets', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-examples', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-terraform-configurability', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-collection-type', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-terraform-always-send', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-auth', scope: HonouredExtensionScope.anywhere },
 ];

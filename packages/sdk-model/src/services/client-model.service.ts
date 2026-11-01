@@ -1,6 +1,6 @@
 import type { IClientOptionConfig, IStainlessConfig, KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiSecurityScheme, ISpecDocument } from '@stainlex/openapi';
+import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
 
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
 import { retryDefaults, timeoutDefaultMs } from '../constants/retry-defaults.constant.js';
@@ -14,6 +14,7 @@ import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
 import type { ModelNamingService } from './model-naming.service.js';
+import type { SpecBindingService } from './spec-binding.service.js';
 
 /** The scalar each `client_settings.opts.*.type` value names. */
 const primitiveKindByOptionType: Readonly<Record<IClientOptionConfig['type'], PrimitiveKind>> = {
@@ -48,7 +49,7 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
  * Reading any other key here would contradict the `Config/NotYetHonoured` the report raises for it.
  *
  * Each scheme an option names is described from the spec's `components.securitySchemes`, because a
- * target writer never reads the spec. A scheme the spec does not define is a `Security/SchemeNotFound`
+ * target writer never reads the spec, with its `x-stainless-auth` (the config's winning, F8). A scheme the spec does not define is a `Security/SchemeNotFound`
  * error at the option's `auth.security_scheme` (F11, ruling G44); it, one written as a `$ref`, and
  * one of a kind not modelled get no entry.
  */
@@ -56,10 +57,12 @@ export class ClientModelService {
   /**
    * @param modelNamingService - PascalCases the organisation name.
    * @param keyPathService - writes the key path a finding sits on.
+   * @param specBindingService - resolves each scheme's `x-stainless-auth`, the config winning.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly keyPathService: KeyPathService,
+    private readonly specBindingService: SpecBindingService,
   ) {}
 
   /**
@@ -81,7 +84,7 @@ export class ClientModelService {
         .replace(environmentVariableSeparatorPattern, '_')
         .toUpperCase(),
       options,
-      securitySchemes: this.buildSecuritySchemes(options, context.spec),
+      securitySchemes: this.buildSecuritySchemes(options, context),
       environments: this.buildEnvironments(config, keyOrder),
       retryPolicy: { ...retryDefaults },
       timeoutMs: timeoutDefaultMs,
@@ -172,17 +175,27 @@ export class ClientModelService {
    */
   private buildSecuritySchemes(
     options: readonly IClientOptionModel[],
-    spec: ISpecDocument,
+    context: ISdkModelBuildContext,
   ): ISecuritySchemeModel[] {
-    const schemes = spec.document.components?.securitySchemes ?? {};
+    const schemes = context.spec.document.components?.securitySchemes ?? {};
     const names = [...new Set(options.flatMap((option) => option.securitySchemeName ?? []))];
     return names.flatMap((name) => {
       const scheme = schemes[name];
-      return scheme === undefined ? [] : this.toSecurityScheme(name, scheme);
+      const kind = scheme === undefined ? [] : this.toSchemeKind(name, scheme);
+      return kind.map((schemeKind) => ({
+        ...schemeKind,
+        ...this.specBindingService.resolveAuth(name, scheme?.['x-stainless-auth'], context),
+      }));
     });
   }
 
-  private toSecurityScheme(name: string, scheme: IOpenApiSecurityScheme): ISecuritySchemeModel[] {
+  /**
+   * Describes how a scheme attaches its credential, or nothing for a kind not modelled.
+   */
+  private toSchemeKind(
+    name: string,
+    scheme: IOpenApiSecurityScheme,
+  ): Array<Omit<ISecuritySchemeModel, 'authKeyword' | 'isBase64Disabled'>> {
     const apiKeyLocation = parameterLocationByIn.get(scheme.in ?? '');
     if (scheme.type === 'apiKey' && scheme.name !== undefined && apiKeyLocation !== undefined) {
       return [{ name, kind: SecuritySchemeKind.apiKey, apiKeyName: scheme.name, apiKeyLocation }];

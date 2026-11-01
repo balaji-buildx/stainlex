@@ -13,6 +13,7 @@ import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
+import { CarriedExtensionService } from './carried-extension.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelAttributeService } from './model-attribute.service.js';
 import { ModelDeclarationService } from './model-declaration.service.js';
@@ -58,6 +59,11 @@ const modelDefinitionService = new ModelDefinitionService(
   openapiModule.specPointerService,
   typeReferenceService,
   new NestedTypeNamingService(new ModelNamingService()),
+  new CarriedExtensionService(
+    openapiModule.specPointerService,
+    schemaDiagnosticService,
+    new TargetAttributeService(),
+  ),
 );
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
 
@@ -321,6 +327,9 @@ describe('ModelDefinitionService', () => {
         paramsModelName: null,
         excludedTargets: [],
         isForced: false,
+        hasArraySuffix: false,
+        keepsGoParamsName: false,
+        namingOverrides: [],
         properties: [
           {
             wireName: 'id',
@@ -333,6 +342,8 @@ describe('ModelDefinitionService', () => {
             },
             isRequired: true,
             description: null,
+            paginationPurpose: null,
+            terraform: null,
           },
         ],
       },

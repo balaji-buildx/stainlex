@@ -1,6 +1,6 @@
 import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
-import type { IOpenApiParameter, IOpenApiSchema } from '@stainlex/openapi';
+import type { IOpenApiParameter, IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
 import { jsonMediaType, parameterLocationByIn } from '../constants/openapi.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
@@ -10,6 +10,7 @@ import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { PropertyExtensionService } from './property-extension.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
 
 /** A `{name}` placeholder in a path template. */
@@ -32,7 +33,9 @@ const fallbackBodyParameterName = 'body';
  * - A JSON body that is not an object (an array, a union, a scalar) becomes one parameter holding
  *   the whole body, named by `body_param_name`, else `body` with `Method/BodyRootParamUnnamed`.
  *   `body_param_name` on a method without such a body is `Config/NotYetHonoured`, not ignored.
- * - `x-stainless-soft-required` on a parameter makes it soft-required (F6).
+ * - `x-stainless-soft-required` on a parameter makes it soft-required (F6). Its schema's `default`,
+ *   `x-stainless-useDefault` and pagination purpose are carried for F19 and F13 (F8), and its
+ *   `x-stainless-empty-object` applies to its schema.
  * - Not modelled: a parameter, request body or response written as a `$ref` into
  *   `components.parameters` or `components.requestBodies`, which the spec subset does not type.
  * - A JSON object body that composes a declared model through `allOf`, has a part no object can
@@ -44,10 +47,14 @@ export class MethodParameterService {
   /**
    * @param typeReferenceService - types each parameter and body property.
    * @param keyPathService - writes the key paths that locate the config findings.
+   * @param propertyExtensionService - reads each parameter schema's pagination purpose.
+   * @param specPointerService - writes each parameter schema's pointer.
    */
   constructor(
     private readonly typeReferenceService: TypeReferenceService,
     private readonly keyPathService: KeyPathService,
+    private readonly propertyExtensionService: PropertyExtensionService,
+    private readonly specPointerService: SpecPointerService,
   ) {}
 
   /**
@@ -248,15 +255,46 @@ export class MethodParameterService {
         wireName: parameter.name,
         location,
         type: this.typeReferenceService.buildTypeReference(
-          parameter.schema,
+          this.resolveParameterSchema(parameter),
           context,
           schemaLocation,
         ),
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
+        ...this.readCarriedFields(parameter, context, schemaLocation),
       },
     ];
+  }
+
+  /**
+   * Reads a parameter's schema, with the parameter's own `x-stainless-empty-object` applied to it.
+   */
+  private resolveParameterSchema(parameter: IOpenApiParameter): IOpenApiSchema | undefined {
+    const { schema } = parameter;
+    return parameter['x-stainless-empty-object'] === true && schema !== undefined
+      ? { ...schema, 'x-stainless-empty-object': true }
+      : schema;
+  }
+
+  /**
+   * Reads the fields a parameter carries for F19 and F13 (F8): its schema's `default`, whether
+   * `x-stainless-useDefault` sends it, and its schema's pagination purpose.
+   */
+  private readCarriedFields(
+    parameter: IOpenApiParameter,
+    context: ISchemaContext,
+    schemaLocation: readonly string[],
+  ): Pick<IParameterModel, 'defaultValue' | 'isDefaultSent' | 'paginationPurpose'> {
+    return {
+      defaultValue: parameter.schema?.default ?? null,
+      isDefaultSent: parameter['x-stainless-useDefault'] === true,
+      paginationPurpose: this.propertyExtensionService.readPaginationPurpose(
+        parameter.schema,
+        this.specPointerService.format(schemaLocation),
+        context,
+      ),
+    };
   }
 
   /**
@@ -316,6 +354,9 @@ export class MethodParameterService {
       isRequired: endpoint.operation.requestBody?.required === true,
       isPositional: false,
       isSoftRequired: false,
+      defaultValue: null,
+      isDefaultSent: false,
+      paginationPurpose: null,
     };
   }
 
@@ -357,6 +398,9 @@ export class MethodParameterService {
       isRequired: property.isRequired,
       isPositional: false,
       isSoftRequired: false,
+      defaultValue: null,
+      isDefaultSent: false,
+      paginationPurpose: property.paginationPurpose,
     }));
   }
 }

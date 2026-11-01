@@ -182,7 +182,7 @@ export class ResourceMethodService {
 
   /**
    * Rejects a method with a part the SDK model could not describe, which would otherwise be written
-   * as if it were absent (P1, D26).
+   * as if it were absent (P1, D26), or with a carried F8 field this writer cannot write yet.
    */
   private assertModelled(subject: string, method: IMethodModel): void {
     const [shape] = method.unmodelledShapes;
@@ -193,6 +193,45 @@ export class ResourceMethodService {
         this.describeUnmodelledShape(shape),
       );
     }
+    this.assertCarriedFieldsUnwritten(subject, method);
+  }
+
+  /**
+   * Rejects a method whose carried F8 fields would change its TypeScript output before their owner
+   * lands: a parameter whose `default` is sent (F19), a request media type `x-stainless-only` keeps
+   * from TypeScript (F8), and a TypeScript naming override (F7). Snippets and examples change
+   * nothing here.
+   */
+  private assertCarriedFieldsUnwritten(subject: string, method: IMethodModel): void {
+    const reason = this.findUnwrittenCarriedField(method);
+    if (reason !== null) {
+      throw new UnwritableSdkModelException(typescriptTarget, subject, reason);
+    }
+  }
+
+  /**
+   * Finds the first carried F8 field of a method that would change its TypeScript output.
+   *
+   * @returns why the method cannot be written yet, or `null` when no such field is set.
+   */
+  private findUnwrittenCarriedField(method: IMethodModel): string | null {
+    const sentDefault = method.parameters.find(
+      ({ isDefaultSent, defaultValue }) => isDefaultSent && defaultValue !== null,
+    );
+    if (sentDefault !== undefined) {
+      return `sending the default of ${sentDefault.wireName} (x-stainless-useDefault) is written from F19 (M1b)`;
+    }
+    const excludedMediaType = method.requestMediaTypes.find(
+      ({ mediaType, excludedTargets }) =>
+        mediaType === method.requestMediaType && excludedTargets.includes(typescriptTarget),
+    );
+    if (excludedMediaType !== undefined) {
+      return `x-stainless-only leaves TypeScript out of ${excludedMediaType.mediaType}, and choosing another media type is not written yet (F8)`;
+    }
+    if (method.namingOverrides.some(({ target }) => target === typescriptTarget)) {
+      return 'an x-stainless-naming override for typescript is written from F7 (M1b)';
+    }
+    return null;
   }
 
   /**

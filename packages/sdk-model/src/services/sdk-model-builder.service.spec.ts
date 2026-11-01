@@ -123,6 +123,9 @@ describe('SdkModelBuilderService', () => {
         },
         isRequired: true,
         isPositional: true,
+        defaultValue: null,
+        isDefaultSent: false,
+        paginationPurpose: null,
         isSoftRequired: false,
       },
     ]);
@@ -181,18 +184,24 @@ describe('SdkModelBuilderService', () => {
         type: { ...string, isNullable: false },
         isRequired: true,
         description: null,
+        paginationPurpose: null,
+        terraform: null,
       },
       {
         wireName: 'name',
         type: { ...string, isNullable: false },
         isRequired: true,
         description: null,
+        paginationPurpose: null,
+        terraform: null,
       },
       {
         wireName: 'nickname',
         type: { ...string, isNullable: true },
         isRequired: true,
         description: null,
+        paginationPurpose: null,
+        terraform: null,
       },
     ]);
   });

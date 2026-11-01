@@ -1,4 +1,5 @@
 import type { IModelTypeReference } from './i-model-type-reference.js';
+import type { INamingOverrideModel } from './i-naming-override-model.js';
 import type { IPropertyModel } from './i-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
@@ -27,7 +28,9 @@ export interface IModelDefinition {
   unmergedTypes: readonly TypeReference[];
   /**
    * The model's type when its schema is not an object (a union, an enum, a constant, a scalar, an
-   * array or another model), or `null` for an object model, whose type is its properties.
+   * array or another model), or `null` for an object model, whose type is its properties. An
+   * `x-stainless-empty-object` schema is here too, as the object it is (`isEmptyObject`), because an
+   * interface of no properties would not say it is deliberately empty (F19).
    */
   nonObjectType: TypeReference | null;
   /** The schema's `description`, or `null` when it has none. */
@@ -53,4 +56,16 @@ export interface IModelDefinition {
   excludedTargets: readonly string[];
   /** `force_generation: true`: the model is generated even when no endpoint uses it. */
   isForced: boolean;
+  /**
+   * `x-stainless-typescript-use-array-suffix`: the legacy `Item` suffix where the model is an array
+   * element (F21, M1b).
+   */
+  hasArraySuffix: boolean;
+  /**
+   * `x-stainless-go-rename-response-model`: the model keeps its earlier Go name once it appears in
+   * responses (F23; D31: carried only).
+   */
+  keepsGoParamsName: boolean;
+  /** The schema's `x-stainless-naming` overrides, in the order the spec writes them. */
+  namingOverrides: readonly INamingOverrideModel[];
 }

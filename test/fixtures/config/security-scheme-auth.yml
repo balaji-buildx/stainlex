@@ -1,0 +1,8 @@
+# F8 (M1a task 20): a security scheme's x-stainless-auth is honoured; the rest of the entry is not.
+organization: { name: acme }
+security_schemes:
+  BearerAuth:
+    x-stainless-auth: { scheme_keyword: Token, disable_base64: true }
+  KeyAuth:
+    type: apiKey
+    x-stainless-auth: { scheme_keyword: Key }

@@ -35,6 +35,11 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * - a union, an `allOf` composing declared models, a part no object can merge (`unmergedTypes`), a
  *   declared model whose schema is not an object, and properties beside `additionalProperties`
  *   (D41) are refused with `UnwritableSdkModelException`, never widened to `unknown` or emptied.
+ *
+ * F8's carried fields, by the same rule: an `x-stainless-empty-object` object (F19), a model with
+ * the legacy array suffix (F21; UNCONFIRMED, D38: whether it renames a declared model is not
+ * documented, so any written one is refused), and a TypeScript `x-stainless-naming` override (F7)
+ * are refused until M1b. The Go, Terraform and pagination fields change nothing here.
  */
 export class TypeDeclarationService implements ITypeMemberWriter {
   /**
@@ -127,6 +132,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
         `param_model ${model.paramsModelName} needs conversion helpers, which are written from F21 (M1b)`,
       );
     }
+    this.assertCarriedFieldsUnwritten(subject, model);
     const docComment = this.buildModelDocComment(model);
     if (model.aliasOf !== null) {
       return {
@@ -139,10 +145,13 @@ export class TypeDeclarationService implements ITypeMemberWriter {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         subject,
-        `a declared model whose schema is a ${model.nonObjectType.kind}, not an object, is written from F21 (M1b)`,
+        model.nonObjectType.kind === TypeReferenceKind.object
+          ? 'an x-stainless-empty-object model is written from F19 (M1b)'
+          : `a declared model whose schema is a ${model.nonObjectType.kind}, not an object, is written from F21 (M1b)`,
       );
     }
-    this.assertObjectWritable(subject, model, true);
+    // A model with an empty-object schema has it as its nonObjectType, refused above.
+    this.assertObjectWritable(subject, { ...model, isEmptyObject: false }, true);
     return this.buildInterface(
       model.name,
       docComment,
@@ -228,6 +237,8 @@ export class TypeDeclarationService implements ITypeMemberWriter {
         type: parameter.type,
         isRequired: this.isRequiredInSignature(parameter),
         description: null,
+        paginationPurpose: parameter.paginationPurpose,
+        terraform: null,
       }),
     );
     return this.buildInterface(name, null, members);
@@ -287,11 +298,18 @@ export class TypeDeclarationService implements ITypeMemberWriter {
     subject: string,
     reference: Pick<
       IObjectTypeReference,
-      'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties'
+      'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties' | 'isEmptyObject'
     >,
     isInterface: boolean,
   ): void {
     const { composedModels, unmergedTypes, additionalProperties, properties } = reference;
+    if (reference.isEmptyObject) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        'an x-stainless-empty-object object is written from F19 (M1b)',
+      );
+    }
     if (unmergedTypes.length > 0) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
@@ -311,6 +329,27 @@ export class TypeDeclarationService implements ITypeMemberWriter {
         typescriptTarget,
         subject,
         'properties together with additionalProperties are written from F7 in M1b (D41)',
+      );
+    }
+  }
+
+  /**
+   * Refuses a model whose carried F8 fields would change its TypeScript name: the legacy array
+   * suffix (F21) and a TypeScript naming override (F7), neither written before M1b.
+   */
+  private assertCarriedFieldsUnwritten(subject: string, model: IModelDefinition): void {
+    if (model.hasArraySuffix) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        'x-stainless-typescript-use-array-suffix is written from F21 (M1b)',
+      );
+    }
+    if (model.namingOverrides.some(({ target }) => target === typescriptTarget)) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        'an x-stainless-naming override for typescript is written from F7 (M1b)',
       );
     }
   }

@@ -28,6 +28,8 @@ export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';
+export type { ISecuritySchemeAuthConfig } from './interfaces/i-security-scheme-auth-config.js';
+export type { ISecuritySchemeConfig } from './interfaces/i-security-scheme-config.js';
 export type { ICasingConfig } from './interfaces/i-casing-config.js';
 export type { IConstantsConfig } from './interfaces/i-constants-config.js';
 export type { ICustomCasingConfig } from './interfaces/i-custom-casing-config.js';

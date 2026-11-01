@@ -34,6 +34,11 @@ export interface IObjectTypeReference {
   /** Whether `null` is also a valid value. */
   isNullable: boolean;
   /**
+   * `x-stainless-empty-object`: an object deliberately without properties, not an unknown type
+   * (F19, M1b).
+   */
+  isEmptyObject: boolean;
+  /**
    * Its `<Parent><Property>` name when it is nested in a named type (F7), or `null` when it is
    * written inline: a map, an object in a union, an array response's item, or a property whose name
    * cannot start a type.

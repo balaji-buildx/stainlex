@@ -14,6 +14,8 @@ import type { IMethodBindingSource } from '../interfaces/i-method-binding-source
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
+import { PropertyExtensionService } from './property-extension.service.js';
+import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
@@ -27,6 +29,8 @@ const keyPathService = new KeyPathService();
 const methodParameterService = new MethodParameterService(
   createTypeReferenceService(openapiModule),
   keyPathService,
+  new PropertyExtensionService(new SchemaDiagnosticService(openapiModule.specPointerService)),
+  openapiModule.specPointerService,
 );
 
 /** A method with no config keys of its own, so the defaults apply. */
@@ -64,6 +68,7 @@ async function loadContext(
     config,
     keyOrder: new ConfigKeyOrderService(keyPathService).index(configDocument.positions),
     endpointsByKey: new Map(),
+    specMethodDeclarations: [],
     declaredModelNames: new Set(),
     claimedTypeNames: new Set(),
     collector,

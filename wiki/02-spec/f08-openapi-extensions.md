@@ -1,7 +1,7 @@
 ---
 id: F8
 title: x-stainless-* OpenAPI extensions
-status: specified
+status: in-progress
 area: core
 phase: 1
 depends_on: [F1, F6, F7]
@@ -113,6 +113,37 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
    `Method/XStainlessAlreadyConfigured`, and the config binding is used.
 3. `x-stainless-modle` (a typo) raises a Warning suggesting `x-stainless-model`.
 4. `x-stainless-skip: [go]` on a schema removes it from the Go SDK only.
+
+**M1a status** (2026-11-01, `in-progress`). M1a task 14 built the catalogue, placement and shape
+checks and acceptance 3; task 20 built acceptance 2 and the SDK-model half of acceptance 1, whose
+output half waits on each owner (below). Every catalogued extension is now read into
+an SDK-model field, the config winning where both set one (`OAS/ExtensionOverriddenByConfig` for
+`x-stainless-auth`, `Model/DuplicateDefinition` for a model, `Method/XStainlessAlreadyConfigured`
+for a method). The Go, Terraform, snippet and example fields are carried only ([D31](../06-decisions/decision-log-phase-1.md)).
+A field that would change TypeScript output before its owner lands is refused by the TypeScript
+writer: the auth keyword (F11), an empty object and a sent default (F19), the array suffix (F21), a
+TypeScript naming override (F7), and a request media type `x-stainless-only` keeps from TypeScript.
+A pagination purpose has no effect until F13 paginates a method. Decided under D38 (UNCONFIRMED):
+- `x-stainless-method` must name a resource the config has (else `Method/XStainlessInvalid`, as for
+  a model); its object form may not set `endpoint`, `to` or a `type` other than `http`;
+- a config `x-stainless-auth` replaces the spec's as a whole block, not key by key;
+- `x-stainless-snippets`, an example's `request` and `x-stainless-naming` accept the config's
+  language names as keys;
+- `x-stainless-terraform-always-send` beside `required` or `optional` is
+  `Terraform/XStainlessAlwaysSendInvalid`; beside no configurability it is kept;
+- `x-stainless-empty-object` makes a schema without a `type` an object.
+
+Still to build:
+- acceptance 4, which needs the Go target ([F23](f23-go.md));
+- the behaviour each carried field triggers, on its owner's page (F11, F13, F19, F21, F23, F29, F36,
+  F45), and the TypeScript naming override (F7);
+- `x-stainless-only` on a response media type, `x-stainless-naming` on a schema that is not a
+  declared model, and the array suffix and Go rename on such a schema;
+- the operation placement of `x-stainless-deprecation-message`, the model extensions on a schema
+  that is not a declared model, and `x-stainless-param` as `false` or on a parameter;
+- the `x-stainless-pagination-property` keys other than `purpose` (F13);
+- the extensions inside an `x-stainless-override-schema` value, which the scan does not enter, so
+  they are neither checked nor honoured (P1).
 
 ---
 

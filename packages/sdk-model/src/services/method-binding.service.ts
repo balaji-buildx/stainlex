@@ -24,7 +24,8 @@ const successStatusPattern = /^2(?:\d\d|XX)$/;
  * Each method records the media types of its request body and success response, and every part of
  * the endpoint the SDK model cannot describe, so a target writer refuses what it cannot write
  * instead of dropping it (P1). Its params and response types are named from the resource's type
- * prefix (F7).
+ * prefix (F7). The operation's snippets, examples, request media types and naming overrides are
+ * carried for the features that act on them (F8, D31).
  */
 export class MethodBindingService {
   /**
@@ -98,6 +99,7 @@ export class MethodBindingService {
       excludedTargets: [],
       deprecation: null,
       isDocumented: true,
+      ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
   }
 

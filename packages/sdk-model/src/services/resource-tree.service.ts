@@ -101,9 +101,10 @@ export class ResourceTreeService {
       resources: resourceNames
         .filter((name) => !conflictingNames.includes(name))
         .flatMap((name) => this.buildResource(['resources', name], [], context) ?? []),
-      clientMethods: names.includes(clientResourceName)
-        ? this.mapClientMethods(conflictingNames, context)
-        : [],
+      clientMethods:
+        names.includes(clientResourceName) || this.hasSpecClientMethods(context)
+          ? this.mapClientMethods(conflictingNames, context)
+          : [],
     };
   }
 
@@ -187,6 +188,13 @@ export class ResourceTreeService {
         ),
       },
       context,
+    );
+  }
+
+  /** Whether an operation declares a client method with `x-stainless-method` (F8). */
+  private hasSpecClientMethods(context: ISdkModelBuildContext): boolean {
+    return context.specMethodDeclarations.some(
+      ({ resourceKeyTokens }) => resourceKeyTokens[1] === clientResourceName,
     );
   }
 

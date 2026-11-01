@@ -17,4 +17,11 @@ export interface ISecuritySchemeModel {
   apiKeyName: string | null;
   /** For an `apiKey` scheme, where the key is sent; otherwise `null`. */
   apiKeyLocation: ParameterLocation | null;
+  /**
+   * The `Authorization` prefix that replaces `Bearer` or `Basic`, from `x-stainless-auth`'s
+   * `scheme_keyword` (the config's, else the spec's), or `null` for the default.
+   */
+  authKeyword: string | null;
+  /** `x-stainless-auth`'s `disable_base64`: basic credentials are sent unencoded. */
+  isBase64Disabled: boolean;
 }

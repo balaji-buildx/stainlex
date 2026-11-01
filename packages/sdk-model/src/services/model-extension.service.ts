@@ -49,7 +49,7 @@ export class ModelExtensionService {
    *
    * @param context - the spec, the config's key order and the collector.
    * @param configModels - the models the config declares: one the spec declares under the same
-   *   resource and name adds nothing, the config wins.
+   *   resource and name adds nothing, the config wins with `Model/DuplicateDefinition` (Warning).
    * @returns each declaration, its `openapi_uri` the schema it sits on.
    */
   listSpecDeclarations(
@@ -65,7 +65,28 @@ export class ModelExtensionService {
         ({ resourceName, configName }) =>
           resourceName === source?.resourceName && configName === source.configName,
       );
+      if (source !== null && isDeclared) {
+        this.reportDeclaredInConfig(schemaName, context);
+      }
       return source === null || isDeclared ? [] : [source];
+    });
+  }
+
+  /**
+   * Reports a model the config and the spec's `x-stainless-model` both declare: the config's
+   * declaration is used (F8).
+   */
+  private reportDeclaredInConfig(schemaName: string, context: IModelDeclarationContext): void {
+    this.schemaDiagnosticService.report(context, {
+      code: 'Model/DuplicateDefinition',
+      severity: DiagnosticSeverity.warning,
+      message: `The model x-stainless-model declares on ${schemaName} is declared in the config too, so the config's declaration is used.`,
+      jsonPointer: this.specPointerService.format([
+        ...componentSchemasSegments,
+        schemaName,
+        'x-stainless-model',
+      ]),
+      fix: 'Remove the x-stainless-model, or the config entry.',
     });
   }
 

@@ -11,7 +11,8 @@ import type { IExtensionDefinition } from '../interfaces/i-extension-definition.
  * on a schema and an operation is UNCONFIRMED (D38): S1 names no placement. `x-enum-descriptions` is
  * not Stainless-prefixed but is catalogued (S11). A row's `shape` is `null` when its owner has a code
  * of its own for a malformed value: `Method/XStainlessInvalidSyntax`, `Model/XStainlessInvalidSyntax`
- * and the three `Terraform/XStainless…Invalid` codes.
+ * and the three `Terraform/XStainless…Invalid` codes. `x-stainless-examples` is a mapping or a
+ * sequence of them, as the catalogue reference documents.
  */
 export const extensionCatalogue: readonly IExtensionDefinition[] = [
   {
@@ -146,7 +147,7 @@ export const extensionCatalogue: readonly IExtensionDefinition[] = [
     name: 'x-stainless-examples',
     placements: [ExtensionPlacement.operation],
     owner: 'F45',
-    shape: ExtensionShape.object,
+    shape: ExtensionShape.objectOrArray,
   },
   {
     name: 'x-stainless-terraform-configurability',

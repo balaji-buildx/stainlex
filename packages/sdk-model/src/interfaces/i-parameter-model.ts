@@ -1,3 +1,5 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { TypeReference } from './i-type-reference.js';
 
@@ -25,4 +27,19 @@ export interface IParameterModel {
    * `x-stainless-soft-required` (F6). Independent of {@link isRequired}, which is the wire's rule.
    */
   isSoftRequired: boolean;
+  /**
+   * A path, query, header or cookie parameter's schema `default`, or `null` when it has none. A
+   * body parameter's is `null`: `x-stainless-useDefault` takes top-level parameters only.
+   */
+  defaultValue: JsonValue | null;
+  /**
+   * `x-stainless-useDefault`: the SDK sends {@link defaultValue} when the caller omits the value
+   * (F19). By default an SDK never sends defaults.
+   */
+  isDefaultSent: boolean;
+  /**
+   * Its purpose in a pagination scheme, from its schema's `x-stainless-pagination-property`, or
+   * `null` (F13).
+   */
+  paginationPurpose: string | null;
 }

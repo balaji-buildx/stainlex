@@ -98,7 +98,17 @@ function buildParameter(
   type: TypeReference,
   isRequired: boolean,
 ): IParameterModel {
-  return { wireName, location, type, isRequired, isPositional: false, isSoftRequired: false };
+  return {
+    wireName,
+    location,
+    type,
+    isRequired,
+    isPositional: false,
+    isSoftRequired: false,
+    defaultValue: null,
+    isDefaultSent: false,
+    paginationPurpose: null,
+  };
 }
 
 /**
@@ -127,6 +137,10 @@ function buildMethod(
     excludedTargets: [],
     deprecation: null,
     isDocumented: true,
+    snippets: [],
+    examples: [],
+    requestMediaTypes: [],
+    namingOverrides: [],
   };
 }
 
@@ -274,14 +288,29 @@ describe('EndpointTestFileService', () => {
     const address: TypeReference = {
       kind: TypeReferenceKind.object,
       properties: [
-        { wireName: 'city', type: text, isRequired: true, description: null },
-        { wireName: 'zip', type: text, isRequired: false, description: null },
+        {
+          wireName: 'city',
+          type: text,
+          isRequired: true,
+          description: null,
+          paginationPurpose: null,
+          terraform: null,
+        },
+        {
+          wireName: 'zip',
+          type: text,
+          isRequired: false,
+          description: null,
+          paginationPurpose: null,
+          terraform: null,
+        },
       ],
       additionalProperties: null,
       composedModels: [],
       unmergedTypes: [],
       isNullable: true,
       nestedName: null,
+      isEmptyObject: false,
     };
     const { model, resource } = buildThingsModel([
       buildMethod('make', [
@@ -330,9 +359,26 @@ describe('EndpointTestFileService', () => {
       paramsModelName: null,
       excludedTargets: [],
       isForced: false,
+      hasArraySuffix: false,
+      keepsGoParamsName: false,
+      namingOverrides: [],
       properties: [
-        { wireName: 'label', type: text, isRequired: true, description: null },
-        { wireName: 'parent', type: nodeModelReference, isRequired: false, description: null },
+        {
+          wireName: 'label',
+          type: text,
+          isRequired: true,
+          description: null,
+          paginationPurpose: null,
+          terraform: null,
+        },
+        {
+          wireName: 'parent',
+          type: nodeModelReference,
+          isRequired: false,
+          description: null,
+          paginationPurpose: null,
+          terraform: null,
+        },
       ],
     };
     const { model, resource } = buildThingsModel(

@@ -33,6 +33,9 @@ const stringType = {
   isNullable: false,
 };
 
+/** A property's carried extensions when its schema sets none. */
+const carriedNone = { paginationPurpose: null, terraform: null };
+
 /**
  * Loads a spec fixture into a schema context with the given declared models.
  *
@@ -102,14 +105,16 @@ describe('TypeReferenceService', () => {
       additionalProperties: null,
       composedModels: [],
       unmergedTypes: [],
+      isEmptyObject: false,
       properties: [
-        { wireName: 'id', type: stringType, isRequired: true, description: null },
-        { wireName: 'name', type: stringType, isRequired: true, description: null },
+        { wireName: 'id', type: stringType, isRequired: true, description: null, ...carriedNone },
+        { wireName: 'name', type: stringType, isRequired: true, description: null, ...carriedNone },
         {
           wireName: 'nickname',
           type: { ...stringType, isNullable: true },
           isRequired: true,
           description: null,
+          ...carriedNone,
         },
       ],
     });
@@ -156,7 +161,16 @@ describe('TypeReferenceService', () => {
       additionalProperties: null,
       composedModels: [],
       unmergedTypes: [],
-      properties: [{ wireName: 'next', type: unknownType, isRequired: false, description: null }],
+      isEmptyObject: false,
+      properties: [
+        {
+          wireName: 'next',
+          type: unknownType,
+          isRequired: false,
+          description: null,
+          ...carriedNone,
+        },
+      ],
     });
     expect(context.collector.list().map(({ code, severity }) => [code, severity])).toEqual([
       ['Schema/RecursiveMustBeModel', DiagnosticSeverity.error],

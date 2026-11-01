@@ -220,21 +220,42 @@ export class ExtensionScanService {
     context: IExtensionScanContext,
   ): boolean {
     const honoured = this.honouredExtensions.find(({ name }) => name === site.name);
-    switch (honoured?.scope) {
-      case undefined:
-        return false;
+    return honoured !== undefined && this.isWithinScope(honoured.scope, site, placements, context);
+  }
+
+  /** Whether an extension sits where its honoured scope says it takes effect. */
+  private isWithinScope(
+    scope: HonouredExtensionScope,
+    site: IExtensionSite,
+    placements: readonly ExtensionPlacement[],
+    context: IExtensionScanContext,
+  ): boolean {
+    const isDeclaredModelSchema = context.writtenModelReferences.includes(`#${site.nodePointer}`);
+    switch (scope) {
       case HonouredExtensionScope.anywhere:
         return true;
       case HonouredExtensionScope.componentSchema:
         return componentSchemaPointerPattern.test(site.nodePointer);
       case HonouredExtensionScope.declaredModelSchema:
-        return context.writtenModelReferences.includes(`#${site.nodePointer}`);
+        return isDeclaredModelSchema;
       case HonouredExtensionScope.paramsTypeName:
-        return (
-          placements.includes(ExtensionPlacement.requestBodySchema) &&
-          typeof site.node[site.name] === 'string'
-        );
+        return this.isParamsTypeName(site, placements);
+      case HonouredExtensionScope.requestMediaType:
+        return site.kind === SpecNodeKind.requestBodyMediaType;
+      case HonouredExtensionScope.declaredModelSchemaOrOperation:
+        return isDeclaredModelSchema || placements.includes(ExtensionPlacement.operation);
     }
+  }
+
+  /** Whether an extension is a string on a request body's schema: a params type name. */
+  private isParamsTypeName(
+    site: IExtensionSite,
+    placements: readonly ExtensionPlacement[],
+  ): boolean {
+    return (
+      placements.includes(ExtensionPlacement.requestBodySchema) &&
+      typeof site.node[site.name] === 'string'
+    );
   }
 
   private buildUndocumentedFinding(name: string): IExtensionFinding {

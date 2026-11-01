@@ -35,6 +35,10 @@
  * object), `settings.positional_params`, `settings.unwrap_response_fields`,
  * `settings.unwrap_multiproperty_response_fields` and `unspecified_endpoints`.
  *
+ * `security_schemes.*.x-stainless-auth` is F8's (M1a task 20): its `scheme_keyword` and
+ * `disable_base64` are read into the SDK model's security schemes, winning over the spec's
+ * `x-stainless-auth`. The rest of a `security_schemes` entry stays unhonoured (F11).
+ *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
  * copies it under `transforms` when `transforms` is unset, so the same entries are applied
@@ -90,6 +94,8 @@ export const honouredKeys: readonly string[] = [
   'settings.unwrap_multiproperty_response_fields',
   'unspecified_endpoints',
   'unspecified_endpoints[]',
+  'security_schemes.*.x-stainless-auth.scheme_keyword',
+  'security_schemes.*.x-stainless-auth.disable_base64',
   'resources.$client',
   'resources.*.subresources',
   'resources.*.description',

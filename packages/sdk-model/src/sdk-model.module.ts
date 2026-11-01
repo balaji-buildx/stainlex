@@ -5,11 +5,14 @@ import { honouredExtensions } from './constants/honoured-extensions.constant.js'
 import type { IModelDeclarationParts } from './interfaces/i-model-declaration-parts.js';
 import type { INormalizerParts } from './interfaces/i-normalizer-parts.js';
 import type { ITypeReferenceParts } from './interfaces/i-type-reference-parts.js';
+import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-parts.js';
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
+import { CarriedExtensionService } from './services/carried-extension.service.js';
 import { ClientModelService } from './services/client-model.service.js';
 import { ConfigKeyOrderService } from './services/config-key-order.service.js';
 import { EndpointAccountingService } from './services/endpoint-accounting.service.js';
 import { ExtensionScanService } from './services/extension-scan.service.js';
+import { MethodExtensionService } from './services/method-extension.service.js';
 import { MethodParameterService } from './services/method-parameter.service.js';
 import { MethodTypeNamingService } from './services/method-type-naming.service.js';
 import { ModelAttributeService } from './services/model-attribute.service.js';
@@ -22,6 +25,7 @@ import { NestedTypeNamingService } from './services/nested-type-naming.service.j
 import { NormalizerService } from './services/normalizer.service.js';
 import { ObjectModelService } from './services/object-model.service.js';
 import { PrimitiveModelService } from './services/primitive-model.service.js';
+import { PropertyExtensionService } from './services/property-extension.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
 import { MethodBindingService } from './services/method-binding.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
@@ -29,6 +33,7 @@ import { ResponseEnvelopeService } from './services/response-envelope.service.js
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
+import { SpecBindingService } from './services/spec-binding.service.js';
 import { SpecReachabilityService } from './services/spec-reachability.service.js';
 import { TargetAttributeService } from './services/target-attribute.service.js';
 import { TypeReferenceService } from './services/type-reference.service.js';
@@ -66,6 +71,12 @@ export function createSdkModelModule(
     unionModelService,
     normalizerService,
   });
+  const shared = {
+    typeReferenceService,
+    modelNamingService,
+    schemaDiagnosticService,
+    keyPathService,
+  };
   const specReachabilityService = new SpecReachabilityService(openapiModule.specPointerService);
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
@@ -78,29 +89,15 @@ export function createSdkModelModule(
       configModule,
       specReachabilityService,
     ),
-    modelDeclarationService: createModelDeclarationService(openapiModule, {
-      typeReferenceService,
-      modelNamingService,
-      schemaDiagnosticService,
-      keyPathService,
-    }),
-    modelDefinitionService: new ModelDefinitionService(
-      openapiModule.specPointerService,
-      typeReferenceService,
-      new NestedTypeNamingService(modelNamingService),
-    ),
+    ...createModelParts(openapiModule, shared, specReachabilityService),
     modelNamingService,
-    modelRecommendationService: new ModelRecommendationService(
-      specReachabilityService,
-      openapiModule.specPointerService,
-    ),
     resourceTreeService: createResourceTreeService(
       openapiModule,
       keyPathService,
       modelNamingService,
       typeReferenceService,
     ),
-    clientModelService: new ClientModelService(modelNamingService, keyPathService),
+    ...createSpecBindingParts(openapiModule, configModule, shared),
     typeReferenceService,
     inputHashService: openapiModule.inputHashService,
     editionService: configModule.editionService,
@@ -129,7 +126,11 @@ function createTypeReferenceService(
     referenceResolverService: openapiModule.referenceResolverService,
     specPointerService: openapiModule.specPointerService,
     enumModelService: new EnumModelService(schemaDiagnosticService),
-    objectModelService: new ObjectModelService(schemaDiagnosticService, normalizerService),
+    objectModelService: new ObjectModelService(
+      schemaDiagnosticService,
+      normalizerService,
+      new PropertyExtensionService(schemaDiagnosticService),
+    ),
     primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
   });
 }
@@ -194,8 +195,8 @@ function createExtensionScanService(
  * @param typeReferenceService - types each method's parameters and response.
  * @returns the resource-tree service.
  * @remarks
- * The target-attribute and endpoint-accounting services are stateless, so this wiring builds its
- * own instances rather than sharing the builder's.
+ * The target-attribute, endpoint-accounting, schema-diagnostic and extension-reading services are
+ * stateless, so this wiring builds its own instances rather than sharing the builder's.
  */
 function createResourceTreeService(
   openapiModule: IOpenapiModule,
@@ -204,8 +205,15 @@ function createResourceTreeService(
   typeReferenceService: TypeReferenceService,
 ): ResourceTreeService {
   const targetAttributeService = new TargetAttributeService();
+  const { specPointerService } = openapiModule;
+  const schemaDiagnosticService = new SchemaDiagnosticService(specPointerService);
   const methodBindingService = new MethodBindingService({
-    methodParameterService: new MethodParameterService(typeReferenceService, keyPathService),
+    methodParameterService: new MethodParameterService(
+      typeReferenceService,
+      keyPathService,
+      new PropertyExtensionService(schemaDiagnosticService),
+      specPointerService,
+    ),
     responseEnvelopeService: new ResponseEnvelopeService(
       typeReferenceService,
       keyPathService,
@@ -216,6 +224,11 @@ function createResourceTreeService(
       openapiModule.specPointerService,
       keyPathService,
       new NestedTypeNamingService(modelNamingService),
+    ),
+    carriedExtensionService: new CarriedExtensionService(
+      specPointerService,
+      schemaDiagnosticService,
+      targetAttributeService,
     ),
   });
   return new ResourceTreeService(
@@ -260,4 +273,78 @@ function createModelDeclarationService(
       modelAttributeService,
     ),
   });
+}
+
+/**
+ * Wires the services that declare, define and recommend models (F7).
+ *
+ * @param openapiModule - the openapi services: the pointer and JSONPath services.
+ * @param shared - the services the module builds once and shares.
+ * @param specReachabilityService - tells which schemas configured methods reach, for recommendations.
+ * @returns the builder's model parts.
+ */
+function createModelParts(
+  openapiModule: IOpenapiModule,
+  shared: Pick<
+    IModelDeclarationParts,
+    'typeReferenceService' | 'modelNamingService' | 'schemaDiagnosticService' | 'keyPathService'
+  >,
+  specReachabilityService: SpecReachabilityService,
+): Pick<
+  ISdkModelBuilderParts,
+  'modelDeclarationService' | 'modelDefinitionService' | 'modelRecommendationService'
+> {
+  const { specPointerService } = openapiModule;
+  return {
+    modelDeclarationService: createModelDeclarationService(openapiModule, shared),
+    modelDefinitionService: new ModelDefinitionService(
+      specPointerService,
+      shared.typeReferenceService,
+      new NestedTypeNamingService(shared.modelNamingService),
+      new CarriedExtensionService(
+        specPointerService,
+        shared.schemaDiagnosticService,
+        new TargetAttributeService(),
+      ),
+    ),
+    modelRecommendationService: new ModelRecommendationService(
+      specReachabilityService,
+      specPointerService,
+    ),
+  };
+}
+
+/**
+ * Wires the config-versus-spec resolution (F8) and the client, which reads each security scheme's
+ * `x-stainless-auth` through it.
+ *
+ * @param openapiModule - the openapi services; the pointer service locates each extension.
+ * @param configModule - the key-ownership registry, which names the owner of a method key an
+ *   `x-stainless-method` sets but the SDK model does not read.
+ * @param shared - the services the module builds once and shares.
+ * @returns the builder's spec-binding and client parts.
+ */
+function createSpecBindingParts(
+  openapiModule: IOpenapiModule,
+  configModule: IConfigModule,
+  shared: Pick<
+    IModelDeclarationParts,
+    'modelNamingService' | 'schemaDiagnosticService' | 'keyPathService'
+  >,
+): Pick<ISdkModelBuilderParts, 'specBindingService' | 'clientModelService'> {
+  const { schemaDiagnosticService, keyPathService } = shared;
+  const specBindingService = new SpecBindingService(
+    openapiModule.specPointerService,
+    keyPathService,
+    new MethodExtensionService(schemaDiagnosticService, configModule.keyOwnershipRegistryService),
+    schemaDiagnosticService,
+  );
+  return {
+    specBindingService,
+    clientModelService: new ClientModelService(
+      shared.modelNamingService,
+      keyPathService,
+      specBindingService,
+    ),
+  };
 }

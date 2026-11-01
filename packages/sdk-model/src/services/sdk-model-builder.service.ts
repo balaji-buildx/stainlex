@@ -38,8 +38,9 @@ export class SdkModelBuilderService {
    *
    * @param source - the spec, the config document, the validated config and its editions.
    * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/IsIgnored`, `Endpoint/NotFound`,
-   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound`, the extension findings (F8), and the
-   *   model, naming and schema findings (F7), and the resource-tree findings (F6).
+   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound`, the extension findings and the
+   *   config-versus-spec findings (F8), the model, naming and schema findings (F7), and the
+   *   resource-tree findings (F6).
    * @returns the SDK model.
    * @throws PipelineStoppedException with `NoHTTPMethodFound` (Fatal) when no endpoint is bound to a
    *   method, because there is nothing to generate; every other finding is collected first.
@@ -60,7 +61,13 @@ export class SdkModelBuilderService {
     };
     const declaredModels =
       this.parts.modelDeclarationService.resolveDeclaredModels(declarationContext);
-    const context = this.createContext(source, declarationContext, declaredModels, endpoints);
+    const context = {
+      ...this.createContext(source, declarationContext, declaredModels, endpoints),
+      specMethodDeclarations: this.parts.specBindingService.listSpecMethods(
+        declarationContext,
+        endpoints,
+      ),
+    };
     const { resources, clientMethods } = this.parts.resourceTreeService.buildTree(context);
     this.parts.modelRecommendationService.recommend(resources, context);
     const boundEndpointKeys = this.collectBoundEndpointKeys(resources, clientMethods);
@@ -104,7 +111,7 @@ export class SdkModelBuilderService {
     declarationContext: IModelDeclarationContext,
     declaredModels: readonly IDeclaredModel[],
     endpoints: readonly IEndpoint[],
-  ): ISdkModelBuildContext {
+  ): Omit<ISdkModelBuildContext, 'specMethodDeclarations'> {
     const modelsWithSchema = declaredModels.flatMap(({ name, reference, schema }) =>
       reference === null || schema === null ? [] : [{ name, reference, schema }],
     );

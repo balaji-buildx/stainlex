@@ -38,6 +38,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'OAS/DuplicateKey', allowedSeverities: [DiagnosticSeverity.error], owner: 'F1' },
   { code: 'OAS/ExtensionMisplaced', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F8' },
   { code: 'OAS/ExtensionShapeInvalid', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F8' },
+  { code: 'OAS/ExtensionOverriddenByConfig', allowedSeverities: [DiagnosticSeverity.note], owner: 'F8' },
   { code: 'Unsupported/EmptyAdditionalProperties', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F1' },
   { code: 'Unsupported/PropertyNames', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F1' },
   { code: 'Schema/NormalizerV1Difference', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F7' },

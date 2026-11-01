@@ -44,8 +44,11 @@ const text: IPrimitiveTypeReference = {
   constraints: null,
   isNullable: false,
 };
+/** A property's carried extensions when its schema sets none. */
+const carriedNone = { paginationPurpose: null, terraform: null };
 const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
+  isEmptyObject: false,
   properties: [],
   additionalProperties: null,
   composedModels: [],
@@ -127,12 +130,19 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         primitive: PrimitiveKind.string,
         members: [{ value: 'a', name: null, description: null, deprecation: null }],
         isNullable: true,
+        isNominal: false,
       }),
     ).toBe('string | null');
   });
 
   it('refuses properties beside additionalProperties, and a composition of declared models', () => {
-    const property = { wireName: 'id', type: text, isRequired: true, description: null };
+    const property = {
+      wireName: 'id',
+      type: text,
+      isRequired: true,
+      description: null,
+      ...carriedNone,
+    };
     const model = { kind: TypeReferenceKind.model, name: 'Base', isNullable: false } as const;
 
     expect(() =>
@@ -145,6 +155,9 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     expect(() =>
       typeDeclarationService.renderType({ ...emptyObject, composedModels: [model] }),
     ).toThrow(/allOf composition of Base/);
+    expect(() =>
+      typeDeclarationService.renderType({ ...emptyObject, isEmptyObject: true }),
+    ).toThrow(/x-stainless-empty-object object is written from F19/);
   });
 
   it('refuses a required constant request parameter, which Stainless fills in', () => {
@@ -164,10 +177,18 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
             {
               wireName: 'type',
               location: ParameterLocation.body,
-              type: { kind: TypeReferenceKind.constant, value: 'thing', isNullable: false },
+              type: {
+                kind: TypeReferenceKind.constant,
+                value: 'thing',
+                isNullable: false,
+                isNominal: false,
+              },
               isRequired: true,
               isPositional: false,
               isSoftRequired: false,
+              defaultValue: null,
+              isDefaultSent: false,
+              paginationPurpose: null,
             },
           ],
           paramsTypeName: 'ThingCreateParams',
@@ -183,6 +204,10 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           excludedTargets: [],
           deprecation: null,
           isDocumented: true,
+          snippets: [],
+          examples: [],
+          requestMediaTypes: [],
+          namingOverrides: [],
         },
         { initialisms: defaultInitialisms, overrides: [] },
         'this._client',
@@ -222,10 +247,24 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   it('declares nested types in a namespace, and refuses a nested object an interface cannot hold', () => {
     const address: IObjectTypeReference = {
       ...emptyObject,
-      properties: [{ wireName: 'line1', type: text, isRequired: true, description: 'The street.' }],
+      properties: [
+        {
+          wireName: 'line1',
+          type: text,
+          isRequired: true,
+          description: 'The street.',
+          ...carriedNone,
+        },
+      ],
       nestedName: { parentNames: ['ThingCreateParams'], name: 'Address' },
     };
-    const property = { wireName: 'address', type: address, isRequired: false, description: null };
+    const property = {
+      wireName: 'address',
+      type: address,
+      isRequired: false,
+      description: null,
+      ...carriedNone,
+    };
     const [namespace] = typeDeclarationService.buildNestedNamespaces('ThingCreateParams', [
       property,
     ]);
@@ -252,14 +291,26 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     const merchant: IObjectTypeReference = {
       ...emptyObject,
       properties: [
-        { wireName: 'parent', type: merchantModel, isRequired: true, description: null },
+        {
+          wireName: 'parent',
+          type: merchantModel,
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+        },
       ],
       nestedName: { parentNames: ['Card'], name: 'Merchant' },
     };
 
     expect(() =>
       typeDeclarationService.buildNestedNamespaces('Card', [
-        { wireName: 'merchant', type: merchant, isRequired: false, description: null },
+        {
+          wireName: 'merchant',
+          type: merchant,
+          isRequired: false,
+          description: null,
+          ...carriedNone,
+        },
       ]),
     ).toThrow(
       /nested type Card\.Merchant yet: inside namespace Card it would hide the model Merchant/,

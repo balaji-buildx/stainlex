@@ -159,6 +159,7 @@ describe('enums, unions, composition and value constraints (F7)', () => {
       kind: TypeReferenceKind.enum,
       primitive: PrimitiveKind.string,
       isNullable: true,
+      isNominal: false,
       members: [
         { value: 'active', name: null, description: null, deprecation: null },
         { value: 'closed', name: null, description: null, deprecation: null },
@@ -251,7 +252,10 @@ describe('enums, unions, composition and value constraints (F7)', () => {
           isNullable: false,
         },
       ],
-      ['type', { kind: TypeReferenceKind.constant, value: 'model', isNullable: false }],
+      [
+        'type',
+        { kind: TypeReferenceKind.constant, value: 'model', isNullable: false, isNominal: false },
+      ],
     ]);
   });
 

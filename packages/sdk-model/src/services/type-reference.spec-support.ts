@@ -10,6 +10,7 @@ import { ModelNamingService } from './model-naming.service.js';
 import { NormalizerService } from './normalizer.service.js';
 import { ObjectModelService } from './object-model.service.js';
 import { PrimitiveModelService } from './primitive-model.service.js';
+import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { TypeReferenceService } from './type-reference.service.js';
 import { UnionModelService } from './union-model.service.js';
@@ -40,7 +41,11 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     schemaDiagnosticService,
     enumModelService: new EnumModelService(schemaDiagnosticService),
     unionModelService,
-    objectModelService: new ObjectModelService(schemaDiagnosticService, normalizerService),
+    objectModelService: new ObjectModelService(
+      schemaDiagnosticService,
+      normalizerService,
+      new PropertyExtensionService(schemaDiagnosticService),
+    ),
     normalizerService,
     primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
   });

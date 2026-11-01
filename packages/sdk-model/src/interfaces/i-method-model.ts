@@ -1,5 +1,9 @@
 import type { HttpMethod } from '../enums/http-method.enum.js';
+import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
+import type { IMediaTypeModel } from './i-media-type-model.js';
+import type { IMethodExampleModel } from './i-method-example-model.js';
+import type { INamingOverrideModel } from './i-naming-override-model.js';
 import type { IParameterModel } from './i-parameter-model.js';
 import type { TypeReference } from './i-type-reference.js';
 import type { IUnmodelledShape } from './i-unmodelled-shape.js';
@@ -102,4 +106,18 @@ export interface IMethodModel {
   deprecation: IDeprecationModel | null;
   /** `false` for `document: false`: the method is left out of snippet documentation (F34). */
   isDocumented: boolean;
+  /**
+   * The hand-written snippets of its operation's `x-stainless-snippets`, in the order the spec
+   * writes them (F36; D31: carried only).
+   */
+  snippets: readonly ICodeSnippetModel[];
+  /** The custom examples of its operation's `x-stainless-examples`, in spec order (F45; D31). */
+  examples: readonly IMethodExampleModel[];
+  /**
+   * Every media type the request body may be sent as, in spec order, each with the targets its
+   * `x-stainless-only` excludes; empty when there is no body. {@link requestMediaType} is one of them.
+   */
+  requestMediaTypes: readonly IMediaTypeModel[];
+  /** The operation's `x-stainless-naming` overrides, in the order the spec writes them. */
+  namingOverrides: readonly INamingOverrideModel[];
 }

@@ -6,6 +6,7 @@ import type { IOpenApiConfig } from './i-openapi-config.js';
 import type { IOrganizationConfig } from './i-organization-config.js';
 import type { IReadmeConfig } from './i-readme-config.js';
 import type { IResourceConfig } from './i-resource-config.js';
+import type { ISecuritySchemeConfig } from './i-security-scheme-config.js';
 import type { ISettingsConfig } from './i-settings-config.js';
 import type { ITargetsConfig } from './i-targets-config.js';
 
@@ -53,4 +54,9 @@ export interface IStainlessConfig {
   readonly constants?: IConstantsConfig;
   /** Suppression of individual diagnostics (F4). */
   readonly diagnostics?: IDiagnosticsConfig;
+  /**
+   * Security scheme definitions by name, which override the spec's. Only their `x-stainless-auth`
+   * is read (F8, F11).
+   */
+  readonly security_schemes?: Record<string, ISecuritySchemeConfig>;
 }

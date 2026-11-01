@@ -3,23 +3,40 @@ import { type JsonValue, languageNames } from '@stainlex/config';
 import type { IExtensionShapeRule } from '../interfaces/i-extension-shape-rule.js';
 
 /** The rule of a key whose value is a string. */
-const stringRule: IExtensionShapeRule = {
+export const stringRule: IExtensionShapeRule = {
   description: 'a string',
   isSatisfiedBy: (value) => typeof value === 'string',
 };
 
 /** The rule of a key whose value is `true` or `false`. */
-const booleanRule: IExtensionShapeRule = {
+export const booleanRule: IExtensionShapeRule = {
   description: 'true or false',
   isSatisfiedBy: (value) => typeof value === 'boolean',
 };
 
 /** The rule of a key whose value is a list of the languages a `skip` or `only` names. */
-const languageListRule: IExtensionShapeRule = {
+export const languageListRule: IExtensionShapeRule = {
   description: 'a list of languages',
   isSatisfiedBy: (value) =>
     Array.isArray(value) &&
     value.every((item: JsonValue) => typeof item === 'string' && languageNames.includes(item)),
+};
+
+/** The rule of a `deprecated` key: a message, or a mapping of language to message. */
+export const deprecatedRule: IExtensionShapeRule = {
+  description: 'a string, or a mapping of language to string',
+  isSatisfiedBy: (value) =>
+    typeof value === 'string' ||
+    (typeof value === 'object' &&
+      value !== null &&
+      !Array.isArray(value) &&
+      Object.values(value).every((message) => typeof message === 'string')),
+};
+
+/** The rule of a `skip` key: `true`, `false` or a list of languages. */
+export const skipRule: IExtensionShapeRule = {
+  description: 'true, false or a list of languages',
+  isSatisfiedBy: (value) => typeof value === 'boolean' || languageListRule.isSatisfiedBy(value),
 };
 
 /**
@@ -46,19 +63,8 @@ export const modelExtensionKeyRules: Readonly<Record<string, IExtensionShapeRule
     isSatisfiedBy: (value) =>
       Array.isArray(value) && value.every((item: JsonValue) => typeof item === 'string'),
   },
-  deprecated: {
-    description: 'a string, or a mapping of language to string',
-    isSatisfiedBy: (value) =>
-      typeof value === 'string' ||
-      (typeof value === 'object' &&
-        value !== null &&
-        !Array.isArray(value) &&
-        Object.values(value).every((message) => typeof message === 'string')),
-  },
-  skip: {
-    description: 'true, false or a list of languages',
-    isSatisfiedBy: (value) => typeof value === 'boolean' || languageListRule.isSatisfiedBy(value),
-  },
+  deprecated: deprecatedRule,
+  skip: skipRule,
   only: languageListRule,
 };
 

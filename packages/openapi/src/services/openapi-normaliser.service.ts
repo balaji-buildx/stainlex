@@ -33,6 +33,10 @@ const extensionKeyPrefix = 'x-';
  * document is read in one form. Only real schema nodes are rewritten, by walking the typed subset
  * rather than the raw data: a generic walk would rewrite an `example` or `default` payload that
  * happens to contain a `type` array. The input is never mutated; the result is a new tree.
+ *
+ * A schema carrying a mapping in `x-stainless-override-schema` is replaced by that mapping,
+ * normalised in turn (F8): the typed document is what generation reads, so the override applies to
+ * the SDK model only, and the mock spec, written from the bundled document, keeps the original.
  */
 export class OpenApiNormaliserService {
   /**
@@ -124,6 +128,10 @@ export class OpenApiNormaliserService {
   }
 
   private normaliseSchema(schema: IOpenApiSchema): IOpenApiSchema {
+    const override = schema['x-stainless-override-schema'];
+    if (typeof override === 'object' && override !== null && !Array.isArray(override)) {
+      return this.normaliseSchema(override);
+    }
     const normalised: IOpenApiSchema = { ...schema };
     this.applyNullableType(normalised);
     this.applyNormalisedChildren(normalised);

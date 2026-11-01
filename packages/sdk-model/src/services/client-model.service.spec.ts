@@ -24,7 +24,10 @@ import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import { ClientModelService } from './client-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
+import { MethodExtensionService } from './method-extension.service.js';
 import { ModelNamingService } from './model-naming.service.js';
+import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SpecBindingService } from './spec-binding.service.js';
 import { defaultCasing } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -35,7 +38,17 @@ const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService);
 const keyPathService = new KeyPathService();
 const configKeyOrderService = new ConfigKeyOrderService(keyPathService);
-const clientModelService = new ClientModelService(new ModelNamingService(), keyPathService);
+const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
+const clientModelService = new ClientModelService(
+  new ModelNamingService(),
+  keyPathService,
+  new SpecBindingService(
+    openapiModule.specPointerService,
+    keyPathService,
+    new MethodExtensionService(schemaDiagnosticService, configModule.keyOwnershipRegistryService),
+    schemaDiagnosticService,
+  ),
+);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-model-'));
 
 afterAll(() => {
@@ -115,6 +128,7 @@ async function buildClient(
       declaredModelNames: new Set<string>(),
       claimedTypeNames: new Set<string>(),
       endpointsByKey: new Map(),
+      specMethodDeclarations: [],
     },
     [],
   );
@@ -156,6 +170,8 @@ describe('ClientModelService', () => {
           kind: SecuritySchemeKind.bearer,
           apiKeyName: null,
           apiKeyLocation: null,
+          authKeyword: null,
+          isBase64Disabled: false,
         },
       ],
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
@@ -212,6 +228,8 @@ describe('ClientModelService', () => {
         kind: SecuritySchemeKind.apiKey,
         apiKeyName: 'X-Api-Key',
         apiKeyLocation: ParameterLocation.header,
+        authKeyword: null,
+        isBase64Disabled: false,
       },
     ]);
     expect(client.options.map((option) => option.securitySchemeName)).toEqual([

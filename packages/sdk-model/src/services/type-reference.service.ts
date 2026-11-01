@@ -143,8 +143,9 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   }
 
   /**
-   * Whether a schema is typed as an object: `type: object`, an `allOf`, or fields of its own, and
-   * not an array or a bare `oneOf` / `anyOf`. The one classification the type builder, the body
+   * Whether a schema is typed as an object: `type: object`, an `allOf`, fields of its own, or
+   * `x-stainless-empty-object` without a `type` (F8, F19), and not an array or a bare `oneOf` /
+   * `anyOf`. The one classification the type builder, the body
    * parameters and envelope unwrapping share (F6, F7).
    *
    * @param schema - the schema, already resolved if it was a `$ref`.
@@ -154,7 +155,12 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (schema.type === 'array' || this.isPureUnion(schema)) {
       return false;
     }
-    return schema.type === 'object' || schema.allOf !== undefined || this.hasOwnFields(schema);
+    return (
+      schema.type === 'object' ||
+      schema.allOf !== undefined ||
+      this.hasOwnFields(schema) ||
+      (schema['x-stainless-empty-object'] === true && schema.type === undefined)
+    );
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.buildType} */
@@ -344,7 +350,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       return this.buildArray(schema, context, walk);
     }
     if (this.isObjectSchema(schema)) {
-      if (schema.allOf === undefined && !this.hasOwnFields(schema)) {
+      const isEmptyByDesign = schema['x-stainless-empty-object'] === true;
+      if (schema.allOf === undefined && !this.hasOwnFields(schema) && !isEmptyByDesign) {
         this.parts.schemaDiagnosticService.reportNoProperties(
           context,
           walk.jsonPointer,

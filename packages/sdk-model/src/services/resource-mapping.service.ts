@@ -2,6 +2,7 @@ import type { IMethodConfig, KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IMethodDeclaration } from '../interfaces/i-method-declaration.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -33,6 +34,8 @@ const aliasMethodType = 'alias';
  *   finding.
  * - Each method's own `skip`, `only`, `deprecated` and `document` are read here; its excluded targets
  *   include its resource's.
+ * - The methods operations declare with `x-stainless-method` (F8) follow the configured ones, in
+ *   spec order, bound as an `http` method is; their findings are located at the annotation.
  */
 export class ResourceMappingService {
   /**
@@ -56,22 +59,43 @@ export class ResourceMappingService {
    * @returns the methods that could be bound, in the config's source order.
    */
   mapMethods(scope: IResourceScope, context: ISdkModelBuildContext): IMethodModel[] {
-    const methodNames = context.keyOrder
-      .listChildNames([...scope.keyTokens, 'methods'])
-      .filter((methodName) => !scope.droppedMethodNames.includes(methodName));
+    const methods = this.listDeclarations(scope, context);
     const boundMethods = new Map<string, IMethodModel>();
-    for (const methodName of methodNames) {
-      const method = this.mapNonAliasMethod(scope, methodName, context);
-      if (method !== null) {
-        boundMethods.set(methodName, method);
+    for (const method of methods) {
+      const boundMethod = this.mapNonAliasMethod(scope, method, context);
+      if (boundMethod !== null) {
+        boundMethods.set(method.name, boundMethod);
       }
     }
-    return methodNames.flatMap((methodName) => {
-      const method =
-        boundMethods.get(methodName) ??
-        this.mapAliasMethod(scope, methodName, boundMethods, context);
-      return method === null ? [] : [method];
+    return methods.flatMap((method) => {
+      const boundMethod =
+        boundMethods.get(method.name) ?? this.mapAliasMethod(scope, method, boundMethods, context);
+      return boundMethod === null ? [] : [boundMethod];
     });
+  }
+
+  /**
+   * Lists a resource's method declarations: the config's in source order, less the dropped ones,
+   * then those its operations declare with `x-stainless-method`, in spec order.
+   */
+  private listDeclarations(
+    scope: IResourceScope,
+    context: ISdkModelBuildContext,
+  ): IMethodDeclaration[] {
+    const resourcePath = this.keyPathService.format(scope.keyTokens);
+    const configMethods = context.keyOrder
+      .listChildNames([...scope.keyTokens, 'methods'])
+      .filter((methodName) => !scope.droppedMethodNames.includes(methodName))
+      .map((name) => ({
+        resourceKeyTokens: scope.keyTokens,
+        name,
+        declaration: this.readDeclaration(scope, name),
+        location: this.locate([...scope.keyTokens, 'methods', name], context),
+      }));
+    const specMethods = context.specMethodDeclarations.filter(
+      ({ resourceKeyTokens }) => this.keyPathService.format(resourceKeyTokens) === resourcePath,
+    );
+    return [...configMethods, ...specMethods];
   }
 
   /**
@@ -80,12 +104,11 @@ export class ResourceMappingService {
    */
   private mapNonAliasMethod(
     scope: IResourceScope,
-    methodName: string,
+    method: IMethodDeclaration,
     context: ISdkModelBuildContext,
   ): IMethodModel | null {
-    const declaration = this.readDeclaration(scope, methodName);
-    const methodTokens = [...scope.keyTokens, 'methods', methodName];
-    const location = this.locate(methodTokens, context);
+    const { declaration, location } = method;
+    const methodTokens = [...scope.keyTokens, 'methods', method.name];
     const type = declaration.type ?? httpMethodType;
     if (type === aliasMethodType) {
       return null;
@@ -118,23 +141,22 @@ export class ResourceMappingService {
    */
   private mapAliasMethod(
     scope: IResourceScope,
-    methodName: string,
+    method: IMethodDeclaration,
     boundMethods: ReadonlyMap<string, IMethodModel>,
     context: ISdkModelBuildContext,
   ): IMethodModel | null {
-    const declaration = this.readDeclaration(scope, methodName);
+    const { declaration, location } = method;
     if (declaration.type !== aliasMethodType) {
       return null;
     }
-    const methodTokens = [...scope.keyTokens, 'methods', methodName];
-    const location = this.locate(methodTokens, context);
+    const methodTokens = [...scope.keyTokens, 'methods', method.name];
     this.reportIgnoredAliasKeys(methodTokens, declaration, context);
     const target = declaration.to ?? null;
     const targetMethod = target === null ? undefined : boundMethods.get(target);
     if (targetMethod !== undefined) {
       return {
         ...targetMethod,
-        name: methodName,
+        name: method.name,
         aliasOf: targetMethod.name,
         ...this.readAttributes(scope, declaration, location, context),
       };

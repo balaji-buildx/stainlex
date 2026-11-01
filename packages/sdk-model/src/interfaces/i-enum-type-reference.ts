@@ -18,4 +18,6 @@ export interface IEnumTypeReference {
   members: readonly IEnumMemberModel[];
   /** Whether `null` is also a valid value: the schema's own nullability, or a `null` member. */
   isNullable: boolean;
+  /** `x-stainless-nominal`: a distinct type rather than an alias; Go only today (F23). */
+  isNominal: boolean;
 }

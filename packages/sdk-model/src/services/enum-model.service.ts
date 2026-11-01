@@ -78,7 +78,12 @@ export class EnumModelService {
       });
     }
     if (this.isScalar(value)) {
-      return { kind: TypeReferenceKind.constant, value, isNullable: schema.nullable === true };
+      return {
+        kind: TypeReferenceKind.constant,
+        value,
+        isNullable: schema.nullable === true,
+        isNominal: schema['x-stainless-nominal'] === true,
+      };
     }
     this.reportNonScalarMember(context, `${jsonPointer}/const`);
     return null;
@@ -119,7 +124,12 @@ export class EnumModelService {
       onlyValue !== undefined &&
       scalarValues.length === 1
     ) {
-      return { kind: TypeReferenceKind.constant, value: onlyValue, isNullable };
+      return {
+        kind: TypeReferenceKind.constant,
+        value: onlyValue,
+        isNullable,
+        isNominal: schema['x-stainless-nominal'] === true,
+      };
     }
     this.reportMemberCount(schema, scalarValues.length, jsonPointer, context);
     return {
@@ -127,6 +137,7 @@ export class EnumModelService {
       primitive: this.resolvePrimitive(schema, scalarValues),
       members: this.buildMembers(schema, values),
       isNullable,
+      isNominal: schema['x-stainless-nominal'] === true,
     };
   }
 

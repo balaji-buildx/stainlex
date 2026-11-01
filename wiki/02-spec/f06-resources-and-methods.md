@@ -131,8 +131,9 @@ Method *types* other than `http` are specified by their own features:
 
 **M1a status** (2026-11-01, `in-progress`, ruling M46). M1a tasks 18 and 19 built the resource tree,
 aliases, per-language inclusion, positional parameters, envelope unwrapping, body parameter naming,
-soft-required parameters and endpoint accounting, with all five acceptance criteria. Still to build:
-- `x-stainless-method` binding of an endpoint to a method, with [F8](f08-openapi-extensions.md);
+soft-required parameters and endpoint accounting, with all five acceptance criteria. Task 20 built
+`x-stainless-method` binding with [F8](f08-openapi-extensions.md): an annotated operation is bound
+after its resource's configured methods and counts as configured. Still to build:
 - `custom: true` handled as `keep_files`, with [F37](f37-custom-code-preservation.md);
 - the TypeScript signature of a method with several path parameters, in M1b (the writer refuses it).
 

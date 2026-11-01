@@ -15,4 +15,9 @@ export interface IConstantTypeReference {
   value: string | number | boolean;
   /** Whether `null` is also a valid value. */
   isNullable: boolean;
+  /**
+   * `x-stainless-nominal` on the one-value enum a `const` is: a distinct type rather than an alias;
+   * Go only today (F23).
+   */
+  isNominal: boolean;
 }

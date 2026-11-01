@@ -178,6 +178,8 @@ export class ResourceTypeDeclarationService {
           type: field.type,
           isRequired: this.typeDeclarationService.isRequiredInSignature(field),
           description: null,
+          paginationPurpose: field.paginationPurpose,
+          terraform: null,
         })),
       ),
     ];

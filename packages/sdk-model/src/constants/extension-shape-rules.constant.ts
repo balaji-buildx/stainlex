@@ -26,6 +26,10 @@ export const extensionShapeRules: Readonly<Record<ExtensionShape, IExtensionShap
     description: 'a sequence',
     isSatisfiedBy: (value) => Array.isArray(value),
   },
+  [ExtensionShape.objectOrArray]: {
+    description: 'a mapping or a sequence',
+    isSatisfiedBy: (value) => typeof value === 'object' && value !== null,
+  },
   [ExtensionShape.stringArray]: {
     description: 'a sequence of strings',
     isSatisfiedBy: (value) =>

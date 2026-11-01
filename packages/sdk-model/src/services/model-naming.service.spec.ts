@@ -43,6 +43,12 @@ function scopeOf(rootName: string, collisions: string[]): INestedNamingScope {
   };
 }
 
+/** A property's carried extensions when its schema sets none. */
+const carriedNone: Pick<IPropertyModel, 'paginationPurpose' | 'terraform'> = {
+  paginationPurpose: null,
+  terraform: null,
+};
+
 /**
  * Builds an unnamed inline object.
  *
@@ -58,6 +64,7 @@ function buildObject(properties: readonly IPropertyModel[]): IObjectTypeReferenc
     unmergedTypes: [],
     isNullable: false,
     nestedName: null,
+    isEmptyObject: false,
   };
 }
 
@@ -201,9 +208,11 @@ describe('ModelNamingService', () => {
   });
 
   it('names nested objects <Parent><Property>, an array item after the singular, and leaves a map unnamed', () => {
-    const geo = buildObject([{ wireName: 'lat', type: text, isRequired: true, description: null }]);
+    const geo = buildObject([
+      { wireName: 'lat', type: text, isRequired: true, description: null, ...carriedNone },
+    ]);
     const address = buildObject([
-      { wireName: 'geo', type: geo, isRequired: false, description: null },
+      { wireName: 'geo', type: geo, isRequired: false, description: null, ...carriedNone },
     ]);
     const scopes: IArrayTypeReference = {
       kind: TypeReferenceKind.array,
@@ -247,7 +256,7 @@ describe('ModelNamingService', () => {
 
   it('gives a nested name a sibling already has the next free number, with a collision reported', () => {
     const scope = buildObject([
-      { wireName: 'name', type: text, isRequired: true, description: null },
+      { wireName: 'name', type: text, isRequired: true, description: null, ...carriedNone },
     ]);
     const scopes: IArrayTypeReference = {
       kind: TypeReferenceKind.array,
@@ -260,8 +269,8 @@ describe('ModelNamingService', () => {
 
     const properties = nestedTypeNamingService.nameNestedProperties(
       [
-        { wireName: 'scope', type: scope, isRequired: false, description: null },
-        { wireName: 'scopes', type: scopes, isRequired: false, description: null },
+        { wireName: 'scope', type: scope, isRequired: false, description: null, ...carriedNone },
+        { wireName: 'scopes', type: scopes, isRequired: false, description: null, ...carriedNone },
       ],
       scopeOf('Params', collisions),
     );
@@ -274,14 +283,24 @@ describe('ModelNamingService', () => {
   });
 
   it('gives a nested name an ancestor already has the next free number, so its path stays reachable', () => {
-    const geo = buildObject([{ wireName: 'lat', type: text, isRequired: true, description: null }]);
+    const geo = buildObject([
+      { wireName: 'lat', type: text, isRequired: true, description: null, ...carriedNone },
+    ]);
     const address = buildObject([
-      { wireName: 'geo', type: geo, isRequired: false, description: null },
+      { wireName: 'geo', type: geo, isRequired: false, description: null, ...carriedNone },
     ]);
     const collisions: string[] = [];
 
     const [property] = nestedTypeNamingService.nameNestedProperties(
-      [{ wireName: 'address', type: address, isRequired: false, description: null }],
+      [
+        {
+          wireName: 'address',
+          type: address,
+          isRequired: false,
+          description: null,
+          ...carriedNone,
+        },
+      ],
       scopeOf('Address', collisions),
     );
 

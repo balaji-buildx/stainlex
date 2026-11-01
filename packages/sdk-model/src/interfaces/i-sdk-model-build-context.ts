@@ -2,6 +2,7 @@ import type { IConfigDocument, IStainlessConfig } from '@stainlex/config';
 
 import type { IConfigKeyOrder } from './i-config-key-order.js';
 import type { IEndpoint } from './i-endpoint.js';
+import type { IMethodDeclaration } from './i-method-declaration.js';
 import type { ISchemaContext } from './i-schema-context.js';
 
 /**
@@ -31,4 +32,9 @@ export interface ISdkModelBuildContext extends ISchemaContext {
    * deterministic; a lookup only, never iterated (P3).
    */
   claimedTypeNames: Set<string>;
+  /**
+   * The methods operations declare with `x-stainless-method`, in spec order, already checked
+   * against the config (F8): each is mapped after its resource's configured methods.
+   */
+  specMethodDeclarations: readonly IMethodDeclaration[];
 }

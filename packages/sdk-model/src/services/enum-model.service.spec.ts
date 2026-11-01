@@ -80,6 +80,7 @@ describe('EnumModelService', () => {
       kind: TypeReferenceKind.enum,
       primitive: PrimitiveKind.integer,
       isNullable: true,
+      isNominal: false,
       members: [
         { value: 1, name: 'one', description: 'The first.', deprecation: null },
         { value: 2, name: 'two', description: 'The second.', deprecation: 'Use 1.' },
@@ -97,7 +98,12 @@ describe('EnumModelService', () => {
 
     expect(plain.findings).toEqual([['Schema/EnumHasOneMember', DiagnosticSeverity.note]]);
     expect(constant).toEqual({
-      type: { kind: TypeReferenceKind.constant, value: 'only', isNullable: false },
+      type: {
+        kind: TypeReferenceKind.constant,
+        value: 'only',
+        isNullable: false,
+        isNominal: false,
+      },
       findings: [],
     });
   });
@@ -160,7 +166,7 @@ describe('EnumModelService', () => {
     const agreeing = await typeSchema({ type: 'string', const: 'a', enum: ['a'] });
 
     expect(mismatch).toEqual({
-      type: { kind: TypeReferenceKind.constant, value: 'a', isNullable: false },
+      type: { kind: TypeReferenceKind.constant, value: 'a', isNullable: false, isNominal: false },
       findings: [['Schema/ConstAndEnumMismatch', DiagnosticSeverity.warning]],
     });
     expect(agreeing.findings).toEqual([]);

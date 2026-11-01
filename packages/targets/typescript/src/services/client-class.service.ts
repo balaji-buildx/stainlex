@@ -249,6 +249,13 @@ export class ClientClassService {
         `${scheme.kind} credentials; M0 writes bearer tokens only`,
       );
     }
+    if (scheme.authKeyword !== null) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        `security scheme ${scheme.name}`,
+        `the x-stainless-auth scheme_keyword ${scheme.authKeyword} is written from F11 (M1b)`,
+      );
+    }
     const field = `this.${this.toOptionName(option, casing)}`;
     const bearer = `\`Bearer \${${field}}\``;
     return option.isRequired

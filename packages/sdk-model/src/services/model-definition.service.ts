@@ -6,6 +6,7 @@ import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
+import type { CarriedExtensionService } from './carried-extension.service.js';
 import type { NestedTypeNamingService } from './nested-type-naming.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
 
@@ -22,18 +23,22 @@ const noObjectFields: Pick<
  * A model's fields come from its schema typed as a whole. An alias (`type: alias, to:
  * <resource>.<model>`) and a `param_model` name another declared model by resource and config name;
  * one that names no declared model is `Model/NotFound` (the alias is left out, the link dropped
- * with it).
+ * with it). A model whose schema is an `x-stainless-empty-object` has that object as its
+ * `nonObjectType`, so a writer that cannot write an empty object yet refuses it rather than writing
+ * an interface without properties (F19, M1b).
  */
 export class ModelDefinitionService {
   /**
    * @param specPointerService - reads each model's reference as the location of its findings.
    * @param typeReferenceService - builds each model's type.
    * @param nestedTypeNamingService - names the inline objects nested in each model's properties.
+   * @param carriedExtensionService - reads each model schema's naming overrides.
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly typeReferenceService: TypeReferenceService,
     private readonly nestedTypeNamingService: NestedTypeNamingService,
+    private readonly carriedExtensionService: CarriedExtensionService,
   ) {}
 
   /**
@@ -76,6 +81,7 @@ export class ModelDefinitionService {
           ),
           excludedTargets: declaredModel.excludedTargets,
           isForced: declaredModel.isForced,
+          ...this.readCarriedExtensions(declaredModel, context),
         },
       ];
     });
@@ -115,7 +121,7 @@ export class ModelDefinitionService {
       { ...context, ownModelPointer },
       this.specPointerService.parse(ownModelPointer) ?? [],
     );
-    if (type.kind !== TypeReferenceKind.object) {
+    if (type.kind !== TypeReferenceKind.object || type.isEmptyObject) {
       return { ...noObjectFields, nonObjectType: type };
     }
     const { additionalProperties, composedModels, unmergedTypes } = type;
@@ -129,6 +135,29 @@ export class ModelDefinitionService {
       ),
     );
     return { properties, additionalProperties, composedModels, unmergedTypes, nonObjectType: null };
+  }
+
+  /**
+   * Reads the extensions a declared model's schema hands on for later features (F8, D31): the
+   * legacy array suffix (F21), the Go name it keeps (F23) and its naming overrides (F7).
+   */
+  private readCarriedExtensions(
+    declaredModel: IDeclaredModel,
+    context: ISchemaContext,
+  ): Pick<IModelDefinition, 'hasArraySuffix' | 'keepsGoParamsName' | 'namingOverrides'> {
+    const { schema, reference } = declaredModel;
+    return {
+      hasArraySuffix: schema?.['x-stainless-typescript-use-array-suffix'] === true,
+      keepsGoParamsName: schema?.['x-stainless-go-rename-response-model'] === true,
+      namingOverrides:
+        reference === null
+          ? []
+          : this.carriedExtensionService.readNamingOverrides(
+              schema?.['x-stainless-naming'],
+              `${reference.slice('#'.length)}/x-stainless-naming`,
+              context,
+            ),
+    };
   }
 
   /**

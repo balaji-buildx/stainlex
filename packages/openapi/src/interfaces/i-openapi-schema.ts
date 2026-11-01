@@ -100,4 +100,37 @@ export interface IOpenApiSchema {
   'x-stainless-param'?: string | boolean;
   /** Parallel to `enum`: each member's description (S11). */
   'x-enum-descriptions'?: string[];
+  /**
+   * The value used when the caller gives none. Plain JSON: the spec stage does not check it against
+   * the schema.
+   */
+  default?: JsonValue;
+  /**
+   * The schema generation uses in place of this one (F8). Applied when the document is normalised,
+   * so the SDK model reads the replacement and the mock spec, written from the bundled document,
+   * keeps the original. The spec stage does not validate extension values, so it may hold any
+   * JSON at runtime: only a mapping applies.
+   */
+  'x-stainless-override-schema'?: IOpenApiSchema | null;
+  /** `true` marks an object without properties as deliberately empty, not unknown (F8, F19). */
+  'x-stainless-empty-object'?: boolean;
+  /** `true` makes an enum a distinct type rather than an alias; Go only (F8, F23). */
+  'x-stainless-nominal'?: boolean;
+  /**
+   * Gives the property its role in a pagination scheme: `{purpose, from_header?, is_top_level_array?,
+   * required?}` (F8, F13). Plain JSON, because its shape is checked where it is read.
+   */
+  'x-stainless-pagination-property'?: JsonValue;
+  /** Per-language name overrides: language, then name category, then name (F8, F7). Plain JSON. */
+  'x-stainless-naming'?: JsonValue;
+  /** `true` gives a type used as an array element the legacy `Item` suffix (F8, F21). */
+  'x-stainless-typescript-use-array-suffix'?: boolean;
+  /** `true` keeps a params model's earlier Go name once it appears in responses (F8, F23). */
+  'x-stainless-go-rename-response-model'?: boolean;
+  /** The Terraform attribute's configurability (F8, F29). Plain JSON: its value is checked on read. */
+  'x-stainless-terraform-configurability'?: JsonValue;
+  /** The Terraform collection kind of an array property, `list` or `set` (F8, F29). Plain JSON. */
+  'x-stainless-collection-type'?: JsonValue;
+  /** Whether a computed attribute is always sent on update (F8, F29). Plain JSON. */
+  'x-stainless-terraform-always-send'?: JsonValue;
 }
