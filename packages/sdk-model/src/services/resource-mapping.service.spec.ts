@@ -250,8 +250,21 @@ describe('ResourceMappingService media types', () => {
           },
         ],
       ],
-      ['shapes.batch', [{ kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null }]],
-      ['shapes.lookup', [{ kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null }]],
+      ['shapes.batch', []],
+      ['shapes.lookup', []],
+    ]);
+  });
+
+  it('describes a JSON body that is not an object as one parameter named body', async () => {
+    expect(
+      (await buildMediaTypes())
+        .filter(([name]) => name.startsWith('shapes.'))
+        .map(([name, method]) => [name, method.bodyParameterName]),
+    ).toEqual([
+      ['shapes.upload', null],
+      ['shapes.search', null],
+      ['shapes.batch', 'body'],
+      ['shapes.lookup', 'body'],
     ]);
   });
 });

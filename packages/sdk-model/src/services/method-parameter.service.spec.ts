@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createConfigModule, KeyPathService } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -9,37 +10,62 @@ import { describe, expect, it } from 'vitest';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
-import type { ISchemaContext } from '../interfaces/i-schema-context.js';
+import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
+import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
+import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
-const openapiModule = createOpenapiModule(createSourcePositionsModule().yamlSourceService);
+const { yamlSourceService } = createSourcePositionsModule();
+const openapiModule = createOpenapiModule(yamlSourceService);
+const configModule = createConfigModule(yamlSourceService);
+const keyPathService = new KeyPathService();
 const methodParameterService = new MethodParameterService(
   createTypeReferenceService(openapiModule),
+  keyPathService,
 );
 
+/** A method with no config keys of its own, so the defaults apply. */
+const defaultSource: IMethodBindingSource = {
+  typePrefix: 'Account',
+  methodTokens: ['resources', 'accounts', 'methods', 'retrieve'],
+  declaration: {},
+};
+
 /**
- * Builds a schema context over a spec with no declared models.
+ * Builds a build context over a spec with no declared models, and the acme M0 config.
  *
  * @param specPath - the spec to load; the acme M0 spec by default.
  * @returns the context.
  */
 async function loadContext(
   specPath = join(fixtureDirectory, 'openapi.yml'),
-): Promise<ISchemaContext> {
+): Promise<ISdkModelBuildContext> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(
+    join(fixtureDirectory, 'stainless.yml'),
+    collector,
+  );
+  const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
     { specPaths: [specPath], allowRemoteRefs: false, transforms: [], configPositions: null },
     collector,
   );
-  if (spec === null) {
-    throw new Error(`${specPath} did not load`);
+  if (spec === null || config === null) {
+    throw new Error(`${specPath} or the acme config did not load`);
   }
   return {
     spec,
+    configDocument,
+    config,
+    keyOrder: new ConfigKeyOrderService(keyPathService).index(configDocument.positions),
+    endpointsByKey: new Map(),
+    declaredModelNames: new Set(),
+    claimedTypeNames: new Set(),
     collector,
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
@@ -71,8 +97,12 @@ const cardEndpoint: IEndpoint = {
 };
 
 describe('MethodParameterService', () => {
-  it('makes only the last path placeholder positional and lets the operation override the path item', async () => {
-    const parameters = methodParameterService.buildParameters(cardEndpoint, await loadContext());
+  it('makes only the last path placeholder positional, first, and lets the operation override the path item', async () => {
+    const { parameters } = methodParameterService.buildParameters(
+      defaultSource,
+      cardEndpoint,
+      await loadContext(),
+    );
 
     expect(
       parameters.map((parameter) => [
@@ -82,9 +112,9 @@ describe('MethodParameterService', () => {
         parameter.isPositional,
       ]),
     ).toEqual([
+      ['card_id', ParameterLocation.path, true, true],
       ['account_id', ParameterLocation.path, true, false],
       ['expand', ParameterLocation.query, true, false],
-      ['card_id', ParameterLocation.path, true, true],
     ]);
   });
 
@@ -95,7 +125,8 @@ describe('MethodParameterService', () => {
       throw new Error('post /accounts is missing from the fixture');
     }
 
-    const parameters = methodParameterService.buildParameters(
+    const { parameters } = methodParameterService.buildParameters(
+      defaultSource,
       {
         httpMethod: HttpMethod.post,
         path: '/accounts',
@@ -123,7 +154,8 @@ describe('MethodParameterService', () => {
       throw new Error('post /accounts is missing from the fixture');
     }
 
-    const parameters = methodParameterService.buildParameters(
+    const { parameters } = methodParameterService.buildParameters(
+      defaultSource,
       {
         httpMethod: HttpMethod.post,
         path: '/accounts',
@@ -138,5 +170,164 @@ describe('MethodParameterService', () => {
       parameters.map((parameter) => [parameter.wireName, parameter.location, parameter.isRequired]),
     ).toEqual([['name', ParameterLocation.body, true]]);
     expect(context.collector.list()).toEqual([]);
+  });
+});
+
+/** A spec with two path parameters, a soft-required query parameter and an array body. */
+const parameterSpecYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Parameters API, version: 1.0.0 }',
+  'paths:',
+  '  /accounts/{account_id}/cards/{card_id}:',
+  '    get:',
+  '      parameters:',
+  '        - { name: account_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: expand, in: query, schema: { type: string }, x-stainless-soft-required: true }',
+  "      responses: { '204': { description: ok } }",
+  '  /accounts/batch:',
+  '    post:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: array, items: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+].join('\n');
+
+/**
+ * Builds the parameter spec against a config.
+ *
+ * @param settingsLines - the lines under `settings:`, indented two spaces; none for no settings.
+ * @param methodLines - the lines under `resources.cards.methods:`, indented six spaces.
+ * @returns the model and every finding.
+ */
+function buildWithMethods(
+  settingsLines: readonly string[],
+  methodLines: readonly string[],
+): Promise<IInlineBuild> {
+  const config = [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    'targets:',
+    '  typescript: { package_name: acme }',
+    ...(settingsLines.length === 0 ? [] : ['settings:', ...settingsLines]),
+    'resources:',
+    '  cards:',
+    '    methods:',
+    ...methodLines,
+  ];
+  return buildInlineSdkModel(parameterSpecYaml, `${config.join('\n')}\n`);
+}
+
+/** Lists a built method's parameters as `[wireName, isPositional]`, in model order. */
+function listPositional(build: IInlineBuild, methodName: string): Array<[string, boolean]> {
+  const method = build.model.resources[0]?.methods.find(({ name }) => name === methodName);
+  return (method?.parameters ?? []).map(({ wireName, isPositional }) => [wireName, isPositional]);
+}
+
+describe('MethodParameterService, from the config', () => {
+  const cardEndpoint = 'get /accounts/{account_id}/cards/{card_id}';
+
+  it('positional_params replaces the default and orders the positional arguments', async () => {
+    const build = await buildWithMethods(
+      [],
+      [`      retrieve: { endpoint: "${cardEndpoint}", positional_params: [card_id, account_id] }`],
+    );
+
+    expect(listPositional(build, 'retrieve')).toEqual([
+      ['card_id', true],
+      ['account_id', true],
+      ['expand', false],
+    ]);
+  });
+
+  it('positional_params [nope] is Parameter/NotFound', async () => {
+    const build = await buildWithMethods(
+      [],
+      [`      retrieve: { endpoint: "${cardEndpoint}", positional_params: [nope] }`],
+    );
+
+    expect(
+      build.diagnostics
+        .filter(({ code }) => code === 'Parameter/NotFound')
+        .map(({ severity, location }) => [severity, location.config?.keyPath]),
+    ).toEqual([['warning', 'resources.cards.methods.retrieve.positional_params[0]']]);
+    expect(listPositional(build, 'retrieve')).toEqual([
+      ['account_id', false],
+      ['card_id', false],
+      ['expand', false],
+    ]);
+  });
+
+  it('settings.positional_params false leaves no positional argument, unless a method lists its own', async () => {
+    const build = await buildWithMethods(
+      ['  positional_params: false'],
+      [
+        `      retrieve: ${cardEndpoint}`,
+        `      fetch: { endpoint: "${cardEndpoint}", positional_params: [card_id] }`,
+      ],
+    );
+
+    expect(listPositional(build, 'retrieve').filter(([, isPositional]) => isPositional)).toEqual(
+      [],
+    );
+    expect(listPositional(build, 'fetch').filter(([, isPositional]) => isPositional)).toEqual([
+      ['card_id', true],
+    ]);
+  });
+
+  it('x-stainless-soft-required marks a parameter soft-required, not required', async () => {
+    const build = await buildWithMethods([], [`      retrieve: ${cardEndpoint}`]);
+
+    const expand = build.model.resources[0]?.methods[0]?.parameters.find(
+      ({ wireName }) => wireName === 'expand',
+    );
+    expect([expand?.isRequired, expand?.isSoftRequired]).toEqual([false, true]);
+  });
+
+  it('a body that is not an object is one parameter named by body_param_name', async () => {
+    const build = await buildWithMethods(
+      [],
+      ['      batch: { endpoint: post /accounts/batch, body_param_name: names }'],
+    );
+
+    const batch = build.model.resources[0]?.methods[0];
+    expect(batch?.bodyParameterName).toBe('names');
+    expect(
+      batch?.parameters.map(({ wireName, location, isRequired, type }) => [
+        wireName,
+        location,
+        isRequired,
+        type.kind,
+      ]),
+    ).toEqual([['names', ParameterLocation.body, true, 'array']]);
+    expect(batch?.unmodelledShapes).toEqual([]);
+    expect(build.diagnostics.map(({ code }) => code)).not.toContain('Method/BodyRootParamUnnamed');
+  });
+
+  it('without body_param_name the body is named body, with Method/BodyRootParamUnnamed', async () => {
+    const build = await buildWithMethods([], ['      batch: post /accounts/batch']);
+
+    expect(build.model.resources[0]?.methods[0]?.bodyParameterName).toBe('body');
+    expect(
+      build.diagnostics
+        .filter(({ code }) => code === 'Method/BodyRootParamUnnamed')
+        .map(({ severity, location }) => [severity, location.config?.keyPath]),
+    ).toEqual([['note', 'resources.cards.methods.batch']]);
+  });
+
+  it('body_param_name where the body is absent is not honoured', async () => {
+    const build = await buildWithMethods(
+      [],
+      [`      retrieve: { endpoint: "${cardEndpoint}", body_param_name: names }`],
+    );
+
+    expect(build.model.resources[0]?.methods[0]?.bodyParameterName).toBeNull();
+    expect(
+      build.diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ severity, location }) => [severity, location.config?.keyPath]),
+    ).toEqual([['error', 'resources.cards.methods.retrieve.body_param_name']]);
   });
 });

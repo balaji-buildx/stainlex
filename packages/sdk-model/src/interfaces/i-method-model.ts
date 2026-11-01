@@ -24,9 +24,9 @@ export interface IMethodModel {
   /** The endpoint's path template, for example `/accounts/{account_id}`. */
   path: string;
   /**
-   * Every parameter: the path, query, header and cookie parameters in spec order (path-item level
-   * first; an operation-level one replaces a path-item one of the same name and location), then the
-   * request body's properties in spec order.
+   * Every parameter: the positional ones first, in argument order; then the others in spec order,
+   * the path, query, header and cookie parameters (path-item level first; an operation-level one
+   * replaces a path-item one of the same name and location), then the request body's properties.
    */
   parameters: readonly IParameterModel[];
   /**
@@ -36,6 +36,12 @@ export interface IMethodModel {
    */
   paramsTypeName: string | null;
   /**
+   * The name of the one parameter that holds a request body that is not an object, from
+   * `body_param_name`, else `body`; `null` when the body is an object (sent as one parameter per
+   * property) or there is no body.
+   */
+  bodyParameterName: string | null;
+  /**
    * The media type the request body is sent as, or `null` when the endpoint takes no body.
    *
    * @remarks
@@ -44,8 +50,18 @@ export interface IMethodModel {
    * writer that cannot send it refuses the method instead of writing it without its body (P1).
    */
   requestMediaType: string | null;
-  /** The JSON type of the success response, or `null` when it has no JSON body. */
+  /**
+   * The JSON type the method resolves to, or `null` when the success response has no JSON body.
+   * When the response is unwrapped, this is the type of {@link responseEnvelopeProperty}, not of the
+   * envelope.
+   */
   responseType: TypeReference | null;
+  /**
+   * The property of the success response's envelope the method returns in place of the envelope
+   * (`unwrap_response`, `settings.unwrap_response_fields`), or `null` when it returns the response
+   * as it is.
+   */
+  responseEnvelopeProperty: string | null;
   /**
    * The response type's inferred name, `<Resource><Method>Response`, for example
    * `AccountListResponse`. Set exactly when {@link responseType} is set and is not a model, which is

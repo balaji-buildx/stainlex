@@ -123,6 +123,7 @@ describe('SdkModelBuilderService', () => {
         },
         isRequired: true,
         isPositional: true,
+        isSoftRequired: false,
       },
     ]);
   });

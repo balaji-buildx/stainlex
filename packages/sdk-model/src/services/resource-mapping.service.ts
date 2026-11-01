@@ -25,10 +25,12 @@ const aliasMethodType = 'alias';
  * - `websocket` (F14) and `webhook_unwrap` (F17) methods are `Config/NotYetHonoured` (Error) and left
  *   out, so no target writes a method it cannot.
  * - An `alias` method (`to`) is resolved after every other method, because it may come before its
- *   target in source order. It takes its target's endpoint, parameters and type names unchanged and
- *   claims no type name of its own. A `to` that names no method of the same resource, or a method
- *   that is not `http`, is `Method/AliasTargetInvalid` (Error). An alias of an `http` method whose
- *   endpoint did not bind is left out without a second finding.
+ *   target in source order. It takes its target's endpoint, parameters, unwrapped response and type
+ *   names unchanged and claims no type name of its own; its own `endpoint`, `positional_params`,
+ *   `unwrap_response` and `body_param_name` are `Config/NotYetHonoured` (Error). A `to` that names
+ *   no method of the same resource, or a method that is not `http`, is `Method/AliasTargetInvalid`
+ *   (Error). An alias of an `http` method whose endpoint did not bind is left out without a second
+ *   finding.
  * - Each method's own `skip`, `only`, `deprecated` and `document` are read here; its excluded targets
  *   include its resource's.
  */
@@ -103,8 +105,7 @@ export class ResourceMappingService {
       ? null
       : {
           ...this.methodBindingService.bindMethod(
-            scope.typePrefix,
-            methodTokens,
+            { typePrefix: scope.typePrefix, methodTokens, declaration },
             endpoint,
             context,
           ),
@@ -127,12 +128,7 @@ export class ResourceMappingService {
     }
     const methodTokens = [...scope.keyTokens, 'methods', methodName];
     const location = this.locate(methodTokens, context);
-    this.reportIgnoredKey(
-      [...methodTokens, 'endpoint'],
-      declaration.endpoint !== undefined,
-      'an alias calls the endpoint of the method it points to, so endpoint does not apply',
-      context,
-    );
+    this.reportIgnoredAliasKeys(methodTokens, declaration, context);
     const target = declaration.to ?? null;
     const targetMethod = target === null ? undefined : boundMethods.get(target);
     if (targetMethod !== undefined) {
@@ -147,6 +143,32 @@ export class ResourceMappingService {
       this.reportInvalidAliasTarget(target, location, context);
     }
     return null;
+  }
+
+  /**
+   * Reports the keys an alias cannot apply: it calls its target's endpoint with its target's
+   * parameters and response, so `endpoint`, `positional_params`, `unwrap_response` and
+   * `body_param_name` are its target's to set (Ruling M45).
+   */
+  private reportIgnoredAliasKeys(
+    methodTokens: readonly string[],
+    declaration: IMethodConfig,
+    context: ISdkModelBuildContext,
+  ): void {
+    const setTargetKeys: ReadonlyArray<[string, boolean]> = [
+      ['endpoint', declaration.endpoint !== undefined],
+      ['positional_params', declaration.positional_params !== undefined],
+      ['unwrap_response', declaration.unwrap_response !== undefined],
+      ['body_param_name', declaration.body_param_name !== undefined],
+    ];
+    for (const [key, isSet] of setTargetKeys) {
+      this.reportIgnoredKey(
+        [...methodTokens, key],
+        isSet,
+        `an alias calls the method it points to as that method is configured, so ${key} does not apply`,
+        context,
+      );
+    }
   }
 
   /**

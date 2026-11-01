@@ -202,7 +202,8 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    * Declares a method's params type as an exported interface.
    *
    * @param name - the params type's name, for example `AccountCreateParams`.
-   * @param parameters - the parameters it holds: every non-positional one, in SDK model order.
+   * @param parameters - the parameters it holds: every non-positional one, in SDK model order. A
+   *   soft-required one is a required field (F6).
    * @returns the interface declaration.
    */
   buildParamsDeclaration(
@@ -213,7 +214,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
       this.buildPropertyMember({
         wireName: parameter.wireName,
         type: parameter.type,
-        isRequired: parameter.isRequired,
+        isRequired: parameter.isRequired || parameter.isSoftRequired,
         description: null,
       }),
     );

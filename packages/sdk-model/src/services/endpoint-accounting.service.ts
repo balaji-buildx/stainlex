@@ -1,3 +1,4 @@
+import type { KeyPathService } from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
@@ -7,24 +8,30 @@ import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 
 /** An endpoint as the config writes it: a lowercase HTTP verb, one space, then the path (F6). */
 const endpointPattern = new RegExp(`^(?:${Object.values(HttpMethod).join('|')}) (\\S+)$`);
 
 /**
- * Accounts for every spec endpoint: each is bound to a method, or is reported as not configured
- * (F6, endpoint accounting).
+ * Accounts for every spec endpoint: each is bound to a method, deliberately excluded through
+ * `unspecified_endpoints`, or reported as not configured (F6, endpoint accounting).
  *
  * @remarks
- * M0 has two of F6's three states. `unspecified_endpoints` is not honoured yet (the report flags
- * it), so nothing is deliberately excluded and `Endpoint/IsIgnored` and
- * `Endpoint/BothSpecifiedAndUnspecified` are never raised here.
+ * `Endpoint/NotSpecified` overlaps `Endpoint/IsIgnored` in the catalogue; stainlex raises
+ * `IsIgnored` and reserves `NotSpecified` (F6). An `unspecified_endpoints` entry that is not a spec
+ * endpoint is reported as a method's endpoint would be, `Endpoint/NotFound` among them (UNCONFIRMED,
+ * D38).
  */
 export class EndpointAccountingService {
   /**
    * @param specPointerService - writes the pointer that locates each unbound operation.
+   * @param keyPathService - writes the key path that locates each `unspecified_endpoints` entry.
    */
-  constructor(private readonly specPointerService: SpecPointerService) {}
+  constructor(
+    private readonly specPointerService: SpecPointerService,
+    private readonly keyPathService: KeyPathService,
+  ) {}
 
   /**
    * Writes an endpoint as the config shorthand names it.
@@ -106,10 +113,69 @@ export class EndpointAccountingService {
   }
 
   /**
+   * Reports every `unspecified_endpoints` entry: `Endpoint/IsIgnored` for an endpoint no method is
+   * bound to, `Endpoint/BothSpecifiedAndUnspecified` for one a method is bound to (it is still
+   * generated), and the method-endpoint findings for an entry that is not a spec endpoint.
+   *
+   * @param context - the build context: the config's entries and the spec's endpoints.
+   * @param boundEndpointKeys - the `"<verb> <path>"` of each endpoint a method is bound to.
+   * @returns the keys of the endpoints deliberately excluded, which are not reported as not
+   *   configured. A lookup only, never iterated (P3).
+   */
+  reportUnspecified(
+    context: ISdkModelBuildContext,
+    boundEndpointKeys: ReadonlySet<string>,
+  ): Set<string> {
+    const excludedKeys = new Set<string>();
+    (context.config.unspecified_endpoints ?? []).forEach((entry, index) => {
+      const entryTokens = [
+        'unspecified_endpoints',
+        this.keyPathService.toToken(String(index), true),
+      ];
+      const configLocation = { spec: null, config: this.locateEntry(entryTokens, context) };
+      const endpoint = this.resolveEndpoint(
+        entry,
+        configLocation,
+        context.endpointsByKey,
+        context.collector,
+      );
+      if (endpoint === null) {
+        return;
+      }
+      const location = {
+        ...this.locateEndpoint(context.spec, endpoint),
+        config: configLocation.config,
+      };
+      if (boundEndpointKeys.has(endpoint.key)) {
+        context.collector.add({
+          code: 'Endpoint/BothSpecifiedAndUnspecified',
+          severity: DiagnosticSeverity.error,
+          message: `${endpoint.key} is bound to a method and also listed in unspecified_endpoints; it is still generated.`,
+          location,
+          target: null,
+          fix: 'Remove the endpoint from unspecified_endpoints, or remove its method.',
+        });
+        return;
+      }
+      excludedKeys.add(endpoint.key);
+      context.collector.add({
+        code: 'Endpoint/IsIgnored',
+        severity: DiagnosticSeverity.note,
+        message: `${endpoint.key} is listed in unspecified_endpoints, so no code is generated for it.`,
+        location,
+        target: null,
+        fix: null,
+      });
+    });
+    return excludedKeys;
+  }
+
+  /**
    * Reports every endpoint no method is bound to, and counts the rest.
    *
    * @param spec - the spec the endpoints came from, for the findings' positions.
-   * @param endpoints - every endpoint of the spec, as `listEndpoints` lists them.
+   * @param endpoints - every endpoint of the spec, as `listEndpoints` lists them, less those
+   *   `reportUnspecified` excluded.
    * @param boundEndpointKeys - the `"<verb> <path>"` of each endpoint a method is bound to.
    * @param collector - receives one `Endpoint/NotConfigured` note per unbound endpoint.
    * @returns how many endpoints are bound, for `configured_endpoints` in `.stats.yml`.
@@ -136,6 +202,14 @@ export class EndpointAccountingService {
       });
     }
     return configuredEndpointCount;
+  }
+
+  /** Locates an `unspecified_endpoints` entry in the config. */
+  private locateEntry(
+    entryTokens: readonly string[],
+    context: ISdkModelBuildContext,
+  ): IDiagnosticLocation['config'] {
+    return context.configDocument.positions.positionOf(this.keyPathService.format(entryTokens));
   }
 
   /**

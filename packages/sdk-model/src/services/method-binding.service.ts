@@ -5,20 +5,20 @@ import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
-import type { TypeReferenceService } from './type-reference.service.js';
 
 /** A success status: `200`–`299`, or the `2XX` range. */
 const successStatusPattern = /^2(?:\d\d|XX)$/;
 
 /**
  * Binds one SDK method to the spec endpoint it calls (F6): everything about a method that comes
- * from its endpoint rather than from its config.
+ * from its endpoint, as the method's positional, envelope and body-name keys shape it.
  *
  * @remarks
  * Each method records the media types of its request body and success response, and every part of
@@ -28,40 +28,43 @@ const successStatusPattern = /^2(?:\d\d|XX)$/;
  */
 export class MethodBindingService {
   /**
-   * @param typeReferenceService - types each method's response.
-   * @param methodParts - builds each method's parameters, and names its params and response types.
+   * @param methodParts - builds each method's parameters and response type, and names its params
+   *   and response types.
    */
-  constructor(
-    private readonly typeReferenceService: TypeReferenceService,
-    private readonly methodParts: IMethodMappingParts,
-  ) {}
+  constructor(private readonly methodParts: IMethodMappingParts) {}
 
   /**
    * Binds a method to its endpoint: builds its parameters, types and media types, names its params
    * and response types, and records what the SDK model cannot describe.
    *
-   * @param typePrefix - its resource's type prefix (F7).
-   * @param methodTokens - its config key tokens, ending with its name.
+   * @param source - its resource's type prefix (F7), its config key tokens and its declaration,
+   *   whose positional, envelope and body-name keys the parameters and response read (F6).
    * @param endpoint - the endpoint it calls.
    * @param context - the build context, whose claimed type names its type names join.
    * @returns the method, with the attributes the config gives it at their neutral values: no alias,
    *   no excluded target, no deprecation, documented. The caller sets them from the method's config.
    */
   bindMethod(
-    typePrefix: string,
-    methodTokens: readonly string[],
+    source: IMethodBindingSource,
     endpoint: IEndpoint,
     context: ISdkModelBuildContext,
   ): IMethodModel {
-    const { methodParameterService, methodTypeNamingService } = this.methodParts;
-    const parameters = methodParameterService.buildParameters(endpoint, context);
+    const { methodParameterService, methodTypeNamingService, responseEnvelopeService } =
+      this.methodParts;
+    const { typePrefix, methodTokens } = source;
+    const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
+    const { parameters, bodyParameterName } = methodParameters;
     const hasParamsObject = parameters.some((parameter) => !parameter.isPositional);
     const successStatus = this.findSuccessStatus(endpoint);
     const successResponse =
       successStatus === undefined ? undefined : endpoint.operation.responses?.[successStatus];
-    const successContent = successResponse?.content;
     const requestMediaType = this.resolveMediaType(endpoint.operation.requestBody?.content);
-    const responseType = this.buildResponseType(endpoint, successStatus, context);
+    const { responseType, responseEnvelopeProperty } = responseEnvelopeService.buildResponseType(
+      source,
+      endpoint,
+      successStatus,
+      context,
+    );
     const paramsTypeName = hasParamsObject
       ? methodTypeNamingService.claimParamsTypeName(typePrefix, methodTokens, endpoint, context)
       : null;
@@ -78,6 +81,7 @@ export class MethodBindingService {
         context,
       ),
       paramsTypeName,
+      bodyParameterName,
       requestMediaType,
       responseType: methodTypeNamingService.nameNestedResponse(
         responseType,
@@ -85,8 +89,9 @@ export class MethodBindingService {
         methodTokens,
         context,
       ),
+      responseEnvelopeProperty,
       responseTypeName,
-      responseMediaType: this.resolveMediaType(successContent),
+      responseMediaType: this.resolveMediaType(successResponse?.content),
       unmodelledShapes: this.listUnmodelledShapes(
         endpoint,
         parameters,
@@ -119,34 +124,6 @@ export class MethodBindingService {
   }
 
   /**
-   * Types the JSON schema of the success response.
-   *
-   * @returns the type, or `null` when there is no success response or it has no JSON schema.
-   */
-  private buildResponseType(
-    endpoint: IEndpoint,
-    successStatus: string | undefined,
-    context: ISdkModelBuildContext,
-  ): TypeReference | null {
-    if (successStatus === undefined) {
-      return null;
-    }
-    const schema = endpoint.operation.responses?.[successStatus]?.content?.[jsonMediaType]?.schema;
-    return schema === undefined
-      ? null
-      : this.typeReferenceService.buildTypeReference(schema, context, [
-          'paths',
-          endpoint.path,
-          endpoint.httpMethod,
-          'responses',
-          successStatus,
-          'content',
-          jsonMediaType,
-          'schema',
-        ]);
-  }
-
-  /**
    * Lists the endpoint's parameters written as a `$ref`, path-item level first. They are read from
    * the spec directly, because a `$ref` parameter has no name or location to merge by.
    */
@@ -169,9 +146,9 @@ export class MethodBindingService {
    * @returns the parts, each of which a writer must refuse rather than drop.
    * @remarks
    * The spec subset types no `components.parameters`, `requestBodies` or `responses`, so a `$ref`
-   * into them is recorded, not followed. A JSON body that yields no body parameter (an array, a
-   * union, a free-form object, no schema) is recorded too, because M0 sends a body only as named
-   * fields.
+   * into them is recorded, not followed. A JSON body that yields no body parameter (an object whose
+   * fields cannot all be named, or no schema) is recorded too; a body that is not an object is one
+   * parameter, so it is not.
    */
   private listUnmodelledShapes(
     endpoint: IEndpoint,

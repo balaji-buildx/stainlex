@@ -1,0 +1,73 @@
+# Endpoint accounting (F6 acceptance 2): 30 operations configured, 5 deliberately unspecified,
+# 5 left unconfigured (post /things18, and both operations of /things19 and /things20).
+organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  things01:
+    methods:
+      list: get /things01
+      create: post /things01
+  things02:
+    methods:
+      list: get /things02
+      create: post /things02
+  things03:
+    methods:
+      list: get /things03
+      create: post /things03
+  things04:
+    methods:
+      list: get /things04
+      create: post /things04
+  things05:
+    methods:
+      list: get /things05
+      create: post /things05
+  things06:
+    methods:
+      list: get /things06
+      create: post /things06
+  things07:
+    methods:
+      list: get /things07
+      create: post /things07
+  things08:
+    methods:
+      list: get /things08
+      create: post /things08
+  things09:
+    methods:
+      list: get /things09
+      create: post /things09
+  things10:
+    methods:
+      list: get /things10
+      create: post /things10
+  things11:
+    methods:
+      list: get /things11
+      create: post /things11
+  things12:
+    methods:
+      list: get /things12
+      create: post /things12
+  things13:
+    methods:
+      list: get /things13
+      create: post /things13
+  things14:
+    methods:
+      list: get /things14
+      create: post /things14
+  things15:
+    methods:
+      list: get /things15
+      create: post /things15
+unspecified_endpoints:
+  - get /things16
+  - post /things16
+  - get /things17
+  - post /things17
+  - get /things18
+targets:
+  typescript: { package_name: acme }

@@ -16,7 +16,13 @@ export interface IParameterModel {
   isRequired: boolean;
   /**
    * Whether it is a positional argument rather than a field of the params object. By default only
-   * the last parameter of the path template is (F6).
+   * the last parameter of the path template is; `positional_params` replaces that list, and
+   * `settings.positional_params: false` empties it (F6).
    */
   isPositional: boolean;
+  /**
+   * Whether the method signature requires it although the wire does not, from
+   * `x-stainless-soft-required` (F6). Independent of {@link isRequired}, which is the wire's rule.
+   */
+  isSoftRequired: boolean;
 }

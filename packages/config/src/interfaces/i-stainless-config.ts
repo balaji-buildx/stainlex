@@ -36,6 +36,8 @@ export interface IStainlessConfig {
   readonly readme?: IReadmeConfig;
   /** The SDK's resources, by snake_case name (F6). */
   readonly resources?: Record<string, IResourceConfig>;
+  /** Endpoints, written `"<verb> <path>"`, that every SDK deliberately leaves out (F6). */
+  readonly unspecified_endpoints?: readonly string[];
   /** Generator settings. */
   readonly settings?: ISettingsConfig;
   /** The SDKs to generate. */

@@ -95,7 +95,7 @@ function buildParameter(
   type: TypeReference,
   isRequired: boolean,
 ): IParameterModel {
-  return { wireName, location, type, isRequired, isPositional: false };
+  return { wireName, location, type, isRequired, isPositional: false, isSoftRequired: false };
 }
 
 /**
@@ -112,8 +112,10 @@ function buildMethod(
     path: `/${name}`,
     parameters,
     paramsTypeName: parameters.length === 0 ? null : 'ThingParams',
+    bodyParameterName: null,
     requestMediaType: null,
     responseType: null,
+    responseEnvelopeProperty: null,
     responseTypeName: null,
     responseMediaType: null,
     unmodelledShapes: [],

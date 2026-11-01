@@ -343,7 +343,7 @@ describe('TypeScriptWriter', () => {
     [
       UnmodelledShapeKind.jsonBodyWithoutFields,
       null,
-      'JSON request body with no named fields (an array, a union or a free-form object); M0 sends a body as named fields only',
+      'JSON request body with no named fields (a free-form object, or one composing a model or a union); M0 sends a body as named fields only',
     ],
   ])('refuses a %s rather than writing the method without it', async (kind, reference, reason) => {
     const unmodelledModel: ISdkModel = {

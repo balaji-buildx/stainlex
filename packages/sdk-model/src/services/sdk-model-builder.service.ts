@@ -37,7 +37,7 @@ export class SdkModelBuilderService {
    * Builds one SDK model.
    *
    * @param source - the spec, the config document, the validated config and its editions.
-   * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound`,
+   * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/IsIgnored`, `Endpoint/NotFound`,
    *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound`, the extension findings (F8), and the
    *   model, naming and schema findings (F7), and the resource-tree findings (F6).
    * @returns the SDK model.
@@ -150,7 +150,8 @@ export class SdkModelBuilderService {
   }
 
   /**
-   * Reports every endpoint no method is bound to, and stops the run when that is all of them (§9 of
+   * Reports every `unspecified_endpoints` entry and every other endpoint no method is bound to, and
+   * stops the run when no endpoint is bound (§9 of
    * the M1 design: `NoHTTPMethodFound` means no endpoints are configured, and the SDK model raises
    * it).
    *
@@ -162,9 +163,11 @@ export class SdkModelBuilderService {
     boundEndpointKeys: ReadonlySet<string>,
     context: ISdkModelBuildContext,
   ): number {
-    const configuredEndpointCount = this.parts.endpointAccountingService.reportNotConfigured(
+    const { endpointAccountingService } = this.parts;
+    const excludedKeys = endpointAccountingService.reportUnspecified(context, boundEndpointKeys);
+    const configuredEndpointCount = endpointAccountingService.reportNotConfigured(
       context.spec,
-      endpoints,
+      endpoints.filter(({ key }) => !excludedKeys.has(key)),
       boundEndpointKeys,
       context.collector,
     );

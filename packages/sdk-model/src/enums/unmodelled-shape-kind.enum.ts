@@ -13,8 +13,9 @@ export enum UnmodelledShapeKind {
   /** A parameter written as a `$ref` into `components.parameters`. */
   parameterReference = 'parameterReference',
   /**
-   * A JSON request body that yields no body parameter: an array, a union, a free-form object or a
-   * body with no schema. M0 sends a body only as the named fields of an object.
+   * A JSON request body that yields no body parameter: an object whose fields cannot all be named
+   * (free-form, or composing a model or a union), or a body with no schema. A body that is not an
+   * object is one parameter instead (`IMethodModel.bodyParameterName`).
    */
   jsonBodyWithoutFields = 'jsonBodyWithoutFields',
 }

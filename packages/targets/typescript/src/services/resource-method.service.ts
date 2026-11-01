@@ -36,8 +36,10 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  *
  * M0 writes the shapes the SDK model produces by default: positional path parameters, a params
  * object whose fields all travel in the body or all in the query, and JSON request and response
- * bodies. Anything else raises
- * `UnwritableSdkModelException` rather than being written approximately.
+ * bodies. A soft-required parameter is required in the signature, and an unwrapped response is
+ * unwrapped from its envelope (F6). Anything else, a positional parameter outside the path and a
+ * body that is not an object among them (F19), raises `UnwritableSdkModelException` rather than
+ * being written approximately.
  */
 export class ResourceMethodService {
   /**
@@ -80,6 +82,7 @@ export class ResourceMethodService {
     }
     this.assertModelled(subject, method);
     this.assertJsonBodies(subject, method);
+    this.assertObjectBody(subject, method);
     this.assertNoRequiredConstant(subject, method.parameters);
     const positional = method.parameters.filter((parameter) => parameter.isPositional);
     this.assertPositionalAreInPath(subject, positional);
@@ -97,14 +100,39 @@ export class ResourceMethodService {
     const requestOptions =
       paramsArgument === null ? 'options' : `{ ${paramsArgument}, ...options }`;
     const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
+    const request = `${this.renderPath(method.path, casing)}, ${requestOptions}`;
     return {
       docComment: this.buildDocComment(null, method.deprecation),
       code: [
         `${methodName}(${signature.join(', ')}): APIPromise<${this.renderResponseType(method)}> {`,
-        `return ${clientReference}.${method.httpMethod}(${this.renderPath(method.path, casing)}, ${requestOptions});`,
+        `return ${this.renderRequestCall(clientReference, method, request)};`,
         '}',
       ].join('\n'),
     };
+  }
+
+  /**
+   * Writes the call of the client's HTTP helper. An unwrapped response is requested as its envelope
+   * and unwrapped with `_thenUnwrap`, as Stainless SDKs do:
+   * `this._client.get<{ data: Account }>(path, options)._thenUnwrap((obj) => obj.data)`.
+   *
+   * @remarks
+   * The envelope is typed with the one property the method returns, whether or not the spec marks it
+   * required (UNCONFIRMED, D38).
+   */
+  private renderRequestCall(
+    clientReference: string,
+    method: IMethodModel,
+    request: string,
+  ): string {
+    const property = method.responseEnvelopeProperty;
+    if (property === null) {
+      return `${clientReference}.${method.httpMethod}(${request})`;
+    }
+    const key = this.typeScriptNamingService.toPropertyKey(property);
+    const access = key === property ? `obj.${property}` : `obj[${key}]`;
+    const envelopeType = `{ ${key}: ${this.renderResponseType(method)} }`;
+    return `${clientReference}.${method.httpMethod}<${envelopeType}>(${request})._thenUnwrap((obj) => ${access})`;
   }
 
   /**
@@ -168,7 +196,7 @@ export class ResourceMethodService {
       case UnmodelledShapeKind.parameterReference:
         return `parameter written as a $ref to ${reference}; M0 reads inline parameters only`;
       case UnmodelledShapeKind.jsonBodyWithoutFields:
-        return 'JSON request body with no named fields (an array, a union or a free-form object); M0 sends a body as named fields only';
+        return 'JSON request body with no named fields (a free-form object, or one composing a model or a union); M0 sends a body as named fields only';
     }
   }
 
@@ -217,6 +245,20 @@ export class ResourceMethodService {
   }
 
   /**
+   * Rejects a request body that is not an object, sent as one named parameter, which is written
+   * from F19.
+   */
+  private assertObjectBody(subject: string, method: IMethodModel): void {
+    if (method.bodyParameterName !== null) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        subject,
+        `request body that is not an object, as parameter '${method.bodyParameterName}'; sending a whole body as one parameter is written from F19`,
+      );
+    }
+  }
+
+  /**
    * Rejects a positional parameter that is not in the path, the only place M0 can send one.
    */
   private assertPositionalAreInPath(subject: string, positional: readonly IParameterModel[]): void {
@@ -255,7 +297,8 @@ export class ResourceMethodService {
   }
 
   /**
-   * Writes the params argument. It defaults to `{}` when none of its fields is required.
+   * Writes the params argument. It defaults to `{}` when none of its fields is required or
+   * soft-required.
    *
    * @throws UnwritableSdkModelException when the method has params but the SDK model names no params
    *   type for them, because there is no type to declare the argument as.
@@ -274,7 +317,7 @@ export class ResourceMethodService {
       );
     }
     const hasRequiredField = method.parameters.some(
-      (parameter) => !parameter.isPositional && parameter.isRequired,
+      (parameter) => !parameter.isPositional && (parameter.isRequired || parameter.isSoftRequired),
     );
     return hasRequiredField
       ? `${paramsArgument}: ${paramsTypeName}`

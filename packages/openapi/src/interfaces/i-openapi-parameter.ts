@@ -15,4 +15,6 @@ export interface IOpenApiParameter {
   required?: boolean;
   description?: string;
   schema?: IOpenApiSchema;
+  /** Required in the method signature, without being enforced on the wire (F6). */
+  'x-stainless-soft-required'?: boolean;
 }

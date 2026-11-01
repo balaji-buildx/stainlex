@@ -15,6 +15,7 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  *   declared model's schema (the last on an operation stays F6's); and `x-stainless-param` as a
  *   params type name on a request body's schema (its `false` form, and its parameter placement,
  *   are not honoured yet).
+ * - Task 19 (F6) reads `x-stainless-soft-required` on a parameter, its only placement.
  */
 export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-any', scope: HonouredExtensionScope.anywhere },
@@ -29,4 +30,5 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-model-only', scope: HonouredExtensionScope.declaredModelSchema },
   { name: 'x-stainless-deprecation-message', scope: HonouredExtensionScope.declaredModelSchema },
   { name: 'x-stainless-param', scope: HonouredExtensionScope.paramsTypeName },
+  { name: 'x-stainless-soft-required', scope: HonouredExtensionScope.anywhere },
 ];

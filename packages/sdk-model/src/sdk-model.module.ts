@@ -25,6 +25,7 @@ import { PrimitiveModelService } from './services/primitive-model.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
 import { MethodBindingService } from './services/method-binding.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
+import { ResponseEnvelopeService } from './services/response-envelope.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
@@ -68,7 +69,10 @@ export function createSdkModelModule(
   const specReachabilityService = new SpecReachabilityService(openapiModule.specPointerService);
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
-    endpointAccountingService: new EndpointAccountingService(openapiModule.specPointerService),
+    endpointAccountingService: new EndpointAccountingService(
+      openapiModule.specPointerService,
+      keyPathService,
+    ),
     extensionScanService: createExtensionScanService(
       openapiModule,
       configModule,
@@ -200,8 +204,13 @@ function createResourceTreeService(
   typeReferenceService: TypeReferenceService,
 ): ResourceTreeService {
   const targetAttributeService = new TargetAttributeService();
-  const methodBindingService = new MethodBindingService(typeReferenceService, {
-    methodParameterService: new MethodParameterService(typeReferenceService),
+  const methodBindingService = new MethodBindingService({
+    methodParameterService: new MethodParameterService(typeReferenceService, keyPathService),
+    responseEnvelopeService: new ResponseEnvelopeService(
+      typeReferenceService,
+      keyPathService,
+      openapiModule.specPointerService,
+    ),
     methodTypeNamingService: new MethodTypeNamingService(
       modelNamingService,
       openapiModule.specPointerService,
@@ -216,7 +225,7 @@ function createResourceTreeService(
     new ResourceMappingService(
       keyPathService,
       methodBindingService,
-      new EndpointAccountingService(openapiModule.specPointerService),
+      new EndpointAccountingService(openapiModule.specPointerService, keyPathService),
       targetAttributeService,
     ),
   );

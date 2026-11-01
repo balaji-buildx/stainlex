@@ -2,9 +2,10 @@
  * The object form of a `resources.<r>.methods.<name>` entry (F6).
  *
  * @remarks
- * Only the keys the SDK model reads are typed here: the variant, the endpoint, the alias target and
- * the per-target inclusion, deprecation and docs keys. Every other key of the object form is still
- * reported as not yet honoured by the unhonoured-key report.
+ * Only the keys the SDK model reads are typed here: the variant, the endpoint, the alias target, the
+ * per-target inclusion, deprecation and docs keys, and the positional, envelope and body-name keys.
+ * Every other key of the object form is still reported as not yet honoured by the unhonoured-key
+ * report.
  */
 export interface IMethodConfig {
   /** `http` when absent; also `websocket`, `webhook_unwrap` or `alias`. */
@@ -21,4 +22,13 @@ export interface IMethodConfig {
   readonly deprecated?: string | Readonly<Record<string, string>>;
   /** `false` leaves the method out of snippet documentation. */
   readonly document?: boolean;
+  /** The parameters written as positional arguments, in argument order; replaces the default. */
+  readonly positional_params?: readonly string[];
+  /**
+   * The response property returned in place of the envelope, or `false` to return the envelope
+   * whatever `settings.unwrap_response_fields` says. The schema also admits `true`.
+   */
+  readonly unwrap_response?: string | boolean;
+  /** The argument that holds a request body that is not an object. */
+  readonly body_param_name?: string;
 }

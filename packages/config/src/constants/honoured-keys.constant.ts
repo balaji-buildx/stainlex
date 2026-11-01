@@ -27,8 +27,13 @@
  * `skip`, `only` and `deprecated`, and a method's object form: `type`, `endpoint`, `to` (an alias),
  * `skip`, `only`, `deprecated` and `document`. The SDK model itself refuses what it reads but cannot
  * build yet: a `websocket` or `webhook_unwrap` method, and `models` declared under a sub-resource.
- * `resources.*.document`, `positional_params`, `unwrap_response` and `body_param_name` stay
- * unhonoured.
+ * `resources.*.document` stays unhonoured.
+ *
+ * The parameter, envelope and accounting keys are F6's (M1a task 19): a method's
+ * `positional_params`, `unwrap_response` and `body_param_name` (each `Config/NotYetHonoured` on an
+ * alias, which takes its target's, and `body_param_name` on a method without a body that is not an
+ * object), `settings.positional_params`, `settings.unwrap_response_fields`,
+ * `settings.unwrap_multiproperty_response_fields` and `unspecified_endpoints`.
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
@@ -77,6 +82,14 @@ export const honouredKeys: readonly string[] = [
   'resources.*.methods.*.only',
   'resources.*.methods.*.deprecated',
   'resources.*.methods.*.document',
+  'resources.*.methods.*.positional_params',
+  'resources.*.methods.*.unwrap_response',
+  'resources.*.methods.*.body_param_name',
+  'settings.positional_params',
+  'settings.unwrap_response_fields',
+  'settings.unwrap_multiproperty_response_fields',
+  'unspecified_endpoints',
+  'unspecified_endpoints[]',
   'resources.$client',
   'resources.*.subresources',
   'resources.*.description',

@@ -132,15 +132,17 @@ export class EndpointTestFileService {
 
   /**
    * Builds the call's arguments: every positional parameter, then the params object when it has any
-   * field to send. A params object with no required field is left out of the first test, as a
-   * caller would leave it out.
+   * field to send. A params object with no required or soft-required field is left out of the first
+   * test, as a caller would leave it out.
    */
   private buildArguments(method: IMethodModel, context: ITestValueContext): string[] {
     const positional = method.parameters
       .filter((parameter) => parameter.isPositional)
       .map((parameter) => this.renderParameterValue(parameter, context));
     const fields = method.parameters.filter(
-      (parameter) => !parameter.isPositional && (context.includesOptional || parameter.isRequired),
+      (parameter) =>
+        !parameter.isPositional &&
+        (context.includesOptional || parameter.isRequired || parameter.isSoftRequired),
     );
     if (fields.length === 0) {
       return positional;

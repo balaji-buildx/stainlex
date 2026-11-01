@@ -97,7 +97,7 @@ async function scan(
   const writtenEndpoints =
     options.hasWrittenEndpoints === false
       ? []
-      : new EndpointAccountingService(specPointerService).listEndpoints(spec);
+      : new EndpointAccountingService(specPointerService, keyPathService).listEndpoints(spec);
   const writtenModels =
     options.writtenModels ?? Object.keys(spec.document.components?.schemas ?? {});
   new ExtensionScanService(
@@ -258,7 +258,7 @@ describe('ExtensionScanService', () => {
       '  /accounts:',
       '    get:',
       '      parameters:',
-      '        - { name: a, in: query, schema: { type: string }, x-stainless-soft-required: true }',
+      '        - { name: a, in: query, schema: { type: string }, x-stainless-useDefault: true }',
       '      responses:',
       '        "200":',
       '          description: ok',
