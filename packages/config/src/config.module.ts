@@ -1,3 +1,5 @@
+import { linkSync } from 'node:fs';
+
 import type { YamlSourceService } from '@stainlex/source-positions';
 import { diagnosticCatalogue } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
@@ -46,7 +48,10 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
   );
   return {
     workspaceDiscoveryService,
-    workspaceFileWriterService: new WorkspaceFileWriterService(workspaceDiscoveryService),
+    workspaceFileWriterService: new WorkspaceFileWriterService(
+      workspaceDiscoveryService,
+      (existingPath, newPath) => linkSync(existingPath, newPath),
+    ),
     configLoaderService: new ConfigLoaderService(
       yamlSourceService,
       keyPathService,

@@ -119,9 +119,11 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   `specFileNotFound` or `configFileNotFound` (M68). Without `--output-path` there is no `targets`
   (D36). It never overwrites: any of the three workspace file names already in the directory is
   `workspaceFileExists` (exit `2`), checked first, the file left byte for byte as it was. The write
-  is atomic: a temporary file beside it, hard-linked to its name, so a file that appears meanwhile
-  is refused too; nothing is left behind on failure. A refusal by the operating system (no
-  permission, a file system without hard links) is `workspaceFileWriteFailed` (exit `2`). More
+  is atomic where the file system has hard links: a temporary file beside it, hard-linked to its
+  name, so a file that appears meanwhile is refused too. Without hard links (FAT, exFAT, some
+  network or bind mounts) it is an exclusive direct write: never an overwrite, but not atomic.
+  Nothing is left behind on failure. A refusal by the operating system (no permission, a read-only
+  file system) is `workspaceFileWriteFailed` (exit `2`). More
   than one `--spec` is `tooManyWorkspaceSpecs` (exit `2`), since `openapi_spec` names one spec.
   Output paths pass the `outputPathOverlap` guard before anything is written. A malformed or
   repeated `--output-path` is invalid usage.

@@ -32,7 +32,8 @@ class SystemError extends Error {
 
 /**
  * Node's watch and stat calls with no file system behind them: `directories` exist and are
- * directories, `refusals` throw their error from `watch`, and `statRefusals` from `stat`.
+ * directories, `files` exist and are files, `refusals` throw their error from `watch`, and
+ * `statRefusals` from `stat`.
  */
 class FakeNodeWatchApi implements INodeWatchApi {
   readonly watches: FakeDirectoryWatch[] = [];
@@ -41,6 +42,7 @@ class FakeNodeWatchApi implements INodeWatchApi {
     private readonly directories: readonly string[],
     private readonly refusals: ReadonlyMap<string, Error> = new Map(),
     private readonly statRefusals: ReadonlyMap<string, Error> = new Map(),
+    private readonly files: readonly string[] = [],
   ) {}
 
   watch(
@@ -61,7 +63,10 @@ class FakeNodeWatchApi implements INodeWatchApi {
     if (refusal !== undefined) {
       throw refusal;
     }
-    return this.directories.includes(path) ? { isDirectory: () => true } : undefined;
+    if (this.directories.includes(path)) {
+      return { isDirectory: () => true };
+    }
+    return this.files.includes(path) ? { isDirectory: () => false } : undefined;
   }
 }
 
@@ -124,7 +129,7 @@ describe('NodeFileWatcher', () => {
     expect(api.watches.map((directoryWatch) => directoryWatch.directory)).toEqual(['/work']);
   });
 
-  it.each(['EMFILE', 'ENOSPC', 'EACCES'])(
+  it.each(['EMFILE', 'ENOSPC'])(
     'throws any other refusal (%s) and closes the watches it already opened',
     (code) => {
       const refusal = new SystemError(code);
@@ -142,13 +147,65 @@ describe('NodeFileWatcher', () => {
     },
   );
 
-  it('throws a refusal to stat a path', () => {
+  it.each(['EACCES', 'EPERM'])(
+    'skips an unreadable directory (%s) that holds none of the watched files, such as an ancestor of the project',
+    (code) => {
+      const api = new FakeNodeWatchApi([], new Map([['/home', new SystemError(code)]]), new Map(), [
+        '/home/project/stainless.yml',
+      ]);
+      const reports = new WatchReports();
+      new NodeFileWatcher(api).watch(
+        ['/home/project/stainless.yml', '/home/stainless-workspace.json'],
+        reports.onChange,
+        reports.onError,
+      );
+
+      expect(api.watches.map((directoryWatch) => directoryWatch.directory)).toEqual([
+        '/home/project',
+      ]);
+    },
+  );
+
+  it('throws an unreadable directory that holds a watched file that exists, a real input', () => {
     const refusal = new SystemError('EACCES');
-    const api = new FakeNodeWatchApi([], new Map(), new Map([['/locked/stainless.yml', refusal]]));
+    const api = new FakeNodeWatchApi([], new Map([['/locked', refusal]]), new Map(), [
+      '/locked/stainless.yml',
+    ]);
 
     expect(() =>
       new NodeFileWatcher(api).watch(
-        ['/locked/stainless.yml'],
+        ['/locked/stainless.yml', '/locked/stainless-workspace.json'],
+        () => undefined,
+        () => undefined,
+      ),
+    ).toThrow(refusal);
+  });
+
+  it('treats a path it may not look at as absent, so its unreadable directory is skipped', () => {
+    const accessRefusal = new SystemError('EACCES');
+    const api = new FakeNodeWatchApi(
+      [],
+      new Map([['/locked/.stainless', accessRefusal]]),
+      new Map([['/locked/.stainless/workspace.json', accessRefusal]]),
+    );
+
+    const handle = new NodeFileWatcher(api).watch(
+      ['/locked/.stainless/workspace.json'],
+      () => undefined,
+      () => undefined,
+    );
+
+    expect(api.watches).toEqual([]);
+    handle.close();
+  });
+
+  it('throws any other refusal to look at a path', () => {
+    const refusal = new SystemError('EIO');
+    const api = new FakeNodeWatchApi([], new Map(), new Map([['/broken/stainless.yml', refusal]]));
+
+    expect(() =>
+      new NodeFileWatcher(api).watch(
+        ['/broken/stainless.yml'],
         () => undefined,
         () => undefined,
       ),

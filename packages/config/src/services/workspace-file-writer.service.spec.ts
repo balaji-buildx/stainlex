@@ -23,6 +23,7 @@ import { TooManyWorkspaceSpecsException } from '../exceptions/too-many-workspace
 import { WorkspaceFileExistsException } from '../exceptions/workspace-file-exists.exception.js';
 import { WorkspaceFileWriteFailedException } from '../exceptions/workspace-file-write-failed.exception.js';
 import type { IWorkspaceInitRequest } from '../interfaces/i-workspace-init-request.js';
+import { WorkspaceFileWriterService } from './workspace-file-writer.service.js';
 import { workspaceFileSchema } from '../schemas/workspace-file.schema.js';
 
 const configModule = createConfigModule(createSourcePositionsModule().yamlSourceService);
@@ -237,5 +238,82 @@ describe('WorkspaceFileWriterService', () => {
       ConfigFileNotFoundException,
     );
     expect(existsSync(join(root, '.stainless'))).toBe(false);
+  });
+});
+
+/** An error carrying a Node system error code, as `fs.linkSync` throws. */
+class LinkError extends Error {
+  constructor(readonly code: string) {
+    super(`${code}: link refused`);
+  }
+}
+
+/** A writer whose hard link is `link`, so a spec can make it fail the way a file system would. */
+function createWriterLinkingWith(
+  link: (existingPath: string, newPath: string) => void,
+): WorkspaceFileWriterService {
+  return new WorkspaceFileWriterService(workspaceDiscoveryService, link);
+}
+
+describe('WorkspaceFileWriterService on file systems that refuse the hard link', () => {
+  it.each(['EPERM', 'ENOTSUP', 'ENOSYS', 'EXDEV'])(
+    'falls back to an exclusive direct write when the link is refused with %s',
+    (code) => {
+      const root = createTree({ 'stainless.yml': '' });
+      createWriterLinkingWith(() => {
+        throw new LinkError(code);
+      }).write(requestFor(root));
+
+      expect(JSON.parse(readFileSync(join(root, writtenFile), 'utf8'))).toEqual({
+        stainless_config: '../stainless.yml',
+      });
+      expect(readdirSync(join(root, '.stainless'))).toEqual(['workspace.json']);
+    },
+  );
+
+  it('still never overwrites on the fallback: a file that appeared is workspaceFileExists and kept', () => {
+    const root = createTree({ 'stainless.yml': '' });
+    const winner = '{"stainless_config":"../winner.yml"}';
+    const write = (): unknown =>
+      createWriterLinkingWith((_existingPath, newPath) => {
+        writeFileSync(newPath, winner);
+        throw new LinkError('ENOTSUP');
+      }).write(requestFor(root));
+
+    expect(write).toThrow(WorkspaceFileExistsException);
+    expect(readFileSync(join(root, writtenFile), 'utf8')).toBe(winner);
+    expect(readdirSync(join(root, '.stainless'))).toEqual(['workspace.json']);
+  });
+
+  it('leaves nothing behind when the link fails for another reason, and reports workspaceFileWriteFailed', () => {
+    const root = createTree({ 'stainless.yml': '' });
+    let thrown: unknown;
+    try {
+      createWriterLinkingWith(() => {
+        throw new LinkError('EACCES');
+      }).write(requestFor(root));
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(WorkspaceFileWriteFailedException);
+    expect(thrown).toMatchObject({
+      reportedPaths: [posixPathIn(root, '.stainless/workspace.json')],
+    });
+    expect(existsSync(join(root, '.stainless'))).toBe(false);
+  });
+
+  it('a concurrent init that wins the race is workspaceFileExists, not the failed directory cleanup', () => {
+    const root = createTree({ 'stainless.yml': '' });
+    const winner = '{"stainless_config":"../winner.yml"}';
+    const write = (): unknown =>
+      createWriterLinkingWith((_existingPath, newPath) => {
+        writeFileSync(newPath, winner);
+        throw new LinkError('EEXIST');
+      }).write(requestFor(root));
+
+    expect(write).toThrow(WorkspaceFileExistsException);
+    expect(readFileSync(join(root, writtenFile), 'utf8')).toBe(winner);
+    expect(readdirSync(join(root, '.stainless'))).toEqual(['workspace.json']);
   });
 });

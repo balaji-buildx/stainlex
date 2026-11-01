@@ -1,12 +1,4 @@
-import {
-  existsSync,
-  linkSync,
-  mkdirSync,
-  rmdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import {
@@ -22,6 +14,13 @@ import type { IWorkspace } from '../interfaces/i-workspace.js';
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
 import type { IWorkspaceInitRequest } from '../interfaces/i-workspace-init-request.js';
 import type { WorkspaceDiscoveryService } from './workspace-discovery.service.js';
+
+/**
+ * The refusals to hard-link that mean the file system has no hard links (FAT, exFAT, some network
+ * or bind mounts) rather than a refusal of the place. `EPERM` is ambiguous; a direct write that is
+ * truly not permitted then fails on its own and is reported.
+ */
+const noHardLinkCodes: readonly string[] = ['EPERM', 'ENOTSUP', 'ENOSYS', 'EXDEV'];
 
 /** The operating system's refusals to create a file that are about the place, not about stainlex. */
 const refusalCodes: readonly string[] = [
@@ -41,9 +40,11 @@ const refusalCodes: readonly string[] = [
  * - A named spec or config must exist (M68). With none named, they default to F2's fallback
  *   files, found by discovery's own search, and the output paths pass discovery's overlap guard.
  *   So the file says what discovery would have found, and discovery reads it back unchanged.
- * - The write is atomic and never overwrites: the whole file is written to a temporary file beside
- *   it, then hard-linked to its name, which fails if a file appeared there meanwhile. The temporary
- *   file is always removed, and `.stainless/` too when this run created it and the write failed.
+ * - The write never overwrites, and is atomic where the file system has hard links: the whole file
+ *   is written to a temporary file beside it, then hard-linked to its name, which fails if a file
+ *   appeared there meanwhile. Without hard links it is an exclusive direct write. The temporary
+ *   file is always removed, and `.stainless/` too, best effort, when this run created it and the
+ *   write failed.
  * - Every path in the file is relative to the file and POSIX-separated (S14, ruling G31). Keys are
  *   written in the order S14 documents them, two-space indented with a final LF (P3).
  */
@@ -51,8 +52,13 @@ export class WorkspaceFileWriterService {
   /**
    * @param workspaceDiscoveryService - the fallback search, the overlap guard and the POSIX
    *   spelling of a path.
+   * @param linkFile - creates a hard link, failing when the new path exists: `fs.linkSync` in
+   *   production, a refusing stand-in in specs.
    */
-  constructor(private readonly workspaceDiscoveryService: WorkspaceDiscoveryService) {}
+  constructor(
+    private readonly workspaceDiscoveryService: WorkspaceDiscoveryService,
+    private readonly linkFile: (existingPath: string, newPath: string) => void,
+  ) {}
 
   /**
    * Writes the workspace file.
@@ -193,18 +199,48 @@ export class WorkspaceFileWriterService {
     try {
       rmSync(temporaryPath, { force: true });
       writeFileSync(temporaryPath, text, { flag: 'wx' });
-      linkSync(temporaryPath, path);
+      this.linkOrWriteDirectly(temporaryPath, path, text);
     } catch (error) {
       rmSync(temporaryPath, { force: true });
-      if (createdDirectory !== undefined) {
-        rmdirSync(createdDirectory);
-      }
+      this.removeCreatedDirectory(createdDirectory);
       if (this.readErrorCode(error) === 'EEXIST') {
         throw new WorkspaceFileExistsException(this.workspaceDiscoveryService.toPosixPath(path));
       }
       this.rethrowAsWriteFailure(error, path);
     }
     rmSync(temporaryPath, { force: true });
+  }
+
+  /**
+   * Hard-links the complete temporary file to its name, which fails if a file is there. A file
+   * system without hard links (FAT, exFAT, some network or bind mounts) gets an exclusive direct
+   * write instead: still never an overwrite, but not atomic.
+   */
+  private linkOrWriteDirectly(temporaryPath: string, path: string, text: string): void {
+    try {
+      this.linkFile(temporaryPath, path);
+    } catch (error) {
+      const code = this.readErrorCode(error);
+      if (code === null || !noHardLinkCodes.includes(code)) {
+        throw error;
+      }
+      writeFileSync(path, text, { flag: 'wx' });
+    }
+  }
+
+  /**
+   * Removes `.stainless/` when this run created it, best effort: it may hold a file a concurrent
+   * run wrote, and the failure being reported matters more than the cleanup.
+   */
+  private removeCreatedDirectory(createdDirectory: string | undefined): void {
+    if (createdDirectory === undefined) {
+      return;
+    }
+    try {
+      rmdirSync(createdDirectory);
+    } catch {
+      // Not empty or already gone: the directory is left as it is.
+    }
   }
 
   /**
