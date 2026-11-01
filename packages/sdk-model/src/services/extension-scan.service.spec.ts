@@ -106,6 +106,7 @@ async function scan(
       keyOwnershipRegistryService,
       unhonouredKeyReportService,
       specReachabilityService: new SpecReachabilityService(specPointerService),
+      referenceResolverService: openapiModule.referenceResolverService,
     },
     options.scopedHonoured ??
       (options.honoured ?? []).map((name) => ({ name, scope: HonouredExtensionScope.anywhere })),

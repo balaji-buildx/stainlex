@@ -108,10 +108,10 @@ export interface IOpenApiSchema {
   /**
    * The schema generation uses in place of this one (F8). Applied when the document is normalised,
    * so the SDK model reads the replacement and the mock spec, written from the bundled document,
-   * keeps the original. The spec stage does not validate extension values, so it may hold any
-   * JSON at runtime: only a mapping applies.
+   * keeps the original. The spec stage does not validate extension values, so it is plain JSON:
+   * it applies only when it is a valid schema object (`ReferenceResolverService.toSchema`).
    */
-  'x-stainless-override-schema'?: IOpenApiSchema | null;
+  'x-stainless-override-schema'?: JsonValue;
   /** `true` marks an object without properties as deliberately empty, not unknown (F8, F19). */
   'x-stainless-empty-object'?: boolean;
   /** `true` makes an enum a distinct type rather than an alias; Go only (F8, F23). */

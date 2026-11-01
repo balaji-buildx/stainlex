@@ -36,6 +36,14 @@ interface ISpecExtensions {
   pageSizeSchema?: string;
   /** Lines added to the `post /widgets` JSON media type, indented ten spaces. */
   jsonMediaType?: string;
+  /** Lines added to its multipart media type, indented twelve spaces. */
+  multipartMediaType?: string;
+  /** Lines added to the `Widget.kind` enum property, indented ten spaces. */
+  widgetKind?: string;
+  /** Lines added to the `Widget.tags` array property, indented ten spaces. */
+  widgetTags?: string;
+  /** Lines added to the `Gadget` schema, a declared model no method uses, indented six spaces. */
+  gadget?: string;
 }
 
 afterAll(() => {
@@ -62,7 +70,17 @@ ${extensions.scheme ?? ''}  schemas:
 ${extensions.widget ?? ''}      properties:
         id:
           type: string
-${extensions.widgetId ?? ''}paths:
+${extensions.widgetId ?? ''}        kind:
+          type: string
+          enum: [a, b]
+${extensions.widgetKind ?? ''}        tags:
+          type: array
+          items: { type: string }
+${extensions.widgetTags ?? ''}    Gadget:
+      type: object
+${extensions.gadget ?? ''}      properties:
+        id: { type: string }
+paths:
   /widgets:
     get:
 ${extensions.listOperation ?? ''}      parameters:
@@ -79,8 +97,7 @@ ${extensions.pageSize ?? ''}          schema: { type: integer${extensions.pageSi
           application/json:
 ${extensions.jsonMediaType ?? ''}            schema: { type: object, properties: { name: { type: string } } }
           multipart/form-data:
-            x-stainless-only: [python]
-            schema: { type: object, properties: { name: { type: string } } }
+${extensions.multipartMediaType ?? ''}            schema: { type: object, properties: { name: { type: string } } }
       responses: { '204': { description: Created. } }
 `;
 }
@@ -108,7 +125,7 @@ async function buildModel(specYaml: string): Promise<ISdkModel> {
       '  typescript: { package_name: acme }',
       'resources:',
       '  widgets:',
-      '    models: { widget: Widget }',
+      '    models: { widget: Widget, gadget: Gadget }',
       '    methods:',
       '      list: get /widgets',
       '      create: post /widgets',
@@ -169,9 +186,29 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
         '',
       ].join('\n'),
       pageSize: '          x-stainless-useDefault: true\n',
+      multipartMediaType: '            x-stainless-only: [python]\n',
+      widgetKind: '          x-stainless-nominal: true\n',
+      widgetTags: '          x-stainless-collection-type: set\n',
     });
 
     expect(carrying).toEqual(plain);
+  });
+
+  it('refuses nothing on a model TypeScript does not write', async () => {
+    const plain = await writeWidgets({});
+    const excluded = await writeWidgets({
+      gadget: [
+        '      x-stainless-skip: [typescript]',
+        '      x-stainless-typescript-use-array-suffix: true',
+        '      x-stainless-naming: { node: { type_name: Gizmo } }',
+        '',
+      ].join('\n'),
+    });
+
+    expect(excluded.map(({ path }) => path)).toEqual(plain.map(({ path }) => path));
+    expect(excluded.find(({ path }) => path === 'src/resources/widgets.ts')?.content).not.toContain(
+      'Gadget',
+    );
   });
 
   it.each([

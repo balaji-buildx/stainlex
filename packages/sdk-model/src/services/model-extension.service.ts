@@ -11,6 +11,7 @@ import type { IModelDeclarationContext } from '../interfaces/i-model-declaration
 import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
 import type { ModelAttributeService } from './model-attribute.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { TargetAttributeService } from './target-attribute.service.js';
 
 /** Where a component schema sits: `#/components/schemas/<name>`. */
 const componentSchemasSegments = ['components', 'schemas'];
@@ -37,11 +38,13 @@ export class ModelExtensionService {
    * @param specPointerService - writes and locates the extension's pointers.
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
    * @param modelAttributeService - reports a malformed model extension.
+   * @param targetAttributeService - reads the checked mapping's text, list and deprecation values.
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly modelAttributeService: ModelAttributeService,
+    private readonly targetAttributeService: TargetAttributeService,
   ) {}
 
   /**
@@ -49,7 +52,8 @@ export class ModelExtensionService {
    *
    * @param context - the spec, the config's key order and the collector.
    * @param configModels - the models the config declares: one the spec declares under the same
-   *   resource and name adds nothing, the config wins with `Model/DuplicateDefinition` (Warning).
+   *   resource and name adds nothing, the config wins with `Model/DuplicateDefinition` (Warning),
+   *   or `Model/DuplicateName` (Error) when the config's is another schema.
    * @returns each declaration, its `openapi_uri` the schema it sits on.
    */
   listSpecDeclarations(
@@ -61,26 +65,36 @@ export class ModelExtensionService {
       const extension = schemas[schemaName]?.['x-stainless-model'];
       const source =
         extension === undefined ? null : this.readModelExtension(schemaName, extension, context);
-      const isDeclared = configModels.some(
+      const configModel = configModels.find(
         ({ resourceName, configName }) =>
           resourceName === source?.resourceName && configName === source.configName,
       );
-      if (source !== null && isDeclared) {
-        this.reportDeclaredInConfig(schemaName, context);
+      if (source !== null && configModel !== undefined) {
+        this.reportDeclaredInConfig(schemaName, configModel, context);
       }
-      return source === null || isDeclared ? [] : [source];
+      return source === null || configModel !== undefined ? [] : [source];
     });
   }
 
   /**
-   * Reports a model the config and the spec's `x-stainless-model` both declare: the config's
-   * declaration is used (F8).
+   * Reports a model the config and the spec's `x-stainless-model` both declare, the config's
+   * declaration winning (F8): `Model/DuplicateDefinition` (Warning) when both name this schema,
+   * `Model/DuplicateName` (Error) when the config gives the name to another schema.
    */
-  private reportDeclaredInConfig(schemaName: string, context: IModelDeclarationContext): void {
+  private reportDeclaredInConfig(
+    schemaName: string,
+    configModel: IDeclaredModel,
+    context: IModelDeclarationContext,
+  ): void {
+    const ownReference = `#/${[...componentSchemasSegments, schemaName].join('/')}`;
+    const isSameSchema = configModel.reference === ownReference;
+    const modelPath = `${configModel.resourceName}.${configModel.configName}`;
     this.schemaDiagnosticService.report(context, {
-      code: 'Model/DuplicateDefinition',
-      severity: DiagnosticSeverity.warning,
-      message: `The model x-stainless-model declares on ${schemaName} is declared in the config too, so the config's declaration is used.`,
+      code: isSameSchema ? 'Model/DuplicateDefinition' : 'Model/DuplicateName',
+      severity: isSameSchema ? DiagnosticSeverity.warning : DiagnosticSeverity.error,
+      message: isSameSchema
+        ? `${modelPath} is declared on ${schemaName} by x-stainless-model and in the config, so the config's declaration is used.`
+        : `${modelPath} is declared on ${schemaName} by x-stainless-model, but the config gives that name to ${configModel.reference ?? 'an alias'}, so this declaration is skipped.`,
       jsonPointer: this.specPointerService.format([
         ...componentSchemasSegments,
         schemaName,
@@ -218,41 +232,15 @@ export class ModelExtensionService {
   private toModelExtension(value: IJsonObject): IOpenApiModelExtension {
     const { type, force_generation: forceGeneration, skip } = value;
     return {
-      path: this.readText(value.path),
+      path: this.targetAttributeService.readText(value.path),
       type: type === 'model' || type === 'alias' ? type : undefined,
-      to: this.readText(value.to),
-      param_model: this.readText(value.param_model),
+      to: this.targetAttributeService.readText(value.to),
+      param_model: this.targetAttributeService.readText(value.param_model),
       force_generation: typeof forceGeneration === 'boolean' ? forceGeneration : undefined,
-      deprecated: this.readDeprecated(value.deprecated),
-      skip: typeof skip === 'boolean' ? skip : this.readTextList(skip),
-      only: this.readTextList(value.only),
+      deprecated: this.targetAttributeService.readDeprecated(value.deprecated),
+      skip: typeof skip === 'boolean' ? skip : this.targetAttributeService.readTextList(skip),
+      only: this.targetAttributeService.readTextList(value.only),
     };
-  }
-
-  private readText(value: JsonValue | undefined): string | undefined {
-    return typeof value === 'string' ? value : undefined;
-  }
-
-  private readTextList(value: JsonValue | undefined): string[] | undefined {
-    return value !== undefined && this.isJsonArray(value)
-      ? value.flatMap((item) => (typeof item === 'string' ? [item] : []))
-      : undefined;
-  }
-
-  /** Reads a deprecation message, or a map of messages by language. */
-  private readDeprecated(
-    value: JsonValue | undefined,
-  ): string | Readonly<Record<string, string>> | undefined {
-    if (value === undefined || typeof value === 'string') {
-      return value;
-    }
-    return this.isJsonObject(value)
-      ? Object.fromEntries(
-          Object.entries(value).flatMap(([language, message]) =>
-            typeof message === 'string' ? [[language, message]] : [],
-          ),
-        )
-      : undefined;
   }
 
   /**

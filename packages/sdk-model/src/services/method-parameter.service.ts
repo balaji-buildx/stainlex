@@ -41,7 +41,9 @@ const fallbackBodyParameterName = 'body';
  * - A JSON object body that composes a declared model through `allOf`, has a part no object can
  *   merge (a `oneOf` beside its `properties`, a union `allOf` entry), or has
  *   `additionalProperties`, yields no body parameter either: its fields cannot all be named, so the
- *   method records it as unmodelled rather than dropping part of it (F7, D41).
+ *   method records it as unmodelled rather than dropping part of it (F7, D41). So does an
+ *   `x-stainless-empty-object` body, which no writer can send as fields (F19). A body property's
+ *   Terraform extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
  */
 export class MethodParameterService {
   /**
@@ -156,7 +158,7 @@ export class MethodParameterService {
       code: 'Parameter/NotFound',
       severity: DiagnosticSeverity.warning,
       message: `positional_params names '${name}', which is not a parameter of this method, so it is ignored.`,
-      location: this.locate(tokens, context),
+      location: this.locate(source, tokens, ['positional_params', String(index)], context),
       target: null,
       fix: 'Name a path, query, header, cookie or body parameter of the endpoint.',
     });
@@ -177,7 +179,7 @@ export class MethodParameterService {
         code: 'Method/BodyRootParamUnnamed',
         severity: DiagnosticSeverity.note,
         message: `The request body is not an object, so it is one parameter, named '${fallbackBodyParameterName}' because the method has no body_param_name.`,
-        location: this.locate(source.methodTokens, context),
+        location: this.locate(source, source.methodTokens, [], context),
         target: null,
         fix: 'Set body_param_name to the name the argument should have.',
       });
@@ -187,19 +189,30 @@ export class MethodParameterService {
       context.collector.add({
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.error,
-        message: `${this.keyPathService.format(tokens)} is ignored: the method has no JSON request body that is not an object.`,
-        location: this.locate(tokens, context),
+        message: `${source.annotationPointer === null ? this.keyPathService.format(tokens) : 'x-stainless-method.body_param_name'} is ignored: the method has no JSON request body that is not an object.`,
+        location: this.locate(source, tokens, ['body_param_name'], context),
         target: null,
         fix: 'Remove body_param_name.',
       });
     }
   }
 
-  /** Locates a key of the config. */
+  /**
+   * Locates a method's key: at its config key tokens, or, for a method an `x-stainless-method`
+   * declares (F8), at the key names under the annotation.
+   */
   private locate(
+    source: IMethodBindingSource,
     keyTokens: readonly string[],
+    keyNames: readonly string[],
     context: ISdkModelBuildContext,
   ): IDiagnosticLocation {
+    if (source.annotationPointer !== null) {
+      return this.specPointerService.locateNode(
+        context.spec.positions,
+        [source.annotationPointer, ...keyNames].join('/'),
+      );
+    }
     return {
       spec: null,
       config: context.configDocument.positions.positionOf(this.keyPathService.format(keyTokens)),
@@ -250,51 +263,30 @@ export class MethodParameterService {
     if (location === undefined || parameter.name === undefined) {
       return [];
     }
+    const { schema } = parameter;
+    const resolved =
+      schema === undefined ? null : this.typeReferenceService.findSchema(schema, context);
+    const { propertyExtensionService } = this;
     return [
       {
         wireName: parameter.name,
         location,
         type: this.typeReferenceService.buildTypeReference(
-          this.resolveParameterSchema(parameter),
+          propertyExtensionService.applyParameterEmptyObject(parameter, resolved),
           context,
           schemaLocation,
         ),
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
-        ...this.readCarriedFields(parameter, context, schemaLocation),
+        ...propertyExtensionService.readParameterExtensions(
+          parameter,
+          resolved,
+          this.specPointerService.format(schemaLocation),
+          context,
+        ),
       },
     ];
-  }
-
-  /**
-   * Reads a parameter's schema, with the parameter's own `x-stainless-empty-object` applied to it.
-   */
-  private resolveParameterSchema(parameter: IOpenApiParameter): IOpenApiSchema | undefined {
-    const { schema } = parameter;
-    return parameter['x-stainless-empty-object'] === true && schema !== undefined
-      ? { ...schema, 'x-stainless-empty-object': true }
-      : schema;
-  }
-
-  /**
-   * Reads the fields a parameter carries for F19 and F13 (F8): its schema's `default`, whether
-   * `x-stainless-useDefault` sends it, and its schema's pagination purpose.
-   */
-  private readCarriedFields(
-    parameter: IOpenApiParameter,
-    context: ISchemaContext,
-    schemaLocation: readonly string[],
-  ): Pick<IParameterModel, 'defaultValue' | 'isDefaultSent' | 'paginationPurpose'> {
-    return {
-      defaultValue: parameter.schema?.default ?? null,
-      isDefaultSent: parameter['x-stainless-useDefault'] === true,
-      paginationPurpose: this.propertyExtensionService.readPaginationPurpose(
-        parameter.schema,
-        this.specPointerService.format(schemaLocation),
-        context,
-      ),
-    };
   }
 
   /**
@@ -388,9 +380,17 @@ export class MethodParameterService {
       this.locateBodySchema(endpoint),
     );
     const hasUnnamedParts = body.composedModels.length > 0 || body.unmergedTypes.length > 0;
-    if (hasUnnamedParts || body.additionalProperties !== null) {
+    if (hasUnnamedParts || body.additionalProperties !== null || body.isEmptyObject) {
       return [];
     }
+    const bodyPointer = this.specPointerService.format(this.locateBodySchema(endpoint));
+    body.properties.forEach((property) => {
+      this.propertyExtensionService.reportUncarriedTerraform(
+        property,
+        `${bodyPointer}/properties/${property.wireName}`,
+        context,
+      );
+    });
     return body.properties.map((property) => ({
       wireName: property.wireName,
       location: ParameterLocation.body,

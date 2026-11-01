@@ -13,6 +13,7 @@ import {
 import type { IMethodExtensionValue } from '../interfaces/i-method-extension-value.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { TargetAttributeService } from './target-attribute.service.js';
 
 /** A config key path under which any method key can be looked up in the key-ownership registry. */
 const methodKeyPathPrefix = 'resources.resource.methods.method.';
@@ -26,19 +27,22 @@ const methodKeyPathPrefix = 'resources.resource.methods.method.';
  *   the wrong shape are `Method/XStainlessInvalidSyntax` (Warning): the operation is not bound.
  * - `endpoint`, `to` and a `type` other than `http` are `Method/XStainlessInvalid` (Error): the
  *   annotation binds the operation it sits on as an `http` method (UNCONFIRMED, D38).
- * - Any other method key is reported as the config would report it: `Config/NotYetHonoured`
- *   (Error) for a documented key the SDK model does not read, `Config/UndocumentedKey` (Warning)
- *   for one nothing documents. The binding goes ahead without it.
+ * - Any other method key is reported as the config would report it (`reportUnreadKeys`, once the
+ *   annotation is known to bind): `Config/NotYetHonoured` (Error) for a documented key the SDK model
+ *   does not read, `Config/UndocumentedKey` (Warning) for one nothing documents. The binding goes
+ *   ahead without it.
  */
 export class MethodExtensionService {
   /**
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
    * @param keyOwnershipRegistryService - says which feature owns a method key the SDK model does not
    *   read.
+   * @param targetAttributeService - reads the checked mapping's text, list and deprecation values.
    */
   constructor(
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly keyOwnershipRegistryService: KeyOwnershipRegistryService,
+    private readonly targetAttributeService: TargetAttributeService,
   ) {}
 
   /**
@@ -141,10 +145,25 @@ export class MethodExtensionService {
       );
       return false;
     }
-    entries.forEach(([key]) => {
+    return true;
+  }
+
+  /**
+   * Reports each key of an `x-stainless-method` mapping the SDK model does not read: a documented
+   * method key not honoured yet, or an unknown one. Called only for an annotation that binds its
+   * operation, so one the config wins raises nothing more.
+   *
+   * @param extension - the value, already read by `readExtension`.
+   * @param jsonPointer - the extension's pointer.
+   * @param context - the spec and the collector.
+   */
+  reportUnreadKeys(extension: JsonValue, jsonPointer: string, context: ISpecContext): void {
+    if (!this.isJsonObject(extension)) {
+      return;
+    }
+    Object.keys(extension).forEach((key) => {
       this.reportUnreadKey(key, `${jsonPointer}/${key}`, context);
     });
-    return true;
   }
 
   /** Reports a method key the SDK model does not read: documented but not honoured, or unknown. */
@@ -177,43 +196,17 @@ export class MethodExtensionService {
   private toMethodConfig(value: IJsonObject): IMethodConfig {
     const { skip, document, unwrap_response: unwrapResponse } = value;
     return {
-      skip: typeof skip === 'boolean' ? skip : this.readTextList(skip),
-      only: this.readTextList(value.only),
-      deprecated: this.readDeprecated(value.deprecated),
+      skip: typeof skip === 'boolean' ? skip : this.targetAttributeService.readTextList(skip),
+      only: this.targetAttributeService.readTextList(value.only),
+      deprecated: this.targetAttributeService.readDeprecated(value.deprecated),
       document: typeof document === 'boolean' ? document : undefined,
-      positional_params: this.readTextList(value.positional_params),
+      positional_params: this.targetAttributeService.readTextList(value.positional_params),
       unwrap_response:
         typeof unwrapResponse === 'string' || typeof unwrapResponse === 'boolean'
           ? unwrapResponse
           : undefined,
-      body_param_name: this.readText(value.body_param_name),
+      body_param_name: this.targetAttributeService.readText(value.body_param_name),
     };
-  }
-
-  private readText(value: JsonValue | undefined): string | undefined {
-    return typeof value === 'string' ? value : undefined;
-  }
-
-  private readTextList(value: JsonValue | undefined): string[] | undefined {
-    return value !== undefined && this.isJsonArray(value)
-      ? value.flatMap((item) => (typeof item === 'string' ? [item] : []))
-      : undefined;
-  }
-
-  /** Reads a deprecation message, or a map of messages by language. */
-  private readDeprecated(
-    value: JsonValue | undefined,
-  ): string | Readonly<Record<string, string>> | undefined {
-    if (value === undefined || typeof value === 'string') {
-      return value;
-    }
-    return this.isJsonObject(value)
-      ? Object.fromEntries(
-          Object.entries(value).flatMap(([language, message]) =>
-            typeof message === 'string' ? [[language, message]] : [],
-          ),
-        )
-      : undefined;
   }
 
   private isJsonObject(value: JsonValue): value is IJsonObject {

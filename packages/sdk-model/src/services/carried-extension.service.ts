@@ -13,6 +13,9 @@ import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
 
+/** A name category of `x-stainless-naming`, such as `type_name`: a snake_case word, never a number. */
+const nameCategoryPattern = /^[a-z][a-z0-9_]*$/;
+
 /**
  * Reads the extensions an operation, or a declared model's schema, hands to the SDK model for a
  * later feature to act on (F8, D31): snippets, examples, request media types and naming overrides.
@@ -28,8 +31,9 @@ import type { TargetAttributeService } from './target-attribute.service.js';
  * - Each request body media type is listed, with the targets its `x-stainless-only` leaves out.
  *   Media type keys begin with a letter, so the content mapping keeps the spec's order.
  * - `x-stainless-naming` maps a language to a mapping of name category to name. A key that is not a
- *   language, or a misshapen entry, is `OAS/ExtensionShapeInvalid` and skipped; `node` is read as
- *   `typescript`.
+ *   language, a category that is not a snake_case name (the categories are UNCONFIRMED, D38), or a
+ *   name that is not a string, is `OAS/ExtensionShapeInvalid` and skipped; so no key is
+ *   integer-like and the order is the spec's (P3). `node` is read as `typescript`.
  */
 export class CarriedExtensionService {
   /**
@@ -103,7 +107,7 @@ export class CarriedExtensionService {
         return [];
       }
       return Object.entries(names).flatMap(([category, name]) => {
-        if (typeof name !== 'string') {
+        if (typeof name !== 'string' || !nameCategoryPattern.test(category)) {
           this.reportShape(`${jsonPointer}/${language}/${category}`, 'a string', context);
           return [];
         }

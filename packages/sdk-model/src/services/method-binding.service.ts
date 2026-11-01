@@ -52,7 +52,7 @@ export class MethodBindingService {
   ): IMethodModel {
     const { methodParameterService, methodTypeNamingService, responseEnvelopeService } =
       this.methodParts;
-    const { typePrefix, methodTokens } = source;
+    const { methodTokens } = source;
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
     const { parameters, bodyParameterName } = methodParameters;
     const hasParamsObject = parameters.some((parameter) => !parameter.isPositional);
@@ -63,9 +63,9 @@ export class MethodBindingService {
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
       responseEnvelopeService.buildResponseType(source, endpoint, successStatus, context);
     const paramsTypeName = hasParamsObject
-      ? methodTypeNamingService.claimParamsTypeName(typePrefix, methodTokens, endpoint, context)
+      ? methodTypeNamingService.claimParamsTypeName(source, endpoint, context)
       : null;
-    const responseTypeName = this.nameResponseType(responseType, typePrefix, methodTokens, context);
+    const responseTypeName = this.nameResponseType(responseType, source, context);
     return {
       name: methodTokens.at(-1) ?? '',
       aliasOf: null,
@@ -74,7 +74,7 @@ export class MethodBindingService {
       parameters: methodTypeNamingService.nameNestedParams(
         parameters,
         paramsTypeName,
-        methodTokens,
+        source,
         context,
       ),
       paramsTypeName,
@@ -83,7 +83,7 @@ export class MethodBindingService {
       responseType: methodTypeNamingService.nameNestedResponse(
         responseType,
         responseTypeName,
-        methodTokens,
+        source,
         context,
       ),
       responseEnvelopeProperty,
@@ -108,18 +108,13 @@ export class MethodBindingService {
    */
   private nameResponseType(
     responseType: TypeReference | null,
-    typePrefix: string,
-    methodTokens: readonly string[],
+    source: IMethodBindingSource,
     context: ISdkModelBuildContext,
   ): string | null {
     if (responseType === null || responseType.kind === TypeReferenceKind.model) {
       return null;
     }
-    return this.methodParts.methodTypeNamingService.claimResponseTypeName(
-      typePrefix,
-      methodTokens,
-      context,
-    );
+    return this.methodParts.methodTypeNamingService.claimResponseTypeName(source, context);
   }
 
   /**

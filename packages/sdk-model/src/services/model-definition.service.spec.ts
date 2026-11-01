@@ -51,6 +51,7 @@ const modelDeclarationService = new ModelDeclarationService({
     openapiModule.specPointerService,
     schemaDiagnosticService,
     modelAttributeService,
+    new TargetAttributeService(),
   ),
   schemaDiagnosticService,
   keyPathService: new KeyPathService(),

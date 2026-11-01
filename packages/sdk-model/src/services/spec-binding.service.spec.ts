@@ -229,4 +229,108 @@ paths:
     expect(findingsOf(diagnostics, 'Model/DuplicateDefinition')).toHaveLength(1);
     expect(model.models.map(({ name }) => name)).toEqual(['Account']);
   });
+
+  it('reports a model the config declares under the same name for another schema as Model/DuplicateName', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      `openapi: 3.0.3
+info: { title: Models, version: 1.0.0 }
+components:
+  schemas:
+    Account:
+      type: object
+      properties: { id: { type: string } }
+    LegacyAccount:
+      type: object
+      x-stainless-model: accounts.account
+      properties: { name: { type: string } }
+paths:
+  /accounts:
+    get:
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } }
+`,
+      accountsConfig(['list: get /accounts'], '').replace(
+        '    methods:',
+        "    models:\n      account: '#/components/schemas/Account'\n    methods:",
+      ),
+    );
+    expect(findingsOf(diagnostics, 'Model/Duplicate').map(({ code }) => code)).toEqual([
+      'Model/DuplicateName',
+    ]);
+    expect(model.models.map(({ name }) => name)).toEqual(['Account']);
+  });
+
+  it('reports a config x-stainless-auth for a scheme the spec lacks, and for one no option supplies', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      securitySpec(''),
+      securityConfig(
+        [
+          'security_schemes:',
+          '  Missing:',
+          '    x-stainless-auth: { scheme_keyword: Key }',
+          '  BearerAuth:',
+          '    x-stainless-auth: { scheme_keyword: Token }',
+          '',
+        ].join('\n'),
+      ).replace('auth: { security_scheme: BearerAuth }', 'read_env: ACME_TOKEN'),
+    );
+    expect(
+      diagnostics
+        .filter(
+          ({ code }) => code === 'Security/SchemeNotFound' || code === 'Config/NotYetHonoured',
+        )
+        .map(({ code, location }) => [code, location.config?.keyPath]),
+    ).toEqual([
+      ['Security/SchemeNotFound', 'security_schemes.Missing.x-stainless-auth'],
+      ['Config/NotYetHonoured', 'security_schemes.BearerAuth.x-stainless-auth'],
+    ]);
+  });
+});
+
+describe('SpecBindingService: findings of spec-declared methods (F8)', () => {
+  it('raises no unread-key finding for an annotation the config wins', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      accountsSpec('      x-stainless-method: { path: accounts.list, paginated: true }\n'),
+      accountsConfig(['list: get /accounts']),
+    );
+    expect(
+      diagnostics.filter(({ code }) => /^Config\/(?:NotYetHonoured|UndocumentedKey)$/.test(code)),
+    ).toEqual([]);
+    expect(findingsOf(diagnostics, 'Method/XStainless').map(({ code }) => code)).toEqual([
+      'Method/XStainlessAlreadyConfigured',
+    ]);
+  });
+
+  it('locates Parameter/NotFound at the annotation key, not at a config key that does not exist', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      accountsSpec(
+        '',
+        '',
+        '      x-stainless-method: { path: accounts.fetch, positional_params: [nope] }\n',
+      ),
+      accountsConfig(['create: post /accounts']),
+    );
+    const [notFound] = findingsOf(diagnostics, 'Parameter/NotFound');
+    expect(notFound?.location.config).toBeNull();
+    expect(notFound?.location.spec?.jsonPointer).toBe(
+      '/paths/~1accounts~1{id}/get/x-stainless-method/positional_params/0',
+    );
+  });
+
+  it('locates Method/BodyRootParamUnnamed at the annotation', async () => {
+    const createExtension = [
+      '      x-stainless-method: accounts.batch',
+      '      requestBody:',
+      '        content: { application/json: { schema: { type: array, items: { type: string } } } }',
+      '',
+    ].join('\n');
+    const { diagnostics } = await buildInlineSdkModel(
+      accountsSpec('', createExtension),
+      accountsConfig(['retrieve: get /accounts/{id}']),
+    );
+    const [unnamed] = findingsOf(diagnostics, 'Method/BodyRootParamUnnamed');
+    expect(unnamed?.location.spec?.jsonPointer).toBe('/paths/~1accounts/post/x-stainless-method');
+  });
 });

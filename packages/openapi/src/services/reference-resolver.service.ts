@@ -1,3 +1,4 @@
+import type { JsonValue } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { Ajv, ValidateFunction } from 'ajv';
 
@@ -64,6 +65,18 @@ export class ReferenceResolverService {
       );
     }
     return target;
+  }
+
+  /**
+   * Reads a value as a schema object, checked as a reference target is: the check an
+   * `x-stainless-override-schema` value must pass before it replaces a schema (F8).
+   *
+   * @param value - the value, untrusted.
+   * @returns the value, typed, when it is a schema object whose nested schemas are well formed;
+   *   otherwise `null`.
+   */
+  toSchema(value: JsonValue): IOpenApiSchema | null {
+    return this.validateSchema(value) ? value : null;
   }
 
   /**

@@ -21,6 +21,9 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
 /** Every Stainless extension starts with this; one that is not catalogued is probably a typo. */
 const stainlessExtensionPrefix = 'x-stainless-';
 
+/** The extension whose value replaces the schema it sits on (F8). */
+const overrideSchemaName = 'x-stainless-override-schema';
+
 /** A component schema's pointer: `/components/schemas/<name>`, and nothing beneath it. */
 const componentSchemaPointerPattern = /^\/components\/schemas\/[^/]+$/;
 
@@ -46,7 +49,12 @@ const componentSchemaPointerPattern = /^\/components\/schemas\/[^/]+$/;
  *    reaches, `$ref`s followed), otherwise the output-effect tier.
  *
  * Keys under `example`, `default` and the like, and the values of extensions, are data and are not
- * read.
+ * read, with one exception: an `x-stainless-override-schema` value is the schema generation reads
+ * in place of its owner (F8), so it is scanned as that schema, and its scopes are judged as if it
+ * stood where its owner does. While a valid override replaces a schema, every other extension
+ * beside it is `OAS/ExtensionMisplaced`, because generation never reads it. An override that is not
+ * a schema object, and `x-stainless-empty-object` on a schema typed as something other than an
+ * object, are `OAS/ExtensionShapeInvalid` and ignored.
  */
 export class ExtensionScanService {
   private readonly catalogueByName: ReadonlyMap<string, IExtensionDefinition> = new Map(
@@ -137,15 +145,27 @@ export class ExtensionScanService {
       walk.requestBodyReferences.add(reference);
     }
     for (const [key, child] of Object.entries(node)) {
-      if (!specNodeChildren[kind].isNameMap && key.startsWith('x-')) {
+      const isExtension = !specNodeChildren[kind].isNameMap && key.startsWith('x-');
+      if (isExtension) {
         this.recordSite(key, owner, walk);
-        continue;
       }
-      const childKind = this.resolveChildKind(kind, key);
+      const childKind = isExtension
+        ? this.resolveExtensionKind(kind, key)
+        : this.resolveChildKind(kind, key);
       if (childKind !== null) {
         this.collectSites(child, childKind, [...segments, key], walk);
       }
     }
+  }
+
+  /**
+   * Decides whether an extension's value is entered: only an `x-stainless-override-schema` on a
+   * schema is, as the schema it replaces, so it is read as its owner's kind. Every other extension
+   * value is data.
+   */
+  private resolveExtensionKind(kind: SpecNodeKind, key: string): SpecNodeKind | null {
+    const isOnSchema = nodeKindPlacements[kind]?.includes(ExtensionPlacement.schema) === true;
+    return key === overrideSchemaName && isOnSchema ? kind : null;
   }
 
   /**
@@ -191,6 +211,14 @@ export class ExtensionScanService {
       return this.buildUndocumentedFinding(site.name);
     }
     const placements = this.listNodePlacements(site, requestBodyReferences);
+    if (site.name !== overrideSchemaName && this.isOverridden(site)) {
+      return {
+        code: 'OAS/ExtensionMisplaced',
+        severity: DiagnosticSeverity.warning,
+        message: `${site.name} sits beside x-stainless-override-schema, which replaces this schema, so it is ignored; move it into the override.`,
+        fix: null,
+      };
+    }
     if (!definition.placements.some((placement) => placements.includes(placement))) {
       return {
         code: 'OAS/ExtensionMisplaced',
@@ -199,18 +227,67 @@ export class ExtensionScanService {
         fix: null,
       };
     }
-    const shapeRule = definition.shape === null ? null : extensionShapeRules[definition.shape];
-    if (shapeRule !== null && !shapeRule.isSatisfiedBy(site.node[site.name])) {
+    const shapeProblem = this.findShapeProblem(site, definition);
+    if (shapeProblem !== null) {
       return {
         code: 'OAS/ExtensionShapeInvalid',
         severity: DiagnosticSeverity.warning,
-        message: `${site.name} must be ${shapeRule.description}, so it is ignored.`,
+        message: `${site.name} must be ${shapeProblem}, so it is ignored.`,
         fix: null,
       };
     }
     return this.isHonoured(site, placements, context)
       ? null
       : this.buildNotYetHonouredFinding(definition, context, isWritten);
+  }
+
+  /**
+   * Says what an extension's value must be when it is not: the JSON kind its catalogue row names,
+   * then the two checks a kind cannot express (a schema object, an object schema).
+   *
+   * @returns the expectation, or `null` when the value is well shaped.
+   */
+  private findShapeProblem(site: IExtensionSite, definition: IExtensionDefinition): string | null {
+    const value = site.node[site.name];
+    const shapeRule = definition.shape === null ? null : extensionShapeRules[definition.shape];
+    if (shapeRule !== null && !shapeRule.isSatisfiedBy(value)) {
+      return shapeRule.description;
+    }
+    return this.findValueProblem(site);
+  }
+
+  /**
+   * Checks what no JSON kind expresses: an override must be a schema object, and an empty-object
+   * marker must sit on an object schema or an untyped one.
+   *
+   * @returns the expectation, or `null` when the value meets it.
+   */
+  private findValueProblem(site: IExtensionSite): string | null {
+    if (site.name === overrideSchemaName && !this.isOverridden(site)) {
+      return 'a schema object';
+    }
+    const { type } = site.node;
+    const isTypedNonObject = type !== undefined && type !== 'object';
+    const isEmptyObjectMarker =
+      site.name === 'x-stainless-empty-object' && site.node[site.name] === true;
+    return isEmptyObjectMarker && isTypedNonObject
+      ? 'on a schema whose type is object, or that has no type'
+      : null;
+  }
+
+  /** Whether the node carries an `x-stainless-override-schema` that replaces it: a schema object. */
+  private isOverridden(site: IExtensionSite): boolean {
+    const override = site.node[overrideSchemaName];
+    return (
+      override !== undefined && this.parts.referenceResolverService.toSchema(override) !== null
+    );
+  }
+
+  /**
+   * The pointer of the schema a node stands for: an override value stands where its owner does.
+   */
+  private toReplacedPointer(nodePointer: string): string {
+    return nodePointer.replaceAll(`/${overrideSchemaName}`, '');
   }
 
   /** Whether an extension is honoured where it sits: listed, and inside its scope. */
@@ -230,12 +307,13 @@ export class ExtensionScanService {
     placements: readonly ExtensionPlacement[],
     context: IExtensionScanContext,
   ): boolean {
-    const isDeclaredModelSchema = context.writtenModelReferences.includes(`#${site.nodePointer}`);
+    const schemaPointer = this.toReplacedPointer(site.nodePointer);
+    const isDeclaredModelSchema = context.writtenModelReferences.includes(`#${schemaPointer}`);
     switch (scope) {
       case HonouredExtensionScope.anywhere:
         return true;
       case HonouredExtensionScope.componentSchema:
-        return componentSchemaPointerPattern.test(site.nodePointer);
+        return componentSchemaPointerPattern.test(schemaPointer);
       case HonouredExtensionScope.declaredModelSchema:
         return isDeclaredModelSchema;
       case HonouredExtensionScope.paramsTypeName:
@@ -303,7 +381,8 @@ export class ExtensionScanService {
     requestBodyReferences: ReadonlySet<string>,
   ): readonly ExtensionPlacement[] {
     const placements = [...(nodeKindPlacements[site.kind] ?? [])];
-    if (site.kind === SpecNodeKind.schema && requestBodyReferences.has(`#${site.nodePointer}`)) {
+    const schemaPointer = this.toReplacedPointer(site.nodePointer);
+    if (site.kind === SpecNodeKind.schema && requestBodyReferences.has(`#${schemaPointer}`)) {
       placements.push(ExtensionPlacement.requestBodySchema);
     }
     return [...placements, ...this.listContentPlacements(site.node, placements)];

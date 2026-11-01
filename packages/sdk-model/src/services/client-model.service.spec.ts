@@ -28,6 +28,7 @@ import { MethodExtensionService } from './method-extension.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SpecBindingService } from './spec-binding.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
 import { defaultCasing } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -45,7 +46,11 @@ const clientModelService = new ClientModelService(
   new SpecBindingService(
     openapiModule.specPointerService,
     keyPathService,
-    new MethodExtensionService(schemaDiagnosticService, configModule.keyOwnershipRegistryService),
+    new MethodExtensionService(
+      schemaDiagnosticService,
+      configModule.keyOwnershipRegistryService,
+      new TargetAttributeService(),
+    ),
     schemaDiagnosticService,
   ),
 );

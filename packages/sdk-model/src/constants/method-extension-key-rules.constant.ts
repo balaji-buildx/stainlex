@@ -4,6 +4,7 @@ import type { IExtensionShapeRule } from '../interfaces/i-extension-shape-rule.j
 import {
   booleanRule,
   deprecatedRule,
+  languageListRule,
   skipRule,
   stringRule,
 } from './model-extension-key-rules.constant.js';
@@ -20,10 +21,7 @@ import {
 export const methodExtensionKeyRules: Readonly<Record<string, IExtensionShapeRule>> = {
   path: stringRule,
   skip: skipRule,
-  only: {
-    description: 'a list of languages',
-    isSatisfiedBy: (value) => skipRule.isSatisfiedBy(value) && typeof value !== 'boolean',
-  },
+  only: languageListRule,
   deprecated: deprecatedRule,
   document: booleanRule,
   positional_params: {

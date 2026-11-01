@@ -232,7 +232,7 @@ export class ResponseEnvelopeService {
       code: 'Method/AmbiguousEnvelopeUnwrap',
       severity: DiagnosticSeverity.warning,
       message: `The response has several properties listed in settings.unwrap_response_fields (${matching.join(', ')}), so it is not unwrapped.`,
-      location: this.locate(source.methodTokens, context),
+      location: this.locate(source, [], context),
       target: null,
       fix: 'Set unwrap_response on the method to the property to return.',
     });
@@ -261,7 +261,7 @@ export class ResponseEnvelopeService {
       code: 'Method/MissingEnvelopeUnwrap',
       severity: DiagnosticSeverity.warning,
       message: `unwrap_response names '${property}', which the response does not have, so it is not unwrapped.`,
-      location: this.locate([...source.methodTokens, 'unwrap_response'], context),
+      location: this.locate(source, ['unwrap_response'], context),
       target: null,
       fix: 'Name a property of the response, or remove unwrap_response.',
     });
@@ -273,12 +273,15 @@ export class ResponseEnvelopeService {
    * than ignored silently (P1).
    */
   private reportUnwrapTrue(source: IMethodBindingSource, context: ISdkModelBuildContext): void {
-    const tokens = [...source.methodTokens, 'unwrap_response'];
+    const keyPath =
+      source.annotationPointer === null
+        ? this.keyPathService.format([...source.methodTokens, 'unwrap_response'])
+        : 'x-stainless-method.unwrap_response';
     context.collector.add({
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
-      message: `${this.keyPathService.format(tokens)} is ignored: unwrap_response is a property name or false, so true does not apply.`,
-      location: this.locate(tokens, context),
+      message: `${keyPath} is ignored: unwrap_response is a property name or false, so true does not apply.`,
+      location: this.locate(source, ['unwrap_response'], context),
       target: null,
       fix: 'Set unwrap_response to the property to return, or remove it.',
     });
@@ -297,20 +300,32 @@ export class ResponseEnvelopeService {
       severity: DiagnosticSeverity.error,
       message:
         'unwrap_response is set, but the success response is not a JSON object, so it is not unwrapped.',
-      location: this.locate([...source.methodTokens, 'unwrap_response'], context),
+      location: this.locate(source, ['unwrap_response'], context),
       target: null,
       fix: 'Remove unwrap_response, or set it to false.',
     });
   }
 
-  /** Locates a key of the config. */
+  /**
+   * Locates a method, or one of its keys: in the config, or under the `x-stainless-method` that
+   * declares the method (F8).
+   */
   private locate(
-    keyTokens: readonly string[],
+    source: IMethodBindingSource,
+    keyNames: readonly string[],
     context: ISdkModelBuildContext,
   ): IDiagnosticLocation {
+    if (source.annotationPointer !== null) {
+      return this.specPointerService.locateNode(
+        context.spec.positions,
+        [source.annotationPointer, ...keyNames].join('/'),
+      );
+    }
     return {
       spec: null,
-      config: context.configDocument.positions.positionOf(this.keyPathService.format(keyTokens)),
+      config: context.configDocument.positions.positionOf(
+        this.keyPathService.format([...source.methodTokens, ...keyNames]),
+      ),
     };
   }
 

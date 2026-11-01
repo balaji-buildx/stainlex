@@ -4,6 +4,7 @@ import type { IOpenApiOperation } from '../interfaces/i-openapi-operation.js';
 import type { IOpenApiParameter } from '../interfaces/i-openapi-parameter.js';
 import type { IOpenApiPathItem } from '../interfaces/i-openapi-path-item.js';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '../interfaces/i-openapi-schema.js';
+import type { ReferenceResolverService } from './reference-resolver.service.js';
 
 /** The keys of a path item that hold an operation, in the order the OpenAPI specification lists them. */
 const operationKeys = [
@@ -34,11 +35,17 @@ const extensionKeyPrefix = 'x-';
  * rather than the raw data: a generic walk would rewrite an `example` or `default` payload that
  * happens to contain a `type` array. The input is never mutated; the result is a new tree.
  *
- * A schema carrying a mapping in `x-stainless-override-schema` is replaced by that mapping,
- * normalised in turn (F8): the typed document is what generation reads, so the override applies to
+ * A schema carrying a valid schema object in `x-stainless-override-schema` is replaced by it,
+ * normalised in turn (F8); any other value is left for the extension scan to report: the typed document is what generation reads, so the override applies to
  * the SDK model only, and the mock spec, written from the bundled document, keeps the original.
  */
 export class OpenApiNormaliserService {
+  /**
+   * @param referenceResolverService - tells a valid schema object from any other value, so only a
+   *   well-formed `x-stainless-override-schema` replaces a schema.
+   */
+  constructor(private readonly referenceResolverService: ReferenceResolverService) {}
+
   /**
    * Normalises every schema the typed subset reaches: component schemas, and the schemas of
    * parameters, request bodies and responses.
@@ -129,8 +136,10 @@ export class OpenApiNormaliserService {
 
   private normaliseSchema(schema: IOpenApiSchema): IOpenApiSchema {
     const override = schema['x-stainless-override-schema'];
-    if (typeof override === 'object' && override !== null && !Array.isArray(override)) {
-      return this.normaliseSchema(override);
+    const replacement =
+      override === undefined ? null : this.referenceResolverService.toSchema(override);
+    if (replacement !== null) {
+      return this.normaliseSchema(replacement);
     }
     const normalised: IOpenApiSchema = { ...schema };
     this.applyNullableType(normalised);

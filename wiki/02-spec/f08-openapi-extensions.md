@@ -131,7 +131,17 @@ A pagination purpose has no effect until F13 paginates a method. Decided under D
   language names as keys;
 - `x-stainless-terraform-always-send` beside `required` or `optional` is
   `Terraform/XStainlessAlwaysSendInvalid`; beside no configurability it is kept;
-- `x-stainless-empty-object` makes a schema without a `type` an object.
+- `x-stainless-empty-object` makes a schema without a `type` an object; on a schema of another
+  type it is `OAS/ExtensionShapeInvalid`;
+- a valid `x-stainless-override-schema` is scanned as the schema it replaces, so its own
+  extensions are checked and honoured as if they stood on its owner; an extension beside it is
+  `OAS/ExtensionMisplaced` (generation never reads it), and an override that is not a schema
+  object is `OAS/ExtensionShapeInvalid` and ignored;
+- a `x-stainless-pagination-property` purpose must be one of the documented purposes; its other
+  keys are `Config/NotYetHonoured` (Note: nothing paginates before F13);
+- the Terraform extensions of an inline request-body property, which a body parameter cannot
+  carry, are `Config/NotYetHonoured` (ruling M52);
+- an `x-stainless-naming` category must be a snake_case name.
 
 Still to build:
 - acceptance 4, which needs the Go target ([F23](f23-go.md));
@@ -141,9 +151,8 @@ Still to build:
   declared model, and the array suffix and Go rename on such a schema;
 - the operation placement of `x-stainless-deprecation-message`, the model extensions on a schema
   that is not a declared model, and `x-stainless-param` as `false` or on a parameter;
-- the `x-stainless-pagination-property` keys other than `purpose` (F13);
-- the extensions inside an `x-stainless-override-schema` value, which the scan does not enter, so
-  they are neither checked nor honoured (P1).
+- the `x-stainless-pagination-property` keys other than `purpose`, and request-body Terraform
+  attributes (F13, F29).
 
 ---
 

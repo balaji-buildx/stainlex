@@ -20,4 +20,6 @@ export interface IMethodDeclaration {
   declaration: IMethodConfig;
   /** Where it is declared: its config key, or the `x-stainless-method` key in the spec. */
   location: IDiagnosticLocation;
+  /** As `IMethodBindingSource.annotationPointer`: the annotation's pointer, or `null` in the config. */
+  annotationPointer: string | null;
 }

@@ -78,6 +78,10 @@ export class ClientModelService {
     const organizationName = config.organization.name;
     const options = this.buildOptions(config, keyOrder);
     this.reportMissingSecuritySchemes(options, context);
+    this.specBindingService.reportUnappliedConfigAuth(
+      options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
+      context,
+    );
     return {
       className: this.modelNamingService.resolveTypeName(organizationName, context.casing),
       environmentVariablePrefix: organizationName

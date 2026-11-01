@@ -99,11 +99,13 @@ export class SpecBindingService {
         return [];
       }
       declaredPaths.add(value.path);
+      this.methodExtensionService.reportUnreadKeys(extension, jsonPointer, context);
       return [
         {
           ...target,
           declaration: { ...value.declaration, endpoint: endpoint.key },
           location: this.specPointerService.locateNode(context.spec.positions, jsonPointer),
+          annotationPointer: jsonPointer,
         },
       ];
     });
@@ -141,6 +143,50 @@ export class SpecBindingService {
       authKeyword: auth.scheme_keyword ?? null,
       isBase64Disabled: auth.disable_base64 === true,
     };
+  }
+
+  /**
+   * Reports each config `security_schemes.<name>.x-stainless-auth` that applies to no scheme the
+   * client describes, which would otherwise change nothing silently (P1):
+   * `Security/SchemeNotFound` (Error) for a scheme the spec does not define, and
+   * `Config/NotYetHonoured` (Note: no generated output depends on it) for one no client option
+   * supplies.
+   *
+   * @param describedNames - the schemes the client describes: those its options supply.
+   * @param context - the config, its key order and positions, the spec and the collector.
+   */
+  reportUnappliedConfigAuth(
+    describedNames: readonly string[],
+    context: IModelDeclarationContext,
+  ): void {
+    const specSchemes = context.spec.document.components?.securitySchemes ?? {};
+    const configSchemes = context.config.security_schemes ?? {};
+    for (const name of context.keyOrder.listChildNames(['security_schemes'])) {
+      const hasAuth = configSchemes[name]?.['x-stainless-auth'] !== undefined;
+      if (!hasAuth || describedNames.includes(name)) {
+        continue;
+      }
+      this.reportUnappliedAuth(name, Object.hasOwn(specSchemes, name), context);
+    }
+  }
+
+  /** Reports one config `x-stainless-auth` that applies to no scheme the client describes. */
+  private reportUnappliedAuth(
+    name: string,
+    isInSpec: boolean,
+    context: IModelDeclarationContext,
+  ): void {
+    const keyPath = this.keyPathService.format(['security_schemes', name, 'x-stainless-auth']);
+    context.collector.add({
+      code: isInSpec ? 'Config/NotYetHonoured' : 'Security/SchemeNotFound',
+      severity: isInSpec ? DiagnosticSeverity.note : DiagnosticSeverity.error,
+      message: isInSpec
+        ? `${keyPath} is not honoured: no client option supplies ${name}, so no generated output depends on it.`
+        : `${keyPath} names the security scheme ${name}, which the spec's components.securitySchemes does not define.`,
+      location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+      target: null,
+      fix: null,
+    });
   }
 
   /**

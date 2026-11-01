@@ -14,4 +14,10 @@ export interface IMethodBindingSource {
   methodTokens: readonly string[];
   /** Its declaration, the shorthand read as an object with that `endpoint`. */
   declaration: IMethodConfig;
+  /**
+   * The JSON pointer of the `x-stainless-method` that declares it (F8), where its findings are
+   * located, `<pointer>/<key>` for a key; `null` for a method the config declares, whose findings
+   * are located at its config key.
+   */
+  annotationPointer: string | null;
 }

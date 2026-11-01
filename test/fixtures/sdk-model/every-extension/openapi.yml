@@ -43,6 +43,9 @@ components:
           type: string
           enum: [only]
           x-stainless-const: true
+        version:
+          const: v1
+          x-stainless-nominal: true
         metadata:
           x-stainless-any: true
         settings:
@@ -81,6 +84,11 @@ paths:
           x-stainless-useDefault: true
           x-stainless-soft-required: true
           schema: { type: integer, default: 20 }
+        - name: after
+          in: query
+          schema:
+            type: string
+            x-stainless-pagination-property: { purpose: next_cursor_param }
       responses:
         '200':
           description: The widget.

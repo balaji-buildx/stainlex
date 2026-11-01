@@ -1,8 +1,10 @@
 import type { IJsonObject, JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { OpenApiSchemaNode } from '@stainlex/openapi';
+import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import { paginationPurposes } from '../constants/pagination-purposes.constant.js';
 import type { IExtensionChoiceRule } from '../interfaces/i-extension-choice-rule.js';
+import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { ITerraformPropertyModel } from '../interfaces/i-terraform-property-model.js';
@@ -28,8 +30,9 @@ const computedConfigurabilities: readonly string[] = ['computed', 'computed_opti
  * feature to act on (F8, D31): its pagination purpose (F13) and its Terraform attribute (F29).
  *
  * @remarks
- * - `x-stainless-pagination-property` is read for its `purpose`; one without a string `purpose` is
- *   `OAS/ExtensionShapeInvalid` (Warning). Its other keys belong to F13 and are not read yet.
+ * - `x-stainless-pagination-property` is read for its `purpose`; one without a documented `purpose`
+ *   is `OAS/ExtensionShapeInvalid` (Warning). Its other keys belong to F13 and are reported as
+ *   `Config/NotYetHonoured` (Note: nothing paginates before F13).
  * - A configurability that is not one of the four, or a collection type that is not `list` or
  *   `set`, is `Terraform/XStainlessConfigurabilityInvalid` or `Terraform/XStainlessCollectionInvalid`
  *   (Warning) and ignored.
@@ -76,21 +79,130 @@ export class PropertyExtensionService {
     context: ISpecContext,
   ): string | null {
     const value = typeof node === 'object' ? node['x-stainless-pagination-property'] : undefined;
-    if (value === undefined) {
+    if (value === undefined || !this.isJsonObject(value)) {
       return null;
     }
-    const purpose = this.isJsonObject(value) ? value.purpose : undefined;
-    if (typeof purpose !== 'string') {
+    const extensionPointer = `${jsonPointer}/x-stainless-pagination-property`;
+    this.reportUnreadPaginationKeys(value, extensionPointer, context);
+    const { purpose } = value;
+    if (typeof purpose === 'string' && paginationPurposes.includes(purpose)) {
+      return purpose;
+    }
+    this.schemaDiagnosticService.report(context, {
+      code: 'OAS/ExtensionShapeInvalid',
+      severity: DiagnosticSeverity.warning,
+      message: 'x-stainless-pagination-property must name a documented purpose, so it is ignored.',
+      jsonPointer: purpose === undefined ? extensionPointer : `${extensionPointer}/purpose`,
+      fix: `Use one of: ${paginationPurposes.join(', ')}.`,
+    });
+    return null;
+  }
+
+  /**
+   * Reads the fields a path, query, header or cookie parameter carries for F19 and F13: its
+   * schema's `default`, whether `x-stainless-useDefault` sends it, and its schema's pagination
+   * purpose, each from the schema itself or else from the schema its `$ref` chain ends at.
+   *
+   * @param parameter - the parameter.
+   * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
+   * @param schemaPointer - where the parameter's own schema is written.
+   * @param context - the spec and the collector.
+   * @returns the parameter's carried fields.
+   */
+  readParameterExtensions(
+    parameter: IOpenApiParameter,
+    resolved: IOpenApiSchema | null,
+    schemaPointer: string,
+    context: ISpecContext,
+  ): Pick<IParameterModel, 'defaultValue' | 'isDefaultSent' | 'paginationPurpose'> {
+    const { schema } = parameter;
+    const isOwnPurpose = schema?.['x-stainless-pagination-property'] !== undefined;
+    return {
+      defaultValue: schema?.default ?? resolved?.default ?? null,
+      isDefaultSent: parameter['x-stainless-useDefault'] === true,
+      paginationPurpose: isOwnPurpose
+        ? this.readPaginationPurpose(schema, schemaPointer, context)
+        : this.readReferencedPurpose(schema, resolved, context),
+    };
+  }
+
+  /**
+   * Reads a parameter's schema with the parameter's own `x-stainless-empty-object` applied to the
+   * schema its `$ref` chain ends at: the flag is about that object, not about the reference.
+   *
+   * @param parameter - the parameter.
+   * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
+   * @returns the schema to type the parameter from.
+   */
+  applyParameterEmptyObject(
+    parameter: IOpenApiParameter,
+    resolved: IOpenApiSchema | null,
+  ): IOpenApiSchema | undefined {
+    const { schema } = parameter;
+    if (parameter['x-stainless-empty-object'] !== true || schema === undefined) {
+      return schema;
+    }
+    return { ...(resolved ?? schema), 'x-stainless-empty-object': true };
+  }
+
+  /**
+   * Reads the pagination purpose of the schema a parameter schema's `$ref` names, located there.
+   */
+  private readReferencedPurpose(
+    schema: IOpenApiSchema | undefined,
+    resolved: IOpenApiSchema | null,
+    context: ISpecContext,
+  ): string | null {
+    const reference = schema?.$ref;
+    return reference === undefined || resolved === null
+      ? null
+      : this.readPaginationPurpose(resolved, reference.slice('#'.length), context);
+  }
+
+  /**
+   * Reports, at a request-body property, the Terraform extensions its body parameter cannot carry:
+   * a parameter has no Terraform attribute (ruling M52; F29 is a phase 5 target).
+   *
+   * @param property - the body property, with what its Terraform extensions say.
+   * @param jsonPointer - where the property's schema is written.
+   * @param context - the spec and the collector.
+   */
+  reportUncarriedTerraform(
+    property: IPropertyModel,
+    jsonPointer: string,
+    context: ISpecContext,
+  ): void {
+    if (property.terraform === null) {
+      return;
+    }
+    this.schemaDiagnosticService.report(context, {
+      code: 'Config/NotYetHonoured',
+      severity: DiagnosticSeverity.note,
+      message: `The Terraform extensions of the request-body property ${property.wireName} are not honoured yet (F29); no generated target writes them.`,
+      jsonPointer,
+      fix: null,
+    });
+  }
+
+  /**
+   * Reports each `x-stainless-pagination-property` key other than `purpose`, which pagination
+   * (F13) reads and the SDK model does not carry yet. Nothing paginates before F13, so no generated
+   * output depends on them: a Note.
+   */
+  private reportUnreadPaginationKeys(
+    value: IJsonObject,
+    extensionPointer: string,
+    context: ISpecContext,
+  ): void {
+    for (const key of Object.keys(value).filter((name) => name !== 'purpose')) {
       this.schemaDiagnosticService.report(context, {
-        code: 'OAS/ExtensionShapeInvalid',
-        severity: DiagnosticSeverity.warning,
-        message: 'x-stainless-pagination-property must name its purpose, so it is ignored.',
-        jsonPointer: `${jsonPointer}/x-stainless-pagination-property`,
-        fix: 'Add purpose, for example next_cursor_field.',
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.note,
+        message: `x-stainless-pagination-property.${key} is not honoured yet (F13); nothing paginates until it is.`,
+        jsonPointer: `${extensionPointer}/${key}`,
+        fix: null,
       });
-      return null;
     }
-    return purpose;
   }
 
   /** Reads the three Terraform extensions, or `null` when the schema sets none. */

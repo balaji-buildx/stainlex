@@ -5,6 +5,7 @@ import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 import { jsonMediaType } from '../constants/openapi.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
@@ -45,45 +46,39 @@ export class MethodTypeNamingService {
   /**
    * Names a method's params type and claims it.
    *
-   * @param typePrefix - the resource's type prefix.
-   * @param methodTokens - the method's config key tokens, ending with its name.
+   * @param source - the method: its resource's type prefix, its key tokens ending with its name, and
+   *   where its findings are located.
    * @param endpoint - the endpoint, whose request body may name the type.
    * @param context - the build context, whose claimed names this name joins.
    * @returns the unique name.
    */
   claimParamsTypeName(
-    typePrefix: string,
-    methodTokens: readonly string[],
+    source: IMethodBindingSource,
     endpoint: IEndpoint,
     context: ISdkModelBuildContext,
   ): string {
-    const methodName = methodTokens.at(-1) ?? '';
+    const methodName = source.methodTokens.at(-1) ?? '';
     const name =
       this.readParamsExtension(endpoint, context) ??
-      this.modelNamingService.resolveParamsTypeName(typePrefix, methodName, context.casing);
-    return this.claim(name, 'Params', methodTokens, context);
+      this.modelNamingService.resolveParamsTypeName(source.typePrefix, methodName, context.casing);
+    return this.claim(name, 'Params', source, context);
   }
 
   /**
    * Names a method's response type and claims it.
    *
-   * @param typePrefix - the resource's type prefix.
-   * @param methodTokens - the method's config key tokens, ending with its name.
+   * @param source - the method, as `claimParamsTypeName` takes it.
    * @param context - the build context, whose claimed names this name joins.
    * @returns the unique name.
    */
-  claimResponseTypeName(
-    typePrefix: string,
-    methodTokens: readonly string[],
-    context: ISdkModelBuildContext,
-  ): string {
-    const methodName = methodTokens.at(-1) ?? '';
+  claimResponseTypeName(source: IMethodBindingSource, context: ISdkModelBuildContext): string {
+    const methodName = source.methodTokens.at(-1) ?? '';
     const name = this.modelNamingService.resolveResponseTypeName(
-      typePrefix,
+      source.typePrefix,
       methodName,
       context.casing,
     );
-    return this.claim(name, 'Response', methodTokens, context);
+    return this.claim(name, 'Response', source, context);
   }
 
   /**
@@ -91,14 +86,14 @@ export class MethodTypeNamingService {
    *
    * @param parameters - the method's parameters.
    * @param paramsTypeName - the params type's name, or `null` when there is none.
-   * @param methodTokens - the method's config key tokens, where a collision is located.
+   * @param source - the method, where a collision is located.
    * @param context - the build context: the casing and the collector.
    * @returns the parameters, the non-positional ones with their nested objects named.
    */
   nameNestedParams(
     parameters: readonly IParameterModel[],
     paramsTypeName: string | null,
-    methodTokens: readonly string[],
+    source: IMethodBindingSource,
     context: ISdkModelBuildContext,
   ): IParameterModel[] {
     if (paramsTypeName === null) {
@@ -107,7 +102,7 @@ export class MethodTypeNamingService {
     const scope = this.nestedTypeNamingService.createNestedScope(
       paramsTypeName,
       context.casing,
-      this.locateMethod(methodTokens, context),
+      this.locateMethod(source, context),
       context.collector,
     );
     const takenNames: string[] = [];
@@ -132,14 +127,14 @@ export class MethodTypeNamingService {
    *
    * @param responseType - the response type, or `null`.
    * @param responseTypeName - its inferred name, or `null` when it is a model or absent.
-   * @param methodTokens - the method's config key tokens, where a collision is located.
+   * @param source - the method, where a collision is located.
    * @param context - the build context: the casing and the collector.
    * @returns the response type, its properties' nested objects named.
    */
   nameNestedResponse(
     responseType: TypeReference | null,
     responseTypeName: string | null,
-    methodTokens: readonly string[],
+    source: IMethodBindingSource,
     context: ISdkModelBuildContext,
   ): TypeReference | null {
     const isInterface =
@@ -156,21 +151,26 @@ export class MethodTypeNamingService {
         this.nestedTypeNamingService.createNestedScope(
           responseTypeName,
           context.casing,
-          this.locateMethod(methodTokens, context),
+          this.locateMethod(source, context),
           context.collector,
         ),
       ),
     };
   }
 
-  /** Locates a method's findings at its config key. */
+  /** Locates a method's findings at its config key, or at its `x-stainless-method` (F8). */
   private locateMethod(
-    methodTokens: readonly string[],
+    source: IMethodBindingSource,
     context: ISdkModelBuildContext,
   ): IDiagnosticLocation {
+    if (source.annotationPointer !== null) {
+      return this.specPointerService.locateNode(context.spec.positions, source.annotationPointer);
+    }
     return {
       spec: null,
-      config: context.configDocument.positions.positionOf(this.keyPathService.format(methodTokens)),
+      config: context.configDocument.positions.positionOf(
+        this.keyPathService.format(source.methodTokens),
+      ),
     };
   }
 
@@ -212,11 +212,11 @@ export class MethodTypeNamingService {
   private claim(
     name: string,
     role: string,
-    methodTokens: readonly string[],
+    source: IMethodBindingSource,
     context: ISdkModelBuildContext,
   ): string {
-    const location = this.locateMethod(methodTokens, context);
-    const methodPath = methodTokens.filter((_token, index) => index % 2 === 1).join('.');
+    const location = this.locateMethod(source, context);
+    const methodPath = source.methodTokens.filter((_token, index) => index % 2 === 1).join('.');
     if (!/^[A-Za-z_$]/.test(name)) {
       context.collector.add({
         code: 'Schema/CannotInferName',
@@ -226,7 +226,7 @@ export class MethodTypeNamingService {
         target: null,
         fix: 'Give the resource and method names that start with a letter.',
       });
-      return this.claim(`Unnamed${role}`, role, methodTokens, context);
+      return this.claim(`Unnamed${role}`, role, source, context);
     }
     if (context.declaredModelNames.has(name)) {
       context.collector.add({

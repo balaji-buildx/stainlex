@@ -179,6 +179,7 @@ function createExtensionScanService(
       keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
       unhonouredKeyReportService: configModule.unhonouredKeyReportService,
       specReachabilityService,
+      referenceResolverService: openapiModule.referenceResolverService,
     },
     honouredExtensions,
   );
@@ -258,9 +259,10 @@ function createModelDeclarationService(
     'typeReferenceService' | 'modelNamingService' | 'schemaDiagnosticService' | 'keyPathService'
   >,
 ): ModelDeclarationService {
+  const targetAttributeService = new TargetAttributeService();
   const modelAttributeService = new ModelAttributeService(
     shared.schemaDiagnosticService,
-    new TargetAttributeService(),
+    targetAttributeService,
   );
   return new ModelDeclarationService({
     ...shared,
@@ -271,6 +273,7 @@ function createModelDeclarationService(
       openapiModule.specPointerService,
       shared.schemaDiagnosticService,
       modelAttributeService,
+      targetAttributeService,
     ),
   });
 }
@@ -336,7 +339,11 @@ function createSpecBindingParts(
   const specBindingService = new SpecBindingService(
     openapiModule.specPointerService,
     keyPathService,
-    new MethodExtensionService(schemaDiagnosticService, configModule.keyOwnershipRegistryService),
+    new MethodExtensionService(
+      schemaDiagnosticService,
+      configModule.keyOwnershipRegistryService,
+      new TargetAttributeService(),
+    ),
     schemaDiagnosticService,
   );
   return {

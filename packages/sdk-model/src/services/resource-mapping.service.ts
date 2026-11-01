@@ -91,6 +91,7 @@ export class ResourceMappingService {
         name,
         declaration: this.readDeclaration(scope, name),
         location: this.locate([...scope.keyTokens, 'methods', name], context),
+        annotationPointer: null,
       }));
     const specMethods = context.specMethodDeclarations.filter(
       ({ resourceKeyTokens }) => this.keyPathService.format(resourceKeyTokens) === resourcePath,
@@ -128,7 +129,12 @@ export class ResourceMappingService {
       ? null
       : {
           ...this.methodBindingService.bindMethod(
-            { typePrefix: scope.typePrefix, methodTokens, declaration },
+            {
+              typePrefix: scope.typePrefix,
+              methodTokens,
+              declaration,
+              annotationPointer: method.annotationPointer,
+            },
             endpoint,
             context,
           ),

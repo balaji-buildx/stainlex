@@ -38,6 +38,7 @@ const defaultSource: IMethodBindingSource = {
   typePrefix: 'Account',
   methodTokens: ['resources', 'accounts', 'methods', 'retrieve'],
   declaration: {},
+  annotationPointer: null,
 };
 
 /**

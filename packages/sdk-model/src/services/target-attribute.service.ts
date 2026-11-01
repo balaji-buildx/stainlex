@@ -1,4 +1,10 @@
-import { type IMethodConfig, type IResourceConfig, languageNames } from '@stainlex/config';
+import {
+  type IJsonObject,
+  type IMethodConfig,
+  type IResourceConfig,
+  type JsonValue,
+  languageNames,
+} from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
@@ -19,7 +25,9 @@ const defaultMessageKey = 'default';
  * Targets are the config reference's language names, in its order, with `node` folded into
  * `typescript`, so `excludedTargets` reads the same whoever built it and a writer compares one
  * spelling. The model reader (`ModelAttributeService`) uses the `skip` and `only` readers here too, so
- * models, resources and methods read a language list the same way.
+ * models, resources and methods read a language list the same way. The extension readers
+ * (`ModelExtensionService`, `MethodExtensionService`) read the same keys from untrusted JSON with
+ * `readText`, `readTextList` and `readDeprecated` (ruling M53).
  */
 export class TargetAttributeService {
   /**
@@ -127,5 +135,52 @@ export class TargetAttributeService {
         return message === undefined ? [] : [{ target, message }];
       }),
     };
+  }
+
+  /**
+   * Reads a text value of untrusted JSON, such as an extension's `to`.
+   *
+   * @param value - the value, if there is one.
+   * @returns it when it is a string, else `undefined`.
+   */
+  readText(value: JsonValue | undefined): string | undefined {
+    return typeof value === 'string' ? value : undefined;
+  }
+
+  /**
+   * Reads a list of text values of untrusted JSON, such as an extension's `only`.
+   *
+   * @param value - the value, if there is one.
+   * @returns its strings, in order, when it is a list, else `undefined`.
+   */
+  readTextList(value: JsonValue | undefined): string[] | undefined {
+    return value !== undefined && Array.isArray(value)
+      ? value.flatMap((item: JsonValue) => (typeof item === 'string' ? [item] : []))
+      : undefined;
+  }
+
+  /**
+   * Reads a `deprecated` value of untrusted JSON: a message, or a map of messages by language.
+   *
+   * @param value - the value, if there is one.
+   * @returns the message or the map of its string entries, else `undefined`.
+   */
+  readDeprecated(
+    value: JsonValue | undefined,
+  ): string | Readonly<Record<string, string>> | undefined {
+    if (value === undefined || typeof value === 'string') {
+      return value;
+    }
+    return this.isJsonObject(value)
+      ? Object.fromEntries(
+          Object.entries(value).flatMap(([language, message]) =>
+            typeof message === 'string' ? [[language, message]] : [],
+          ),
+        )
+      : undefined;
+  }
+
+  private isJsonObject(value: JsonValue): value is IJsonObject {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 }

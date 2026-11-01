@@ -65,14 +65,18 @@ export function createOpenapiModule(
     specDiagnosticService,
     remoteDocumentFetcher,
   );
-  const componentPlacementService = new ComponentPlacementService(
+  const referenceResolverService = new ReferenceResolverService(
+    ajv,
     specPointerService,
     specDiagnosticService,
   );
   const stageParts = {
     specPointerService,
     specDiagnosticService,
-    componentPlacementService,
+    componentPlacementService: new ComponentPlacementService(
+      specPointerService,
+      specDiagnosticService,
+    ),
     referenceTargetService,
     originMappedPositionIndexService: new OriginMappedPositionIndexService(),
   };
@@ -85,18 +89,14 @@ export function createOpenapiModule(
       specCombinerService: createSpecCombinerService(stageParts),
       specTransformService: createSpecTransformService(stageParts),
       originMappedPositionIndexService: stageParts.originMappedPositionIndexService,
-      openApiNormaliserService: new OpenApiNormaliserService(),
+      openApiNormaliserService: new OpenApiNormaliserService(referenceResolverService),
       specConstructReportService: new SpecConstructReportService(
         specDiagnosticService,
         specPointerService,
       ),
       specDiagnosticService,
     }),
-    referenceResolverService: new ReferenceResolverService(
-      ajv,
-      specPointerService,
-      specDiagnosticService,
-    ),
+    referenceResolverService,
     inputHashService: new InputHashService(),
     specPointerService,
     transformTargetService: new TransformTargetService(specPointerService),

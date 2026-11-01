@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { IDiagnostic } from '@stainlex/diagnostics';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
@@ -15,7 +14,7 @@ import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
-import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
+import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/sdk-model/every-extension/', import.meta.url),
@@ -35,7 +34,7 @@ interface IExtensionFieldCase {
   assertField: (model: ISdkModel) => void;
 }
 
-let build: { model: ISdkModel; diagnostics: readonly IDiagnostic[] };
+let build: IInlineBuild;
 
 beforeAll(async () => {
   build = await buildInlineSdkModel(fixtureSpec, fixtureConfig);
@@ -180,6 +179,10 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
     name: 'x-stainless-nominal',
     assertField: (model): void => {
       expect(kindEnum(model).isNominal).toBe(true);
+      expect(typeOf(model, 'version')).toMatchObject({
+        kind: TypeReferenceKind.constant,
+        isNominal: true,
+      });
     },
   },
   {
@@ -193,6 +196,7 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
     name: 'x-stainless-pagination-property',
     assertField: (model): void => {
       expect(findProperty(model, 'next_page').paginationPurpose).toBe('next_cursor_field');
+      expect(findMethod(model, 'list').parameters[1]?.paginationPurpose).toBe('next_cursor_param');
     },
   },
   {

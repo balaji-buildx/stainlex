@@ -101,20 +101,45 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    * body's properties, a model's definition), not the type a use of it should name.
    */
   resolveSchema(schema: IOpenApiSchema, context: ISpecContext): IOpenApiSchema | null {
+    return this.followReferences(schema, context, true);
+  }
+
+  /**
+   * Follows a schema's `$ref` chain as `resolveSchema` does, without reporting anything: for a
+   * second read of a schema whose type build reports a dangling or looping reference.
+   *
+   * @param schema - a schema that may be a bare reference.
+   * @param context - the spec.
+   * @returns the first schema in the chain that is not a reference, or `null`.
+   */
+  findSchema(schema: IOpenApiSchema, context: ISpecContext): IOpenApiSchema | null {
+    return this.followReferences(schema, context, false);
+  }
+
+  /**
+   * Follows a `$ref` chain to the first schema that is not a reference.
+   *
+   * @param isReported - whether a dangling hop and a loop are reported.
+   */
+  private followReferences(
+    schema: IOpenApiSchema,
+    context: ISpecContext,
+    isReported: boolean,
+  ): IOpenApiSchema | null {
     const followedReferences: string[] = [];
     let current: IOpenApiSchema | null = schema;
     while (current?.$ref !== undefined) {
       const reference: string = current.$ref;
       if (followedReferences.includes(reference)) {
-        const isDirect = reference === followedReferences.at(-1);
-        this.parts.schemaDiagnosticService.reportLoop(context, reference, isDirect);
+        if (isReported) {
+          const isDirect = reference === followedReferences.at(-1);
+          this.parts.schemaDiagnosticService.reportLoop(context, reference, isDirect);
+        }
         return null;
       }
-      current = this.parts.referenceResolverService.resolve(
-        context.spec,
-        reference,
-        context.collector,
-      );
+      current = isReported
+        ? this.parts.referenceResolverService.resolve(context.spec, reference, context.collector)
+        : this.parts.referenceResolverService.lookUp(context.spec, reference);
       followedReferences.push(reference);
     }
     return current;
