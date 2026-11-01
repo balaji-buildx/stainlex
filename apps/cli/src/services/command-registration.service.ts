@@ -1,12 +1,16 @@
+import type { ITargetOutputPath } from '@stainlex/config';
 import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
-import type { Command } from 'commander';
+import { type Command, InvalidArgumentError, Option } from 'commander';
 
 import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
+import { OutputFormat } from '../enums/output-format.enum.js';
 import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-available.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
+import type { ILintCommandOptions } from '../interfaces/i-lint-command-options.js';
 import type { ISchemaCommandOptions } from '../interfaces/i-schema-command-options.js';
+import type { IWorkspaceInitCommandOptions } from '../interfaces/i-workspace-init-command-options.js';
 import { cliResultSchema } from '../schemas/cli-result.schema.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
@@ -16,9 +20,11 @@ import type { ExitCodeService } from './exit-code.service.js';
  * code on the run.
  *
  * @remarks
- * - `build` and `lint` run the pipeline and print the outcome; `spec --transformed` prints the spec
- *   after `openapi.transforms`; `schema` prints the config schema and `schema --result` the
- *   `--format json` result schema. Every other F42 command answers "lands in phase N".
+ * - `build` and `lint` run the pipeline and print the outcome; `lint --watch` prints one outcome
+ *   per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
+ *   `schema` prints the config schema and `schema --result` the `--format json` result schema;
+ *   `workspace init` writes the workspace file and `workspace status` prints the discovered
+ *   workspace. Every other F42 command answers "lands in phase N".
  * - The working commands come first, so help lists them before the later-phase ones.
  * - Every command reads the global flags through `optsWithGlobals`, so they may come before or
  *   after it.
@@ -50,8 +56,11 @@ export class CommandRegistrationService {
     program
       .command('lint')
       .description('Load the config and spec and print diagnostics only.')
-      .action((_options, command: Command) =>
-        this.runPipeline(commandRun, command, (request) => stainlexCore.lint(request)),
+      .option('--watch', 'lint again after every change to the files the last run read', false)
+      .action((options: ILintCommandOptions, command: Command) =>
+        options.watch
+          ? this.runLintWatch(commandRun, command)
+          : this.runPipeline(commandRun, command, (request) => stainlexCore.lint(request)),
       );
     program
       .command('schema')
@@ -67,7 +76,95 @@ export class CommandRegistrationService {
       .description('Print the spec after openapi.transforms.')
       .requiredOption('--transformed', 'print the spec after openapi.transforms')
       .action((_options, command: Command) => this.runSpecTransform(commandRun, command));
+    this.addWorkspaceCommands(program, commandRun);
     this.addLaterPhaseCommands(program);
+  }
+
+  /**
+   * Adds `workspace init` and `workspace status`. `--spec` and `--config` are the global flags.
+   */
+  private addWorkspaceCommands(program: Command, commandRun: ICommandRun): void {
+    const workspace = program
+      .command('workspace')
+      .description('Create or show the workspace file.');
+    workspace
+      .command('init')
+      .description('Write .stainless/workspace.json in the current directory; never overwrites.')
+      .addOption(
+        new Option('--output-path <target=dir>', "a target's output directory; repeatable")
+          .argParser((value: string, previous: ITargetOutputPath[]) =>
+            this.parseOutputPath(value, previous),
+          )
+          .default([]),
+      )
+      .action((options: IWorkspaceInitCommandOptions, command: Command) => {
+        const globals = command.optsWithGlobals<ICliOptions>();
+        const written = commandRun.stainlexCore.initWorkspace({
+          directory: commandRun.startDirectory,
+          specPaths: globals.spec,
+          configPath: globals.config ?? null,
+          targetOutputPaths: options.outputPath,
+        });
+        this.diagnosticsReporterService.reportWorkspace(written, globals.format, true);
+      });
+    workspace
+      .command('status')
+      .description('Print the workspace a run here would use.')
+      .action((_options, command: Command) => {
+        const globals = command.optsWithGlobals<ICliOptions>();
+        const discovered = commandRun.stainlexCore.describeWorkspace(
+          this.toBuildRequest(globals, commandRun.startDirectory),
+        );
+        this.diagnosticsReporterService.reportWorkspace(discovered, globals.format, false);
+      });
+  }
+
+  /**
+   * Parses one `--output-path <target>=<dir>`.
+   *
+   * @param value - the flag's value.
+   * @param previous - the entries parsed so far.
+   * @returns them with this one appended.
+   * @throws InvalidArgumentError, a usage error (exit `2`), when the value has no target or no
+   *   directory, or names a target already given.
+   */
+  private parseOutputPath(value: string, previous: ITargetOutputPath[]): ITargetOutputPath[] {
+    const separatorIndex = value.indexOf('=');
+    const target = value.slice(0, separatorIndex);
+    const outputPath = value.slice(separatorIndex + 1);
+    if (separatorIndex <= 0 || outputPath === '') {
+      throw new InvalidArgumentError('Expected <target>=<dir>, for example typescript=sdks/ts.');
+    }
+    if (previous.some((entry) => entry.target === target)) {
+      throw new InvalidArgumentError(`The target ${target} is given more than once.`);
+    }
+    return [...previous, { target, outputPath }];
+  }
+
+  /**
+   * Runs `lint --watch`: prints each run's outcome and each fault until the first SIGINT or
+   * SIGTERM, whose exit code (`130`, `143`) the run then ends with.
+   *
+   * @throws CommanderError, a usage error (exit `2`), under `--format json`: one JSON document
+   *   cannot hold several runs, and `jsonl` has not landed.
+   */
+  private async runLintWatch(commandRun: ICommandRun, command: Command): Promise<void> {
+    const options = command.optsWithGlobals<ICliOptions>();
+    if (options.format !== OutputFormat.pretty) {
+      command.error(
+        'error: lint --watch prints --format pretty only; a JSON stream lands with --format jsonl.',
+        { exitCode: ExitCode.usage, code: 'stainlex.watchFormat' },
+      );
+    }
+    await commandRun.stainlexCore.watchLint(
+      this.toBuildRequest(options, commandRun.startDirectory),
+      (outcome) => {
+        const exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
+        this.diagnosticsReporterService.reportOutcome(outcome, options.format, exitCode);
+      },
+      (error) => this.diagnosticsReporterService.reportError(error, options.debug),
+      commandRun.interruptSignal,
+    );
   }
 
   /**

@@ -22,6 +22,7 @@ import { KeyPathService } from './services/key-path.service.js';
 import { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
 import { WorkspaceDiscoveryService } from './services/workspace-discovery.service.js';
 import { WorkspaceFileReaderService } from './services/workspace-file-reader.service.js';
+import { WorkspaceFileWriterService } from './services/workspace-file-writer.service.js';
 
 /**
  * Wires the config package: constructs its services and hands them to the composition root.
@@ -39,16 +40,13 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
   const keyPathService = new KeyPathService();
   const keyOwnershipRegistryService = new KeyOwnershipRegistryService(keyOwnership, keyPathService);
   const configDiagnosticService = new ConfigDiagnosticService();
+  const workspaceDiscoveryService = new WorkspaceDiscoveryService(
+    new WorkspaceFileReaderService(yamlSourceService, ajv, configDiagnosticService, keyPathService),
+    configDiagnosticService,
+  );
   return {
-    workspaceDiscoveryService: new WorkspaceDiscoveryService(
-      new WorkspaceFileReaderService(
-        yamlSourceService,
-        ajv,
-        configDiagnosticService,
-        keyPathService,
-      ),
-      configDiagnosticService,
-    ),
+    workspaceDiscoveryService,
+    workspaceFileWriterService: new WorkspaceFileWriterService(workspaceDiscoveryService),
     configLoaderService: new ConfigLoaderService(
       yamlSourceService,
       keyPathService,

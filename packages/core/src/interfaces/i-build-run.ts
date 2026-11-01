@@ -18,4 +18,11 @@ export interface IBuildRun {
    * from the start directory until discovery returns, then from the workspace.
    */
   pathScope: IRelativePathScope;
+  /**
+   * The local files the run has read so far, absolute and POSIX: the workspace file, the config
+   * and the root specs once discovery returns, then every file the specs' `$ref`s reached.
+   */
+  inputPaths: string[];
+  /** Whether `inputPaths` is complete: discovery returned and the spec loaded. */
+  areInputPathsComplete: boolean;
 }

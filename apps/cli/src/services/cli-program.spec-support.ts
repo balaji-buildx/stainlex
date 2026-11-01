@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 
+import type { IStainlexCore } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 
 import type { IHostProcess } from '../interfaces/i-host-process.js';
@@ -32,3 +33,18 @@ export class CapturingReporter extends DiagnosticsReporterService {
     this.stderr += text;
   }
 }
+
+/** Fails a spec loudly when a command calls a pipeline method the spec did not expect. */
+function failUncalled(): never {
+  throw new Error('This spec does not expect the command to call this pipeline method.');
+}
+
+/** The workspace and watch methods of a fake pipeline whose spec runs other commands. */
+export const uncalledWorkspaceMethods: Pick<
+  IStainlexCore,
+  'initWorkspace' | 'describeWorkspace' | 'watchLint'
+> = {
+  initWorkspace: failUncalled,
+  describeWorkspace: failUncalled,
+  watchLint: failUncalled,
+};

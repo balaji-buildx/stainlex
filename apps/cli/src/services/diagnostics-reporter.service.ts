@@ -1,4 +1,4 @@
-import type { IJsonObject } from '@stainlex/config';
+import type { IJsonObject, IWorkspace } from '@stainlex/config';
 import type { IBuildOutcome, ISpecOutcome, IWrittenTarget } from '@stainlex/core';
 import {
   DomainException,
@@ -15,6 +15,7 @@ import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.c
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
+import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 
 /**
  * The CLI's only writer to stdout and stderr (conventions §3, P6).
@@ -28,6 +29,8 @@ import type { IJsonReport } from '../interfaces/i-json-report.js';
  * - `spec --transformed` prints the document on stdout, YAML under `pretty` and JSON under `json`,
  *   and its diagnostics on stderr: each one under `pretty`, F4's JSON array under `json`.
  * - `schema` prints a JSON schema on stdout.
+ * - `workspace init` and `workspace status` print the workspace on stdout: a line per field under
+ *   `pretty`, {@link IWorkspaceStatusReport} under `json`.
  * - A run that never produced an outcome (a usage error, an internal fault) is reported on stderr,
  *   in either format.
  * - Every write is one string with LF line endings, so output is the same on every platform (P3).
@@ -104,6 +107,40 @@ export class DiagnosticsReporterService {
   }
 
   /**
+   * Prints a workspace: the one `workspace status` discovered, or the one `workspace init` wrote.
+   *
+   * @param workspace - the workspace, every path relative to its root.
+   * @param format - `--format`.
+   * @param isWritten - whether `workspace init` just wrote its file, which `pretty` says first.
+   */
+  reportWorkspace(workspace: IWorkspace, format: OutputFormat, isWritten: boolean): void {
+    const report: IWorkspaceStatusReport = {
+      workspaceFile: workspace.workspaceFilePath,
+      config: workspace.configPath,
+      specs: workspace.specPaths,
+      targets: workspace.targetOutputPaths.map((targetOutputPath) => ({
+        target: targetOutputPath.target,
+        outputPath: targetOutputPath.outputPath,
+      })),
+      generatorVersion: workspace.generatorVersion,
+    };
+    if (format === OutputFormat.json) {
+      this.writeJson(report);
+      return;
+    }
+    const targets = report.targets.map(({ target, outputPath }) => `${target} -> ${outputPath}`);
+    const lines = [
+      ...(isWritten ? [`Wrote ${report.workspaceFile ?? 'the workspace file'}.`] : []),
+      `Workspace file: ${report.workspaceFile ?? 'none'}`,
+      `Config: ${report.config}`,
+      `Specs: ${report.specs.length === 0 ? 'none' : report.specs.join(', ')}`,
+      `Targets: ${targets.length === 0 ? 'none' : targets.join(', ')}`,
+      `Generator version: ${report.generatorVersion ?? 'not pinned'}`,
+    ];
+    this.writeOut(`${lines.join('\n')}\n`);
+  }
+
+  /**
    * Prints a run that threw.
    *
    * @param error - what was thrown.
@@ -149,7 +186,9 @@ export class DiagnosticsReporterService {
   /**
    * Writes one JSON document on stdout: two-space indented, ending in a line feed.
    */
-  private writeJson(document: IJsonReport | SchemaObject | IJsonObject): void {
+  private writeJson(
+    document: IJsonReport | IWorkspaceStatusReport | SchemaObject | IJsonObject,
+  ): void {
     this.writeOut(`${JSON.stringify(document, null, 2)}\n`);
   }
 

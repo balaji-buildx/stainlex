@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 
 import { createArtefactsModule } from '@stainlex/artefacts';
-import { createConfigModule, stainlessConfigSchema } from '@stainlex/config';
-import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import { createConfigModule, type IConfigModule, stainlessConfigSchema } from '@stainlex/config';
+import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
@@ -12,6 +12,7 @@ import { createWriterKitModule } from '@stainlex/writer-kit';
 
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
+import { watchDebounceMs } from './constants/watch-debounce.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
@@ -20,8 +21,11 @@ import { BuildService } from './services/build.service.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
+import { LintWatchService } from './services/lint-watch.service.js';
+import { NodeFileWatcher } from './services/node.file-watcher.js';
 import { TargetBuildService } from './services/target-build.service.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
+import { WorkspaceService } from './services/workspace.service.js';
 
 /**
  * The composition root: joins every package's module and binds each port to its adapter
@@ -36,7 +40,8 @@ import { WorkspaceRelativePathService } from './services/workspace-relative-path
  *   check commands' trees and every Prism the mock-server adapter has running, starting ones too.
  * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
  *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
- *   the spec loader calls only under `--allow-remote-refs` (D35); `IClock` and `IRandom` to
+ *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to
+ *   `NodeFileWatcher`, which only `lint --watch` starts; `IClock` and `IRandom` to
  *   `options`. Nothing in M0 reads the clock yet; it is bound here so the first stage that needs
  *   time takes it from the port rather than from `Date`.
  * - There is no dependency-injection framework. Each module is created once, so a stateless service
@@ -85,11 +90,51 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     build: (request) => buildService.build(request),
     lint: (request) => buildService.lint(request),
     transformSpec: (request) => buildService.transformSpec(request),
+    ...createWorkspaceAndWatchMethods(
+      buildService,
+      configModule,
+      diagnosticsModule,
+      workspaceRelativePathService,
+    ),
     stop: () => childProcessService.stopAll(),
     kill: (): void => {
       childProcessService.killAllNow();
       mockServer.killAll();
     },
+  };
+}
+
+/**
+ * Binds `workspace init`, `workspace status` and `lint --watch`, with `IFileWatcher` bound to
+ * `NodeFileWatcher`.
+ *
+ * @param buildService - runs each `lint` the watch starts.
+ * @param configModule - discovery and the workspace file writer.
+ * @param diagnosticsModule - the collector factory discovery needs.
+ * @param workspaceRelativePathService - makes the workspace's and the failures' paths relative.
+ * @returns the three pipeline methods.
+ */
+function createWorkspaceAndWatchMethods(
+  buildService: BuildService,
+  configModule: IConfigModule,
+  diagnosticsModule: IDiagnosticsModule,
+  workspaceRelativePathService: WorkspaceRelativePathService,
+): Pick<IStainlexCore, 'initWorkspace' | 'describeWorkspace' | 'watchLint'> {
+  const workspaceService = new WorkspaceService(
+    configModule,
+    diagnosticsModule,
+    workspaceRelativePathService,
+  );
+  const lintWatchService = new LintWatchService(
+    (request) => buildService.lintCollectingInputs(request),
+    new NodeFileWatcher(),
+    watchDebounceMs,
+  );
+  return {
+    initWorkspace: (request) => workspaceService.initWorkspace(request),
+    describeWorkspace: (request) => workspaceService.describeWorkspace(request),
+    watchLint: (request, onOutcome, onFault, signal) =>
+      lintWatchService.watch(request, onOutcome, onFault, signal),
   };
 }
 

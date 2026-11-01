@@ -5,6 +5,7 @@ import type { EditionService } from '../services/edition.service.js';
 import type { KeyOwnershipRegistryService } from '../services/key-ownership-registry.service.js';
 import type { UnhonouredKeyReportService } from '../services/unhonoured-key-report.service.js';
 import type { WorkspaceDiscoveryService } from '../services/workspace-discovery.service.js';
+import type { WorkspaceFileWriterService } from '../services/workspace-file-writer.service.js';
 
 /**
  * The services the config package wires up, handed to the composition root.
@@ -12,6 +13,8 @@ import type { WorkspaceDiscoveryService } from '../services/workspace-discovery.
 export interface IConfigModule {
   /** Finds the config, specs and output paths of a run. */
   workspaceDiscoveryService: WorkspaceDiscoveryService;
+  /** Writes the workspace file for `workspace init`. */
+  workspaceFileWriterService: WorkspaceFileWriterService;
   /** Reads a config file and indexes its key positions. */
   configLoaderService: ConfigLoaderService;
   /** Validates a loaded config against the bundled schema. */

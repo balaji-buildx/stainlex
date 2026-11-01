@@ -9,6 +9,8 @@ export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.con
 export { EditionSwitch } from './enums/edition-switch.enum.js';
 export { ConfigFileNotFoundException } from './exceptions/config-file-not-found.exception.js';
 export { OutputPathOverlapException } from './exceptions/output-path-overlap.exception.js';
+export { TooManyWorkspaceSpecsException } from './exceptions/too-many-workspace-specs.exception.js';
+export { WorkspaceFileExistsException } from './exceptions/workspace-file-exists.exception.js';
 export type { IClientOptionAuthConfig } from './interfaces/i-client-option-auth-config.js';
 export type { IClientOptionConfig } from './interfaces/i-client-option-config.js';
 export type { IClientSettingsConfig } from './interfaces/i-client-settings-config.js';
@@ -57,6 +59,7 @@ export type { ITypeScriptTargetConfig } from './interfaces/i-typescript-target-c
 export type { ITypeScriptOptions } from './interfaces/i-typescript-options.js';
 export type { IDiscoveryRequest } from './interfaces/i-discovery-request.js';
 export type { IWorkspace } from './interfaces/i-workspace.js';
+export type { IWorkspaceInitRequest } from './interfaces/i-workspace-init-request.js';
 export { stainlessConfigSchema } from './schemas/stainless-config.schema.js';
 export { ConfigLoaderService } from './services/config-loader.service.js';
 export { ConfigValidationService } from './services/config-validation.service.js';
@@ -66,3 +69,4 @@ export { KeyOwnershipRegistryService } from './services/key-ownership-registry.s
 export { KeyPathService } from './services/key-path.service.js';
 export { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
 export { WorkspaceDiscoveryService } from './services/workspace-discovery.service.js';
+export { WorkspaceFileWriterService } from './services/workspace-file-writer.service.js';

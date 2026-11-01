@@ -1,3 +1,4 @@
+import type { IWorkspace, IWorkspaceInitRequest } from '@stainlex/config';
 import type { SchemaObject } from 'ajv';
 
 import type { IBuildOutcome } from './i-build-outcome.js';
@@ -40,6 +41,44 @@ export interface IStainlexCore {
    *   outcome has no `error` field, so the front end reports it as a thrown failure.
    */
   transformSpec(request: IBuildRequest): Promise<ISpecOutcome>;
+
+  /**
+   * Writes `.stainless/workspace.json` (F42 `workspace init`). Never overwrites.
+   *
+   * @param request - the directory, and the spec, config and output paths to name.
+   * @returns the workspace the written file describes, every path relative to its root (`.`).
+   * @throws DomainException for a refusal, such as `workspaceFileExists` or `outputPathOverlap`,
+   *   its message's paths relative to the directory.
+   */
+  initWorkspace(request: IWorkspaceInitRequest): IWorkspace;
+
+  /**
+   * Discovers the workspace a run would use (F42 `workspace status`). Reads nothing else.
+   *
+   * @param request - where stainlex was run, and the `--config` and `--spec` overrides.
+   * @returns the workspace, every path relative to its root (`.`).
+   * @throws DomainException when discovery fails, its message's paths relative to the start
+   *   directory.
+   */
+  describeWorkspace(request: IBuildRequest): IWorkspace;
+
+  /**
+   * Runs `lint` now and after every settled change to the files it read, until `signal` aborts
+   * (F42 `lint --watch`).
+   *
+   * @param request - the run's inputs and threshold.
+   * @param onOutcome - receives each run's outcome, failing or not.
+   * @param onFault - receives what a run threw when it was not a deliberate failure (an internal
+   *   fault); watching goes on.
+   * @param signal - ends the watch.
+   * @returns once the watch has ended.
+   */
+  watchLint(
+    request: IBuildRequest,
+    onOutcome: (outcome: IBuildOutcome) => void,
+    onFault: (error: unknown) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
 
   /**
    * Kills every child process the pipeline is running, with its whole process tree, and refuses to

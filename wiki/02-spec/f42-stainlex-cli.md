@@ -106,11 +106,32 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 **Status** (M0 2026-10-29, M1a 2026-11-01, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `build` and `lint`; in M1a also `schema [--result]` and `spec --transformed` (below).
-  Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
+- **Built:** `build` and `lint`; in M1a also `schema [--result]`, `spec --transformed`,
+  `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
   (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
   `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
   `jsonl` and `yaml` are refused as invalid usage.
+- **`workspace init [--spec <p>] [--config <p>] [--output-path <target>=<dir>]…`** writes
+  `.stainless/workspace.json` in the current directory, every path relative to that file and
+  POSIX-separated (G31), keys in S14's order, two-space JSON with a final LF. The spec and config
+  default to F2's fallback files; with no fallback spec there is no `openapi_spec`, and with no
+  config it refuses `configFileNotFound`. Without `--output-path` there is no `targets` (D36). It
+  never overwrites: any of the three workspace file names already in the directory is
+  `workspaceFileExists` (exit `2`), the file left byte for byte as it was. More than one `--spec` is
+  `tooManyWorkspaceSpecs` (exit `2`), since `openapi_spec` names one spec. Output paths pass the
+  `outputPathOverlap` guard before anything is written. A malformed or repeated `--output-path` is
+  invalid usage.
+- **`workspace status`** prints the workspace discovery finds: workspace file, config, specs,
+  targets and `generator_version`, every path relative to the workspace root. Under `--format json`
+  it is a document of its own, not the run result: `workspaceFile`, `config`, `specs`, `targets`
+  (`{ target, outputPath }`), `generatorVersion`, schema `apps/cli/src/schemas/workspace-status.schema.ts`,
+  unversioned and unpublished for now. `workspace init` prints the same for the file it wrote.
+- **`lint --watch`** lints, then lints again 200 ms after the last change (trailing) to the
+  workspace file, the config or any local spec file, collected again after each run. A run that
+  stopped before reading every input keeps the files watched before. Each run is a whole `lint`, with
+  no stage cache and remote refs fetched again. Every run is printed; a failing run, or a thrown fault,
+  is printed and watching goes on. SIGINT ends it with exit `130`. `--watch --format json` is invalid
+  usage until `jsonl` lands.
 - **Signals.** SIGINT exits `130` and SIGTERM `143`, the POSIX `128 + n` convention, after every child
   process stainlex started has been stopped (G39). Exit codes `0`–`3` describe a normal run.
 - **Acceptance 1** needs a workspace file naming `output_path` in M0. Without one, `build` stops with

@@ -109,6 +109,30 @@ export class WorkspaceRelativePathService {
   }
 
   /**
+   * Copies a workspace with every path relative to its root, for `workspace init` and `status`.
+   *
+   * @param workspace - a discovered or written workspace, its paths absolute.
+   * @returns the same workspace, its root written `.` and every other path relative to the root,
+   *   POSIX-separated.
+   */
+  toRelativeWorkspace(workspace: IWorkspace): IWorkspace {
+    const root = workspace.rootDirectory;
+    const { workspaceFilePath } = workspace;
+    return {
+      ...workspace,
+      rootDirectory: '.',
+      workspaceFilePath:
+        workspaceFilePath === null ? null : this.toRelativePath(workspaceFilePath, root),
+      specPaths: workspace.specPaths.map((specPath) => this.toRelativePath(specPath, root)),
+      configPath: this.toRelativePath(workspace.configPath, root),
+      targetOutputPaths: workspace.targetOutputPaths.map((targetOutputPath) => ({
+        target: targetOutputPath.target,
+        outputPath: this.toRelativePath(targetOutputPath.outputPath, root),
+      })),
+    };
+  }
+
+  /**
    * Rewrites a deliberate failure's message so the paths it reports are relative to the root.
    *
    * @param exception - the failure that ended the run. Its `message` is replaced in place.

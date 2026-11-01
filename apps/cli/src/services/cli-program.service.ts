@@ -29,7 +29,8 @@ import type { ExitCodeService } from './exit-code.service.js';
  *   which a terminal's Ctrl+C does not reach, and a mock server is not signalled at all when the
  *   signal comes from `kill` or a supervisor. So:
  *   - on the first SIGINT or SIGTERM the pipeline is stopped gracefully: every child is killed with
- *     its tree, the run finishes with those steps failed, and the exit code is `130` or `143`;
+ *     its tree, a command that runs until stopped (`lint --watch`) is told to end, the run
+ *     finishes with those steps failed, and the exit code is `130` or `143`;
  *   - on a repeat signal, which may arrive during that grace period, every process the pipeline
  *     started is killed at once and synchronously, and stainlex exits `130` or `143` straight away;
  *   - on every exit path the pipeline is stopped again as a safety net, and the handlers stay in
@@ -73,8 +74,8 @@ export class CliProgramService {
       this.diagnosticsReporterService.reportError(error, argv.includes('--debug'));
       return this.exitCodeService.resolveErrorExitCode(error);
     }
-    return this.runStoppingOnSignals(stainlexCore, () =>
-      this.runProgram(stainlexCore, argv, startDirectory),
+    return this.runStoppingOnSignals(stainlexCore, (interruptSignal) =>
+      this.runProgram(stainlexCore, argv, startDirectory, interruptSignal),
     );
   }
 
@@ -82,16 +83,20 @@ export class CliProgramService {
    * Runs the command, stopping the pipeline on SIGINT or SIGTERM, killing it outright on a repeat
    * signal, and always stopping it on the way out.
    *
+   * @param runCommand - runs the command; the signal it is given is aborted on the first SIGINT
+   *   or SIGTERM, which ends a command that runs until stopped (`lint --watch`).
    * @returns the command's exit code, or `130` or `143` when a signal interrupted it.
    */
   private async runStoppingOnSignals(
     stainlexCore: IStainlexCore,
-    runCommand: () => Promise<ExitCode>,
+    runCommand: (interruptSignal: AbortSignal) => Promise<ExitCode>,
   ): Promise<ExitCode> {
     const interruptions: ExitCode[] = [];
+    const interruptController = new AbortController();
     const handleSignal = (exitCode: ExitCode): void => {
       interruptions.push(exitCode);
       if (interruptions.length === 1) {
+        interruptController.abort();
         void stainlexCore.stop();
         return;
       }
@@ -103,7 +108,7 @@ export class CliProgramService {
     this.hostProcess.on('SIGINT', onInterrupt);
     this.hostProcess.on('SIGTERM', onTerminate);
     try {
-      const exitCode = await runCommand();
+      const exitCode = await runCommand(interruptController.signal);
       return interruptions[0] ?? exitCode;
     } finally {
       await stainlexCore.stop();
@@ -119,9 +124,15 @@ export class CliProgramService {
     stainlexCore: IStainlexCore,
     argv: readonly string[],
     startDirectory: string,
+    interruptSignal: AbortSignal,
   ): Promise<ExitCode> {
     const program = this.createProgram(stainlexCore.version);
-    const commandRun: ICommandRun = { stainlexCore, startDirectory, exitCode: ExitCode.success };
+    const commandRun: ICommandRun = {
+      stainlexCore,
+      startDirectory,
+      exitCode: ExitCode.success,
+      interruptSignal,
+    };
     this.commandRegistrationService.register(program, commandRun);
     try {
       await program.parseAsync([...argv]);

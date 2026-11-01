@@ -24,7 +24,11 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { cliResultSchema } from '../schemas/cli-result.schema.js';
 import { CliProgramService } from './cli-program.service.js';
-import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
+import {
+  CapturingReporter,
+  FakeHostProcess,
+  uncalledWorkspaceMethods,
+} from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
 
 /**
@@ -154,6 +158,7 @@ async function runCli(
     configSchema: fakeConfigSchema,
     stop: () => Promise.resolve(),
     kill: () => undefined,
+    ...uncalledWorkspaceMethods,
   };
   const reporter = new CapturingReporter();
   const exitCode = await new CliProgramService(
@@ -477,6 +482,7 @@ describe('CliProgramService', () => {
         kill: () => {
           childProcessService.killAllNow();
         },
+        ...uncalledWorkspaceMethods,
       };
 
       const running = new CliProgramService(
@@ -522,6 +528,7 @@ describe('CliProgramService', () => {
           childProcessService.killAllNow();
           mockServerStandIn.kill('SIGKILL');
         },
+        ...uncalledWorkspaceMethods,
       };
 
       const running = new CliProgramService(

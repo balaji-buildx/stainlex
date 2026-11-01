@@ -1,0 +1,24 @@
+import { DomainException } from '@stainlex/diagnostics';
+
+/**
+ * Raised when `workspace init` is given more than one `--spec`.
+ *
+ * @remarks
+ * Exit `2`, invalid usage: a workspace file's `openapi_spec` names one spec (S14), so several
+ * cannot be written without inventing a shape Stainless does not read. `lint` and `build` still
+ * combine several `--spec` flags (F1).
+ */
+export class TooManyWorkspaceSpecsException extends DomainException {
+  readonly code = 'tooManyWorkspaceSpecs';
+
+  readonly exitCode = 2;
+
+  /**
+   * @param specCount - how many specs were given.
+   */
+  constructor(readonly specCount: number) {
+    super(
+      `workspace init was given ${specCount} specs, but a workspace file's openapi_spec names one. Pass a single --spec.`,
+    );
+  }
+}

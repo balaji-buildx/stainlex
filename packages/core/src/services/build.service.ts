@@ -22,6 +22,7 @@ import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
+import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
 import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
 
 /**
@@ -64,7 +65,7 @@ export class BuildService {
    * @returns the findings, the targets written and whether the run failed.
    */
   build(request: IBuildRequest): Promise<IBuildOutcome> {
-    return this.run(request, BuildStage.writeTargets);
+    return this.run(request, this.createRun(request, BuildStage.writeTargets));
   }
 
   /**
@@ -74,7 +75,23 @@ export class BuildService {
    * @returns the findings and whether the run failed.
    */
   lint(request: IBuildRequest): Promise<IBuildOutcome> {
-    return this.run(request, BuildStage.buildSdkModel);
+    return this.run(request, this.createRun(request, BuildStage.buildSdkModel));
+  }
+
+  /**
+   * Runs `lint` and also returns the local files it read, for `lint --watch` to watch next.
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the outcome, the files read, sorted, and whether that is every input.
+   */
+  async lintCollectingInputs(request: IBuildRequest): Promise<ILintWithInputs> {
+    const run = this.createRun(request, BuildStage.buildSdkModel);
+    const outcome = await this.run(request, run);
+    return {
+      outcome,
+      inputPaths: [...new Set(run.inputPaths)].sort(),
+      areInputPathsComplete: run.areInputPathsComplete,
+    };
   }
 
   /**
@@ -121,15 +138,16 @@ export class BuildService {
       suppressionRules: [],
       lastStage,
       pathScope: this.parts.workspaceRelativePathService.createStartScope(request.startDirectory),
+      inputPaths: [],
+      areInputPathsComplete: false,
     };
   }
 
   /**
-   * Runs the stages up to `lastStage` with one collector, and converts a deliberate stop to an
-   * outcome.
+   * Runs the stages up to the run's last one with one collector, and converts a deliberate stop to
+   * an outcome.
    */
-  private async run(request: IBuildRequest, lastStage: BuildStage): Promise<IBuildOutcome> {
-    const run = this.createRun(request, lastStage);
+  private async run(request: IBuildRequest, run: IBuildRun): Promise<IBuildOutcome> {
     try {
       return await this.runStages(request, run);
     } catch (error) {
@@ -204,7 +222,7 @@ export class BuildService {
       workspace,
       request,
       this.toTransformContext(config, configDocument),
-      collector,
+      run,
     );
     this.reportUnhonouredKeys(configDocument, config, editions, collector);
     if (request.isVerbose) {
@@ -230,7 +248,23 @@ export class BuildService {
       run.collector,
     );
     run.pathScope = this.parts.workspaceRelativePathService.createWorkspaceScope(workspace);
+    const { workspaceFilePath, configPath, specPaths } = workspace;
+    run.inputPaths.push(...(workspaceFilePath === null ? [] : [workspaceFilePath]), configPath);
+    run.inputPaths.push(...specPaths);
     return workspace;
+  }
+
+  /**
+   * Records every local file a loaded spec was read from; with them the run knows all its inputs.
+   * A spec that did not load leaves the list as discovery left it, incomplete.
+   */
+  private recordSpecInputs(spec: ISpecDocument | null, run: IBuildRun): void {
+    if (spec === null) {
+      return;
+    }
+    const localFiles = spec.sourceFiles.filter((sourceFile) => !sourceFile.isRemote);
+    run.inputPaths.push(...localFiles.map((sourceFile) => sourceFile.path));
+    run.areInputPathsComplete = true;
   }
 
   /**
@@ -321,27 +355,30 @@ export class BuildService {
   /**
    * Stage 5: loads every root spec, with the files its relative references reach, combines them
    * and applies `openapi.transforms` (F5). A config that did not validate has no transforms to
-   * apply; its own findings already fail the run.
+   * apply; its own findings already fail the run. The files a loaded spec was read from join the
+   * run's inputs.
    *
    * @throws SpecFileNotFoundException when discovery found no spec.
    */
-  private loadSpec(
+  private async loadSpec(
     workspace: IWorkspace,
     request: IBuildRequest,
     transformContext: ITransformContext,
-    collector: DiagnosticCollector,
+    run: IBuildRun,
   ): Promise<ISpecDocument | null> {
     if (workspace.specPaths.length === 0) {
       throw new SpecFileNotFoundException(workspace.rootDirectory);
     }
-    return this.parts.openapiModule.specLoaderService.load(
+    const spec = await this.parts.openapiModule.specLoaderService.load(
       {
         specPaths: workspace.specPaths,
         allowRemoteRefs: request.allowRemoteRefs,
         ...transformContext,
       },
-      collector,
+      run.collector,
     );
+    this.recordSpecInputs(spec, run);
+    return spec;
   }
 
   /**

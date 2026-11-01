@@ -92,24 +92,21 @@ export class WorkspaceDiscoveryService {
       generatorVersion,
       generatorVersionLocation,
     };
-    // Widest first, so an output path overlapping several is named by the one that says most.
-    this.assertOutputPathsApart(workspace, [
-      { description: 'the home directory', path: homedir() },
-      { description: 'the current directory', path: start },
-      { description: "the workspace file's directory", path: workspaceDirectory },
-      { description: 'the config file', path: workspace.configPath },
-      ...workspace.specPaths.map((path) => ({ description: 'the spec', path })),
-    ]);
+    this.assertOutputPathsApart(workspace, start);
     return workspace;
   }
 
   /**
    * Refuses an output path that is, or contains, a path a build must never replace (ruling G41).
    *
-   * @param workspace - the resolved workspace, whose output paths are checked.
-   * @param protectedPaths - the run's inputs and the directories no build may replace. A
-   *   filesystem root is added per output path.
-   * @throws OutputPathOverlapException naming the first protected path an output path overlaps.
+   * @param workspace - the workspace whose output paths are checked: one discovery resolved, or
+   *   one `workspace init` is about to write.
+   * @param startDirectory - where stainlex was run, absolute.
+   * @throws OutputPathOverlapException naming the first protected path an output path overlaps:
+   *   widest first, the home directory, the current directory, the workspace file's directory
+   *   (the current directory when there is no workspace file), the config file and each spec, so
+   *   an output path overlapping several is named by the one that says most. A filesystem root is
+   *   added per output path.
    * @remarks
    * A build swaps a whole directory into the output path, so an output path of `.`, of the
    * project, or of a parent of the spec would delete them. Being *inside* one of these is normal
@@ -117,10 +114,16 @@ export class WorkspaceDiscoveryService {
    * as real paths, so a symbolic link or `..` cannot hide an overlap, and without case on Windows,
    * whose file system ignores it. The output's own contents are the output file writer's check.
    */
-  private assertOutputPathsApart(
-    workspace: IWorkspace,
-    protectedPaths: readonly IProtectedPath[],
-  ): void {
+  assertOutputPathsApart(workspace: IWorkspace, startDirectory: string): void {
+    const workspaceDirectory =
+      workspace.workspaceFilePath === null ? startDirectory : dirname(workspace.workspaceFilePath);
+    const protectedPaths: readonly IProtectedPath[] = [
+      { description: 'the home directory', path: homedir() },
+      { description: 'the current directory', path: startDirectory },
+      { description: "the workspace file's directory", path: workspaceDirectory },
+      { description: 'the config file', path: workspace.configPath },
+      ...workspace.specPaths.map((path) => ({ description: 'the spec', path })),
+    ];
     for (const targetOutputPath of workspace.targetOutputPaths) {
       const overlapped = this.findOverlappedPath(targetOutputPath, protectedPaths);
       if (overlapped !== undefined) {
@@ -133,6 +136,44 @@ export class WorkspaceDiscoveryService {
         );
       }
     }
+  }
+
+  /**
+   * Finds the config file in a directory: `stainlex.yml`, `stainless.yml` or `*.stainless.yml`
+   * (F2's fallback, read identically, D5).
+   *
+   * @param directory - an absolute directory.
+   * @returns the one config file there, absolute.
+   * @throws ConfigFileNotFoundException when there is none.
+   * @throws PipelineStoppedException carrying a fatal `Migration/AmbiguousConfigFile` when there is
+   *   more than one (P6: never pick silently).
+   */
+  findConfigFile(directory: string): string {
+    const candidates = readdirSync(directory)
+      .filter((name) => configFileNames.includes(name) || name.endsWith(configFileSuffix))
+      .sort();
+    const [onlyCandidate, ...others] = candidates;
+    if (onlyCandidate === undefined) {
+      throw new ConfigFileNotFoundException(this.toPosixPath(directory));
+    }
+    if (others.length > 0) {
+      this.stopOnAmbiguousConfig(directory, candidates);
+    }
+    return join(directory, onlyCandidate);
+  }
+
+  /**
+   * Finds the spec in a directory when nothing names one: `openapi.yml`, else `openapi.json` (F2's
+   * fallback).
+   *
+   * @param directory - an absolute directory.
+   * @returns the spec, absolute and POSIX, or `null` when neither file exists.
+   */
+  findFallbackSpecPath(directory: string): string | null {
+    const specPath = fallbackSpecNames
+      .map((name) => join(directory, name))
+      .find((candidate) => existsSync(candidate));
+    return specPath === undefined ? null : this.toPosixPath(specPath);
   }
 
   /**
@@ -238,20 +279,6 @@ export class WorkspaceDiscoveryService {
     return { path: this.findConfigFile(start), step: ConfigDiscoveryStep.currentDirectoryFallback };
   }
 
-  private findConfigFile(directory: string): string {
-    const candidates = readdirSync(directory)
-      .filter((name) => configFileNames.includes(name) || name.endsWith(configFileSuffix))
-      .sort();
-    const [onlyCandidate, ...others] = candidates;
-    if (onlyCandidate === undefined) {
-      throw new ConfigFileNotFoundException(this.toPosixPath(directory));
-    }
-    if (others.length > 0) {
-      this.stopOnAmbiguousConfig(directory, candidates);
-    }
-    return join(directory, onlyCandidate);
-  }
-
   private stopOnAmbiguousConfig(directory: string, candidates: readonly string[]): never {
     throw new PipelineStoppedException({
       code: 'Migration/AmbiguousConfigFile',
@@ -276,11 +303,8 @@ export class WorkspaceDiscoveryService {
     if (specFromWorkspace !== undefined) {
       return [this.toPosixPath(resolve(workspaceDirectory, specFromWorkspace))];
     }
-    return fallbackSpecNames
-      .map((name) => join(start, name))
-      .filter((candidate) => existsSync(candidate))
-      .slice(0, 1)
-      .map((candidate) => this.toPosixPath(candidate));
+    const fallbackSpecPath = this.findFallbackSpecPath(start);
+    return fallbackSpecPath === null ? [] : [fallbackSpecPath];
   }
 
   private resolveTargetOutputPaths(
