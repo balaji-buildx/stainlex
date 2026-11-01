@@ -24,6 +24,7 @@ import { ModelRecommendationService } from './services/model-recommendation.serv
 import { NestedTypeNamingService } from './services/nested-type-naming.service.js';
 import { NormalizerService } from './services/normalizer.service.js';
 import { ObjectModelService } from './services/object-model.service.js';
+import { ExtensionValueService } from './services/extension-value.service.js';
 import { PrimitiveModelService } from './services/primitive-model.service.js';
 import { PropertyExtensionService } from './services/property-extension.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
@@ -179,7 +180,7 @@ function createExtensionScanService(
       keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
       unhonouredKeyReportService: configModule.unhonouredKeyReportService,
       specReachabilityService,
-      referenceResolverService: openapiModule.referenceResolverService,
+      extensionValueService: new ExtensionValueService(openapiModule.referenceResolverService),
     },
     honouredExtensions,
   );

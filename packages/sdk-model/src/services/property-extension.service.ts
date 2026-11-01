@@ -6,6 +6,7 @@ import { paginationPurposes } from '../constants/pagination-purposes.constant.js
 import type { IExtensionChoiceRule } from '../interfaces/i-extension-choice-rule.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
+import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { ITerraformPropertyModel } from '../interfaces/i-terraform-property-model.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -132,17 +133,35 @@ export class PropertyExtensionService {
    *
    * @param parameter - the parameter.
    * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
-   * @returns the schema to type the parameter from.
+   * @param context - the schema context, whose declared models a `$ref` may name.
+   * @param schemaPointer - where the parameter's own schema is written.
+   * @returns the schema to type the parameter from. When it is a `$ref` to a declared model, the
+   *   reference is kept and the flag is refused with `Config/NotYetHonoured` (Error), because
+   *   inlining the model would lose its name and a model type carries no empty-object mark (F19).
    */
   applyParameterEmptyObject(
     parameter: IOpenApiParameter,
     resolved: IOpenApiSchema | null,
+    context: ISchemaContext,
+    schemaPointer: string,
   ): IOpenApiSchema | undefined {
     const { schema } = parameter;
     if (parameter['x-stainless-empty-object'] !== true || schema === undefined) {
       return schema;
     }
-    return { ...(resolved ?? schema), 'x-stainless-empty-object': true };
+    const modelName =
+      schema.$ref === undefined ? undefined : context.modelNamesByReference.get(schema.$ref);
+    if (modelName === undefined) {
+      return { ...(resolved ?? schema), 'x-stainless-empty-object': true };
+    }
+    this.schemaDiagnosticService.report(context, {
+      code: 'Config/NotYetHonoured',
+      severity: DiagnosticSeverity.error,
+      message: `x-stainless-empty-object on a parameter whose schema is the declared model ${modelName} is not honoured yet (F19), so the parameter keeps the model.`,
+      jsonPointer: `${schemaPointer.replace(/\/schema$/, '')}/x-stainless-empty-object`,
+      fix: `Mark the ${modelName} schema with x-stainless-empty-object instead.`,
+    });
+    return schema;
   }
 
   /**
@@ -160,28 +179,29 @@ export class PropertyExtensionService {
   }
 
   /**
-   * Reports, at a request-body property, the Terraform extensions its body parameter cannot carry:
-   * a parameter has no Terraform attribute (ruling M52; F29 is a phase 5 target).
+   * Reports, at each request-body property, the Terraform extensions its body parameter cannot
+   * carry: a parameter has no Terraform attribute (ruling M52; F29 is a phase 5 target).
    *
-   * @param property - the body property, with what its Terraform extensions say.
-   * @param jsonPointer - where the property's schema is written.
+   * @param properties - the body's properties, with what their Terraform extensions say.
+   * @param bodyPointer - where the body's schema is written.
    * @param context - the spec and the collector.
    */
   reportUncarriedTerraform(
-    property: IPropertyModel,
-    jsonPointer: string,
+    properties: readonly IPropertyModel[],
+    bodyPointer: string,
     context: ISpecContext,
   ): void {
-    if (property.terraform === null) {
-      return;
+    for (const { wireName, terraform } of properties) {
+      if (terraform !== null) {
+        this.schemaDiagnosticService.report(context, {
+          code: 'Config/NotYetHonoured',
+          severity: DiagnosticSeverity.note,
+          message: `The Terraform extensions of the request-body property ${wireName} are not honoured yet (F29); no generated target writes them.`,
+          jsonPointer: `${bodyPointer}/properties/${wireName}`,
+          fix: null,
+        });
+      }
     }
-    this.schemaDiagnosticService.report(context, {
-      code: 'Config/NotYetHonoured',
-      severity: DiagnosticSeverity.note,
-      message: `The Terraform extensions of the request-body property ${property.wireName} are not honoured yet (F29); no generated target writes them.`,
-      jsonPointer,
-      fix: null,
-    });
   }
 
   /**

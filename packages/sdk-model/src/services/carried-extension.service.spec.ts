@@ -2,6 +2,7 @@ import type { IDiagnostic } from '@stainlex/diagnostics';
 import { describe, expect, it } from 'vitest';
 
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
@@ -22,6 +23,8 @@ resources:
 interface IThingsSpecParts {
   /** Lines of the `Thing` schema after `type: object`, indented six spaces. */
   thing?: string;
+  /** Lines added to the `get /things` operation, indented six spaces. */
+  listOperation?: string;
   /** Parameter entries of `get /things`, indented eight spaces. */
   parameters?: string;
   /** The `post /things` JSON body schema, as a flow mapping. */
@@ -46,7 +49,7 @@ components:
 ${parts.thing ?? '      properties: { id: { type: string } }\n'}${parts.schemas ?? ''}paths:
   /things:
     get:
-      parameters:
+${parts.listOperation ?? ''}      parameters:
 ${parts.parameters ?? '        - { name: limit, in: query, schema: { type: integer } }\n'}      responses:
         '200':
           description: The thing.
@@ -277,5 +280,137 @@ describe('carried property and parameter extensions (F8)', () => {
     expect(model.models[0]?.namingOverrides).toEqual([
       { target: 'go', category: 'type_name', name: 'GoThing' },
     ]);
+  });
+});
+
+describe('fix round 2: placements and override residuals (F8)', () => {
+  it('accepts x-stainless-empty-object on a 3.1 type list that names object', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      thingsSpec({
+        thing: `      properties:
+        meta:
+          type: [object, 'null']
+          additionalProperties: false
+          x-stainless-empty-object: true
+`,
+      }),
+      thingsConfig,
+    );
+
+    expect(findingsOf(diagnostics, /^OAS\/Extension/)).toEqual([]);
+  });
+
+  it('accepts a pagination purpose on a component schema a parameter $refs', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      thingsSpec({
+        parameters:
+          "        - { name: limit, in: query, schema: { $ref: '#/components/schemas/Limit' } }\n",
+        schemas: `    Limit:
+      type: integer
+      x-stainless-pagination-property: { purpose: max_per_page }
+`,
+      }),
+      thingsConfig,
+    );
+
+    expect(findingsOf(diagnostics, /^OAS\/Extension/)).toEqual([]);
+    expect(findMethod(model, 'list').parameters[0]?.paginationPurpose).toBe('max_per_page');
+  });
+
+  it('reports an extension deep in the schema an override replaces as misplaced', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      thingsSpec({
+        thing: `      properties:
+        id:
+          type: string
+          x-stainless-terraform-configurability: computed
+      x-stainless-override-schema:
+        type: object
+        properties: { id: { type: integer } }
+`,
+      }),
+      thingsConfig,
+    );
+
+    expect(findingsOf(diagnostics, /^OAS\/Extension/)).toEqual([
+      [
+        'OAS/ExtensionMisplaced',
+        '/components/schemas/Thing/properties/id/x-stainless-terraform-configurability',
+      ],
+    ]);
+  });
+
+  it('does not treat an override on an operation as replacing anything', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      thingsSpec({
+        listOperation:
+          '      x-stainless-override-schema: { type: string }\n      x-stainless-snippets: { python: client.things.list() }\n',
+      }),
+      thingsConfig,
+    );
+
+    const findings = diagnostics.filter(({ code }) => code.startsWith('OAS/Extension'));
+    expect(findings.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      ['OAS/ExtensionMisplaced', '/paths/~1things/get/x-stainless-override-schema'],
+    ]);
+    expect(findings[0]?.message).not.toContain('replaces');
+  });
+
+  it('applies an override inside an override, two levels deep, and reports what each replaces', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      thingsSpec({
+        thing: `      properties:
+        size:
+          type: string
+          x-stainless-override-schema:
+            type: object
+            properties:
+              inner:
+                type: string
+                x-stainless-terraform-configurability: computed
+                x-stainless-override-schema:
+                  type: integer
+                  x-stainless-terraform-configurability: optional
+`,
+      }),
+      thingsConfig,
+    );
+
+    expect(findingsOf(diagnostics, /^(?:OAS\/Extension|Config\/NotYetHonoured)/)).toEqual([
+      [
+        'OAS/ExtensionMisplaced',
+        '/components/schemas/Thing/properties/size/x-stainless-override-schema/properties/inner/x-stainless-terraform-configurability',
+      ],
+    ]);
+    expect(model.models[0]?.properties[0]?.type).toMatchObject({
+      properties: [
+        {
+          wireName: 'inner',
+          type: { primitive: PrimitiveKind.integer },
+          terraform: { configurability: 'optional' },
+        },
+      ],
+    });
+  });
+
+  it('refuses x-stainless-empty-object on a parameter whose schema is a declared model, keeping the model', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      thingsSpec({
+        parameters: `        - name: filter
+          in: query
+          x-stainless-empty-object: true
+          schema: { $ref: '#/components/schemas/Thing' }
+`,
+      }),
+      thingsConfig,
+    );
+
+    expect(findingsOf(diagnostics, /^Config\/NotYetHonoured$/)).toEqual([
+      ['Config/NotYetHonoured', '/paths/~1things/get/parameters/0/x-stainless-empty-object'],
+    ]);
+    expect(findMethod(model, 'list').parameters[0]?.type).toMatchObject({
+      kind: TypeReferenceKind.model,
+      name: 'Thing',
+    });
   });
 });

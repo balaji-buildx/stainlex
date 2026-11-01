@@ -28,6 +28,7 @@ import type { IExtensionScanTargets } from '../interfaces/i-extension-scan-targe
 import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
+import { ExtensionValueService } from './extension-value.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
@@ -106,7 +107,7 @@ async function scan(
       keyOwnershipRegistryService,
       unhonouredKeyReportService,
       specReachabilityService: new SpecReachabilityService(specPointerService),
-      referenceResolverService: openapiModule.referenceResolverService,
+      extensionValueService: new ExtensionValueService(openapiModule.referenceResolverService),
     },
     options.scopedHonoured ??
       (options.honoured ?? []).map((name) => ({ name, scope: HonouredExtensionScope.anywhere })),

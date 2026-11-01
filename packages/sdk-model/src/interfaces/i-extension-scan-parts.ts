@@ -1,6 +1,7 @@
 import type { KeyOwnershipRegistryService, UnhonouredKeyReportService } from '@stainlex/config';
-import type { ReferenceResolverService, SpecPointerService } from '@stainlex/openapi';
+import type { SpecPointerService } from '@stainlex/openapi';
 
+import type { ExtensionValueService } from '../services/extension-value.service.js';
 import type { SpecReachabilityService } from '../services/spec-reachability.service.js';
 
 /**
@@ -16,6 +17,6 @@ export interface IExtensionScanParts {
   unhonouredKeyReportService: UnhonouredKeyReportService;
   /** Says which parts of the spec a generated target writes. */
   specReachabilityService: SpecReachabilityService;
-  /** Tells whether an `x-stainless-override-schema` value is a schema object (F8). */
-  referenceResolverService: ReferenceResolverService;
+  /** Judges an extension's value: its shape, and what an override replaces (F8). */
+  extensionValueService: ExtensionValueService;
 }

@@ -8,4 +8,14 @@ export interface IExtensionWalk {
   sites: IExtensionSite[];
   /** The `$ref` of every schema a request body's media type points at, such as `#/components/schemas/Create`. */
   requestBodyReferences: Set<string>;
+  /**
+   * Every `$ref` a parameter's schema is written as: the component schema it names holds the
+   * pagination-property placement too, as the parameter's own schema does.
+   */
+  parameterSchemaReferences: Set<string>;
+  /**
+   * The pointer of every schema a valid `x-stainless-override-schema` replaces (F8): an extension
+   * at or beneath one, outside its override, is never read by generation. A lookup only.
+   */
+  overriddenPointers: Set<string>;
 }

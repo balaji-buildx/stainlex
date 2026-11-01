@@ -132,13 +132,16 @@ A pagination purpose has no effect until F13 paginates a method. Decided under D
 - `x-stainless-terraform-always-send` beside `required` or `optional` is
   `Terraform/XStainlessAlwaysSendInvalid`; beside no configurability it is kept;
 - `x-stainless-empty-object` makes a schema without a `type` an object; on a schema of another
-  type it is `OAS/ExtensionShapeInvalid`;
+  type (a 3.1 type list naming `object` is an object) it is `OAS/ExtensionShapeInvalid`; on a
+  parameter whose schema `$ref`s a declared model it is `Config/NotYetHonoured` and the parameter
+  keeps the model;
 - a valid `x-stainless-override-schema` is scanned as the schema it replaces, so its own
-  extensions are checked and honoured as if they stood on its owner; an extension beside it is
-  `OAS/ExtensionMisplaced` (generation never reads it), and an override that is not a schema
-  object is `OAS/ExtensionShapeInvalid` and ignored;
+  extensions are checked and honoured as if they stood on its owner; an extension beside it, or
+  anywhere beneath the schema it replaces, is `OAS/ExtensionMisplaced` (generation never reads
+  it), and an override that is not a schema object is `OAS/ExtensionShapeInvalid` and ignored;
 - a `x-stainless-pagination-property` purpose must be one of the documented purposes; its other
-  keys are `Config/NotYetHonoured` (Note: nothing paginates before F13);
+  keys are `Config/NotYetHonoured` (Note: nothing paginates before F13); a component schema a
+  parameter's schema `$ref`s holds the placement, as the parameter's own schema does;
 - the Terraform extensions of an inline request-body property, which a body parameter cannot
   carry, are `Config/NotYetHonoured` (ruling M52);
 - an `x-stainless-naming` category must be a snake_case name.

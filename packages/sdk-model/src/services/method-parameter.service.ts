@@ -267,12 +267,18 @@ export class MethodParameterService {
     const resolved =
       schema === undefined ? null : this.typeReferenceService.findSchema(schema, context);
     const { propertyExtensionService } = this;
+    const schemaPointer = this.specPointerService.format(schemaLocation);
     return [
       {
         wireName: parameter.name,
         location,
         type: this.typeReferenceService.buildTypeReference(
-          propertyExtensionService.applyParameterEmptyObject(parameter, resolved),
+          propertyExtensionService.applyParameterEmptyObject(
+            parameter,
+            resolved,
+            context,
+            schemaPointer,
+          ),
           context,
           schemaLocation,
         ),
@@ -282,7 +288,7 @@ export class MethodParameterService {
         ...propertyExtensionService.readParameterExtensions(
           parameter,
           resolved,
-          this.specPointerService.format(schemaLocation),
+          schemaPointer,
           context,
         ),
       },
@@ -383,14 +389,11 @@ export class MethodParameterService {
     if (hasUnnamedParts || body.additionalProperties !== null || body.isEmptyObject) {
       return [];
     }
-    const bodyPointer = this.specPointerService.format(this.locateBodySchema(endpoint));
-    body.properties.forEach((property) => {
-      this.propertyExtensionService.reportUncarriedTerraform(
-        property,
-        `${bodyPointer}/properties/${property.wireName}`,
-        context,
-      );
-    });
+    this.propertyExtensionService.reportUncarriedTerraform(
+      body.properties,
+      this.specPointerService.format(this.locateBodySchema(endpoint)),
+      context,
+    );
     return body.properties.map((property) => ({
       wireName: property.wireName,
       location: ParameterLocation.body,
