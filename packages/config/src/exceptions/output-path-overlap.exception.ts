@@ -21,14 +21,17 @@ export class OutputPathOverlapException extends DomainException {
    * @param outputPath - the output path, absolute and POSIX.
    * @param problem - why it is refused, as a relative clause, for example
    *   `which is or contains the config file /work/acme/stainless.yml`.
+   * @param problemPaths - the absolute paths `problem` names, such as that config file.
    */
   constructor(
     readonly target: string,
     readonly outputPath: string,
     problem: string,
+    problemPaths: readonly string[] = [],
   ) {
     super(
       `targets.${target}.output_path resolves to ${outputPath}, ${problem}. A build replaces everything at its output path, so point targets.${target}.output_path in the workspace file at an empty or new directory of its own.`,
+      [outputPath, ...problemPaths],
     );
   }
 }

@@ -15,6 +15,7 @@ import { childProcessKillGraceMs } from './constants/child-process-kill-grace.co
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import { BuildOutcomeService } from './services/build-outcome.service.js';
 import { BuildService } from './services/build.service.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import { ChildProcessService } from './services/child-process.service.js';
@@ -36,8 +37,8 @@ import { WorkspaceRelativePathService } from './services/workspace-relative-path
  * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
  *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IClock` and `IRandom` to
- *   `options`. Nothing in M0 reads the clock yet; it is bound here
- *   so the first stage that needs time takes it from the port rather than from `Date`.
+ *   `options`. Nothing in M0 reads the clock yet; it is bound here so the first stage that needs
+ *   time takes it from the port rather than from `Date`.
  * - There is no dependency-injection framework. Each module is created once, so a stateless service
  *   is shared by every stage that needs it.
  */
@@ -66,13 +67,15 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     mockServer,
     generatorVersion: version,
   });
+  const workspaceRelativePathService = new WorkspaceRelativePathService();
   const buildService = new BuildService({
     diagnosticsModule,
     configModule,
     openapiModule,
     sdkModelBuilderService,
     targetBuildService,
-    workspaceRelativePathService: new WorkspaceRelativePathService(),
+    workspaceRelativePathService,
+    buildOutcomeService: new BuildOutcomeService(diagnosticsModule, workspaceRelativePathService),
     generatorVersion: version,
     shippedTargets: writers.map((writer) => writer.target),
   });

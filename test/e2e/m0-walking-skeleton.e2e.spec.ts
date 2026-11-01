@@ -22,6 +22,7 @@ import {
   type IChildProcessOutcome,
 } from '@stainlex/core';
 import { createMockServerModule } from '@stainlex/mock-server';
+import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
@@ -240,30 +241,42 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
     rmSync(scratchRoot, { recursive: true, force: true });
   });
 
-  it('1. `stainlex build --format json` exits 0 and writes out/typescript', () => {
-    expect(firstBuild.stderr).toBe('');
-    expect(firstBuild.exitCode).toBe(0);
-    expect(existsSync(join(outputPath, 'package.json'))).toBe(true);
-    expect(existsSync(join(outputPath, 'src/index.ts'))).toBe(true);
-    // The fixture's spec has one endpoint the config leaves unbound on purpose: endpoint accounting
-    // reports it as a Note (F6), which is below every threshold but `note`.
-    const report: unknown = JSON.parse(firstBuild.stdout);
-    expect(report).toEqual({
-      schemaVersion: 1,
-      isFailing: false,
-      diagnostics: [expect.objectContaining({ code: 'Endpoint/NotConfigured', severity: 'note' })],
-      writtenTargets: [
-        {
-          target: 'typescript',
-          outputPath: outputRelativePath,
-          fileCount: listFiles(outputPath).length,
-        },
-      ],
-      failedTargets: [],
-      error: null,
-    });
-    expect(listWriterLeftovers(outputPath)).toEqual([]);
-  });
+  it(
+    '1. `stainlex build --format json` exits 0, writes out/typescript and validates against `schema --result`',
+    async () => {
+      expect(firstBuild.stderr).toBe('');
+      expect(firstBuild.exitCode).toBe(0);
+      expect(existsSync(join(outputPath, 'package.json'))).toBe(true);
+      expect(existsSync(join(outputPath, 'src/index.ts'))).toBe(true);
+      // The fixture's spec has one endpoint the config leaves unbound on purpose: endpoint accounting
+      // reports it as a Note (F6), which is below every threshold but `note`.
+      const report: unknown = JSON.parse(firstBuild.stdout);
+      expect(report).toEqual({
+        schemaVersion: 1,
+        isFailing: false,
+        diagnostics: [
+          expect.objectContaining({ code: 'Endpoint/NotConfigured', severity: 'note' }),
+        ],
+        writtenTargets: [
+          {
+            target: 'typescript',
+            outputPath: outputRelativePath,
+            fileCount: listFiles(outputPath).length,
+          },
+        ],
+        failedTargets: [],
+        error: null,
+      });
+      expect(listWriterLeftovers(outputPath)).toEqual([]);
+      const schemaRun = await runCli(mainDirectory, ['schema', '--result']);
+      expect(schemaRun.exitCode).toBe(0);
+      const validate = new Ajv({ allErrors: true }).compile(JSON.parse(schemaRun.stdout) as object);
+      const isValid = validate(report);
+      expect(validate.errors ?? []).toEqual([]);
+      expect(isValid).toBe(true);
+    },
+    testTimeoutMs,
+  );
 
   it(
     '2. `tsc --noEmit -p out/typescript` exits 0',

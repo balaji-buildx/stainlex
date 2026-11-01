@@ -18,10 +18,19 @@ export abstract class DomainException extends Error {
   abstract readonly exitCode: 1 | 2;
 
   /**
-   * @param message - the user-facing message. Already resolved by the thrower.
+   * The absolute paths the message names, as data, so the pipeline can rewrite them relative to
+   * the workspace root before a front end prints the message (ruling T2a). Empty when it names none.
    */
-  protected constructor(message: string) {
+  readonly reportedPaths: readonly string[];
+
+  /**
+   * @param message - the user-facing message. Already resolved by the thrower.
+   * @param reportedPaths - every absolute path the message names, exactly as written in it (POSIX or
+   *   native).
+   */
+  protected constructor(message: string, reportedPaths: readonly string[] = []) {
     super(message);
     this.name = new.target.name;
+    this.reportedPaths = reportedPaths;
   }
 }

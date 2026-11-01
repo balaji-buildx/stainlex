@@ -124,10 +124,12 @@ export class WorkspaceDiscoveryService {
     for (const targetOutputPath of workspace.targetOutputPaths) {
       const overlapped = this.findOverlappedPath(targetOutputPath, protectedPaths);
       if (overlapped !== undefined) {
+        const overlappedPath = this.toPosixPath(overlapped.path);
         throw new OutputPathOverlapException(
           targetOutputPath.target,
           targetOutputPath.outputPath,
-          `which is or contains ${overlapped.description} ${this.toPosixPath(overlapped.path)}`,
+          `which is or contains ${overlapped.description} ${overlappedPath}`,
+          [overlappedPath],
         );
       }
     }

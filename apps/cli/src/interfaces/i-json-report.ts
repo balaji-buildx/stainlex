@@ -15,7 +15,10 @@ import type { IJsonReportError } from './i-json-report-error.js';
 export interface IJsonReport {
   /** The result schema's version, `cliResultSchemaVersion`. */
   schemaVersion: number;
-  /** Whether the run failed, exactly when the exit code is `1`. */
+  /**
+   * Whether the run failed: exactly when the run's own exit code is `1`. A signal that interrupts
+   * the run after the result is printed exits `130` or `143` and does not change it.
+   */
   isFailing: boolean;
   /** Every finding, in the collector's order. */
   diagnostics: readonly IDiagnostic[];

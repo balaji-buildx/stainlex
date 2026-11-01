@@ -20,6 +20,7 @@ export class SpecFileNotFoundException extends DomainException {
   constructor(readonly searched: string) {
     super(
       `No OpenAPI spec found from ${searched}. Name one with --spec, set openapi_spec in .stainless/workspace.json, or add openapi.yml or openapi.json.`,
+      [searched],
     );
   }
 }

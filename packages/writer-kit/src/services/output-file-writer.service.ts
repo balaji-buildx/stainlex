@@ -146,6 +146,7 @@ export class OutputFileWriterService {
       throw new OutputWriteFailedException(
         prepared.outputPath,
         `the temporary directory '${prepared.temporaryPath}' could not be deleted (${cleanupFailure})`,
+        [prepared.temporaryPath],
       );
     }
   }
@@ -376,6 +377,7 @@ export class OutputFileWriterService {
       throw new OutputWriteFailedException(
         outputPath,
         `cannot create the temporary directory '${temporaryPath}' (it must not already exist; delete a leftover from an earlier run by hand): ${this.describeError(error)}`,
+        [temporaryPath],
       );
     }
   }
@@ -438,6 +440,7 @@ export class OutputFileWriterService {
       throw new OutputWriteFailedException(
         outputPath,
         `${this.describeError(swapError)}; the previous output could not be put back (${this.describeError(restoreError)}) and is still at '${backupPath}'`,
+        [backupPath, rootPath],
       );
     }
   }
@@ -465,7 +468,11 @@ export class OutputFileWriterService {
       cleanupFailure === null
         ? ''
         : `; the temporary directory '${temporaryPath}' could not be deleted (${cleanupFailure})`;
-    return new OutputWriteFailedException(outputPath, `${this.describeError(error)}${cleanupNote}`);
+    return new OutputWriteFailedException(
+      outputPath,
+      `${this.describeError(error)}${cleanupNote}`,
+      [temporaryPath],
+    );
   }
 
   /**

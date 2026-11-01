@@ -129,7 +129,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 | Key | Holds |
 |---|---|
 | `schemaVersion` | `1`, the result schema's version |
-| `isFailing` | `true` exactly when the exit code is `1`: a diagnostic at or above `--fail-on`, a Fatal, or a failed step. A deliberate failure that exits `2` (for example `missingOutputPath`) is `false`, with the failure in `error` |
+| `isFailing` | `true` exactly when the run's own exit code is `1`: a diagnostic at or above `--fail-on`, a Fatal, or a failed step. A deliberate failure that exits `2` (for example `missingOutputPath`) is `false`, with the failure in `error`. A signal that interrupts the run after the result is printed exits `130` or `143` and does not change the printed value |
 | `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
 | `writtenTargets` | one `{ target, outputPath, fileCount }` per target written |
 | `failedTargets` | the names of targets not written because a lint or test step failed |
@@ -137,11 +137,16 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 
 - **Paths are relative to the workspace root** (the workspace file's project directory, or the
   current directory when there is none), POSIX-separated: every location `file`, every
-  `outputPath`, and every path in a diagnostic's `message` and `fix` that is one of its location files
-  or lies below the root. A remote document's URL stays a URL. Before discovery has found the root
-  (a workspace file that cannot be read, for example) paths are relative to the current directory.
-  The message of the deliberate failure in `error` is printed as the failure wrote it, and may hold
-  an absolute path.
+  `outputPath`, and the paths in a diagnostic's `message` and `fix` and in the message of the
+  deliberate failure in `error`. In text, only paths the run knows are rewritten: the diagnostic's own
+  location files, the paths the failure reports, and the workspace file, config, specs and output
+  paths, each with whatever lies below it, in POSIX or native Windows spelling. The root standing
+  alone is written `./`. A match never starts inside a word, path, URL or JSON pointer, so an
+  endpoint or pointer that contains the root is left alone. An unknown file below the root, or a
+  directory outside it that nothing reports, stays absolute; an endpoint path that is literally the
+  absolute root (root `/api`, endpoint `get /api`) would be rewritten. A remote document's URL stays
+  a URL. Before discovery has found the root (a workspace file that cannot be read, a missing config
+  or an overlapping output path, for example) paths are relative to the current directory.
 - **`stainlex schema`** prints the bundled `stainless.yml` JSON schema ([F2](f02-config-file.md)), and
   **`stainlex schema --result`** the result schema v1, both as two-space JSON with a final LF.
 - **`stainlex spec --transformed`** runs discovery, the config stages and the spec load, then prints the

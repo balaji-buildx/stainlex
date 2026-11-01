@@ -1,3 +1,4 @@
+import type { IJsonObject } from '@stainlex/config';
 import type { IBuildOutcome, ISpecOutcome, IWrittenTarget } from '@stainlex/core';
 import {
   DomainException,
@@ -148,9 +149,7 @@ export class DiagnosticsReporterService {
   /**
    * Writes one JSON document on stdout: two-space indented, ending in a line feed.
    */
-  private writeJson(
-    document: IJsonReport | SchemaObject | NonNullable<ISpecOutcome['document']>,
-  ): void {
+  private writeJson(document: IJsonReport | SchemaObject | IJsonObject): void {
     this.writeOut(`${JSON.stringify(document, null, 2)}\n`);
   }
 

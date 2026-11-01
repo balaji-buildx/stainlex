@@ -29,6 +29,9 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.2
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
       eslint:
         specifier: ^9.18.0
         version: 9.39.5(supports-color@8.1.1)
@@ -77,6 +80,9 @@ importers:
 
   apps/cli:
     dependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@stainlex/core':
         specifier: workspace:*
         version: link:../../packages/core

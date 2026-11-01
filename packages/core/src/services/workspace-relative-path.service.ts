@@ -1,68 +1,135 @@
-import { dirname, isAbsolute, relative, sep } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
-import type { IDiagnostic } from '@stainlex/diagnostics';
+import type { IWorkspace } from '@stainlex/config';
+import type { DomainException, IDiagnostic } from '@stainlex/diagnostics';
 
+import type { IRelativePathScope } from '../interfaces/i-relative-path-scope.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
+
+/**
+ * Before a path in text: not inside a word, a path, a URL or a JSON pointer.
+ */
+const pathStartBoundary = String.raw`(?<![\w./\\:#~-])`;
+
+/**
+ * After a path in text: nothing that would continue it. A sentence's final `.` or `,` may follow.
+ */
+const pathEndBoundary = String.raw`(?![\w/\\~-]|\.[\w/\\~-])`;
+
+/** The rest of a path below a known one: up to whitespace, a quote, a bracket, `,` or `;`. */
+const pathRest = String.raw`(?:[/\\][^\s'"\x60()[\],;]*)?`;
+
+/** A Windows drive-letter path, which also appears in text in its native, backslashed spelling. */
+const driveLetterPath = /^[A-Za-z]:\//;
 
 /**
  * Makes every path a run reports relative to the workspace root, POSIX-separated (ruling T2a), so
  * the same project gives the same report wherever it sits on disk (P3).
  *
  * @remarks
- * - Stages locate findings with absolute paths, because they read files by them. This service runs
- *   once, over a run's final diagnostics and written targets, so no stage has to know the root.
+ * - Stages and producers work with absolute paths, because they read and write files by them. This
+ *   service is the one owner of the rewrite, run once over a run's final diagnostics, written
+ *   targets and deliberate failure, so no producer has to know the root.
  * - A location's `file` and a written target's `outputPath` are made relative when they are
  *   absolute file paths. A remote document's URL is left as it is.
- * - In a diagnostic's `message` and `fix`, the diagnostic's own location files are replaced by
- *   their relative forms, then every path below the root loses the root's prefix and the root
- *   itself becomes `.`. A path outside the root that is not one of the diagnostic's location files
- *   stays absolute, and so does every path when the root is a filesystem root.
+ * - Text (a diagnostic's `message` and `fix`, an exception's message) is rewritten narrowly, so an
+ *   endpoint, a JSON pointer or a URL that happens to contain the root is never touched:
+ *   - only paths the run knows are rewritten: the diagnostic's own location files or the paths an
+ *     exception reports, and the workspace's own files and output paths, each with whatever path
+ *     lies below it. Both the POSIX and the native Windows spelling are matched, and the result is
+ *     POSIX;
+ *   - the root itself, standing alone, is written `./`;
+ *   - a match must start where no word, path, URL or pointer continues before it, and end where
+ *     nothing continues the path after it (a sentence's final `.` may follow).
+ * - Any other absolute path stays as it is: an unknown file below the root, or a directory outside
+ *   it that no exception reports.
  */
 export class WorkspaceRelativePathService {
+  /**
+   * The scope a run starts with, before discovery has found the workspace.
+   *
+   * @param startDirectory - where stainlex was run, absolute or relative to the process.
+   * @returns the start directory, absolute and POSIX, as the root, with no known paths.
+   */
+  createStartScope(startDirectory: string): IRelativePathScope {
+    return { rootDirectory: resolve(startDirectory).split(sep).join('/'), knownPaths: [] };
+  }
+
+  /**
+   * The scope of a run once discovery has found the workspace.
+   *
+   * @param workspace - the discovered workspace.
+   * @returns its root, and its workspace file, config, specs and output paths as known paths.
+   */
+  createWorkspaceScope(workspace: IWorkspace): IRelativePathScope {
+    return {
+      rootDirectory: workspace.rootDirectory,
+      knownPaths: [
+        ...(workspace.workspaceFilePath === null ? [] : [workspace.workspaceFilePath]),
+        workspace.configPath,
+        ...workspace.specPaths,
+        ...workspace.targetOutputPaths.map((targetOutputPath) => targetOutputPath.outputPath),
+      ],
+    };
+  }
+
   /**
    * Copies diagnostics with their paths relative to the root.
    *
    * @param diagnostics - the run's final diagnostics, in output order.
-   * @param rootDirectory - the workspace root, absolute and POSIX.
+   * @param scope - the root and the paths the run knows.
    * @returns new diagnostics in the same order, with every other field unchanged.
    */
-  toRelativeDiagnostics(diagnostics: readonly IDiagnostic[], rootDirectory: string): IDiagnostic[] {
-    return diagnostics.map((diagnostic) => this.toRelativeDiagnostic(diagnostic, rootDirectory));
+  toRelativeDiagnostics(
+    diagnostics: readonly IDiagnostic[],
+    scope: IRelativePathScope,
+  ): IDiagnostic[] {
+    return diagnostics.map((diagnostic) => this.toRelativeDiagnostic(diagnostic, scope));
   }
 
   /**
    * Copies written targets with their output paths relative to the root.
    *
    * @param writtenTargets - the targets the build wrote, in registry order.
-   * @param rootDirectory - the workspace root, absolute and POSIX.
+   * @param scope - the root.
    * @returns new written targets in the same order.
    */
   toRelativeWrittenTargets(
     writtenTargets: readonly IWrittenTarget[],
-    rootDirectory: string,
+    scope: IRelativePathScope,
   ): IWrittenTarget[] {
     return writtenTargets.map((writtenTarget) => ({
       ...writtenTarget,
-      outputPath: this.toRelativePath(writtenTarget.outputPath, rootDirectory),
+      outputPath: this.toRelativePath(writtenTarget.outputPath, scope.rootDirectory),
     }));
+  }
+
+  /**
+   * Rewrites a deliberate failure's message so the paths it reports are relative to the root.
+   *
+   * @param exception - the failure that ended the run. Its `message` is replaced in place.
+   * @param scope - the root and the paths the run knows.
+   */
+  applyRelativePaths(exception: DomainException, scope: IRelativePathScope): void {
+    exception.message = this.toRelativeText(exception.message, exception.reportedPaths, scope);
   }
 
   /**
    * One diagnostic, with its location files and the paths in its text made relative.
    */
-  private toRelativeDiagnostic(diagnostic: IDiagnostic, rootDirectory: string): IDiagnostic {
+  private toRelativeDiagnostic(diagnostic: IDiagnostic, scope: IRelativePathScope): IDiagnostic {
     const { spec, config } = diagnostic.location;
     const locationFiles = [spec?.file, config?.file].filter((file) => file !== undefined);
-    const toRelativeText = (text: string): string =>
-      this.toRelativeText(text, locationFiles, rootDirectory);
+    const root = scope.rootDirectory;
     return {
       ...diagnostic,
-      message: toRelativeText(diagnostic.message),
+      message: this.toRelativeText(diagnostic.message, locationFiles, scope),
       location: {
-        spec: spec && { ...spec, file: this.toRelativePath(spec.file, rootDirectory) },
-        config: config && { ...config, file: this.toRelativePath(config.file, rootDirectory) },
+        spec: spec && { ...spec, file: this.toRelativePath(spec.file, root) },
+        config: config && { ...config, file: this.toRelativePath(config.file, root) },
       },
-      fix: diagnostic.fix === null ? null : toRelativeText(diagnostic.fix),
+      fix:
+        diagnostic.fix === null ? null : this.toRelativeText(diagnostic.fix, locationFiles, scope),
     };
   }
 
@@ -79,23 +146,73 @@ export class WorkspaceRelativePathService {
   }
 
   /**
-   * The paths in a message or fix made relative: the location files first, then anything below the
-   * root, then the root itself where it stands alone.
+   * Text with every known path, and the root standing alone, made relative. Longer paths go first,
+   * so the most specific spelling of a path is the one matched.
+   *
+   * @param ownPaths - the paths this diagnostic or exception names besides the workspace's own.
    */
   private toRelativeText(
     text: string,
-    locationFiles: readonly string[],
-    rootDirectory: string,
+    ownPaths: readonly string[],
+    scope: IRelativePathScope,
   ): string {
-    const withLocationFiles = locationFiles.reduce(
-      (current, file) => current.replaceAll(file, this.toRelativePath(file, rootDirectory)),
+    const paths = [...new Set([...ownPaths, ...scope.knownPaths])]
+      .map((path) => path.replaceAll('\\', '/'))
+      .filter((path) => isAbsolute(path))
+      .sort((left, right) => right.length - left.length);
+    const withKnownPaths = paths.reduce(
+      (current, path) => this.replacePath(current, path, scope.rootDirectory),
       text,
     );
-    if (dirname(rootDirectory) === rootDirectory) {
-      return withLocationFiles;
-    }
-    const escapedRoot = rootDirectory.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const standaloneRoot = new RegExp(`${escapedRoot}(?![\\w./-])`, 'g');
-    return withLocationFiles.replaceAll(`${rootDirectory}/`, '').replace(standaloneRoot, '.');
+    return this.spellingsOf(scope.rootDirectory).reduce(
+      (current, spelling) =>
+        current.replace(
+          new RegExp(`${pathStartBoundary}${this.escape(spelling)}[/\\\\]?${pathEndBoundary}`, 'g'),
+          './',
+        ),
+      withKnownPaths,
+    );
+  }
+
+  /**
+   * Replaces one known path, with whatever path lies below it, in both its spellings.
+   */
+  private replacePath(text: string, path: string, rootDirectory: string): string {
+    const relativeBase = this.toRelativePath(path, rootDirectory);
+    return this.spellingsOf(path).reduce(
+      (current, spelling) =>
+        current.replace(
+          new RegExp(
+            `${pathStartBoundary}${this.escape(spelling)}(${pathRest})${pathEndBoundary}`,
+            'g',
+          ),
+          (_match, rest: string) => this.joinRelative(relativeBase, rest),
+        ),
+      text,
+    );
+  }
+
+  /**
+   * A relative base and the rest of a path below it, joined with `/`, or `./` for the root.
+   */
+  private joinRelative(relativeBase: string, rest: string): string {
+    const parts = [relativeBase, rest.replaceAll('\\', '/').replace(/^\//, '')].filter(
+      (part) => part !== '' && part !== '.',
+    );
+    return parts.length === 0 ? './' : parts.join('/');
+  }
+
+  /**
+   * A POSIX path as text may spell it: as it is, and with backslashes for a drive-letter path.
+   */
+  private spellingsOf(path: string): readonly string[] {
+    return driveLetterPath.test(path) ? [path, path.replaceAll('/', '\\')] : [path];
+  }
+
+  /**
+   * A literal string as a regular expression source.
+   */
+  private escape(literal: string): string {
+    return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 }

@@ -12,6 +12,7 @@
     "test": "vitest run --root ../.. --project unit apps/cli/"
   },
   "dependencies": {
+    "@stainlex/config": "workspace:*",
     "@stainlex/core": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "ajv": "^8.20.0",

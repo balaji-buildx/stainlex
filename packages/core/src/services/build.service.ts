@@ -1,5 +1,3 @@
-import { resolve, sep } from 'node:path';
-
 import type {
   IConfigDocument,
   IResolvedEditions,
@@ -10,14 +8,13 @@ import {
   DiagnosticSeverity,
   type DiagnosticCollector,
   DomainException,
-  type IDiagnostic,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import type { ISpecDocument, ITransformContext } from '@stainlex/openapi';
 import type { ISdkModelSource } from '@stainlex/sdk-model';
 import { typescriptTarget } from '@stainlex/target-typescript';
 
-import { targetCheckCodes } from '../constants/target-check-codes.constant.js';
+import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
 import { BuildStage } from '../enums/build-stage.enum.js';
 import { SpecFileNotFoundException } from '../exceptions/spec-file-not-found.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
@@ -26,10 +23,6 @@ import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
-import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
-
-/** The target fields of a run that ends before the write-targets stage writes anything. */
-const noTargets: ITargetsOutcome = { writtenTargets: [], failedTargets: [], error: null };
 
 /**
  * Runs the pipeline stage by stage, in the order of {@link BuildStage} (phase 1 plan, M0 task 11).
@@ -54,9 +47,9 @@ const noTargets: ITargetsOutcome = { writtenTargets: [], failedTargets: [], erro
  *   reads it (F4). A stale rule is reported only by a run that completed: a config that did not
  *   validate gave no rules, and a Fatal, an error or a stop before the SDK model means the checks a
  *   rule is about did not all run. `lint` never ran the target checks, so it leaves their rules be.
- * - Every path in the final diagnostics and written targets is made relative to the workspace root
- *   (ruling T2a), once, after suppression; before discovery returns, the root is the start
- *   directory.
+ * - Every path in the final diagnostics, the written targets and a deliberate failure's message is
+ *   made relative to the workspace root (ruling T2a), once, after suppression; before discovery
+ *   returns, the root is the start directory.
  */
 export class BuildService {
   /**
@@ -101,16 +94,18 @@ export class BuildService {
     const run = this.createRun(request, BuildStage.loadSpec);
     try {
       const sources = await this.loadSources(request, run);
-      const diagnostics = this.suppress(run, false);
       const document = sources?.modelSource.spec.bundledDocument ?? null;
-      const isFailing =
-        document === null ||
-        this.parts.diagnosticsModule.failOnPolicyService.isFailing(diagnostics, request.failOn);
-      return { diagnostics, document, isFailing };
+      return this.parts.buildOutcomeService.toSpecOutcome(request, run, document);
     } catch (error) {
       if (error instanceof PipelineStoppedException) {
-        const { diagnostics, isFailing } = this.toStoppedOutcome(error, run);
+        const { diagnostics, isFailing } = this.parts.buildOutcomeService.toStoppedOutcome(
+          error,
+          run,
+        );
         return { diagnostics, document: null, isFailing };
+      }
+      if (error instanceof DomainException) {
+        this.parts.workspaceRelativePathService.applyRelativePaths(error, run.pathScope);
       }
       throw error;
     }
@@ -118,14 +113,14 @@ export class BuildService {
 
   /**
    * A run's starting state: an empty collector, no ignore rules yet, and the start directory as
-   * the root until discovery finds the workspace's.
+   * the path scope until discovery finds the workspace.
    */
   private createRun(request: IBuildRequest, lastStage: BuildStage): IBuildRun {
     return {
       collector: this.parts.diagnosticsModule.createCollector(),
       suppressionRules: [],
       lastStage,
-      rootDirectory: resolve(request.startDirectory).split(sep).join('/'),
+      pathScope: this.parts.workspaceRelativePathService.createStartScope(request.startDirectory),
     };
   }
 
@@ -139,10 +134,15 @@ export class BuildService {
       return await this.runStages(request, run);
     } catch (error) {
       if (error instanceof PipelineStoppedException) {
-        return this.toStoppedOutcome(error, run);
+        return this.parts.buildOutcomeService.toStoppedOutcome(error, run);
       }
       if (error instanceof DomainException) {
-        return this.toOutcome(request, run, { ...noTargets, error }, false);
+        return this.parts.buildOutcomeService.toOutcome(
+          request,
+          run,
+          { ...noTargetsOutcome, error },
+          false,
+        );
       }
       throw error;
     }
@@ -155,14 +155,19 @@ export class BuildService {
     const { collector, lastStage } = run;
     const sources = await this.loadSources(request, run);
     if (sources === null) {
-      const outcome = this.toOutcome(request, run, noTargets, false);
+      const outcome = this.parts.buildOutcomeService.toOutcome(
+        request,
+        run,
+        noTargetsOutcome,
+        false,
+      );
       // A build that stops before the SDK model writes nothing: a failed build step (F42), so
       // `--fail-on never` cannot turn it into a success (ruling G45).
       return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
     }
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
     if (lastStage === BuildStage.buildSdkModel) {
-      return this.toOutcome(request, run, noTargets, true);
+      return this.parts.buildOutcomeService.toOutcome(request, run, noTargetsOutcome, true);
     }
     const targetsOutcome = await this.parts.targetBuildService.buildTargets(
       {
@@ -174,7 +179,7 @@ export class BuildService {
       },
       collector,
     );
-    return this.toOutcome(request, run, targetsOutcome, true);
+    return this.parts.buildOutcomeService.toOutcome(request, run, targetsOutcome, true);
   }
 
   /**
@@ -224,7 +229,7 @@ export class BuildService {
       request,
       run.collector,
     );
-    run.rootDirectory = workspace.rootDirectory;
+    run.pathScope = this.parts.workspaceRelativePathService.createWorkspaceScope(workspace);
     return workspace;
   }
 
@@ -405,65 +410,5 @@ export class BuildService {
     if (fatal !== undefined) {
       throw new PipelineStoppedException(fatal);
     }
-  }
-
-  /**
-   * The outcome of a run that was not stopped by a Fatal: failing at the threshold, on a failed
-   * step, or on a deliberate failure.
-   *
-   * @param isRunComplete - whether every stage up to the run's last one ran.
-   */
-  private toOutcome(
-    request: IBuildRequest,
-    run: IBuildRun,
-    targetsOutcome: ITargetsOutcome,
-    isRunComplete: boolean,
-  ): IBuildOutcome {
-    const diagnostics = this.suppress(run, isRunComplete && targetsOutcome.error === null);
-    const isFailing =
-      this.parts.diagnosticsModule.failOnPolicyService.isFailing(diagnostics, request.failOn) ||
-      targetsOutcome.failedTargets.length > 0 ||
-      targetsOutcome.error !== null;
-    const writtenTargets = this.parts.workspaceRelativePathService.toRelativeWrittenTargets(
-      targetsOutcome.writtenTargets,
-      run.rootDirectory,
-    );
-    return { diagnostics, ...targetsOutcome, writtenTargets, isFailing };
-  }
-
-  /**
-   * The outcome of a run a Fatal stopped: always failing, with nothing written.
-   *
-   * @remarks
-   * Some stages record the Fatal in the collector before throwing and some (discovery) do not, so it
-   * is added only when it is not already there. The Fatal is a diagnostic, not an `error`: the
-   * exit code is `1`, the same as any failing run.
-   */
-  private toStoppedOutcome(stop: PipelineStoppedException, run: IBuildRun): IBuildOutcome {
-    if (!run.collector.list().includes(stop.diagnostic)) {
-      run.collector.add(stop.diagnostic);
-    }
-    return { diagnostics: this.suppress(run, false), ...noTargets, isFailing: true };
-  }
-
-  /**
-   * Applies the `diagnostics.ignored` rules to the run's final list (F4), then makes its paths
-   * relative to the workspace root (ruling T2a). A Fatal is never removed.
-   *
-   * @param reportsUnused - whether a rule that matched nothing is reported as stale.
-   */
-  private suppress(run: IBuildRun, reportsUnused: boolean): IDiagnostic[] {
-    const diagnostics = this.parts.diagnosticsModule.diagnosticSuppressionService.apply(
-      run.collector.list(),
-      run.suppressionRules,
-      {
-        reportsUnused,
-        unreachedCodes: run.lastStage === BuildStage.buildSdkModel ? targetCheckCodes : [],
-      },
-    );
-    return this.parts.workspaceRelativePathService.toRelativeDiagnostics(
-      diagnostics,
-      run.rootDirectory,
-    );
   }
 }

@@ -18,9 +18,9 @@ import type { ExitCodeService } from './exit-code.service.js';
  * - A thin front end. Its commands, added by `CommandRegistrationService`, call `@stainlex/core`,
  *   which does all the work (architecture v2, goal 1).
  * - The global flags (`--spec`, repeatable, `--allow-remote-refs`, `--config`, `--format`,
- *   `--fail-on`, `--verbose`, `--debug`, `--version`) may come before or after the command. `--format` and `--fail-on` are checked against their choices
- *   by commander, so an invalid threshold is a usage error (exit `2`) and never reaches the fail-on
- *   policy (ruling G5).
+ *   `--fail-on`, `--verbose`, `--debug`, `--version`) may come before or after the command.
+ *   `--format` and `--fail-on` are checked against their choices by commander, so an invalid
+ *   threshold is a usage error (exit `2`) and never reaches the fail-on policy (ruling G5).
  * - Commander never exits the process or writes to a stream itself: `exitOverride` turns its exits
  *   into errors this service maps to exit codes, and its output goes through the reporter.
  * - The pipeline is created inside the run, so even a failure while wiring it is reported and exits
