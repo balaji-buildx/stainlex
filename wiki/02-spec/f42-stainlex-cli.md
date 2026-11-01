@@ -143,8 +143,10 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   paths, each with whatever lies below it, in POSIX or native Windows spelling. The root standing
   alone is written `./`. A match never starts inside a word, path, URL or JSON pointer, so an
   endpoint or pointer that contains the root is left alone. An unknown file below the root, or a
-  directory outside it that nothing reports, stays absolute; an endpoint path that is literally the
-  absolute root (root `/api`, endpoint `get /api`) would be rewritten. A remote document's URL stays
+  directory outside it that nothing reports, stays absolute. Text that is literally the absolute
+  root, standing alone, is rewritten whatever it means: with a short root such as `/app` or `/api`,
+  an endpoint `get /api` or a quoted endpoint key `"/app"` becomes `./`. A filesystem root (`/`,
+  `C:/`) is never rewritten standing alone. A remote document's URL stays
   a URL. Before discovery has found the root (a workspace file that cannot be read, a missing config
   or an overlapping output path, for example) paths are relative to the current directory.
 - **`stainlex schema`** prints the bundled `stainless.yml` JSON schema ([F2](f02-config-file.md)), and

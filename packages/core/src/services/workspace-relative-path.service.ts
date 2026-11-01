@@ -22,6 +22,9 @@ const pathRest = String.raw`(?:[/\\][^\s'"\x60()[\],;]*)?`;
 /** A Windows drive-letter path, which also appears in text in its native, backslashed spelling. */
 const driveLetterPath = /^[A-Za-z]:\//;
 
+/** A filesystem root (`/` or a drive's `C:/`), which as text is too short to rewrite safely. */
+const filesystemRoot = /^(?:[A-Za-z]:)?\/$/;
+
 /**
  * Makes every path a run reports relative to the workspace root, POSIX-separated (ruling T2a), so
  * the same project gives the same report wherever it sits on disk (P3).
@@ -38,7 +41,8 @@ const driveLetterPath = /^[A-Za-z]:\//;
  *     exception reports, and the workspace's own files and output paths, each with whatever path
  *     lies below it. Both the POSIX and the native Windows spelling are matched, and the result is
  *     POSIX;
- *   - the root itself, standing alone, is written `./`;
+ *   - the root itself, standing alone, is written `./`, unless it is a filesystem root (`/`,
+ *     `C:/`), which would match every bare `/`;
  *   - a match must start where no word, path, URL or pointer continues before it, and end where
  *     nothing continues the path after it (a sentence's final `.` may follow).
  * - Any other absolute path stays as it is: an unknown file below the root, or a directory outside
@@ -164,6 +168,9 @@ export class WorkspaceRelativePathService {
       (current, path) => this.replacePath(current, path, scope.rootDirectory),
       text,
     );
+    if (filesystemRoot.test(scope.rootDirectory)) {
+      return withKnownPaths;
+    }
     return this.spellingsOf(scope.rootDirectory).reduce(
       (current, spelling) =>
         current.replace(

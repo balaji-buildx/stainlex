@@ -1,7 +1,16 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { ConfigFileNotFoundException, OutputPathOverlapException } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
-import { OutputPathNotOwnedException, OutputWriteFailedException } from '@stainlex/writer-kit';
-import { describe, expect, it } from 'vitest';
+import {
+  NodeFileSystem,
+  OutputFileWriterService,
+  OutputPathNotOwnedException,
+  OutputWriteFailedException,
+} from '@stainlex/writer-kit';
+import { assert, describe, expect, it, vi } from 'vitest';
 
 import { SpecFileNotFoundException } from '../exceptions/spec-file-not-found.exception.js';
 import type { IRelativePathScope } from '../interfaces/i-relative-path-scope.js';
@@ -223,6 +232,66 @@ describe('WorkspaceRelativePathService', () => {
 
       expect(exception.message).toContain(expected);
       expect(exception.message).not.toContain(parentOfRoot);
+    },
+  );
+
+  it('does not rewrite a standalone / or C:/ when the root is a filesystem root', () => {
+    const texts = ['The endpoint "/" is bound.', 'Read C:/ first.'];
+
+    expect(
+      texts.map((text) => rewriteMessage(text, { rootDirectory: '/', knownPaths: [] })),
+    ).toEqual(texts);
+    expect(
+      texts.map((text) => rewriteMessage(text, { rootDirectory: 'C:/', knownPaths: [] })),
+    ).toEqual(texts);
+  });
+
+  it.each([
+    [
+      'the rename of the previous output aside',
+      (fileSystem: NodeFileSystem): void => {
+        vi.spyOn(fileSystem, 'rename').mockImplementation((from, to) => {
+          throw new Error(`EPERM: operation not permitted, rename '${from}' -> '${to}'`);
+        });
+      },
+    ],
+    [
+      'the mkdir of the output parent',
+      (fileSystem: NodeFileSystem): void => {
+        vi.spyOn(fileSystem, 'makeDirectory').mockImplementation((path) => {
+          throw new Error(`EACCES: permission denied, mkdir '${path}'`);
+        });
+      },
+    ],
+  ])(
+    'a real write failure in %s names no absolute path once rewritten',
+    async (_step, breakFileSystem) => {
+      const workDirectory = await mkdtemp(join(tmpdir(), 'stainlex-relative-path-'));
+      try {
+        const outputPath = join(workDirectory, 'out', 'typescript');
+        await mkdir(outputPath, { recursive: true });
+        await writeFile(join(outputPath, 'a.ts'), 'old\n');
+        const fileSystem = new NodeFileSystem();
+        breakFileSystem(fileSystem);
+        const posixRoot = workDirectory.split('\\').join('/');
+        const failure: unknown = await new OutputFileWriterService(fileSystem, {
+          nextFloat: () => 0.5,
+        })
+          .writeAtomically(outputPath, [{ path: 'a.ts', content: 'new\n' }])
+          .catch((error: unknown) => error);
+
+        assert(failure instanceof OutputWriteFailedException);
+        const exception = failure;
+        service.applyRelativePaths(exception, {
+          rootDirectory: posixRoot,
+          knownPaths: [`${posixRoot}/out/typescript`],
+        });
+        expect(exception.message).not.toContain(workDirectory);
+        expect(exception.message).not.toContain(posixRoot);
+        expect(exception.message).toContain('out/typescript');
+      } finally {
+        await rm(workDirectory, { recursive: true, force: true });
+      }
     },
   );
 });
