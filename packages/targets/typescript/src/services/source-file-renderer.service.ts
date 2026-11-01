@@ -67,6 +67,16 @@ export class SourceFileRendererService {
   }
 
   /**
+   * Renders the braces of a statement with named bindings: a re-export with none is `*`, every
+   * binding of the module, as the file of a resource with sub-resources re-exports its index.
+   */
+  private renderNamedBindings(statement: ITypeScriptImport): string {
+    return statement.isReExport && statement.namedBindings.length === 0
+      ? '*'
+      : `{ ${statement.namedBindings.join(', ')} }`;
+  }
+
+  /**
    * Renders an import or re-export statement.
    */
   private renderImport(statement: ITypeScriptImport): string {
@@ -74,7 +84,7 @@ export class SourceFileRendererService {
     const typeModifier = statement.isTypeOnly ? ' type' : '';
     const bindings =
       statement.namespaceBinding === null
-        ? `{ ${statement.namedBindings.join(', ')} }`
+        ? this.renderNamedBindings(statement)
         : `* as ${statement.namespaceBinding}`;
     return `${keyword}${typeModifier} ${bindings} from '${statement.moduleSpecifier}';`;
   }

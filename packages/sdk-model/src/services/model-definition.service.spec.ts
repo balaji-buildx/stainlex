@@ -21,6 +21,7 @@ import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { NestedTypeNamingService } from './nested-type-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
 const acmeSpecPath = fileURLToPath(
@@ -35,7 +36,10 @@ const openapiModule = createOpenapiModule(yamlSourceService);
 const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
-const modelAttributeService = new ModelAttributeService(schemaDiagnosticService);
+const modelAttributeService = new ModelAttributeService(
+  schemaDiagnosticService,
+  new TargetAttributeService(),
+);
 const modelDeclarationService = new ModelDeclarationService({
   specPointerService: openapiModule.specPointerService,
   transformTargetService: openapiModule.transformTargetService,

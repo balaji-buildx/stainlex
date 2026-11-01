@@ -28,7 +28,7 @@ Method *types* other than `http` are specified by their own features:
   - `description`, the resource's docstring
 - **Reserved resources:**
   - `$client` holds methods that sit directly on the client, such as `client.health()`.
-  - `$shared` holds only models. A method under `$shared` is an Error.
+  - `$shared` holds only models. A method under `$shared` is `Resource/SharedHasMethod` (Error).
 - **Method declaration.**
   - A method is either the shorthand string `"<verb> <path>"` or an object.
   - `type` defaults to `http`. The other types are `websocket`, `webhook_unwrap` and `alias`.
@@ -39,7 +39,8 @@ Method *types* other than `http` are specified by their own features:
 - **Alias methods.**
   - `type: alias` with `to` points at another `http` method in the same resource.
   - The alias exists so that a renamed method keeps its old name working.
-  - An alias pointing at a non-HTTP method, or at a method in another resource, is an Error.
+  - An alias pointing at a non-HTTP method, or at a method in another resource, is
+    `Method/AliasTargetInvalid` (Error).
 - **Endpoint accounting.** Every spec operation ends in exactly one of three states:
   - **Configured.** It is bound to one method, either in config or through `x-stainless-method`
     ([F8](f08-openapi-extensions.md)).

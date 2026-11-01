@@ -91,6 +91,22 @@ describe('ReadmeFileService', () => {
     );
   });
 
+  it('refuses an example whose method is excluded from typescript, which the SDK does not write', () => {
+    const excludedCreate = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name === 'create' ? { ...method, excludedTargets: ['typescript'] } : method,
+        ),
+      })),
+    };
+
+    expect(() => readmeFileService.build(excludedCreate, config)).toThrow(
+      InvalidReadmeExampleException,
+    );
+  });
+
   it('refuses an example with a parameter the method does not take, or without a required one', () => {
     const request = (params: Record<string, string>): typeof config => ({
       ...config,

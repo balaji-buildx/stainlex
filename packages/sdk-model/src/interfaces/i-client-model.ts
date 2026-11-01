@@ -1,5 +1,6 @@
 import type { IClientOptionModel } from './i-client-option-model.js';
 import type { IEnvironmentModel } from './i-environment-model.js';
+import type { IMethodModel } from './i-method-model.js';
 import type { IRetryPolicyModel } from './i-retry-policy-model.js';
 import type { ISecuritySchemeModel } from './i-security-scheme-model.js';
 
@@ -24,4 +25,9 @@ export interface IClientModel {
   retryPolicy: IRetryPolicyModel;
   /** The default timeout of one attempt. */
   timeoutMs: number;
+  /**
+   * The methods that sit directly on the client, from `resources.$client.methods`, in the config's
+   * source order, such as `client.health()` (F6).
+   */
+  methods: readonly IMethodModel[];
 }

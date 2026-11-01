@@ -8,6 +8,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
 /**
@@ -53,28 +54,66 @@ export class TypeScriptWriter implements ITargetWriter {
   async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
     const {
       clientFileService,
-      endpointTestFileService,
       resourceFileService,
+      resourceIndexFileService,
       sourceFileRendererService,
     } = this.parts;
+    const locations = this.parts.resourceLayoutService.listWrittenResources(model);
+    const topLevelFile = resourceFileService.buildTopLevelFile(model);
     const generatedFiles = [
       clientFileService.buildClientFile(model),
       clientFileService.buildIndexFile(model),
-      ...model.resources.map((resource) => resourceFileService.buildResourceFile(resource, model)),
-      ...resourceFileService.buildModelOnlyFiles(model),
-      resourceFileService.buildResourceIndexFile(model),
+      ...locations.map((location) =>
+        resourceFileService.buildResourceFile(location, locations, model),
+      ),
+      ...resourceIndexFileService.buildSubresourceIndexFiles(locations, model),
+      ...resourceFileService.buildModelOnlyFiles(locations, model),
+      ...(topLevelFile === null ? [] : [topLevelFile]),
+      resourceIndexFileService.buildResourceIndexFile(locations, model),
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
-    const testFiles = model.resources.map((resource) =>
-      endpointTestFileService.buildTestFile(resource, model),
-    );
     const runtimeFiles = await this.parts.runtimeFilesService.readRuntimeFiles(
       model.client.className,
     );
     const header = `// File generated from our OpenAPI spec by stainlex ${context.generatorVersion}.\n\n`;
     return Promise.all(
-      [...generatedFiles, ...runtimeFiles, ...testFiles].map((file) =>
+      [...generatedFiles, ...runtimeFiles, ...this.buildTestFiles(locations, model)].map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),
       ),
     );
+  }
+
+  /**
+   * Builds the endpoint test files: one per written resource, then `top-level.test.ts` for the
+   * client's own written methods, when it has any.
+   */
+  private buildTestFiles(locations: readonly IResourceLocation[], model: ISdkModel): IOutputFile[] {
+    const { endpointTestFileService, resourceLayoutService } = this.parts;
+    const clientMethods = resourceLayoutService.listWrittenMethods(model.client.methods);
+    return [
+      ...locations.map((location) =>
+        endpointTestFileService.buildTestFile(
+          {
+            path: location.testFilePath,
+            receiver: ['client', ...location.propertyPath].join('.'),
+            title: `resource ${location.resource.name}`,
+            methods: resourceLayoutService.listWrittenMethods(location.resource.methods),
+          },
+          model,
+        ),
+      ),
+      ...(clientMethods.length === 0
+        ? []
+        : [
+            endpointTestFileService.buildTestFile(
+              {
+                path: 'tests/api-resources/top-level.test.ts',
+                receiver: 'client',
+                title: 'top level methods',
+                methods: clientMethods,
+              },
+              model,
+            ),
+          ]),
+    ];
   }
 }

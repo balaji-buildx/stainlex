@@ -1,3 +1,5 @@
+import { posix } from 'node:path';
+
 import {
   type IClientOptionModel,
   type IConstantTypeReference,
@@ -6,7 +8,6 @@ import {
   type IModelDefinition,
   type IParameterModel,
   type IPropertyModel,
-  type IResourceModel,
   type ISdkModel,
   mockServerBaseUrl,
   PrimitiveKind,
@@ -18,6 +19,7 @@ import {
 import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -28,9 +30,9 @@ const testVariants = [
 ];
 
 /**
- * Builds `tests/api-resources/<resource>.test.ts`: for every method, one test that calls it with
- * only its required parameters and one that calls it with all of them, against the mock server
- * (F35).
+ * Builds an endpoint test file (`tests/api-resources/<resource path>.test.ts`, or `top-level.test.ts`
+ * for the client's own methods): for every method, one test that calls it with only its required
+ * parameters and one that calls it with all of them, against the mock server (F35).
  *
  * @remarks
  * The SDK model carries types, not the spec's examples, so every value is derived from the type
@@ -39,36 +41,36 @@ const testVariants = [
  * same text (P3). A model that contains itself is cut at its second appearance, because a finite
  * value cannot hold it.
  *
- * The client is imported from `../../src/index` rather than by package name, because a target
- * writer reads only the SDK model and the model does not carry the package name.
+ * The client is imported from the SDK's `src/index` by a relative path rather than by package name,
+ * because a target writer reads only the SDK model and the model does not carry the package name.
  */
 export class EndpointTestFileService {
   /**
-   * @param typeScriptNamingService - cases the resource, method, option and argument names.
+   * @param typeScriptNamingService - cases the method, option and argument names.
    */
   constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
 
   /**
-   * Builds one resource's test file.
+   * Builds one endpoint test file.
    *
-   * @param resource - the resource whose methods are tested.
+   * @param scope - the file's path, the methods it tests and what they are called on.
    * @param model - the SDK model, for the client's options and the models the parameters name.
    * @returns the file, unformatted and without the generated-file header.
    */
-  buildTestFile(resource: IResourceModel, model: ISdkModel): IOutputFile {
+  buildTestFile(scope: IEndpointTestScope, model: ISdkModel): IOutputFile {
     const { className } = model.client;
-    const clientProperty = this.typeScriptNamingService.toCamelCase(resource.name, model.casing);
-    const tests = resource.methods.flatMap((method) =>
-      testVariants.map((variant) => this.buildTest(clientProperty, method, variant, model)),
+    const tests = scope.methods.flatMap((method) =>
+      testVariants.map((variant) => this.buildTest(scope.receiver, method, variant, model)),
     );
+    const indexSpecifier = posix.relative(posix.dirname(scope.path), 'src/index');
     return {
-      path: `tests/api-resources/${this.typeScriptNamingService.toFileName(resource.name)}.test.ts`,
+      path: scope.path,
       content: [
-        `import ${className} from '../../src/index';`,
+        `import ${className} from '${indexSpecifier}';`,
         '',
         this.buildClientConstant(model),
         '',
-        `describe('resource ${resource.name}', () => {`,
+        `describe('${scope.title}', () => {`,
         tests.join('\n\n'),
         '});',
         '',
@@ -109,7 +111,7 @@ export class EndpointTestFileService {
    * came back.
    */
   private buildTest(
-    clientProperty: string,
+    receiver: string,
     method: IMethodModel,
     variant: (typeof testVariants)[number],
     model: ISdkModel,
@@ -120,7 +122,7 @@ export class EndpointTestFileService {
       model,
       modelsInProgress: [],
     };
-    const call = `client.${clientProperty}.${methodName}(${this.buildArguments(method, context).join(', ')})`;
+    const call = `${receiver}.${methodName}(${this.buildArguments(method, context).join(', ')})`;
     const body =
       method.responseType === null
         ? [`await ${call};`]

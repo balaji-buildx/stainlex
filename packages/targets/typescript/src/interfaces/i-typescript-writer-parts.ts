@@ -3,6 +3,8 @@ import type { IFormatter } from '@stainlex/writer-kit';
 import type { ClientFileService } from '../services/client-file.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
+import type { ResourceIndexFileService } from '../services/resource-index-file.service.js';
+import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
 
@@ -19,8 +21,12 @@ export interface ITypeScriptWriterParts {
   clientFileService: ClientFileService;
   /** Builds `tests/api-resources/*.test.ts`. */
   endpointTestFileService: EndpointTestFileService;
-  /** Builds `src/resources/*.ts`. */
+  /** Builds each resource's file, the models-only files and `src/resources/top-level.ts`. */
   resourceFileService: ResourceFileService;
+  /** Builds `src/resources/index.ts` and the re-export files of resources with sub-resources. */
+  resourceIndexFileService: ResourceIndexFileService;
+  /** Lists the written resources and where their files go. */
+  resourceLayoutService: ResourceLayoutService;
   /** Copies the SDK runtime files. */
   runtimeFilesService: RuntimeFilesService;
   /** Renders the source model to text. */

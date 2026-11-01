@@ -1,0 +1,171 @@
+import {
+  type IMethodModel,
+  type IModelDefinition,
+  type ISdkModel,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+
+import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
+import type { ResourceLayoutService } from './resource-layout.service.js';
+import type { TypeDeclarationService } from './type-declaration.service.js';
+
+/**
+ * Declares the types a resource file (or `top-level.ts`) owns, and lists the models those types use:
+ * the models a resource declares, and its methods' response and params types.
+ *
+ * @remarks
+ * An alias method reuses its target's types, so it declares none and names none: its target does,
+ * once (F6, acceptance 3).
+ */
+export class ResourceTypeDeclarationService {
+  /**
+   * @param resourceLayoutService - lists the models TypeScript writes.
+   * @param typeDeclarationService - declares each type and lists the models a type uses.
+   */
+  constructor(
+    private readonly resourceLayoutService: ResourceLayoutService,
+    private readonly typeDeclarationService: TypeDeclarationService,
+  ) {}
+
+  /**
+   * Names the types a list of methods declares: each response type with an inferred name, then each
+   * params type.
+   *
+   * @param methods - the written methods of one resource or of the client.
+   * @returns the type names, in declaration order; none for an alias.
+   */
+  listMethodTypeNames(methods: readonly IMethodModel[]): string[] {
+    const declaringMethods = methods.filter(({ aliasOf }) => aliasOf === null);
+    return [
+      ...declaringMethods.flatMap(({ responseTypeName }) =>
+        responseTypeName === null ? [] : [responseTypeName],
+      ),
+      ...declaringMethods.flatMap(({ paramsTypeName }) =>
+        paramsTypeName === null ? [] : [paramsTypeName],
+      ),
+    ];
+  }
+
+  /**
+   * Declares the models a resource name declares that TypeScript writes, each with its nested types.
+   *
+   * @param resourceName - the declaring resource's snake_case name.
+   * @param model - the SDK model.
+   * @returns the declarations, in the SDK model's order.
+   */
+  buildModelDeclarations(resourceName: string, model: ISdkModel): ITypeScriptDeclaration[] {
+    return this.resourceLayoutService
+      .listWrittenModels(resourceName, model)
+      .flatMap((definition) => [
+        this.typeDeclarationService.buildModelDeclaration(definition),
+        ...this.typeDeclarationService.buildNestedNamespaces(
+          definition.name,
+          definition.properties,
+        ),
+      ]);
+  }
+
+  /**
+   * Declares the methods' own types: every response type with an inferred name, then every params
+   * type, each with its nested types.
+   *
+   * @param methods - the written methods of one resource or of the client.
+   * @returns the declarations; none for an alias.
+   */
+  buildMethodTypeDeclarations(methods: readonly IMethodModel[]): ITypeScriptDeclaration[] {
+    const declaringMethods = methods.filter(({ aliasOf }) => aliasOf === null);
+    return [
+      ...declaringMethods.flatMap((method) => this.buildResponseDeclarations(method)),
+      ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method)),
+    ];
+  }
+
+  /**
+   * Lists every model a file uses: in the models it declares, and its methods' responses and params.
+   *
+   * @param ownModelsName - the resource name whose models the file declares, or `null` for none.
+   * @param methods - the file's written methods.
+   * @param model - the SDK model.
+   * @returns the model names, with repeats, in use order.
+   */
+  listUsedModelNames(
+    ownModelsName: string | null,
+    methods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): string[] {
+    return [
+      ...(ownModelsName === null
+        ? []
+        : this.resourceLayoutService
+            .listWrittenModels(ownModelsName, model)
+            .flatMap((definition) => this.listDefinitionModelNames(definition))),
+      ...methods.flatMap((method) => [
+        ...(method.responseType === null
+          ? []
+          : this.typeDeclarationService.listModelNames(method.responseType)),
+        ...method.parameters.flatMap((parameter) =>
+          this.typeDeclarationService.listModelNames(parameter.type),
+        ),
+      ]),
+    ];
+  }
+
+  /**
+   * Lists the models one model's declaration uses: the model it aliases, the models it composes, or
+   * its fields' types.
+   *
+   * @param definition - the model.
+   * @returns the model names, with repeats.
+   */
+  listDefinitionModelNames(definition: IModelDefinition): string[] {
+    return [
+      ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
+      ...definition.composedModels.map(({ name }) => name),
+      ...definition.properties.flatMap((property) =>
+        this.typeDeclarationService.listModelNames(property.type),
+      ),
+    ];
+  }
+
+  /** Declares a method's response type when it has an inferred name. */
+  private buildResponseDeclarations({
+    responseTypeName,
+    responseType,
+  }: IMethodModel): ITypeScriptDeclaration[] {
+    if (responseTypeName === null || responseType === null) {
+      return [];
+    }
+    return [
+      this.typeDeclarationService.buildResponseDeclaration(responseTypeName, responseType),
+      ...(responseType.kind === TypeReferenceKind.object
+        ? this.typeDeclarationService.buildNestedNamespaces(
+            responseTypeName,
+            responseType.properties,
+          )
+        : []),
+    ];
+  }
+
+  /** Declares a method's params type when it has one. */
+  private buildParamsDeclarations({
+    paramsTypeName,
+    parameters,
+  }: IMethodModel): ITypeScriptDeclaration[] {
+    if (paramsTypeName === null) {
+      return [];
+    }
+    const fields = parameters.filter((parameter) => !parameter.isPositional);
+    return [
+      this.typeDeclarationService.buildParamsDeclaration(paramsTypeName, fields),
+      ...this.typeDeclarationService.buildNestedNamespaces(
+        paramsTypeName,
+        fields.map(({ wireName, type, isRequired }) => ({
+          wireName,
+          type,
+          isRequired,
+          description: null,
+        })),
+      ),
+    ];
+  }
+}

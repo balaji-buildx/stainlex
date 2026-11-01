@@ -152,6 +152,8 @@ code, except at Fatal severity.
 | `Config/MockServerSubstituted` | Note | `settings.mock_server: steady` runs upstream Prism instead ([D11](../06-decisions/decision-log.md)) | [F35](f35-tests-and-mock-server.md) |
 | `Transform/MissingCommand` | Error | An `openapi.transforms` entry has no `command` | [F5](f05-openapi-transforms.md) |
 | `Streaming/NoYieldHandler` | Warning | A `streaming.on_event` list has no `yield` handler | [F14](f14-streaming-and-websockets.md) |
+| `Resource/SharedHasMethod` | Error | A method is declared under `$shared`, which holds models only; it is not generated (ruling M39) | [F6](f06-resources-and-methods.md) |
+| `Method/AliasTargetInvalid` | Error | An alias method's `to` is missing, or names a method that is not an `http` method of the same resource | [F6](f06-resources-and-methods.md) |
 | `Method/FormUrlEncodedBody` | Note | A form-urlencoded body is encoded with the query rules | [F15](f15-file-uploads.md) |
 | `TypeScript/NpmPackageManager` | Note | `package_manager: npm` is used | [F21](f21-typescript.md) |
 | `ReadmeExample/TypeCheckFailed` | Error | A generated README example fails to type-check | [F34](f34-readme-and-repo-scaffolding.md) |

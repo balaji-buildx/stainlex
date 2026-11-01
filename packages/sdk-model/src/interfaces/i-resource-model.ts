@@ -1,13 +1,31 @@
+import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IMethodModel } from './i-method-model.js';
 
 /**
- * One resource of the SDK, such as `client.accounts` (F6).
+ * One resource of the SDK, such as `client.accounts` or the sub-resource `client.accounts.cards`
+ * (F6).
  */
 export interface IResourceModel {
   /** The snake_case name from the config, for example `accounts`. A target writer cases it. */
   name: string;
+  /** The resource's docstring, from `description`, or `null` when it has none. */
+  description: string | null;
   /** The methods, in the config's source order. */
   methods: readonly IMethodModel[];
-  /** Nested resources, in the config's source order. Always empty in M0. */
+  /** Nested resources, in the config's source order, nested to any depth. */
   subresources: readonly IResourceModel[];
+  /**
+   * The targets that do not generate this resource, in the config reference's language order,
+   * `node` read as `typescript`: from its own `skip` and `only` (`skip` wins when both are set) and
+   * every ancestor's, so a writer never walks up the tree. A writer leaves an excluded resource out,
+   * with its methods and sub-resources.
+   */
+  excludedTargets: readonly string[];
+  /** Its deprecation, from `deprecated`, or `null` when it is not deprecated. */
+  deprecation: IDeprecationModel | null;
+  /**
+   * `custom: true`: the resource is handed to custom code and the generator writes no
+   * implementation for it (F6, F37).
+   */
+  isCustom: boolean;
 }

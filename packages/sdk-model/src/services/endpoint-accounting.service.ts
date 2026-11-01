@@ -8,6 +8,9 @@ import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 
+/** An endpoint as the config writes it: a lowercase HTTP verb, one space, then the path (F6). */
+const endpointPattern = new RegExp(`^(?:${Object.values(HttpMethod).join('|')}) (\\S+)$`);
+
 /**
  * Accounts for every spec endpoint: each is bound to a method, or is reported as not configured
  * (F6, endpoint accounting).
@@ -51,6 +54,55 @@ export class EndpointAccountingService {
           : [{ httpMethod, path, key: this.toEndpointKey(httpMethod, path), pathItem, operation }];
       }),
     );
+  }
+
+  /**
+   * Looks a method's endpoint up among the spec's endpoints, reporting one that cannot be bound.
+   *
+   * @param endpointText - the method's shorthand, or its object form's `endpoint`.
+   * @param location - where a finding is located: the method's key.
+   * @param endpointsByKey - every spec endpoint, by its `"<verb> <path>"`.
+   * @param collector - receives the finding when the endpoint cannot be bound.
+   * @returns the endpoint, or `null` with one finding: `Endpoint/NotHttp` (Error) when the text is not
+   *   a lowercase verb, a space and a path; `Method/PathNotValid` (Warning) when the path does not
+   *   begin `/`; `Endpoint/NotFound` (Error) when the spec has no such endpoint. In every case the
+   *   method is left out.
+   */
+  resolveEndpoint(
+    endpointText: string,
+    location: IDiagnosticLocation,
+    endpointsByKey: ReadonlyMap<string, IEndpoint>,
+    collector: DiagnosticCollector,
+  ): IEndpoint | null {
+    const path = endpointPattern.exec(endpointText)?.[1];
+    const endpoint = endpointsByKey.get(endpointText);
+    if (endpoint !== undefined) {
+      return endpoint;
+    }
+    const finding = { location, target: null, fix: null };
+    if (path === undefined) {
+      collector.add({
+        ...finding,
+        code: 'Endpoint/NotHttp',
+        severity: DiagnosticSeverity.error,
+        message: `${endpointText} is not an endpoint: a method is written '<verb> <path>', with a lowercase verb and a path beginning '/'.`,
+      });
+    } else if (!path.startsWith('/')) {
+      collector.add({
+        ...finding,
+        code: 'Method/PathNotValid',
+        severity: DiagnosticSeverity.warning,
+        message: `The path of ${endpointText} does not begin '/', so the method is skipped.`,
+      });
+    } else {
+      collector.add({
+        ...finding,
+        code: 'Endpoint/NotFound',
+        severity: DiagnosticSeverity.error,
+        message: `${endpointText} is not an endpoint in the spec.`,
+      });
+    }
+    return null;
   }
 
   /**

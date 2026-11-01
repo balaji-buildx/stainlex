@@ -6,8 +6,8 @@ import type { MethodTypeNamingService } from '../services/method-type-naming.ser
  * names.
  *
  * @remarks
- * Grouped because the resource-mapping service's constructor would otherwise pass the parameter
- * cap.
+ * Grouped because they travel together into the method-binding service, which hands each method to
+ * both.
  */
 export interface IMethodMappingParts {
   /** Builds each method's parameters. */

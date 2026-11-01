@@ -1,14 +1,24 @@
 import type { HttpMethod } from '../enums/http-method.enum.js';
+import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IParameterModel } from './i-parameter-model.js';
 import type { TypeReference } from './i-type-reference.js';
 import type { IUnmodelledShape } from './i-unmodelled-shape.js';
 
 /**
  * One SDK method, bound to exactly one spec endpoint (F6).
+ *
+ * @remarks
+ * An alias method (`type: alias`) is bound to the endpoint of the method it points to, and carries
+ * that method's parameters, types and type names unchanged, so a writer declares those types once.
  */
 export interface IMethodModel {
   /** The snake_case name from the config, for example `retrieve`. A target writer cases it. */
   name: string;
+  /**
+   * The snake_case name of the method of the same resource this one is an alias of, from `to`, or
+   * `null` for a method that is not an alias.
+   */
+  aliasOf: string | null;
   /** The endpoint's HTTP method. */
   httpMethod: HttpMethod;
   /** The endpoint's path template, for example `/accounts/{account_id}`. */
@@ -60,4 +70,14 @@ export interface IMethodModel {
    * target writer must refuse a method whose list is not empty rather than write it without that part.
    */
   unmodelledShapes: readonly IUnmodelledShape[];
+  /**
+   * The targets that do not generate this method, in the config reference's language order, `node`
+   * read as `typescript`: from its own `skip` and `only` (`skip` wins when both are set) and its
+   * resource's `excludedTargets`.
+   */
+  excludedTargets: readonly string[];
+  /** Its deprecation, from `deprecated`, or `null` when it is not deprecated. */
+  deprecation: IDeprecationModel | null;
+  /** `false` for `document: false`: the method is left out of snippet documentation (F34). */
+  isDocumented: boolean;
 }

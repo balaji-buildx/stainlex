@@ -1,8 +1,13 @@
 import { EditionSwitch } from '@stainlex/config';
-import type { DiagnosticCollector } from '@stainlex/diagnostics';
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
 
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
@@ -34,8 +39,10 @@ export class SdkModelBuilderService {
    * @param source - the spec, the config document, the validated config and its editions.
    * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound`,
    *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound`, the extension findings (F8), and the
-   *   model, naming and schema findings (F7).
+   *   model, naming and schema findings (F7), and the resource-tree findings (F6).
    * @returns the SDK model.
+   * @throws PipelineStoppedException with `NoHTTPMethodFound` (Fatal) when no endpoint is bound to a
+   *   method, because there is nothing to generate; every other finding is collected first.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
     const { spec, configDocument, config } = source;
@@ -54,9 +61,9 @@ export class SdkModelBuilderService {
     const declaredModels =
       this.parts.modelDeclarationService.resolveDeclaredModels(declarationContext);
     const context = this.createContext(source, declarationContext, declaredModels, endpoints);
-    const resources = this.parts.resourceMappingService.mapResources(context);
+    const { resources, clientMethods } = this.parts.resourceTreeService.buildTree(context);
     this.parts.modelRecommendationService.recommend(resources, context);
-    const boundEndpointKeys = this.collectBoundEndpointKeys(resources);
+    const boundEndpointKeys = this.collectBoundEndpointKeys(resources, clientMethods);
     this.parts.extensionScanService.scan(
       spec,
       {
@@ -68,20 +75,20 @@ export class SdkModelBuilderService {
       },
       collector,
     );
-    const client = this.parts.clientModelService.buildClient(context);
+    const client = this.parts.clientModelService.buildClient(context, clientMethods);
     const models = modelDefinitionService.buildModelDefinitions(declaredModels, context);
+    const configuredEndpointCount = this.countConfiguredEndpoints(
+      endpoints,
+      boundEndpointKeys,
+      context,
+    );
     return {
       client,
       resources,
       models: [...models, ...modelDefinitionService.buildSharedModelDefinitions(context)],
       casing: context.casing,
       packageConstants: this.buildPackageConstants(context),
-      configuredEndpointCount: endpointAccountingService.reportNotConfigured(
-        spec,
-        endpoints,
-        boundEndpointKeys,
-        collector,
-      ),
+      configuredEndpointCount,
       specHash: inputHashService.hashSpecSources(spec.sourceFiles),
       configHash: inputHashService.md5Hex(configDocument.rawBytes),
     };
@@ -143,17 +150,53 @@ export class SdkModelBuilderService {
   }
 
   /**
-   * Collects the `"<verb> <path>"` of every endpoint a method is bound to, at any depth.
+   * Reports every endpoint no method is bound to, and stops the run when that is all of them (§9 of
+   * the M1 design: `NoHTTPMethodFound` means no endpoints are configured, and the SDK model raises
+   * it).
+   *
+   * @returns how many endpoints are bound.
+   * @throws PipelineStoppedException carrying the `NoHTTPMethodFound` Fatal.
    */
-  private collectBoundEndpointKeys(resources: readonly IResourceModel[]): Set<string> {
+  private countConfiguredEndpoints(
+    endpoints: readonly IEndpoint[],
+    boundEndpointKeys: ReadonlySet<string>,
+    context: ISdkModelBuildContext,
+  ): number {
+    const configuredEndpointCount = this.parts.endpointAccountingService.reportNotConfigured(
+      context.spec,
+      endpoints,
+      boundEndpointKeys,
+      context.collector,
+    );
+    if (configuredEndpointCount > 0) {
+      return configuredEndpointCount;
+    }
+    const diagnostic = {
+      code: 'NoHTTPMethodFound',
+      severity: DiagnosticSeverity.fatal,
+      message: 'No endpoint is bound to a method in resources, so there is nothing to generate.',
+      location: { spec: null, config: context.configDocument.positions.positionOf('resources') },
+      target: null,
+      fix: "Add a method such as retrieve: 'get /accounts/{id}' to a resource.",
+    };
+    context.collector.add(diagnostic);
+    throw new PipelineStoppedException(diagnostic);
+  }
+
+  /**
+   * Collects the `"<verb> <path>"` of every endpoint a method is bound to: the client's and every
+   * resource's, at any depth. An alias adds its target's endpoint again, which the set keeps once.
+   */
+  private collectBoundEndpointKeys(
+    resources: readonly IResourceModel[],
+    methods: readonly IMethodModel[],
+  ): Set<string> {
     const keys = new Set<string>();
+    for (const method of methods) {
+      keys.add(this.parts.endpointAccountingService.toEndpointKey(method.httpMethod, method.path));
+    }
     for (const resource of resources) {
-      for (const method of resource.methods) {
-        keys.add(
-          this.parts.endpointAccountingService.toEndpointKey(method.httpMethod, method.path),
-        );
-      }
-      for (const key of this.collectBoundEndpointKeys(resource.subresources)) {
+      for (const key of this.collectBoundEndpointKeys(resource.subresources, resource.methods)) {
         keys.add(key);
       }
     }

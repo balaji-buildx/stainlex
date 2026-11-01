@@ -175,8 +175,13 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           responseTypeName: null,
           responseMediaType: null,
           unmodelledShapes: [],
+          aliasOf: null,
+          excludedTargets: [],
+          deprecation: null,
+          isDocumented: true,
         },
         { initialisms: defaultInitialisms, overrides: [] },
+        'this._client',
       ),
     ).toThrow(UnwritableSdkModelException);
   });

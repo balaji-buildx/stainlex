@@ -14,6 +14,12 @@ const keyPathTokenPattern = /(?:^|\.)([^.[\]"]+)|(\[\d+\])|\[("(?:[^"\\]|\\.)*")
 const anyNameToken = '*';
 const anyIndexToken = '[]';
 
+/** The top-level key that holds the resources. */
+const resourcesSection = 'resources';
+
+/** The key of a resource that holds its sub-resources, each of the resource shape. */
+const subresourcesKey = 'subresources';
+
 /**
  * Writes, reads and matches config key paths.
  *
@@ -104,10 +110,18 @@ export class KeyPathService {
    * @param keyPattern - a pattern in the wiki's notation.
    * @param tokens - the key path's tokens.
    * @returns `true` when the path matches a strict prefix of the pattern.
+   * @remarks
+   * A `subresources` map (`resources.a.subresources`) holds resources, so it is an ancestor of every
+   * `resources.*` pattern, as `resources` is: its keys are sub-resources, which share the resource
+   * shape.
    */
   isAncestorOf(keyPattern: string, tokens: readonly string[]): boolean {
-    const consumed = this.consumePath(this.toPatternTokens(keyPattern), tokens);
-    return consumed !== null && consumed < this.toPatternTokens(keyPattern).length;
+    const patternTokens = this.toPatternTokens(keyPattern);
+    const consumed = this.consumePath(
+      patternTokens,
+      this.isSubresourceMap(tokens) ? [resourcesSection] : tokens,
+    );
+    return consumed !== null && consumed < patternTokens.length;
   }
 
   /**
@@ -212,10 +226,18 @@ export class KeyPathService {
    */
   private foldSubresources(tokens: readonly string[]): readonly string[] {
     let folded = tokens;
-    while (folded[0] === 'resources' && folded[2] === 'subresources' && folded.length > 3) {
-      folded = ['resources', ...folded.slice(3)];
+    while (folded[0] === resourcesSection && folded[2] === subresourcesKey && folded.length > 3) {
+      folded = [resourcesSection, ...folded.slice(3)];
     }
     return folded;
+  }
+
+  /** Whether a key path is a `subresources` map: one name under it folds to a top-level resource. */
+  private isSubresourceMap(tokens: readonly string[]): boolean {
+    return (
+      tokens.at(-1) === subresourcesKey &&
+      this.foldSubresources([...tokens, anyNameToken]).length === 2
+    );
   }
 
   private unquote(quoted: string): string {

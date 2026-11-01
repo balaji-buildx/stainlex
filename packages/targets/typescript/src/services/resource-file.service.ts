@@ -1,77 +1,100 @@
-import {
-  type IModelDefinition,
-  type IResourceModel,
-  type ISdkModel,
-  TypeReferenceKind,
-} from '@stainlex/sdk-model';
+import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
+import { type ResourceLayoutService, topLevelFilePath } from './resource-layout.service.js';
 import type { ResourceMethodService } from './resource-method.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
-import type { TypeDeclarationService } from './type-declaration.service.js';
-import type { TypeScriptNamingService } from './typescript-naming.service.js';
+import type { ResourceTypeDeclarationService } from './resource-type-declaration.service.js';
+
+/** The client file, which imports the types of the methods that sit on the client. */
+const clientFilePath = 'src/client.ts';
 
 /**
- * Builds `src/resources/<resource>.ts` for each resource, and `src/resources/index.ts`, which
- * re-exports them, in the layout of lithic-node v0.143.0.
+ * Builds each written resource's file, the models-only files and `src/resources/top-level.ts`, in
+ * the layout of a Stainless SDK (`ResourceLayoutService` places them).
  *
  * @remarks
  * A resource file holds the resource class, then the models the resource declares, then its methods'
  * response types, then their params types, then a `declare namespace` re-exporting those types under
- * the class name. A model declared by another resource is imported from that resource's file. A
- * resource name with models but no resource (`$shared`) gets a file of its models alone. A model
- * excluded from TypeScript is not written, and a use of it is refused rather than left dangling.
+ * the class name. The class carries one property per written sub-resource
+ * (`cards: CardsAPI.Cards = new CardsAPI.Cards(this._client)`) before its methods, and the
+ * resource's description and deprecation as its doc comment. An alias method reuses its target's
+ * types, so they are declared once, by the target.
+ *
+ * A model declared by another resource is imported from that resource's file. A resource name with
+ * models but no written resource (`$shared`) gets a file of its models alone. A model excluded from
+ * TypeScript is not written, and a use of it is refused rather than left dangling. The types of the
+ * client's own methods go in `top-level.ts`, which the client imports (UNCONFIRMED, D38: the file
+ * name follows Stainless SDKs such as lithic-node, which the wiki does not record).
  */
 export class ResourceFileService {
   /**
-   * @param typeScriptNamingService - names the class and the file.
-   * @param typeDeclarationService - declares the models and params types.
-   * @param resourceMethodService - writes the class's methods.
+   * @param resourceLayoutService - says what is written and where, and writes import specifiers.
+   * @param resourceTypeDeclarationService - declares the file's models and method types.
+   * @param resourceMethodService - writes the class's methods and doc comment.
    * @param sourceFileRendererService - describes the import statements.
    */
   constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly typeDeclarationService: TypeDeclarationService,
+    private readonly resourceLayoutService: ResourceLayoutService,
+    private readonly resourceTypeDeclarationService: ResourceTypeDeclarationService,
     private readonly resourceMethodService: ResourceMethodService,
     private readonly sourceFileRendererService: SourceFileRendererService,
   ) {}
 
   /**
-   * Builds one resource's file.
+   * Builds one written resource's file.
    *
-   * @param resource - the resource.
+   * @param location - the resource and where it goes.
+   * @param locations - every written resource, for its sub-resources' files.
    * @param model - the SDK model, for the models the resource declares or uses.
-   * @returns the source file at `src/resources/<kebab-name>.ts`.
+   * @returns the source file at the location's path.
    * @throws UnwritableSdkModelException when a written type uses a model excluded from TypeScript.
    */
-  buildResourceFile(resource: IResourceModel, model: ISdkModel): ITypeScriptSourceFile {
-    const className = this.typeScriptNamingService.toPascalCase(resource.name, model.casing);
+  buildResourceFile(
+    location: IResourceLocation,
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): ITypeScriptSourceFile {
+    const { filePath, resource } = location;
+    const ownModelsName = location.names.length === 1 ? resource.name : null;
+    const methods = this.resourceLayoutService.listWrittenMethods(resource.methods);
+    const children = this.resourceLayoutService.listChildren(location, locations);
     const typeDeclarations = [
-      ...this.buildModelDeclarations(resource.name, model),
-      ...this.buildResponseDeclarations(resource),
-      ...this.buildParamsDeclarations(resource),
+      ...(ownModelsName === null
+        ? []
+        : this.resourceTypeDeclarationService.buildModelDeclarations(ownModelsName, model)),
+      ...this.resourceTypeDeclarationService.buildMethodTypeDeclarations(methods),
     ];
     return {
-      path: this.toFilePath(resource.name),
+      path: filePath,
       imports: [
-        this.sourceFileRendererService.buildNamedImport('../core/resource', ['APIResource']),
-        this.sourceFileRendererService.buildNamedImport('../core/api-promise', ['APIPromise']),
-        this.sourceFileRendererService.buildNamedImport('../internal/request-options', [
-          'RequestOptions',
-        ]),
-        ...this.buildModelImports(resource.name, this.listUsedModelNames(resource, model), model),
+        this.importFrom(filePath, 'src/core/resource.ts', ['APIResource']),
+        this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
+        this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
+        ...children.map((child) =>
+          this.sourceFileRendererService.buildNamespaceImport(
+            this.resourceLayoutService.toModuleSpecifier(filePath, child.filePath),
+            `${child.className}API`,
+          ),
+        ),
+        ...this.buildModelImports(
+          filePath,
+          this.resourceTypeDeclarationService.listUsedModelNames(ownModelsName, methods, model),
+          model,
+        ),
       ],
       declarations: [
-        this.buildClassDeclaration(className, resource, model),
+        this.buildClassDeclaration(location, children, methods, model),
         ...typeDeclarations,
         this.buildNamespaceDeclaration(
-          className,
+          location.className,
           typeDeclarations
             .filter(({ kind }) => kind !== TypeScriptDeclarationKind.typeNamespace)
             .map((declaration) => declaration.name),
@@ -81,203 +104,121 @@ export class ResourceFileService {
   }
 
   /**
-   * Builds a file for each resource name that declares models but is not a resource, such as
-   * `$shared`: its models alone, at `src/resources/<kebab-name>.ts`.
+   * Builds a file for each resource name that declares written models but is no written resource,
+   * such as `$shared`: its models alone, at `src/resources/<kebab-name>.ts`.
    *
+   * @param locations - every written resource, whose files a models-only file must not replace.
    * @param model - the SDK model.
    * @returns the files, in the order their first model comes.
    * @throws UnwritableSdkModelException when a model uses a model excluded from TypeScript, or a
    *   resource's file has the path.
    */
-  buildModelOnlyFiles(model: ISdkModel): ITypeScriptSourceFile[] {
-    return this.listModelOnlyResourceNames(model).map((resourceName) => ({
-      path: this.claimModelOnlyPath(resourceName, model),
-      imports: this.buildModelImports(
-        resourceName,
-        this.listWrittenModels(resourceName, model).flatMap((definition) =>
-          this.listDefinitionModelNames(definition),
+  buildModelOnlyFiles(
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): ITypeScriptSourceFile[] {
+    return this.resourceLayoutService.listModelOnlyResourceNames(model).map((resourceName) => {
+      const path = this.claimModelOnlyPath(resourceName, locations);
+      return {
+        path,
+        imports: this.buildModelImports(
+          path,
+          this.resourceLayoutService
+            .listWrittenModels(resourceName, model)
+            .flatMap((definition) =>
+              this.resourceTypeDeclarationService.listDefinitionModelNames(definition),
+            ),
+          model,
         ),
-        model,
-      ),
-      declarations: this.buildModelDeclarations(resourceName, model),
-    }));
+        declarations: this.resourceTypeDeclarationService.buildModelDeclarations(
+          resourceName,
+          model,
+        ),
+      };
+    });
   }
 
   /**
-   * Builds `src/resources/index.ts`: one re-export per resource of its class and its types, then
-   * one per models-only file of its models.
+   * Builds `src/resources/top-level.ts`: the types of the methods that sit on the client.
    *
    * @param model - the SDK model.
-   * @returns the source file.
+   * @returns the file, or `null` when no written client method has a type of its own.
    */
-  buildResourceIndexFile(model: ISdkModel): ITypeScriptSourceFile {
-    const resourceExports = model.resources.map((resource) =>
-      this.buildIndexExport(resource.name, [
-        this.typeScriptNamingService.toPascalCase(resource.name, model.casing),
-        ...this.listTypeNames(resource, model).map((typeName) => `type ${typeName}`),
-      ]),
-    );
-    const modelOnlyExports = this.listModelOnlyResourceNames(model).map((resourceName) =>
-      this.buildIndexExport(
-        resourceName,
-        this.listWrittenModels(resourceName, model).map(({ name }) => `type ${name}`),
-      ),
-    );
+  buildTopLevelFile(model: ISdkModel): ITypeScriptSourceFile | null {
+    const methods = this.resourceLayoutService.listWrittenMethods(model.client.methods);
+    const declarations = this.resourceTypeDeclarationService.buildMethodTypeDeclarations(methods);
+    if (declarations.length === 0) {
+      return null;
+    }
     return {
-      path: 'src/resources/index.ts',
-      imports: [...resourceExports, ...modelOnlyExports],
-      declarations: [],
+      path: topLevelFilePath,
+      imports: this.buildModelImports(
+        topLevelFilePath,
+        this.resourceTypeDeclarationService.listUsedModelNames(null, methods, model),
+        model,
+      ),
+      declarations,
     };
   }
 
   /**
-   * The path of a models-only file, refusing one a resource's file already has (a resource named
-   * `shared` beside `$shared`'s models), which would otherwise overwrite one with the other.
+   * Imports into `src/client.ts` the types its own methods use: theirs from `top-level.ts`, and the
+   * models from the files that declare them.
+   *
+   * @param model - the SDK model.
+   * @returns the import statements, type-only.
    */
-  private claimModelOnlyPath(resourceName: string, model: ISdkModel): string {
-    const path = this.toFilePath(resourceName);
-    const resource = model.resources.find(({ name }) => this.toFilePath(name) === path);
-    if (resource !== undefined) {
+  buildClientMethodImports(model: ISdkModel): ITypeScriptImport[] {
+    const methods = this.resourceLayoutService.listWrittenMethods(model.client.methods);
+    const typeNames = this.resourceTypeDeclarationService.listMethodTypeNames(methods);
+    return [
+      ...(typeNames.length === 0
+        ? []
+        : [{ ...this.importFrom(clientFilePath, topLevelFilePath, typeNames), isTypeOnly: true }]),
+      ...this.buildModelImports(
+        clientFilePath,
+        this.resourceTypeDeclarationService.listUsedModelNames(null, methods, model),
+        model,
+      ),
+    ];
+  }
+
+  /**
+   * The path of a models-only file, refusing one a written resource's file already has (a resource
+   * named `shared` beside `$shared`'s models), which would otherwise overwrite one with the other.
+   */
+  private claimModelOnlyPath(
+    resourceName: string,
+    locations: readonly IResourceLocation[],
+  ): string {
+    const path = this.resourceLayoutService.toTopLevelFilePath(resourceName);
+    const location = locations.find(
+      ({ names, filePath, hasSubresources }) =>
+        filePath === path ||
+        (names.length === 1 &&
+          hasSubresources &&
+          this.resourceLayoutService.toTopLevelFilePath(names[0] ?? '') === path),
+    );
+    if (location !== undefined) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         `the models of ${resourceName}`,
-        `they would be written to ${path}, which is the file of resource ${resource.name}`,
+        `they would be written to ${path}, which is the file of resource ${location.names.join('.')}`,
       );
     }
     return path;
   }
 
-  /** Re-exports some bindings of one resource name's file. */
-  private buildIndexExport(resourceName: string, bindings: readonly string[]): ITypeScriptImport {
-    return {
-      ...this.sourceFileRendererService.buildNamedImport(
-        `./${this.typeScriptNamingService.toFileName(resourceName)}`,
-        [...bindings],
-      ),
-      isReExport: true,
-    };
-  }
-
-  /** The path of one resource name's file. */
-  private toFilePath(resourceName: string): string {
-    return `src/resources/${this.typeScriptNamingService.toFileName(resourceName)}.ts`;
-  }
-
-  /**
-   * Names every type a resource's file exports: its models, then its response types, then its
-   * params types.
-   */
-  private listTypeNames(resource: IResourceModel, model: ISdkModel): string[] {
-    return [
-      ...this.listWrittenModels(resource.name, model).map((definition) => definition.name),
-      ...resource.methods.flatMap((method) =>
-        method.responseTypeName === null ? [] : [method.responseTypeName],
-      ),
-      ...resource.methods.flatMap((method) =>
-        method.paramsTypeName === null ? [] : [method.paramsTypeName],
-      ),
-    ];
-  }
-
-  /** Lists the resource names that declare written models but are not resources, in model order. */
-  private listModelOnlyResourceNames(model: ISdkModel): string[] {
-    const resourceNames = model.resources.map(({ name }) => name);
-    const modelResourceNames = model.models
-      .filter((definition) => !definition.excludedTargets.includes(typescriptTarget))
-      .map(({ resourceName }) => resourceName)
-      .filter((resourceName) => !resourceNames.includes(resourceName));
-    return [...new Set(modelResourceNames)];
-  }
-
-  /**
-   * Lists the models a resource name declares that TypeScript writes, in the SDK model's order: a
-   * model whose `excludedTargets` names `typescript` is not written.
-   */
-  private listWrittenModels(resourceName: string, model: ISdkModel): IModelDefinition[] {
-    return model.models.filter(
-      (definition) =>
-        definition.resourceName === resourceName &&
-        !definition.excludedTargets.includes(typescriptTarget),
+  /** Imports named bindings of one generated file into another. */
+  private importFrom(
+    fromPath: string,
+    toPath: string,
+    namedBindings: readonly string[],
+  ): ITypeScriptImport {
+    return this.sourceFileRendererService.buildNamedImport(
+      this.resourceLayoutService.toModuleSpecifier(fromPath, toPath),
+      namedBindings,
     );
-  }
-
-  /** Declares the models a resource name declares that TypeScript writes. */
-  private buildModelDeclarations(resourceName: string, model: ISdkModel): ITypeScriptDeclaration[] {
-    return this.listWrittenModels(resourceName, model).flatMap((definition) => [
-      this.typeDeclarationService.buildModelDeclaration(definition),
-      ...this.typeDeclarationService.buildNestedNamespaces(definition.name, definition.properties),
-    ]);
-  }
-
-  /**
-   * Declares the response type of every method whose response has an inferred name.
-   */
-  private buildResponseDeclarations(resource: IResourceModel): ITypeScriptDeclaration[] {
-    return resource.methods.flatMap(({ responseTypeName, responseType }) =>
-      responseTypeName === null || responseType === null
-        ? []
-        : [
-            this.typeDeclarationService.buildResponseDeclaration(responseTypeName, responseType),
-            ...(responseType.kind === TypeReferenceKind.object
-              ? this.typeDeclarationService.buildNestedNamespaces(
-                  responseTypeName,
-                  responseType.properties,
-                )
-              : []),
-          ],
-    );
-  }
-
-  /**
-   * Declares the params type of every method that has one.
-   */
-  private buildParamsDeclarations(resource: IResourceModel): ITypeScriptDeclaration[] {
-    return resource.methods.flatMap(({ paramsTypeName, parameters }) => {
-      if (paramsTypeName === null) {
-        return [];
-      }
-      const fields = parameters.filter((parameter) => !parameter.isPositional);
-      return [
-        this.typeDeclarationService.buildParamsDeclaration(paramsTypeName, fields),
-        ...this.typeDeclarationService.buildNestedNamespaces(
-          paramsTypeName,
-          fields.map(({ wireName, type, isRequired }) => ({
-            wireName,
-            type,
-            isRequired,
-            description: null,
-          })),
-        ),
-      ];
-    });
-  }
-
-  /** Lists every model a resource's file uses: in its models, its responses and its params. */
-  private listUsedModelNames(resource: IResourceModel, model: ISdkModel): string[] {
-    return [
-      ...this.listWrittenModels(resource.name, model).flatMap((definition) =>
-        this.listDefinitionModelNames(definition),
-      ),
-      ...resource.methods.flatMap((method) => [
-        ...(method.responseType === null
-          ? []
-          : this.typeDeclarationService.listModelNames(method.responseType)),
-        ...method.parameters.flatMap((parameter) =>
-          this.typeDeclarationService.listModelNames(parameter.type),
-        ),
-      ]),
-    ];
-  }
-
-  /** Lists the models one model's declaration uses: the model it aliases, or its fields' types. */
-  private listDefinitionModelNames(definition: IModelDefinition): string[] {
-    return [
-      ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
-      ...definition.composedModels.map(({ name }) => name),
-      ...definition.properties.flatMap((property) =>
-        this.typeDeclarationService.listModelNames(property.type),
-      ),
-    ];
   }
 
   /**
@@ -285,51 +226,68 @@ export class ResourceFileService {
    * TypeScript does not write, which would otherwise name a type that does not exist.
    */
   private buildModelImports(
-    resourceName: string,
+    fromPath: string,
     usedModelNames: readonly string[],
     model: ISdkModel,
   ): ITypeScriptImport[] {
-    const importedByResource = new Map<string, Set<string>>();
+    const importedByFile = new Map<string, Set<string>>();
     for (const modelName of usedModelNames) {
       const definition = model.models.find(({ name }) => name === modelName);
       if (definition?.excludedTargets.includes(typescriptTarget) === true) {
         throw new UnwritableSdkModelException(
           typescriptTarget,
           `model ${modelName}`,
-          `it is excluded from typescript (skip, only or an x-stainless skip) but ${resourceName} uses it; writing it inline instead is not supported yet`,
+          `it is excluded from typescript (skip, only or an x-stainless skip) but ${fromPath} uses it; writing it inline instead is not supported yet`,
         );
       }
-      if (definition !== undefined && definition.resourceName !== resourceName) {
-        const names = importedByResource.get(definition.resourceName) ?? new Set<string>();
-        importedByResource.set(definition.resourceName, names.add(modelName));
+      const modelPath =
+        definition === undefined
+          ? fromPath
+          : this.resourceLayoutService.resolveModelFilePath(definition.resourceName, model);
+      if (modelPath !== fromPath) {
+        importedByFile.set(modelPath, (importedByFile.get(modelPath) ?? new Set()).add(modelName));
       }
     }
-    return [...importedByResource].map(([declaringResource, names]) => ({
-      ...this.sourceFileRendererService.buildNamedImport(
-        `./${this.typeScriptNamingService.toFileName(declaringResource)}`,
-        [...names],
-      ),
+    return [...importedByFile].map(([modelPath, names]) => ({
+      ...this.importFrom(fromPath, modelPath, [...names]),
       isTypeOnly: true,
     }));
   }
 
   /**
-   * Declares the resource class, one method member per SDK method.
+   * Declares the resource class: one property per written sub-resource, then one method member per
+   * written SDK method.
    */
   private buildClassDeclaration(
-    className: string,
-    resource: IResourceModel,
+    location: IResourceLocation,
+    children: readonly IResourceLocation[],
+    methods: readonly IMethodModel[],
     model: ISdkModel,
   ): ITypeScriptDeclaration {
+    const { resource } = location;
     return {
       kind: TypeScriptDeclarationKind.class,
-      name: className,
+      name: location.className,
       isExported: true,
-      docComment: null,
-      heritage: 'APIResource',
-      members: resource.methods.map((method) =>
-        this.resourceMethodService.buildMethodMember(resource.name, method, model.casing),
+      docComment: this.resourceMethodService.buildDocComment(
+        resource.description,
+        resource.deprecation,
       ),
+      heritage: 'APIResource',
+      members: [
+        ...children.map(({ className, propertyPath, resource: child }) => ({
+          docComment: this.resourceMethodService.buildDocComment(null, child.deprecation),
+          code: `${propertyPath.at(-1) ?? ''}: ${className}API.${className} = new ${className}API.${className}(this._client);`,
+        })),
+        ...methods.map((method) =>
+          this.resourceMethodService.buildMethodMember(
+            location.names.join('.'),
+            method,
+            model.casing,
+            'this._client',
+          ),
+        ),
+      ],
       initializer: null,
     };
   }

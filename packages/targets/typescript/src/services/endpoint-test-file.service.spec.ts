@@ -22,7 +22,9 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
+import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
+import { ResourceLayoutService } from './resource-layout.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -115,6 +117,10 @@ function buildMethod(
     responseTypeName: null,
     responseMediaType: null,
     unmodelledShapes: [],
+    aliasOf: null,
+    excludedTargets: [],
+    deprecation: null,
+    isDocumented: true,
   };
 }
 
@@ -126,21 +132,49 @@ function buildThingsModel(
   methods: readonly IMethodModel[],
   models: readonly IModelDefinition[] = [],
 ): { model: ISdkModel; resource: IResourceModel } {
-  const resource: IResourceModel = { name: 'thing_items', methods, subresources: [] };
+  const resource: IResourceModel = {
+    name: 'thing_items',
+    description: null,
+    methods,
+    subresources: [],
+    excludedTargets: [],
+    deprecation: null,
+    isCustom: false,
+  };
   return { model: { ...acme, resources: [resource], models }, resource };
 }
 
 const acme = await loadAcmeModel();
+const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
+const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
+
+/**
+ * Tests a top-level resource's methods where the writer would: at its location's test file, called
+ * on its client property.
+ */
+function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTestScope {
+  const [location] = resourceLayoutService.listWrittenResources({
+    ...model,
+    resources: [resource],
+  });
+  if (location === undefined) {
+    throw new Error(`resource ${resource.name} is not written`);
+  }
+  return {
+    path: location.testFilePath,
+    receiver: ['client', ...location.propertyPath].join('.'),
+    title: `resource ${resource.name}`,
+    methods: resource.methods,
+  };
+}
 
 describe('EndpointTestFileService', () => {
-  const service = new EndpointTestFileService(
-    new TypeScriptNamingService(new ModelNamingService()),
-  );
+  const service = new EndpointTestFileService(typeScriptNamingService);
   const [accounts] = acme.resources;
   if (accounts === undefined) {
     throw new Error('the acme M0 fixture has the accounts resource');
   }
-  const accountsFile = service.buildTestFile(accounts, acme);
+  const accountsFile = service.buildTestFile(toScope(accounts), acme);
 
   /**
    * Splits a test file into the text of each of its tests, dropping what precedes the first.
@@ -151,9 +185,9 @@ describe('EndpointTestFileService', () => {
 
   it('writes the resource tests to tests/api-resources/<kebab-name>.test.ts', () => {
     expect(accountsFile.path).toBe('tests/api-resources/accounts.test.ts');
-    expect(service.buildTestFile({ ...accounts, name: 'account_holders' }, acme).path).toBe(
-      'tests/api-resources/account-holders.test.ts',
-    );
+    expect(
+      service.buildTestFile(toScope({ ...accounts, name: 'account_holders' }), acme).path,
+    ).toBe('tests/api-resources/account-holders.test.ts');
   });
 
   it('accounts.test.ts contains exactly 4 tests with those names', () => {
@@ -195,7 +229,7 @@ describe('EndpointTestFileService', () => {
   });
 
   it('writes the same bytes on a second run', () => {
-    expect(service.buildTestFile(accounts, acme)).toEqual(accountsFile);
+    expect(service.buildTestFile(toScope(accounts), acme)).toEqual(accountsFile);
   });
 
   it('calls a method with no required params with no argument, and sends the query when asked for all', () => {
@@ -207,7 +241,7 @@ describe('EndpointTestFileService', () => {
     );
     const { model, resource } = buildThingsModel([buildMethod('list', [limit], HttpMethod.get)]);
     const [onlyRequired = '', requiredAndOptional = ''] = splitTests(
-      service.buildTestFile(resource, model).content,
+      service.buildTestFile(toScope(resource, model), model).content,
     );
 
     expect(onlyRequired).toContain('client.thingItems.list()');
@@ -219,7 +253,7 @@ describe('EndpointTestFileService', () => {
       buildMethod('make', [buildParameter("it's", ParameterLocation.body, text, true)]),
     ]);
 
-    expect(service.buildTestFile(resource, model).content).toContain(
+    expect(service.buildTestFile(toScope(resource, model), model).content).toContain(
       String.raw`client.thingItems.make({ 'it\'s': 'it\'s' })`,
     );
   });
@@ -261,7 +295,7 @@ describe('EndpointTestFileService', () => {
       ]),
     ]);
     const [onlyRequired = '', requiredAndOptional = ''] = splitTests(
-      service.buildTestFile(resource, model).content,
+      service.buildTestFile(toScope(resource, model), model).content,
     );
 
     expect(onlyRequired).toContain(
@@ -298,7 +332,7 @@ describe('EndpointTestFileService', () => {
       [node],
     );
     const [onlyRequired = '', requiredAndOptional = ''] = splitTests(
-      service.buildTestFile(resource, model).content,
+      service.buildTestFile(toScope(resource, model), model).content,
     );
 
     expect(onlyRequired).toContain("client.thingItems.make({ node: { label: 'label' } })");

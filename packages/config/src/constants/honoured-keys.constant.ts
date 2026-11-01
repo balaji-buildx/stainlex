@@ -6,8 +6,9 @@
  * Ruling R2 of the M0 plan, in the key-ownership pattern syntax (`*` is one name in a user-defined
  * map, `[]` each sequence item). Where R2 says a key's *entries* are honoured, the entry pattern is
  * listed as well (`environments.*`, `resources.*.models.*`, `resources.*.methods.*`): that is the
- * shorthand form, a name mapped to a string. An entry written in object form still has its own keys
- * (`type`, `endpoint`…) reported, because M0 does not read them.
+ * shorthand form, a name mapped to a string. An entry written in object form still has each of its
+ * own keys reported unless that key is listed below (the model keys from task 16, the method keys
+ * from task 18).
  *
  * The `diagnostics.ignored` keys are the F4 ignore rules, read by `DiagnosticIgnoreRuleService`.
  *
@@ -20,6 +21,14 @@
  * `deduplicate` and `force_params_generation`, which the SDK model does not read yet; `$shared`;
  * `standalone_api` and `use_namespace_in_type_names`, read into inferred type names; the three
  * `custom_casings` forms; and `constants.package`.
+ *
+ * The resource-tree keys are F6's (M1a task 18): `$client`, `subresources` (nested to any depth;
+ * every `resources.*` pattern also matches a sub-resource), a resource's `description`, `custom`,
+ * `skip`, `only` and `deprecated`, and a method's object form: `type`, `endpoint`, `to` (an alias),
+ * `skip`, `only`, `deprecated` and `document`. The SDK model itself refuses what it reads but cannot
+ * build yet: a `websocket` or `webhook_unwrap` method, and `models` declared under a sub-resource.
+ * `resources.*.document`, `positional_params`, `unwrap_response` and `body_param_name` stay
+ * unhonoured.
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
@@ -61,6 +70,20 @@ export const honouredKeys: readonly string[] = [
   'constants.package',
   'resources.*.methods',
   'resources.*.methods.*',
+  'resources.*.methods.*.type',
+  'resources.*.methods.*.endpoint',
+  'resources.*.methods.*.to',
+  'resources.*.methods.*.skip',
+  'resources.*.methods.*.only',
+  'resources.*.methods.*.deprecated',
+  'resources.*.methods.*.document',
+  'resources.$client',
+  'resources.*.subresources',
+  'resources.*.description',
+  'resources.*.custom',
+  'resources.*.skip',
+  'resources.*.only',
+  'resources.*.deprecated',
   'readme.example_requests.default.type',
   'readme.example_requests.default.endpoint',
   'readme.example_requests.default.params',

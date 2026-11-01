@@ -101,15 +101,15 @@ describe('ResourceMappingService', () => {
     expect(model.configuredEndpointCount).toBe(1);
   });
 
-  it('a shorthand that is not "<verb> <path>" raises Endpoint/NotFound naming the expected form', async () => {
+  it('a shorthand that is not "<verb> <path>" raises Endpoint/NotHttp naming the expected form', async () => {
     const { diagnostics } = await buildWithMethods(
       'malformed.yml',
-      '      retrieve: GET /accounts/{account_id}\n',
+      '      retrieve: GET /accounts/{account_id}\n      create: post /accounts\n',
     );
 
     expect(
       diagnostics
-        .filter((diagnostic) => diagnostic.code === 'Endpoint/NotFound')
+        .filter((diagnostic) => diagnostic.code === 'Endpoint/NotHttp')
         .map((diagnostic) => diagnostic.message),
     ).toEqual([
       "GET /accounts/{account_id} is not an endpoint: a method is written '<verb> <path>', with a lowercase verb and a path beginning '/'.",
@@ -128,17 +128,17 @@ describe('ResourceMappingService', () => {
     ]);
   });
 
-  it('skips an object-form method without failing, leaving its endpoint not configured', async () => {
+  it('binds an object-form method as it binds the shorthand (F6)', async () => {
     const { model, diagnostics } = await buildWithMethods(
       'object-form.yml',
       "      retrieve: { endpoint: 'get /accounts/{account_id}' }\n      create: post /accounts\n",
     );
 
-    expect(model.resources[0]?.methods.map((method) => method.name)).toEqual(['create']);
-    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
-      'Endpoint/NotConfigured',
-      'Endpoint/NotConfigured',
+    expect(model.resources[0]?.methods.map((method) => [method.name, method.path])).toEqual([
+      ['retrieve', '/accounts/{account_id}'],
+      ['create', '/accounts'],
     ]);
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['Endpoint/NotConfigured']);
   });
 });
 

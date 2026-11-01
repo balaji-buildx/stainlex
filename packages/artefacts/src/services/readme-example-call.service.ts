@@ -1,6 +1,6 @@
 import type { IReadmeExampleRequestConfig, ReadmeExampleParamValue } from '@stainlex/config';
 import type { IMethodModel, IParameterModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
-import type { TypeScriptNamingService } from '@stainlex/target-typescript';
+import { type TypeScriptNamingService, typescriptTarget } from '@stainlex/target-typescript';
 
 import { defaultExampleKeyPath, exampleClientName } from '../constants/readme-example.constant.js';
 import { InvalidReadmeExampleException } from '../exceptions/invalid-readme-example.exception.js';
@@ -90,7 +90,9 @@ export class ReadmeExampleCallService {
    * @param parentNames - the resource names above `resources`.
    * @param verb - the endpoint's verb, in any case.
    * @param path - the endpoint's path template.
-   * @returns the match, or `null` when no method is bound to the endpoint.
+   * @returns the match, or `null` when no method the TypeScript SDK writes is bound to the
+   *   endpoint: a resource or method excluded from `typescript` is skipped, because the README
+   *   would otherwise call a method the SDK does not have.
    */
   private findMethod(
     resources: readonly IResourceModel[],
@@ -98,11 +100,16 @@ export class ReadmeExampleCallService {
     verb: string,
     path: string,
   ): IExampleMethodMatch | null {
-    for (const resource of resources) {
+    const writtenResources = resources.filter(
+      ({ excludedTargets }) => !excludedTargets.includes(typescriptTarget),
+    );
+    for (const resource of writtenResources) {
       const resourceNames = [...parentNames, resource.name];
       const method = resource.methods.find(
         (candidate) =>
-          candidate.httpMethod.toString() === verb.toLowerCase() && candidate.path === path,
+          candidate.httpMethod.toString() === verb.toLowerCase() &&
+          candidate.path === path &&
+          !candidate.excludedTargets.includes(typescriptTarget),
       );
       const found =
         method === undefined

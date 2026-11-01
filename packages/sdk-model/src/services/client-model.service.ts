@@ -10,6 +10,7 @@ import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { IEnvironmentModel } from '../interfaces/i-environment-model.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
 import type { ModelNamingService } from './model-naming.service.js';
@@ -66,9 +67,10 @@ export class ClientModelService {
    *
    * @param context - the validated config, its key order and positions, the spec whose security
    *   schemes the options name, and the collector.
+   * @param methods - the methods of `resources.$client`, built with the resource tree (F6).
    * @returns the client model. The retry policy is a fresh copy, so no two models share it.
    */
-  buildClient(context: ISdkModelBuildContext): IClientModel {
+  buildClient(context: ISdkModelBuildContext, methods: readonly IMethodModel[]): IClientModel {
     const { config, keyOrder } = context;
     const organizationName = config.organization.name;
     const options = this.buildOptions(config, keyOrder);
@@ -83,6 +85,7 @@ export class ClientModelService {
       environments: this.buildEnvironments(config, keyOrder),
       retryPolicy: { ...retryDefaults },
       timeoutMs: timeoutDefaultMs,
+      methods,
     };
   }
 

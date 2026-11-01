@@ -2,12 +2,11 @@ import { languageNames, type IModelConfig } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
+import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
-
-/** The language `node` is a spelling of, as targets go (M1a model plan: `node` is `typescript`). */
-const nodeTargetSynonyms: Readonly<Record<string, string>> = { node: 'typescript' };
+import type { TargetAttributeService } from './target-attribute.service.js';
 
 /**
  * Reads the attributes a declared model's declaration and schema give it: its deprecation and the
@@ -26,8 +25,12 @@ const nodeTargetSynonyms: Readonly<Record<string, string>> = { node: 'typescript
 export class ModelAttributeService {
   /**
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
+   * @param targetAttributeService - reads `skip` and `only` lists, as resources and methods do.
    */
-  constructor(private readonly schemaDiagnosticService: SchemaDiagnosticService) {}
+  constructor(
+    private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly targetAttributeService: TargetAttributeService,
+  ) {}
 
   /**
    * Reads a model's deprecation.
@@ -75,14 +78,15 @@ export class ModelAttributeService {
     schemaPointer: string,
     context: ISpecContext,
   ): string[] {
+    const { targetAttributeService } = this;
     const excluded = [
-      ...this.readSkip(modelConfig.skip),
-      ...this.readOnly(modelConfig.only),
+      ...targetAttributeService.readSkip(modelConfig.skip),
+      ...targetAttributeService.readOnly(modelConfig.only),
       ...this.readSkipExtension(schema, 'x-stainless-skip', schemaPointer, context),
       ...this.readSkipExtension(schema, 'x-stainless-model-skip', schemaPointer, context),
       ...this.readModelOnly(schema, schemaPointer, context),
     ].map((language) => nodeTargetSynonyms[language] ?? language);
-    return this.listTargets().filter((target) => excluded.includes(target));
+    return targetAttributeService.listTargets().filter((target) => excluded.includes(target));
   }
 
   /**
@@ -126,28 +130,6 @@ export class ModelAttributeService {
     return null;
   }
 
-  /** Every target a language list can name, in reference order, `node` folded into `typescript`. */
-  private listTargets(): string[] {
-    return languageNames.filter((language) => nodeTargetSynonyms[language] === undefined);
-  }
-
-  /** Reads a `skip`: `true` is every target, a list those languages. */
-  private readSkip(skip: boolean | readonly string[] | undefined): readonly string[] {
-    if (skip === true) {
-      return this.listTargets();
-    }
-    return skip === undefined || skip === false ? [] : skip;
-  }
-
-  /** Reads an `only`: every target but the listed languages, or none when it is absent. */
-  private readOnly(only: readonly string[] | undefined): readonly string[] {
-    if (only === undefined) {
-      return [];
-    }
-    const kept = only.map((language) => nodeTargetSynonyms[language] ?? language);
-    return this.listTargets().filter((target) => !kept.includes(target));
-  }
-
   /** Reads a `true`-or-language-list extension of the model's schema. */
   private readSkipExtension(
     schema: IOpenApiSchema | null,
@@ -160,7 +142,7 @@ export class ModelAttributeService {
       return [];
     }
     if (value === true || this.isLanguageList(value)) {
-      return this.readSkip(value);
+      return this.targetAttributeService.readSkip(value);
     }
     this.reportInvalidSyntax(
       `${schemaPointer}/${name}`,
@@ -181,7 +163,7 @@ export class ModelAttributeService {
       return [];
     }
     if (this.isLanguageList(value)) {
-      return this.readOnly(value);
+      return this.targetAttributeService.readOnly(value);
     }
     this.reportInvalidSyntax(
       `${schemaPointer}/x-stainless-model-only`,

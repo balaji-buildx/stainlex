@@ -98,23 +98,26 @@ async function buildClient(
   if (config === null) {
     throw new Error('stainless.yml did not validate');
   }
-  return clientModelService.buildClient({
-    spec: spec ?? (await loadSpec()),
-    collector: findings,
-    reportedSchemaFindings: new Set(),
-    configDocument: document,
-    config,
-    keyOrder: configKeyOrderService.index(document.positions),
-    modelNamesByReference: new Map(),
-    isVariantTitleFirst: false,
-    sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
-    ownModelPointer: null,
-    casing: defaultCasing,
-    declaredModelNames: new Set<string>(),
-    claimedTypeNames: new Set<string>(),
-    endpointsByKey: new Map(),
-  });
+  return clientModelService.buildClient(
+    {
+      spec: spec ?? (await loadSpec()),
+      collector: findings,
+      reportedSchemaFindings: new Set(),
+      configDocument: document,
+      config,
+      keyOrder: configKeyOrderService.index(document.positions),
+      modelNamesByReference: new Map(),
+      isVariantTitleFirst: false,
+      sharedTypes: null,
+      modelNamesByShape: new Map<string, string>(),
+      ownModelPointer: null,
+      casing: defaultCasing,
+      declaredModelNames: new Set<string>(),
+      claimedTypeNames: new Set<string>(),
+      endpointsByKey: new Map(),
+    },
+    [],
+  );
 }
 
 /**
@@ -158,6 +161,7 @@ describe('ClientModelService', () => {
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
       timeoutMs: 60000,
+      methods: [],
     });
   });
 

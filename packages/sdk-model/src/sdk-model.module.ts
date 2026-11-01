@@ -23,10 +23,13 @@ import { NormalizerService } from './services/normalizer.service.js';
 import { ObjectModelService } from './services/object-model.service.js';
 import { PrimitiveModelService } from './services/primitive-model.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
+import { MethodBindingService } from './services/method-binding.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
+import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
 import { SpecReachabilityService } from './services/spec-reachability.service.js';
+import { TargetAttributeService } from './services/target-attribute.service.js';
 import { TypeReferenceService } from './services/type-reference.service.js';
 import { UnionModelService } from './services/union-model.service.js';
 
@@ -87,7 +90,7 @@ export function createSdkModelModule(
       specReachabilityService,
       openapiModule.specPointerService,
     ),
-    resourceMappingService: createResourceMappingService(
+    resourceTreeService: createResourceTreeService(
       openapiModule,
       keyPathService,
       modelNamingService,
@@ -177,21 +180,27 @@ function createExtensionScanService(
 }
 
 /**
- * Wires the resource mapping, with the method services it hands each method to.
+ * Wires the resource tree, with the mapping, binding and method services it hands each resource and
+ * method to.
  *
- * @param openapiModule - the openapi services; the pointer service reads request-body `$ref`s.
- * @param keyPathService - writes each method's key path.
+ * @param openapiModule - the openapi services; the pointer service reads request-body `$ref`s and
+ *   locates endpoints.
+ * @param keyPathService - writes each finding's key path.
  * @param modelNamingService - names each resource's type prefix and each method's types.
  * @param typeReferenceService - types each method's parameters and response.
- * @returns the resource-mapping service.
+ * @returns the resource-tree service.
+ * @remarks
+ * The target-attribute and endpoint-accounting services are stateless, so this wiring builds its
+ * own instances rather than sharing the builder's.
  */
-function createResourceMappingService(
+function createResourceTreeService(
   openapiModule: IOpenapiModule,
   keyPathService: KeyPathService,
   modelNamingService: ModelNamingService,
   typeReferenceService: TypeReferenceService,
-): ResourceMappingService {
-  return new ResourceMappingService(keyPathService, modelNamingService, typeReferenceService, {
+): ResourceTreeService {
+  const targetAttributeService = new TargetAttributeService();
+  const methodBindingService = new MethodBindingService(typeReferenceService, {
     methodParameterService: new MethodParameterService(typeReferenceService),
     methodTypeNamingService: new MethodTypeNamingService(
       modelNamingService,
@@ -200,6 +209,17 @@ function createResourceMappingService(
       new NestedTypeNamingService(modelNamingService),
     ),
   });
+  return new ResourceTreeService(
+    keyPathService,
+    modelNamingService,
+    targetAttributeService,
+    new ResourceMappingService(
+      keyPathService,
+      methodBindingService,
+      new EndpointAccountingService(openapiModule.specPointerService),
+      targetAttributeService,
+    ),
+  );
 }
 
 /**
@@ -216,7 +236,10 @@ function createModelDeclarationService(
     'typeReferenceService' | 'modelNamingService' | 'schemaDiagnosticService' | 'keyPathService'
   >,
 ): ModelDeclarationService {
-  const modelAttributeService = new ModelAttributeService(shared.schemaDiagnosticService);
+  const modelAttributeService = new ModelAttributeService(
+    shared.schemaDiagnosticService,
+    new TargetAttributeService(),
+  );
   return new ModelDeclarationService({
     ...shared,
     specPointerService: openapiModule.specPointerService,

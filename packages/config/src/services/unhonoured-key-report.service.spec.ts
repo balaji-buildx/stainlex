@@ -132,14 +132,8 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });
 
-  it('reports object-form method keys, keys of an unshipped target, and unknown target options', () => {
+  it('honours object-form method type and endpoint (F6), and reports keys of an unshipped target and unknown target options', () => {
     expect(summarise(reportFixture('mixed-unhonoured.yml'))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'resources.accounts.methods.create.type'],
-      [
-        'Config/NotYetHonoured',
-        DiagnosticSeverity.error,
-        'resources.accounts.methods.create.endpoint',
-      ],
       ['Config/NotYetHonoured', DiagnosticSeverity.warning, 'resources.accounts.terraform'],
       [
         'Config/UndocumentedKey',
@@ -151,7 +145,6 @@ describe('UnhonouredKeyReportService', () => {
 
   it('resources.*.methods.*.streaming.synthesize_event_and_data_properties gets the D22 warning tier', () => {
     expect(summarise(reportFixture('streaming-synthesize.yml'))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'resources.chat.methods.stream.endpoint'],
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
@@ -170,11 +163,6 @@ describe('UnhonouredKeyReportService', () => {
 
     expect(summarise(diagnostics)).toEqual([
       ['Config/NotYetHonoured', DiagnosticSeverity.error, 'streaming'],
-      [
-        'Config/NotYetHonoured',
-        DiagnosticSeverity.error,
-        'resources.messages.methods.create.endpoint',
-      ],
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,

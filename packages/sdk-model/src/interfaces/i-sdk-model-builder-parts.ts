@@ -10,7 +10,7 @@ import type { ModelDefinitionService } from '../services/model-definition.servic
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
 import type { ModelRecommendationService } from '../services/model-recommendation.service.js';
-import type { ResourceMappingService } from '../services/resource-mapping.service.js';
+import type { ResourceTreeService } from '../services/resource-tree.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
 
 /**
@@ -35,8 +35,8 @@ export interface ISdkModelBuilderParts {
   modelNamingService: ModelNamingService;
   /** Recommends a model for a schema several methods use. */
   modelRecommendationService: ModelRecommendationService;
-  /** Maps the config's resources and methods. */
-  resourceMappingService: ResourceMappingService;
+  /** Builds the resource tree: the resources and the client's methods (F6). */
+  resourceTreeService: ResourceTreeService;
   /** Builds the client. */
   clientModelService: ClientModelService;
   /** Fingerprints each declared model's schema, so an inline copy of it is that model. */

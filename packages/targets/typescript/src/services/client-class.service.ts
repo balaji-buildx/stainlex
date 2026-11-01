@@ -11,10 +11,13 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
 import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
+import { clientMemberNames } from '../constants/client-member-names.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
+import type { ResourceLayoutService } from './resource-layout.service.js';
+import type { ResourceMethodService } from './resource-method.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -29,20 +32,26 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  */
 export class ClientClassService {
   /**
-   * @param typeScriptNamingService - cases option and resource names.
+   * @param typeScriptNamingService - cases option names.
    * @param typeDeclarationService - writes option types.
+   * @param resourceLayoutService - lists the resources and client methods the SDK writes.
+   * @param resourceMethodService - writes the client's own methods (`$client`, F6).
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly typeDeclarationService: TypeDeclarationService,
+    private readonly resourceLayoutService: ResourceLayoutService,
+    private readonly resourceMethodService: ResourceMethodService,
   ) {}
 
   /**
    * Declares the client class.
    *
    * @param model - the SDK model.
-   * @returns the exported class declaration.
-   * @throws UnwritableSdkModelException for a security scheme other than bearer.
+   * @returns the exported class declaration: its options, defaults and machinery, then one
+   *   property per written top-level resource, then the client's own written methods.
+   * @throws UnwritableSdkModelException for a security scheme other than bearer, or a client method
+   *   named like another member of the client.
    */
   buildClientClassDeclaration(model: ISdkModel): ITypeScriptDeclaration {
     const { client } = model;
@@ -63,16 +72,42 @@ export class ClientClassService {
         ...clientHttpHelperMethods.map((verb) => this.buildHttpHelperMember(verb)),
         this.buildRequestMember(client),
         this.buildStaticsMember(client),
-        ...model.resources.map((resource) => {
-          const className = this.typeScriptNamingService.toPascalCase(resource.name, model.casing);
-          return {
+        ...this.resourceLayoutService
+          .listWrittenResources(model)
+          .filter(({ names }) => names.length === 1)
+          .map(({ className, propertyPath }) => ({
             docComment: null,
-            code: `${this.typeScriptNamingService.toCamelCase(resource.name, model.casing)}: API.${className} = new API.${className}(this);`,
-          };
-        }),
+            code: `${propertyPath.join('.')}: API.${className} = new API.${className}(this);`,
+          })),
+        ...this.buildClientMethodMembers(model),
       ],
       initializer: null,
     };
+  }
+
+  /**
+   * Writes the client's own methods, `client.health()`, which call its HTTP helpers directly.
+   *
+   * @throws UnwritableSdkModelException for a method named like an option or another member, which
+   *   it would replace.
+   */
+  private buildClientMethodMembers(model: ISdkModel): ITypeScriptMember[] {
+    const { client, casing } = model;
+    const takenNames = [
+      ...clientMemberNames,
+      ...client.options.map((option) => this.toOptionName(option, casing)),
+    ];
+    return this.resourceLayoutService.listWrittenMethods(client.methods).map((method) => {
+      const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
+      if (takenNames.includes(methodName)) {
+        throw new UnwritableSdkModelException(
+          typescriptTarget,
+          `method client.${method.name}`,
+          `${methodName} is already a member of the client class`,
+        );
+      }
+      return this.resourceMethodService.buildMethodMember('client', method, casing, 'this');
+    });
   }
 
   /**

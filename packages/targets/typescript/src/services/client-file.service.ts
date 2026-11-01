@@ -13,6 +13,7 @@ import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declarat
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { ClientClassService } from './client-class.service.js';
+import type { ResourceFileService } from './resource-file.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -30,11 +31,13 @@ export class ClientFileService {
    * @param typeScriptNamingService - cases option names.
    * @param clientClassService - builds the client class itself, and writes option types.
    * @param sourceFileRendererService - describes the import statements.
+   * @param resourceFileService - imports the types the client's own methods use.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly clientClassService: ClientClassService,
     private readonly sourceFileRendererService: SourceFileRendererService,
+    private readonly resourceFileService: ResourceFileService,
   ) {}
 
   /**
@@ -66,6 +69,7 @@ export class ClientFileService {
           'type RequestOptions',
         ]),
         this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
+        ...this.resourceFileService.buildClientMethodImports(model),
       ],
       declarations: [
         this.buildEnvironmentsDeclaration(client),

@@ -7,7 +7,10 @@ import { EndpointTestFileService } from './services/endpoint-test-file.service.j
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
 import { ResourceFileService } from './services/resource-file.service.js';
+import { ResourceIndexFileService } from './services/resource-index-file.service.js';
+import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
+import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
@@ -32,19 +35,41 @@ export function createTypescriptModule(): ITypescriptModule {
     new NestedTypeDeclarationService(sourceFileRendererService),
   );
   const prettierFormatter = new PrettierFormatter();
+  const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
+  const resourceMethodService = new ResourceMethodService(
+    typeScriptNamingService,
+    typeDeclarationService,
+  );
+  const resourceTypeDeclarationService = new ResourceTypeDeclarationService(
+    resourceLayoutService,
+    typeDeclarationService,
+  );
+  const resourceFileService = new ResourceFileService(
+    resourceLayoutService,
+    resourceTypeDeclarationService,
+    resourceMethodService,
+    sourceFileRendererService,
+  );
   const typeScriptWriter = new TypeScriptWriter({
     clientFileService: new ClientFileService(
       typeScriptNamingService,
-      new ClientClassService(typeScriptNamingService, typeDeclarationService),
+      new ClientClassService(
+        typeScriptNamingService,
+        typeDeclarationService,
+        resourceLayoutService,
+        resourceMethodService,
+      ),
       sourceFileRendererService,
+      resourceFileService,
     ),
     endpointTestFileService: new EndpointTestFileService(typeScriptNamingService),
-    resourceFileService: new ResourceFileService(
-      typeScriptNamingService,
-      typeDeclarationService,
-      new ResourceMethodService(typeScriptNamingService, typeDeclarationService),
+    resourceFileService,
+    resourceIndexFileService: new ResourceIndexFileService(
+      resourceLayoutService,
+      resourceTypeDeclarationService,
       sourceFileRendererService,
     ),
+    resourceLayoutService,
     runtimeFilesService: new RuntimeFilesService(),
     sourceFileRendererService,
     formatter: prettierFormatter,

@@ -56,6 +56,8 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Config/MockServerSubstituted', allowedSeverities: [DiagnosticSeverity.note], owner: 'F35' },
   { code: 'Transform/MissingCommand', allowedSeverities: [DiagnosticSeverity.error], owner: 'F5' },
   { code: 'Streaming/NoYieldHandler', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F14' },
+  { code: 'Resource/SharedHasMethod', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
+  { code: 'Method/AliasTargetInvalid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
   { code: 'Method/FormUrlEncodedBody', allowedSeverities: [DiagnosticSeverity.note], owner: 'F15' },
   { code: 'TypeScript/NpmPackageManager', allowedSeverities: [DiagnosticSeverity.note], owner: 'F21' },
   { code: 'ReadmeExample/TypeCheckFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F34' },

@@ -1,5 +1,6 @@
 import {
   type ICasingModel,
+  type IDeprecationModel,
   type IMethodModel,
   type IParameterModel,
   type IUnmodelledShape,
@@ -51,18 +52,25 @@ export class ResourceMethodService {
   /**
    * Builds the class member for one method.
    *
-   * @param resourceName - the snake_case resource name, for error messages.
+   * @param ownerPath - the dotted resource path, or `client` for a `$client` method, for error
+   *   messages.
    * @param method - the method.
    * @param casing - the SDK model's casing, for the method and argument names.
-   * @returns the member, with no doc comment: the SDK model carries no method description yet.
+   * @param clientReference - how the method reaches the client's HTTP helpers: `this._client` in a
+   *   resource class, `this` in the client class itself.
+   * @returns the member. Its doc comment is the `@deprecated` tag, or none: the SDK model carries
+   *   no method description yet. An alias is written as a whole method of its own name, calling the
+   *   same endpoint with the same types as its target (UNCONFIRMED, D38: how Stainless's TypeScript
+   *   writes an alias is not documented).
    * @throws UnwritableSdkModelException for a shape M0 does not write.
    */
   buildMethodMember(
-    resourceName: string,
+    ownerPath: string,
     method: IMethodModel,
     casing: ICasingModel,
+    clientReference: string,
   ): ITypeScriptMember {
-    const subject = `method ${resourceName}.${method.name}`;
+    const subject = `method ${ownerPath}.${method.name}`;
     if (!clientHttpHelperMethods.includes(method.httpMethod)) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
@@ -90,13 +98,35 @@ export class ResourceMethodService {
       paramsArgument === null ? 'options' : `{ ${paramsArgument}, ...options }`;
     const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
     return {
-      docComment: null,
+      docComment: this.buildDocComment(null, method.deprecation),
       code: [
         `${methodName}(${signature.join(', ')}): APIPromise<${this.renderResponseType(method)}> {`,
-        `return this._client.${method.httpMethod}(${this.renderPath(method.path, casing)}, ${requestOptions});`,
+        `return ${clientReference}.${method.httpMethod}(${this.renderPath(method.path, casing)}, ${requestOptions});`,
         '}',
       ].join('\n'),
     };
+  }
+
+  /**
+   * Writes the doc comment of a resource class or a method: its description, then `@deprecated`
+   * with the message for TypeScript.
+   *
+   * @param description - the docstring, or `null`.
+   * @param deprecation - the deprecation, or `null`.
+   * @returns the comment text, or `null` when there is nothing to say. The message is the
+   *   `typescript` entry, else the default; a deprecation with neither does not reach TypeScript.
+   */
+  buildDocComment(
+    description: string | null,
+    deprecation: IDeprecationModel | null,
+  ): string | null {
+    const message =
+      deprecation?.byTarget.find(({ target }) => target === typescriptTarget)?.message ??
+      deprecation?.defaultMessage ??
+      null;
+    const deprecatedTag = message === null ? null : `@deprecated ${message}`.trimEnd();
+    const parts = [description, deprecatedTag].filter((part) => part !== null);
+    return parts.length === 0 ? null : parts.join('\n\n');
   }
 
   /**

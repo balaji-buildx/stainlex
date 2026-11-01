@@ -1,0 +1,192 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
+import { createOpenapiModule } from '@stainlex/openapi';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+import { compileStrictly } from './typescript-compile.spec-support.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/sdk-model/resource-tree/', import.meta.url),
+);
+const context = { generatorVersion: '0.0.0-test' };
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService);
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { typeScriptWriter } = createTypescriptModule();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-resource-tree-'));
+
+/** One build of the resource-tree fixture: its SDK model and every finding. */
+interface IFixtureModel {
+  model: ISdkModel;
+  diagnostics: readonly IDiagnostic[];
+}
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/**
+ * Builds the resource-tree fixture's SDK model through the real pipeline.
+ *
+ * @param configText - the config; the fixture's own by default.
+ * @returns the SDK model and the findings.
+ */
+async function buildModel(
+  configText = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8'),
+): Promise<IFixtureModel> {
+  const configPath = join(temporaryDirectory, 'stainless.yml');
+  writeFileSync(configPath, configText);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      allowRemoteRefs: false,
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the resource-tree fixture did not load');
+  }
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+    },
+    collector,
+  );
+  return { model, diagnostics: collector.list() };
+}
+
+/**
+ * Finds one output file by path.
+ *
+ * @param files - the writer's output.
+ * @param path - the POSIX path to find.
+ * @returns the file's content.
+ */
+function contentOf(files: readonly IOutputFile[], path: string): string {
+  const file = files.find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(`${path} was not written; written: ${files.map((f) => f.path).join(', ')}`);
+  }
+  return file.content;
+}
+
+describe('the resource tree in TypeScript (F6)', () => {
+  it('f6-acceptance-1: retrieve: get /accounts/{id} writes retrieve(id), id positional', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const accounts = contentOf(files, 'src/resources/accounts/accounts.ts');
+
+    expect(accounts).toContain(
+      'retrieve(id: string, options?: RequestOptions): APIPromise<Account> {',
+    );
+    expect(accounts).toMatch(
+      /return this\._client\.get\(`\/accounts\/\$\{encodeURIComponent\(id\)\}`, options\);/,
+    );
+  });
+
+  it('f6-acceptance-3: create aliased to create_v2 calls the same endpoint with the same types', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const accounts = contentOf(files, 'src/resources/accounts/accounts.ts');
+
+    expect(accounts).toContain(
+      'create(body: AccountCreateV2Params, options?: RequestOptions): APIPromise<Account> {',
+    );
+    expect(accounts).toContain(
+      'createV2(body: AccountCreateV2Params, options?: RequestOptions): APIPromise<Account> {',
+    );
+    expect(
+      accounts.match(/this\._client\.post\('\/accounts', \{ body, \.\.\.options \}\)/g),
+    ).toHaveLength(2);
+    expect(accounts.match(/export interface AccountCreateV2Params/g)).toHaveLength(1);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('f6-acceptance-4: skip [go] excludes the method for go only and the build stays clean', async () => {
+    const { model, diagnostics } = await buildModel();
+    const files = await typeScriptWriter.write(model, context);
+    const writtenText = files.map(({ content }) => content).join('\n');
+
+    expect(contentOf(files, 'src/resources/accounts/accounts.ts')).toContain(
+      'legacy(options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(diagnostics.filter(({ severity }) => severity !== DiagnosticSeverity.note)).toEqual([]);
+    expect(writtenText).not.toContain('internal(');
+    expect(writtenText).not.toContain('/accounts/internal');
+  });
+
+  it('writes the sub-resource in the Stainless layout, as a property of its parent', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+
+    expect(contentOf(files, 'src/resources/accounts.ts')).toContain(
+      "export * from './accounts/index';",
+    );
+    expect(contentOf(files, 'src/resources/accounts/accounts.ts')).toContain(
+      'cards: CardsAPI.Cards = new CardsAPI.Cards(this._client);',
+    );
+    expect(contentOf(files, 'src/resources/accounts/cards.ts')).toContain(
+      'retrieve(cardID: string, options?: RequestOptions): APIPromise<CardRetrieveResponse> {',
+    );
+    expect(contentOf(files, 'src/resources/accounts/index.ts')).toContain("from './cards';");
+    expect(contentOf(files, 'src/resources/index.ts')).toContain("from './accounts/accounts';");
+    expect(contentOf(files, 'tests/api-resources/accounts/cards.test.ts')).toContain(
+      "client.accounts.cards.retrieve('card_id')",
+    );
+  });
+
+  it('writes $client methods on the client, with their types in top-level.ts', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "health(options?: RequestOptions): APIPromise<HealthResponse> {\n    return this.get('/health', options);",
+    );
+    expect(contentOf(files, 'src/resources/top-level.ts')).toContain(
+      'export interface HealthResponse',
+    );
+    expect(contentOf(files, 'tests/api-resources/top-level.test.ts')).toContain('client.health()');
+  });
+
+  it('writes descriptions and @deprecated with the typescript message, else the default', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const accounts = contentOf(files, 'src/resources/accounts/accounts.ts');
+
+    expect(accounts).toContain(
+      '/**\n * Accounts hold money.\n *\n * @deprecated Use wallets instead.\n */\nexport class Accounts',
+    );
+    expect(accounts).toContain('  /**\n   * @deprecated Use retrieve instead.\n   */\n  legacy(');
+  });
+
+  it('refuses a custom resource until F37, rather than writing it', async () => {
+    const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8').replace(
+      '    description: Accounts hold money.',
+      '    description: Accounts hold money.\n    custom: true',
+    );
+    const { model } = await buildModel(config);
+
+    await expect(typeScriptWriter.write(model, context)).rejects.toBeInstanceOf(
+      UnwritableSdkModelException,
+    );
+  });
+});
