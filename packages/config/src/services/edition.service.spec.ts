@@ -476,7 +476,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ]);
   });
 
-  it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per unhonoured switch, each naming its features', () => {
+  it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per unhonoured switch, each naming its features, and the V2 normalizer’s Warning', () => {
     const diagnostics = reportSwitches(
       'every-switch.yml',
       [
@@ -504,16 +504,45 @@ describe('EditionService.reportUnhonouredSwitches', () => {
       ],
       [
         DiagnosticSeverity.error,
-        'edition',
-        null,
-        'The V2 normalizer, which edition 2026-05-06 switches on, is not honoured yet (F7, phase 1).',
-      ],
-      [
-        DiagnosticSeverity.error,
         'targets.typescript.edition',
         'typescript',
         'pnpm as the default package manager, which edition typescript.2025-10-10 switches on, is not honoured yet (F21, phase 1).',
       ],
+      [
+        DiagnosticSeverity.warning,
+        'edition',
+        null,
+        'The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain (F7).',
+      ],
+    ]);
+  });
+
+  it('the V2 normalizer raises one Config/NormalizerV2Unverified Warning at the edition key, naming the opt-out (D34)', () => {
+    const configPath = join(temporaryDirectory, 'normalizer-v2.yml');
+
+    expect(
+      reportSwitches(
+        'normalizer-v2.yml',
+        [
+          'organization: { name: acme }',
+          'edition: 2026-05-06',
+          'settings: { per_endpoint_security: false }',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      {
+        code: 'Config/NormalizerV2Unverified',
+        severity: DiagnosticSeverity.warning,
+        message:
+          'The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain (F7).',
+        location: {
+          spec: null,
+          config: { file: configPath, line: 2, column: 1, keyPath: 'edition' },
+        },
+        target: null,
+        fix: 'Review the generated diff before releasing, or set settings.normalizer: v1 to opt out.',
+      },
     ]);
   });
 

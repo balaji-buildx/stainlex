@@ -66,7 +66,19 @@ export class ReferenceResolverService {
     return target;
   }
 
-  private lookUp(spec: ISpecDocument, reference: string): IOpenApiSchema | null {
+  /**
+   * Looks a reference up in the spec without reporting anything: for a second read of a reference
+   * that `resolve` has already reported, or will, when it dangles.
+   *
+   * @param spec - the spec the reference appears in.
+   * @param reference - the `$ref` value, for example `#/components/schemas/Account`.
+   * @returns the schema the reference points at, or `null` when it points at nothing, at something
+   *   that is not a schema, or at another document. One hop only, as `resolve`.
+   */
+  lookUp(spec: ISpecDocument, reference: string): IOpenApiSchema | null {
+    if (!reference.startsWith('#')) {
+      return null;
+    }
     const segments = this.parseFragment(reference.slice(1));
     if (segments === null) {
       return null;

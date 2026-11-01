@@ -9,6 +9,7 @@ import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js';
 import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
+import type { NormalizerService } from './normalizer.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 
 /** A lower-case letter or digit followed by a capital: a camelCase word boundary. */
@@ -47,14 +48,19 @@ const emptyObject: IObjectTypeReference = {
  *   absent or `false` one is `null`.
  * - The type of each part comes from the `ISchemaTypeBuilder` passed in, so recursion stays in one
  *   place.
+ * - A property's description is the one the normalizer in force picks (`genericMetadataWins`).
  * - Two properties whose names are one name in snake_case (`fooBar` and `foo_bar`) would be one
  *   property in a target that cases them: `Schema/PropertyNameCollision`.
  */
 export class ObjectModelService {
   /**
    * @param schemaDiagnosticService - reports a property name collision, once per pointer.
+   * @param normalizerService - reads each property's description as the normalizer in force does.
    */
-  constructor(private readonly schemaDiagnosticService: SchemaDiagnosticService) {}
+  constructor(
+    private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly normalizerService: NormalizerService,
+  ) {}
 
   /**
    * Builds an object schema as an object.
@@ -113,7 +119,8 @@ export class ObjectModelService {
   /**
    * Builds one `allOf` entry as a part to merge: the entry typed as a whole, so a union, enum,
    * constant or scalar entry is kept as an unmerged type rather than lost. A fragment with no type
-   * of its own (only `required` or documentation) adds no fields.
+   * of its own (only `required` or documentation) adds no fields. An undeclared `$ref` entry is
+   * expanded here, never named as a type normalizer V2 shares, because its fields are merged.
    */
   private buildAllOfEntry(
     entry: OpenApiSchemaNode,
@@ -123,6 +130,11 @@ export class ObjectModelService {
   ): IObjectTypeReference {
     if (typeof entry === 'boolean' || this.isFragment(entry)) {
       return emptyObject;
+    }
+    if (entry.$ref !== undefined && !context.modelNamesByReference.has(entry.$ref)) {
+      const target = builder.followUndeclared(entry.$ref, context, walk);
+      const referenceWalk = builder.enterReference(entry.$ref, walk);
+      return this.toPart(builder.buildType(target ?? undefined, context, referenceWalk));
     }
     return this.toPart(builder.buildType(entry, context, walk));
   }
@@ -182,12 +194,19 @@ export class ObjectModelService {
     builder: ISchemaTypeBuilder,
   ): IPropertyModel[] {
     const required = schema.required ?? [];
-    return Object.entries(schema.properties ?? {}).map(([wireName, node]) => ({
-      wireName,
-      type: builder.buildType(node, context, builder.enterChild(walk, 'properties', wireName)),
-      isRequired: required.includes(wireName),
-      description: typeof node === 'boolean' ? null : (node.description ?? null),
-    }));
+    return Object.entries(schema.properties ?? {}).map(([wireName, node]) => {
+      const propertyWalk = builder.enterChild(walk, 'properties', wireName);
+      return {
+        wireName,
+        type: builder.buildType(node, context, propertyWalk),
+        isRequired: required.includes(wireName),
+        description: this.normalizerService.resolvePropertyDescription(
+          node,
+          context,
+          propertyWalk.jsonPointer,
+        ),
+      };
+    });
   }
 
   /**

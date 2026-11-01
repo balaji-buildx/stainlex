@@ -114,6 +114,30 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
 - A nested name a sibling or an ancestor already has gets the same numbered fallback, with `Name/Collision`
   (`scope` and `scopes` give `Scope` and `Scope2`; an `address` inside model `Address` gives `Address2`).
   So does a nested name equal to a global type the writer names in members (TypeScript's `Array`, `Record`).
+
+**Builder's rulings (M1a task 17, D34, D38, D42).** The normalizers. Each is UNCONFIRMED until a Stainless
+source settles it.
+- Six V1/V2 differences are listed (the editions reference's six fixes, retrieved 2026-11-01). Two are
+  pinned. The other four have no source showing what output they change, so V1 and V2 behave alike for
+  them: changed meaning, inconsistent simplification, dropped intersection members and orphaned
+  diagnostic locations.
+- **Duplicated inlined types.** V1 writes a `$ref`'d component schema that is not a model as its own inline
+  type at each use, and raises `Schema/NormalizerV1Difference` there. V2 writes one shared type named
+  after the schema (PascalCased), declared under `$shared`, and uses it at every use. A single use counts
+  too, because the reference says V2 "always" uses shared references.
+  - Only an object schema with properties is shared. The root of a method's params or response type is
+    never shared, so it keeps its inferred name, and neither is an `allOf` entry, which is merged.
+    Union variants stay inline.
+  - A clash gets the numbered fallback, with `Name/Collision`.
+- **Generic metadata wins.** V1 documents a property written `anyOf: [{$ref}, {type: null}]` with the
+  referenced schema's description, and raises `Schema/NormalizerV1Difference` when the property's own
+  description differs. V2 keeps the property's own. Under both normalizers, a property written
+  `{$ref, description}` keeps its own description, and a reference with no description takes the
+  referenced one.
+  - Source: the Anthropic 0.85.0 SDK, which is V1 output. `ModelInfo.capabilities`, `Message.container`
+    and `Message.stop_details` show the referenced schema's description, and `ModelCapabilities.batch`
+    shows its own.
+- While V2 is on, `Config/NormalizerV2Unverified` (Warning, D34) is raised once, at the edition key.
 - A plain-string `custom_casings` entry is the term's PascalCase and Capital Words spelling.
 - Every declared model is still written whether or not an endpoint uses it, so `force_generation` changes
   no TypeScript output yet.

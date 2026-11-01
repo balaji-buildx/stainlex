@@ -16,6 +16,7 @@ import { ConfigLoaderService } from './services/config-loader.service.js';
 import { ConfigValidationService } from './services/config-validation.service.js';
 import { DiagnosticIgnoreRuleService } from './services/diagnostic-ignore-rule.service.js';
 import { EditionService } from './services/edition.service.js';
+import { EditionSwitchDiagnosticService } from './services/edition-switch-diagnostic.service.js';
 import { KeyOwnershipRegistryService } from './services/key-ownership-registry.service.js';
 import { KeyPathService } from './services/key-path.service.js';
 import { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
@@ -66,7 +67,7 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
     ),
     editionService: new EditionService(
       editionRegistry,
-      editionSwitchDefinitions,
+      new EditionSwitchDiagnosticService(editionSwitchDefinitions),
       keyPathService,
       ambiguousKeyPlacements,
     ),

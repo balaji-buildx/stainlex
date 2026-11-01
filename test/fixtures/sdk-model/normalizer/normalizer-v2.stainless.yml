@@ -1,0 +1,17 @@
+# The V2 normalizer's edition: V2 is on (D34).
+edition: 2026-05-06
+organization: { name: normalizer }
+environments: { production: https://api.normalizer.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: NORMALIZER_API_KEY }
+resources:
+  customers:
+    models:
+      customer: Customer
+      plan: Plan
+    methods:
+      retrieve: get /customers/{customer_id}
+      create: post /customers
+targets:
+  typescript: { package_name: normalizer }

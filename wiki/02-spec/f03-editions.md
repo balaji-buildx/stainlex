@@ -120,9 +120,13 @@ reproducible (P3).
   editions are known but their changes are UNCONFIRMED (D38), so using one warns at its key (R22).
 - **`settings.normalizer`** accepts only the documented `v1`. Any other value is a
   `Config/SchemaViolation` until a real customer config shows otherwise (R23).
-- **No M0 feature honours a switch yet**, so every switch that is on raises `Config/NotYetHonoured`
-  naming its owner: per-endpoint security [F11](f11-authentication.md), union variant names and the V2
-  normalizer [F7](f07-models-and-naming.md), pnpm [F21](f21-typescript.md) (G11, G43, G49).
+- **A switch no feature honours yet** raises `Config/NotYetHonoured` while it is on, naming its owner:
+  per-endpoint security [F11](f11-authentication.md) and pnpm [F21](f21-typescript.md) (G11, G43, G49).
+  F7 honours union variant names (M1a task 15) and the V2 normalizer (M1a task 17). While V2 is on, one
+  `Config/NormalizerV2Unverified` Warning at the edition key says undocumented differences may remain;
+  it replaces G49's Error for that switch (D34). Acceptance 2 passes: `edition: 2026-05-06` with
+  `settings.normalizer: v1` writes the same files as `2026-02-23`, apart from `.stats.yml`'s
+  `config_hash`, which is the MD5 of a different config file.
   - It is an **Error** when the switch's target is being generated, following F2's tiers (G49), and a
     **Note** when it is not, because no generated output changes (G51).
   - The finding sits on the opt-out key when the config writes it, and otherwise on the edition key.

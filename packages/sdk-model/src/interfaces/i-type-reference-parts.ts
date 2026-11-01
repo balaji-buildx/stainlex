@@ -1,7 +1,9 @@
 import type { ReferenceResolverService, SpecPointerService } from '@stainlex/openapi';
 
 import type { EnumModelService } from '../services/enum-model.service.js';
+import type { NormalizerService } from '../services/normalizer.service.js';
 import type { ObjectModelService } from '../services/object-model.service.js';
+import type { PrimitiveModelService } from '../services/primitive-model.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
 import type { UnionModelService } from '../services/union-model.service.js';
 
@@ -21,4 +23,8 @@ export interface ITypeReferenceParts {
   unionModelService: UnionModelService;
   /** Types an object and merges its `allOf`. */
   objectModelService: ObjectModelService;
+  /** Shares a `$ref`'d schema under normalizer V2, or warns of its inlining under V1. */
+  normalizerService: NormalizerService;
+  /** Types a scalar, and builds the `unknown` type. */
+  primitiveModelService: PrimitiveModelService;
 }

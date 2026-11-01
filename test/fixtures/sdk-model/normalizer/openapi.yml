@@ -1,0 +1,73 @@
+openapi: 3.1.0
+info:
+  title: Normalizer API
+  version: 1.0.0
+paths:
+  /customers/{customer_id}:
+    get:
+      operationId: retrieveCustomer
+      parameters:
+        - name: customer_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The customer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+  /customers:
+    post:
+      operationId: createCustomer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                billing_address:
+                  $ref: '#/components/schemas/Address'
+      responses:
+        '200':
+          description: The created customer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+components:
+  schemas:
+    Customer:
+      type: object
+      description: A customer.
+      required: [id, shipping_address, plan]
+      properties:
+        id:
+          type: string
+        shipping_address:
+          $ref: '#/components/schemas/Address'
+        plan:
+          description: The plan the customer is on, or null before they choose one.
+          anyOf:
+            - $ref: '#/components/schemas/Plan'
+            - type: 'null'
+    Address:
+      type: object
+      description: A postal address.
+      required: [line1]
+      properties:
+        line1:
+          type: string
+        city:
+          type: string
+    Plan:
+      type: object
+      description: A billing plan.
+      required: [tier]
+      properties:
+        tier:
+          type: string

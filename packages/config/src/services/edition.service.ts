@@ -10,12 +10,12 @@ import { topLevelEditionScope } from '../constants/edition-registry.constant.js'
 import type { EditionSwitch } from '../enums/edition-switch.enum.js';
 import type { IAmbiguousKeyPlacement } from '../interfaces/i-ambiguous-key-placement.js';
 import type { IEditionDefinition } from '../interfaces/i-edition-definition.js';
-import type { IEditionSwitchDefinition } from '../interfaces/i-edition-switch-definition.js';
 import type { IEditionSwitchReportScope } from '../interfaces/i-edition-switch-report-scope.js';
 import type { IKeyPositionIndex } from '../interfaces/i-key-position-index.js';
 import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
 import type { IWorkspace } from '../interfaces/i-workspace.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
+import type { EditionSwitchDiagnosticService } from './edition-switch-diagnostic.service.js';
 import type { KeyPathService } from './key-path.service.js';
 
 const editionKey = 'edition';
@@ -31,15 +31,13 @@ const editionKey = 'edition';
 export class EditionService {
   /**
    * @param editionRegistry - every known edition, oldest first within each scope.
-   * @param editionSwitchDefinitions - what each switch changes and which features honour it.
+   * @param editionSwitchDiagnosticService - decides what each switch that is on is reported as.
    * @param keyPathService - reads the registry's opt-out key paths.
    * @param ambiguousKeyPlacements - the opt-out keys also read at a second placement.
    */
   constructor(
     private readonly editionRegistry: readonly IEditionDefinition[],
-    private readonly editionSwitchDefinitions: Readonly<
-      Record<EditionSwitch, IEditionSwitchDefinition>
-    >,
+    private readonly editionSwitchDiagnosticService: EditionSwitchDiagnosticService,
     private readonly keyPathService: KeyPathService,
     private readonly ambiguousKeyPlacements: readonly IAmbiguousKeyPlacement[],
   ) {}
@@ -112,13 +110,17 @@ export class EditionService {
 
   /**
    * Reports every edition switch that is on and that no feature honours yet (rulings G11, G43, G49,
-   * G51; P1: never silently wrong output).
+   * G51; P1: never silently wrong output), and every honoured one with a caveat (D34).
    *
    * @param scope - the config, its editions and key positions, and the targets being generated.
-   * @param collector - receives one `Config/NotYetHonoured` per switch that is on, naming its
-   *   features: at the severity its definition gives when a generated target's output would
-   *   change, and a Note otherwise.
+   * @param collector - receives one `Config/NotYetHonoured` per unhonoured switch that is on,
+   *   naming its features: at the severity its definition gives when a generated target's output
+   *   would change, and a Note otherwise. It also receives one Warning, under the caveat's code,
+   *   per honoured switch with a caveat that is on while a generated target's output changes.
    * @remarks
+   * A caveat says what stainlex cannot verify about the honoured behaviour (`Config/
+   * NormalizerV2Unverified`: Stainless documents only some of what V2 changes). It is not raised
+   * when nothing generated changes, because then there is no output to doubt.
    * Driven by the registry: every row's switches are asked, a target switch for its own target.
    * A target switch changes generated output only when its target is generated, and a top-level
    * switch only when some target is; otherwise nothing built differs, so it is F2's lowest tier,
@@ -136,15 +138,15 @@ export class EditionService {
       const isOutputChanged =
         target === null ? generatedTargets.length > 0 : generatedTargets.includes(target);
       definition.switchesOn
-        .filter((editionSwitch) => !this.editionSwitchDefinitions[editionSwitch].isHonoured)
         .filter((editionSwitch) => this.isSwitchOn(editionSwitch, editions, config, target))
-        .map((editionSwitch) =>
-          this.toUnhonouredSwitchDiagnostic(editionSwitch, definition, activeEdition, location),
-        )
-        .forEach((diagnostic) => {
-          collector.add(
-            isOutputChanged ? diagnostic : { ...diagnostic, severity: DiagnosticSeverity.note },
+        .forEach((editionSwitch) => {
+          const diagnostic = this.editionSwitchDiagnosticService.buildSwitchDiagnostic(
+            editionSwitch,
+            { definition, activeEdition, location, isOutputChanged },
           );
+          if (diagnostic !== null) {
+            collector.add(diagnostic);
+          }
         });
     }
   }
@@ -275,28 +277,6 @@ export class EditionService {
       return optOutKeyPath;
     }
     return this.keyPathService.format(this.toEditionKeyTokens(definition.scope));
-  }
-
-  private toUnhonouredSwitchDiagnostic(
-    editionSwitch: EditionSwitch,
-    definition: IEditionDefinition,
-    activeEdition: string,
-    location: IConfigLocation | null,
-  ): IDiagnostic {
-    const { behaviour, features, severity } = this.editionSwitchDefinitions[editionSwitch];
-    const { optOutKeyPath, optOutValues, scope } = definition;
-    const [optOutValue] = optOutValues;
-    return {
-      code: 'Config/NotYetHonoured',
-      severity,
-      message: `${behaviour}, which edition ${activeEdition} switches on, is not honoured yet (${features}, phase 1).`,
-      location: { spec: null, config: location },
-      target: scope === topLevelEditionScope ? null : scope,
-      fix:
-        optOutKeyPath === null || optOutValue === undefined
-          ? null
-          : `Set ${optOutKeyPath}: ${String(optOutValue)} to opt out until it is honoured.`,
-    };
   }
 
   private resolveScope(

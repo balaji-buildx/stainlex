@@ -109,6 +109,7 @@ async function resolveModels(
     ...declarationContext,
     modelNamesByReference: new Map<string, string>(),
     isVariantTitleFirst: false,
+    sharedTypes: null,
     modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
   });

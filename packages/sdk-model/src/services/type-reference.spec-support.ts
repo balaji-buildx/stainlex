@@ -1,11 +1,15 @@
+import { createConfigModule } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
 
 import { defaultInitialisms } from '../constants/default-initialisms.constant.js';
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 
 import { EnumModelService } from './enum-model.service.js';
 import { ModelNamingService } from './model-naming.service.js';
+import { NormalizerService } from './normalizer.service.js';
 import { ObjectModelService } from './object-model.service.js';
+import { PrimitiveModelService } from './primitive-model.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { TypeReferenceService } from './type-reference.service.js';
 import { UnionModelService } from './union-model.service.js';
@@ -19,13 +23,26 @@ import { UnionModelService } from './union-model.service.js';
  */
 export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeReferenceService {
   const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
+  const modelNamingService = new ModelNamingService();
+  const unionModelService = new UnionModelService(modelNamingService, schemaDiagnosticService);
+  const normalizerService = new NormalizerService({
+    editionService: createConfigModule(createSourcePositionsModule().yamlSourceService)
+      .editionService,
+    specPointerService: openapiModule.specPointerService,
+    referenceResolverService: openapiModule.referenceResolverService,
+    schemaDiagnosticService,
+    modelNamingService,
+    unionModelService,
+  });
   return new TypeReferenceService({
     referenceResolverService: openapiModule.referenceResolverService,
     specPointerService: openapiModule.specPointerService,
     schemaDiagnosticService,
     enumModelService: new EnumModelService(schemaDiagnosticService),
-    unionModelService: new UnionModelService(new ModelNamingService(), schemaDiagnosticService),
-    objectModelService: new ObjectModelService(schemaDiagnosticService),
+    unionModelService,
+    objectModelService: new ObjectModelService(schemaDiagnosticService, normalizerService),
+    normalizerService,
+    primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
   });
 }
 

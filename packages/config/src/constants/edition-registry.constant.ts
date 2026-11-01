@@ -14,7 +14,11 @@ export const topLevelEditionScope = 'topLevel';
  * @remarks
  * - A switch no feature honours yet raises `Config/NotYetHonoured` naming its features while it is on
  *   (`EditionService.reportUnhonouredSwitches`), rather than building output that silently ignores
- *   the edition. `unionVariantNameFromTitle` is honoured by F7's union variant naming (M1a task 15).
+ *   the edition. `unionVariantNameFromTitle` is honoured by F7's union variant naming (M1a task 15),
+ *   and `normalizerV2` by F7's normalizers (M1a task 17).
+ * - `normalizerV2` has a caveat: Stainless documents only some of what V2 changes, so while it is on
+ *   one `Config/NormalizerV2Unverified` Warning says undocumented differences may remain (D34). It
+ *   replaces G49's Error for that switch.
  * - Every switch is an Error, by F2's tier rule (G49): each would change the output of a target
  *   stainlex is generating, so building without it is output that silently diverges (P2). A config
  *   on a recent edition fails `build` until each switch is opted out or honoured.
@@ -27,24 +31,32 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
     features: 'F11',
     severity: DiagnosticSeverity.error,
     isHonoured: false,
+    caveat: null,
   },
   [EditionSwitch.unionVariantNameFromTitle]: {
     behaviour: 'Union variant names that prefer the schema title',
     features: 'F7',
     severity: DiagnosticSeverity.error,
     isHonoured: true,
+    caveat: null,
   },
   [EditionSwitch.normalizerV2]: {
     behaviour: 'The V2 normalizer',
     features: 'F7',
     severity: DiagnosticSeverity.error,
-    isHonoured: false,
+    isHonoured: true,
+    caveat: {
+      code: 'Config/NormalizerV2Unverified',
+      consequence:
+        'implements every documented difference from V1, but undocumented differences may remain',
+    },
   },
   [EditionSwitch.typescriptPnpm]: {
     behaviour: 'pnpm as the default package manager',
     features: 'F21',
     severity: DiagnosticSeverity.error,
     isHonoured: false,
+    caveat: null,
   },
 };
 

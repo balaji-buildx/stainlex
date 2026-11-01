@@ -8,6 +8,7 @@ import type { ExtensionScanService } from '../services/extension-scan.service.js
 import type { ModelDeclarationService } from '../services/model-declaration.service.js';
 import type { ModelDefinitionService } from '../services/model-definition.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { NormalizerService } from '../services/normalizer.service.js';
 import type { ModelRecommendationService } from '../services/model-recommendation.service.js';
 import type { ResourceMappingService } from '../services/resource-mapping.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
@@ -44,4 +45,6 @@ export interface ISdkModelBuilderParts {
   inputHashService: InputHashService;
   /** Answers whether an edition switch the SDK model honours is on (F3). */
   editionService: EditionService;
+  /** Answers whether normalizer V2 is on, which makes the build share `$ref`'d types (D34). */
+  normalizerService: NormalizerService;
 }

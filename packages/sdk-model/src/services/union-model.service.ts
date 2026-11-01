@@ -163,8 +163,14 @@ export class UnionModelService {
     };
   }
 
-  /** Whether a union entry is `{type: 'null'}`, or 3.1's `{type: ['null']}`: it makes the union nullable. */
-  private isNullSchema(entry: OpenApiSchemaNode): boolean {
+  /**
+   * Tells whether a union entry is `{type: 'null'}`, or 3.1's `{type: ['null']}`: it makes the union
+   * nullable.
+   *
+   * @param entry - one `oneOf` or `anyOf` entry, as written.
+   * @returns `true` for a null entry; a `$ref` never is one.
+   */
+  isNullSchema(entry: OpenApiSchemaNode): boolean {
     if (typeof entry === 'boolean' || entry.$ref !== undefined) {
       return false;
     }

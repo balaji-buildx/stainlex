@@ -1,5 +1,7 @@
 import type { DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import type { IEditionSwitchCaveat } from './i-edition-switch-caveat.js';
+
 /**
  * What one edition switch changes, and who honours it: how a switch that is on is reported while
  * nothing in stainlex honours it yet, and whether something now does.
@@ -25,4 +27,12 @@ export interface IEditionSwitchDefinition {
    * The honouring feature reads the switch through `EditionService.isSwitchOn`.
    */
   isHonoured: boolean;
+  /**
+   * What stainlex cannot verify about the switch while honouring it, raised as a Warning whenever
+   * it is on; `null` when its documented behaviour is all it changes.
+   *
+   * @remarks
+   * Read only for an honoured switch: an unhonoured one is `Config/NotYetHonoured` instead.
+   */
+  caveat: IEditionSwitchCaveat | null;
 }

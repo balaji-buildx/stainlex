@@ -82,6 +82,23 @@ export class ModelDefinitionService {
   }
 
   /**
+   * Builds the definition of each type normalizer V2 shares (F7, D34), after every other type is
+   * built.
+   *
+   * @param context - the schema context, whose `sharedTypes` the build filled; `null` under V1.
+   * @returns one definition per shared type, in the order each was first used, under `$shared`.
+   *   Building one can share more (a shared schema's own `$ref`s), and those are built too.
+   */
+  buildSharedModelDefinitions(context: ISchemaContext): IModelDefinition[] {
+    const definitions: IModelDefinition[] = [];
+    // An array iterator reads the length at each step, so models shared while building are reached.
+    for (const sharedModel of context.sharedTypes?.models ?? []) {
+      definitions.push(...this.buildModelDefinitions([sharedModel], context));
+    }
+    return definitions;
+  }
+
+  /**
    * Builds a model's fields from its schema typed as a whole: an object's fields, or the type of a
    * schema that is not an object, which a writer must refuse rather than write as an empty model.
    */

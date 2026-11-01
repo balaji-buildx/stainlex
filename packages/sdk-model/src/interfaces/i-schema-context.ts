@@ -1,4 +1,5 @@
 import type { ICasingModel } from './i-casing-model.js';
+import type { ISharedTypeRegistry } from './i-shared-type-registry.js';
 import type { ISpecContext } from './i-spec-context.js';
 
 /**
@@ -33,4 +34,10 @@ export interface ISchemaContext extends ISpecContext {
   ownModelPointer: string | null;
   /** The SDK's casing, which every type name the walk infers is cased with (F7). */
   casing: ICasingModel;
+  /**
+   * The schemas normalizer V2 shares as one type each, or `null` under normalizer V1, which inlines
+   * them at each use and warns (edition `2026-05-06`'s `normalizerV2` switch, after
+   * `settings.normalizer`; F3, F7, D34, D42).
+   */
+  sharedTypes: ISharedTypeRegistry | null;
 }

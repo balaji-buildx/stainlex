@@ -68,10 +68,12 @@ export class SdkModelBuilderService {
       },
       collector,
     );
+    const client = this.parts.clientModelService.buildClient(context);
+    const models = modelDefinitionService.buildModelDefinitions(declaredModels, context);
     return {
-      client: this.parts.clientModelService.buildClient(context),
+      client,
       resources,
-      models: modelDefinitionService.buildModelDefinitions(declaredModels, context),
+      models: [...models, ...modelDefinitionService.buildSharedModelDefinitions(context)],
       casing: context.casing,
       packageConstants: this.buildPackageConstants(context),
       configuredEndpointCount: endpointAccountingService.reportNotConfigured(
@@ -87,7 +89,8 @@ export class SdkModelBuilderService {
 
   /**
    * Builds the context the type-building steps share: the declared models by reference and by
-   * shape (the first in source order holding each), and the variant-naming order.
+   * shape (the first in source order holding each), the variant-naming order, and under normalizer
+   * V2 the registry of shared types (D34), which shares the claimed type names.
    */
   private createContext(
     source: ISdkModelSource,
@@ -100,6 +103,8 @@ export class SdkModelBuilderService {
     );
     const firstOf = <TKey>(entries: ReadonlyArray<[TKey, string]>): Map<TKey, string> =>
       new Map([...entries].reverse());
+    const declaredModelNames = new Set(declaredModels.map(({ name }) => name));
+    const claimedTypeNames = new Set<string>();
     return {
       ...declarationContext,
       modelNamesByReference: firstOf(
@@ -120,9 +125,12 @@ export class SdkModelBuilderService {
         source.config,
         null,
       ),
+      sharedTypes: this.parts.normalizerService.isV2(source.editions, source.config)
+        ? { namesByReference: new Map(), models: [], declaredModelNames, claimedTypeNames }
+        : null,
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
-      declaredModelNames: new Set(declaredModels.map(({ name }) => name)),
-      claimedTypeNames: new Set<string>(),
+      declaredModelNames,
+      claimedTypeNames,
     };
   }
 

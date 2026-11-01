@@ -44,6 +44,7 @@ async function loadContext(
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
     isVariantTitleFirst: false,
+    sharedTypes: null,
     modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
     casing: defaultCasing,

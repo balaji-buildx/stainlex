@@ -107,6 +107,7 @@ async function buildClient(
     keyOrder: configKeyOrderService.index(document.positions),
     modelNamesByReference: new Map(),
     isVariantTitleFirst: false,
+    sharedTypes: null,
     modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
     casing: defaultCasing,

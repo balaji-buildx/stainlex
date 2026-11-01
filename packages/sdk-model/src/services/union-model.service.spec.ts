@@ -52,6 +52,7 @@ async function typeUnion(
     reportedSchemaFindings: new Set(),
     modelNamesByReference,
     isVariantTitleFirst: true,
+    sharedTypes: null,
     modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
     casing: defaultCasing,

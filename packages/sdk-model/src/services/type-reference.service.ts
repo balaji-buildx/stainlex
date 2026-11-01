@@ -1,9 +1,6 @@
 import type { JsonValue } from '@stainlex/config';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
-import { primitiveKindBySchemaType } from '../constants/primitive-kind-by-schema-type.constant.js';
-import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
-import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
@@ -13,7 +10,6 @@ import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.js';
-import type { IValueConstraintsModel } from '../interfaces/i-value-constraints-model.js';
 
 /**
  * Turns spec schemas into SDK-model type references (F7): the one place a schema walk recurses.
@@ -33,8 +29,12 @@ import type { IValueConstraintsModel } from '../interfaces/i-value-constraints-m
  *   as their `ISchemaTypeBuilder` per call, so none of them depends on it.
  * - A single `allOf` entry with no properties beside it is that entry's type, made nullable by the
  *   outer schema (UNCONFIRMED, D38: the common "`$ref` with a description" wrapper).
- * - Scalars carry `format` and their value constraints; arrays carry `minItems` and `maxItems`.
- * - A multi-type schema (`[integer, number]`) stays `unknown`.
+ * - Under normalizer V2 a `$ref`'d object schema that is not a model is one shared type, named by
+ *   `NormalizerService` at each use; under V1 it is expanded at each use, with
+ *   `Schema/NormalizerV1Difference` (D34, D42). The root of a method's or model's type and an
+ *   `allOf` entry are never shared: one keeps its inferred name, the other is merged.
+ * - Scalars are typed by `PrimitiveModelService`, with `format` and their value constraints;
+ *   arrays carry `minItems` and `maxItems`.
  */
 export class TypeReferenceService implements ISchemaTypeBuilder {
   /** Each fingerprinted schema's fingerprint, so a schema met again is not serialised again. */
@@ -59,7 +59,11 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     context: ISchemaContext,
     location: readonly string[],
   ): TypeReference {
-    return this.buildType(node, context, this.startWalk(location));
+    const walk = this.startWalk(location);
+    if (node !== undefined && typeof node !== 'boolean' && node.$ref !== undefined) {
+      return this.buildFromReference(node, context, walk, false);
+    }
+    return this.buildType(node, context, walk);
   }
 
   /**
@@ -145,10 +149,10 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     walk: ISchemaWalk,
   ): TypeReference {
     if (node === undefined || typeof node === 'boolean') {
-      return this.toUnknown(false);
+      return this.parts.primitiveModelService.toUnknown(false);
     }
     if (node.$ref !== undefined) {
-      return this.buildFromReference(node.$ref, node.nullable === true, context, walk);
+      return this.buildFromReference(node, context, walk, true);
     }
     return this.buildFromSchema(node, context, walk);
   }
@@ -192,19 +196,35 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     return { ...walk, jsonPointer };
   }
 
+  /**
+   * Types a `$ref`: a declared model, or a type normalizer V2 shares, by name; anything else
+   * expanded inline at this use.
+   *
+   * @param node - the schema holding the `$ref`, with any `nullable` beside it.
+   * @param canShare - whether this use may name a shared type: not at the root of a method's or
+   *   model's type, which keeps its own inferred name, and not as an `allOf` entry, which is merged.
+   */
   private buildFromReference(
-    reference: string,
-    isNullable: boolean,
+    node: IOpenApiSchema,
     context: ISchemaContext,
     walk: ISchemaWalk,
+    canShare: boolean,
   ): TypeReference {
-    const modelName = context.modelNamesByReference.get(reference);
-    if (modelName !== undefined) {
+    const reference = node.$ref ?? '';
+    const isNullable = node.nullable === true;
+    const modelName =
+      context.modelNamesByReference.get(reference) ??
+      this.parts.normalizerService.findSharedName(reference, context);
+    if (modelName !== null) {
       return { kind: TypeReferenceKind.model, name: modelName, isNullable };
     }
     const target = this.followUndeclared(reference, context, walk);
     if (target === null) {
-      return this.toUnknown(isNullable);
+      return this.parts.primitiveModelService.toUnknown(isNullable);
+    }
+    const sharedName = canShare ? this.shareReference(reference, target, context, walk) : null;
+    if (sharedName !== null) {
+      return { kind: TypeReferenceKind.model, name: sharedName, isNullable };
     }
     const resolved = this.buildType(target, context, this.enterReference(reference, walk));
     return isNullable ? { ...resolved, isNullable } : resolved;
@@ -216,7 +236,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     walk: ISchemaWalk,
   ): TypeReference {
     if (schema['x-stainless-any'] === true) {
-      return this.toUnknown(schema.nullable === true);
+      return this.parts.primitiveModelService.toUnknown(schema.nullable === true);
     }
     const shapeModelName = this.findModelByShape(schema, context, walk);
     if (shapeModelName !== null) {
@@ -242,6 +262,27 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       return schema.nullable === true ? { ...entry, isNullable: true } : entry;
     }
     return this.buildStructuredType(schema, context, walk);
+  }
+
+  /**
+   * Hands a use of a referenced schema to the normalizer when it is one V2 shares: an object with
+   * properties that is neither `x-stainless-any` nor a copy of a declared model.
+   *
+   * @returns the shared type's name under V2; `null` under V1 (which warns) or for another schema.
+   */
+  private shareReference(
+    reference: string,
+    target: IOpenApiSchema,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): string | null {
+    const isShareable =
+      target.properties !== undefined &&
+      target['x-stainless-any'] !== true &&
+      !context.modelNamesByShape.has(this.fingerprintSchema(target));
+    return isShareable
+      ? this.parts.normalizerService.shareReference(reference, target, context, walk.jsonPointer)
+      : null;
   }
 
   /**
@@ -282,7 +323,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       }
       return this.parts.objectModelService.buildObject(schema, context, walk, this);
     }
-    return this.buildPrimitive(schema, context, walk);
+    return this.parts.primitiveModelService.buildPrimitive(schema, context, walk);
   }
 
   private buildArray(
@@ -297,71 +338,6 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       maxItems: schema.maxItems ?? null,
       isNullable: schema.nullable === true,
     };
-  }
-
-  private buildPrimitive(
-    schema: IOpenApiSchema,
-    context: ISchemaContext,
-    walk: ISchemaWalk,
-  ): TypeReference {
-    const isNullable = schema.nullable === true;
-    const primitive =
-      typeof schema.type === 'string' ? primitiveKindBySchemaType.get(schema.type) : undefined;
-    if (primitive === undefined) {
-      if (!schemaTypingKeys.some((key) => schema[key] !== undefined)) {
-        this.parts.schemaDiagnosticService.reportNoProperties(
-          context,
-          walk.jsonPointer,
-          'The schema has no type information',
-        );
-      }
-      return this.toUnknown(isNullable);
-    }
-    return {
-      kind: TypeReferenceKind.primitive,
-      primitive,
-      format: schema.format ?? null,
-      constraints: this.buildConstraints(schema),
-      isNullable,
-    };
-  }
-
-  /**
-   * Reads a scalar's bounds, lengths and pattern into one form.
-   *
-   * @returns the constraints, or `null` when the schema states none.
-   */
-  private buildConstraints(schema: IOpenApiSchema): IValueConstraintsModel | null {
-    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength } = schema;
-    const stated = [minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength];
-    if (stated.every((value) => value === undefined) && schema.pattern === undefined) {
-      return null;
-    }
-    return {
-      minimum: this.readBound(minimum, exclusiveMinimum),
-      maximum: this.readBound(maximum, exclusiveMaximum),
-      isMinimumExclusive: this.isExclusive(exclusiveMinimum),
-      isMaximumExclusive: this.isExclusive(exclusiveMaximum),
-      minLength: minLength ?? null,
-      maxLength: maxLength ?? null,
-      pattern: schema.pattern ?? null,
-    };
-  }
-
-  /**
-   * Reads a numeric bound: a 3.1 numeric `exclusiveMinimum` is the bound itself and wins over
-   * `minimum`; a 3.0 boolean only marks `minimum` exclusive.
-   */
-  private readBound(
-    inclusive: number | undefined,
-    exclusive: boolean | number | undefined,
-  ): number | null {
-    return typeof exclusive === 'number' ? exclusive : (inclusive ?? null);
-  }
-
-  /** Whether a bound is exclusive: a 3.1 number, or a 3.0 `true`. */
-  private isExclusive(exclusive: boolean | number | undefined): boolean {
-    return exclusive !== undefined && exclusive !== false;
   }
 
   /**
@@ -386,15 +362,5 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
 
   private startWalk(location: readonly string[]): ISchemaWalk {
     return { jsonPointer: this.parts.specPointerService.format(location), expandingReferences: [] };
-  }
-
-  private toUnknown(isNullable: boolean): TypeReference {
-    return {
-      kind: TypeReferenceKind.primitive,
-      primitive: PrimitiveKind.unknown,
-      format: null,
-      constraints: null,
-      isNullable,
-    };
   }
 }
