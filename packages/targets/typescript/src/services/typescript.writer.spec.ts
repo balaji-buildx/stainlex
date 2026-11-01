@@ -47,6 +47,7 @@ async function buildFixtureModel(): Promise<ISdkModel> {
     {
       specPaths: [join(fixtureDirectory, 'openapi.yml')],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

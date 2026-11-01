@@ -39,6 +39,7 @@ async function loadMultiFile(rootFile: string): Promise<IBundleOutcome> {
     {
       specPaths: [`${multiFileDirectory}${rootFile}`],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },
@@ -344,6 +345,7 @@ async function loadRemote(
     {
       specPaths: rootFiles.map((rootFile) => `${remoteDirectory}${rootFile}`),
       allowRemoteRefs,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

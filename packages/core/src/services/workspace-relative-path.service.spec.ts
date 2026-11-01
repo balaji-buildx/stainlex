@@ -2,7 +2,11 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { ConfigFileNotFoundException, OutputPathOverlapException } from '@stainlex/config';
+import {
+  ConfigFileNotFoundException,
+  OutputPathOverlapException,
+  SpecFileNotFoundException,
+} from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import {
   NodeFileSystem,
@@ -12,7 +16,6 @@ import {
 } from '@stainlex/writer-kit';
 import { assert, describe, expect, it, vi } from 'vitest';
 
-import { SpecFileNotFoundException } from '../exceptions/spec-file-not-found.exception.js';
 import type { IRelativePathScope } from '../interfaces/i-relative-path-scope.js';
 import { WorkspaceRelativePathService } from './workspace-relative-path.service.js';
 

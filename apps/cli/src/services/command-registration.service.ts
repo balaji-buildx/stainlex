@@ -105,7 +105,11 @@ export class CommandRegistrationService {
           configPath: globals.config ?? null,
           targetOutputPaths: options.outputPath,
         });
-        this.diagnosticsReporterService.reportWorkspace(written, globals.format, true);
+        this.diagnosticsReporterService.reportWorkspace(
+          { workspace: written, diagnostics: [] },
+          globals.format,
+          true,
+        );
       });
     workspace
       .command('status')

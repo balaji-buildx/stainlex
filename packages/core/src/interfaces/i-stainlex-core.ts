@@ -1,9 +1,11 @@
-import type { IWorkspace, IWorkspaceInitRequest } from '@stainlex/config';
+import type { IWorkspaceInitRequest } from '@stainlex/config';
 import type { SchemaObject } from 'ajv';
 
 import type { IBuildOutcome } from './i-build-outcome.js';
 import type { IBuildRequest } from './i-build-request.js';
+import type { IRelativeWorkspace } from './i-relative-workspace.js';
 import type { ISpecOutcome } from './i-spec-outcome.js';
+import type { IWorkspaceStatus } from './i-workspace-status.js';
 
 /**
  * The pipeline, as every front end sees it (architecture v2, goal 1).
@@ -46,21 +48,22 @@ export interface IStainlexCore {
    * Writes `.stainless/workspace.json` (F42 `workspace init`). Never overwrites.
    *
    * @param request - the directory, and the spec, config and output paths to name.
-   * @returns the workspace the written file describes, every path relative to its root (`.`).
+   * @returns the workspace the written file describes, every path relative to its root.
    * @throws DomainException for a refusal, such as `workspaceFileExists` or `outputPathOverlap`,
    *   its message's paths relative to the directory.
    */
-  initWorkspace(request: IWorkspaceInitRequest): IWorkspace;
+  initWorkspace(request: IWorkspaceInitRequest): IRelativeWorkspace;
 
   /**
    * Discovers the workspace a run would use (F42 `workspace status`). Reads nothing else.
    *
    * @param request - where stainlex was run, and the `--config` and `--spec` overrides.
-   * @returns the workspace, every path relative to its root (`.`).
+   * @returns the workspace and discovery's findings about it (ruling M66), every path relative to
+   *   its root.
    * @throws DomainException when discovery fails, its message's paths relative to the start
    *   directory.
    */
-  describeWorkspace(request: IBuildRequest): IWorkspace;
+  describeWorkspace(request: IBuildRequest): IWorkspaceStatus;
 
   /**
    * Runs `lint` now and after every settled change to the files it read, until `signal` aborts
@@ -69,9 +72,10 @@ export interface IStainlexCore {
    * @param request - the run's inputs and threshold.
    * @param onOutcome - receives each run's outcome, failing or not.
    * @param onFault - receives what a run threw when it was not a deliberate failure (an internal
-   *   fault); watching goes on.
+   *   fault), and a watch that fails; watching goes on.
    * @param signal - ends the watch.
    * @returns once the watch has ended.
+   * @throws Error when not even the first watch, before any run, can be opened.
    */
   watchLint(
     request: IBuildRequest,

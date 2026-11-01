@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 
@@ -10,8 +18,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createConfigModule } from '../config.module.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import { OutputPathOverlapException } from '../exceptions/output-path-overlap.exception.js';
+import { SpecFileNotFoundException } from '../exceptions/spec-file-not-found.exception.js';
 import { TooManyWorkspaceSpecsException } from '../exceptions/too-many-workspace-specs.exception.js';
 import { WorkspaceFileExistsException } from '../exceptions/workspace-file-exists.exception.js';
+import { WorkspaceFileWriteFailedException } from '../exceptions/workspace-file-write-failed.exception.js';
 import type { IWorkspaceInitRequest } from '../interfaces/i-workspace-init-request.js';
 import { workspaceFileSchema } from '../schemas/workspace-file.schema.js';
 
@@ -167,6 +177,58 @@ describe('WorkspaceFileWriterService', () => {
       workspaceFileWriterService.write(requestFor(root, { specPaths: ['a.yml', 'b.yml'] })),
     ).toThrow(TooManyWorkspaceSpecsException);
     expect(existsSync(join(root, '.stainless'))).toBe(false);
+  });
+
+  it('leaves only workspace.json in .stainless/: the temporary file it wrote first is gone', () => {
+    const root = createTree({ 'stainless.yml': '' });
+    workspaceFileWriterService.write(requestFor(root));
+    expect(readdirSync(join(root, '.stainless'))).toEqual(['workspace.json']);
+  });
+
+  it('refuses a named config that does not exist with configFileNotFound, and writes nothing', () => {
+    const root = createTree({ 'stainless.yml': '' });
+    let thrown: unknown;
+    try {
+      workspaceFileWriterService.write(requestFor(root, { configPath: 'missing.yml' }));
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(ConfigFileNotFoundException);
+    expect(thrown).toMatchObject({ reportedPaths: [posixPathIn(root, 'missing.yml')] });
+    expect(existsSync(join(root, '.stainless'))).toBe(false);
+  });
+
+  it('refuses a named spec that does not exist with specFileNotFound, and writes nothing', () => {
+    const root = createTree({ 'stainless.yml': '' });
+    let thrown: unknown;
+    try {
+      workspaceFileWriterService.write(requestFor(root, { specPaths: ['api/missing.yml'] }));
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(SpecFileNotFoundException);
+    expect(thrown).toMatchObject({ reportedPaths: [posixPathIn(root, 'api/missing.yml')] });
+    expect(existsSync(join(root, '.stainless'))).toBe(false);
+  });
+
+  it('refuses an existing workspace file before a missing spec', () => {
+    const root = createTree({ 'stainless.yml': '', '.stainless/workspace.json': '{}' });
+    expect(() =>
+      workspaceFileWriterService.write(requestFor(root, { specPaths: ['missing.yml'] })),
+    ).toThrow(WorkspaceFileExistsException);
+  });
+
+  it('turns a file system refusal into workspaceFileWriteFailed, naming the path', () => {
+    const root = createTree({ 'stainless.yml': '', '.stainless': 'a file, not a directory' });
+    let thrown: unknown;
+    try {
+      workspaceFileWriterService.write(requestFor(root));
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(WorkspaceFileWriteFailedException);
+    expect(thrown).toMatchObject({ exitCode: 2, reportedPaths: [posixPathIn(root, '.stainless')] });
+    expect(readFileSync(join(root, '.stainless'), 'utf8')).toBe('a file, not a directory');
   });
 
   it('refuses a directory with no config, as discovery does, and writes nothing', () => {

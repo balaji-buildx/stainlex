@@ -17,7 +17,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from './core.module.js';
 import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
-import { SpecFileNotFoundException } from './exceptions/spec-file-not-found.exception.js';
+import { SpecFileNotFoundException } from '@stainlex/config';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
 
 const fixtureDirectory = fileURLToPath(new URL('../../../test/fixtures/acme/m0/', import.meta.url));

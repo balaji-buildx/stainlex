@@ -1,11 +1,7 @@
 import type { JSONSchemaType } from 'ajv';
 
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
-
-/**
- * The `null` branch of a key that is a value or `null`, as in the result schema.
- */
-const nullValue = { type: 'null', nullable: true } as const;
+import { diagnosticSchema, nullValueSchema } from './diagnostic.schema.js';
 
 /**
  * The schema of the `workspace status --format json` document.
@@ -20,9 +16,9 @@ export const workspaceStatusSchema: JSONSchemaType<IWorkspaceStatusReport> = {
   title: 'stainlex workspace status --format json',
   type: 'object',
   additionalProperties: false,
-  required: ['workspaceFile', 'config', 'specs', 'targets', 'generatorVersion'],
+  required: ['workspaceFile', 'config', 'specs', 'targets', 'generatorVersion', 'diagnostics'],
   properties: {
-    workspaceFile: { anyOf: [nullValue, { type: 'string' }] },
+    workspaceFile: { anyOf: [nullValueSchema, { type: 'string' }] },
     config: { type: 'string' },
     specs: { type: 'array', items: { type: 'string' } },
     targets: {
@@ -34,6 +30,7 @@ export const workspaceStatusSchema: JSONSchemaType<IWorkspaceStatusReport> = {
         properties: { target: { type: 'string' }, outputPath: { type: 'string' } },
       },
     },
-    generatorVersion: { anyOf: [nullValue, { type: 'string' }] },
+    generatorVersion: { anyOf: [nullValueSchema, { type: 'string' }] },
+    diagnostics: { type: 'array', items: diagnosticSchema },
   },
 };

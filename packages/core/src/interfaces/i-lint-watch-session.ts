@@ -9,7 +9,7 @@ export interface ILintWatchSession {
   request: IBuildRequest;
   /** Receives each run's outcome. */
   onOutcome: (outcome: IBuildOutcome) => void;
-  /** Receives what a run threw, when it was not a deliberate failure. */
+  /** Receives what a run threw, when it was not a deliberate failure, and watch failures. */
   onFault: (error: unknown) => void;
   /** Ends the session once aborted. */
   signal: AbortSignal;

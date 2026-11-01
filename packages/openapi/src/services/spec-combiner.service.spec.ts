@@ -92,7 +92,13 @@ function writeRoot(fileName: string, lines: readonly string[]): string {
 async function combinePaths(paths: readonly string[]): Promise<ICombineOutcome> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const spec = await specLoaderService.load(
-    { specPaths: paths, allowRemoteRefs: false, transforms: [], configPositions: null },
+    {
+      specPaths: paths,
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   return { spec, diagnostics: collector.list() };

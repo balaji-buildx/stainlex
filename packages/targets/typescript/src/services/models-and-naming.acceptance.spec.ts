@@ -76,6 +76,7 @@ async function buildFixture(
     {
       specPaths: [join(fixtureDirectory, specPath)],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

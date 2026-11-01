@@ -1,5 +1,5 @@
-import type { IJsonObject, IWorkspace } from '@stainlex/config';
-import type { IBuildOutcome, ISpecOutcome, IWrittenTarget } from '@stainlex/core';
+import type { IJsonObject } from '@stainlex/config';
+import type { IBuildOutcome, ISpecOutcome, IWorkspaceStatus, IWrittenTarget } from '@stainlex/core';
 import {
   DomainException,
   type DiagnosticJsonService,
@@ -107,37 +107,52 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * Prints a workspace: the one `workspace status` discovered, or the one `workspace init` wrote.
+   * Prints a workspace: the one `workspace status` discovered, with discovery's findings, or the
+   * one `workspace init` wrote.
    *
-   * @param workspace - the workspace, every path relative to its root.
-   * @param format - `--format`.
+   * @param status - the workspace, every path relative to its root, and the findings.
+   * @param format - `--format`: lines on stdout and each finding on stderr under `pretty`,
+   *   {@link IWorkspaceStatusReport} on stdout under `json`.
    * @param isWritten - whether `workspace init` just wrote its file, which `pretty` says first.
    */
-  reportWorkspace(workspace: IWorkspace, format: OutputFormat, isWritten: boolean): void {
-    const report: IWorkspaceStatusReport = {
-      workspaceFile: workspace.workspaceFilePath,
-      config: workspace.configPath,
-      specs: workspace.specPaths,
-      targets: workspace.targetOutputPaths.map((targetOutputPath) => ({
-        target: targetOutputPath.target,
-        outputPath: targetOutputPath.outputPath,
-      })),
-      generatorVersion: workspace.generatorVersion,
-    };
+  reportWorkspace(status: IWorkspaceStatus, format: OutputFormat, isWritten: boolean): void {
+    const { workspace } = status;
     if (format === OutputFormat.json) {
+      const report: IWorkspaceStatusReport = {
+        workspaceFile: workspace.workspaceFilePath,
+        config: workspace.configPath,
+        specs: workspace.specPaths,
+        targets: workspace.targetOutputPaths,
+        generatorVersion: workspace.generatorVersion,
+        diagnostics: this.diagnosticJsonService.toOrderedDiagnostics(status.diagnostics),
+      };
       this.writeJson(report);
       return;
     }
-    const targets = report.targets.map(({ target, outputPath }) => `${target} -> ${outputPath}`);
-    const lines = [
-      ...(isWritten ? [`Wrote ${report.workspaceFile ?? 'the workspace file'}.`] : []),
-      `Workspace file: ${report.workspaceFile ?? 'none'}`,
-      `Config: ${report.config}`,
-      `Specs: ${report.specs.length === 0 ? 'none' : report.specs.join(', ')}`,
+    this.writeOut(`${this.renderWorkspace(status, isWritten).join('\n')}\n`);
+    if (status.diagnostics.length > 0) {
+      const findings = status.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic));
+      this.writeErr(`${findings.join('\n')}\n`);
+    }
+  }
+
+  /**
+   * A workspace's lines under `pretty`: what `workspace init` wrote, when it did, then one line per
+   * field.
+   */
+  private renderWorkspace(status: IWorkspaceStatus, isWritten: boolean): string[] {
+    const { workspace } = status;
+    const targets = workspace.targetOutputPaths.map(
+      ({ target, outputPath }) => `${target} -> ${outputPath}`,
+    );
+    return [
+      ...(isWritten ? [`Wrote ${workspace.workspaceFilePath ?? 'the workspace file'}.`] : []),
+      `Workspace file: ${workspace.workspaceFilePath ?? 'none'}`,
+      `Config: ${workspace.configPath}`,
+      `Specs: ${workspace.specPaths.length === 0 ? 'none' : workspace.specPaths.join(', ')}`,
       `Targets: ${targets.length === 0 ? 'none' : targets.join(', ')}`,
-      `Generator version: ${report.generatorVersion ?? 'not pinned'}`,
+      `Generator version: ${workspace.generatorVersion ?? 'not pinned'}`,
     ];
-    this.writeOut(`${lines.join('\n')}\n`);
   }
 
   /**

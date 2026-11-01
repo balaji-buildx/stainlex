@@ -52,6 +52,7 @@ async function buildWithMethods(fileName: string, methodLines: string): Promise<
     {
       specPaths: [join(fixtureDirectory, 'openapi.yml')],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },
@@ -164,6 +165,7 @@ describe('ResourceMappingService media types', () => {
       {
         specPaths: [join(mediaTypesDirectory, 'openapi.yml')],
         allowRemoteRefs: false,
+        readPaths: [],
         transforms: [],
         configPositions: null,
       },

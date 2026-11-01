@@ -41,6 +41,7 @@ async function writeFixture(configName: string): Promise<readonly IOutputFile[]>
     {
       specPaths: [fileURLToPath(new URL('openapi.yml', fixtureDirectory))],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

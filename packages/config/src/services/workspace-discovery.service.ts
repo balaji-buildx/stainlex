@@ -8,6 +8,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import { workspaceFileNames } from '../constants/workspace-file-names.constant.js';
 import { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import { OutputPathOverlapException } from '../exceptions/output-path-overlap.exception.js';
@@ -177,6 +178,47 @@ export class WorkspaceDiscoveryService {
   }
 
   /**
+   * Every file whose change can change what discovery finds, for `lint --watch` to watch before a
+   * run has told it more: the `--config` and `--spec` paths, F2's fallback spec and config names
+   * in the start directory (and each `*.stainless.yml` there now), and each workspace file name in
+   * every directory the workspace file search looks in.
+   *
+   * @param request - where stainlex was run, and the `--config` and `--spec` overrides.
+   * @returns absolute POSIX paths, in that order. Most do not exist; a watcher sees them appear.
+   * @remarks
+   * Names, never the start directory itself: a directory watch would also report the access-time
+   * changes reading `.stainless/` causes on Windows, and every run would start another.
+   */
+  listCandidatePaths(request: IDiscoveryRequest): string[] {
+    const start = resolve(request.startDirectory);
+    const overrides = [
+      ...(request.configOverride === null ? [] : [request.configOverride]),
+      ...request.specOverrides,
+    ].map((path) => resolve(start, path));
+    const perProjectConfigs = readdirSync(start)
+      .filter((name) => name.endsWith(configFileSuffix))
+      .sort();
+    const fallbackFiles = [...fallbackSpecNames, ...configFileNames, ...perProjectConfigs].map(
+      (name) => join(start, name),
+    );
+    const workspaceFileCandidates = this.workspaceFileReaderService
+      .listSearchedDirectories(start)
+      .flatMap((directory) => workspaceFileNames.map((name) => join(directory, name)));
+    return [...overrides, ...fallbackFiles, ...workspaceFileCandidates].map((path) =>
+      this.toPosixPath(path),
+    );
+  }
+
+  /**
+   * @param path - an operating-system path.
+   * @returns it POSIX-separated, as paths are inside the pipeline; only the file writer converts
+   *   them back (conventions §3).
+   */
+  toPosixPath(path: string): string {
+    return path.split(sep).join('/');
+  }
+
+  /**
    * Finds the first protected path an output path is, or contains.
    *
    * @param targetOutputPath - the target and its output path.
@@ -321,10 +363,5 @@ export class WorkspaceDiscoveryService {
             },
           ],
     );
-  }
-
-  /** Paths are POSIX inside the pipeline; only the file writer converts them back (conventions §3). */
-  private toPosixPath(path: string): string {
-    return path.split(sep).join('/');
   }
 }

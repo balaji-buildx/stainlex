@@ -1,8 +1,12 @@
-import { type FSWatcher, statSync, watch } from 'node:fs';
 import { basename, dirname } from 'node:path';
 
+import type { IDirectoryWatch } from '../interfaces/i-directory-watch.js';
 import type { IFileWatchHandle } from '../interfaces/i-file-watch-handle.js';
+import type { INodeWatchApi } from '../interfaces/i-node-watch-api.js';
 import type { IFileWatcher } from '../ports/file-watcher.port.js';
+
+/** The refusals that mean a directory is not there to watch, which is not a failure. */
+const absentDirectoryCodes: readonly string[] = ['ENOENT', 'ENOTDIR'];
 
 /**
  * The `IFileWatcher` adapter over Node's `fs.watch`: the only place `lint --watch` touches the
@@ -14,26 +18,45 @@ import type { IFileWatcher } from '../ports/file-watcher.port.js';
  *   would follow the old one and go quiet; a watch on the directory sees the new one. It also sees
  *   a file that does not exist yet, such as a config being restored.
  * - A directory is watched for every change to its entries.
- * - A directory that does not exist, or that disappears, is not watched. A change the operating
- *   system reports without a file name is passed on, since it may be one of the watched files.
+ * - A directory that does not exist is not watched. Any other refusal (too many watches, no
+ *   permission) is thrown, after closing what was opened, so the caller reports it (P6). A watch
+ *   that fails later is closed and reported through `onError`.
+ * - A change the operating system reports without a file name is passed on, since it may be one of
+ *   the watched files.
  */
 export class NodeFileWatcher implements IFileWatcher {
   /**
+   * @param nodeWatchApi - Node's `fs.watch` and `fs.statSync`.
+   */
+  constructor(private readonly nodeWatchApi: INodeWatchApi) {}
+
+  /**
    * @param paths - absolute POSIX paths of files or directories.
    * @param onChange - called on every reported change to one of them.
+   * @param onError - called when a directory watch fails after it opened.
    * @returns the handle that closes every directory watch.
+   * @throws Error when a path cannot be looked at, or a directory that exists cannot be watched.
    */
-  watch(paths: readonly string[], onChange: () => void): IFileWatchHandle {
-    const watchers = [...this.groupByDirectory(paths)].flatMap(([directory, names]) =>
-      this.watchDirectory(directory, names, onChange),
-    );
-    return {
-      close: (): void => {
-        for (const watcher of watchers) {
-          watcher.close();
-        }
-      },
+  watch(
+    paths: readonly string[],
+    onChange: () => void,
+    onError: (error: Error) => void,
+  ): IFileWatchHandle {
+    const directoryWatches: IDirectoryWatch[] = [];
+    const closeAll = (): void => {
+      for (const directoryWatch of directoryWatches) {
+        directoryWatch.close();
+      }
     };
+    try {
+      for (const [directory, names] of this.groupByDirectory(paths)) {
+        directoryWatches.push(...this.watchDirectory(directory, names, onChange, onError));
+      }
+    } catch (error) {
+      closeAll();
+      throw error;
+    }
+    return { close: closeAll };
   }
 
   /**
@@ -43,7 +66,7 @@ export class NodeFileWatcher implements IFileWatcher {
   private groupByDirectory(paths: readonly string[]): Map<string, Set<string> | null> {
     const namesByDirectory = new Map<string, Set<string> | null>();
     for (const path of paths) {
-      if (this.isDirectory(path)) {
+      if (this.nodeWatchApi.stat(path)?.isDirectory() === true) {
         namesByDirectory.set(path, null);
         continue;
       }
@@ -61,31 +84,37 @@ export class NodeFileWatcher implements IFileWatcher {
   /**
    * Watches one directory.
    *
-   * @returns the watcher, or none when the directory cannot be watched (it does not exist).
+   * @returns the watch, or none when the directory does not exist.
+   * @throws Error for any other refusal.
    */
   private watchDirectory(
     directory: string,
     names: ReadonlySet<string> | null,
     onChange: () => void,
-  ): FSWatcher[] {
+    onError: (error: Error) => void,
+  ): IDirectoryWatch[] {
+    let directoryWatch: IDirectoryWatch;
     try {
-      const watcher = watch(directory, (_event, fileName) => {
+      directoryWatch = this.nodeWatchApi.watch(directory, (_event, fileName) => {
         if (names === null || fileName === null || names.has(fileName)) {
           onChange();
         }
       });
-      // A watched directory that is deleted ends its watch rather than crashing the process.
-      watcher.on('error', () => watcher.close());
-      return [watcher];
     } catch (error) {
-      if (error instanceof Error && 'code' in error) {
+      const isAbsent =
+        error instanceof Error &&
+        'code' in error &&
+        typeof error.code === 'string' &&
+        absentDirectoryCodes.includes(error.code);
+      if (isAbsent) {
         return [];
       }
       throw error;
     }
-  }
-
-  private isDirectory(path: string): boolean {
-    return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+    directoryWatch.on('error', (error) => {
+      directoryWatch.close();
+      onError(error);
+    });
+    return [directoryWatch];
   }
 }

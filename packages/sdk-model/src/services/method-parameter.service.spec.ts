@@ -57,7 +57,13 @@ async function loadContext(
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
-    { specPaths: [specPath], allowRemoteRefs: false, transforms: [], configPositions: null },
+    {
+      specPaths: [specPath],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (spec === null || config === null) {

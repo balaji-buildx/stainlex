@@ -1,17 +1,8 @@
-import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { JSONSchemaType } from 'ajv';
 
 import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
-
-/** A 1-based line or column number. */
-const position = { type: 'integer', minimum: 1 } as const;
-
-/**
- * The `null` branch of a key that is a value or `null`. `nullable: true` is what Ajv's
- * `JSONSchemaType` requires of a `null` branch; with `type: 'null'` it changes nothing.
- */
-const nullValue = { type: 'null', nullable: true } as const;
+import { diagnosticSchema, nullValueSchema } from './diagnostic.schema.js';
 
 /**
  * The published schema of the `--format json` result (F42, acceptance 5), which
@@ -45,57 +36,7 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
     isFailing: { type: 'boolean' },
     diagnostics: {
       type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['code', 'severity', 'message', 'location', 'target', 'fix'],
-        properties: {
-          code: { type: 'string' },
-          severity: { type: 'string', enum: Object.values(DiagnosticSeverity) },
-          message: { type: 'string' },
-          location: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['spec', 'config'],
-            properties: {
-              spec: {
-                anyOf: [
-                  nullValue,
-                  {
-                    type: 'object',
-                    additionalProperties: false,
-                    required: ['file', 'line', 'column', 'jsonPointer'],
-                    properties: {
-                      file: { type: 'string' },
-                      line: position,
-                      column: position,
-                      jsonPointer: { type: 'string' },
-                    },
-                  },
-                ],
-              },
-              config: {
-                anyOf: [
-                  nullValue,
-                  {
-                    type: 'object',
-                    additionalProperties: false,
-                    required: ['file', 'line', 'column', 'keyPath'],
-                    properties: {
-                      file: { type: 'string' },
-                      line: position,
-                      column: position,
-                      keyPath: { type: 'string' },
-                    },
-                  },
-                ],
-              },
-            },
-          },
-          target: { anyOf: [nullValue, { type: 'string' }] },
-          fix: { anyOf: [nullValue, { type: 'string' }] },
-        },
-      },
+      items: diagnosticSchema,
     },
     writtenTargets: {
       type: 'array',
@@ -113,7 +54,7 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
     failedTargets: { type: 'array', items: { type: 'string' } },
     error: {
       anyOf: [
-        nullValue,
+        nullValueSchema,
         {
           type: 'object',
           additionalProperties: false,

@@ -50,6 +50,7 @@ async function buildShapes(configFile = 'stainless.yml'): Promise<IShapesBuild> 
     {
       specPaths: [join(fixtureDirectory, 'openapi.yml')],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

@@ -27,7 +27,13 @@ async function loadDiagnostics(relativePath: string): Promise<readonly IDiagnost
     new URL(`../../../../test/fixtures/openapi/${relativePath}`, import.meta.url),
   );
   await specLoaderService.load(
-    { specPaths: [path], allowRemoteRefs: false, transforms: [], configPositions: null },
+    {
+      specPaths: [path],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   return collector.list();

@@ -535,4 +535,34 @@ describe('WorkspaceDiscoveryService output path guard', () => {
 
     expect(captureError(() => discoverFrom(root)).message).toContain('is or contains the spec');
   });
+
+  it('lists the candidate files lint --watch watches before a run: the named and fallback inputs and every workspace file name up to .git', () => {
+    const root = createTree({ '.git/': '', 'project/acme.stainless.yml': '', 'project/sub/': '' });
+    const start = join(root, 'project');
+    const toPosix = (path: string): string => path.split(sep).join('/');
+    const inStart = (name: string): string => toPosix(join(start, name));
+
+    const candidates = discovery.listCandidatePaths({
+      startDirectory: start,
+      configOverride: 'conf/stainless.yml',
+      specOverrides: ['api/spec.yml'],
+      isVerbose: false,
+    });
+
+    expect(candidates).toEqual([
+      inStart('conf/stainless.yml'),
+      inStart('api/spec.yml'),
+      inStart('openapi.yml'),
+      inStart('openapi.json'),
+      inStart('stainlex.yml'),
+      inStart('stainless.yml'),
+      inStart('acme.stainless.yml'),
+      ...['.stainlex/workspace.json', '.stainless/workspace.json', 'stainless-workspace.json'].map(
+        (name) => inStart(name),
+      ),
+      ...['.stainlex/workspace.json', '.stainless/workspace.json', 'stainless-workspace.json'].map(
+        (name) => toPosix(join(root, name)),
+      ),
+    ]);
+  });
 });

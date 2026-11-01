@@ -236,7 +236,7 @@ export class ReferenceTargetService {
     context: IBundleContext,
     run: IBundleRun,
   ): Promise<ILoadedSpecFile | null> {
-    if (!run.remoteScope.allowRemoteRefs) {
+    if (!run.loadScope.allowRemoteRefs) {
       return this.reportExternalReference(
         context,
         run,
@@ -265,7 +265,7 @@ export class ReferenceTargetService {
    * Starts a URL's fetch, or returns the one this load already started, failed ones included.
    */
   private fetchOnce(url: string, run: IBundleRun): Promise<IRemoteDocument> {
-    const { fetchesByUrl } = run.remoteScope;
+    const { fetchesByUrl } = run.loadScope;
     const fetching = fetchesByUrl.get(url) ?? this.remoteDocumentFetcher.fetch(url);
     fetchesByUrl.set(url, fetching);
     return fetching;
@@ -305,6 +305,8 @@ export class ReferenceTargetService {
    * Reads and parses a referenced file, or returns the copy read before under another spelling.
    */
   private loadReferencedFile(path: string, run: IBundleRun): ILoadedSpecFile | null {
+    const file = path.split(sep).join('/');
+    run.loadScope.readPaths.push(file);
     if (!existsSync(path)) {
       return null;
     }
@@ -316,7 +318,6 @@ export class ReferenceTargetService {
     if (rawBytes === null) {
       return null;
     }
-    const file = path.split(sep).join('/');
     const loadedFile = this.toLoadedFile(
       path,
       this.specParserService.parse(file, rawBytes, run.collector),

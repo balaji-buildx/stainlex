@@ -55,6 +55,7 @@ async function loadSource(
     {
       specPaths: [join(fixtureDirectory, 'openapi.yml')],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

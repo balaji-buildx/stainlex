@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -61,7 +61,13 @@ async function load(path: string): Promise<ILoadOutcome> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   try {
     const spec = await specLoaderService.load(
-      { specPaths: [path], allowRemoteRefs: false, transforms: [], configPositions: null },
+      {
+        specPaths: [path],
+        allowRemoteRefs: false,
+        readPaths: [],
+        transforms: [],
+        configPositions: null,
+      },
       collector,
     );
     return { spec, diagnostics: collector.list(), stopped: null };
@@ -73,7 +79,48 @@ async function load(path: string): Promise<ILoadOutcome> {
   }
 }
 
+/** The POSIX spelling the loader records a local file under. */
+function toPosixPath(path: string): string {
+  return path.split(sep).join('/');
+}
+
 describe('SpecLoaderService', () => {
+  it('records every local file it tries to read, the broken $ref target and a missing one included, even when the load stops', async () => {
+    const root = writeText(
+      'reads-root.yaml',
+      [
+        'openapi: 3.1.0',
+        'info: { title: t, version: "1" }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        "    Missing: { $ref: './reads-missing.yaml' }",
+        "    Broken: { $ref: './reads-broken.yaml' }",
+        '',
+      ].join('\n'),
+    );
+    const broken = writeText('reads-broken.yaml', 'type: [object\n');
+    const readPaths: string[] = [];
+
+    const loading = specLoaderService.load(
+      {
+        specPaths: [root],
+        allowRemoteRefs: false,
+        transforms: [],
+        configPositions: null,
+        readPaths,
+      },
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    await expect(loading).rejects.toBeInstanceOf(PipelineStoppedException);
+    expect(readPaths).toEqual([
+      toPosixPath(root),
+      toPosixPath(join(temporaryDirectory, 'reads-missing.yaml')),
+      toPosixPath(broken),
+    ]);
+  });
+
   it('loads YAML and JSON specs identically', async () => {
     const fromYaml = await load(fixturePath('accounts.yaml'));
     const fromJson = await load(fixturePath('accounts.json'));

@@ -68,7 +68,13 @@ describe('MockSpecFileService', () => {
       new URL('../../../../test/fixtures/openapi/nullable-31.yaml', import.meta.url),
     );
     const nullableSpec = await specLoaderService.load(
-      { specPaths: [path], allowRemoteRefs: false, transforms: [], configPositions: null },
+      {
+        specPaths: [path],
+        allowRemoteRefs: false,
+        readPaths: [],
+        transforms: [],
+        configPositions: null,
+      },
       new DiagnosticCollector(diagnosticCatalogue),
     );
     if (nullableSpec === null) {

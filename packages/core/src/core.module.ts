@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { type FSWatcher, readFileSync, type Stats, statSync, watch } from 'node:fs';
 
 import { createArtefactsModule } from '@stainlex/artefacts';
 import { createConfigModule, type IConfigModule, stainlessConfigSchema } from '@stainlex/config';
@@ -13,9 +13,12 @@ import { createWriterKitModule } from '@stainlex/writer-kit';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
+import type { IBuildRequest } from './interfaces/i-build-request.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
+import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import { BuildInputService } from './services/build-input.service.js';
 import { BuildOutcomeService } from './services/build-outcome.service.js';
 import { BuildService } from './services/build.service.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
@@ -81,6 +84,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     targetBuildService,
     workspaceRelativePathService,
     buildOutcomeService: new BuildOutcomeService(diagnosticsModule, workspaceRelativePathService),
+    buildInputService: new BuildInputService(),
     generatorVersion: version,
     shippedTargets: writers.map((writer) => writer.target),
   });
@@ -106,7 +110,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
 
 /**
  * Binds `workspace init`, `workspace status` and `lint --watch`, with `IFileWatcher` bound to
- * `NodeFileWatcher`.
+ * `NodeFileWatcher` over Node's `fs.watch` and `fs.statSync`.
  *
  * @param buildService - runs each `lint` the watch starts.
  * @param configModule - discovery and the workspace file writer.
@@ -125,11 +129,17 @@ function createWorkspaceAndWatchMethods(
     diagnosticsModule,
     workspaceRelativePathService,
   );
-  const lintWatchService = new LintWatchService(
-    (request) => buildService.lintCollectingInputs(request),
-    new NodeFileWatcher(),
-    watchDebounceMs,
-  );
+  const lintWatchService = new LintWatchService({
+    lint: (request: IBuildRequest): Promise<ILintWithInputs> =>
+      buildService.lintCollectingInputs(request),
+    listCandidatePaths: (request: IBuildRequest): string[] =>
+      configModule.workspaceDiscoveryService.listCandidatePaths(request),
+    fileWatcher: new NodeFileWatcher({
+      watch: (directory, listener): FSWatcher => watch(directory, listener),
+      stat: (path): Stats | undefined => statSync(path, { throwIfNoEntry: false }),
+    }),
+    debounceMs: watchDebounceMs,
+  });
   return {
     initWorkspace: (request) => workspaceService.initWorkspace(request),
     describeWorkspace: (request) => workspaceService.describeWorkspace(request),

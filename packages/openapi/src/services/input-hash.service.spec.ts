@@ -39,7 +39,13 @@ describe('InputHashService', () => {
       new URL('../../../../test/fixtures/acme/m0/openapi.yml', import.meta.url),
     );
     const spec = await specLoaderService.load(
-      { specPaths: [path], allowRemoteRefs: false, transforms: [], configPositions: null },
+      {
+        specPaths: [path],
+        allowRemoteRefs: false,
+        readPaths: [],
+        transforms: [],
+        configPositions: null,
+      },
       new DiagnosticCollector(diagnosticCatalogue),
     );
 

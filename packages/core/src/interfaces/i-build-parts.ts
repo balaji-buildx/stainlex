@@ -3,6 +3,7 @@ import type { IDiagnosticsModule } from '@stainlex/diagnostics';
 import type { IOpenapiModule } from '@stainlex/openapi';
 import type { SdkModelBuilderService } from '@stainlex/sdk-model';
 
+import type { BuildInputService } from '../services/build-input.service.js';
 import type { BuildOutcomeService } from '../services/build-outcome.service.js';
 import type { TargetBuildService } from '../services/target-build.service.js';
 import type { WorkspaceRelativePathService } from '../services/workspace-relative-path.service.js';
@@ -25,6 +26,8 @@ export interface IBuildParts {
   workspaceRelativePathService: WorkspaceRelativePathService;
   /** Turns a run's state into its outcome: suppression, `--fail-on` and relative paths. */
   buildOutcomeService: BuildOutcomeService;
+  /** Records the files a run reads, for `lint --watch`. */
+  buildInputService: BuildInputService;
   /** The running generator's version, which a workspace's `generator_version` must equal. */
   generatorVersion: string;
   /** The targets with a registered writer, in registry order. */

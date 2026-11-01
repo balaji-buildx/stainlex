@@ -110,20 +110,39 @@ export class WorkspaceFileReaderService {
     };
   }
 
-  private find(directory: string): IFoundWorkspaceFile | null {
-    const present = workspaceFileNames
-      .map((name) => join(directory, name))
-      .filter((candidate) => existsSync(candidate));
-    const [winner] = present;
-    if (winner !== undefined) {
-      const shadowedPath = join(directory, stainlessWorkspaceFileName);
-      const isShadowing =
-        winner === join(directory, stainlexWorkspaceFileName) && present.includes(shadowedPath);
-      return { path: winner, shadowedPath: isShadowing ? shadowedPath : null };
+  /**
+   * The directories the search for a workspace file looks in, nearest first: the start directory
+   * and each parent, up to and including the first that holds `.git` or is a filesystem root.
+   *
+   * @param startDirectory - an absolute directory.
+   * @returns the directories, as operating-system paths.
+   */
+  listSearchedDirectories(startDirectory: string): string[] {
+    const directories = [startDirectory];
+    let directory = startDirectory;
+    let parent = dirname(directory);
+    while (!existsSync(join(directory, repositoryMarker)) && parent !== directory) {
+      directories.push(parent);
+      directory = parent;
+      parent = dirname(directory);
     }
-    const parent = dirname(directory);
-    const isLastDirectory = existsSync(join(directory, repositoryMarker)) || parent === directory;
-    return isLastDirectory ? null : this.find(parent);
+    return directories;
+  }
+
+  private find(startDirectory: string): IFoundWorkspaceFile | null {
+    for (const directory of this.listSearchedDirectories(startDirectory)) {
+      const present = workspaceFileNames
+        .map((name) => join(directory, name))
+        .filter((candidate) => existsSync(candidate));
+      const [winner] = present;
+      if (winner !== undefined) {
+        const shadowedPath = join(directory, stainlessWorkspaceFileName);
+        const isShadowing =
+          winner === join(directory, stainlexWorkspaceFileName) && present.includes(shadowedPath);
+        return { path: winner, shadowedPath: isShadowing ? shadowedPath : null };
+      }
+    }
+    return null;
   }
 
   /** `.stainlex/` and `.stainless/` describe their parent directory; the legacy file, its own. */

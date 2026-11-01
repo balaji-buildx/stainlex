@@ -40,6 +40,7 @@ async function buildPetstore(specFile: string): Promise<IBuildOutcome> {
     {
       specPaths: [join(fixtureDirectory, specFile)],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

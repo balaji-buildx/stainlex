@@ -95,6 +95,7 @@ async function runFixture(name: string): Promise<IS12FixtureRun> {
     {
       specPaths: [join(fixturesDirectory, name, 'input.yaml')],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: config?.openapi?.transforms ?? [],
       configPositions: configDocument.positions,
     },

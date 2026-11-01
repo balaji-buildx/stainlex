@@ -116,6 +116,7 @@ lines and comments do not count.
     both files.
 - **No clock, randomness, locale or OS-path leak into output** ([P3](../../01-principles/principles.md)).
   - Time and randomness reach services only through the injected `IClock` and `IRandom` ports.
+  - Scheduling timers (`setTimeout`, `clearTimeout`) are allowed where timing never reaches output, such as `lint --watch`'s debounce or a child process's timeout. `IClock` governs any time that reaches output.
   - Output paths are POSIX inside the pipeline. The file writer is the only place that converts them for
     the operating system.
   - Collections in the SDK model are ordered arrays, never `Map` iteration order or object-key order.

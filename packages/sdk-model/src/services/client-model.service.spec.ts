@@ -72,6 +72,7 @@ async function loadSpec(): Promise<ISpecDocument> {
     {
       specPaths: [join(fixtureDirectory, 'openapi.yml')],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

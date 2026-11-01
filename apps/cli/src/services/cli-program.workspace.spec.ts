@@ -172,11 +172,51 @@ describe('stainlex workspace', () => {
       specs: ['openapi.yml'],
       targets: [{ target: 'typescript', outputPath: 'out/typescript' }],
       generatorVersion: null,
+      diagnostics: [],
     });
     const validate = new Ajv().compile(workspaceStatusSchema);
     expect(validate(report)).toBe(true);
     expect(run.stdout.endsWith('}\n')).toBe(true);
   });
+
+  it('workspace status prints what discovery found about the workspace file: pretty on stderr, JSON in diagnostics', async () => {
+    const workspaceText = '{"stainless_config": "../stainless.yml"}';
+    const directory = createDirectory({
+      'stainless.yml': '',
+      '.stainlex/workspace.json': workspaceText,
+      '.stainless/workspace.json': workspaceText,
+    });
+
+    const pretty = await runCli(directory, ['workspace', 'status']);
+    const json = await runCli(directory, ['workspace', 'status', '--format', 'json']);
+
+    expect(pretty.exitCode).toBe(ExitCode.success);
+    expect(pretty.stdout).toContain('Workspace file: .stainlex/workspace.json\n');
+    expect(pretty.stderr.startsWith('warning Config/WorkspaceFileShadowed\n')).toBe(true);
+    expect(json).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
+    const report: unknown = JSON.parse(json.stdout);
+    expect(report).toMatchObject({
+      workspaceFile: '.stainlex/workspace.json',
+      diagnostics: [{ code: 'Config/WorkspaceFileShadowed', severity: 'warning' }],
+    });
+    expect(new Ajv().compile(workspaceStatusSchema)(report)).toBe(true);
+  });
+
+  it.each([
+    [['--config', 'missing.yml'], 'error: No stainless config file at missing.yml.'],
+    [['--spec', 'missing.yml'], 'error: No OpenAPI spec at missing.yml'],
+  ])(
+    'workspace init %j names the missing file relative to the current directory and exits 2',
+    async (flags, message) => {
+      const directory = createDirectory({ 'stainless.yml': '' });
+
+      const run = await runCli(directory, ['workspace', 'init', ...flags]);
+
+      expect(run.exitCode).toBe(ExitCode.usage);
+      expect(run.stderr.startsWith(message)).toBe(true);
+      expect(() => readFileSync(join(directory, '.stainless/workspace.json'))).toThrow();
+    },
+  );
 
   it('workspace status names a missing config relative to the current directory and exits 2', async () => {
     const directory = createDirectory({ 'openapi.yml': '' });

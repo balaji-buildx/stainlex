@@ -7,7 +7,7 @@ import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { IBundledSpec } from '../interfaces/i-bundled-spec.js';
 import type { ILoadedRoot } from '../interfaces/i-loaded-root.js';
 import type { IParsedSpec } from '../interfaces/i-parsed-spec.js';
-import type { IRemoteReferenceScope } from '../interfaces/i-remote-reference-scope.js';
+import type { ISpecLoadScope } from '../interfaces/i-spec-load-scope.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import type { ISpecLoadRequest } from '../interfaces/i-spec-load-request.js';
 import type { ISpecLoaderParts } from '../interfaces/i-spec-loader-parts.js';
@@ -59,13 +59,14 @@ export class SpecLoaderService {
     if (path === undefined) {
       throw new Error('the spec loader needs at least one root spec');
     }
-    const remoteScope: IRemoteReferenceScope = {
+    const loadScope: ISpecLoadScope = {
       allowRemoteRefs: request.allowRemoteRefs,
       fetchesByUrl: new Map(),
+      readPaths: request.readPaths,
     };
     const roots: ILoadedRoot[] = [];
     for (const rootPath of request.specPaths) {
-      roots.push(await this.loadRoot(rootPath, collector, remoteScope));
+      roots.push(await this.loadRoot(rootPath, collector, loadScope));
     }
     const transformed = this.parts.specTransformService.apply(
       this.parts.specCombinerService.combine(
@@ -108,16 +109,18 @@ export class SpecLoaderService {
    *
    * @param path - the root spec file.
    * @param collector - receives every finding.
-   * @param remoteScope - the load's remote references: whether they are fetched, and what is.
+   * @param loadScope - the load's remote references (whether they are fetched, and what is) and
+   *   the sink for the local files it tries to read.
    * @returns the bundled root and its version.
    * @throws PipelineStoppedException as {@link load} does.
    */
   private async loadRoot(
     path: string,
     collector: DiagnosticCollector,
-    remoteScope: IRemoteReferenceScope,
+    loadScope: ISpecLoadScope,
   ): Promise<ILoadedRoot> {
     const file = path.split(sep).join('/');
+    loadScope.readPaths.push(file);
     if (!existsSync(path)) {
       this.parts.specDiagnosticService.raiseFatal(
         collector,
@@ -135,12 +138,12 @@ export class SpecLoaderService {
     const source = { path, rawBytes, isRemote: false };
     if (openapiVersion === '2.0') {
       return {
-        bundled: await this.loadSwagger2Root(source, parsed, collector, remoteScope),
+        bundled: await this.loadSwagger2Root(source, parsed, collector, loadScope),
         openapiVersion: '3.0',
       };
     }
     return {
-      bundled: await this.parts.specBundlerService.bundle(source, parsed, collector, remoteScope),
+      bundled: await this.parts.specBundlerService.bundle(source, parsed, collector, loadScope),
       openapiVersion,
     };
   }
@@ -152,7 +155,7 @@ export class SpecLoaderService {
    * @param source - the root file as read.
    * @param parsed - the root parsed.
    * @param collector - receives every finding.
-   * @param remoteScope - the load's remote references.
+   * @param loadScope - the load's remote references.
    * @returns the bundled root. Its origins are the upgrade's, which map moved nodes back to the
    *   Swagger file, with the bundler's, which map each placed file's nodes to that file.
    * @throws PipelineStoppedException as {@link load} does.
@@ -161,7 +164,7 @@ export class SpecLoaderService {
     source: ISpecSourceFile,
     parsed: IParsedSpec,
     collector: DiagnosticCollector,
-    remoteScope: IRemoteReferenceScope,
+    loadScope: ISpecLoadScope,
   ): Promise<IBundledSpec> {
     const upgraded = await this.parts.swagger2UpgradeService.upgrade(
       this.parts.specBundlerService.adoptWithoutBundling(source, parsed),
@@ -175,7 +178,7 @@ export class SpecLoaderService {
         keyOrder: new Map(),
       },
       collector,
-      remoteScope,
+      loadScope,
     );
     return {
       ...bundled,

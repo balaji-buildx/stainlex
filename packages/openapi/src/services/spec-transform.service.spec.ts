@@ -74,6 +74,7 @@ async function loadAllowingInvalid(openapiLines: string, path = specPath): Promi
     {
       specPaths: [path],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: config?.openapi?.transforms ?? [],
       configPositions: configDocument.positions,
     },

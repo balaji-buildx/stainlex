@@ -9,8 +9,10 @@ export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.con
 export { EditionSwitch } from './enums/edition-switch.enum.js';
 export { ConfigFileNotFoundException } from './exceptions/config-file-not-found.exception.js';
 export { OutputPathOverlapException } from './exceptions/output-path-overlap.exception.js';
+export { SpecFileNotFoundException } from './exceptions/spec-file-not-found.exception.js';
 export { TooManyWorkspaceSpecsException } from './exceptions/too-many-workspace-specs.exception.js';
 export { WorkspaceFileExistsException } from './exceptions/workspace-file-exists.exception.js';
+export { WorkspaceFileWriteFailedException } from './exceptions/workspace-file-write-failed.exception.js';
 export type { IClientOptionAuthConfig } from './interfaces/i-client-option-auth-config.js';
 export type { IClientOptionConfig } from './interfaces/i-client-option-config.js';
 export type { IClientSettingsConfig } from './interfaces/i-client-settings-config.js';

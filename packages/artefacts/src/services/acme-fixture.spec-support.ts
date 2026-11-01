@@ -35,6 +35,7 @@ export async function loadAcmeFixture(): Promise<IAcmeFixture> {
     {
       specPaths: [join(fixtureDirectory, 'openapi.yml')],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

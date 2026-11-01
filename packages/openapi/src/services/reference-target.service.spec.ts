@@ -55,7 +55,7 @@ function startRun(): IBundleRun {
   return {
     collector,
     rootFile,
-    remoteScope: { allowRemoteRefs: false, fetchesByUrl: new Map() },
+    loadScope: { allowRemoteRefs: false, fetchesByUrl: new Map(), readPaths: [] },
     filesByKey: new Map([[rootFile.key, rootFile]]),
     sourceFiles: [],
     positionsByFile: new Map(),

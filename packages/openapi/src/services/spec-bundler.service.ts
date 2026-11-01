@@ -8,7 +8,7 @@ import type { IBundledSpec } from '../interfaces/i-bundled-spec.js';
 import type { IParsedSpec } from '../interfaces/i-parsed-spec.js';
 import type { IPointerOrigin } from '../interfaces/i-pointer-origin.js';
 import type { IReferenceTarget } from '../interfaces/i-reference-target.js';
-import type { IRemoteReferenceScope } from '../interfaces/i-remote-reference-scope.js';
+import type { ISpecLoadScope } from '../interfaces/i-spec-load-scope.js';
 import type { ISpecSourceFile } from '../interfaces/i-spec-source-file.js';
 import type { ComponentPlacementService } from './component-placement.service.js';
 import type { ReferenceTargetService } from './reference-target.service.js';
@@ -63,7 +63,7 @@ export class SpecBundlerService {
    * @param root - the root file as read.
    * @param parsed - the root parsed, already known to be a mapping with a supported version.
    * @param collector - receives every finding.
-   * @param remoteScope - whether remote documents may be fetched, and the load's fetches so far,
+   * @param loadScope - whether remote documents may be fetched, and the load's fetches so far,
    *   shared with the load's other roots.
    * @returns the bundled document, the origin of each of its subtrees, every file read in load
    *   order (the root, then first-reference order, depth first) and each file's position index.
@@ -74,13 +74,13 @@ export class SpecBundlerService {
     root: ISpecSourceFile,
     parsed: IParsedSpec,
     collector: DiagnosticCollector,
-    remoteScope: IRemoteReferenceScope,
+    loadScope: ISpecLoadScope,
   ): Promise<IBundledSpec> {
     const rootFile = this.referenceTargetService.toLoadedFile(root.path, parsed);
     const run: IBundleRun = {
       collector,
       rootFile,
-      remoteScope,
+      loadScope,
       filesByKey: new Map([[rootFile.key, rootFile]]),
       sourceFiles: [root],
       positionsByFile: new Map([[rootFile.file, parsed.positions]]),

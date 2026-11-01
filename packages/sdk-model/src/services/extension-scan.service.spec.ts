@@ -86,6 +86,7 @@ async function scan(
     {
       specPaths: [specPath],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: options.transforms ?? [],
       configPositions: null,
     },

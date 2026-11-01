@@ -4,6 +4,7 @@ import type { IWorkspace } from '@stainlex/config';
 import type { DomainException, IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IRelativePathScope } from '../interfaces/i-relative-path-scope.js';
+import type { IRelativeWorkspace } from '../interfaces/i-relative-workspace.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
 
 /**
@@ -109,26 +110,25 @@ export class WorkspaceRelativePathService {
   }
 
   /**
-   * Copies a workspace with every path relative to its root, for `workspace init` and `status`.
+   * The relative form of a workspace, for `workspace init` and `status`.
    *
    * @param workspace - a discovered or written workspace, its paths absolute.
-   * @returns the same workspace, its root written `.` and every other path relative to the root,
-   *   POSIX-separated.
+   * @returns its workspace file, config, specs and output paths relative to its root,
+   *   POSIX-separated, and its pinned version.
    */
-  toRelativeWorkspace(workspace: IWorkspace): IWorkspace {
+  toRelativeWorkspace(workspace: IWorkspace): IRelativeWorkspace {
     const root = workspace.rootDirectory;
     const { workspaceFilePath } = workspace;
     return {
-      ...workspace,
-      rootDirectory: '.',
       workspaceFilePath:
         workspaceFilePath === null ? null : this.toRelativePath(workspaceFilePath, root),
-      specPaths: workspace.specPaths.map((specPath) => this.toRelativePath(specPath, root)),
       configPath: this.toRelativePath(workspace.configPath, root),
+      specPaths: workspace.specPaths.map((specPath) => this.toRelativePath(specPath, root)),
       targetOutputPaths: workspace.targetOutputPaths.map((targetOutputPath) => ({
         target: targetOutputPath.target,
         outputPath: this.toRelativePath(targetOutputPath.outputPath, root),
       })),
+      generatorVersion: workspace.generatorVersion,
     };
   }
 

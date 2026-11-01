@@ -1,12 +1,13 @@
 import type { ITargetOutputPath } from '@stainlex/config';
+import type { IDiagnostic } from '@stainlex/diagnostics';
 
 /**
  * What `workspace status --format json` prints, and `workspace init --format json` for the file it
  * wrote: the workspace discovery finds (F42).
  *
  * @remarks
- * A document of its own, not the run result: no command ran, so there are no diagnostics or
- * targets written. Keys are written in this order. Every path is relative to the workspace root,
+ * A document of its own, not the run result: no pipeline stage ran, so there are no targets
+ * written and no `--fail-on` verdict. Keys are written in this order. Every path is relative to the workspace root,
  * POSIX-separated. Its schema is `workspaceStatusSchema`.
  */
 export interface IWorkspaceStatusReport {
@@ -20,4 +21,6 @@ export interface IWorkspaceStatusReport {
   targets: readonly ITargetOutputPath[];
   /** The pinned `generator_version`, or `null`. */
   generatorVersion: string | null;
+  /** Discovery's findings about the workspace in F4's shape (M66); always empty for `workspace init`. */
+  diagnostics: readonly IDiagnostic[];
 }

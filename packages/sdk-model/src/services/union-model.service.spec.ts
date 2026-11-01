@@ -47,7 +47,13 @@ async function typeUnion(
 ): Promise<ITypedUnion> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const spec = await openapiModule.specLoaderService.load(
-    { specPaths: [specPath], allowRemoteRefs: false, transforms: [], configPositions: null },
+    {
+      specPaths: [specPath],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (spec === null) {

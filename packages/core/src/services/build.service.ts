@@ -1,8 +1,9 @@
-import type {
-  IConfigDocument,
-  IResolvedEditions,
-  IStainlessConfig,
-  IWorkspace,
+import {
+  type IConfigDocument,
+  type IResolvedEditions,
+  type IStainlessConfig,
+  type IWorkspace,
+  SpecFileNotFoundException,
 } from '@stainlex/config';
 import {
   DiagnosticSeverity,
@@ -16,7 +17,6 @@ import { typescriptTarget } from '@stainlex/target-typescript';
 
 import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
 import { BuildStage } from '../enums/build-stage.enum.js';
-import { SpecFileNotFoundException } from '../exceptions/spec-file-not-found.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
@@ -87,11 +87,7 @@ export class BuildService {
   async lintCollectingInputs(request: IBuildRequest): Promise<ILintWithInputs> {
     const run = this.createRun(request, BuildStage.buildSdkModel);
     const outcome = await this.run(request, run);
-    return {
-      outcome,
-      inputPaths: [...new Set(run.inputPaths)].sort(),
-      areInputPathsComplete: run.areInputPathsComplete,
-    };
+    return this.parts.buildInputService.toLintWithInputs(outcome, run);
   }
 
   /**
@@ -248,23 +244,8 @@ export class BuildService {
       run.collector,
     );
     run.pathScope = this.parts.workspaceRelativePathService.createWorkspaceScope(workspace);
-    const { workspaceFilePath, configPath, specPaths } = workspace;
-    run.inputPaths.push(...(workspaceFilePath === null ? [] : [workspaceFilePath]), configPath);
-    run.inputPaths.push(...specPaths);
+    this.parts.buildInputService.recordWorkspace(workspace, run);
     return workspace;
-  }
-
-  /**
-   * Records every local file a loaded spec was read from; with them the run knows all its inputs.
-   * A spec that did not load leaves the list as discovery left it, incomplete.
-   */
-  private recordSpecInputs(spec: ISpecDocument | null, run: IBuildRun): void {
-    if (spec === null) {
-      return;
-    }
-    const localFiles = spec.sourceFiles.filter((sourceFile) => !sourceFile.isRemote);
-    run.inputPaths.push(...localFiles.map((sourceFile) => sourceFile.path));
-    run.areInputPathsComplete = true;
   }
 
   /**
@@ -355,8 +336,8 @@ export class BuildService {
   /**
    * Stage 5: loads every root spec, with the files its relative references reach, combines them
    * and applies `openapi.transforms` (F5). A config that did not validate has no transforms to
-   * apply; its own findings already fail the run. The files a loaded spec was read from join the
-   * run's inputs.
+   * apply; its own findings already fail the run. Every local file the loader tries to read joins
+   * the run's inputs as it goes, and once the load returns, they are complete.
    *
    * @throws SpecFileNotFoundException when discovery found no spec.
    */
@@ -373,11 +354,12 @@ export class BuildService {
       {
         specPaths: workspace.specPaths,
         allowRemoteRefs: request.allowRemoteRefs,
+        readPaths: run.inputPaths,
         ...transformContext,
       },
       run.collector,
     );
-    this.recordSpecInputs(spec, run);
+    run.areInputPathsComplete = true;
     return spec;
   }
 

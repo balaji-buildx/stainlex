@@ -1,0 +1,18 @@
+import type { IDiagnostic } from '@stainlex/diagnostics';
+
+import type { IRelativeWorkspace } from './i-relative-workspace.js';
+
+/**
+ * What `workspace status` reports: the workspace discovery finds, and what discovery found to say
+ * about it (ruling M66).
+ */
+export interface IWorkspaceStatus {
+  /** The discovered workspace, every path relative to its root. */
+  workspace: IRelativeWorkspace;
+  /**
+   * Discovery's findings, in the collector's order, their paths relative to the root: for example
+   * `Config/WorkspaceFileShadowed`, `Migration/HostedServiceKey`, or `Config/UndocumentedKey` for a
+   * misplaced `generator_version`. No config is loaded, so `diagnostics.ignored` is not applied.
+   */
+  diagnostics: readonly IDiagnostic[];
+}

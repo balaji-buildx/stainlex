@@ -59,6 +59,7 @@ async function loadContext(
     {
       specPaths: [join(fixtureRoot, relativePath)],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: [],
       configPositions: null,
     },

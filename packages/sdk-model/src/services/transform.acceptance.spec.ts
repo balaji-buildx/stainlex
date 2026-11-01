@@ -66,6 +66,7 @@ async function buildWithTransforms(transformLines: string): Promise<IBuildOutcom
     {
       specPaths: [specPath],
       allowRemoteRefs: false,
+      readPaths: [],
       transforms: config?.openapi?.transforms ?? [],
       configPositions: configDocument.positions,
     },

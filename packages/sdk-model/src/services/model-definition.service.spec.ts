@@ -100,7 +100,13 @@ async function resolveModels(
   const document = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(document, collector);
   const spec = await openapiModule.specLoaderService.load(
-    { specPaths: [specPath], allowRemoteRefs: false, transforms: [], configPositions: null },
+    {
+      specPaths: [specPath],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (config === null || spec === null) {

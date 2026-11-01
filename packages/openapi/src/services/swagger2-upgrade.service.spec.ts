@@ -43,7 +43,13 @@ async function load(path: string): Promise<ILoadOutcome> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   try {
     const spec = await specLoaderService.load(
-      { specPaths: [path], allowRemoteRefs: false, transforms: [], configPositions: null },
+      {
+        specPaths: [path],
+        allowRemoteRefs: false,
+        readPaths: [],
+        transforms: [],
+        configPositions: null,
+      },
       collector,
     );
     return { spec, diagnostics: collector.list(), stopped: null };

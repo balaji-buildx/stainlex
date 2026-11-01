@@ -136,7 +136,13 @@ async function buildModel(specYaml: string): Promise<ISdkModel> {
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
-    { specPaths: [specPath], allowRemoteRefs: false, transforms: [], configPositions: null },
+    {
+      specPaths: [specPath],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (config === null || spec === null) {
