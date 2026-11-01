@@ -59,12 +59,8 @@ export class MethodBindingService {
     const successResponse =
       successStatus === undefined ? undefined : endpoint.operation.responses?.[successStatus];
     const requestMediaType = this.resolveMediaType(endpoint.operation.requestBody?.content);
-    const { responseType, responseEnvelopeProperty } = responseEnvelopeService.buildResponseType(
-      source,
-      endpoint,
-      successStatus,
-      context,
-    );
+    const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
+      responseEnvelopeService.buildResponseType(source, endpoint, successStatus, context);
     const paramsTypeName = hasParamsObject
       ? methodTypeNamingService.claimParamsTypeName(typePrefix, methodTokens, endpoint, context)
       : null;
@@ -90,6 +86,7 @@ export class MethodBindingService {
         context,
       ),
       responseEnvelopeProperty,
+      isResponseEnvelopePropertyRequired,
       responseTypeName,
       responseMediaType: this.resolveMediaType(successResponse?.content),
       unmodelledShapes: this.listUnmodelledShapes(

@@ -173,10 +173,10 @@ export class ResourceTypeDeclarationService {
       this.typeDeclarationService.buildParamsDeclaration(paramsTypeName, fields),
       ...this.typeDeclarationService.buildNestedNamespaces(
         paramsTypeName,
-        fields.map(({ wireName, type, isRequired, isSoftRequired }) => ({
-          wireName,
-          type,
-          isRequired: isRequired || isSoftRequired,
+        fields.map((field) => ({
+          wireName: field.wireName,
+          type: field.type,
+          isRequired: this.typeDeclarationService.isRequiredInSignature(field),
           description: null,
         })),
       ),

@@ -144,6 +144,19 @@ describe('EndpointAccountingService', () => {
     expect(model.configuredEndpointCount).toBe(30);
   });
 
+  it('a repeated unspecified entry is reported once', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      accountingSpec,
+      withUnspecified(['  - get /things16', '  - get /things16']),
+    );
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Endpoint/IsIgnored')
+        .map(({ location }) => location.config?.keyPath),
+    ).toEqual(['unspecified_endpoints[0]']);
+  });
+
   it('an unspecified entry that is not a spec endpoint is Endpoint/NotFound', async () => {
     const { diagnostics } = await buildInlineSdkModel(
       accountingSpec,

@@ -58,6 +58,26 @@ const specYaml = [
   '                      type: object',
   '                      properties:',
   '                        id: { type: string }',
+  '  /accounts/odd:',
+  '    get:',
+  '      responses:',
+  "        '200':",
+  '          description: An envelope whose property is not an identifier.',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                type: object',
+  "                required: ['x-y']",
+  '                properties:',
+  "                  x-y: { $ref: '#/components/schemas/Account' }",
+  '  /accounts/kinds:',
+  '    get:',
+  '      parameters:',
+  '        - name: kind',
+  '          in: query',
+  '          x-stainless-soft-required: true',
+  '          schema: { type: string, enum: [checking], x-stainless-const: true }',
+  "      responses: { '204': { description: ok } }",
   '  /accounts/batch:',
   '    post:',
   '      requestBody:',
@@ -82,9 +102,13 @@ afterAll(() => {
  * Builds the spec's SDK model through the real pipeline, with `unwrap_response_fields: [data]`.
  *
  * @param methodLines - the lines under `resources.accounts.methods:`, indented six spaces.
+ * @param settingsLines - further lines under `settings:`, indented two spaces.
  * @returns the SDK model.
  */
-async function buildModel(methodLines: readonly string[]): Promise<ISdkModel> {
+async function buildModel(
+  methodLines: readonly string[],
+  settingsLines: readonly string[] = [],
+): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
@@ -96,6 +120,7 @@ async function buildModel(methodLines: readonly string[]): Promise<ISdkModel> {
       'environments: { production: https://api.acme.example }',
       'settings:',
       '  unwrap_response_fields: [data]',
+      ...settingsLines,
       'targets:',
       '  typescript: { package_name: acme }',
       'resources:',
@@ -153,7 +178,10 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
       /return this\._client\n {6}\.get<\{ data: Account \}>\(`\/accounts\/\$\{encodeURIComponent\(id\)\}`, options\)\n {6}\._thenUnwrap\(\(obj\) => obj\.data\);/,
     );
     expect(accounts).toContain(
-      "      .get<{ data: AccountListResponse }>('/accounts', { query, ...options })\n      ._thenUnwrap((obj) => obj.data);",
+      'list(query: AccountListParams, options?: RequestOptions): APIPromise<AccountListResponse | undefined> {',
+    );
+    expect(accounts).toContain(
+      "      .get<{ data?: AccountListResponse }>('/accounts', { query, ...options })\n      ._thenUnwrap((obj) => obj.data);",
     );
     expect(accounts).toContain('export type AccountListResponse = Array<Account>;');
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
@@ -164,14 +192,54 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
     const files = await typeScriptWriter.write(model, context);
     const accounts = contentOf(files, 'src/resources/accounts.ts');
 
-    expect(accounts).toContain(
-      'list(query: AccountListParams, options?: RequestOptions): APIPromise<AccountListResponse> {',
-    );
+    expect(accounts).toContain('list(query: AccountListParams, options?: RequestOptions)');
     expect(accounts).toMatch(/export interface AccountListParams \{\n {2}limit: number;\n\}/);
     expect(contentOf(files, 'tests/api-resources/accounts.test.ts')).toContain(
       'client.accounts.list({ limit: 0 })',
     );
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('does not expect an optional unwrapped property to be defined in the generated test', async () => {
+    const model = await buildModel(['      list: get /accounts']);
+    const tests = contentOf(
+      await typeScriptWriter.write(model, context),
+      'tests/api-resources/accounts.test.ts',
+    );
+
+    expect(tests).toContain('await client.accounts.list({ limit: 0 });');
+    expect(tests).not.toContain('expect(response).toBeDefined()');
+  });
+
+  it('quotes an unwrapped property that is not an identifier, and the SDK compiles', async () => {
+    const model = await buildModel([
+      "      odd: { endpoint: get /accounts/odd, unwrap_response: 'x-y' }",
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+    const accounts = contentOf(files, 'src/resources/accounts.ts');
+
+    expect(accounts).toContain('odd(options?: RequestOptions): APIPromise<Account> {');
+    expect(accounts).toContain(
+      "return this._client.get<{ 'x-y': Account }>('/accounts/odd', options)._thenUnwrap((obj) => obj['x-y']);",
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('refuses a soft-required constant parameter, as it refuses a required one', async () => {
+    const model = await buildModel(['      kinds: get /accounts/kinds']);
+
+    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
+      /required constant parameter 'kind'/,
+    );
+  });
+
+  it('refuses a path parameter in the params object under settings.positional_params false', async () => {
+    const model = await buildModel(
+      ['      retrieve: get /accounts/{id}'],
+      ['  positional_params: false'],
+    );
+
+    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(/params sent in path/);
   });
 
   it('refuses a body that is not an object, and a positional parameter outside the path (F19)', async () => {

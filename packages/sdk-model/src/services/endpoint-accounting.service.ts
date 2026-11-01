@@ -115,7 +115,8 @@ export class EndpointAccountingService {
   /**
    * Reports every `unspecified_endpoints` entry: `Endpoint/IsIgnored` for an endpoint no method is
    * bound to, `Endpoint/BothSpecifiedAndUnspecified` for one a method is bound to (it is still
-   * generated), and the method-endpoint findings for an entry that is not a spec endpoint.
+   * generated), and the method-endpoint findings for an entry that is not a spec endpoint. An
+   * entry repeating an excluded endpoint is not reported again.
    *
    * @param context - the build context: the config's entries and the spec's endpoints.
    * @param boundEndpointKeys - the `"<verb> <path>"` of each endpoint a method is bound to.
@@ -139,7 +140,7 @@ export class EndpointAccountingService {
         context.endpointsByKey,
         context.collector,
       );
-      if (endpoint === null) {
+      if (endpoint === null || excludedKeys.has(endpoint.key)) {
         return;
       }
       const location = {

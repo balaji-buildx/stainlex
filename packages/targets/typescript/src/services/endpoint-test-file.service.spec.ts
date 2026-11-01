@@ -24,7 +24,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
+import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
+import { SourceFileRendererService } from './source-file-renderer.service.js';
+import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -116,6 +119,7 @@ function buildMethod(
     requestMediaType: null,
     responseType: null,
     responseEnvelopeProperty: null,
+    isResponseEnvelopePropertyRequired: false,
     responseTypeName: null,
     responseMediaType: null,
     unmodelledShapes: [],
@@ -171,7 +175,13 @@ function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTe
 }
 
 describe('EndpointTestFileService', () => {
-  const service = new EndpointTestFileService(typeScriptNamingService);
+  const service = new EndpointTestFileService(
+    typeScriptNamingService,
+    new TypeDeclarationService(
+      typeScriptNamingService,
+      new NestedTypeDeclarationService(new SourceFileRendererService()),
+    ),
+  );
   const [accounts] = acme.resources;
   if (accounts === undefined) {
     throw new Error('the acme M0 fixture has the accounts resource');

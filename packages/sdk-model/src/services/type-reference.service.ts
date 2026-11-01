@@ -142,6 +142,21 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     return fingerprint;
   }
 
+  /**
+   * Whether a schema is typed as an object: `type: object`, an `allOf`, or fields of its own, and
+   * not an array or a bare `oneOf` / `anyOf`. The one classification the type builder, the body
+   * parameters and envelope unwrapping share (F6, F7).
+   *
+   * @param schema - the schema, already resolved if it was a `$ref`.
+   * @returns whether it is an object, possibly one whose fields cannot all be named.
+   */
+  isObjectSchema(schema: IOpenApiSchema): boolean {
+    if (schema.type === 'array' || this.isPureUnion(schema)) {
+      return false;
+    }
+    return schema.type === 'object' || schema.allOf !== undefined || this.hasOwnFields(schema);
+  }
+
   /** {@inheritDoc ISchemaTypeBuilder.buildType} */
   buildType(
     node: OpenApiSchemaNode | undefined,
@@ -328,7 +343,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (schema.type === 'array') {
       return this.buildArray(schema, context, walk);
     }
-    if (schema.type === 'object' || schema.allOf !== undefined || this.hasOwnFields(schema)) {
+    if (this.isObjectSchema(schema)) {
       if (schema.allOf === undefined && !this.hasOwnFields(schema)) {
         this.parts.schemaDiagnosticService.reportNoProperties(
           context,

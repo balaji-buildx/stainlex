@@ -3,6 +3,10 @@ import type { IParameterModel } from './i-parameter-model.js';
 /**
  * The parameters built for one method, with the name of the one that holds a body that is not an
  * object (F6).
+ *
+ * @remarks
+ * Returned by `MethodParameterService.buildParameters` as one result, because the body parameter's
+ * name is decided while the body's parameters are built and the method model needs both.
  */
 export interface IMethodParameters {
   /** Every parameter, positional ones first in argument order, then the rest in spec order. */

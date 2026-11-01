@@ -175,6 +175,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           requestMediaType: 'application/json',
           responseType: null,
           responseEnvelopeProperty: null,
+          isResponseEnvelopePropertyRequired: false,
           responseTypeName: null,
           responseMediaType: null,
           unmodelledShapes: [],

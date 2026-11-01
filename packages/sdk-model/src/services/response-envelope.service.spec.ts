@@ -49,6 +49,19 @@ const specYaml = [
   '                properties:',
   "                  data: { $ref: '#/components/schemas/Account' }",
   "                  result: { $ref: '#/components/schemas/Account' }",
+  '  /accounts/composed:',
+  '    get:',
+  '      responses:',
+  "        '200':",
+  '          description: An envelope composed with allOf, with no properties of its own.',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                allOf:',
+  '                  - type: object',
+  '                    required: [data]',
+  '                    properties:',
+  "                      data: { $ref: '#/components/schemas/Account' }",
   '  /accounts/names:',
   '    get:',
   '      responses:',
@@ -208,6 +221,71 @@ describe('ResponseEnvelopeService', () => {
     ]);
   });
 
+  it('unwrap_response true is Config/NotYetHonoured, and the settings apply', async () => {
+    const build = await buildWith(
+      ['  unwrap_response_fields: [data]'],
+      ['      retrieve: { endpoint: "get /accounts/{id}", unwrap_response: true }'],
+    );
+
+    expect(findMethod(build, 'retrieve').responseEnvelopeProperty).toBe('data');
+    expect(
+      build.diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ severity, location }) => [severity, location.config?.keyPath]),
+    ).toEqual([['error', 'resources.accounts.methods.retrieve.unwrap_response']]);
+  });
+
+  it('a repeated unwrap_response_fields entry is read once, so it is not ambiguous', async () => {
+    const build = await buildWith(
+      ['  unwrap_response_fields: [data, data]'],
+      ['      retrieve: get /accounts/{id}'],
+    );
+
+    expect(findMethod(build, 'retrieve').responseEnvelopeProperty).toBe('data');
+    expect(listEnvelopeFindings(build)).toEqual([]);
+  });
+
+  it('an envelope with other properties is not checked for ambiguity unless multiproperty unwrapping is on', async () => {
+    const build = await buildWith(
+      ['  unwrap_response_fields: [data, result]'],
+      ['      both: get /accounts/both'],
+    );
+
+    expect(findMethod(build, 'both').responseEnvelopeProperty).toBeNull();
+    expect(listEnvelopeFindings(build)).toEqual([]);
+  });
+
+  it('an allOf envelope is an object: its composed property unwraps, by name or from the settings', async () => {
+    const named = await buildWith(
+      [],
+      ['      composed: { endpoint: get /accounts/composed, unwrap_response: data }'],
+    );
+    const listed = await buildWith(
+      ['  unwrap_response_fields: [data]'],
+      ['      composed: get /accounts/composed'],
+    );
+
+    for (const build of [named, listed]) {
+      expect(findMethod(build, 'composed').responseEnvelopeProperty).toBe('data');
+      expect(findMethod(build, 'composed').responseType).toEqual({
+        kind: TypeReferenceKind.model,
+        name: 'Account',
+        isNullable: false,
+      });
+      expect(listEnvelopeFindings(build)).toEqual([]);
+    }
+  });
+
+  it('records whether the unwrapped property is required', async () => {
+    const build = await buildWith(
+      ['  unwrap_response_fields: [data]', '  unwrap_multiproperty_response_fields: true'],
+      ['      retrieve: get /accounts/{id}', '      list: get /accounts'],
+    );
+
+    expect(findMethod(build, 'retrieve').isResponseEnvelopePropertyRequired).toBe(true);
+    expect(findMethod(build, 'list').isResponseEnvelopePropertyRequired).toBe(false);
+  });
+
   it('an alias unwraps exactly as its target, and its own unwrap_response is not honoured', async () => {
     const build = await buildWith(
       ['  unwrap_response_fields: [data]'],
@@ -226,5 +304,32 @@ describe('ResponseEnvelopeService', () => {
         .filter(({ code }) => code === 'Config/NotYetHonoured')
         .map(({ location }) => location.config?.keyPath),
     ).toEqual(['resources.accounts.methods.get.unwrap_response']);
+  });
+
+  it('every key an alias takes from its target is Config/NotYetHonoured on the alias', async () => {
+    const build = await buildWith(
+      [],
+      [
+        '      get:',
+        '        type: alias',
+        '        to: retrieve',
+        '        endpoint: get /accounts',
+        '        positional_params: [id]',
+        '        unwrap_response: data',
+        '        body_param_name: items',
+        '      retrieve: get /accounts/{id}',
+      ],
+    );
+
+    expect(
+      build.diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ location }) => location.config?.keyPath),
+    ).toEqual([
+      'resources.accounts.methods.get.endpoint',
+      'resources.accounts.methods.get.positional_params',
+      'resources.accounts.methods.get.unwrap_response',
+      'resources.accounts.methods.get.body_param_name',
+    ]);
   });
 });

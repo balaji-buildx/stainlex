@@ -117,8 +117,8 @@ export class ResourceMethodService {
    * `this._client.get<{ data: Account }>(path, options)._thenUnwrap((obj) => obj.data)`.
    *
    * @remarks
-   * The envelope is typed with the one property the method returns, whether or not the spec marks it
-   * required (UNCONFIRMED, D38).
+   * The envelope is typed with the one property the method returns, optional when the envelope does
+   * not require it, in which case the method resolves to the property's type or `undefined`.
    */
   private renderRequestCall(
     clientReference: string,
@@ -131,7 +131,8 @@ export class ResourceMethodService {
     }
     const key = this.typeScriptNamingService.toPropertyKey(property);
     const access = key === property ? `obj.${property}` : `obj[${key}]`;
-    const envelopeType = `{ ${key}: ${this.renderResponseType(method)} }`;
+    const optionalMarker = method.isResponseEnvelopePropertyRequired ? '' : '?';
+    const envelopeType = `{ ${key}${optionalMarker}: ${this.renderUnwrappedType(method)} }`;
     return `${clientReference}.${method.httpMethod}<${envelopeType}>(${request})._thenUnwrap((obj) => ${access})`;
   }
 
@@ -158,10 +159,21 @@ export class ResourceMethodService {
   }
 
   /**
-   * Writes the type the method resolves to: its response type's inferred name, which the resource
-   * file declares, else the response type itself (a model), else `void`.
+   * Writes the type the method resolves to: its response type, or `| undefined` beside it when the
+   * response is unwrapped from a property the envelope does not require.
    */
   private renderResponseType(method: IMethodModel): string {
+    const isOptionalUnwrap =
+      method.responseEnvelopeProperty !== null && !method.isResponseEnvelopePropertyRequired;
+    const type = this.renderUnwrappedType(method);
+    return isOptionalUnwrap ? `${type} | undefined` : type;
+  }
+
+  /**
+   * Writes the response type: its inferred name, which the resource file declares, else the
+   * response type itself (a model), else `void`.
+   */
+  private renderUnwrappedType(method: IMethodModel): string {
     if (method.responseType === null) {
       return 'void';
     }
@@ -201,13 +213,15 @@ export class ResourceMethodService {
   }
 
   /**
-   * Rejects a required parameter whose type is a constant: Stainless fills it in for the caller
-   * (F7, F19), which M1a's writer does not do yet, and asking the caller for a value that can only be
-   * one thing is not the SDK Stainless writes.
+   * Rejects a required or soft-required parameter whose type is a constant: Stainless fills it in
+   * for the caller (F7, F19), which M1a's writer does not do yet, and asking the caller for a value
+   * that can only be one thing is not the SDK Stainless writes.
    */
   private assertNoRequiredConstant(subject: string, parameters: readonly IParameterModel[]): void {
     const constant = parameters.find(
-      (parameter) => parameter.isRequired && parameter.type.kind === TypeReferenceKind.constant,
+      (parameter) =>
+        this.typeDeclarationService.isRequiredInSignature(parameter) &&
+        parameter.type.kind === TypeReferenceKind.constant,
     );
     if (constant !== undefined) {
       throw new UnwritableSdkModelException(
@@ -317,7 +331,8 @@ export class ResourceMethodService {
       );
     }
     const hasRequiredField = method.parameters.some(
-      (parameter) => !parameter.isPositional && (parameter.isRequired || parameter.isSoftRequired),
+      (parameter) =>
+        !parameter.isPositional && this.typeDeclarationService.isRequiredInSignature(parameter),
     );
     return hasRequiredField
       ? `${paramsArgument}: ${paramsTypeName}`

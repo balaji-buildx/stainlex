@@ -1,7 +1,7 @@
 ---
 id: F6
 title: Resources and methods
-status: built
+status: in-progress
 area: core
 phase: 1
 depends_on: [F1, F2, F4, F7]
@@ -128,6 +128,13 @@ Method *types* other than `http` are specified by their own features:
 4. `skip: [go]` on a method removes it from the Go SDK only, and the build stays clean.
 5. With `settings.unwrap_response_fields: [data]`, `GET /accounts/{id}` returning `{data: Account}`
    returns an `Account`.
+
+**M1a status** (2026-11-01, `in-progress`, ruling M46). M1a tasks 18 and 19 built the resource tree,
+aliases, per-language inclusion, positional parameters, envelope unwrapping, body parameter naming,
+soft-required parameters and endpoint accounting, with all five acceptance criteria. Still to build:
+- `x-stainless-method` binding of an endpoint to a method, with [F8](f08-openapi-extensions.md);
+- `custom: true` handled as `keep_files`, with [F37](f37-custom-code-preservation.md);
+- the TypeScript signature of a method with several path parameters, in M1b (the writer refuses it).
 
 ---
 

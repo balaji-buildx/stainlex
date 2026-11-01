@@ -199,6 +199,18 @@ export class TypeDeclarationService implements ITypeMemberWriter {
   }
 
   /**
+   * Whether the caller must pass a parameter: it is required on the wire, or soft-required, which
+   * the signature requires without the wire enforcing it (F6). The one rule every params field,
+   * params argument and generated test follows.
+   *
+   * @param parameter - the parameter.
+   * @returns whether the signature requires it.
+   */
+  isRequiredInSignature(parameter: IParameterModel): boolean {
+    return parameter.isRequired || parameter.isSoftRequired;
+  }
+
+  /**
    * Declares a method's params type as an exported interface.
    *
    * @param name - the params type's name, for example `AccountCreateParams`.
@@ -214,7 +226,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
       this.buildPropertyMember({
         wireName: parameter.wireName,
         type: parameter.type,
-        isRequired: parameter.isRequired || parameter.isSoftRequired,
+        isRequired: this.isRequiredInSignature(parameter),
         description: null,
       }),
     );

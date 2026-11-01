@@ -83,9 +83,10 @@ export class MethodParameterService {
    * Marks the positional parameters and moves them first, in argument order.
    *
    * @remarks
-   * A name the method lists that matches no parameter is `Parameter/NotFound` and ignored. A
-   * default name that matches none (a placeholder the spec does not declare) is dropped without a
-   * finding, because no config names it.
+   * A name the method lists that matches no parameter is `Parameter/NotFound` and ignored; a
+   * repeated one is read once. The default name matches only a path parameter, and when it matches
+   * none (a placeholder the spec does not declare) it is dropped without a finding, because no
+   * config names it.
    */
   private applyPositionalNames(
     parameters: readonly IParameterModel[],
@@ -94,12 +95,17 @@ export class MethodParameterService {
     context: ISdkModelBuildContext,
   ): IParameterModel[] {
     const listed = source.declaration.positional_params;
+    const candidates =
+      listed === undefined
+        ? parameters.filter(({ location }) => location === ParameterLocation.path)
+        : parameters;
     const names = listed ?? this.listDefaultPositionalNames(endpoint, context);
     const positional: IParameterModel[] = [];
     names.forEach((name, index) => {
-      const parameter = parameters.find(
-        (candidate) => candidate.wireName === name && !positional.includes(candidate),
-      );
+      if (names.indexOf(name) !== index) {
+        return;
+      }
+      const parameter = candidates.find(({ wireName }) => wireName === name);
       if (parameter !== undefined) {
         positional.push(parameter);
       } else if (listed !== undefined) {
@@ -274,7 +280,7 @@ export class MethodParameterService {
     if (bodySchema === undefined || schema === null) {
       return { parameters: [], bodyParameterName: null };
     }
-    if (schema.type === 'object' || schema.properties !== undefined) {
+    if (this.typeReferenceService.isObjectSchema(schema)) {
       return {
         parameters: this.buildBodyFields(endpoint, schema, context),
         bodyParameterName: null,

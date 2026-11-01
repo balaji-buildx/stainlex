@@ -185,6 +185,24 @@ const parameterSpecYaml = [
   '        - { name: card_id, in: path, required: true, schema: { type: string } }',
   '        - { name: expand, in: query, schema: { type: string }, x-stainless-soft-required: true }',
   "      responses: { '204': { description: ok } }",
+  '  /lookup/{code}:',
+  '    get:',
+  '      parameters:',
+  '        - { name: code, in: query, schema: { type: string } }',
+  '        - { name: code, in: path, required: true, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /accounts/composed:',
+  '    post:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              allOf:',
+  '                - type: object',
+  '                  properties:',
+  '                    name: { type: string }',
+  "      responses: { '204': { description: ok } }",
   '  /accounts/batch:',
   '    post:',
   '      requestBody:',
@@ -258,6 +276,45 @@ describe('MethodParameterService, from the config', () => {
       ['card_id', false],
       ['expand', false],
     ]);
+  });
+
+  it('a repeated positional_params name is read once, without Parameter/NotFound', async () => {
+    const build = await buildWithMethods(
+      [],
+      [`      retrieve: { endpoint: "${cardEndpoint}", positional_params: [card_id, card_id] }`],
+    );
+
+    expect(build.diagnostics.map(({ code }) => code)).not.toContain('Parameter/NotFound');
+    expect(listPositional(build, 'retrieve').filter(([, isPositional]) => isPositional)).toEqual([
+      ['card_id', true],
+    ]);
+  });
+
+  it('the default positional is the path parameter, not a query parameter of the same name', async () => {
+    const build = await buildWithMethods([], ['      lookup: get /lookup/{code}']);
+
+    const lookup = build.model.resources[0]?.methods[0];
+    expect(
+      lookup?.parameters.map(({ wireName, location, isPositional }) => [
+        wireName,
+        location,
+        isPositional,
+      ]),
+    ).toEqual([
+      ['code', ParameterLocation.path, true],
+      ['code', ParameterLocation.query, false],
+    ]);
+  });
+
+  it('a body composed with allOf is an object, flattened into its fields', async () => {
+    const build = await buildWithMethods([], ['      create: post /accounts/composed']);
+
+    const create = build.model.resources[0]?.methods[0];
+    expect(create?.bodyParameterName).toBeNull();
+    expect(create?.parameters.map(({ wireName, location }) => [wireName, location])).toEqual([
+      ['name', ParameterLocation.body],
+    ]);
+    expect(build.diagnostics.map(({ code }) => code)).not.toContain('Method/BodyRootParamUnnamed');
   });
 
   it('settings.positional_params false leaves no positional argument, unless a method lists its own', async () => {

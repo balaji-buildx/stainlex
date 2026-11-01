@@ -63,6 +63,12 @@ export interface IMethodModel {
    */
   responseEnvelopeProperty: string | null;
   /**
+   * Whether the envelope lists {@link responseEnvelopeProperty} under `required`, so the unwrapped
+   * value is always present; `false` when the response is not unwrapped. A target writer types an
+   * optional unwrapped value as possibly absent.
+   */
+  isResponseEnvelopePropertyRequired: boolean;
+  /**
    * The response type's inferred name, `<Resource><Method>Response`, for example
    * `AccountListResponse`. Set exactly when {@link responseType} is set and is not a model, which is
    * named already (F7, inferred names).

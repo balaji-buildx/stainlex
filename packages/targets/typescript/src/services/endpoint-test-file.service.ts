@@ -21,6 +21,7 @@ import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The two tests every method gets, in order: the second sends every parameter, the first does not. */
@@ -47,8 +48,12 @@ const testVariants = [
 export class EndpointTestFileService {
   /**
    * @param typeScriptNamingService - cases the method, option and argument names.
+   * @param typeDeclarationService - says which parameters the signature requires.
    */
-  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
+  constructor(
+    private readonly typeScriptNamingService: TypeScriptNamingService,
+    private readonly typeDeclarationService: TypeDeclarationService,
+  ) {}
 
   /**
    * Builds one endpoint test file.
@@ -123,10 +128,12 @@ export class EndpointTestFileService {
       modelsInProgress: [],
     };
     const call = `${receiver}.${methodName}(${this.buildArguments(method, context).join(', ')})`;
-    const body =
-      method.responseType === null
-        ? [`await ${call};`]
-        : [`const response = await ${call};`, 'expect(response).toBeDefined();'];
+    const isAlwaysPresent =
+      method.responseType !== null &&
+      (method.responseEnvelopeProperty === null || method.isResponseEnvelopePropertyRequired);
+    const body = isAlwaysPresent
+      ? [`const response = await ${call};`, 'expect(response).toBeDefined();']
+      : [`await ${call};`];
     return [`test('${methodName}: ${variant.title}', async () => {`, ...body, '});'].join('\n');
   }
 
@@ -142,7 +149,7 @@ export class EndpointTestFileService {
     const fields = method.parameters.filter(
       (parameter) =>
         !parameter.isPositional &&
-        (context.includesOptional || parameter.isRequired || parameter.isSoftRequired),
+        (context.includesOptional || this.typeDeclarationService.isRequiredInSignature(parameter)),
     );
     if (fields.length === 0) {
       return positional;

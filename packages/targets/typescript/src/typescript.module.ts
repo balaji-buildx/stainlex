@@ -62,7 +62,10 @@ export function createTypescriptModule(): ITypescriptModule {
       sourceFileRendererService,
       resourceFileService,
     ),
-    endpointTestFileService: new EndpointTestFileService(typeScriptNamingService),
+    endpointTestFileService: new EndpointTestFileService(
+      typeScriptNamingService,
+      typeDeclarationService,
+    ),
     resourceFileService,
     resourceIndexFileService: new ResourceIndexFileService(
       resourceLayoutService,
