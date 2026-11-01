@@ -77,6 +77,73 @@ function findBillingAddressType(model: ISdkModel): TypeReference {
   return parameter.type;
 }
 
+/** A spec where `Address` is a body property of one method and the response root of another. */
+const rootReferenceSpec = [
+  'openapi: 3.1.0',
+  'info: { title: t, version: 1.0.0 }',
+  'paths:',
+  '  /addresses/validate:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              type: object',
+  "              properties: { address: { $ref: '#/components/schemas/Address' } }",
+  "      responses: { '200': { description: ok } }",
+  '  /addresses/{id}:',
+  '    get:',
+  '      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]',
+  '      responses:',
+  "        '200':",
+  '          description: ok',
+  '          content:',
+  '            application/json:',
+  "              schema: { $ref: '#/components/schemas/Address' }",
+  'components:',
+  '  schemas:',
+  '    Address: { type: object, properties: { line1: { type: string } } }',
+  '',
+].join('\n');
+
+/** A V2 config binding the two methods of `rootReferenceSpec` in the given order. */
+function rootReferenceConfig(methods: readonly string[]): string {
+  return [
+    'edition: 2026-05-06',
+    'organization: { name: t }',
+    'resources:',
+    '  addresses:',
+    '    methods:',
+    ...methods.map((method) => `      ${method}`),
+    'targets:',
+    '  typescript: { package_name: t }',
+    '',
+  ].join('\n');
+}
+
+/**
+ * Reports the edition switches of one fixture config, with TypeScript generated, as `lint` and
+ * `build` do.
+ */
+function reportFixtureSwitches(configName: string): readonly IDiagnostic[] {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const document = configModule.configLoaderService.load(
+    fileURLToPath(new URL(configName, fixtureDirectory)),
+    collector,
+  );
+  const config = configModule.configValidationService.validate(document, collector);
+  if (config === null) {
+    throw new Error(`${configName} did not validate`);
+  }
+  const editions = configModule.editionService.resolve(config, collector, document.positions);
+  const findings = new DiagnosticCollector(diagnosticCatalogue);
+  configModule.editionService.reportUnhonouredSwitches(
+    { config, editions, positions: document.positions, generatedTargets: ['typescript'] },
+    findings,
+  );
+  return findings.list();
+}
+
 /** The pointers of every `Schema/NormalizerV1Difference` finding, in output order. */
 function listDifferencePointers(diagnostics: readonly IDiagnostic[]): Array<string | undefined> {
   return diagnostics
@@ -167,6 +234,43 @@ describe('duplicatedInlinedTypes', () => {
     expect(address.properties.map(({ wireName }) => wireName)).toEqual(['line1', 'city']);
     expect(model.models.map(({ name }) => name)).toEqual(['Customer', 'Plan', 'Address']);
     expect(listDifferencePointers(diagnostics)).toEqual([]);
+  });
+
+  it('v2 raises one Config/NormalizerV2Unverified for the build, at the edition key; v1 none', () => {
+    const listCaveats = (configName: string): Array<Array<string | undefined>> =>
+      reportFixtureSwitches(configName)
+        .filter(({ code }) => code === 'Config/NormalizerV2Unverified')
+        .map(({ code, location }) => [code, location.config?.keyPath]);
+
+    expect(listCaveats('normalizer-v2.stainless.yml')).toEqual([
+      ['Config/NormalizerV2Unverified', 'edition'],
+    ]);
+    expect(listCaveats('normalizer-v1.stainless.yml')).toEqual([]);
+  });
+
+  it('a method’s response root keeps its inferred name under v2, whichever use comes first (M37)', async () => {
+    const methodOrders = [
+      ['validate: post /addresses/validate', 'retrieve: get /addresses/{id}'],
+      ['retrieve: get /addresses/{id}', 'validate: post /addresses/validate'],
+    ];
+
+    for (const methods of methodOrders) {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        rootReferenceSpec,
+        rootReferenceConfig(methods),
+      );
+      const retrieve = model.resources[0]?.methods.find(({ name }) => name === 'retrieve');
+      const validate = model.resources[0]?.methods.find(({ name }) => name === 'validate');
+
+      expect(retrieve?.responseTypeName).toBe('AddressRetrieveResponse');
+      expect(retrieve?.responseType?.kind).toBe(TypeReferenceKind.object);
+      expect(validate?.parameters.find(({ wireName }) => wireName === 'address')?.type).toEqual({
+        kind: TypeReferenceKind.model,
+        name: 'Address',
+        isNullable: false,
+      });
+      expect(listDifferencePointers(diagnostics)).toEqual([]);
+    }
   });
 
   it('v2 still merges an allOf entry and keeps a method’s inferred response name', async () => {

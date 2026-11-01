@@ -212,9 +212,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   ): TypeReference {
     const reference = node.$ref ?? '';
     const isNullable = node.nullable === true;
-    const modelName =
-      context.modelNamesByReference.get(reference) ??
-      this.parts.normalizerService.findSharedName(reference, context);
+    const modelName = this.findNamedType(reference, context, canShare);
     if (modelName !== null) {
       return { kind: TypeReferenceKind.model, name: modelName, isNullable };
     }
@@ -262,6 +260,23 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       return schema.nullable === true ? { ...entry, isNullable: true } : entry;
     }
     return this.buildStructuredType(schema, context, walk);
+  }
+
+  /**
+   * Names the type a `$ref` already has: a declared model, or, where this use may share, a type
+   * normalizer V2 has already shared. A root never takes a shared name, so its inferred name does
+   * not depend on whether an earlier use shared the schema (walk order, ruling M37).
+   */
+  private findNamedType(
+    reference: string,
+    context: ISchemaContext,
+    canShare: boolean,
+  ): string | null {
+    const declaredName = context.modelNamesByReference.get(reference);
+    if (declaredName !== undefined) {
+      return declaredName;
+    }
+    return canShare ? this.parts.normalizerService.findSharedName(reference, context) : null;
   }
 
   /**

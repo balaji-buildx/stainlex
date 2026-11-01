@@ -97,6 +97,10 @@ export class NormalizerService {
     if (!isComponentSchema || componentName === undefined) {
       return null;
     }
+    const name = this.parts.modelNamingService.toPascalCase(componentName, context.casing);
+    if (!typeStartPattern.test(name)) {
+      return null;
+    }
     if (context.sharedTypes === null) {
       this.reportV1Difference(
         context,
@@ -107,10 +111,6 @@ export class NormalizerService {
           fix: `${useV2Fix} Or declare ${componentName} as a model.`,
         },
       );
-      return null;
-    }
-    const name = this.parts.modelNamingService.toPascalCase(componentName, context.casing);
-    if (!typeStartPattern.test(name)) {
       return null;
     }
     return this.registerSharedType(
