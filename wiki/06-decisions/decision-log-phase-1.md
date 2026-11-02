@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 1
-count: 7
+count: 10
 date: 2026-10-28
 ---
 
@@ -180,3 +180,50 @@ which holds each decision's full wording:
   - `properties` together with `additionalProperties`.
 - **D42:** normalizer `v1` reproduces Stainless's v1 output exactly, with a Warning wherever a v1 bug changes it.
 
+
+---
+
+### D43–D50 — M1b: how the second half of M1 runs
+
+Decided by the user on 2026-11-02, after the M1a [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md)
+and an Atoa check run against the M1a build (8 `Unsupported/NotYetWritten`, all owned by M1b):
+
+- **D43:** the M1a whole-branch final review, and its fix wave, run before M1b coding starts.
+- **D44:** the M1a names ([names to confirm](../07-implementation/phase-1/m1a-names-to-confirm-v1.md)) and the
+  M1a rulings are confirmed as proposed.
+- **D45:** the Atoa check passes when all 41 operations build and their generated tests pass against the mock,
+  with 0 Errors. The Atoa config may declare models, which is normal Stainless usage. The Stainless-faithful
+  `Unsupported/PropertyNames` Warning may remain.
+- **D46:** M1b builds a per-target naming hook (each writer's reserved identifiers) and removes the
+  TypeScript-only `writerGlobalTypeNames` from the language-neutral SDK model.
+- **D47:** if D38 research cannot confirm Stainless's rule, `skip` wins over `only` for models, resources and
+  methods alike (F6's documented rule, `Unsupported/SkipAndOnly`).
+- **D48:** open questions Q11–Q15 are researched inside M1b, and the findings are documented in the wiki in its
+  normal formats (reference pages with citations, the open questions closed with their outcome).
+- **D49:** a key that can never apply where it is written raises the new stainlex-only
+  `Config/KeyNotApplicable` [E], replacing `Config/NotYetHonoured` for that case (ruling M45).
+- **D50:** M1b is split into three plans: types, methods and proof, each reviewed per task, with one
+  whole-branch final review at the end.
+
+### D51 — Local `$ref`s are confined to the repository root
+
+Decided by the user on 2026-11-02, from the M1a final review (C1). A local file `$ref` is resolved with its real
+path and followed only inside the nearest `.git` ancestor of the root spec. A ref outside it raises a located
+`Schema/ExternalReference` Error and is not read. Monorepos with `../shared` refs keep working. A ref into a
+sibling checkout fails, which is the accepted cost. Without a `.git` ancestor, the root spec's directory is
+the boundary (builder's call).
+
+### D52–D55 — M1b plan approval
+
+Decided by the user on 2026-11-02, approving the M1b [types](../07-implementation/phase-1/m1b-types-plan-v1.md),
+[methods](../07-implementation/phase-1/m1b-methods-plan-v1.md) and [proof](../07-implementation/phase-1/m1b-proof-plan-v1.md) plans:
+
+- **D52:** the three plans are approved as written (Tasks 25–46 at approval, 25–48 after D55 added two types tasks; the research task first), with the
+  planner's recommendations: one naming pass against the union of every generated target's reserved names;
+  the Atoa check gates on 0 Errors and records every Warning; non-default `query_settings` formats stay
+  refused until M2; no `api.md` writer in M1b.
+- **D53:** the parity case `surface.acronym-casing` is met by deriving `custom_casings` for each capital run
+  Anthropic's `api.md` shows, unless the research finds the initialism in Stainless's own default list.
+- **D54:** F13 pagination is built for all six Stainless page kinds in TypeScript in M1b.
+- **D55:** the `intersection`, `composition` and `paramsModel` shapes stay in M1b; the types plan gains tasks
+  that write them.
