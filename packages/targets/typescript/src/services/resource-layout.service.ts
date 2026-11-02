@@ -68,6 +68,7 @@ export class ResourceLayoutService {
           UnwritableShapeKind.customResource,
           null,
           `resource ${names.join('.')}: custom: true hands it to custom code`,
+          ['resources', names.join('.subresources.'), 'custom'].join('.'),
         ),
       );
     const claims: IFilePathClaim[] = [];

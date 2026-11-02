@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
@@ -284,5 +285,130 @@ describe('component references (ruling S6)', () => {
       'name',
     ]);
     expect(findMethod(model, 'create')?.unmodelledShapes).toEqual([]);
+  });
+});
+
+describe('references the SDK model cannot follow (fix round 1, Important 1)', () => {
+  /** A spec whose second `get` parameter, `post` body and `get` success response are `$ref`s. */
+  function referencingSpec(parameter: string, body: string, response: string): string {
+    return itemsSpec(
+      [
+        '      parameters:',
+        '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+        `        - { $ref: '${parameter}' }`,
+        `      responses: { '200': { $ref: '${response}' } }`,
+      ].join('\n'),
+      [`      requestBody: { $ref: '${body}' }`, createOk].join('\n'),
+      ['  schemas:', '    Item: { type: object, properties: { name: { type: string } } }'].join(
+        '\n',
+      ),
+    );
+  }
+
+  it.each([
+    [
+      'a $ref into the wrong components section',
+      '#/components/schemas/Item',
+      '#/components/schemas/Item',
+      '#/components/schemas/Item',
+    ],
+    [
+      'a local $ref outside components',
+      '#/paths/~1items~1{item_id}/get/parameters/0',
+      '#/paths/~1items~1{item_id}/get/parameters/0',
+      '#/paths/~1items~1{item_id}/get/responses/200',
+    ],
+  ])(
+    'records %s for a parameter, a request body and a success response, never dropping them',
+    async (_label, parameter, body, response) => {
+      const { model } = await buildInlineSdkModel(
+        referencingSpec(parameter, body, response),
+        itemsConfig,
+      );
+
+      expect(findMethod(model, 'retrieve')?.unmodelledShapes).toEqual([
+        {
+          kind: UnmodelledShapeKind.unresolvedReference,
+          specPointer: '/paths/~1items~1{item_id}/get/parameters/1',
+        },
+        {
+          kind: UnmodelledShapeKind.unresolvedReference,
+          specPointer: '/paths/~1items~1{item_id}/get/responses/200',
+        },
+      ]);
+      expect(findMethod(model, 'create')?.unmodelledShapes).toEqual([
+        {
+          kind: UnmodelledShapeKind.unresolvedReference,
+          specPointer: '/paths/~1items/post/requestBody',
+        },
+      ]);
+    },
+  );
+});
+
+describe('parameter shapes (fix round 1, m4 and m5)', () => {
+  it('a parameter with content takes the schema of its media type, with no Parameter/MissingSchema', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      itemsSpec(
+        [
+          '      parameters:',
+          '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+          '        - { name: filter, in: query, content: { application/json: { schema: { type: integer } } } }',
+          okResponse,
+        ].join('\n'),
+        createOk,
+      ),
+      itemsConfig,
+    );
+
+    const filter = findMethod(model, 'retrieve')?.parameters.find(
+      ({ wireName }) => wireName === 'filter',
+    );
+    expect(filter?.type).toMatchObject({ primitive: PrimitiveKind.integer });
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Parameter/MissingSchema');
+  });
+
+  it('a parameter with content but no schema there is Parameter/MissingSchema, saying so', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      itemsSpec(
+        [
+          '      parameters:',
+          '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+          '        - { name: filter, in: query, content: { application/json: {} } }',
+          okResponse,
+        ].join('\n'),
+        createOk,
+      ),
+      itemsConfig,
+    );
+
+    expect(diagnostics.find(({ code }) => code === 'Parameter/MissingSchema')?.message).toContain(
+      'content has no schema',
+    );
+  });
+
+  it('two parameters with no name are each Parameter/MissingName, at their own pointers', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      itemsSpec(
+        [
+          '      parameters:',
+          '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+          '        - { in: query, schema: { type: string } }',
+          '        - { in: query, schema: { type: integer } }',
+          okResponse,
+        ].join('\n'),
+        createOk,
+      ),
+      itemsConfig,
+    );
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Parameter/MissingName')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual([
+      '/paths/~1items~1{item_id}/get/parameters/1',
+      '/paths/~1items~1{item_id}/get/parameters/2',
+    ]);
   });
 });

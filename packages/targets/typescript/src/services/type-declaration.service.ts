@@ -8,14 +8,9 @@ import {
   TypeReferenceKind,
   writerGlobalTypeNames,
 } from '@stainlex/sdk-model';
-import {
-  type IUnwritableShape,
-  UnwritableSdkModelException,
-  UnwritableShapeKind,
-} from '@stainlex/writer-kit';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
@@ -39,7 +34,7 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`;
  * - a union, an `allOf` composing declared models, a part no object can merge (`unmergedTypes`) and
  *   properties beside `additionalProperties` (D41) are never widened to `unknown` or emptied:
- *   `listTypeShapes` and `listObjectShapes` list them for `UnwritableShapeFinderService`, and a
+ *   `TypeShapeService` lists them for `UnwritableShapeFinderService`, and a
  *   target with any is not written. The writing methods guard against them with
  *   `UnwritableSdkModelException` only where they could not go on.
  *
@@ -61,7 +56,8 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    *
    * @param reference - the type to write.
    * @returns the expression, for example `string`, `Account | null` or `Array<string>`.
-   * @throws UnwritableSdkModelException for a union, which `listTypeShapes` lists first.
+   * @throws UnwritableSdkModelException for a union, which `TypeShapeService.listTypeShapes` lists
+   *   first.
    */
   renderType(reference: TypeReference): string {
     const type = this.renderNonNullableType(reference);
@@ -181,25 +177,13 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    * @param properties - its properties, whose named inline objects are declared, at every depth.
    * @returns the namespace, or nothing when no property holds a named object. A nested object an
    *   interface cannot hold, or one named like a model it uses, is listed by
-   *   `listNestedShapes` first.
+   *   `TypeShapeService.listNestedShapes` first.
    */
   buildNestedNamespaces(
     rootName: string,
     properties: readonly IPropertyModel[],
   ): ITypeScriptDeclaration[] {
     return this.nestedTypeDeclarationService.buildNestedNamespaces(rootName, properties, this);
-  }
-
-  /**
-   * Lists what the namespace of a named type's nested types cannot hold, as
-   * `buildNestedNamespaces` would declare it.
-   *
-   * @param rootName - the named type, for example `AccountCreateParams`.
-   * @param properties - its properties, whose named inline objects are declared, at every depth.
-   * @returns the shapes, nested type by nested type, depth first.
-   */
-  listNestedShapes(rootName: string, properties: readonly IPropertyModel[]): IUnwritableShape[] {
-    return this.nestedTypeDeclarationService.listNestedShapes(rootName, properties, this);
   }
 
   /**
@@ -272,7 +256,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
         throw new UnwritableSdkModelException(
           typescriptTarget,
           `a union of ${reference.variants.map(({ name }) => name).join(', ')}`,
-          'union types are listed by listTypeShapes',
+          'union types are listed by TypeShapeService.listTypeShapes',
         );
     }
   }
@@ -311,89 +295,6 @@ export class TypeDeclarationService implements ITypeMemberWriter {
       type.kind === TypeReferenceKind.object &&
       !type.isNullable &&
       type.additionalProperties === null
-    );
-  }
-
-  /** {@inheritDoc ITypeMemberWriter.listTypeShapes} */
-  listTypeShapes(
-    reference: TypeReference,
-    subject: string,
-    specPointer: string | null,
-  ): IUnwritableShape[] {
-    if (reference.kind === TypeReferenceKind.union) {
-      const variantNames = reference.variants.map(({ name }) => name).join(', ');
-      return [
-        toUnwritableShape(
-          UnwritableShapeKind.union,
-          specPointer,
-          `${subject}: a union of ${variantNames}`,
-        ),
-      ];
-    }
-    if (reference.kind === TypeReferenceKind.array) {
-      return this.listTypeShapes(reference.items, subject, specPointer);
-    }
-    const isInlineObject =
-      reference.kind === TypeReferenceKind.object && reference.nestedName === null;
-    return isInlineObject ? this.listInlineObjectShapes(reference, subject, specPointer) : [];
-  }
-
-  /**
-   * Lists what an inline object, written in place, cannot hold, and what its members' types cannot.
-   */
-  private listInlineObjectShapes(
-    reference: IObjectTypeReference,
-    subject: string,
-    specPointer: string | null,
-  ): IUnwritableShape[] {
-    const { additionalProperties, properties } = reference;
-    return [
-      ...this.listObjectShapes(`${subject}, an inline object`, reference, false, specPointer),
-      ...(additionalProperties === null
-        ? properties.flatMap((property) =>
-            this.listTypeShapes(property.type, subject, property.specPointer),
-          )
-        : this.listTypeShapes(additionalProperties, subject, specPointer)),
-    ];
-  }
-
-  /** {@inheritDoc ITypeMemberWriter.listObjectShapes} */
-  listObjectShapes(
-    subject: string,
-    reference: Pick<
-      IObjectTypeReference,
-      'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties' | 'isEmptyObject'
-    >,
-    isInterface: boolean,
-    specPointer: string | null,
-  ): IUnwritableShape[] {
-    const { composedModels, unmergedTypes, additionalProperties, properties } = reference;
-    const hasExtraProperties =
-      additionalProperties !== null && (isInterface || properties.length > 0);
-    const reasons: Array<[UnwritableShapeKind, boolean, string]> = [
-      [
-        UnwritableShapeKind.emptyObject,
-        reference.isEmptyObject,
-        'an x-stainless-empty-object object',
-      ],
-      [
-        UnwritableShapeKind.intersection,
-        unmergedTypes.length > 0,
-        `an intersection with a ${unmergedTypes.map(({ kind }) => kind).join(', ')} (allOf, or oneOf/anyOf beside properties)`,
-      ],
-      [
-        UnwritableShapeKind.composition,
-        composedModels.length > 0,
-        `an allOf composition of ${composedModels.map(({ name }) => name).join(', ')}`,
-      ],
-      [
-        UnwritableShapeKind.propertiesWithAdditionalProperties,
-        hasExtraProperties,
-        'properties together with additionalProperties (D41)',
-      ],
-    ];
-    return reasons.flatMap(([kind, isPresent, reason]) =>
-      isPresent ? [toUnwritableShape(kind, specPointer, `${subject}: ${reason}`)] : [],
     );
   }
 

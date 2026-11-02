@@ -16,6 +16,12 @@ export interface IUnwritableShape {
    * only the config makes, such as a `custom: true` resource or a client with no environment.
    */
   specPointer: string | null;
+  /**
+   * The config key that makes a shape only the config makes, which locates the finding when it has
+   * no spec node, for example `environments` or `resources.accounts.custom`; `null` otherwise, or
+   * when no one key makes it (a file path collision, a missing package name).
+   */
+  configKeyPath: string | null;
   /** The feature and milestone that write it, for example `F21 (M1b)`. */
   owner: string;
   /** What it is, naming its subject, for example `method accounts.card: params sent in path`. */

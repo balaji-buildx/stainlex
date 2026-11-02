@@ -33,16 +33,19 @@ export class ReadmeExampleCallService {
    * @param example - the example, resolved to its method.
    * @returns the callee and its arguments, for example `client.accounts.create` and
    *   `["{ name: 'Jane' }"]`.
-   * @throws Error when the example names no method of the model, which the SDK model never does.
+   * @throws Error when the example names no method of the model, or gives a positional parameter
+   *   no value, which the SDK model never lets through: a broken invariant, not a user error.
    */
   build(model: ISdkModel, example: IReadmeExampleModel): IReadmeExampleCall {
     const method = this.requireMethod(model, example);
-    const { params } = example;
     const positionalArguments = method.parameters
       .filter((parameter) => parameter.isPositional)
-      .flatMap(({ wireName }) => {
-        const value = params[wireName];
-        return value === undefined ? [] : [this.toLiteral(value)];
+      .map(({ wireName }) => {
+        const value = example.params[wireName];
+        if (value === undefined) {
+          throw new Error(`README example ${example.name} gives no ${wireName}`);
+        }
+        return this.toLiteral(value);
       });
     const fields = this.buildFields(method, example);
     const callee = [

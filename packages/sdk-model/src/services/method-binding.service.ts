@@ -110,10 +110,10 @@ export class MethodBindingService {
    *
    * @param endpoint - the endpoint.
    * @param parameters - the parameters built for it.
-   * @returns a JSON body that yields no body parameter (an object whose fields cannot all be named,
-   *   or no schema), which a writer must refuse rather than drop; a body that is not an object is
-   *   one parameter, so it is not listed. A `$ref` into `components` is followed (ruling S6), so
-   *   it is never unmodelled.
+   * @returns each `$ref` the SDK model could not follow, then a JSON body that yields no body
+   *   parameter (an object whose fields cannot all be named, or no schema): a writer must refuse
+   *   each rather than drop it. A body that is not an object is one parameter, so it is not
+   *   listed. A `$ref` into its `components` section is followed (ruling S6).
    */
   private listUnmodelledShapes(
     endpoint: IEndpoint,
@@ -123,8 +123,19 @@ export class MethodBindingService {
     const hasBodyFields = parameters.some(
       (parameter) => parameter.location === ParameterLocation.body,
     );
-    return requestBody?.isJson === true && !hasBodyFields
-      ? [{ kind: UnmodelledShapeKind.jsonBodyWithoutFields, specPointer: requestBody.specPointer }]
-      : [];
+    return [
+      ...endpoint.unresolvedReferences.map((specPointer) => ({
+        kind: UnmodelledShapeKind.unresolvedReference,
+        specPointer,
+      })),
+      ...(requestBody?.isJson === true && !hasBodyFields
+        ? [
+            {
+              kind: UnmodelledShapeKind.jsonBodyWithoutFields,
+              specPointer: requestBody.specPointer,
+            },
+          ]
+        : []),
+    ];
   }
 }

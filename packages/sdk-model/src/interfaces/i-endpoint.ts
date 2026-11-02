@@ -32,4 +32,10 @@ export interface IEndpoint {
    * followed; `null` when it declares none.
    */
   successResponse: IEndpointBody | null;
+  /**
+   * The pointers of the parameters, request body and success response written as a `$ref` the SDK
+   * model cannot follow (one outside its `components` section, a dangling one, or a loop), in that
+   * order. Each is recorded on the method as unmodelled, never dropped (P1).
+   */
+  unresolvedReferences: readonly string[];
 }

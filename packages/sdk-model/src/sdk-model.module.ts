@@ -366,6 +366,7 @@ function createSpecBindingParts(
       shared.modelNamingService,
       keyPathService,
       specBindingService,
+      openapiModule.specPointerService,
     ),
   };
 }

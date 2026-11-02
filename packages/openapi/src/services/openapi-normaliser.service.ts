@@ -145,9 +145,12 @@ export class OpenApiNormaliserService {
   }
 
   private normaliseParameter(parameter: IOpenApiParameter): IOpenApiParameter {
-    return parameter.schema === undefined
-      ? parameter
-      : { ...parameter, schema: this.normaliseSchema(parameter.schema) };
+    const { schema, content } = parameter;
+    return {
+      ...parameter,
+      ...(schema === undefined ? {} : { schema: this.normaliseSchema(schema) }),
+      ...(content === undefined ? {} : { content: this.normaliseContent(content) }),
+    };
   }
 
   private normaliseContent(

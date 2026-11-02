@@ -100,7 +100,7 @@ export class SdkModelBuilderService {
       configuredEndpointCount,
       specHash: inputHashService.hashSpecSources(spec.sourceFiles),
       configHash: inputHashService.md5Hex(configDocument.rawBytes),
-      ...this.buildArtefactFields(resources, clientMethods, context),
+      ...this.buildArtefactFields(resources, clientMethods, context, source),
     };
   }
 
@@ -112,6 +112,7 @@ export class SdkModelBuilderService {
     resources: readonly IResourceModel[],
     clientMethods: readonly IMethodModel[],
     context: IModelDeclarationContext,
+    source: ISdkModelSource,
   ): Pick<ISdkModel, 'targetPackages' | 'docsUrl' | 'readmeExamples'> {
     return {
       targetPackages: this.listTargetPackages(context),
@@ -120,6 +121,7 @@ export class SdkModelBuilderService {
         resources,
         clientMethods,
         context,
+        source.extensionScanTargets.generatedTargets,
       ),
     };
   }

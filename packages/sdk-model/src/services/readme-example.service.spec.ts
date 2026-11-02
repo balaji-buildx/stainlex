@@ -152,4 +152,48 @@ describe('README examples in the SDK model (F34, G47-I3)', () => {
 
     expect(model.readmeExamples[0]?.methodName).toBe('create');
   });
+
+  it('a missing param with no params key is located at the example itself (m7)', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig('{ endpoint: post /accounts }'),
+    );
+
+    expect(diagnostics.find(({ code }) => code === 'ReadmeExample/MissingParam')).toMatchObject({
+      location: { spec: null, config: { keyPath: 'readme.example_requests.default' } },
+    });
+  });
+
+  it("matches a resource's own method before its sub-resources' (m6)", async () => {
+    const { model } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig('{ endpoint: post /accounts, params: { name: Jane } }', [
+        '    subresources:',
+        '      drafts:',
+        '        methods:',
+        '          create: post /accounts',
+      ]),
+    );
+
+    expect(model.readmeExamples[0]?.resourcePath).toEqual(['accounts']);
+  });
+
+  it('an example calling a method a generated target leaves out is ReadmeExample/EndpointNotConfigured for that target (m3)', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig('{ endpoint: post /accounts, params: { name: Jane } }').replace(
+        '      create: post /accounts',
+        '      create: { endpoint: post /accounts, skip: [typescript] }',
+      ),
+    );
+
+    expect(model.readmeExamples).toEqual([]);
+    expect(
+      diagnostics.find(({ code }) => code === 'ReadmeExample/EndpointNotConfigured'),
+    ).toMatchObject({
+      severity: DiagnosticSeverity.error,
+      target: 'typescript',
+      location: { spec: null, config: { keyPath: 'readme.example_requests.default.endpoint' } },
+    });
+  });
 });

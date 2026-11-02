@@ -225,7 +225,41 @@ export class MethodParameterService {
   }
 
   /**
-   * Builds one spec parameter, or none for one with no valid `in` or no `name`.
+   * Finds the media type whose schema types a parameter written with `content` instead of `schema`
+   * (OpenAPI 3): its one entry, when it has a schema.
+   *
+   * @returns the media type, or `null` when the parameter has its own schema or none under content.
+   */
+  private findContentMediaType(parameter: IOpenApiParameter): string | null {
+    const [mediaType, entry] = Object.entries(parameter.content ?? {}).at(0) ?? [];
+    const hasContentSchema = parameter.schema === undefined && entry?.schema !== undefined;
+    return hasContentSchema && mediaType !== undefined ? mediaType : null;
+  }
+
+  /**
+   * Finds the schema that types a parameter: its own, else its `content` media type's, else
+   * `string` (`Parameter/MissingSchema`).
+   */
+  private resolveParameterSchema(
+    parameter: IOpenApiParameter,
+    contentMediaType: string | null,
+  ): IOpenApiSchema {
+    const contentSchema =
+      contentMediaType === null ? undefined : parameter.content?.[contentMediaType]?.schema;
+    return parameter.schema ?? contentSchema ?? missingParameterSchema;
+  }
+
+  /** The pointer segments of the schema that types a parameter. */
+  private locateParameterSchema(specPointer: string, contentMediaType: string | null): string[] {
+    return [
+      ...(this.specPointerService.parse(specPointer) ?? []),
+      ...(contentMediaType === null ? ['schema'] : ['content', contentMediaType, 'schema']),
+    ];
+  }
+
+  /**
+   * Builds one spec parameter, or none for one with no valid `in` or no `name`. Its schema is its
+   * own, else its `content` media type's, else `string` (`Parameter/MissingSchema`).
    *
    * @param entry - the parameter, its `$ref` followed, and its pointer.
    * @param context - the schema context.
@@ -234,16 +268,18 @@ export class MethodParameterService {
     entry: IResolvedSpecNode<IOpenApiParameter>,
     context: ISchemaContext,
   ): IParameterModel[] {
-    const { specPointer } = entry;
-    const parameter = { schema: missingParameterSchema, ...entry.node };
+    const { specPointer, node } = entry;
+    const contentMediaType = this.findContentMediaType(node);
+    const schema = this.resolveParameterSchema(node, contentMediaType);
+    const parameter = { ...node, schema };
     const location = parameterLocationByIn.get(parameter.in ?? '');
     if (location === undefined || parameter.name === undefined) {
       return [];
     }
     const resolved = this.typeReferenceService.findSchema(parameter.schema, context);
     const { propertyExtensionService } = this;
-    const schemaPointer = this.specPointerService.childOf(specPointer, 'schema');
-    const schemaLocation = this.specPointerService.parse(schemaPointer) ?? [];
+    const schemaLocation = this.locateParameterSchema(specPointer, contentMediaType);
+    const schemaPointer = this.specPointerService.format(schemaLocation);
     return [
       {
         wireName: parameter.name,

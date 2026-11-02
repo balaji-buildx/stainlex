@@ -75,8 +75,8 @@ export class TargetBuildService {
    * @param model - the SDK model.
    * @param sources - the enabled targets, and the spec and config that locate each finding.
    * @param collector - receives one `Unsupported/NotYetWritten` Error per shape, naming the target,
-   *   located at the shape's spec node, or at `targets.<target>` in the config for a shape only the
-   *   config makes (UNCONFIRMED, D38: no source pins it).
+   *   located at the shape's spec node, else at the config key that makes it, else, for a shape no
+   *   one key makes (a file path collision), at `targets.<target>` (UNCONFIRMED, D38; ruling M71).
    * @returns the targets with any such shape, in registry order: they are not written.
    */
   reportUnwritableShapes(
@@ -104,13 +104,17 @@ export class TargetBuildService {
   ): IDiagnostic {
     const { spec, configDocument } = sources.modelSource;
     const { target } = writer;
+    const { positions } = configDocument;
+    const configLocation =
+      (shape.configKeyPath === null ? null : positions.positionOf(shape.configKeyPath)) ??
+      positions.positionOf(`targets.${target}`);
     return {
       code: 'Unsupported/NotYetWritten',
       severity: DiagnosticSeverity.error,
       message: `The ${target} target cannot write ${shape.description} yet (${shape.owner}), so ${target} is not built.`,
       location:
         shape.specPointer === null
-          ? { spec: null, config: configDocument.positions.positionOf(`targets.${target}`) }
+          ? { spec: null, config: configLocation }
           : this.parts.specPointerService.locateNode(spec.positions, shape.specPointer),
       target,
       fix: null,

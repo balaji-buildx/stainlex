@@ -27,9 +27,12 @@ const defaultSlotName = 'default';
  *   call, which still compiles (UNCONFIRMED, D38: what Stainless writes is undocumented).
  * - A positional or required param the example leaves out is `ReadmeExample/MissingParam` (Note),
  *   and the example is left out, because a call without it would not compile (UNCONFIRMED, D38).
- * - The methods are searched depth first through the resources in config order, then the client's
- *   own; of a method and its aliases, which share the endpoint, the method itself is chosen. The SDK
- *   model is language-neutral, so a target that leaves the method out reports that itself.
+ * - The methods are searched depth first through the resources in config order, each resource's
+ *   own methods before its sub-resources', then the client's own; of a method and its aliases,
+ *   which share the endpoint, the method itself is chosen.
+ * - A method a generated target leaves out (`skip`, `only`) is not configured for that target:
+ *   `ReadmeExample/EndpointNotConfigured` (Error) naming the target, and the example is left out.
+ * - A finding about a key the example does not write (`params`) is located at the example itself.
  */
 export class ReadmeExampleService {
   /**
@@ -43,29 +46,33 @@ export class ReadmeExampleService {
    * @param resources - the SDK model's resources.
    * @param clientMethods - the client's own methods.
    * @param context - the config and the collector.
+   * @param generatedTargets - the targets generated, each of which must write the method.
    * @returns the examples that fit, in slot order.
    */
   resolveReadmeExamples(
     resources: readonly IResourceModel[],
     clientMethods: readonly IMethodModel[],
     context: IModelDeclarationContext,
+    generatedTargets: readonly string[],
   ): IReadmeExampleModel[] {
     const request = context.config.readme?.example_requests?.default;
     if (request === undefined) {
       return [];
     }
-    const target = this.findTarget(
-      this.toEndpointKey(request.endpoint),
-      resources,
-      clientMethods,
-      [],
-    );
+    const endpointKey = this.toEndpointKey(request.endpoint);
+    const target =
+      this.findTarget(endpointKey, resources, []) ??
+      this.matchMethod(endpointKey, clientMethods, []);
     if (target === null) {
       this.report(context, 'ReadmeExample/EndpointNotConfigured', ['endpoint'], {
         severity: DiagnosticSeverity.error,
         message: `The README example endpoint '${request.endpoint}' is not a configured method, so the README has no example call.`,
         fix: "Write it as '<verb> <path>' exactly as a method under resources binds it.",
+        target: null,
       });
+      return [];
+    }
+    if (this.reportLeftOutTargets(request.endpoint, target, generatedTargets, context)) {
       return [];
     }
     const params = this.keepKnownParams(request, target.method, context);
@@ -91,31 +98,66 @@ export class ReadmeExampleService {
   }
 
   /**
-   * Finds the method an endpoint is bound to, depth first through the resources, then among the
-   * client's own methods.
+   * Finds the method an endpoint is bound to, depth first through the resources: each resource's
+   * own methods before its sub-resources'.
    *
    * @param endpointKey - the endpoint as `"<lowercase verb> <path>"`.
    */
   private findTarget(
     endpointKey: string,
     resources: readonly IResourceModel[],
-    methods: readonly IMethodModel[],
-    resourcePath: readonly string[],
+    parentPath: readonly string[],
   ): IReadmeExampleTarget | null {
     for (const resource of resources) {
-      const found = this.findTarget(endpointKey, resource.subresources, resource.methods, [
-        ...resourcePath,
-        resource.name,
-      ]);
+      const resourcePath = [...parentPath, resource.name];
+      const found =
+        this.matchMethod(endpointKey, resource.methods, resourcePath) ??
+        this.findTarget(endpointKey, resource.subresources, resourcePath);
       if (found !== null) {
         return found;
       }
     }
+    return null;
+  }
+
+  /** Finds the method among siblings bound to an endpoint, the method before its aliases. */
+  private matchMethod(
+    endpointKey: string,
+    methods: readonly IMethodModel[],
+    resourcePath: readonly string[],
+  ): IReadmeExampleTarget | null {
     const matches = methods.filter(
       ({ httpMethod, path }) => `${httpMethod.toString()} ${path}` === endpointKey,
     );
     const method = matches.find(({ aliasOf }) => aliasOf === null) ?? matches.at(0);
     return method === undefined ? null : { resourcePath, method };
+  }
+
+  /**
+   * Reports each generated target that leaves the example's method out, for which the endpoint is
+   * not a configured method (UNCONFIRMED, D38; ruling M71).
+   *
+   * @returns whether any does, so the example is left out.
+   */
+  private reportLeftOutTargets(
+    endpoint: string,
+    target: IReadmeExampleTarget,
+    generatedTargets: readonly string[],
+    context: IModelDeclarationContext,
+  ): boolean {
+    const callee = [...target.resourcePath, target.method.name].join('.');
+    const leftOut = generatedTargets.filter((generated) =>
+      target.method.excludedTargets.includes(generated),
+    );
+    for (const generated of leftOut) {
+      this.report(context, 'ReadmeExample/EndpointNotConfigured', ['endpoint'], {
+        severity: DiagnosticSeverity.error,
+        message: `The README example endpoint '${endpoint}' calls ${callee}, which ${generated} leaves out (skip or only), so its README has no example call.`,
+        fix: `Name an endpoint ${generated} writes, or stop leaving ${callee} out of ${generated}.`,
+        target: generated,
+      });
+    }
+    return leftOut.length > 0;
   }
 
   /** Keeps the params the method takes, reporting each other one. */
@@ -131,6 +173,7 @@ export class ReadmeExampleService {
         severity: DiagnosticSeverity.note,
         message: `The README example passes ${name}, which is not a parameter of ${method.name}, so it is left out of the call.`,
         fix: `Remove ${name}, or name a parameter of ${method.name}.`,
+        target: null,
       });
     }
     return Object.fromEntries(entries.filter(([name]) => known.has(name)));
@@ -154,28 +197,33 @@ export class ReadmeExampleService {
         severity: DiagnosticSeverity.note,
         message: `The README example gives no ${wireName}, which ${method.name} requires, so the README has no example call.`,
         fix: `Add ${wireName} to the example's params.`,
+        target: null,
       });
     }
     return missing.length === 0;
   }
 
-  /** Raises one finding at a key under the default example. */
+  /**
+   * Raises one finding at a key under the default example, or at the example itself when the
+   * config does not write that key.
+   */
   private report(
     context: IModelDeclarationContext,
     code: string,
     keyNames: readonly string[],
-    finding: Pick<IDiagnostic, 'severity' | 'message' | 'fix'>,
+    finding: Pick<IDiagnostic, 'severity' | 'message' | 'fix' | 'target'>,
   ): void {
-    const keyPath = this.keyPathService.format([
-      ...exampleSlotTokens,
-      defaultSlotName,
-      ...keyNames,
-    ]);
+    const slotTokens = [...exampleSlotTokens, defaultSlotName];
+    const { positions } = context.configDocument;
     context.collector.add({
       ...finding,
       code,
-      location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
-      target: null,
+      location: {
+        spec: null,
+        config:
+          positions.positionOf(this.keyPathService.format([...slotTokens, ...keyNames])) ??
+          positions.positionOf(this.keyPathService.format(slotTokens)),
+      },
     });
   }
 }

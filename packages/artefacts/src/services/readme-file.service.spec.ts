@@ -81,6 +81,12 @@ describe('ReadmeFileService', () => {
     ).toContain("const response = await client.accounts.retrieve('acc_1');");
   });
 
+  it('fails as an internal fault when an example misses a positional value the model promised (m1)', () => {
+    expect(() => readmeFileService.build(withExample('retrieve', {}))).toThrow(
+      'README example default gives no account_id',
+    );
+  });
+
   it("escapes quotes and backslashes in an example's string values", () => {
     expect(
       readmeFileService.build(withExample('create', { name: "Jane's \\ name" })).content,

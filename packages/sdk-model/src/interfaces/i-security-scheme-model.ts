@@ -11,6 +11,11 @@ import type { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 export interface ISecuritySchemeModel {
   /** The scheme's name in `components.securitySchemes`, as `IClientOptionModel.securitySchemeName` names it. */
   name: string;
+  /**
+   * The JSON pointer of its `components.securitySchemes` entry, which locates findings about it,
+   * for example `/components/securitySchemes/BearerAuth`.
+   */
+  specPointer: string;
   /** How the credential is attached. */
   kind: SecuritySchemeKind;
   /** For an `apiKey` scheme, the header, query parameter or cookie name; otherwise `null`. */

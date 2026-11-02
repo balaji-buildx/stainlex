@@ -311,6 +311,8 @@ describe('the resource tree in TypeScript (F6)', () => {
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
       expect.objectContaining({
         kind: UnwritableShapeKind.customResource,
+        specPointer: null,
+        configKeyPath: 'resources.accounts.custom',
         owner: 'F37 (phase 2)',
         description: 'resource accounts: custom: true hands it to custom code',
       }),

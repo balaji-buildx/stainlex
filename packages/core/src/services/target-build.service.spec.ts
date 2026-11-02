@@ -159,4 +159,16 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
     expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Unsupported/NotYetWritten');
   });
+
+  it('locates a shape only the config makes at the key that makes it (m2)', async () => {
+    const request = prepareFixture('stainless.yml', (text) =>
+      text.replace('  accounts:\n', '  accounts:\n    custom: true\n'),
+    );
+
+    const outcome = await core.lint(request);
+
+    expect(
+      outcome.diagnostics.find(({ code }) => code === 'Unsupported/NotYetWritten')?.location,
+    ).toMatchObject({ spec: null, config: { keyPath: 'resources.accounts.custom' } });
+  });
 });

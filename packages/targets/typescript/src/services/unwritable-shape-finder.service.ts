@@ -1,8 +1,6 @@
 import {
   type IMethodModel,
   type IModelDefinition,
-  type IReadmeExampleModel,
-  type IResourceModel,
   type ISdkModel,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -36,11 +34,11 @@ export class UnwritableShapeFinderService {
    *
    * @param model - the SDK model.
    * @returns the shapes in model order: the package, the client, the layout, each written method in
-   *   layout order (the client's last), each written model, the excluded models used, then the
-   *   README examples; each once.
+   *   layout order (the client's last), each written model, then the excluded models used; each
+   *   once.
    */
   findUnwritableShapes(model: ISdkModel): IUnwritableShape[] {
-    const { clientClassService, resourceLayoutService } = this.parts;
+    const { clientShapeService, resourceLayoutService } = this.parts;
     const locations = resourceLayoutService.listWrittenResources(model);
     const methodShapes = [
       ...locations.flatMap(({ names, resource }) =>
@@ -54,14 +52,13 @@ export class UnwritableShapeFinderService {
     ];
     const shapes = [
       ...this.listPackageShapes(model),
-      ...clientClassService.listClientShapes(model),
+      ...clientShapeService.listClientShapes(model),
       ...resourceLayoutService.listLayoutShapes(locations, model),
       ...methodShapes,
       ...model.models
         .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
         .flatMap((definition) => this.listModelShapes(definition)),
       ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(locations, model),
-      ...model.readmeExamples.flatMap((example) => this.listReadmeExampleShapes(example, model)),
     ];
     const seen = new Set<string>();
     return shapes.filter(({ kind, specPointer, description }) => {
@@ -91,21 +88,17 @@ export class UnwritableShapeFinderService {
    * types and its params type's nested types, then its response type's.
    */
   private listMethodShapes(ownerPath: string, method: IMethodModel): IUnwritableShape[] {
-    const { resourceMethodService, typeDeclarationService } = this.parts;
+    const { methodShapeService, typeShapeService, typeDeclarationService } = this.parts;
     const subject = `method ${ownerPath}.${method.name}`;
     const fields = method.parameters.filter(({ isPositional }) => !isPositional);
     return [
-      ...resourceMethodService.listMethodShapes(ownerPath, method),
+      ...methodShapeService.listMethodShapes(ownerPath, method),
       ...method.parameters.flatMap(({ type, wireName, specPointer }) =>
-        typeDeclarationService.listTypeShapes(
-          type,
-          `parameter ${wireName} of ${subject}`,
-          specPointer,
-        ),
+        typeShapeService.listTypeShapes(type, `parameter ${wireName} of ${subject}`, specPointer),
       ),
       ...(method.paramsTypeName === null
         ? []
-        : typeDeclarationService.listNestedShapes(
+        : typeShapeService.listNestedShapes(
             method.paramsTypeName,
             typeDeclarationService.toParamsProperties(fields),
           )),
@@ -119,30 +112,26 @@ export class UnwritableShapeFinderService {
    * nested types of an object either way, as `ResourceTypeDeclarationService` declares them.
    */
   private listResponseShapes(method: IMethodModel, subject: string): IUnwritableShape[] {
-    const { typeDeclarationService } = this.parts;
+    const { typeDeclarationService, typeShapeService } = this.parts;
     const { responseType, responseTypeName, specPointer } = method;
     if (responseType === null) {
       return [];
     }
     const nestedShapes =
       responseTypeName !== null && responseType.kind === TypeReferenceKind.object
-        ? typeDeclarationService.listNestedShapes(responseTypeName, responseType.properties)
+        ? typeShapeService.listNestedShapes(responseTypeName, responseType.properties)
         : [];
     if (responseTypeName === null || !typeDeclarationService.isInterfaceResponse(responseType)) {
       return [
-        ...typeDeclarationService.listTypeShapes(
-          responseType,
-          `the response of ${subject}`,
-          specPointer,
-        ),
+        ...typeShapeService.listTypeShapes(responseType, `the response of ${subject}`, specPointer),
         ...nestedShapes,
       ];
     }
     const declared = `response type ${responseTypeName}`;
     return [
-      ...typeDeclarationService.listObjectShapes(declared, responseType, true, specPointer),
+      ...typeShapeService.listObjectShapes(declared, responseType, true, specPointer),
       ...responseType.properties.flatMap((property) =>
-        typeDeclarationService.listTypeShapes(property.type, declared, property.specPointer),
+        typeShapeService.listTypeShapes(property.type, declared, property.specPointer),
       ),
       ...nestedShapes,
     ];
@@ -190,7 +179,7 @@ export class UnwritableShapeFinderService {
     subject: string,
     specPointer: string | null,
   ): IUnwritableShape[] {
-    const { typeDeclarationService } = this.parts;
+    const { typeShapeService } = this.parts;
     const { nonObjectType } = definition;
     if (nonObjectType !== null) {
       return [
@@ -209,55 +198,16 @@ export class UnwritableShapeFinderService {
     }
     return [
       // A model with an empty-object schema has it as its nonObjectType, listed above.
-      ...typeDeclarationService.listObjectShapes(
+      ...typeShapeService.listObjectShapes(
         subject,
         { ...definition, isEmptyObject: false },
         true,
         specPointer,
       ),
       ...definition.properties.flatMap((property) =>
-        typeDeclarationService.listTypeShapes(property.type, subject, property.specPointer),
+        typeShapeService.listTypeShapes(property.type, subject, property.specPointer),
       ),
-      ...typeDeclarationService.listNestedShapes(definition.name, definition.properties),
+      ...typeShapeService.listNestedShapes(definition.name, definition.properties),
     ];
-  }
-
-  /**
-   * Lists a README example that calls a method TypeScript leaves out, or one on a resource it
-   * leaves out, which the README would otherwise call although the SDK does not have it.
-   */
-  private listReadmeExampleShapes(
-    example: IReadmeExampleModel,
-    model: ISdkModel,
-  ): IUnwritableShape[] {
-    const path = this.findExampleResources(example, model);
-    const methods = path.at(-1)?.methods ?? model.client.methods;
-    const method = methods.find(({ name }) => name === example.methodName);
-    const isWritten = [...path, ...(method === undefined ? [] : [method])].every(
-      ({ excludedTargets }) => !excludedTargets.includes(typescriptTarget),
-    );
-    const callee = [...example.resourcePath, example.methodName].join('.');
-    return isWritten
-      ? []
-      : [
-          toUnwritableShape(
-            UnwritableShapeKind.readmeExampleMethodExcluded,
-            method?.specPointer ?? null,
-            `README example ${example.name}: it calls ${callee}, which typescript leaves out`,
-          ),
-        ];
-  }
-
-  /** Finds the resources a README example's path names, from the top, as far as they exist. */
-  private findExampleResources(example: IReadmeExampleModel, model: ISdkModel): IResourceModel[] {
-    const path: IResourceModel[] = [];
-    for (const name of example.resourcePath) {
-      const siblings = path.at(-1)?.subresources ?? model.resources;
-      const resource = siblings.find((candidate) => candidate.name === name);
-      if (resource !== undefined) {
-        path.push(resource);
-      }
-    }
-    return path;
   }
 }

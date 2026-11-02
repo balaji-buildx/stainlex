@@ -1,9 +1,12 @@
 import { ModelNamingService } from '@stainlex/sdk-model';
 
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
+import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
+import { ClientShapeService } from './services/client-shape.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
+import { MethodShapeService } from './services/method-shape.service.js';
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
 import { ResourceFileService } from './services/resource-file.service.js';
@@ -15,6 +18,7 @@ import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
+import { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
 
@@ -31,9 +35,10 @@ import { UnwritableShapeFinderService } from './services/unwritable-shape-finder
 export function createTypescriptModule(): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
   const sourceFileRendererService = new SourceFileRendererService();
+  const nestedTypeDeclarationService = new NestedTypeDeclarationService(sourceFileRendererService);
   const typeDeclarationService = new TypeDeclarationService(
     typeScriptNamingService,
-    new NestedTypeDeclarationService(sourceFileRendererService),
+    nestedTypeDeclarationService,
   );
   const prettierFormatter = new PrettierFormatter();
   const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
@@ -51,16 +56,15 @@ export function createTypescriptModule(): ITypescriptModule {
     resourceMethodService,
     sourceFileRendererService,
   );
-  const clientClassService = new ClientClassService(
-    typeScriptNamingService,
-    typeDeclarationService,
-    resourceLayoutService,
-    resourceMethodService,
-  );
   const typeScriptWriter = new TypeScriptWriter({
     clientFileService: new ClientFileService(
       typeScriptNamingService,
-      clientClassService,
+      new ClientClassService(
+        typeScriptNamingService,
+        typeDeclarationService,
+        resourceLayoutService,
+        resourceMethodService,
+      ),
       sourceFileRendererService,
       resourceFileService,
     ),
@@ -78,13 +82,36 @@ export function createTypescriptModule(): ITypescriptModule {
     runtimeFilesService: new RuntimeFilesService(),
     sourceFileRendererService,
     formatter: prettierFormatter,
-    unwritableShapeFinderService: new UnwritableShapeFinderService({
-      clientClassService,
-      resourceLayoutService,
-      resourceMethodService,
-      resourceTypeDeclarationService,
-      typeDeclarationService,
-    }),
+    unwritableShapeFinderService: createUnwritableShapeFinderService(
+      { resourceLayoutService, resourceTypeDeclarationService, typeDeclarationService },
+      typeScriptNamingService,
+      nestedTypeDeclarationService,
+    ),
   });
   return { typeScriptWriter, prettierFormatter };
+}
+
+/**
+ * Wires the unwritable-shape finder with a shape lister beside each writer it shares rules with.
+ *
+ * @param writers - the layout, the resource type declarations and the type writer.
+ * @param typeScriptNamingService - cases option and method names as the client class does.
+ * @param nestedTypeDeclarationService - walks the nested types a namespace declares.
+ * @returns the finder.
+ */
+function createUnwritableShapeFinderService(
+  writers: Pick<
+    IUnwritableShapeFinderParts,
+    'resourceLayoutService' | 'resourceTypeDeclarationService' | 'typeDeclarationService'
+  >,
+  typeScriptNamingService: TypeScriptNamingService,
+  nestedTypeDeclarationService: NestedTypeDeclarationService,
+): UnwritableShapeFinderService {
+  const { resourceLayoutService, typeDeclarationService } = writers;
+  return new UnwritableShapeFinderService({
+    ...writers,
+    clientShapeService: new ClientShapeService(typeScriptNamingService, resourceLayoutService),
+    methodShapeService: new MethodShapeService(typeDeclarationService),
+    typeShapeService: new TypeShapeService(typeDeclarationService, nestedTypeDeclarationService),
+  });
 }

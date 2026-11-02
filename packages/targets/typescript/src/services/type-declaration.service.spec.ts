@@ -22,10 +22,11 @@ import { describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
-import { ResourceMethodService } from './resource-method.service.js';
+import { MethodShapeService } from './method-shape.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
+import { TypeShapeService } from './type-shape.service.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -33,10 +34,14 @@ const fixtureDirectory = fileURLToPath(
 );
 const context = { generatorVersion: '0.0.0-test' };
 const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
+const nestedTypeDeclarationService = new NestedTypeDeclarationService(
+  new SourceFileRendererService(),
+);
 const typeDeclarationService = new TypeDeclarationService(
   typeScriptNamingService,
-  new NestedTypeDeclarationService(new SourceFileRendererService()),
+  nestedTypeDeclarationService,
 );
+const typeShapeService = new TypeShapeService(typeDeclarationService, nestedTypeDeclarationService);
 const text: IPrimitiveTypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.string,
@@ -150,7 +155,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     const model = { kind: TypeReferenceKind.model, name: 'Base', isNullable: false } as const;
 
     const listShapes = (reference: TypeReference): string[] =>
-      typeDeclarationService
+      typeShapeService
         .listTypeShapes(reference, 'model Thing', '/components/schemas/Thing')
         .map(({ kind, description }) => `${kind} ${description}`);
 
@@ -168,13 +173,10 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   });
 
   it('lists a required constant request parameter, which Stainless fills in, at the parameter', () => {
-    const resourceMethodService = new ResourceMethodService(
-      typeScriptNamingService,
-      typeDeclarationService,
-    );
+    const methodShapeService = new MethodShapeService(typeDeclarationService);
 
     expect(
-      resourceMethodService.listMethodShapes('things', {
+      methodShapeService.listMethodShapes('things', {
         name: 'create',
         specPointer: '/paths/~1things/post',
         httpMethod: HttpMethod.post,
@@ -220,6 +222,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     ).toEqual([
       {
         kind: UnwritableShapeKind.requiredConstant,
+        configKeyPath: null,
         specPointer:
           '/paths/~1things/post/requestBody/content/application~1json/schema/properties/type',
         owner: 'F19 (M1b)',
@@ -257,7 +260,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     } as const;
 
     expect(
-      typeDeclarationService
+      typeShapeService
         .listTypeShapes({ ...emptyObject, unmergedTypes: [union] }, 'model Thing', null)
         .map(({ description }) => description),
     ).toEqual([
@@ -296,7 +299,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       'export interface Address {\n/**\n * The street.\n */\nline1: string;\n}',
     ]);
     expect(
-      typeDeclarationService
+      typeShapeService
         .listNestedShapes('ThingCreateParams', [{ ...property, type: withExtras }])
         .map(({ kind, description }) => [kind, description]),
     ).toEqual([
@@ -326,7 +329,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       nestedName: { parentNames: ['Card'], name: 'Merchant' },
     };
 
-    const shapes = typeDeclarationService.listNestedShapes('Card', [
+    const shapes = typeShapeService.listNestedShapes('Card', [
       {
         wireName: 'merchant',
         type: merchant,

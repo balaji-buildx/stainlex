@@ -92,10 +92,11 @@ Method *types* other than `http` are specified by their own features:
   (P10, [D6](../06-decisions/decision-log.md)).
 - **No silent drops in a bound endpoint** ([P1](../01-principles/principles.md), M1 design §3C and §7 item P12). A
   parameter, request body or response written as a `$ref` into `components` is read as the
-  component. A parameter with no `in`, or one other than `path`, `query`, `header` or `cookie`, is
+  component; a `$ref` the SDK model cannot follow (outside its `components` section, dangling, or a
+  loop) is recorded on the method, and a target that cannot write it refuses the method. A parameter with no `in`, or one other than `path`, `query`, `header` or `cookie`, is
   `Parameter/InvalidLocation`; one with no `name` is `Parameter/MissingName`. Both are Warnings, and
-  the parameter is ignored. One with no schema is `Parameter/MissingSchema` (Warning) and typed
-  `string`. A `requestBody` with no `content`, or an empty one, is `Method/RequestBodyWithoutContent`
+  the parameter is ignored. One written with `content` takes its media type's schema. One with no
+  schema, its own or under `content`, is `Parameter/MissingSchema` (Warning) and typed `string`. A `requestBody` with no `content`, or an empty one, is `Method/RequestBodyWithoutContent`
   (Error). An operation whose only response is `default` is `Response/OnlyDefaultResponse` (Error,
   UNCONFIRMED, D38). A JSON success response with no schema is typed `unknown`, with
   `Schema/TypeMissing` (Warning). A body is JSON when its media type's essence is `application/json`

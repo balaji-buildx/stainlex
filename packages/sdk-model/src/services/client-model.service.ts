@@ -1,6 +1,6 @@
 import type { IClientOptionConfig, IStainlessConfig, KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
+import type { IOpenApiSecurityScheme, SpecPointerService } from '@stainlex/openapi';
 
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
 import { retryDefaults, timeoutDefaultMs } from '../constants/retry-defaults.constant.js';
@@ -58,11 +58,13 @@ export class ClientModelService {
    * @param modelNamingService - PascalCases the organisation name.
    * @param keyPathService - writes the key path a finding sits on.
    * @param specBindingService - resolves each scheme's `x-stainless-auth`, the config winning.
+   * @param specPointerService - writes each scheme's pointer, which locates findings about it.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly keyPathService: KeyPathService,
     private readonly specBindingService: SpecBindingService,
+    private readonly specPointerService: SpecPointerService,
   ) {}
 
   /**
@@ -188,6 +190,7 @@ export class ClientModelService {
       const kind = scheme === undefined ? [] : this.toSchemeKind(name, scheme);
       return kind.map((schemeKind) => ({
         ...schemeKind,
+        specPointer: this.specPointerService.format(['components', 'securitySchemes', name]),
         ...this.specBindingService.resolveAuth(name, scheme?.['x-stainless-auth'], context),
       }));
     });
@@ -199,7 +202,7 @@ export class ClientModelService {
   private toSchemeKind(
     name: string,
     scheme: IOpenApiSecurityScheme,
-  ): Array<Omit<ISecuritySchemeModel, 'authKeyword' | 'isBase64Disabled'>> {
+  ): Array<Omit<ISecuritySchemeModel, 'authKeyword' | 'isBase64Disabled' | 'specPointer'>> {
     const apiKeyLocation = parameterLocationByIn.get(scheme.in ?? '');
     if (scheme.type === 'apiKey' && scheme.name !== undefined && apiKeyLocation !== undefined) {
       return [{ name, kind: SecuritySchemeKind.apiKey, apiKeyName: scheme.name, apiKeyLocation }];

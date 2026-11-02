@@ -261,7 +261,8 @@ describe('TypeScriptWriter', () => {
     expect(findShapes(basicModel)).toEqual([
       {
         kind: UnwritableShapeKind.securityScheme,
-        specPointer: null,
+        specPointer: '/components/securitySchemes/BearerAuth',
+        configKeyPath: null,
         owner: 'F11 (M1b)',
         description: 'security scheme BearerAuth: basic credentials; M0 writes bearer tokens only',
       },
@@ -281,6 +282,7 @@ describe('TypeScriptWriter', () => {
       {
         kind: UnwritableShapeKind.paramsLocation,
         specPointer: '/paths/~1accounts/post',
+        configKeyPath: null,
         owner: 'F19 (M1b)',
         description: 'method accounts.create: params sent in header',
       },
@@ -427,18 +429,39 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('lists a README example that calls a method typescript leaves out', () => {
-    const excludedCreate = withMethods((method) => ({
+  it('lists a reference the SDK model could not follow at its node (Important 1)', () => {
+    const unresolvedModel = withMethods((method) => ({
       ...method,
-      excludedTargets: method.name === 'create' ? ['typescript'] : [],
+      unmodelledShapes:
+        method.name === 'create'
+          ? [
+              {
+                kind: UnmodelledShapeKind.unresolvedReference,
+                specPointer: '/paths/~1accounts/post/requestBody',
+              },
+            ]
+          : [],
     }));
 
-    expect(findShapes(excludedCreate)).toEqual([
+    expect(findShapes(unresolvedModel)).toEqual([
       expect.objectContaining({
-        kind: UnwritableShapeKind.readmeExampleMethodExcluded,
-        specPointer: '/paths/~1accounts/post',
-        description:
-          'README example default: it calls accounts.create, which typescript leaves out',
+        kind: UnwritableShapeKind.unresolvedReference,
+        specPointer: '/paths/~1accounts/post/requestBody',
+      }),
+    ]);
+  });
+
+  it('locates a client with no environment at the config key environments (m2)', () => {
+    const noEnvironmentModel: ISdkModel = {
+      ...model,
+      client: { ...model.client, environments: [] },
+    };
+
+    expect(findShapes(noEnvironmentModel)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.noEnvironment,
+        specPointer: null,
+        configKeyPath: 'environments',
       }),
     ]);
   });

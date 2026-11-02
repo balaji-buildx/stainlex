@@ -12,4 +12,10 @@ export enum UnmodelledShapeKind {
    * object is one parameter instead (`IMethodModel.bodyParameterName`).
    */
   jsonBodyWithoutFields = 'jsonBodyWithoutFields',
+  /**
+   * A parameter, request body or success response written as a `$ref` the SDK model cannot follow:
+   * to a node outside its `components` section (`#/components/schemas/X` as a parameter, or
+   * `#/paths/…`), a dangling one, or a loop.
+   */
+  unresolvedReference = 'unresolvedReference',
 }

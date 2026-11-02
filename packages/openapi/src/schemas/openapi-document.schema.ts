@@ -58,6 +58,7 @@ const parameterDefinition: SchemaObject = {
     required: { type: 'boolean' },
     description: { type: 'string' },
     schema: { $ref: '#/$defs/schema' },
+    content: { $ref: '#/$defs/mediaTypeMap' },
   },
 };
 

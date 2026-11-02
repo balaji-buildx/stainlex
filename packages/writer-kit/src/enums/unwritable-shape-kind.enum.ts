@@ -9,6 +9,8 @@
 export enum UnwritableShapeKind {
   /** A JSON request body that yields no body parameter (`UnmodelledShapeKind.jsonBodyWithoutFields`). */
   jsonBodyWithoutFields = 'jsonBodyWithoutFields',
+  /** A `$ref` the SDK model cannot follow (`UnmodelledShapeKind.unresolvedReference`). */
+  unresolvedReference = 'unresolvedReference',
   /** A method whose HTTP verb the client has no helper for. */
   httpMethod = 'httpMethod',
   /** A request body that is not JSON, such as `multipart/form-data`. */
@@ -67,8 +69,6 @@ export enum UnwritableShapeKind {
   authKeyword = 'authKeyword',
   /** A client with no environment, so no default base URL. */
   noEnvironment = 'noEnvironment',
-  /** A README example that calls a method the target leaves out. */
-  readmeExampleMethodExcluded = 'readmeExampleMethodExcluded',
   /** No package name for the target, which its own tests import. */
   noPackageName = 'noPackageName',
 }

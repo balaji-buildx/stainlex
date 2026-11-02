@@ -10,6 +10,7 @@ import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { INestedTypeDeclaration } from '../interfaces/i-nested-type-declaration.js';
 import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';
+import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -104,17 +105,17 @@ export class NestedTypeDeclarationService {
    *
    * @param rootName - the named type, for example `AccountCreateParams`.
    * @param properties - its properties, whose named inline objects are declared, at every depth.
-   * @param writer - lists what each nested object and member type cannot hold.
+   * @param lister - lists what each nested object and member type cannot hold.
    * @returns the shapes, nested type by nested type, depth first.
    */
   listNestedShapes(
     rootName: string,
     properties: readonly IPropertyModel[],
-    writer: ITypeMemberWriter,
+    lister: ITypeShapeLister,
   ): IUnwritableShape[] {
     const nestedTypes = this.listNestedTypes(rootName, properties);
     const usedModelNames = nestedTypes.flatMap(({ object }) =>
-      object.properties.flatMap((property) => writer.listModelNames(property.type)),
+      object.properties.flatMap((property) => lister.listModelNames(property.type)),
     );
     return nestedTypes.flatMap(({ path, object, specPointer }) => {
       const name = object.nestedName?.name ?? '';
@@ -129,9 +130,9 @@ export class NestedTypeDeclarationService {
               ),
             ]
           : []),
-        ...writer.listObjectShapes(subject, object, true, specPointer),
+        ...lister.listObjectShapes(subject, object, true, specPointer),
         ...object.properties.flatMap((property) =>
-          writer.listTypeShapes(property.type, subject, property.specPointer),
+          lister.listTypeShapes(property.type, subject, property.specPointer),
         ),
       ];
     });

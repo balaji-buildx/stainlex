@@ -54,6 +54,7 @@ const clientModelService = new ClientModelService(
     ),
     schemaDiagnosticService,
   ),
+  openapiModule.specPointerService,
 );
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-model-'));
 
@@ -174,6 +175,7 @@ describe('ClientModelService', () => {
       securitySchemes: [
         {
           name: 'BearerAuth',
+          specPointer: '/components/securitySchemes/BearerAuth',
           kind: SecuritySchemeKind.bearer,
           apiKeyName: null,
           apiKeyLocation: null,
@@ -232,6 +234,7 @@ describe('ClientModelService', () => {
     expect(client.securitySchemes).toEqual([
       {
         name: 'KeyAuth',
+        specPointer: '/components/securitySchemes/KeyAuth',
         kind: SecuritySchemeKind.apiKey,
         apiKeyName: 'X-Api-Key',
         apiKeyLocation: ParameterLocation.header,
