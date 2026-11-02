@@ -53,7 +53,7 @@ function summarise(diagnostics: readonly IDiagnostic[]): Array<Array<string | un
 }
 
 describe('UnhonouredKeyReportService', () => {
-  it('client_setings raises one Config/UndocumentedKey warning at its line suggesting client_settings', () => {
+  it('f2-acceptance-3: client_setings raises one Config/UndocumentedKey warning at its line suggesting client_settings', () => {
     const fixtureName = 'misspelled-client-settings.yml';
 
     expect(reportFixture(fixtureName)).toEqual([

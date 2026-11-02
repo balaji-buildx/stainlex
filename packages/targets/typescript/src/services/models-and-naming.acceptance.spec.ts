@@ -23,6 +23,11 @@ import { requireShape } from './unwritable-shape.spec-support.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
 );
+/**
+ * The fixture's config without the methods TypeScript cannot write until M1b, which its
+ * `stainless.yml` binds for the M1a end-to-end test.
+ */
+const fixtureConfigPath = join(fixtureDirectory, 'stainless.buildable.yml');
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -66,12 +71,12 @@ afterAll(() => {
  * Builds the acme M1 fixture through the real pipeline and writes its TypeScript SDK.
  *
  * @param specPath - the root spec, relative to the fixture directory.
- * @param configPath - the config, absolute; the fixture's own by default.
+ * @param configPath - the config, absolute; the fixture's buildable config by default.
  * @returns the SDK model, the written files and the findings.
  */
 async function buildFixture(
   specPath = 'openapi/models.yaml',
-  configPath = join(fixtureDirectory, 'stainless.yml'),
+  configPath = fixtureConfigPath,
 ): Promise<IFixtureBuild> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
@@ -115,7 +120,7 @@ async function buildFixture(
  */
 function writeConfigVariant(extraLines: string, replaced = '', replacement = ''): string {
   const configPath = join(temporaryDirectory, 'stainless.yml');
-  const fixtureConfig = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
+  const fixtureConfig = readFileSync(fixtureConfigPath, 'utf8');
   const variantConfig =
     replaced === '' ? fixtureConfig : fixtureConfig.replace(replaced, replacement);
   writeFileSync(configPath, `${variantConfig}${extraLines}`);

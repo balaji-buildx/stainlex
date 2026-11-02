@@ -127,6 +127,18 @@ describe('ConfigLoaderService', () => {
     ]);
   });
 
+  it('reads a JSON config to the same data as its YAML twin, with each key located (F2: YAML and JSON are both accepted)', () => {
+    const yaml = loadBytes('twin.yml', new TextEncoder().encode(source));
+    const json = loadBytes(
+      'twin.json',
+      new TextEncoder().encode(`${JSON.stringify(yaml.data, null, 2)}\n`),
+    );
+
+    expect(json.data).toEqual(yaml.data);
+    expect(json.positions.keyPaths()).toEqual(yaml.positions.keyPaths());
+    expect(json.positions.positionOf('organization.name')?.line).toBe(3);
+  });
+
   it('an unclosed YAML flow map in stainless.yml raises UserGeneratedFatalError at its line, never an exception', () => {
     const path = join(temporaryDirectory, 'broken.yml');
     writeFileSync(path, 'organization: {name: acme\nname: x\n');

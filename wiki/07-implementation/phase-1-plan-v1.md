@@ -295,3 +295,19 @@ The v1 text above is kept as approved. These corrections come from executing M0.
   interrupts one (G39).
 - **§8 verification.** The M0 end-to-end test has passed on Windows. The Linux leg has not been run; it
   needs a Linux run or M3's CI.
+
+## Errata (M1a execution, 2026-11-02)
+
+The [M1 design](phase-1/m1-design-v1.md) (D29–D42) splits M1 into M1a, the pipeline, and M1b, real
+APIs building. These corrections are its §9 fixes to this plan.
+
+- **§4 build order, step 3.** F4's second half is the ignore rules only. `fail_on` is a CLI flag
+  (`--fail-on`) and never a `stainless.yml` key ([D39](../06-decisions/decision-log-phase-1.md)).
+- **§4 acceptance, F7 acceptance 5.** It is checked both ways, not on the synthetic fixture only: on
+  `test/fixtures/acme/m1/` against its committed list of exported type names (M1a), and on
+  Anthropic's `api.md` as the parity case `surface.api-md-type-names` (M1b).
+- **§1, §6, §8 and §9, lithic-node.** The real-SDK parity reference is the Anthropic TypeScript SDK
+  0.85.0 ([D27](../06-decisions/decision-log-phase-1.md)), and the parity check starts at M0 and grows
+  each milestone ([D26](../06-decisions/decision-log-phase-1.md)). Read "lithic-node" as that reference.
+- **§8 verification, M1a.** The M1a pipeline is proven end to end by
+  `test/e2e/m1a-pipeline.e2e.spec.ts`, beside each feature's named acceptance tests.

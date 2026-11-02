@@ -24,7 +24,10 @@ export interface IJsonReport {
   diagnostics: readonly IDiagnostic[];
   /** The targets written. */
   writtenTargets: readonly IWrittenTarget[];
-  /** The targets not written because a lint or test step failed. */
+  /**
+   * The targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`) or
+   * a failed lint or test step.
+   */
   failedTargets: readonly string[];
   /** The deliberate failure that ended the run, or `null`. */
   error: IJsonReportError | null;

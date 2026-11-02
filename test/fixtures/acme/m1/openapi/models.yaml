@@ -1,4 +1,6 @@
 # The acme M1 models spec: F7's declared, shared, alias and x-stainless-model models and inferred names.
+# Also four shapes TypeScript writes only from M1b: two path parameters, query and body together,
+# properties beside additionalProperties, and a union response (the M1a e2e test).
 # openapi/root.yaml is the split twin of the M0 spec (F1) and stays as it is.
 openapi: 3.0.3
 info:
@@ -109,6 +111,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Card'
+  /accounts/{account_id}/cards/{card_id}:
+    get:
+      operationId: getAccountCard
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One card of the account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}/freeze:
+    post:
+      operationId: freezeCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: notify
+          in: query
+          schema:
+            type: boolean
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+                metadata:
+                  type: object
+                  properties:
+                    source:
+                      type: string
+                  additionalProperties:
+                    type: string
+      responses:
+        '200':
+          description: The frozen card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /payment_sources/{source_id}:
+    get:
+      operationId: getPaymentSource
+      parameters:
+        - name: source_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A card or a bank account.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Card'
+                  - $ref: '#/components/schemas/BankAccount'
   /api_keys:
     post:
       operationId: createApiKey
@@ -180,6 +259,16 @@ components:
           $ref: '#/components/schemas/Merchant'
         billing_address:
           $ref: '#/components/schemas/Address'
+    BankAccount:
+      type: object
+      required:
+        - id
+        - sort_code
+      properties:
+        id:
+          type: string
+        sort_code:
+          type: string
     Merchant:
       x-stainless-model: cards.merchant
       type: object

@@ -33,8 +33,10 @@ page.
 **Status** doubles as the build tracker. Every page's front-matter carries `status: specified | in-progress | built`.
 The `in-progress` features are the ones the M0 walking skeleton built in part
 ([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)), whose scope table says how much of
-each, and F8, which M1a started; its page ends with an **M1a status** note. F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where
-it departs from the page; F37's note gives the M0 limit that stands in for it.
+each, and F8, which M1a started. M1a built F1, F2 and F5 (`built`). F2, F3, F4, F6, F7 and F8 end with
+an **M1a status** note on what M1a built and what is left, and F42's status note covers M1a too.
+F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where it
+departs from the page; F37's note gives the M0 limit that stands in for it.
 
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
@@ -47,7 +49,7 @@ documented key at exactly one owning feature.
 | # | Feature | Area | Phase | Status |
 |---|---|---|---|---|
 | **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | built |
-| **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | in-progress |
+| **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | built |
 | **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | in-progress |
 | **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | in-progress |
 | **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | built |

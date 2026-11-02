@@ -59,7 +59,7 @@ export class DiagnosticsReporterService {
       ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
       ...outcome.failedTargets.map(
         (target) =>
-          `Did not write ${target}: its lint or test step failed, so its output path is unchanged.`,
+          `Did not write ${target}: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.`,
       ),
       this.renderSummary(outcome),
     ];

@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto';
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -9,122 +7,52 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 
-import {
-  ChildProcessService,
-  childProcessKillGraceMs,
-  EnvService,
-  type IChildProcessOutcome,
-} from '@stainlex/core';
-import { createMockServerModule } from '@stainlex/mock-server';
+import type { IChildProcessOutcome } from '@stainlex/core';
 import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import {
+  copyFixture as copyFixtureTo,
+  hashTree,
+  listFiles,
+  repositoryRoot,
+  resolveSuiteScratchRoot,
+  runBin,
+  runCli,
+  runGeneratedTests,
+  runTool,
+  testTimeoutMs,
+} from './e2e-support.js';
+
 /**
- * The M0 acceptance criterion (phase 1 plan §3), end to end: an unchanged `stainless.yml` and spec,
+ * The M0 acceptance criterion (phase 1 plan �3), end to end: an unchanged `stainless.yml` and spec,
  * `stainlex build`, and a TypeScript SDK that type-checks, passes its own tests against Prism, is
  * byte-identical on rebuild, and has every unhonoured key reported.
  *
- * The CLI runs from its build output under plain Node (`apps/cli/dist/main.js`), exactly as a user
- * runs it; `pnpm check` builds before it runs this suite.
- *
- * Each scenario copies the fixture into `test/e2e/.tmp/<scenario>`, except 4c, which copies it under
- * the operating system's temp directory, outside the repository with no `node_modules` above it: a
- * build's lint and test steps take their toolchain from stainlex's own installation (ruling G42),
- * so where the SDK is written must not matter. Steps 2 and 3 run tsc and Jest on the output
+ * Each scenario copies the fixture into `test/e2e/.tmp/m0/<scenario>`, except 4c, which copies it
+ * under the operating system's temp directory, outside the repository with no `node_modules` above
+ * it: a build's lint and test steps take their toolchain from stainlex's own installation (ruling
+ * G42), so where the SDK is written must not matter. Steps 2 and 3 run tsc and Jest on the output
  * directly, from stainlex's root `node_modules`, as a developer working inside the repository
- * would.
- *
- * Every child process runs asynchronously through `ChildProcessService`, with a time limit that
- * kills its whole process tree. A blocking spawn would stop the event loop that drains Prism's
- * output, and a hung Jest or Prism would hang the suite instead of failing it. A timed-out CLI is
- * sent SIGTERM first and given a longer grace than its own, so it can kill its own check commands
- * (which run in their own process groups) before its group is killed.
+ * would. How the CLI and the toolchain run is in `e2e-support.ts`.
  */
 
-const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
-const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
 const fixtureDirectory = join(repositoryRoot, 'test/fixtures/acme/m0');
-const scratchRoot = join(repositoryRoot, 'test/e2e/.tmp');
+const scratchRoot = resolveSuiteScratchRoot('m0');
 const hostedCheckerPath = join(repositoryRoot, 'tools/check-no-hosted-stainless.mjs');
 const outputRelativePath = 'out/typescript';
-const nodeRequire = createRequire(import.meta.url);
-const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs * 5);
-
-/** How long one child process may run before its tree is killed and the test fails. */
-const childTimeoutMs = 240_000;
-
-/** A test's own limit: above one child's and its kill grace, so the child's timeout reports a hang. */
-const testTimeoutMs = 300_000;
-
-/**
- * The cap on the CLI's kept output: its `--format json` document, a few KB for this fixture. A
- * document cut by the cap would fail `JSON.parse` loudly rather than pass silently.
- */
-const cliOutputLimitChars = 1_000_000;
-
-/** The cap on other commands' kept output: enough to read a failure. */
-const toolOutputLimitChars = 20_000;
 
 /**
  * Copies the acme fixture, workspace file included, into a fresh scratch directory.
  *
- * @param scenario - the scratch directory's path below `test/e2e/.tmp`.
+ * @param scenario - the scratch directory's path below `test/e2e/.tmp/m0`.
  * @returns the scratch directory.
  */
 function copyFixture(scenario: string): string {
-  const directory = join(scratchRoot, scenario);
-  rmSync(directory, { recursive: true, force: true });
-  cpSync(fixtureDirectory, directory, { recursive: true });
-  return directory;
-}
-
-/**
- * Runs the built `stainlex` CLI under plain Node.
- *
- * @param cwd - where it runs.
- * @param args - the command line after `stainlex`.
- * @returns how it ended and what it printed.
- */
-function runCli(cwd: string, args: readonly string[]): Promise<IChildProcessOutcome> {
-  return childProcessService.run({
-    command: process.execPath,
-    args: [cliPath, ...args],
-    cwd,
-    environment: {},
-    timeoutMs: childTimeoutMs,
-    outputLimitChars: cliOutputLimitChars,
-  });
-}
-
-/**
- * Runs a package bin from stainlex's root installation, the way the build's check steps do.
- *
- * @param bin - the bin's module specifier, for example `typescript/bin/tsc`.
- * @param args - its arguments.
- * @param cwd - where it runs.
- * @param environment - variables to set on top of the inherited environment.
- * @returns how it ended and what it printed.
- */
-function runBin(
-  bin: string,
-  args: readonly string[],
-  cwd: string,
-  environment: Readonly<Record<string, string>> = {},
-): Promise<IChildProcessOutcome> {
-  return childProcessService.run({
-    command: process.execPath,
-    args: [nodeRequire.resolve(bin), ...args],
-    cwd,
-    environment,
-    timeoutMs: childTimeoutMs,
-    outputLimitChars: toolOutputLimitChars,
-  });
+  return copyFixtureTo(fixtureDirectory, join(scratchRoot, scenario));
 }
 
 /**
@@ -134,59 +62,11 @@ function runBin(
  * @returns how it ended and what it printed.
  */
 function runHostedCheck(sdkPath: string): Promise<IChildProcessOutcome> {
-  return childProcessService.run({
-    command: process.execPath,
-    args: [hostedCheckerPath, '--root', sdkPath, '--sdk-output'],
-    cwd: repositoryRoot,
-    environment: {},
-    timeoutMs: childTimeoutMs,
-    outputLimitChars: toolOutputLimitChars,
-  });
-}
-
-/**
- * Lists every file below a directory as a POSIX path relative to it.
- *
- * @param root - the directory.
- * @returns the paths, sorted by code unit.
- */
-function listFiles(root: string): string[] {
-  return readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
-    .sort();
-}
-
-/**
- * Hashes a tree: SHA-256 over its sorted `(path, bytes)` pairs.
- *
- * @param root - the directory.
- * @returns the hex digest.
- */
-function hashTree(root: string): string {
-  const hash = createHash('sha256');
-  for (const path of listFiles(root)) {
-    hash.update(`${path}\0`);
-    hash.update(readFileSync(join(root, path)));
-    hash.update('\0');
-  }
-  return hash.digest('hex');
-}
-
-/**
- * Asks the operating system for a free localhost port.
- *
- * @returns the port, already released.
- */
-async function findFreePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  if (address === null || typeof address === 'string') {
-    throw new Error('no TCP address was assigned');
-  }
-  return address.port;
+  return runTool(
+    process.execPath,
+    [hostedCheckerPath, '--root', sdkPath, '--sdk-output'],
+    repositoryRoot,
+  );
 }
 
 /**
@@ -291,32 +171,16 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   it(
     '3. with Prism on the bundled spec, Jest runs out/typescript/tests with TEST_API_BASE_URL and all 4 tests pass',
     async () => {
-      const { mockServer } = createMockServerModule();
-      const handle = await mockServer.start(
-        join(outputPath, 'scripts/mock-spec.json'),
-        await findFreePort(),
-      );
-      try {
-        // The full result is read from a file: only a bounded tail of a child's output is kept.
-        const resultPath = join(mainDirectory, 'jest-result.json');
-        const run = await runBin(
-          'jest/bin/jest',
-          ['--ci', '--json', `--outputFile=${resultPath}`, 'tests'],
-          outputPath,
-          { TEST_API_BASE_URL: handle.baseUrl },
-        );
-        expect(run.timedOut).toBe(false);
-        expect(run.exitCode).toBe(0);
-        const report: unknown = JSON.parse(readFileSync(resultPath, 'utf8'));
-        expect(report).toMatchObject({
-          success: true,
-          numTotalTests: 4,
-          numPassedTests: 4,
-          numFailedTests: 0,
-        });
-      } finally {
-        await handle.stop();
-      }
+      const resultPath = join(mainDirectory, 'jest-result.json');
+      const { run, report } = await runGeneratedTests(outputPath, resultPath);
+      expect(run.timedOut).toBe(false);
+      expect(run.exitCode).toBe(0);
+      expect(report).toMatchObject({
+        success: true,
+        numTotalTests: 4,
+        numPassedTests: 4,
+        numFailedTests: 0,
+      });
     },
     testTimeoutMs,
   );
@@ -372,7 +236,7 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
       const outsideRoot = mkdtempSync(join(tmpdir(), 'stainlex-e2e-outside-'));
       try {
         const directory = join(outsideRoot, 'acme');
-        cpSync(fixtureDirectory, directory, { recursive: true });
+        copyFixtureTo(fixtureDirectory, directory);
         const run = await runCli(directory, ['build', '--format', 'json']);
         expect(run.stdout).not.toMatch(/"code": "(LinterCommandError|TestCommandError)"/);
         expect(run.exitCode).toBe(0);

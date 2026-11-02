@@ -1,4 +1,6 @@
 # yaml-language-server: $schema=https://app.stainless.com/config.schema.json
+# accounts.cards.retrieve, cards.freeze and payment_sources.retrieve are shapes TypeScript cannot
+# write until M1b (Unsupported/NotYetWritten); stainless.buildable.yml leaves them out.
 organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }
 environments: { production: https://api.acme.example }
 client_settings:
@@ -13,6 +15,10 @@ resources:
       retrieve: get /accounts/{account_id}
       create: post /accounts
       list: get /accounts
+    subresources:
+      cards:
+        methods:
+          retrieve: get /accounts/{account_id}/cards/{card_id}
   cards:
     models:
       card: '#/components/schemas/Card'
@@ -20,6 +26,10 @@ resources:
     methods:
       issue: post /cards
       retrieve: get /cards/{card_id}
+      freeze: post /cards/{card_id}/freeze
+  payment_sources:
+    methods:
+      retrieve: get /payment_sources/{source_id}
   api_keys:
     methods:
       create: post /api_keys

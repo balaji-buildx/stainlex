@@ -1,0 +1,229 @@
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  ChildProcessService,
+  childProcessKillGraceMs,
+  EnvService,
+  type IChildProcessOutcome,
+} from '@stainlex/core';
+import { createMockServerModule } from '@stainlex/mock-server';
+
+/**
+ * What the end-to-end suites share: running the built CLI and the toolchain as child processes,
+ * copying a fixture into a scratch directory, hashing an output tree and running a generated SDK's
+ * own tests against Prism.
+ *
+ * The CLI runs from its build output under plain Node (`apps/cli/dist/main.js`), exactly as a user
+ * runs it; `pnpm check` builds before it runs the suites.
+ *
+ * Every child process runs asynchronously through `ChildProcessService`, with a time limit that
+ * kills its whole process tree. A blocking spawn would stop the event loop that drains Prism's
+ * output, and a hung Jest or Prism would hang the suite instead of failing it. A timed-out CLI is
+ * sent SIGTERM first and given a longer grace than its own, so it can kill its own check commands
+ * (which run in their own process groups) before its group is killed.
+ *
+ * Each suite copies its fixture below its own directory under `test/e2e/.tmp`, so suites that run
+ * in parallel never clear each other's scratch copies.
+ */
+
+export const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
+const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
+const scratchRoot = join(repositoryRoot, 'test/e2e/.tmp');
+const nodeRequire = createRequire(import.meta.url);
+const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs * 5);
+
+/** How long one child process may run before its tree is killed and the test fails. */
+const childTimeoutMs = 240_000;
+
+/** A test's own limit: above one child's and its kill grace, so the child's timeout reports a hang. */
+export const testTimeoutMs = 300_000;
+
+/**
+ * The cap on the CLI's kept output: its `--format json` document, a few KB for a fixture. A
+ * document cut by the cap would fail `JSON.parse` loudly rather than pass silently.
+ */
+const cliOutputLimitChars = 1_000_000;
+
+/** The cap on other commands' kept output: enough to read a failure. */
+const toolOutputLimitChars = 20_000;
+
+/** What a run of a generated SDK's own Jest suite against Prism reported. */
+export interface IGeneratedTestRun {
+  /** How Jest ended and what it printed. */
+  run: IChildProcessOutcome;
+  /** Jest's `--json` result, read from its output file; `null` when Jest wrote none. */
+  report: unknown;
+}
+
+/**
+ * Returns a suite's scratch directory, `test/e2e/.tmp/<suite>`.
+ *
+ * @param suite - the suite's directory name.
+ * @returns the directory; it is not created.
+ */
+export function resolveSuiteScratchRoot(suite: string): string {
+  return join(scratchRoot, suite);
+}
+
+/**
+ * Copies a fixture, workspace file included, into a fresh scratch directory.
+ *
+ * @param fixtureDirectory - the fixture.
+ * @param directory - the scratch directory; anything already there is removed first.
+ * @returns the scratch directory.
+ */
+export function copyFixture(fixtureDirectory: string, directory: string): string {
+  rmSync(directory, { recursive: true, force: true });
+  cpSync(fixtureDirectory, directory, { recursive: true });
+  return directory;
+}
+
+/**
+ * Runs the built `stainlex` CLI under plain Node.
+ *
+ * @param cwd - where it runs.
+ * @param args - the command line after `stainlex`.
+ * @returns how it ended and what it printed.
+ */
+export function runCli(cwd: string, args: readonly string[]): Promise<IChildProcessOutcome> {
+  return childProcessService.run({
+    command: process.execPath,
+    args: [cliPath, ...args],
+    cwd,
+    environment: {},
+    timeoutMs: childTimeoutMs,
+    outputLimitChars: cliOutputLimitChars,
+  });
+}
+
+/**
+ * Runs a package bin from stainlex's root installation, the way the build's check steps do.
+ *
+ * @param bin - the bin's module specifier, for example `typescript/bin/tsc`.
+ * @param args - its arguments.
+ * @param cwd - where it runs.
+ * @param environment - variables to set on top of the inherited environment.
+ * @returns how it ended and what it printed.
+ */
+export function runBin(
+  bin: string,
+  args: readonly string[],
+  cwd: string,
+  environment: Readonly<Record<string, string>> = {},
+): Promise<IChildProcessOutcome> {
+  return childProcessService.run({
+    command: process.execPath,
+    args: [nodeRequire.resolve(bin), ...args],
+    cwd,
+    environment,
+    timeoutMs: childTimeoutMs,
+    outputLimitChars: toolOutputLimitChars,
+  });
+}
+
+/**
+ * Runs any command as a child process under the suite's time and output limits.
+ *
+ * @param command - the executable.
+ * @param args - its arguments.
+ * @param cwd - where it runs.
+ * @returns how it ended and what it printed.
+ */
+export function runTool(
+  command: string,
+  args: readonly string[],
+  cwd: string,
+): Promise<IChildProcessOutcome> {
+  return childProcessService.run({
+    command,
+    args,
+    cwd,
+    environment: {},
+    timeoutMs: childTimeoutMs,
+    outputLimitChars: toolOutputLimitChars,
+  });
+}
+
+/**
+ * Lists every file below a directory as a POSIX path relative to it.
+ *
+ * @param root - the directory.
+ * @returns the paths, sorted by code unit.
+ */
+export function listFiles(root: string): string[] {
+  return readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
+    .sort();
+}
+
+/**
+ * Hashes a tree: SHA-256 over its sorted `(path, bytes)` pairs.
+ *
+ * @param root - the directory.
+ * @returns the hex digest.
+ */
+export function hashTree(root: string): string {
+  const hash = createHash('sha256');
+  for (const path of listFiles(root)) {
+    hash.update(`${path}\0`);
+    hash.update(readFileSync(join(root, path)));
+    hash.update('\0');
+  }
+  return hash.digest('hex');
+}
+
+/**
+ * Asks the operating system for a free localhost port.
+ *
+ * @returns the port, already released.
+ */
+async function findFreePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  if (address === null || typeof address === 'string') {
+    throw new Error('no TCP address was assigned');
+  }
+  return address.port;
+}
+
+/**
+ * Runs a generated SDK's own Jest suite against Prism serving its bundled spec, with
+ * `TEST_API_BASE_URL` pointing at it.
+ *
+ * @param outputPath - the generated SDK.
+ * @param resultPath - where Jest writes its full `--json` result: only a bounded tail of a child's
+ *   output is kept.
+ * @returns how Jest ended and its result, `null` when it wrote none.
+ */
+export async function runGeneratedTests(
+  outputPath: string,
+  resultPath: string,
+): Promise<IGeneratedTestRun> {
+  const { mockServer } = createMockServerModule();
+  const handle = await mockServer.start(
+    join(outputPath, 'scripts/mock-spec.json'),
+    await findFreePort(),
+  );
+  try {
+    const run = await runBin(
+      'jest/bin/jest',
+      ['--ci', '--json', `--outputFile=${resultPath}`, 'tests'],
+      outputPath,
+      { TEST_API_BASE_URL: handle.baseUrl },
+    );
+    const report: unknown = existsSync(resultPath)
+      ? JSON.parse(readFileSync(resultPath, 'utf8'))
+      : null;
+    return { run, report };
+  } finally {
+    await handle.stop();
+  }
+}

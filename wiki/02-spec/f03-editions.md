@@ -106,6 +106,11 @@ reproducible (P3).
 3. `edition: 2026-13-01` fails with `Config/UnknownEdition` listing the five valid dates.
 4. A workspace pinned to version X, built with version Y, stops before writing any file.
 
+**M1a status** (2026-11-02, `in-progress`). Acceptance 2, 3 and 4 pass as tests named
+`f3-acceptance-N`, and so does the SDK-model half of acceptance 1 (per-endpoint security on,
+`typescript.2025-10-08`). Its output half, yarn written as the package manager, is TypeScript output
+that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `in-progress` until then.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.

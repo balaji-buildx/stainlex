@@ -424,7 +424,7 @@ describe('CliProgramService', () => {
     expect(pretty.reporter.stderr).toContain('error: The typescript target has no output path.');
   });
 
-  it('says a target whose checks failed was not written, and exits 1', async () => {
+  it('says a failed target was not written, naming both causes, and exits 1', async () => {
     const outcome: IBuildOutcome = {
       ...passingOutcome,
       failedTargets: ['typescript'],
@@ -437,7 +437,7 @@ describe('CliProgramService', () => {
 
     expect(exitCode).toBe(ExitCode.failed);
     expect(reporter.stdout).toContain(
-      'Did not write typescript: its lint or test step failed, so its output path is unchanged.',
+      'Did not write typescript: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.',
     );
   });
 

@@ -177,6 +177,20 @@ source settles it.
      list `exported-type-names.json`, each row naming the F7 rule it comes from;
    - on Anthropic's `api.md`, as the parity case `surface.api-md-type-names` (M1b).
 
+**M1a status** (2026-11-02, `in-progress`). M1a tasks 15–17 built the type references (primitives,
+objects, arrays, unions, enums and constants), declared, shared, alias and `x-stainless-model` models,
+inferred and nested names, `custom_casings`, title versus ref naming, and normalizers V1 and V2.
+Acceptance 1–4 pass as tests named `f7-acceptance-N`, and so does acceptance 5's synthetic half. The
+synthetic fixture builds with its `stainless.buildable.yml`; its `stainless.yml` also binds shapes
+TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
+- acceptance 5's parity half, Anthropic's `api.md` names (`surface.api-md-type-names`, M1b);
+- in TypeScript, unions and enums ([F21](f21-typescript.md)), properties beside
+  `additionalProperties` (D41) and the `x-stainless-naming` override, all M1b; until then the writer
+  refuses each with `Unsupported/NotYetWritten`;
+- models declared under a subresource, refused with `Config/NotYetHonoured` (rulings M41 and M43:
+  11 of the 17 real configs declare them, so M1b must read them);
+- the four V1/V2 differences that no source pins yet (task 17's rulings above).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F3](f03-editions.md), [F5](f05-openapi-transforms.md)

@@ -148,10 +148,14 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   lands.
 - **Signals.** SIGINT exits `130` and SIGTERM `143`, the POSIX `128 + n` convention, after every child
   process stainlex started has been stopped (G39). Exit codes `0`–`3` describe a normal run.
-- **Acceptance 1** needs a workspace file naming `output_path` in M0. Without one, `build` stops with
-  `missingOutputPath` (exit `2`); M0 invents no default output path, which is an M1 decision (G35).
-- **Acceptance 2:** the Note for the workspace `project` key is deferred to M1 with the rest of F2's
-  discovery Notes (R14).
+- **Acceptance 1** cannot pass in phase 1: it needs a default output path, and none is invented.
+  Without a workspace file naming `output_path`, `build` stops with `missingOutputPath` (exit `2`)
+  and an actionable message (G35, [D36](../06-decisions/decision-log-phase-1.md)). So F42 stays
+  `in-progress`, with the commands still to land in later phases.
+- **Acceptances 2–5 pass** as tests named `f42-acceptance-N`. 2 and 4 are in the M1a end-to-end test
+  (`test/e2e/m1a-pipeline.e2e.spec.ts`): a workspace file with `project: acme` gives one
+  `Migration/HostedServiceKey` Note and writes to its `output_path`, and two builds of the same
+  inputs write byte-identical trees.
 - **`--fail-on` and `build`.** A build that stops before the SDK model (an invalid config or spec,
   nothing written) fails whatever `--fail-on` says. `lint` follows `--fail-on` alone (G45).
 - **`--format json`** prints one JSON document on stdout, two-space indented with a final LF, keys in
@@ -167,7 +171,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 | `isFailing` | `true` exactly when the run's own exit code is `1`: a diagnostic at or above `--fail-on`, a Fatal, or a failed step. A deliberate failure that exits `2` (for example `missingOutputPath`) is `false`, with the failure in `error`. A signal that interrupts the run after the result is printed exits `130` or `143` and does not change the printed value |
 | `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
 | `writtenTargets` | one `{ target, outputPath, fileCount }` per target written |
-| `failedTargets` | the names of targets not written because a lint or test step failed |
+| `failedTargets` | the names of targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`, [F4](f04-diagnostics.md)) or a failed lint or test step |
 | `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
 
 - **Paths are relative to the workspace root** (the workspace file's project directory, or the

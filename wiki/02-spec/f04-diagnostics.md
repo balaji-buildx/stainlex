@@ -183,11 +183,18 @@ code, except at Fatal severity.
 4. `--format json` output for the same inputs is byte-identical across two runs.
 5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
 
+**M1a status** (2026-11-02, `in-progress`). Every acceptance criterion passes as a test named
+`f4-acceptance-N`: config plan task 5 built the ignore rules (the three `location` forms, stale-ignore
+Notes, refusing to ignore a Fatal), and task 1 the catalogue generated from this page. F4 stays
+`in-progress` for one requirement no M1 task builds: a `fix` is a suggested edit only, never a
+machine-applicable patch (Must do, Beyond Stainless). `ReadmeExample/TypeCheckFailed` is
+[F34](f34-readme-and-repo-scaffolding.md)'s, below.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
 - **Built:** `IDiagnostic`, the collector and its ordering, the JSON form, `--fail-on`, and a catalogue
-  of the codes M0 raises. Ignore rules land in M1. `fail_on` is CLI-only and never a config key ([D39](../06-decisions/decision-log-phase-1.md)).
+  of the codes M0 raises. Ignore rules landed in M1a (above). `fail_on` is CLI-only and never a config key ([D39](../06-decisions/decision-log-phase-1.md)).
 - **Added to the M0 catalogue:** `OAS/DuplicateKey` (R24) and Stainless's `OAS/NotValid` (R25), both
   Error (`OAS/NotValid` is a Warning for a missing `info.version` alone,
   [D28](../06-decisions/decision-log-phase-1.md)), owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,

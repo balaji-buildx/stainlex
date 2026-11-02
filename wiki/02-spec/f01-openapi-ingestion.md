@@ -116,8 +116,9 @@ workspace file ([F2](f02-config-file.md)).
 
 **Status** (`built`). Every acceptance criterion has a passing test named `f1-acceptance-N`, except
 that criterion 4 is covered at the loader (the fetcher is called zero times). Its CLI half, that
-`stainlex build` itself makes no request without the flag, is owned by model plan task 21, where
-`--allow-remote-refs` is added to the CLI. The spec is read as far as the typed subset: unsupported-construct
+the CLI itself makes no request without the flag, landed with `--allow-remote-refs` in model plan
+task 21: `cli-program.acceptance.spec.ts` checks that a remote `$ref` is refused without the flag and
+fetched with it. The spec is read as far as the typed subset: unsupported-construct
 warnings cover schemas in `paths` and `components` (schemas, parameters, request bodies, responses) and
 run after normalisation today, moving after the transforms with F5. Schemas under `webhooks` are not in the
 typed subset yet, so they are not checked until F17 reads them.

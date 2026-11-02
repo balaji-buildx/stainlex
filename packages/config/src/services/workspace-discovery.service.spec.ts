@@ -103,7 +103,7 @@ afterEach(() => {
 });
 
 describe('WorkspaceDiscoveryService', () => {
-  it('finds .stainless/workspace.json two levels up and resolves openapi_spec relative to it', () => {
+  it('f2-acceptance-2: finds .stainless/workspace.json two levels up and resolves openapi_spec relative to it', () => {
     const root = createTree({
       '.git/': '',
       '.stainless/workspace.json': JSON.stringify({
