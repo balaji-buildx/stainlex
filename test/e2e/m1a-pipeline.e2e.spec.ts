@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { IChildProcessOutcome, IWrittenTarget } from '@stainlex/core';
+import type { IChildProcessOutcome } from '@stainlex/core';
+import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -14,6 +15,9 @@ import {
   runGeneratedTests,
   testTimeoutMs,
 } from './e2e-support.js';
+import type { IJsonReport } from '../../apps/cli/src/interfaces/i-json-report.js';
+import { cliResultSchema } from '../../apps/cli/src/schemas/cli-result.schema.js';
+import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
 
 /**
  * The M1a pipeline, end to end (model plan task 24, design §3C): on the acme M1 fixture, `lint`
@@ -39,57 +43,26 @@ const buildableConfigPath = 'stainless.buildable.yml';
 /** The codes only `build` can raise: its target's check commands, which `lint` never runs. */
 const checkCommandCodes = ['LinterCommandError', 'TestCommandError'];
 
-/** Where a reported finding sits in the spec. */
-interface IReportedSpecLocation {
-  file: string;
-  jsonPointer: string;
-}
-
-/** Where a reported finding sits in the config. */
-interface IReportedConfigLocation {
-  file: string;
-  keyPath: string;
-}
-
-/** A reported finding's location: the spec, the config or both. */
-interface IReportedLocation {
-  spec: IReportedSpecLocation | null;
-  config: IReportedConfigLocation | null;
-}
-
-/** One finding as `--format json` prints it (F4's JSON shape). */
-interface IReportedDiagnostic {
-  code: string;
-  severity: string;
-  message: string;
-  location: IReportedLocation;
-  target: string | null;
-}
-
-/** The deliberate failure that ended a run. */
-interface IReportedError {
-  code: string;
-  message: string;
-  exitCode: number;
-}
-
-/** The `--format json` result of one `lint` or `build` (F42's result schema v1). */
-interface ICliResult {
-  isFailing: boolean;
-  diagnostics: IReportedDiagnostic[];
-  writtenTargets: IWrittenTarget[];
-  failedTargets: string[];
-  error: IReportedError | null;
-}
-
-/** One CLI run: how it ended and its parsed result. */
+/** One CLI run: how it ended and its result, validated against the published result schema. */
 interface ICliRun {
   outcome: IChildProcessOutcome;
-  result: ICliResult;
+  result: IJsonReport;
 }
 
+/** One `Unsupported/NotYetWritten` finding the main config must raise. */
+interface IExpectedRefusal {
+  /** The JSON pointer of the spec node it is located at. */
+  jsonPointer: string;
+  /** The owner its message names. */
+  owner: string;
+}
+
+const ajv = new Ajv({ allErrors: true });
+const validateCliResult = ajv.compile(cliResultSchema);
+
 /**
- * Runs the CLI with `--format json` and parses its result.
+ * Runs the CLI with `--format json` and validates its result against `cliResultSchema`, the schema
+ * `stainlex schema --result` prints (F42 acceptance 5).
  *
  * @param cwd - where it runs.
  * @param args - the command line after `stainlex`, without `--format`.
@@ -97,7 +70,13 @@ interface ICliRun {
  */
 async function runJson(cwd: string, args: readonly string[]): Promise<ICliRun> {
   const outcome = await runCli(cwd, [...args, '--format', 'json']);
-  return { outcome, result: JSON.parse(outcome.stdout) as ICliResult };
+  const parsed: unknown = JSON.parse(outcome.stdout);
+  if (!validateCliResult(parsed)) {
+    throw new Error(
+      `the result does not fit the result schema: ${ajv.errorsText(validateCliResult.errors)}`,
+    );
+  }
+  return { outcome, result: parsed };
 }
 
 /**
@@ -106,9 +85,33 @@ async function runJson(cwd: string, args: readonly string[]): Promise<ICliRun> {
  * @param result - a `build` result.
  * @returns its other findings, in order.
  */
-function withoutCheckCommandFindings(result: ICliResult): IReportedDiagnostic[] {
+function withoutCheckCommandFindings(result: IJsonReport): IJsonReport['diagnostics'] {
   return result.diagnostics.filter(({ code }) => !checkCommandCodes.includes(code));
 }
+
+/**
+ * The endpoints `stainless.buildable.yml` leaves unbound, each an `Endpoint/NotConfigured` Note: the
+ * three methods TypeScript cannot write yet, and `get /internal/health`, which the fixture leaves
+ * unbound on purpose, as the M0 fixture does.
+ */
+const buildableUnboundPointers = [
+  '/paths/~1accounts~1{account_id}~1cards~1{card_id}/get',
+  '/paths/~1cards~1{card_id}~1freeze/post',
+  '/paths/~1payment_sources~1{source_id}/get',
+  '/paths/~1internal~1health/get',
+];
+
+/** The four refusals of the main config's build, in report order, each with its M1b owner. */
+const expectedRefusals: readonly IExpectedRefusal[] = [
+  { jsonPointer: '/paths/~1accounts~1{account_id}~1cards~1{card_id}/get', owner: 'F6, F21 (M1b)' },
+  { jsonPointer: '/paths/~1cards~1{card_id}~1freeze/post', owner: 'F19 (M1b)' },
+  {
+    jsonPointer:
+      '/paths/~1cards~1{card_id}~1freeze/post/requestBody/content/application~1json/schema/properties/metadata',
+    owner: 'F7 (M1b)',
+  },
+  { jsonPointer: '/paths/~1payment_sources~1{source_id}/get', owner: 'F21 (M1b)' },
+];
 
 describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
   let mainDirectory = '';
@@ -155,7 +158,9 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
 
   it('build fails only with Unsupported/NotYetWritten, each naming an M1b owner, and writes nothing', () => {
     const { outcome, result } = mainBuild;
-    const failures = result.diagnostics.filter(({ severity }) => severity !== 'note');
+    const failures = result.diagnostics.filter(
+      ({ severity }) => severity !== DiagnosticSeverity.note,
+    );
 
     expect(outcome.exitCode).toBe(1);
     expect(mainLint.outcome.exitCode).toBe(1);
@@ -165,20 +170,17 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
       failedTargets: ['typescript'],
       error: null,
     });
-    expect(failures.map(({ location }) => location.spec?.jsonPointer)).toEqual([
-      '/paths/~1accounts~1{account_id}~1cards~1{card_id}/get',
-      '/paths/~1cards~1{card_id}~1freeze/post',
-      '/paths/~1cards~1{card_id}~1freeze/post/requestBody/content/application~1json/schema/properties/metadata',
-      '/paths/~1payment_sources~1{source_id}/get',
-    ]);
-    for (const failure of failures) {
+    expect(failures.map(({ location }) => location.spec?.jsonPointer)).toEqual(
+      expectedRefusals.map(({ jsonPointer }) => jsonPointer),
+    );
+    failures.forEach((failure, index) => {
       expect(failure).toMatchObject({
         code: 'Unsupported/NotYetWritten',
         severity: 'error',
         target: 'typescript',
       });
-      expect(failure.message).toMatch(/\(M1b\)/);
-    }
+      expect(failure.message).toContain(`yet (${expectedRefusals[index]?.owner ?? ''}), so`);
+    });
     expect(existsSync(join(mainDirectory, outputRelativePath))).toBe(false);
   });
 
@@ -202,12 +204,19 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
         failedTargets: [],
         error: null,
       });
-      expect(result.diagnostics.map(({ severity }) => severity)).toEqual([
-        'note',
-        'note',
-        'note',
-        'note',
-      ]);
+      expect(
+        result.diagnostics.map(({ code, severity, location }) => ({
+          code,
+          severity,
+          jsonPointer: location.spec?.jsonPointer,
+        })),
+      ).toEqual(
+        buildableUnboundPointers.map((jsonPointer) => ({
+          code: 'Endpoint/NotConfigured',
+          severity: 'note',
+          jsonPointer,
+        })),
+      );
       const { run, report } = await runGeneratedTests(
         outputPath,
         join(buildableDirectory, 'jest-result.json'),
@@ -259,15 +268,17 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
       const { outcome, result } = await runJson(directory, ['build']);
 
       expect(outcome.exitCode).toBe(0);
-      expect(result.diagnostics.filter(({ message }) => message.includes('project'))).toMatchObject(
-        [
-          {
-            code: 'Migration/HostedServiceKey',
-            severity: 'note',
-            location: { config: { file: '.stainless/workspace.json', keyPath: 'project' } },
-          },
-        ],
-      );
+      expect(
+        result.diagnostics.filter(({ code }) => code === 'Migration/HostedServiceKey'),
+      ).toMatchObject([
+        {
+          severity: 'note',
+          location: { config: { file: '.stainless/workspace.json', keyPath: 'project' } },
+        },
+      ]);
+      expect(
+        result.diagnostics.filter(({ code }) => code !== 'Endpoint/NotConfigured'),
+      ).toHaveLength(1);
       expect(result.writtenTargets).toMatchObject([
         { target: 'typescript', outputPath: 'sdks/acme-typescript' },
       ]);

@@ -31,6 +31,8 @@ page.
 **Phase** is defined in [build order](../05-roadmap/build-order.md); phases 1–3 together are v1.0.
 
 **Status** doubles as the build tracker. Every page's front-matter carries `status: specified | in-progress | built`.
+A feature is `built` when every acceptance criterion and every Must-do the page owns pass; items the page
+assigns to another feature or milestone do not hold it back (ruling M74, M1a model plan ledger).
 The `in-progress` features are the ones the M0 walking skeleton built in part
 ([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)), whose scope table says how much of
 each, and F8, which M1a started. M1a built F1, F2 and F5 (`built`). F2, F3, F4, F6, F7 and F8 end with

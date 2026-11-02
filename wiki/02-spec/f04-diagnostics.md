@@ -186,8 +186,8 @@ code, except at Fatal severity.
 **M1a status** (2026-11-02, `in-progress`). Every acceptance criterion passes as a test named
 `f4-acceptance-N`: config plan task 5 built the ignore rules (the three `location` forms, stale-ignore
 Notes, refusing to ignore a Fatal), and task 1 the catalogue generated from this page. F4 stays
-`in-progress` for one requirement no M1 task builds: a `fix` is a suggested edit only, never a
-machine-applicable patch (Must do, Beyond Stainless). `ReadmeExample/TypeCheckFailed` is
+`in-progress` for one gap in a Must-do it owns (ruling M74): today a `fix` is only a suggested
+edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `ReadmeExample/TypeCheckFailed` is
 [F34](f34-readme-and-repo-scaffolding.md)'s, below.
 
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in

@@ -39,8 +39,10 @@ or `Config/InapplicableKey` [E].
 - `SpecReachabilityService`; `KeyOwnershipRegistryService.findNearestName`;
   `UnhonouredKeyReportService.resolveExtensionTier`.
 - `IExtensionDefinition.shape`, the `ExtensionShape` enum and `extensionShapeRules` constant.
-- `IExtensionScanTargets` (renamed from `extensionScanContext`), `IExtensionScanContext.writtenEndpoints`
-  and `writtenModelReferences`.
+- `IExtensionScanTargets` and the field `ISdkModelSource.extensionScanTargets` (renamed from
+  `extensionScanContext`), `IExtensionScanContext.writtenEndpoints` and `writtenModelReferences`.
+- `IExtensionFinding`, the `SpecNodeKind` enum and the `specNodeChildren` constant. None of the four
+  is a plan name.
 
 ## Task 15: unions, enums and type references
 
@@ -64,7 +66,7 @@ or `Config/InapplicableKey` [E].
   `IOpenApiModelExtension`.
 - Constants: `modelExtensionKeyRules`, `writerGlobalTypeNames`, `typeNamespace`.
 - TypeScript: `NestedTypeDeclarationService`, `ITypeMemberWriter`, `INestedTypeDeclaration`.
-- Fields: `IMethodModel.responseTypeName`, `ISdkModel.casing`, `ISdkModel.packageConstants`, the
+- Fields: `IObjectTypeReference.nestedName`, `IMethodModel.responseTypeName`, `ISdkModel.casing`, `ISdkModel.packageConstants`, the
   schema context's `modelNamesByShape`, `ownModelPointer` and `casing`, the build context's
   `declaredModelNames` and `claimedTypeNames`.
 - Spec support: `sdk-model-build.spec-support.ts`.

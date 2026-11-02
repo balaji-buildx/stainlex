@@ -80,10 +80,65 @@ UNCONFIRMED, with a ruling and its cost if wrong. Rulings M*n* are in
 folder. Each question closes when research confirms or replaces its fallback, which then becomes a
 decision. The research is planned before M1b.
 
-| # | Question | Where to look | Shipped fallback | Chosen by | State |
-|---|---|---|---|---|---|
-| Q11 | What output do the four normalizer differences no source pins change: changed meaning, inconsistent simplification, dropped intersection members and orphaned diagnostic locations? | archive.org `/docs/reference/editions/` and the changelog near 2026-05-06; public Stainless SDK diffs at the commit adopting edition 2026-05-06 | `v1` and `v2` behave alike for each of the four ([F7](../02-spec/f07-models-and-naming.md), task 17 rulings) | Task 17 (no numbered ruling); D34, D42 | UNCONFIRMED, research pending |
-| Q12 | What does Stainless do with an operation whose only response is `default`, and with a JSON success response that has no schema? | archive.org `/docs/openapi/requirements/`; public SDKs' `api.md` | A `default`-only response is `Response/OnlyDefaultResponse` (Error); a schemaless JSON response is typed `unknown` with `Schema/TypeMissing` (Warning) | M70; task 23 | UNCONFIRMED, research pending |
-| Q13 | How exactly are names inferred, what do `standalone_api` and `use_namespace_in_type_names` change, and how are JMESPath model values read? | `api.md` of public Stainless SDKs; archive.org `/docs/sdks/configure/` and the config reference | F7's stated patterns: models matched by schema shape, only the resource's own name as prefix, numbered fallbacks for clashes, `Unnamed<Role>` placeholders, nested `<Parent><Property>` names; `standalone_api` drops the prefix. A model value is a JSON pointer, a JSONPath or a bare schema name, else `Model/NotFound`; a JMESPath value reads as a bare name, so `OAS/ReferenceNotFound` | M14, M15, M16, M17, M30, M32, M33; task 16 | UNCONFIRMED, research pending |
-| Q14 | Where may `x-stainless-naming` stand, and does it take precedence over `custom_casings`? | archive.org `/docs/openapi/extensions/` | Read on a declared model's schema and on an operation. The planned precedence is that the config's `custom_casings` wins, but TypeScript refuses the override until M1b, so no output applies either yet | Task 20 (no numbered ruling) | UNCONFIRMED, research pending |
-| Q15 | What do `custom: true` and `suggest_all_potential_models` do, when is `Endpoint/NotSpecified` raised rather than `Endpoint/IsIgnored`, and is `x-stainless-auth` read under `components.securitySchemes`? | archive.org config reference, diagnostics and extensions pages | `custom: true` is refused until [F37](../02-spec/f37-custom-code-preservation.md); `suggest_all_potential_models` is a D22 Warning; `IsIgnored` is raised and `NotSpecified` reserved; `x-stainless-auth` is read from both the spec and the config, the config winning | M46, M56; tasks 18, 19 and 20 | UNCONFIRMED, research pending |
+Each question below gives where to look, the shipped fallback, the ruling or task that chose it,
+and a recommendation. All five are **UNCONFIRMED, research pending**.
+
+### Q11 — The four normalizer differences no source pins
+
+- **Question:** what output do changed meaning, inconsistent simplification, dropped intersection
+  members and orphaned diagnostic locations change between `v1` and `v2`?
+- **Where to look:** archive.org `/docs/reference/editions/` and the changelog near 2026-05-06;
+  public Stainless SDK diffs at the commit adopting edition 2026-05-06.
+- **Shipped fallback:** `v1` and `v2` behave alike for each of the four
+  ([F7](../02-spec/f07-models-and-naming.md), task 17 rulings).
+- **Chosen by:** ruling M75 (task 17); D34, D42.
+- **Recommendation:** keep the fallback; implement each difference as soon as a diff shows its output.
+
+### Q12 — A `default`-only response and a schemaless JSON response
+
+- **Question:** what does Stainless do with an operation whose only response is `default`, and with
+  a JSON success response that has no schema?
+- **Where to look:** archive.org `/docs/openapi/requirements/`; public SDKs' `api.md`.
+- **Shipped fallback:** a `default`-only response is `Response/OnlyDefaultResponse` (Error); a
+  schemaless JSON response is typed `unknown` with `Schema/TypeMissing` (Warning).
+- **Chosen by:** task 23 (no numbered ruling).
+- **Recommendation:** keep both; refusing beats guessing a success type.
+
+### Q13 — Inferred names, `standalone_api`, `use_namespace_in_type_names` and JMESPath values
+
+- **Question:** how exactly are names inferred, what do `standalone_api` and
+  `use_namespace_in_type_names` change, and how are JMESPath model values read?
+- **Where to look:** `api.md` of public Stainless SDKs; archive.org `/docs/sdks/configure/` and the
+  config reference.
+- **Shipped fallback:** F7's stated patterns: models matched by schema shape, only the resource's own
+  name as prefix, numbered fallbacks for clashes, `Unnamed<Role>` placeholders and nested
+  `<Parent><Property>` names; `standalone_api` drops the prefix. A model value is a JSON pointer, a
+  JSONPath or a bare schema name; a JMESPath value is read as a bare name and raises
+  `OAS/ReferenceNotFound`.
+- **Chosen by:** rulings M14, M15, M16, M17, M30, M32, M33; task 16.
+- **Recommendation:** check the patterns against Anthropic's `api.md` in M1b's parity case first,
+  since that measures the fallback directly.
+
+### Q14 — Where `x-stainless-naming` may stand, and its precedence
+
+- **Question:** where may `x-stainless-naming` stand, and does it take precedence over
+  `custom_casings`?
+- **Where to look:** archive.org `/docs/openapi/extensions/`.
+- **Shipped fallback:** read on a declared model's schema and on an operation. The planned
+  precedence is that the config's `custom_casings` wins, but TypeScript refuses the override until
+  M1b, so no output applies either yet.
+- **Chosen by:** ruling M76 (task 20).
+- **Recommendation:** settle it before F7 writes the override in M1b.
+
+### Q15 — `custom: true`, `suggest_all_potential_models`, `Endpoint/NotSpecified` and `x-stainless-auth`
+
+- **Question:** what do `custom: true` and `suggest_all_potential_models` do, when is
+  `Endpoint/NotSpecified` raised rather than `Endpoint/IsIgnored`, and is `x-stainless-auth` read
+  under `components.securitySchemes`?
+- **Where to look:** the archive.org config reference, diagnostics and extensions pages.
+- **Shipped fallback:** `custom: true` is refused until [F37](../02-spec/f37-custom-code-preservation.md);
+  `suggest_all_potential_models` is a D22 Warning; `IsIgnored` is raised and `NotSpecified`
+  reserved; `x-stainless-auth` is read from both the spec and the config, the config winning.
+- **Chosen by:** rulings M46, M56; tasks 18, 19 and 20.
+- **Recommendation:** keep the fallbacks; research `x-stainless-auth` first, because F11 honours it
+  in M1b.

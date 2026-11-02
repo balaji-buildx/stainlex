@@ -52,12 +52,24 @@ const cliOutputLimitChars = 1_000_000;
 /** The cap on other commands' kept output: enough to read a failure. */
 const toolOutputLimitChars = 20_000;
 
+/** The counts of Jest's `--json` result that the suites check. */
+export interface IJestSummary {
+  /** Whether every test suite passed. */
+  success: boolean;
+  /** How many tests ran. */
+  numTotalTests: number;
+  /** How many passed. */
+  numPassedTests: number;
+  /** How many failed. */
+  numFailedTests: number;
+}
+
 /** What a run of a generated SDK's own Jest suite against Prism reported. */
 export interface IGeneratedTestRun {
   /** How Jest ended and what it printed. */
   run: IChildProcessOutcome;
   /** Jest's `--json` result, read from its output file; `null` when Jest wrote none. */
-  report: unknown;
+  report: IJestSummary | null;
 }
 
 /**
@@ -219,8 +231,8 @@ export async function runGeneratedTests(
       outputPath,
       { TEST_API_BASE_URL: handle.baseUrl },
     );
-    const report: unknown = existsSync(resultPath)
-      ? JSON.parse(readFileSync(resultPath, 'utf8'))
+    const report = existsSync(resultPath)
+      ? (JSON.parse(readFileSync(resultPath, 'utf8')) as IJestSummary)
       : null;
     return { run, report };
   } finally {

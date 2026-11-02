@@ -28,7 +28,7 @@ import {
 } from './e2e-support.js';
 
 /**
- * The M0 acceptance criterion (phase 1 plan �3), end to end: an unchanged `stainless.yml` and spec,
+ * The M0 acceptance criterion (phase 1 plan §3), end to end: an unchanged `stainless.yml` and spec,
  * `stainlex build`, and a TypeScript SDK that type-checks, passes its own tests against Prism, is
  * byte-identical on rebuild, and has every unhonoured key reported.
  *

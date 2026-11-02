@@ -37,7 +37,8 @@ task report in the same folder. The source is `packages/sdk-model/src/interfaces
 - **Model-only (D31)**: carried for Go, Terraform, docs or code samples, proven at the SDK-model level
   ([D31](../../06-decisions/decision-log-phase-1.md)) and re-checked when those targets ship.
 
-Every collection is an ordered array, never a map, so two builds are deep-equal (P3). Type names are
+Every collection is an ordered array, so two builds are deep-equal (P3). The one map is raw JSON:
+`IReadmeExampleModel.params` (`IJsonObject`), whose keys keep the config's order. Type names are
 PascalCase in the model; resource, method, option and parameter names keep their config or wire
 spelling for each writer to case.
 
