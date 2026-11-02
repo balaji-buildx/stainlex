@@ -387,3 +387,8 @@ its owning task when Task 25 overturns the fallback.
   `composed-type.service.ts` is created in T28 and reused in T29 and methods T40;
   `union-variant.service.ts` in T27, extended in T34 and T35; `schema-extension.service.ts` in T33, extended
   in T35; `resourcePath` (T31) is read by T32's declared-name check; `IDeprecationModel` is M1a's.
+
+## Errata (Task 25 research)
+
+Kept in the [appendix](m1b-types-appendix-v1.md#errata-task-25-research) for the page budget. It activates
+27-R2, 33-R1, 33-R2, 33-R3 and 36-R2. The other research rows leave this plan's fallbacks standing.

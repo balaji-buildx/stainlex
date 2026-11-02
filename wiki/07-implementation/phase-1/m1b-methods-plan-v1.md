@@ -318,3 +318,20 @@ Researched in [proof plan Task 25](m1b-proof-plan-v1.md#task-25-the-d38-research
   Prism reject the generated test, so `build` fails with `TestCommandError`, never silently.
 - **Type consistency.** `method-request.service.ts` (T37) is extended in T38–T40 and T43;
   `test-value.service.ts` comes from types-plan T26; `parameter-style.service.ts` (T38) is reused by T41.
+
+## Errata (Task 25 research)
+
+Task 25 researched these rows on 2026-11-02 ([open questions](../../06-decisions/open-questions.md)
+Q11–Q29; [raw evidence 09](../../99-method/raw/09-m1b-research.md)). A fallback that the research confirms,
+or leaves unconfirmed, keeps its plan text and needs no follow-up.
+
+| Follow-up | State | What the research found |
+|---|---|---|
+| **39-R1** | **active** | `x-stainless-empty-object` is a named empty interface, `<Parent>.<Property>` (`EveryoneRule.Everyone {}`), in both request and response types. It is not `Record<string, never>`. Seen in Cloudflare against a nearby spec |
+| **40-R1** | **active** (parameter placement) | `x-stainless-param` on a parameter, through its schema, renames the argument (Anthropic `anthropic-beta` becomes `betas`). Honour it on parameters; M24 is superseded. If the parity build already writes `betas`, this only widens M24's wording. Whole non-object bodies and `false` were not seen, so that part of the fallback stands |
+| **40-R2** | **active** (schemaless only) | A JSON success response with no schema returns `APIPromise<void>` and sends `Accept: */*`. Both examples are DELETEs, so `void` on a GET is not confirmed. It is not `unknown` with `Schema/TypeMissing`. A `default`-only response is unconfirmed, so `Response/OnlyDefaultResponse` stays |
+| 37-R1 | inactive | Confirmed: `const { include, ...body } = params`, sent as `query: { include }, body`. With two path parameters, the last is positional |
+| 38-R1 | inactive | No source mentions `style` or `explode`; `query_settings` drives encoding |
+| 40-R3 | inactive | `Endpoint/NotSpecified` and `Endpoint/IsIgnored` share one trigger, and what decides between them is unconfirmed |
+| 42-R1 | inactive | Confirmed: `x-stainless-auth` is read on `components.securitySchemes`, and the config's `security_schemes` overrides it. An `apiKey` in the query is documented, but no TypeScript output was found. Inputs for T42: Anthropic merges the API-key header before the bearer token, and per-endpoint security is the default from edition 2026-01-30 |
+| 43-R1 | inactive | A page class is the PascalCased scheme `name` (Knock `EntriesCursor`). Plain `list` is matched, because real configs opt it out with `paginated: false` |

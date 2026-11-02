@@ -111,3 +111,17 @@ The MCP server has no editions of its own: it follows the TypeScript target's ed
   Nothing else documents it.
 - **`settings.normalizer`.** Whether it accepts values other than `v1` (for example `v2` on an older edition).
 - **Later editions.** Whether Stainless shipped any further editions after the 2026-05-18 wind-down.
+- **The four v2 fixes no source pins (researched 2026-11-02).** The `2026-05-06` entry lists the fixes:
+  - changed meaning;
+  - inconsistent simplification;
+  - dropped intersection members;
+  - orphaned diagnostic locations.
+
+  It gives no before-and-after output for any of them. The public adoption diffs found were turbopuffer's
+  "normalizer v2 while keeping Query inlined" commits. Each one bundles a config change with the switch,
+  so none of them isolates one of the four. These differences, and the kind of v1 union merging, remain
+  UNCONFIRMED. See [raw evidence 09](../99-method/raw/09-m1b-research.md) and
+  [open questions](../06-decisions/open-questions.md) Q11.
+- **Union variant naming (confirmed 2026-11-02).** The `2026-02-23` example falls back to the placeholder
+  `UnionVariant0`, so the numbering is 0-based. Its TypeScript example re-cases the title `CustomerPOBox`
+  as `Address.CustomerPoBox`.

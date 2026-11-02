@@ -143,7 +143,27 @@ Source: [X].
 - **`x-stainless-snippets` languages.** The example on [X] uses `node`. Whether other target names are
   accepted as keys is UNCONFIRMED.
 - **Precedence.** When both are present, the precedence between `x-stainless-naming` and `custom_casings`
-  is UNCONFIRMED.
+  is UNCONFIRMED. It is still unconfirmed after the 2026-11-02 research, which found no source that states it.
+- **`x-stainless-naming` placement (researched 2026-11-02).** The documented placements are:
+  - schemas, with category `type_name` ([X], and the Java and Python diagnostics);
+  - property schemas, with category `property_name` (the `Schema/PropertyNameCollision` diagnostic);
+  - property schemas through a `merge` transform, with category `method_argument`.
+
+  Anthropic's spec also places it on inline `anyOf` variants and on array `items`, with categories
+  `model_name` and `variant_constructor`, but never with a `typescript` or `node` key. **No source places
+  it on an operation**, so that placement is UNCONFIRMED. See
+  [raw 09 §4](../99-method/raw/09-m1b-research.md#4-q14-x-stainless-naming-placement-and-precedence).
+- **TypeScript output (researched 2026-11-02).**
+  - `x-stainless-empty-object` gives a named empty interface in both request and response types.
+  - `x-stainless-typescript-use-array-suffix` names the array item as its singular plus `Item`
+    (`Request.RequestItem`).
+  - `x-stainless-param` on a header parameter's schema renames that argument (`betas`).
+
+  See [TypeScript output observed](typescript-output-observed.md).
+- **`x-stainless-auth` precedence.** The config's `security_schemes` overrides the spec's
+  `components.securitySchemes` [R], so the config wins when both set it. The client page's example writes
+  the spec key as `security_schemes`. That reads as a slip, because the same page uses `securitySchemes`
+  elsewhere [C].
 - **Count.** 28 extensions are documented in all:
   - 26 on [X];
   - `x-stainless-auth`, from [R] and [C];

@@ -279,3 +279,25 @@ D52–D55):
   (methods T44). F34 stays M2 (D52).
 - **Type consistency.** `ISurfaceCase` extends the existing `IParityCaseBase`; `ParityCaseKind.surface` exists;
   `Milestone.m1` exists.
+
+## Errata (Task 25 research)
+
+Task 25 ran on 2026-11-02. Its outcomes are recorded as Q11–Q29 in
+[open questions](../../06-decisions/open-questions.md), with raw notes in
+[raw evidence 09](../../99-method/raw/09-m1b-research.md). The follow-ups it activates in the other plans
+are in the [types appendix](m1b-types-appendix-v1.md#errata-task-25-research) (27-R2, 33-R1, 33-R2, 33-R3,
+36-R2) and the [methods plan](m1b-methods-plan-v1.md#errata-task-25-research) (39-R1, 40-R1, 40-R2).
+This plan's own tasks change as follows.
+
+- **Task 45 (D53).** `pdf` is not in Stainless's default initialism set (Q26). The parity case derives
+  `custom_casings` from Anthropic's `api.md` as planned.
+- **Task 45 (surface case).** Expect these names in the derived surface:
+  - nested array items named for the singular of their property;
+  - array-response items named `<Response>Item`;
+  - inline union variants declared as namespace members.
+
+  These are the 33-R3 and 27-R2 rules, so re-derive `exported-type-names.json` after those follow-ups land.
+- **Task 47.** Cloudflare's published spec (`cloudflare/api-schemas`) is BSD-3-Clause (Q27). It is the
+  benchmark spec, with its copyright notice kept beside the cached copy.
+- **Ledger.** The superseded rulings, M14, M24, M30 in part, M55 and M76 in part, are recorded in the open
+  questions. They are not yet in the progress ledger, which the controller owns.

@@ -40,3 +40,30 @@ each row's follow-up runs inside the owning task when the research overturns the
 | Inferred names, `standalone_api`, `use_namespace_in_type_names`, JMESPath values (Q13) | rulings M14–M17, M30, M32, M33 | **33-R3:** change `ModelNamingService` or `MethodTypeNamingService`; re-derive `exported-type-names.json` from the F7 rules |
 | `suggest_all_potential_models` (Q15) | D22 Warning | **36-R2:** honour it in `ModelRecommendationService` |
 | `custom: true` (Q15) | refused until F37 | none in M1b: F37 is phase 2; the outcome is recorded on F37's page |
+
+## Errata (Task 25 research)
+
+Task 25 researched these rows on 2026-11-02 ([open questions](../../06-decisions/open-questions.md)
+Q11–Q29; [raw evidence 09](../../99-method/raw/09-m1b-research.md)). This erratum belongs to the
+[types plan](m1b-types-plan-v1.md), which is at its page budget. A fallback that the research confirms, or
+leaves unconfirmed, keeps its plan text and needs no follow-up.
+
+| Follow-up | State | What the research found |
+|---|---|---|
+| **27-R2** | **active** | Inline object union variants are declared as namespace members, `<Parent>.<Variant>` (openai-node `Custom.Text \| Custom.Grammar`). Do not inline them, and update F7's naming paragraph. How variant names derive from titles is UNCONFIRMED, so keep the 2026-02-23 order (model, `x-stainless-variantName`, title, components name, `UnionVariant<n>`) |
+| **33-R1** | **active** (scope only) | `x-stainless-naming` is documented on schemas and property schemas. Anthropic also uses it on inline variants and array `items`. No source places it on an operation, so an operation placement raises `OAS/ExtensionMisplaced`. Precedence is unchanged: `custom_casings` wins (UNCONFIRMED) |
+| **33-R2** | **active** | `x-stainless-typescript-use-array-suffix` names the array item as its singular plus `Item` (`Request.RequestItem`). Write that rule and remove the `arraySuffix` refusal (M55 superseded) |
+| **33-R3** | **active** | Three changes, plus one check: |
+| | | (1) A model covers only `$ref`s to its schema; structural copies need `deduplicate`. Drop fingerprint matching (M14 superseded); `deduplicate` stays not yet honoured (M28). Keep the Anthropic parity case green: if the loader turns `$ref`s into inline copies, re-key the matching on `$ref` identity rather than deleting the matcher. |
+| | | (2) An inline array response's item is `<Response>Item`, a namespace member (Cloudflare `ScanBulkCreateResponse.ScanBulkCreateResponseItem`). This supersedes part of M30; update F7's naming paragraph. |
+| | | (3) `standalone_api: true` keeps the resource's own name in TypeScript (Isaacus `UniversalCreateParams`). `resolveTypePrefix` must not return `''` for TypeScript. |
+| | | Check: a JMESPath `openapi_uri` is valid in Stainless. Raise `Config/NotYetHonoured`, not `OAS/ReferenceNotFound`. Then re-derive `exported-type-names.json`. |
+| **36-R2** | **active** | `settings.suggest_all_potential_models` suggests every schema that could be a model as `Model/Recommended`, not only repeated ones |
+| 27-R1 | inactive | A plain `enum` is not widened. A string beside `const`s widens. Anthropic writes `(string & {})` last although the spec puts the string first, so match that order in the T27 expectations. The order elsewhere is UNCONFIRMED |
+| 27-R3 | inactive | None of the four Q11 kinds is pinned (M75 stands) |
+| 28-R1 | inactive | `extends` for a model entry is confirmed (requirements page; openai-node). No `&` was observed, so the fallback stands |
+| 29-R1 | inactive | `param_model` is documented as generating conversion helpers, but no TypeScript use was found |
+| 30-R1 | inactive | `[k: string]: unknown` is confirmed beside properties for `additionalProperties: true`. A typed index that a property breaks was not observed |
+| 31-R1 | inactive | Whether `snake` reaches file names is UNCONFIRMED (Q17) |
+| 35-R1 | inactive | D47 is confirmed: `skip` wins, with `Unsupported/SkipAndOnly` [W] |
+| 36-R1 | inactive | `force_params_generation` semantics are confirmed, but its TypeScript form was not seen |
