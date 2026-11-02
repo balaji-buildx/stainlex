@@ -6,6 +6,7 @@ import {
   type ITargetWriterContext,
   type IUnwritableShape,
   TargetCheckStep,
+  UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
@@ -56,9 +57,19 @@ export class TypeScriptWriter implements ITargetWriter {
    * @param model - the SDK model, with no shape `findUnwritableShapes` lists.
    * @param context - the generator version, stamped into every file's header.
    * @returns the generated and runtime files, formatted.
-   * @throws UnwritableSdkModelException, as an internal guard, for a shape the finder missed.
+   * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape
+   *   `findUnwritableShapes` lists, which core never writes: a shape is refused, never written as
+   *   code that compiles and cannot work (P1).
    */
   async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
+    const [unwritableShape] = this.findUnwritableShapes(model);
+    if (unwritableShape !== undefined) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        unwritableShape.description,
+        `listed by findUnwritableShapes (${unwritableShape.owner}); core does not write such a model`,
+      );
+    }
     const {
       clientFileService,
       resourceFileService,

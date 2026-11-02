@@ -368,23 +368,26 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('keeps UnwritableSdkModelException as an internal guard that exits 1', async () => {
-    const optionlessModel: ISdkModel = {
+  it('refuses to write a model with an unwritable shape: an internal guard that exits 1', async () => {
+    const basicModel: ISdkModel = {
       ...model,
       client: {
         ...model.client,
-        options: model.client.options.map((option) => ({ ...option, securitySchemeName: null })),
+        securitySchemes: model.client.securitySchemes.map((scheme) => ({
+          ...scheme,
+          kind: SecuritySchemeKind.basic,
+        })),
       },
     };
 
-    expect(findShapes(optionlessModel).map(({ kind }) => kind)).toEqual([
-      UnwritableShapeKind.securityScheme,
-    ]);
-    await expect(typeScriptWriter.write(optionlessModel, context)).rejects.toMatchObject({
+    const writing = typeScriptWriter.write(basicModel, context);
+
+    await expect(writing).rejects.toMatchObject({
       code: 'unwritableSdkModel',
       exitCode: 1,
       target: 'typescript',
     });
+    await expect(writing).rejects.toThrow('security scheme BearerAuth: basic credentials');
   });
 
   it('lists two security schemes rather than letting one Authorization header replace the other', () => {
