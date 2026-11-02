@@ -43,8 +43,9 @@ function scopeOf(rootName: string, collisions: string[]): INestedNamingScope {
   };
 }
 
-/** A property's carried extensions when its schema sets none. */
-const carriedNone: Pick<IPropertyModel, 'paginationPurpose' | 'terraform'> = {
+/** A property's pointer and carried extensions, when neither matters to the test. */
+const carriedNone: Pick<IPropertyModel, 'specPointer' | 'paginationPurpose' | 'terraform'> = {
+  specPointer: '',
   paginationPurpose: null,
   terraform: null,
 };

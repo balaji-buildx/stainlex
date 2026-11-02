@@ -21,12 +21,12 @@ describe('createArtefactsModule', () => {
   });
 
   it('no output contains a hosted-Stainless identifier (F34 acceptance 6)', async () => {
-    const { config, model } = await loadAcmeFixture();
+    const { model } = await loadAcmeFixture();
     const artefacts = createArtefactsModule();
     const outputFiles = [
       artefacts.statsFileService.build(model),
-      ...artefacts.typeScriptPackageFilesService.build(model, config),
-      artefacts.readmeFileService.build(model, config),
+      ...artefacts.typeScriptPackageFilesService.build(model),
+      artefacts.readmeFileService.build(model),
     ];
     for (const file of outputFiles) {
       const path = join(temporaryRoot, 'packages', 'acme-sdk', file.path);

@@ -19,6 +19,11 @@ export interface IMethodModel {
   /** The snake_case name from the config, for example `retrieve`. A target writer cases it. */
   name: string;
   /**
+   * The JSON pointer of the operation it is bound to, which locates findings about it, for example
+   * `/paths/~1accounts/post`. An alias carries its target's.
+   */
+  specPointer: string;
+  /**
    * The snake_case name of the method of the same resource this one is an alias of, from `to`, or
    * `null` for a method that is not an alias.
    */

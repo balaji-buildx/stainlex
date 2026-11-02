@@ -7,6 +7,7 @@ import type { ResourceIndexFileService } from '../services/resource-index-file.s
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
+import type { UnwritableShapeFinderService } from '../services/unwritable-shape-finder.service.js';
 
 /**
  * The services the TypeScript writer runs, one per kind of output file, plus the renderer and the
@@ -33,4 +34,6 @@ export interface ITypeScriptWriterParts {
   sourceFileRendererService: SourceFileRendererService;
   /** Formats every output file. */
   formatter: IFormatter;
+  /** Lists every shape of the SDK model the writer cannot write yet (design §3C). */
+  unwritableShapeFinderService: UnwritableShapeFinderService;
 }

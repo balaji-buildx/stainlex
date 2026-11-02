@@ -10,6 +10,12 @@ import type { TypeReference } from './i-type-reference.js';
 export interface IParameterModel {
   /** The name exactly as it travels on the wire. A target writer applies its own casing. */
   wireName: string;
+  /**
+   * The JSON pointer of the spec node it comes from, which locates findings about it: the parameter
+   * (`/paths/~1items/get/parameters/0`, or `/components/parameters/Cursor` through a `$ref`), or for
+   * a body field its property schema; for a body that is one parameter, the body's schema.
+   */
+  specPointer: string;
   /** Where the value is sent. */
   location: ParameterLocation;
   /** The parameter's type. */

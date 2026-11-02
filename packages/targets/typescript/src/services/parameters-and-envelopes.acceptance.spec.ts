@@ -7,11 +7,12 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
+import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
@@ -231,34 +232,48 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
-  it('refuses a soft-required constant parameter, as it refuses a required one', async () => {
+  it('lists a soft-required constant parameter, as it lists a required one', async () => {
     const model = await buildModel(['      kinds: get /accounts/kinds']);
 
-    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
-      /required constant parameter 'kind'/,
-    );
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.requiredConstant,
+      ).description,
+    ).toMatch(/required constant parameter 'kind'/);
   });
 
-  it('refuses a path parameter in the params object under settings.positional_params false', async () => {
+  it('lists a path parameter in the params object under settings.positional_params false', async () => {
     const model = await buildModel(
       ['      retrieve: get /accounts/{id}'],
       ['  positional_params: false'],
     );
 
-    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(/params sent in path/);
+    expect(typeScriptWriter.findUnwritableShapes(model)).toContainEqual(
+      expect.objectContaining({
+        kind: UnwritableShapeKind.nonPositionalPathParameter,
+        description: 'method accounts.retrieve: path parameter id in the params object',
+      }),
+    );
   });
 
-  it('refuses a body that is not an object, and a positional parameter outside the path (F19)', async () => {
+  it('lists a body that is not an object, and a positional parameter outside the path (F19)', async () => {
     const batchModel = await buildModel(['      batch: post /accounts/batch']);
     const queryModel = await buildModel([
       '      list: { endpoint: get /accounts, positional_params: [limit] }',
     ]);
 
-    await expect(typeScriptWriter.write(batchModel, context)).rejects.toThrow(
-      /request body that is not an object/,
-    );
-    await expect(typeScriptWriter.write(queryModel, context)).rejects.toBeInstanceOf(
-      UnwritableSdkModelException,
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(batchModel),
+        UnwritableShapeKind.wholeBodyParameter,
+      ).description,
+    ).toMatch(/request body that is not an object/);
+    expect(typeScriptWriter.findUnwritableShapes(queryModel)).toContainEqual(
+      expect.objectContaining({
+        kind: UnwritableShapeKind.positionalOutsidePath,
+        description: 'method accounts.list: positional query parameter limit',
+      }),
     );
   });
 });

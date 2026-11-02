@@ -247,7 +247,9 @@ const m0WireCases: readonly IWireCase[] = [
 /**
  * M0 refusals: what M0 cannot write must be refused with a named failure or diagnostic, never written
  * as code that compiles and cannot work (D26, parity gate plan §5). Each builds the adapted spec with
- * a one-method `resources` block.
+ * a one-method `resources` block. Since M1a (design §3C) an unwritable shape is the located
+ * diagnostic `Unsupported/NotYetWritten`, raised at the SDK-model stage, rather than the
+ * `unwritableSdkModel` exception.
  *
  * @remarks
  * The streaming refusal uses the documented method-level `streaming` key (F14). Streaming is never
@@ -261,8 +263,8 @@ const m0RefuseCases: readonly IRefuseCase[] = [
     needsRealConfig: false,
     resourcesYaml: 'files:\n  methods:\n    upload: post /v1/files\n',
     expectedRefusal: {
-      code: 'unwritableSdkModel',
-      messageFragment: 'method files.upload yet: request body sent as multipart/form-data',
+      code: 'Unsupported/NotYetWritten',
+      messageFragment: 'method files.upload: request body sent as multipart/form-data',
     },
   },
   {
@@ -272,9 +274,8 @@ const m0RefuseCases: readonly IRefuseCase[] = [
     needsRealConfig: false,
     resourcesYaml: 'files:\n  methods:\n    download: get /v1/files/{file_id}/content\n',
     expectedRefusal: {
-      code: 'unwritableSdkModel',
-      messageFragment:
-        'method files.download yet: success response sent as application/octet-stream',
+      code: 'Unsupported/NotYetWritten',
+      messageFragment: 'method files.download: success response sent as application/octet-stream',
     },
   },
   {
@@ -285,9 +286,9 @@ const m0RefuseCases: readonly IRefuseCase[] = [
     resourcesYaml:
       'messages_batches:\n  methods:\n    results: get /v1/messages/batches/{message_batch_id}/results\n',
     expectedRefusal: {
-      code: 'unwritableSdkModel',
+      code: 'Unsupported/NotYetWritten',
       messageFragment:
-        'method messages_batches.results yet: success response sent as application/x-jsonl',
+        'method messages_batches.results: success response sent as application/x-jsonl',
     },
   },
   {

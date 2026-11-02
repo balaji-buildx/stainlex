@@ -1,0 +1,155 @@
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import { describe, expect, it } from 'vitest';
+
+import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
+
+/** A spec with `get /accounts/{account_id}`, `post /accounts` (name required) and `get /health`. */
+const accountsSpec = [
+  'openapi: 3.0.3',
+  'info: { title: Acme, version: 1.0.0 }',
+  'paths:',
+  '  /accounts/{account_id}:',
+  '    get:',
+  '      parameters: [{ name: account_id, in: path, required: true, schema: { type: string } }]',
+  "      responses: { '200': { description: OK } }",
+  '  /accounts:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              type: object',
+  '              required: [name]',
+  '              properties: { name: { type: string }, nickname: { type: string } }',
+  "      responses: { '200': { description: OK } }",
+  '  /health:',
+  '    get:',
+  "      responses: { '200': { description: OK } }",
+  '',
+].join('\n');
+
+/**
+ * Writes a config whose README example is the given flow map.
+ *
+ * @param example - the `readme.example_requests.default` value, or `null` for no `readme`.
+ * @param methods - extra method lines under `accounts`.
+ */
+function accountsConfig(example: string | null, methods: readonly string[] = []): string {
+  return [
+    'organization: { name: acme, docs: https://docs.acme.example }',
+    'environments: { production: https://api.acme.example }',
+    'resources:',
+    '  $client:',
+    '    methods:',
+    '      health: get /health',
+    '  accounts:',
+    '    methods:',
+    '      retrieve: get /accounts/{account_id}',
+    '      create: post /accounts',
+    ...methods,
+    ...(example === null ? [] : ['readme:', '  example_requests:', `    default: ${example}`]),
+    'targets:',
+    '  typescript: { package_name: acme }',
+    '',
+  ].join('\n');
+}
+
+describe('README examples in the SDK model (F34, G47-I3)', () => {
+  it('resolves an example to its method, with its params, the package name and the docs link', async () => {
+    const { model } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig('{ type: request, endpoint: post /accounts, params: { name: Jane } }'),
+    );
+
+    expect(model.readmeExamples).toEqual([
+      {
+        name: 'default',
+        resourcePath: ['accounts'],
+        methodName: 'create',
+        params: { name: 'Jane' },
+      },
+    ]);
+    expect(model.targetPackages).toEqual([{ target: 'typescript', packageName: 'acme' }]);
+    expect(model.docsUrl).toBe('https://docs.acme.example');
+  });
+
+  it('has no example and no Error when the config sets none', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(accountsSpec, accountsConfig(null));
+
+    expect(model.readmeExamples).toEqual([]);
+    expect(diagnostics.filter(({ code }) => code.startsWith('ReadmeExample/'))).toEqual([]);
+  });
+
+  it('resolves an example of a $client method to an empty resource path', async () => {
+    const { model } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig('{ endpoint: GET /health }'),
+    );
+
+    expect(model.readmeExamples).toEqual([
+      { name: 'default', resourcePath: [], methodName: 'health', params: {} },
+    ]);
+  });
+
+  it('an endpoint that is no configured method is ReadmeExample/EndpointNotConfigured, at its endpoint', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig('{ endpoint: delete /accounts }'),
+    );
+
+    expect(model.readmeExamples).toEqual([]);
+    expect(
+      diagnostics.find(({ code }) => code === 'ReadmeExample/EndpointNotConfigured'),
+    ).toMatchObject({
+      severity: DiagnosticSeverity.error,
+      location: { spec: null, config: { keyPath: 'readme.example_requests.default.endpoint' } },
+    });
+  });
+
+  it('a missing required param is ReadmeExample/MissingParam, and the example is left out', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig('{ endpoint: post /accounts, params: { nickname: J } }'),
+    );
+
+    const missingParam = diagnostics.find(({ code }) => code === 'ReadmeExample/MissingParam');
+
+    expect(model.readmeExamples).toEqual([]);
+    expect(missingParam?.severity).toBe(DiagnosticSeverity.note);
+    expect(missingParam?.message).toContain('gives no name');
+  });
+
+  it('a missing positional param is ReadmeExample/MissingParam too', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig("{ endpoint: 'get /accounts/{account_id}' }"),
+    );
+
+    expect(model.readmeExamples).toEqual([]);
+    expect(diagnostics.map(({ code }) => code)).toContain('ReadmeExample/MissingParam');
+  });
+
+  it('an unknown param is ReadmeExample/UnknownProperty and left out of the example', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig('{ endpoint: post /accounts, params: { name: Jane, age: 3 } }'),
+    );
+
+    expect(model.readmeExamples[0]?.params).toEqual({ name: 'Jane' });
+    expect(diagnostics.find(({ code }) => code === 'ReadmeExample/UnknownProperty')).toMatchObject({
+      severity: DiagnosticSeverity.note,
+      location: { spec: null, config: { keyPath: 'readme.example_requests.default.params.age' } },
+    });
+  });
+
+  it('calls the method an alias points to, not the alias, when both are bound to the endpoint', async () => {
+    const { model } = await buildInlineSdkModel(
+      accountsSpec,
+      accountsConfig('{ endpoint: post /accounts, params: { name: Jane } }', [
+        '      make: { type: alias, to: create }',
+      ]),
+    );
+
+    expect(model.readmeExamples[0]?.methodName).toBe('create');
+  });
+});

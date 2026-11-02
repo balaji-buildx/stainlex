@@ -118,6 +118,7 @@ describe('SdkModelBuilderService', () => {
     expect(retrieve?.parameters).toEqual([
       {
         wireName: 'account_id',
+        specPointer: '/paths/~1accounts~1{account_id}/get/parameters/0',
         location: ParameterLocation.path,
         type: {
           kind: TypeReferenceKind.primitive,
@@ -186,6 +187,7 @@ describe('SdkModelBuilderService', () => {
     expect(model.models[0]?.properties).toEqual([
       {
         wireName: 'id',
+        specPointer: '/components/schemas/Account/properties/id',
         type: { ...string, isNullable: false },
         isRequired: true,
         description: null,
@@ -194,6 +196,7 @@ describe('SdkModelBuilderService', () => {
       },
       {
         wireName: 'name',
+        specPointer: '/components/schemas/Account/properties/name',
         type: { ...string, isNullable: false },
         isRequired: true,
         description: null,
@@ -202,6 +205,7 @@ describe('SdkModelBuilderService', () => {
       },
       {
         wireName: 'nickname',
+        specPointer: '/components/schemas/Account/properties/nickname',
         type: { ...string, isNullable: true },
         isRequired: true,
         description: null,

@@ -5,6 +5,10 @@ import { DomainException } from '@stainlex/diagnostics';
  * header parameter or a security scheme other than bearer in the M0 TypeScript writer.
  *
  * @remarks
+ * An internal guard since design §3C: every such shape is found first by the writer's
+ * `findUnwritableShapes` and reported as `Unsupported/NotYetWritten`, and a target with any is not
+ * written, so reaching this means the finder missed one.
+ *
  * Thrown rather than written approximately, because an SDK that silently drops a parameter or a
  * credential is worse than no SDK (P1).
  *

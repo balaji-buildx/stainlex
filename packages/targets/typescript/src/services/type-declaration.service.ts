@@ -8,9 +8,14 @@ import {
   TypeReferenceKind,
   writerGlobalTypeNames,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  UnwritableSdkModelException,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
@@ -32,14 +37,14 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * - an enum keeps M0's output, its primitive type, until F21's literal unions (M1b; a ruling);
  * - a constant is its literal type (`'model'`);
  * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`;
- * - a union, an `allOf` composing declared models, a part no object can merge (`unmergedTypes`), a
- *   declared model whose schema is not an object, and properties beside `additionalProperties`
- *   (D41) are refused with `UnwritableSdkModelException`, never widened to `unknown` or emptied.
+ * - a union, an `allOf` composing declared models, a part no object can merge (`unmergedTypes`) and
+ *   properties beside `additionalProperties` (D41) are never widened to `unknown` or emptied:
+ *   `listTypeShapes` and `listObjectShapes` list them for `UnwritableShapeFinderService`, and a
+ *   target with any is not written. The writing methods guard against them with
+ *   `UnwritableSdkModelException` only where they could not go on.
  *
- * F8's carried fields, by the same rule: an `x-stainless-empty-object` object (F19), a model with
- * the legacy array suffix (F21; UNCONFIRMED, D38: whether it renames a declared model is not
- * documented, so any written one is refused), and a TypeScript `x-stainless-naming` override (F7)
- * are refused until M1b. The Go, Terraform and pagination fields change nothing here.
+ * F8's carried fields, by the same rule: an `x-stainless-empty-object` object (F19) is listed too.
+ * The Go, Terraform and pagination fields change nothing here.
  */
 export class TypeDeclarationService implements ITypeMemberWriter {
   /**
@@ -56,8 +61,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    *
    * @param reference - the type to write.
    * @returns the expression, for example `string`, `Account | null` or `Array<string>`.
-   * @throws UnwritableSdkModelException for a union, a composition of declared models, or an object
-   *   with both properties and `additionalProperties`.
+   * @throws UnwritableSdkModelException for a union, which `listTypeShapes` lists first.
    */
   renderType(reference: TypeReference): string {
     const type = this.renderNonNullableType(reference);
@@ -119,20 +123,10 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    *
    * @param model - the declared model.
    * @returns the declaration, one member per property in spec order.
-   * @throws UnwritableSdkModelException for a model whose schema is not an object, one that
-   *   composes declared models or has `additionalProperties`, which an interface of its properties
-   *   would drop, and one linked to a params model, whose conversion helpers are not written yet.
+   * @throws UnwritableSdkModelException for a model whose schema is not an object, which the
+   *   unwritable-shape finder lists first.
    */
   buildModelDeclaration(model: IModelDefinition): ITypeScriptDeclaration {
-    const subject = `model ${model.name}`;
-    if (model.paramsModelName !== null) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `param_model ${model.paramsModelName} needs conversion helpers, which are written from F21 (M1b)`,
-      );
-    }
-    this.assertCarriedFieldsUnwritten(subject, model);
     const docComment = this.buildModelDocComment(model);
     if (model.aliasOf !== null) {
       return {
@@ -144,14 +138,10 @@ export class TypeDeclarationService implements ITypeMemberWriter {
     if (model.nonObjectType !== null) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
-        subject,
-        model.nonObjectType.kind === TypeReferenceKind.object
-          ? 'an x-stainless-empty-object model is written from F19 (M1b)'
-          : `a declared model whose schema is a ${model.nonObjectType.kind}, not an object, is written from F21 (M1b)`,
+        `model ${model.name}`,
+        `its schema is a ${model.nonObjectType.kind}, not an object`,
       );
     }
-    // A model with an empty-object schema has it as its nonObjectType, refused above.
-    this.assertObjectWritable(subject, { ...model, isEmptyObject: false }, true);
     return this.buildInterface(
       model.name,
       docComment,
@@ -166,15 +156,9 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    * @param name - the inferred name, for example `AccountListResponse`.
    * @param type - the response type, which is not a model.
    * @returns the declaration.
-   * @throws UnwritableSdkModelException for a type this writer cannot write.
    */
   buildResponseDeclaration(name: string, type: TypeReference): ITypeScriptDeclaration {
-    if (
-      type.kind === TypeReferenceKind.object &&
-      !type.isNullable &&
-      type.additionalProperties === null
-    ) {
-      this.assertObjectWritable(`response type ${name}`, type, true);
+    if (this.isInterfaceResponse(type)) {
       return this.buildInterface(
         name,
         null,
@@ -195,16 +179,27 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    *
    * @param rootName - the named type, for example `AccountCreateParams`.
    * @param properties - its properties, whose named inline objects are declared, at every depth.
-   * @returns the namespace, or nothing when no property holds a named object.
-   * @throws UnwritableSdkModelException for a nested object an interface cannot hold, and for a
-   *   nested type named like a model one of the namespace's types uses: inside the namespace the
-   *   name would mean the nested type, so the model could not be reached.
+   * @returns the namespace, or nothing when no property holds a named object. A nested object an
+   *   interface cannot hold, or one named like a model it uses, is listed by
+   *   `listNestedShapes` first.
    */
   buildNestedNamespaces(
     rootName: string,
     properties: readonly IPropertyModel[],
   ): ITypeScriptDeclaration[] {
     return this.nestedTypeDeclarationService.buildNestedNamespaces(rootName, properties, this);
+  }
+
+  /**
+   * Lists what the namespace of a named type's nested types cannot hold, as
+   * `buildNestedNamespaces` would declare it.
+   *
+   * @param rootName - the named type, for example `AccountCreateParams`.
+   * @param properties - its properties, whose named inline objects are declared, at every depth.
+   * @returns the shapes, nested type by nested type, depth first.
+   */
+  listNestedShapes(rootName: string, properties: readonly IPropertyModel[]): IUnwritableShape[] {
+    return this.nestedTypeDeclarationService.listNestedShapes(rootName, properties, this);
   }
 
   /**
@@ -231,17 +226,29 @@ export class TypeDeclarationService implements ITypeMemberWriter {
     name: string,
     parameters: readonly IParameterModel[],
   ): ITypeScriptDeclaration {
-    const members = parameters.map((parameter) =>
-      this.buildPropertyMember({
-        wireName: parameter.wireName,
-        type: parameter.type,
-        isRequired: this.isRequiredInSignature(parameter),
-        description: null,
-        paginationPurpose: parameter.paginationPurpose,
-        terraform: null,
-      }),
+    const members = this.toParamsProperties(parameters).map((property) =>
+      this.buildPropertyMember(property),
     );
     return this.buildInterface(name, null, members);
+  }
+
+  /**
+   * Reads a params type's fields as the properties of its interface: each required when the
+   * signature requires it (`isRequiredInSignature`), undocumented, with no Terraform data.
+   *
+   * @param parameters - the non-positional parameters, in SDK model order.
+   * @returns one property per parameter, in the same order.
+   */
+  toParamsProperties(parameters: readonly IParameterModel[]): IPropertyModel[] {
+    return parameters.map((parameter) => ({
+      wireName: parameter.wireName,
+      specPointer: parameter.specPointer,
+      type: parameter.type,
+      isRequired: this.isRequiredInSignature(parameter),
+      description: null,
+      paginationPurpose: parameter.paginationPurpose,
+      terraform: null,
+    }));
   }
 
   /**
@@ -265,7 +272,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
         throw new UnwritableSdkModelException(
           typescriptTarget,
           `a union of ${reference.variants.map(({ name }) => name).join(', ')}`,
-          'union types are written from F21 (M1b)',
+          'union types are listed by listTypeShapes',
         );
     }
   }
@@ -285,7 +292,6 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    * Writes an inline object: its properties, or a map when it has only `additionalProperties`.
    */
   private renderObject(reference: IObjectTypeReference): string {
-    this.assertObjectWritable('an inline object', reference, false);
     const { properties, additionalProperties } = reference;
     if (additionalProperties !== null) {
       return `${writerGlobalTypeNames.map}<string, ${this.renderType(additionalProperties)}>`;
@@ -293,65 +299,102 @@ export class TypeDeclarationService implements ITypeMemberWriter {
     return `{ ${properties.map((property) => this.buildPropertyMember(property).code).join(' ')} }`;
   }
 
-  /** {@inheritDoc ITypeMemberWriter.assertObjectWritable} */
-  assertObjectWritable(
+  /**
+   * Whether a response type is declared as an interface of its properties: a non-nullable object
+   * with no `additionalProperties`; any other is a type alias.
+   *
+   * @param type - the response type.
+   * @returns `true` for an interface.
+   */
+  isInterfaceResponse(type: TypeReference): type is IObjectTypeReference {
+    return (
+      type.kind === TypeReferenceKind.object &&
+      !type.isNullable &&
+      type.additionalProperties === null
+    );
+  }
+
+  /** {@inheritDoc ITypeMemberWriter.listTypeShapes} */
+  listTypeShapes(
+    reference: TypeReference,
+    subject: string,
+    specPointer: string | null,
+  ): IUnwritableShape[] {
+    if (reference.kind === TypeReferenceKind.union) {
+      const variantNames = reference.variants.map(({ name }) => name).join(', ');
+      return [
+        toUnwritableShape(
+          UnwritableShapeKind.union,
+          specPointer,
+          `${subject}: a union of ${variantNames}`,
+        ),
+      ];
+    }
+    if (reference.kind === TypeReferenceKind.array) {
+      return this.listTypeShapes(reference.items, subject, specPointer);
+    }
+    const isInlineObject =
+      reference.kind === TypeReferenceKind.object && reference.nestedName === null;
+    return isInlineObject ? this.listInlineObjectShapes(reference, subject, specPointer) : [];
+  }
+
+  /**
+   * Lists what an inline object, written in place, cannot hold, and what its members' types cannot.
+   */
+  private listInlineObjectShapes(
+    reference: IObjectTypeReference,
+    subject: string,
+    specPointer: string | null,
+  ): IUnwritableShape[] {
+    const { additionalProperties, properties } = reference;
+    return [
+      ...this.listObjectShapes(`${subject}, an inline object`, reference, false, specPointer),
+      ...(additionalProperties === null
+        ? properties.flatMap((property) =>
+            this.listTypeShapes(property.type, subject, property.specPointer),
+          )
+        : this.listTypeShapes(additionalProperties, subject, specPointer)),
+    ];
+  }
+
+  /** {@inheritDoc ITypeMemberWriter.listObjectShapes} */
+  listObjectShapes(
     subject: string,
     reference: Pick<
       IObjectTypeReference,
       'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties' | 'isEmptyObject'
     >,
     isInterface: boolean,
-  ): void {
+    specPointer: string | null,
+  ): IUnwritableShape[] {
     const { composedModels, unmergedTypes, additionalProperties, properties } = reference;
-    if (reference.isEmptyObject) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        'an x-stainless-empty-object object is written from F19 (M1b)',
-      );
-    }
-    if (unmergedTypes.length > 0) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `an intersection with a ${unmergedTypes.map(({ kind }) => kind).join(', ')} (allOf, or oneOf/anyOf beside properties) is written from F21 (M1b)`,
-      );
-    }
-    if (composedModels.length > 0) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `allOf composition of ${composedModels.map(({ name }) => name).join(', ')} is written from F21 (M1b)`,
-      );
-    }
-    if (additionalProperties !== null && (isInterface || properties.length > 0)) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        'properties together with additionalProperties are written from F7 in M1b (D41)',
-      );
-    }
-  }
-
-  /**
-   * Refuses a model whose carried F8 fields would change its TypeScript name: the legacy array
-   * suffix (F21) and a TypeScript naming override (F7), neither written before M1b.
-   */
-  private assertCarriedFieldsUnwritten(subject: string, model: IModelDefinition): void {
-    if (model.hasArraySuffix) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        'x-stainless-typescript-use-array-suffix is written from F21 (M1b)',
-      );
-    }
-    if (model.namingOverrides.some(({ target }) => target === typescriptTarget)) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        'an x-stainless-naming override for typescript is written from F7 (M1b)',
-      );
-    }
+    const hasExtraProperties =
+      additionalProperties !== null && (isInterface || properties.length > 0);
+    const reasons: Array<[UnwritableShapeKind, boolean, string]> = [
+      [
+        UnwritableShapeKind.emptyObject,
+        reference.isEmptyObject,
+        'an x-stainless-empty-object object',
+      ],
+      [
+        UnwritableShapeKind.intersection,
+        unmergedTypes.length > 0,
+        `an intersection with a ${unmergedTypes.map(({ kind }) => kind).join(', ')} (allOf, or oneOf/anyOf beside properties)`,
+      ],
+      [
+        UnwritableShapeKind.composition,
+        composedModels.length > 0,
+        `an allOf composition of ${composedModels.map(({ name }) => name).join(', ')}`,
+      ],
+      [
+        UnwritableShapeKind.propertiesWithAdditionalProperties,
+        hasExtraProperties,
+        'properties together with additionalProperties (D41)',
+      ],
+    ];
+    return reasons.flatMap(([kind, isPresent, reason]) =>
+      isPresent ? [toUnwritableShape(kind, specPointer, `${subject}: ${reason}`)] : [],
+    );
   }
 
   /**

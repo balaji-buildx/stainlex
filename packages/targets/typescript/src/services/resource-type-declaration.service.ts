@@ -4,6 +4,11 @@ import {
   type ISdkModel,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
@@ -112,6 +117,47 @@ export class ResourceTypeDeclarationService {
   }
 
   /**
+   * Lists each model TypeScript leaves out (skip, only or an x-stainless skip) that a written type
+   * uses, which would otherwise name a type that does not exist; writing it inline instead is not
+   * supported yet.
+   *
+   * @param locations - every written resource.
+   * @param model - the SDK model.
+   * @returns one shape per such model, in the order its first use comes.
+   */
+  listExcludedModelShapes(
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): IUnwritableShape[] {
+    const { resourceLayoutService } = this;
+    const methods = [
+      ...locations.flatMap(({ resource }) =>
+        resourceLayoutService.listWrittenMethods(resource.methods),
+      ),
+      ...resourceLayoutService.listWrittenMethods(model.client.methods),
+    ];
+    const usedNames = [
+      ...model.models
+        .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
+        .flatMap((definition) => this.listDefinitionModelNames(definition)),
+      ...this.listUsedModelNames(null, methods, model),
+    ];
+    return model.models
+      .filter(
+        ({ name, excludedTargets }) =>
+          excludedTargets.includes(typescriptTarget) && usedNames.includes(name),
+      )
+      .sort((first, second) => usedNames.indexOf(first.name) - usedNames.indexOf(second.name))
+      .map(({ name, specPointer }) =>
+        toUnwritableShape(
+          UnwritableShapeKind.excludedModelUsed,
+          specPointer === '' ? null : specPointer,
+          `model ${name}: it is excluded from typescript (skip, only or an x-stainless skip) but a written type uses it`,
+        ),
+      );
+  }
+
+  /**
    * Lists the models one model's declaration uses: the model it aliases, the models it composes, or
    * its fields' types.
    *
@@ -173,14 +219,7 @@ export class ResourceTypeDeclarationService {
       this.typeDeclarationService.buildParamsDeclaration(paramsTypeName, fields),
       ...this.typeDeclarationService.buildNestedNamespaces(
         paramsTypeName,
-        fields.map((field) => ({
-          wireName: field.wireName,
-          type: field.type,
-          isRequired: this.typeDeclarationService.isRequiredInSignature(field),
-          description: null,
-          paginationPurpose: field.paginationPurpose,
-          terraform: null,
-        })),
+        this.typeDeclarationService.toParamsProperties(fields),
       ),
     ];
   }

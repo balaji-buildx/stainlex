@@ -3,16 +3,21 @@ import { fileURLToPath } from 'node:url';
 
 import { createConfigModule, KeyPathService } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import {
+  createOpenapiModule,
+  type IOpenApiPathItem,
+  NodeRemoteDocumentFetcher,
+} from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
-import { HttpMethod } from '../enums/http-method.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
+import { EndpointAccountingService } from './endpoint-accounting.service.js';
+import { EndpointShapeService } from './endpoint-shape.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -89,17 +94,45 @@ async function loadContext(
   };
 }
 
-const cardEndpoint: IEndpoint = {
-  httpMethod: HttpMethod.get,
-  path: '/accounts/{account_id}/cards/{card_id}',
-  key: 'get /accounts/{account_id}/cards/{card_id}',
-  pathItem: {
-    parameters: [
-      { name: 'account_id', in: 'path', required: true, schema: { type: 'string' } },
-      { name: 'expand', in: 'query', schema: { type: 'string' } },
-    ],
-  },
-  operation: {
+const endpointAccountingService = new EndpointAccountingService(
+  openapiModule.specPointerService,
+  keyPathService,
+  new EndpointShapeService(
+    openapiModule.specPointerService,
+    new SchemaDiagnosticService(openapiModule.specPointerService),
+  ),
+);
+
+/**
+ * Lists the one endpoint of a path item, as the SDK model build lists it, over the context's spec.
+ *
+ * @param context - the build context, whose spec's components a `$ref` names.
+ * @param path - the path template.
+ * @param pathItem - the path item, with one operation.
+ * @returns its endpoint.
+ */
+function toEndpoint(
+  context: ISdkModelBuildContext,
+  path: string,
+  pathItem: IOpenApiPathItem,
+): IEndpoint {
+  const [endpoint] = endpointAccountingService.listEndpoints({
+    ...context.spec,
+    document: { ...context.spec.document, paths: { [path]: pathItem } },
+  });
+  if (endpoint === undefined) {
+    throw new Error(`${path} has no operation`);
+  }
+  return endpoint;
+}
+
+/** The card path item: the operation overrides one path-item parameter; one `$ref` is dangling. */
+const cardPathItem: IOpenApiPathItem = {
+  parameters: [
+    { name: 'account_id', in: 'path', required: true, schema: { type: 'string' } },
+    { name: 'expand', in: 'query', schema: { type: 'string' } },
+  ],
+  get: {
     parameters: [
       { name: 'card_id', in: 'path', required: true, schema: { type: 'string' } },
       { name: 'expand', in: 'query', required: true, schema: { type: 'boolean' } },
@@ -110,10 +143,11 @@ const cardEndpoint: IEndpoint = {
 
 describe('MethodParameterService', () => {
   it('makes only the last path placeholder positional, first, and lets the operation override the path item', async () => {
+    const context = await loadContext();
     const { parameters } = methodParameterService.buildParameters(
       defaultSource,
-      cardEndpoint,
-      await loadContext(),
+      toEndpoint(context, '/accounts/{account_id}/cards/{card_id}', cardPathItem),
+      context,
     );
 
     expect(
@@ -139,13 +173,7 @@ describe('MethodParameterService', () => {
 
     const { parameters } = methodParameterService.buildParameters(
       defaultSource,
-      {
-        httpMethod: HttpMethod.post,
-        path: '/accounts',
-        key: 'post /accounts',
-        pathItem: {},
-        operation: createEndpoint,
-      },
+      toEndpoint(context, '/accounts', { post: createEndpoint }),
       context,
     );
 
@@ -168,13 +196,7 @@ describe('MethodParameterService', () => {
 
     const { parameters } = methodParameterService.buildParameters(
       defaultSource,
-      {
-        httpMethod: HttpMethod.post,
-        path: '/accounts',
-        key: 'post /accounts',
-        pathItem: {},
-        operation: createOperation,
-      },
+      toEndpoint(context, '/accounts', { post: createOperation }),
       context,
     );
 

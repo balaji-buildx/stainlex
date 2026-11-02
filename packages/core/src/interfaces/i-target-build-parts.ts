@@ -1,5 +1,6 @@
 import type { IArtefactsModule } from '@stainlex/artefacts';
 import type { IMockServer } from '@stainlex/mock-server';
+import type { SpecPointerService } from '@stainlex/openapi';
 import type { TypeScriptWriter } from '@stainlex/target-typescript';
 import type { ITargetWriter, OutputFileWriterService } from '@stainlex/writer-kit';
 
@@ -24,4 +25,6 @@ export interface ITargetBuildParts {
   mockServer: IMockServer;
   /** The generator's version, named in every generated file's header. */
   generatorVersion: string;
+  /** Locates each unwritable shape at its spec node. */
+  specPointerService: SpecPointerService;
 }

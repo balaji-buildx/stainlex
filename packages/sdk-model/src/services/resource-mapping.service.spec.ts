@@ -9,7 +9,6 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import { createSdkModelModule } from '../sdk-model.module.js';
@@ -205,7 +204,7 @@ describe('ResourceMappingService media types', () => {
       ['files.delete', null, null],
       ['notes.create', 'application/json', 'application/json'],
       ['notes.convert', 'application/xml', 'text/csv'],
-      ['shapes.upload', null, null],
+      ['shapes.upload', 'multipart/form-data', 'application/json'],
       ['shapes.search', null, 'application/json'],
       ['shapes.batch', 'application/json', 'application/json'],
       ['shapes.lookup', 'application/json', 'application/json'],
@@ -221,39 +220,15 @@ describe('ResourceMappingService media types', () => {
     ]);
   });
 
-  it('records every shape the SDK model cannot describe instead of dropping it', async () => {
-    expect(
-      (await buildMediaTypes()).map(([name, method]) => [name, method.unmodelledShapes]),
-    ).toEqual([
-      ['files.upload', []],
-      ['files.content', []],
-      ['files.delete', []],
-      ['notes.create', []],
-      ['notes.convert', []],
-      [
-        'shapes.upload',
-        [
-          {
-            kind: UnmodelledShapeKind.requestBodyReference,
-            reference: '#/components/requestBodies/Upload',
-          },
-          {
-            kind: UnmodelledShapeKind.responseReference,
-            reference: '#/components/responses/Stored',
-          },
-        ],
-      ],
-      [
-        'shapes.search',
-        [
-          {
-            kind: UnmodelledShapeKind.parameterReference,
-            reference: '#/components/parameters/Limit',
-          },
-        ],
-      ],
-      ['shapes.batch', []],
-      ['shapes.lookup', []],
+  it('follows $refs into components.requestBodies, responses and parameters, so none is unmodelled (ruling S6)', async () => {
+    const methods = await buildMediaTypes();
+
+    expect(methods.map(([name, method]) => [name, method.unmodelledShapes])).toEqual(
+      methods.map(([name]) => [name, []]),
+    );
+    const [, search] = methods.find(([name]) => name === 'shapes.search') ?? [];
+    expect(search?.parameters.map(({ wireName, specPointer }) => [wireName, specPointer])).toEqual([
+      ['limit', '/components/parameters/Limit'],
     ]);
   });
 

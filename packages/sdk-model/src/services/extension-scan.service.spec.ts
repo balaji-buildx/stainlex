@@ -27,6 +27,8 @@ import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.j
 import type { IExtensionScanTargets } from '../interfaces/i-extension-scan-targets.js';
 import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
+import { EndpointShapeService } from './endpoint-shape.service.js';
+import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
 import { ExtensionValueService } from './extension-value.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
@@ -99,7 +101,14 @@ async function scan(
   const writtenEndpoints =
     options.hasWrittenEndpoints === false
       ? []
-      : new EndpointAccountingService(specPointerService, keyPathService).listEndpoints(spec);
+      : new EndpointAccountingService(
+          specPointerService,
+          keyPathService,
+          new EndpointShapeService(
+            specPointerService,
+            new SchemaDiagnosticService(specPointerService),
+          ),
+        ).listEndpoints(spec);
   const writtenModels =
     options.writtenModels ?? Object.keys(spec.document.components?.schemas ?? {});
   new ExtensionScanService(

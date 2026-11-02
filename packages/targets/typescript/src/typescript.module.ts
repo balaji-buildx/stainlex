@@ -16,6 +16,7 @@ import { SourceFileRendererService } from './services/source-file-renderer.servi
 import { TypeDeclarationService } from './services/type-declaration.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
+import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
 
 /**
  * Wires the target-typescript package: constructs its services and hands them to the composition
@@ -50,15 +51,16 @@ export function createTypescriptModule(): ITypescriptModule {
     resourceMethodService,
     sourceFileRendererService,
   );
+  const clientClassService = new ClientClassService(
+    typeScriptNamingService,
+    typeDeclarationService,
+    resourceLayoutService,
+    resourceMethodService,
+  );
   const typeScriptWriter = new TypeScriptWriter({
     clientFileService: new ClientFileService(
       typeScriptNamingService,
-      new ClientClassService(
-        typeScriptNamingService,
-        typeDeclarationService,
-        resourceLayoutService,
-        resourceMethodService,
-      ),
+      clientClassService,
       sourceFileRendererService,
       resourceFileService,
     ),
@@ -76,6 +78,13 @@ export function createTypescriptModule(): ITypescriptModule {
     runtimeFilesService: new RuntimeFilesService(),
     sourceFileRendererService,
     formatter: prettierFormatter,
+    unwritableShapeFinderService: new UnwritableShapeFinderService({
+      clientClassService,
+      resourceLayoutService,
+      resourceMethodService,
+      resourceTypeDeclarationService,
+      typeDeclarationService,
+    }),
   });
   return { typeScriptWriter, prettierFormatter };
 }

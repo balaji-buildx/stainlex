@@ -101,6 +101,7 @@ function buildParameter(
 ): IParameterModel {
   return {
     wireName,
+    specPointer: '',
     location,
     type,
     isRequired,
@@ -122,6 +123,7 @@ function buildMethod(
 ): IMethodModel {
   return {
     name,
+    specPointer: '',
     httpMethod,
     path: `/${name}`,
     parameters,
@@ -178,11 +180,12 @@ function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTe
     ...model,
     resources: [resource],
   });
-  if (location === undefined) {
-    throw new Error(`resource ${resource.name} is not written`);
+  const testFilePath = location?.testFilePath ?? null;
+  if (location === undefined || testFilePath === null) {
+    throw new Error(`resource ${resource.name} has no test file`);
   }
   return {
-    path: location.testFilePath,
+    path: testFilePath,
     receiver: ['client', ...location.propertyPath].join('.'),
     title: `resource ${resource.name}`,
     methods: resource.methods,
@@ -228,8 +231,8 @@ describe('EndpointTestFileService', () => {
     ]);
   });
 
-  it('builds the client from the required options and the mock server address', () => {
-    expect(accountsFile.content).toContain("import Acme from '../../src/index';");
+  it('imports the client by package name and builds it from the required options and the mock server address', () => {
+    expect(accountsFile.content).toContain("import Acme from 'acme';");
     expect(accountsFile.content).toContain('const client = new Acme({');
     expect(accountsFile.content).toContain("apiKey: 'My API Key',");
     expect(accountsFile.content).toContain(
@@ -291,6 +294,7 @@ describe('EndpointTestFileService', () => {
       properties: [
         {
           wireName: 'city',
+          specPointer: '',
           type: text,
           isRequired: true,
           description: null,
@@ -299,6 +303,7 @@ describe('EndpointTestFileService', () => {
         },
         {
           wireName: 'zip',
+          specPointer: '',
           type: text,
           isRequired: false,
           description: null,
@@ -349,6 +354,7 @@ describe('EndpointTestFileService', () => {
   it('fills a referenced model from its properties and stops at a model that contains itself', () => {
     const node: IModelDefinition = {
       name: 'Node',
+      specPointer: '',
       resourceName: 'thing_items',
       description: null,
       additionalProperties: null,
@@ -366,6 +372,7 @@ describe('EndpointTestFileService', () => {
       properties: [
         {
           wireName: 'label',
+          specPointer: '',
           type: text,
           isRequired: true,
           description: null,
@@ -374,6 +381,7 @@ describe('EndpointTestFileService', () => {
         },
         {
           wireName: 'parent',
+          specPointer: '',
           type: nodeModelReference,
           isRequired: false,
           description: null,

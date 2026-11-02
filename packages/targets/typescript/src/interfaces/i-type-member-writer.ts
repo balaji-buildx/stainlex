@@ -1,10 +1,11 @@
 import type { IObjectTypeReference, IPropertyModel, TypeReference } from '@stainlex/sdk-model';
+import type { IUnwritableShape } from '@stainlex/writer-kit';
 
 import type { ITypeScriptMember } from './i-typescript-member.js';
 
 /**
- * What declaring nested types needs from the type writer: writing a property, checking an object
- * an interface must hold, and listing the models a type uses.
+ * What declaring nested types needs from the type writer: writing a property, listing what an object
+ * or a type cannot hold, and listing the models a type uses.
  *
  * @remarks
  * Passed per call, so the nested-type service does not depend on the type writer that uses it.
@@ -18,22 +19,40 @@ export interface ITypeMemberWriter {
    */
   buildPropertyMember(property: IPropertyModel): ITypeScriptMember;
   /**
-   * Refuses an object whose type would lose part of it: composed models, parts no object can
-   * merge, or extra properties beside named ones (always, for an interface); and an
-   * `x-stainless-empty-object` object, not written before F19 (M1b).
+   * Lists what an object's type would lose: composed models, parts no object can merge, extra
+   * properties beside named ones (always, for an interface), and an `x-stainless-empty-object`
+   * object, none written before M1b.
    *
-   * @param subject - what is being written, for the refusal.
-   * @param reference - the object, or a declared model, which has the same fields.
-   * @param isInterface - whether it is written as an interface, which cannot be a map.
+   * @param subject - what holds the object, for the descriptions, for example `nested type A.B`.
+   * @param reference - the object's parts.
+   * @param isInterface - whether it is declared as an interface, which cannot hold extra properties.
+   * @param specPointer - the spec node that locates the findings, or `null`.
+   * @returns one shape per part it would lose, in that order.
    */
-  assertObjectWritable(
+  listObjectShapes(
     subject: string,
     reference: Pick<
       IObjectTypeReference,
       'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties' | 'isEmptyObject'
     >,
     isInterface: boolean,
-  ): void;
+    specPointer: string | null,
+  ): IUnwritableShape[];
+  /**
+   * Lists what a type written in place, as `renderType` writes it, cannot hold: a union, and an
+   * inline object's lost parts, at every depth. A named nested object is declared, and listed, by
+   * its namespace instead.
+   *
+   * @param reference - the type.
+   * @param subject - what has the type, for the descriptions, for example `model Account`.
+   * @param specPointer - the spec node that locates the findings, or `null`.
+   * @returns the shapes, in the order the type is written.
+   */
+  listTypeShapes(
+    reference: TypeReference,
+    subject: string,
+    specPointer: string | null,
+  ): IUnwritableShape[];
   /**
    * Lists the declared models a type uses.
    *

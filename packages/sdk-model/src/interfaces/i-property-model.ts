@@ -7,6 +7,11 @@ import type { TypeReference } from './i-type-reference.js';
 export interface IPropertyModel {
   /** The property name exactly as it travels on the wire, for example `account_id`. */
   wireName: string;
+  /**
+   * The JSON pointer of its schema, which locates findings about it, for example
+   * `/components/schemas/Account/properties/id`.
+   */
+  specPointer: string;
   /** The property's type. */
   type: TypeReference;
   /** Whether the schema lists the property under `required`. Independent of `type.isNullable`. */

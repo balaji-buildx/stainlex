@@ -115,10 +115,25 @@ describe('TypeReferenceService', () => {
       unmergedTypes: [],
       isEmptyObject: false,
       properties: [
-        { wireName: 'id', type: stringType, isRequired: true, description: null, ...carriedNone },
-        { wireName: 'name', type: stringType, isRequired: true, description: null, ...carriedNone },
+        {
+          wireName: 'id',
+          specPointer: '/components/schemas/Account/properties/id',
+          type: stringType,
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+        },
+        {
+          wireName: 'name',
+          specPointer: '/components/schemas/Account/properties/name',
+          type: stringType,
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+        },
         {
           wireName: 'nickname',
+          specPointer: '/components/schemas/Account/properties/nickname',
           type: { ...stringType, isNullable: true },
           isRequired: true,
           description: null,
@@ -173,6 +188,7 @@ describe('TypeReferenceService', () => {
       properties: [
         {
           wireName: 'next',
+          specPointer: '/components/schemas/Node/properties/next',
           type: unknownType,
           isRequired: false,
           description: null,

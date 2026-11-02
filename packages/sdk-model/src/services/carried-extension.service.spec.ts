@@ -226,7 +226,10 @@ describe('carried property and parameter extensions (F8)', () => {
     );
 
     expect(findMethod(model, 'create').unmodelledShapes).toEqual([
-      { kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null },
+      {
+        kind: UnmodelledShapeKind.jsonBodyWithoutFields,
+        specPointer: '/paths/~1things/post/requestBody',
+      },
     ]);
   });
 

@@ -196,7 +196,8 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   exits with its own code.
 - **Codes `error` can hold:** `configFileNotFound` (`2`), `specFileNotFound` (`2`),
   `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
-  `missingPackageName` (`1`), `invalidReadmeExample` (`1`), `unwritableSdkModel` (`1`),
+  `missingPackageName` (`1`), `unwritableSdkModel` (`1`, an internal guard since M1a: an unwritable
+  shape is the diagnostic `Unsupported/NotYetWritten`),
   `outputWriteFailed` (`1`), `mockServerStart` (`1`). An unreadable config is
   `configFileNotFound`; an unreadable or unparsable workspace file or config is the Fatal
   `UserGeneratedFatalError`, and an unreadable spec is the Fatal `OpenAPISpecFatalError`. A Fatal is a

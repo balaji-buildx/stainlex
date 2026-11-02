@@ -1,4 +1,5 @@
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
+import type { EndpointShapeService } from '../services/endpoint-shape.service.js';
 import type { MethodParameterService } from '../services/method-parameter.service.js';
 import type { MethodTypeNamingService } from '../services/method-type-naming.service.js';
 import type { ResponseEnvelopeService } from '../services/response-envelope.service.js';
@@ -20,4 +21,6 @@ export interface IMethodMappingParts {
   methodTypeNamingService: MethodTypeNamingService;
   /** Reads the operation's snippets, examples, request media types and naming overrides (F8). */
   carriedExtensionService: CarriedExtensionService;
+  /** Reports the parts of each bound endpoint the SDK model drops or cannot type (P12). */
+  endpointShapeService: EndpointShapeService;
 }

@@ -1,8 +1,5 @@
 import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
-
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
@@ -56,7 +53,6 @@ export class ResourceFileService {
    * @param locations - every written resource, for its sub-resources' files.
    * @param model - the SDK model, for the models the resource declares or uses.
    * @returns the source file at the location's path.
-   * @throws UnwritableSdkModelException when a written type uses a model excluded from TypeScript.
    */
   buildResourceFile(
     location: IResourceLocation,
@@ -108,18 +104,13 @@ export class ResourceFileService {
    * Builds a file for each resource name that declares written models but is no written resource,
    * such as `$shared`: its models alone, at `src/resources/<kebab-name>.ts`.
    *
-   * @param locations - every written resource, whose files a models-only file must not replace.
    * @param model - the SDK model.
-   * @returns the files, in the order their first model comes.
-   * @throws UnwritableSdkModelException when a model uses a model excluded from TypeScript, or a
-   *   resource's file has the path.
+   * @returns the files, in the order their first model comes. One whose path a written resource's
+   *   file already has is listed by `ResourceLayoutService.listLayoutShapes` first.
    */
-  buildModelOnlyFiles(
-    locations: readonly IResourceLocation[],
-    model: ISdkModel,
-  ): ITypeScriptSourceFile[] {
+  buildModelOnlyFiles(model: ISdkModel): ITypeScriptSourceFile[] {
     return this.resourceLayoutService.listModelOnlyResourceNames(model).map((resourceName) => {
-      const path = this.claimModelOnlyPath(resourceName, locations, model);
+      const path = this.resourceLayoutService.toTopLevelFilePath(resourceName);
       return {
         path,
         imports: this.buildModelImports(
@@ -184,31 +175,6 @@ export class ResourceFileService {
     ];
   }
 
-  /**
-   * The path of a models-only file, refusing one a written resource's file already has (a resource
-   * named `shared` beside `$shared`'s models), which would otherwise overwrite one with the other.
-   */
-  private claimModelOnlyPath(
-    resourceName: string,
-    locations: readonly IResourceLocation[],
-    model: ISdkModel,
-  ): string {
-    const { resourceLayoutService } = this;
-    const path = resourceLayoutService.toTopLevelFilePath(resourceName);
-    const owner = resourceLayoutService.findPathOwner(
-      path,
-      resourceLayoutService.listPathClaims(locations, model),
-    );
-    if (owner !== null) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `the models of ${resourceName}`,
-        `they would be written to ${path}, which is the file of ${owner}`,
-      );
-    }
-    return path;
-  }
-
   /** Imports named bindings of one generated file into another. */
   private importFrom(
     fromPath: string,
@@ -222,8 +188,8 @@ export class ResourceFileService {
   }
 
   /**
-   * Imports, by name, every used model another file declares, and refuses a use of a model
-   * TypeScript does not write, which would otherwise name a type that does not exist.
+   * Imports, by name, every used model another file declares. A use of a model TypeScript does not
+   * write is listed by the unwritable-shape finder first.
    */
   private buildModelImports(
     fromPath: string,
@@ -233,13 +199,6 @@ export class ResourceFileService {
     const importedByFile = new Map<string, Set<string>>();
     for (const modelName of usedModelNames) {
       const definition = model.models.find(({ name }) => name === modelName);
-      if (definition?.excludedTargets.includes(typescriptTarget) === true) {
-        throw new UnwritableSdkModelException(
-          typescriptTarget,
-          `model ${modelName}`,
-          `it is excluded from typescript (skip, only or an x-stainless skip) but ${fromPath} uses it; writing it inline instead is not supported yet`,
-        );
-      }
       const modelPath =
         definition === undefined
           ? fromPath

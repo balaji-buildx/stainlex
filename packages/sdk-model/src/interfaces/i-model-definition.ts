@@ -11,6 +11,11 @@ export interface IModelDefinition {
   /** The type name, PascalCase: `account` in the config becomes `Account`. */
   name: string;
   /**
+   * The JSON pointer of its schema, which locates findings about it, for example
+   * `/components/schemas/Account`; empty for an alias model, which has no schema of its own.
+   */
+  specPointer: string;
+  /**
    * The snake_case name of the resource that declares it, for example `accounts`, so a target
    * writer can place the model in that resource's file without reading the config.
    */

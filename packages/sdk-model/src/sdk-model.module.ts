@@ -11,6 +11,7 @@ import { CarriedExtensionService } from './services/carried-extension.service.js
 import { ClientModelService } from './services/client-model.service.js';
 import { ConfigKeyOrderService } from './services/config-key-order.service.js';
 import { EndpointAccountingService } from './services/endpoint-accounting.service.js';
+import { EndpointShapeService } from './services/endpoint-shape.service.js';
 import { ExtensionScanService } from './services/extension-scan.service.js';
 import { MethodExtensionService } from './services/method-extension.service.js';
 import { MethodParameterService } from './services/method-parameter.service.js';
@@ -29,6 +30,7 @@ import { PrimitiveModelService } from './services/primitive-model.service.js';
 import { PropertyExtensionService } from './services/property-extension.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
 import { MethodBindingService } from './services/method-binding.service.js';
+import { ReadmeExampleService } from './services/readme-example.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResponseEnvelopeService } from './services/response-envelope.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
@@ -84,6 +86,7 @@ export function createSdkModelModule(
     endpointAccountingService: new EndpointAccountingService(
       openapiModule.specPointerService,
       keyPathService,
+      new EndpointShapeService(openapiModule.specPointerService, schemaDiagnosticService),
     ),
     extensionScanService: createExtensionScanService(
       openapiModule,
@@ -101,6 +104,7 @@ export function createSdkModelModule(
     ...createSpecBindingParts(openapiModule, configModule, shared),
     typeReferenceService,
     inputHashService: openapiModule.inputHashService,
+    readmeExampleService: new ReadmeExampleService(keyPathService),
     editionService: configModule.editionService,
     normalizerService,
   });
@@ -209,6 +213,10 @@ function createResourceTreeService(
   const targetAttributeService = new TargetAttributeService();
   const { specPointerService } = openapiModule;
   const schemaDiagnosticService = new SchemaDiagnosticService(specPointerService);
+  const endpointShapeService = new EndpointShapeService(
+    specPointerService,
+    schemaDiagnosticService,
+  );
   const methodBindingService = new MethodBindingService({
     methodParameterService: new MethodParameterService(
       typeReferenceService,
@@ -232,6 +240,7 @@ function createResourceTreeService(
       schemaDiagnosticService,
       targetAttributeService,
     ),
+    endpointShapeService,
   });
   return new ResourceTreeService(
     keyPathService,
@@ -240,7 +249,11 @@ function createResourceTreeService(
     new ResourceMappingService(
       keyPathService,
       methodBindingService,
-      new EndpointAccountingService(openapiModule.specPointerService, keyPathService),
+      new EndpointAccountingService(
+        openapiModule.specPointerService,
+        keyPathService,
+        endpointShapeService,
+      ),
       targetAttributeService,
     ),
   );

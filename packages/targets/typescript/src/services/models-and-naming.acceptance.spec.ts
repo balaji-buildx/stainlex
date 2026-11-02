@@ -13,11 +13,12 @@ import {
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel, TypeReferenceKind } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
+import { requireShape } from './unwritable-shape.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
@@ -33,8 +34,11 @@ const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-models-and-namin
 /** One build of the acme M1 fixture: its SDK model, what the writer wrote and every finding. */
 interface IFixtureBuild {
   model: ISdkModel;
+  /** The written files; none when the writer lists an unwritable shape, as core writes none then. */
   files: readonly IOutputFile[];
   diagnostics: readonly IDiagnostic[];
+  /** What the TypeScript writer cannot write yet. */
+  shapes: readonly IUnwritableShape[];
 }
 
 /** One type a generated resource file exports at top level. */
@@ -95,8 +99,9 @@ async function buildFixture(
     },
     collector,
   );
-  const files = await typeScriptWriter.write(model, context);
-  return { model, files, diagnostics: collector.list() };
+  const shapes = typeScriptWriter.findUnwritableShapes(model);
+  const files = shapes.length === 0 ? await typeScriptWriter.write(model, context) : [];
+  return { model, files, diagnostics: collector.list(), shapes };
 }
 
 /**
@@ -263,9 +268,12 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
       "card: { openapi_uri: '#/components/schemas/Card', skip: [node] }",
     );
 
-    await expect(buildFixture('openapi/models.yaml', configPath)).rejects.toThrow(
-      /model Card yet: it is excluded from typescript/,
-    );
+    const { shapes } = await buildFixture('openapi/models.yaml', configPath);
+    const shape = requireShape(shapes, UnwritableShapeKind.excludedModelUsed);
+
+    expect(shapes).toHaveLength(1);
+    expect(shape.specPointer).toBe('/components/schemas/Card');
+    expect(shape.description).toMatch(/model Card: it is excluded from typescript/);
   });
 
   it('refuses a model with a param_model, whose conversion helpers are not written yet', async () => {
@@ -275,8 +283,11 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
       "card: { openapi_uri: '#/components/schemas/Card', param_model: $shared.address }",
     );
 
-    await expect(buildFixture('openapi/models.yaml', configPath)).rejects.toThrow(
-      /model Card yet: param_model Address needs conversion helpers/,
+    expect((await buildFixture('openapi/models.yaml', configPath)).shapes).toContainEqual(
+      expect.objectContaining({
+        kind: UnwritableShapeKind.paramsModel,
+        description: 'model Card: param_model Address needs conversion helpers',
+      }),
     );
   });
   it('writes nested inline objects as <Parent>.<Property> types in a namespace under their parent', async () => {
@@ -299,8 +310,12 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
       '  shared:\n    methods:\n      create: post /api_keys\n  api_keys:\n',
     );
 
-    await expect(buildFixture('openapi/models.yaml', configPath)).rejects.toThrow(
-      /the models of \$shared yet: they would be written to src\/resources\/shared\.ts, which is the file of resource shared/,
+    expect((await buildFixture('openapi/models.yaml', configPath)).shapes).toContainEqual(
+      expect.objectContaining({
+        kind: UnwritableShapeKind.filePathCollision,
+        description:
+          'the models of $shared: its file src/resources/shared.ts would replace that of resource shared',
+      }),
     );
   });
   it('renames a nested type that a sibling, an ancestor or a built-in type would clash with, and the SDK compiles under strict tsc', async () => {

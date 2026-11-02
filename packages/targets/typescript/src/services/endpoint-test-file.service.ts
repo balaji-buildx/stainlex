@@ -1,5 +1,3 @@
-import { posix } from 'node:path';
-
 import {
   type IClientOptionModel,
   type IConstantTypeReference,
@@ -42,8 +40,8 @@ const testVariants = [
  * same text (P3). A model that contains itself is cut at its second appearance, because a finite
  * value cannot hold it.
  *
- * The client is imported from the SDK's `src/index` by a relative path rather than by package name,
- * because a target writer reads only the SDK model and the model does not carry the package name.
+ * The client is imported by the package's name, from the SDK model's `targetPackages`, as a user
+ * imports it (G47-I3); the SDK's tsconfig and Jest config map that name to `src/index`.
  */
 export class EndpointTestFileService {
   /**
@@ -61,17 +59,28 @@ export class EndpointTestFileService {
    * @param scope - the file's path, the methods it tests and what they are called on.
    * @param model - the SDK model, for the client's options and the models the parameters name.
    * @returns the file, unformatted and without the generated-file header.
+   * @throws UnwritableSdkModelException when the SDK model names no TypeScript package, which the
+   *   unwritable-shape finder lists first.
    */
   buildTestFile(scope: IEndpointTestScope, model: ISdkModel): IOutputFile {
     const { className } = model.client;
     const tests = scope.methods.flatMap((method) =>
       testVariants.map((variant) => this.buildTest(scope.receiver, method, variant, model)),
     );
-    const indexSpecifier = posix.relative(posix.dirname(scope.path), 'src/index');
+    const packageName = model.targetPackages.find(
+      ({ target }) => target === typescriptTarget,
+    )?.packageName;
+    if (packageName === undefined) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        scope.path,
+        'no package name to import',
+      );
+    }
     return {
       path: scope.path,
       content: [
-        `import ${className} from '${indexSpecifier}';`,
+        `import ${className} from '${packageName}';`,
         '',
         this.buildClientConstant(model),
         '',
@@ -208,9 +217,9 @@ export class EndpointTestFileService {
 
   /**
    * Writes the value of a type that chooses among values or types: an enum keeps M0's value for its
-   * primitive, a constant is its own value, and a union is refused like its type.
+   * primitive and a constant is its own value.
    *
-   * @throws UnwritableSdkModelException for a union.
+   * @throws UnwritableSdkModelException for a union, whose type the finder lists first.
    */
   private renderChoiceValue(
     type: IEnumTypeReference | IConstantTypeReference | IUnionTypeReference,

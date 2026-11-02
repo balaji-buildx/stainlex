@@ -2,7 +2,9 @@ import type { ICasingModel } from './i-casing-model.js';
 import type { IClientModel } from './i-client-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
 import type { IPackageConstantModel } from './i-package-constant-model.js';
+import type { IReadmeExampleModel } from './i-readme-example-model.js';
 import type { IResourceModel } from './i-resource-model.js';
+import type { ITargetPackageModel } from './i-target-package-model.js';
 
 /**
  * The language-neutral description of one SDK: the only input a target writer reads.
@@ -37,4 +39,13 @@ export interface ISdkModel {
   specHash: string;
   /** The MD5 of the config file's raw bytes, for `.stats.yml` (D24). */
   configHash: string;
+  /**
+   * Each target's package name, from `targets.<target>.package_name`, in config order: what the
+   * package files declare and the generated tests import (F34, G47-I3).
+   */
+  targetPackages: readonly ITargetPackageModel[];
+  /** The API documentation link, from `organization.docs`, or `null` (F34). */
+  docsUrl: string | null;
+  /** The README example requests that fit the SDK, resolved to their methods (F34). */
+  readmeExamples: readonly IReadmeExampleModel[];
 }

@@ -13,11 +13,12 @@ import {
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
+import { requireShape } from './unwritable-shape.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/resource-tree/', import.meta.url),
@@ -162,6 +163,31 @@ describe('the resource tree in TypeScript (F6)', () => {
     );
   });
 
+  it("tests import from 'acme'", async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+
+    const testFiles = files.filter(({ path }) => path.startsWith('tests/'));
+    expect(testFiles.length).toBeGreaterThan(0);
+    for (const file of testFiles) {
+      expect(file.content, file.path).toContain("import Acme from 'acme';");
+    }
+  });
+
+  it('a resource with only subresources writes no empty test file', async () => {
+    const config = readFixtureConfig()
+      .replace(
+        / {4}methods:\n {6}create: \{ type: alias[\s\S]*? {4}subresources:/,
+        '    subresources:',
+      )
+      .replace('    models: { account: Account }\n', '');
+    const { model } = await buildModel(config);
+
+    const paths = (await typeScriptWriter.write(model, context)).map(({ path }) => path);
+
+    expect(paths).toContain('tests/api-resources/accounts/cards.test.ts');
+    expect(paths).not.toContain('tests/api-resources/accounts/accounts.test.ts');
+  });
+
   it('writes $client methods on the client, with their types in top-level.ts', async () => {
     const files = await typeScriptWriter.write((await buildModel()).model, context);
 
@@ -237,21 +263,25 @@ describe('the resource tree in TypeScript (F6)', () => {
       /src\/resources\/index\.ts/,
     ],
   ])(
-    'refuses %s, whose files would collide, naming the path',
+    'lists %s, whose files would collide, naming the path',
     async (_title, resourceLines, path) => {
       const config = readFixtureConfig().replace(
         'targets:',
         [...resourceLines, 'targets:'].join('\n'),
       );
       const { model } = await buildModel(config);
-      const write = typeScriptWriter.write(model, context);
 
-      await expect(write).rejects.toBeInstanceOf(UnwritableSdkModelException);
-      await expect(write).rejects.toThrow(path);
+      const shape = requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.filePathCollision,
+      );
+
+      expect(shape.specPointer).toBeNull();
+      expect(shape.description).toMatch(path);
     },
   );
 
-  it('refuses a $client method whose name, cased, is a resource property of the client', async () => {
+  it('lists a $client method whose name, cased, is a resource property of the client', async () => {
     const config = readFixtureConfig()
       .replace(
         '      health: get /health',
@@ -263,20 +293,27 @@ describe('the resource tree in TypeScript (F6)', () => {
       );
     const { model } = await buildModel(config);
 
-    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
-      /fooBar is already a member/,
-    );
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.clientMemberCollision,
+      ).description,
+    ).toMatch(/fooBar is already a member/);
   });
 
-  it('refuses a custom resource until F37, rather than writing it', async () => {
+  it('lists a custom resource until F37, rather than writing it', async () => {
     const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8').replace(
       '    description: Accounts hold money.',
       '    description: Accounts hold money.\n    custom: true',
     );
     const { model } = await buildModel(config);
 
-    await expect(typeScriptWriter.write(model, context)).rejects.toBeInstanceOf(
-      UnwritableSdkModelException,
-    );
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.customResource,
+        owner: 'F37 (phase 2)',
+        description: 'resource accounts: custom: true hands it to custom code',
+      }),
+    ]);
   });
 });

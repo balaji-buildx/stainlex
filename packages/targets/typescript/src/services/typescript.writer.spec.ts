@@ -6,6 +6,7 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import {
   createSdkModelModule,
+  type IMethodModel,
   type ISdkModel,
   ParameterLocation,
   SecuritySchemeKind,
@@ -15,7 +16,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   TargetCheckStep,
   type IOutputFile,
-  UnwritableSdkModelException,
+  type IUnwritableShape,
+  UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -219,7 +221,32 @@ describe('TypeScriptWriter', () => {
     expect(await typeScriptWriter.write(model, context)).toEqual(files);
   });
 
-  it('refuses a security scheme it cannot write rather than dropping the credential', async () => {
+  it('finds nothing to refuse in the acme M0 fixture', () => {
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+  });
+
+  /**
+   * Lists the shapes the writer finds in a variant of the fixture's model.
+   *
+   * @param variant - the model to search.
+   * @returns each shape's kind, pointer, owner and description.
+   */
+  function findShapes(variant: ISdkModel): readonly IUnwritableShape[] {
+    return typeScriptWriter.findUnwritableShapes(variant);
+  }
+
+  /** The fixture's model with every method of `accounts` changed by `change`. */
+  function withMethods(change: (method: IMethodModel) => IMethodModel): ISdkModel {
+    return {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map(change),
+      })),
+    };
+  }
+
+  it('lists a security scheme it cannot write rather than dropping the credential', () => {
     const basicModel: ISdkModel = {
       ...model,
       client: {
@@ -231,158 +258,136 @@ describe('TypeScriptWriter', () => {
       },
     };
 
-    await expect(typeScriptWriter.write(basicModel, context)).rejects.toThrow(
-      new UnwritableSdkModelException(
-        'typescript',
-        'security scheme BearerAuth',
-        'basic credentials; M0 writes bearer tokens only',
-      ),
-    );
+    expect(findShapes(basicModel)).toEqual([
+      {
+        kind: UnwritableShapeKind.securityScheme,
+        specPointer: null,
+        owner: 'F11 (M1b)',
+        description: 'security scheme BearerAuth: basic credentials; M0 writes bearer tokens only',
+      },
+    ]);
   });
 
-  it('refuses a header parameter rather than dropping it', async () => {
-    const headerModel: ISdkModel = {
-      ...model,
-      resources: model.resources.map((resource) => ({
-        ...resource,
-        methods: resource.methods.map((method) => ({
-          ...method,
-          parameters: method.parameters.map((parameter) => ({
-            ...parameter,
-            location: parameter.isPositional ? parameter.location : ParameterLocation.header,
-          })),
-        })),
+  it('lists a header parameter rather than dropping it, located at its operation', () => {
+    const headerModel = withMethods((method) => ({
+      ...method,
+      parameters: method.parameters.map((parameter) => ({
+        ...parameter,
+        location: parameter.isPositional ? parameter.location : ParameterLocation.header,
       })),
-    };
+    }));
 
-    await expect(typeScriptWriter.write(headerModel, context)).rejects.toThrow(
-      'cannot write method accounts.create yet: params sent in header',
-    );
+    expect(findShapes(headerModel)).toEqual([
+      {
+        kind: UnwritableShapeKind.paramsLocation,
+        specPointer: '/paths/~1accounts/post',
+        owner: 'F19 (M1b)',
+        description: 'method accounts.create: params sent in header',
+      },
+    ]);
   });
 
-  it('refuses a request body that is not JSON rather than writing the method without it', async () => {
-    const multipartModel: ISdkModel = {
-      ...model,
-      resources: model.resources.map((resource) => ({
-        ...resource,
-        methods: resource.methods.map((method) => ({
-          ...method,
-          requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
-        })),
+  it('lists a request body that is not JSON rather than writing the method without it', () => {
+    const multipartModel = withMethods((method) => ({
+      ...method,
+      requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+    }));
+
+    expect(findShapes(multipartModel)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.nonJsonRequestBody,
+        description: 'method accounts.create: request body sent as multipart/form-data',
+      }),
+    ]);
+  });
+
+  it('lists a success response that is not JSON rather than typing it void', () => {
+    const binaryModel = withMethods((method) => ({
+      ...method,
+      responseType: method.name === 'retrieve' ? null : method.responseType,
+      responseMediaType:
+        method.name === 'retrieve' ? 'application/octet-stream' : method.responseMediaType,
+    }));
+
+    expect(findShapes(binaryModel)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.nonJsonResponse,
+        specPointer: '/paths/~1accounts~1{account_id}/get',
+        description: 'method accounts.retrieve: success response sent as application/octet-stream',
+      }),
+    ]);
+  });
+
+  it('reads application/vnd.api+json; charset=UTF-8 as JSON, so it lists nothing', () => {
+    const vendorJsonModel = withMethods((method) => ({
+      ...method,
+      requestMediaType:
+        method.requestMediaType === null ? null : 'application/vnd.api+json; charset=UTF-8',
+      responseMediaType: 'Application/JSON; charset=utf-8',
+    }));
+
+    expect(findShapes(vendorJsonModel)).toEqual([]);
+  });
+
+  it('lists a non-JSON body and a header parameter of one method, each once', () => {
+    const headerAndMultipartModel = withMethods((method) => ({
+      ...method,
+      requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+      parameters: method.parameters.map((parameter) => ({
+        ...parameter,
+        location: parameter.isPositional ? parameter.location : ParameterLocation.header,
       })),
-    };
+    }));
 
-    await expect(typeScriptWriter.write(multipartModel, context)).rejects.toThrow(
-      new UnwritableSdkModelException(
-        'typescript',
-        'method accounts.create',
-        'request body sent as multipart/form-data; M0 writes application/json bodies only',
-      ),
-    );
+    expect(findShapes(headerAndMultipartModel).map(({ kind }) => kind)).toEqual([
+      UnwritableShapeKind.nonJsonRequestBody,
+      UnwritableShapeKind.paramsLocation,
+    ]);
   });
 
-  it('refuses a success response that is not JSON rather than typing it void', async () => {
-    const binaryModel: ISdkModel = {
-      ...model,
-      resources: model.resources.map((resource) => ({
-        ...resource,
-        methods: resource.methods.map((method) => ({
-          ...method,
-          responseType: method.name === 'retrieve' ? null : method.responseType,
-          responseMediaType:
-            method.name === 'retrieve' ? 'application/octet-stream' : method.responseMediaType,
-        })),
-      })),
-    };
+  it('lists a JSON body with no named fields at its request body rather than writing the method without it', () => {
+    const unmodelledModel = withMethods((method) => ({
+      ...method,
+      unmodelledShapes:
+        method.name === 'create'
+          ? [
+              {
+                kind: UnmodelledShapeKind.jsonBodyWithoutFields,
+                specPointer: '/paths/~1accounts/post/requestBody',
+              },
+            ]
+          : [],
+    }));
 
-    await expect(typeScriptWriter.write(binaryModel, context)).rejects.toThrow(
-      new UnwritableSdkModelException(
-        'typescript',
-        'method accounts.retrieve',
-        'success response sent as application/octet-stream; M0 reads application/json responses only',
-      ),
-    );
+    expect(findShapes(unmodelledModel)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.jsonBodyWithoutFields,
+        specPointer: '/paths/~1accounts/post/requestBody',
+        owner: 'F19 (M1b)',
+      }),
+    ]);
   });
 
-  it('refuses a non-JSON body before a header parameter, so the reason names the body', async () => {
-    const headerAndMultipartModel: ISdkModel = {
-      ...model,
-      resources: model.resources.map((resource) => ({
-        ...resource,
-        methods: resource.methods.map((method) => ({
-          ...method,
-          requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
-          parameters: method.parameters.map((parameter) => ({
-            ...parameter,
-            location: parameter.isPositional ? parameter.location : ParameterLocation.header,
-          })),
-        })),
-      })),
-    };
-
-    await expect(typeScriptWriter.write(headerAndMultipartModel, context)).rejects.toThrow(
-      'cannot write method accounts.create yet: request body sent as multipart/form-data',
-    );
-  });
-
-  it.each([
-    [
-      UnmodelledShapeKind.requestBodyReference,
-      '#/components/requestBodies/Upload',
-      "request body written as a $ref to '#/components/requestBodies/Upload'; M0 reads inline request bodies only",
-    ],
-    [
-      UnmodelledShapeKind.responseReference,
-      '#/components/responses/Stored',
-      "success response written as a $ref to '#/components/responses/Stored'; M0 reads inline responses only",
-    ],
-    [
-      UnmodelledShapeKind.parameterReference,
-      '#/components/parameters/Limit',
-      "parameter written as a $ref to '#/components/parameters/Limit'; M0 reads inline parameters only",
-    ],
-    [
-      UnmodelledShapeKind.jsonBodyWithoutFields,
-      null,
-      'JSON request body with no named fields (a free-form object, or one composing a model or a union); M0 sends a body as named fields only',
-    ],
-  ])('refuses a %s rather than writing the method without it', async (kind, reference, reason) => {
-    const unmodelledModel: ISdkModel = {
-      ...model,
-      resources: model.resources.map((resource) => ({
-        ...resource,
-        methods: resource.methods.map((method) => ({
-          ...method,
-          unmodelledShapes: method.name === 'create' ? [{ kind, reference }] : [],
-        })),
-      })),
-    };
-
-    await expect(typeScriptWriter.write(unmodelledModel, context)).rejects.toThrow(
-      new UnwritableSdkModelException('typescript', 'method accounts.create', reason),
-    );
-  });
-
-  it('raises the refusal as a domain failure that exits 1', async () => {
-    const basicModel: ISdkModel = {
+  it('keeps UnwritableSdkModelException as an internal guard that exits 1', async () => {
+    const optionlessModel: ISdkModel = {
       ...model,
       client: {
         ...model.client,
-        securitySchemes: model.client.securitySchemes.map((scheme) => ({
-          ...scheme,
-          kind: SecuritySchemeKind.basic,
-        })),
+        options: model.client.options.map((option) => ({ ...option, securitySchemeName: null })),
       },
     };
 
-    await expect(typeScriptWriter.write(basicModel, context)).rejects.toMatchObject({
+    expect(findShapes(optionlessModel).map(({ kind }) => kind)).toEqual([
+      UnwritableShapeKind.securityScheme,
+    ]);
+    await expect(typeScriptWriter.write(optionlessModel, context)).rejects.toMatchObject({
       code: 'unwritableSdkModel',
       exitCode: 1,
       target: 'typescript',
     });
   });
 
-  it('refuses two security schemes rather than letting one Authorization header replace the other', async () => {
+  it('lists two security schemes rather than letting one Authorization header replace the other', () => {
     const [scheme] = model.client.securitySchemes;
     const [option] = model.client.options;
     if (scheme === undefined || option === undefined) {
@@ -400,22 +405,44 @@ describe('TypeScriptWriter', () => {
       },
     };
 
-    await expect(typeScriptWriter.write(twoSchemeModel, context)).rejects.toThrow(
-      'cannot write client Acme yet: 2 security schemes would each set the Authorization header',
-    );
+    expect(findShapes(twoSchemeModel)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.multipleSecuritySchemes,
+        description: 'client Acme: 2 security schemes would each set the Authorization header',
+      }),
+    ]);
   });
 
-  it('refuses params that have no params type name rather than typing them never', async () => {
-    const unnamedParamsModel: ISdkModel = {
-      ...model,
-      resources: model.resources.map((resource) => ({
-        ...resource,
-        methods: resource.methods.map((method) => ({ ...method, paramsTypeName: null })),
-      })),
-    };
+  it('lists params that have no params type name rather than typing them never', () => {
+    const unnamedParamsModel = withMethods((method) => ({ ...method, paramsTypeName: null }));
 
-    await expect(typeScriptWriter.write(unnamedParamsModel, context)).rejects.toThrow(
-      'cannot write method accounts.create yet: non-positional parameters without a params type name',
-    );
+    expect(findShapes(unnamedParamsModel)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.unnamedParams,
+        description: 'method accounts.create: non-positional parameters without a params type name',
+      }),
+    ]);
+  });
+
+  it('lists a README example that calls a method typescript leaves out', () => {
+    const excludedCreate = withMethods((method) => ({
+      ...method,
+      excludedTargets: method.name === 'create' ? ['typescript'] : [],
+    }));
+
+    expect(findShapes(excludedCreate)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.readmeExampleMethodExcluded,
+        specPointer: '/paths/~1accounts/post',
+        description:
+          'README example default: it calls accounts.create, which typescript leaves out',
+      }),
+    ]);
+  });
+
+  it('lists a missing package name, which the tests import', () => {
+    expect(findShapes({ ...model, targetPackages: [] })).toEqual([
+      expect.objectContaining({ kind: UnwritableShapeKind.noPackageName, specPointer: null }),
+    ]);
   });
 });

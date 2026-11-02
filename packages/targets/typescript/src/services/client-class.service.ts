@@ -7,13 +7,18 @@ import {
   SecuritySchemeKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  UnwritableSdkModelException,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
 import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
 import { clientMemberNames } from '../constants/client-member-names.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
@@ -50,8 +55,8 @@ export class ClientClassService {
    * @param model - the SDK model.
    * @returns the exported class declaration: its options, defaults and machinery, then one
    *   property per written top-level resource, then the client's own written methods.
-   * @throws UnwritableSdkModelException for a security scheme other than bearer, or a client method
-   *   named like another member of the client.
+   * @throws UnwritableSdkModelException for a security scheme with no option to read its
+   *   credential from, which `listClientShapes` lists first.
    */
   buildClientClassDeclaration(model: ISdkModel): ITypeScriptDeclaration {
     const { client } = model;
@@ -87,11 +92,82 @@ export class ClientClassService {
 
   /**
    * Writes the client's own methods, `client.health()`, which call its HTTP helpers directly.
-   *
-   * @throws UnwritableSdkModelException for a method named, once cased, like an option, a resource
-   *   property or another member, which it would replace.
    */
   private buildClientMethodMembers(model: ISdkModel): ITypeScriptMember[] {
+    return this.resourceLayoutService
+      .listWrittenMethods(model.client.methods)
+      .map((method) =>
+        this.resourceMethodService.buildMethodMember('client', method, model.casing, 'this'),
+      );
+  }
+
+  /**
+   * Lists what about the client M0 cannot write: no environment, so no default base URL (F10);
+   * more than one security scheme, each of which would set `Authorization`; a scheme that is not a
+   * bearer token read from an option, or one with an `x-stainless-auth` `scheme_keyword` (F11); and
+   * a client method named, once cased, like an option, a resource property or another member,
+   * which it would replace.
+   *
+   * @param model - the SDK model.
+   * @returns the shapes, in that order.
+   */
+  listClientShapes(model: ISdkModel): IUnwritableShape[] {
+    const { client } = model;
+    const subject = `client ${client.className}`;
+    return [
+      ...(client.environments.length === 0
+        ? [
+            toUnwritableShape(
+              UnwritableShapeKind.noEnvironment,
+              null,
+              `${subject}: no environments`,
+            ),
+          ]
+        : []),
+      ...(client.securitySchemes.length > 1
+        ? [
+            toUnwritableShape(
+              UnwritableShapeKind.multipleSecuritySchemes,
+              null,
+              `${subject}: ${client.securitySchemes.length} security schemes would each set the Authorization header`,
+            ),
+          ]
+        : []),
+      ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(client, scheme)),
+      ...this.listMethodNameShapes(model),
+    ];
+  }
+
+  /** Lists what about one security scheme M0 cannot send. */
+  private listSchemeShapes(client: IClientModel, scheme: ISecuritySchemeModel): IUnwritableShape[] {
+    const subject = `security scheme ${scheme.name}`;
+    const hasOption = client.options.some(
+      (candidate) => candidate.securitySchemeName === scheme.name,
+    );
+    return [
+      ...(scheme.kind === SecuritySchemeKind.bearer && hasOption
+        ? []
+        : [
+            toUnwritableShape(
+              UnwritableShapeKind.securityScheme,
+              null,
+              `${subject}: ${scheme.kind} credentials; M0 writes bearer tokens only`,
+            ),
+          ]),
+      ...(scheme.authKeyword === null
+        ? []
+        : [
+            toUnwritableShape(
+              UnwritableShapeKind.authKeyword,
+              null,
+              `${subject}: the x-stainless-auth scheme_keyword ${scheme.authKeyword}`,
+            ),
+          ]),
+    ];
+  }
+
+  /** Lists each client method named, once cased, like another member of the client. */
+  private listMethodNameShapes(model: ISdkModel): IUnwritableShape[] {
     const { client, casing } = model;
     const takenNames = [
       ...clientMemberNames,
@@ -100,16 +176,17 @@ export class ClientClassService {
         .listWrittenResources(model)
         .flatMap(({ propertyPath }) => (propertyPath.length === 1 ? propertyPath : [])),
     ];
-    return this.resourceLayoutService.listWrittenMethods(client.methods).map((method) => {
+    return this.resourceLayoutService.listWrittenMethods(client.methods).flatMap((method) => {
       const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
-      if (takenNames.includes(methodName)) {
-        throw new UnwritableSdkModelException(
-          typescriptTarget,
-          `method client.${method.name}`,
-          `${methodName} is already a member of the client class`,
-        );
-      }
-      return this.resourceMethodService.buildMethodMember('client', method, casing, 'this');
+      return takenNames.includes(methodName)
+        ? [
+            toUnwritableShape(
+              UnwritableShapeKind.clientMemberCollision,
+              method.specPointer,
+              `method client.${method.name}: ${methodName} is already a member of the client class`,
+            ),
+          ]
+        : [];
     });
   }
 
@@ -212,18 +289,8 @@ export class ClientClassService {
 
   /**
    * Writes `authHeaders()`: the credentials each security scheme sends (F11).
-   *
-   * @throws UnwritableSdkModelException for more than one scheme: every scheme M0 writes sets
-   *   `Authorization`, so a second one would silently replace the first.
    */
   private buildAuthHeadersMember(client: IClientModel, casing: ICasingModel): ITypeScriptMember {
-    if (client.securitySchemes.length > 1) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `client ${client.className}`,
-        `${client.securitySchemes.length} security schemes would each set the Authorization header`,
-      );
-    }
     const entries = client.securitySchemes.map((scheme) =>
       this.renderAuthHeader(client, scheme, casing),
     );
@@ -242,18 +309,11 @@ export class ClientClassService {
     casing: ICasingModel,
   ): string {
     const option = client.options.find((candidate) => candidate.securitySchemeName === scheme.name);
-    if (scheme.kind !== SecuritySchemeKind.bearer || option === undefined) {
+    if (option === undefined) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         `security scheme ${scheme.name}`,
-        `${scheme.kind} credentials; M0 writes bearer tokens only`,
-      );
-    }
-    if (scheme.authKeyword !== null) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `security scheme ${scheme.name}`,
-        `the x-stainless-auth scheme_keyword ${scheme.authKeyword} is written from F11 (M1b)`,
+        'no option supplies its credential',
       );
     }
     const field = `this.${this.toOptionName(option, casing)}`;

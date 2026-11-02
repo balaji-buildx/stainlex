@@ -6,12 +6,6 @@
  * without that part (P1, D26).
  */
 export enum UnmodelledShapeKind {
-  /** A request body written as a `$ref` into `components.requestBodies`. */
-  requestBodyReference = 'requestBodyReference',
-  /** A success response written as a `$ref` into `components.responses`. */
-  responseReference = 'responseReference',
-  /** A parameter written as a `$ref` into `components.parameters`. */
-  parameterReference = 'parameterReference',
   /**
    * A JSON request body that yields no body parameter: an object whose fields cannot all be named
    * (free-form, or composing a model or a union), or a body with no schema. A body that is not an

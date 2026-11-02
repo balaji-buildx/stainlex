@@ -1,8 +1,11 @@
+import type { IOpenApiComponents } from '../interfaces/i-openapi-components.js';
 import type { IOpenApiDocument } from '../interfaces/i-openapi-document.js';
 import type { IOpenApiMediaType } from '../interfaces/i-openapi-media-type.js';
 import type { IOpenApiOperation } from '../interfaces/i-openapi-operation.js';
 import type { IOpenApiParameter } from '../interfaces/i-openapi-parameter.js';
 import type { IOpenApiPathItem } from '../interfaces/i-openapi-path-item.js';
+import type { IOpenApiRequestBody } from '../interfaces/i-openapi-request-body.js';
+import type { IOpenApiResponse } from '../interfaces/i-openapi-response.js';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '../interfaces/i-openapi-schema.js';
 import type { ReferenceResolverService } from './reference-resolver.service.js';
 
@@ -48,7 +51,8 @@ export class OpenApiNormaliserService {
 
   /**
    * Normalises every schema the typed subset reaches: component schemas, and the schemas of
-   * parameters, request bodies and responses.
+   * parameters, request bodies and responses, both inline and under `components.parameters`,
+   * `requestBodies` and `responses`.
    *
    * @param document - a validated document.
    * @returns a new document with `[T, "null"]` replaced by `T` and `nullable: true`, and without
@@ -62,15 +66,35 @@ export class OpenApiNormaliserService {
         this.normalisePathItem(pathItem),
       );
     }
-    if (document.components?.schemas !== undefined) {
-      normalised.components = {
-        ...document.components,
-        schemas: this.mapRecord(document.components.schemas, (schema) =>
-          this.normaliseSchema(schema),
-        ),
-      };
+    if (document.components !== undefined) {
+      normalised.components = this.normaliseComponents(document.components);
     }
     return normalised;
+  }
+
+  /**
+   * Normalises the component maps that hold schemas: `schemas`, and the `parameters`,
+   * `requestBodies` and `responses` an operation may reach through a `$ref` (ruling S6).
+   */
+  private normaliseComponents(components: IOpenApiComponents): IOpenApiComponents {
+    const { schemas, parameters, requestBodies, responses } = components;
+    return {
+      ...components,
+      ...(schemas === undefined
+        ? {}
+        : { schemas: this.mapRecord(schemas, (schema) => this.normaliseSchema(schema)) }),
+      ...(parameters === undefined
+        ? {}
+        : { parameters: this.mapRecord(parameters, (item) => this.normaliseParameter(item)) }),
+      ...(requestBodies === undefined
+        ? {}
+        : {
+            requestBodies: this.mapRecord(requestBodies, (item) => this.normaliseRequestBody(item)),
+          }),
+      ...(responses === undefined
+        ? {}
+        : { responses: this.mapRecord(responses, (item) => this.normaliseResponse(item)) }),
+    };
   }
 
   private normalisePathItem(pathItem: IOpenApiPathItem): IOpenApiPathItem {
@@ -96,22 +120,28 @@ export class OpenApiNormaliserService {
         this.normaliseParameter(parameter),
       );
     }
-    if (operation.requestBody?.content !== undefined) {
-      normalised.requestBody = {
-        ...operation.requestBody,
-        content: this.normaliseContent(operation.requestBody.content),
-      };
+    if (operation.requestBody !== undefined) {
+      normalised.requestBody = this.normaliseRequestBody(operation.requestBody);
     }
     if (operation.responses !== undefined) {
       normalised.responses = this.mapRecord(
         this.withoutExtensions(operation.responses),
-        (response) =>
-          response.content === undefined
-            ? response
-            : { ...response, content: this.normaliseContent(response.content) },
+        (response) => this.normaliseResponse(response),
       );
     }
     return normalised;
+  }
+
+  private normaliseRequestBody(requestBody: IOpenApiRequestBody): IOpenApiRequestBody {
+    return requestBody.content === undefined
+      ? requestBody
+      : { ...requestBody, content: this.normaliseContent(requestBody.content) };
+  }
+
+  private normaliseResponse(response: IOpenApiResponse): IOpenApiResponse {
+    return response.content === undefined
+      ? response
+      : { ...response, content: this.normaliseContent(response.content) };
   }
 
   private normaliseParameter(parameter: IOpenApiParameter): IOpenApiParameter {

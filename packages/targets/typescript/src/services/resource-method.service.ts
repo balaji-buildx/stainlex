@@ -2,17 +2,20 @@ import {
   type ICasingModel,
   type IDeprecationModel,
   type IMethodModel,
-  type IParameterModel,
-  type IUnmodelledShape,
-  jsonMediaType,
+  isJsonMediaType,
   ParameterLocation,
   TypeReferenceKind,
-  UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  UnwritableSdkModelException,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import type { MethodShapeFactory } from '../interfaces/i-method-shape-factory.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -38,8 +41,8 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * object whose fields all travel in the body or all in the query, and JSON request and response
  * bodies. A soft-required parameter is required in the signature, and an unwrapped response is
  * unwrapped from its envelope (F6). Anything else, a positional parameter outside the path and a
- * body that is not an object among them (F19), raises `UnwritableSdkModelException` rather than
- * being written approximately.
+ * body that is not an object among them (F19), is listed by `listMethodShapes` rather than written
+ * approximately, and a target with any is not written.
  */
 export class ResourceMethodService {
   /**
@@ -64,7 +67,8 @@ export class ResourceMethodService {
    *   no method description yet. An alias is written as a whole method of its own name, calling the
    *   same endpoint with the same types as its target (UNCONFIRMED, D38: how Stainless's TypeScript
    *   writes an alias is not documented).
-   * @throws UnwritableSdkModelException for a shape M0 does not write.
+   * @throws UnwritableSdkModelException for params with no argument or type to send them as, which
+   *   `listMethodShapes` lists first.
    */
   buildMethodMember(
     ownerPath: string,
@@ -73,19 +77,7 @@ export class ResourceMethodService {
     clientReference: string,
   ): ITypeScriptMember {
     const subject = `method ${ownerPath}.${method.name}`;
-    if (!clientHttpHelperMethods.includes(method.httpMethod)) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `HTTP method ${method.httpMethod}`,
-      );
-    }
-    this.assertModelled(subject, method);
-    this.assertJsonBodies(subject, method);
-    this.assertObjectBody(subject, method);
-    this.assertNoRequiredConstant(subject, method.parameters);
     const positional = method.parameters.filter((parameter) => parameter.isPositional);
-    this.assertPositionalAreInPath(subject, positional);
     const paramsArgument = this.resolveParamsArgument(subject, method);
     const signature = [
       ...positional.map(
@@ -181,148 +173,175 @@ export class ResourceMethodService {
   }
 
   /**
-   * Rejects a method with a part the SDK model could not describe, which would otherwise be written
-   * as if it were absent (P1, D26), or with a carried F8 field this writer cannot write yet.
+   * Lists what about one method M0 cannot write: an HTTP verb the client has no helper for, a part
+   * the SDK model could not describe (P1, D26), a carried F8 field that would change its output, a
+   * body that is not JSON, a body that is not an object, a required constant, a positional
+   * parameter outside the path, and params with no argument or type to send them as.
+   *
+   * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
+   * @param method - the method.
+   * @returns the shapes, in that order. Its types are listed separately, by the type writer.
    */
-  private assertModelled(subject: string, method: IMethodModel): void {
-    const [shape] = method.unmodelledShapes;
-    if (shape !== undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        this.describeUnmodelledShape(shape),
-      );
-    }
-    this.assertCarriedFieldsUnwritten(subject, method);
+  listMethodShapes(ownerPath: string, method: IMethodModel): IUnwritableShape[] {
+    const subject = `method ${ownerPath}.${method.name}`;
+    const shape: MethodShapeFactory = (kind, reason, specPointer = method.specPointer) =>
+      toUnwritableShape(kind, specPointer, `${subject}: ${reason}`);
+    return [
+      ...(clientHttpHelperMethods.includes(method.httpMethod)
+        ? []
+        : [shape(UnwritableShapeKind.httpMethod, `HTTP method ${method.httpMethod}`)]),
+      ...method.unmodelledShapes.map(({ specPointer }) =>
+        shape(
+          UnwritableShapeKind.jsonBodyWithoutFields,
+          'JSON request body with no named fields (a free-form object, one composing a model or a union, or no schema); M0 sends a body as named fields only',
+          specPointer,
+        ),
+      ),
+      ...this.listCarriedFieldShapes(method, shape),
+      ...this.listBodyShapes(method, shape),
+      ...this.listParameterShapes(method, shape),
+    ];
   }
 
   /**
-   * Rejects a method whose carried F8 fields would change its TypeScript output before their owner
-   * lands: a parameter whose `default` is sent (F19), a request media type `x-stainless-only` keeps
-   * from TypeScript (F8), and a TypeScript naming override (F7). Snippets and examples change
+   * Lists the carried F8 fields of a method that would change its TypeScript output before their
+   * owner lands: a parameter whose `default` is sent (F19), a request media type `x-stainless-only`
+   * keeps from TypeScript (F8), and a TypeScript naming override (F7). Snippets and examples change
    * nothing here.
    */
-  private assertCarriedFieldsUnwritten(subject: string, method: IMethodModel): void {
-    const reason = this.findUnwrittenCarriedField(method);
-    if (reason !== null) {
-      throw new UnwritableSdkModelException(typescriptTarget, subject, reason);
-    }
-  }
-
-  /**
-   * Finds the first carried F8 field of a method that would change its TypeScript output.
-   *
-   * @returns why the method cannot be written yet, or `null` when no such field is set.
-   */
-  private findUnwrittenCarriedField(method: IMethodModel): string | null {
-    const sentDefault = method.parameters.find(
+  private listCarriedFieldShapes(
+    method: IMethodModel,
+    shape: MethodShapeFactory,
+  ): IUnwritableShape[] {
+    const sentDefaults = method.parameters.filter(
       ({ isDefaultSent, defaultValue }) => isDefaultSent && defaultValue !== null,
     );
-    if (sentDefault !== undefined) {
-      return `sending the default of ${sentDefault.wireName} (x-stainless-useDefault) is written from F19 (M1b)`;
-    }
-    const excludedMediaType = method.requestMediaTypes.find(
+    const excludedMediaTypes = method.requestMediaTypes.filter(
       ({ mediaType, excludedTargets }) =>
         mediaType === method.requestMediaType && excludedTargets.includes(typescriptTarget),
     );
-    if (excludedMediaType !== undefined) {
-      return `x-stainless-only leaves TypeScript out of ${excludedMediaType.mediaType}, and choosing another media type is not written yet (F8)`;
-    }
-    if (method.namingOverrides.some(({ target }) => target === typescriptTarget)) {
-      return 'an x-stainless-naming override for typescript is written from F7 (M1b)';
-    }
-    return null;
+    return [
+      ...sentDefaults.map(({ wireName, specPointer }) =>
+        shape(
+          UnwritableShapeKind.sentDefault,
+          `sending the default of ${wireName} (x-stainless-useDefault)`,
+          specPointer,
+        ),
+      ),
+      ...excludedMediaTypes.map(({ mediaType }) =>
+        shape(
+          UnwritableShapeKind.excludedMediaType,
+          `x-stainless-only leaves TypeScript out of ${mediaType}, and choosing another media type is not written yet`,
+        ),
+      ),
+      ...(method.namingOverrides.some(({ target }) => target === typescriptTarget)
+        ? [
+            shape(
+              UnwritableShapeKind.namingOverride,
+              'an x-stainless-naming override for typescript',
+            ),
+          ]
+        : []),
+    ];
   }
 
   /**
-   * Says what about an unmodelled part M0 cannot write.
-   */
-  private describeUnmodelledShape(shape: IUnmodelledShape): string {
-    const reference = `'${shape.reference ?? ''}'`;
-    switch (shape.kind) {
-      case UnmodelledShapeKind.requestBodyReference:
-        return `request body written as a $ref to ${reference}; M0 reads inline request bodies only`;
-      case UnmodelledShapeKind.responseReference:
-        return `success response written as a $ref to ${reference}; M0 reads inline responses only`;
-      case UnmodelledShapeKind.parameterReference:
-        return `parameter written as a $ref to ${reference}; M0 reads inline parameters only`;
-      case UnmodelledShapeKind.jsonBodyWithoutFields:
-        return 'JSON request body with no named fields (a free-form object, or one composing a model or a union); M0 sends a body as named fields only';
-    }
-  }
-
-  /**
-   * Rejects a required or soft-required parameter whose type is a constant: Stainless fills it in
-   * for the caller (F7, F19), which M1a's writer does not do yet, and asking the caller for a value
-   * that can only be one thing is not the SDK Stainless writes.
-   */
-  private assertNoRequiredConstant(subject: string, parameters: readonly IParameterModel[]): void {
-    const constant = parameters.find(
-      (parameter) =>
-        this.typeDeclarationService.isRequiredInSignature(parameter) &&
-        parameter.type.kind === TypeReferenceKind.constant,
-    );
-    if (constant !== undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `required constant parameter '${constant.wireName}'; filling constants in is written from F19`,
-      );
-    }
-  }
-
-  /**
-   * Rejects a request body or success response that is not JSON, the only body M0 sends and reads.
+   * Lists a request body or success response that is not JSON, the only body M0 sends and reads,
+   * and a body that is not an object, sent as one named parameter (F19).
    *
    * @remarks
-   * Without this, a multipart upload would be written with no body parameter and a binary, JSONL or
-   * event-stream response typed `void`: code that compiles and cannot work (P1). Checked before the
-   * parameters, so the reason names the body even when the method has other unwritable shapes.
+   * Without these, a multipart upload would be written with no body parameter and a binary, JSONL
+   * or event-stream response typed `void`: code that compiles and cannot work (P1).
    */
-  private assertJsonBodies(subject: string, method: IMethodModel): void {
-    const { requestMediaType, responseMediaType } = method;
-    if (requestMediaType !== null && requestMediaType !== jsonMediaType) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `request body sent as ${requestMediaType}; M0 writes ${jsonMediaType} bodies only`,
-      );
-    }
-    if (responseMediaType !== null && responseMediaType !== jsonMediaType) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `success response sent as ${responseMediaType}; M0 reads ${jsonMediaType} responses only`,
-      );
-    }
+  private listBodyShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
+    const { requestMediaType, responseMediaType, bodyParameterName } = method;
+    return [
+      ...(requestMediaType === null || isJsonMediaType(requestMediaType)
+        ? []
+        : [
+            shape(
+              UnwritableShapeKind.nonJsonRequestBody,
+              `request body sent as ${requestMediaType}`,
+            ),
+          ]),
+      ...(responseMediaType === null || isJsonMediaType(responseMediaType)
+        ? []
+        : [
+            shape(
+              UnwritableShapeKind.nonJsonResponse,
+              `success response sent as ${responseMediaType}`,
+            ),
+          ]),
+      ...(bodyParameterName === null
+        ? []
+        : [
+            shape(
+              UnwritableShapeKind.wholeBodyParameter,
+              `request body that is not an object, as parameter '${bodyParameterName}'`,
+            ),
+          ]),
+    ];
   }
 
   /**
-   * Rejects a request body that is not an object, sent as one named parameter, which is written
-   * from F19.
+   * Lists the parameters M0 cannot place: a required or soft-required constant, which Stainless
+   * fills in for the caller (F7, F19); a positional parameter outside the path; a path parameter
+   * in the params object, as a method with two path parameters has (F6); params sent in a header,
+   * a cookie or in more than one place; and params with no params type name.
    */
-  private assertObjectBody(subject: string, method: IMethodModel): void {
-    if (method.bodyParameterName !== null) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `request body that is not an object, as parameter '${method.bodyParameterName}'; sending a whole body as one parameter is written from F19`,
-      );
-    }
-  }
-
-  /**
-   * Rejects a positional parameter that is not in the path, the only place M0 can send one.
-   */
-  private assertPositionalAreInPath(subject: string, positional: readonly IParameterModel[]): void {
-    const misplaced = positional.find((parameter) => parameter.location !== ParameterLocation.path);
-    if (misplaced !== undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `positional ${misplaced.location} parameter ${misplaced.wireName}`,
-      );
-    }
+  private listParameterShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
+    const { parameters } = method;
+    const fields = parameters.filter(({ isPositional }) => !isPositional);
+    const pathFields = fields.filter(({ location }) => location === ParameterLocation.path);
+    const locations = [...new Set(fields.map(({ location }) => location))].filter(
+      (location) => location !== ParameterLocation.path,
+    );
+    const isPlaced =
+      locations.length <= 1 &&
+      locations.every((location) => paramsArgumentByLocation.has(location));
+    return [
+      ...parameters
+        .filter(
+          (parameter) =>
+            this.typeDeclarationService.isRequiredInSignature(parameter) &&
+            parameter.type.kind === TypeReferenceKind.constant,
+        )
+        .map(({ wireName, specPointer }) =>
+          shape(
+            UnwritableShapeKind.requiredConstant,
+            `required constant parameter '${wireName}'`,
+            specPointer,
+          ),
+        ),
+      ...parameters
+        .filter(({ isPositional, location }) => isPositional && location !== ParameterLocation.path)
+        .map(({ wireName, location, specPointer }) =>
+          shape(
+            UnwritableShapeKind.positionalOutsidePath,
+            `positional ${location} parameter ${wireName}`,
+            specPointer,
+          ),
+        ),
+      ...(pathFields.length === 0
+        ? []
+        : [
+            shape(
+              UnwritableShapeKind.nonPositionalPathParameter,
+              `path parameter ${pathFields.map(({ wireName }) => wireName).join(', ')} in the params object`,
+            ),
+          ]),
+      ...(isPlaced
+        ? []
+        : [shape(UnwritableShapeKind.paramsLocation, `params sent in ${locations.join(' and ')}`)]),
+      ...(fields.length === 0 || method.paramsTypeName !== null
+        ? []
+        : [
+            shape(
+              UnwritableShapeKind.unnamedParams,
+              'non-positional parameters without a params type name',
+            ),
+          ]),
+    ];
   }
 
   /**

@@ -205,6 +205,7 @@ export class ObjectModelService {
       const propertyWalk = builder.enterChild(walk, 'properties', wireName);
       return {
         wireName,
+        specPointer: propertyWalk.jsonPointer,
         type: builder.buildType(node, context, propertyWalk),
         isRequired: required.includes(wireName),
         description: this.normalizerService.resolvePropertyDescription(

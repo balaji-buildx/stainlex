@@ -2,12 +2,14 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
-import { jsonMediaType, parameterLocationByIn } from '../constants/openapi.constant.js';
+import { parameterLocationByIn } from '../constants/openapi.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { PropertyExtensionService } from './property-extension.service.js';
@@ -15,6 +17,9 @@ import type { TypeReferenceService } from './type-reference.service.js';
 
 /** A `{name}` placeholder in a path template. */
 const pathTemplatePlaceholderPattern = /\{([^{}]+)\}/g;
+
+/** The type of a parameter with no schema, which `Parameter/MissingSchema` reports (P12). */
+const missingParameterSchema: IOpenApiSchema = { type: 'string' };
 
 /** The name of a body that is not an object when `body_param_name` does not name it (F6). */
 const fallbackBodyParameterName = 'body';
@@ -36,8 +41,10 @@ const fallbackBodyParameterName = 'body';
  * - `x-stainless-soft-required` on a parameter makes it soft-required (F6). Its schema's `default`,
  *   `x-stainless-useDefault` and pagination purpose are carried for F19 and F13 (F8), and its
  *   `x-stainless-empty-object` applies to its schema.
- * - Not modelled: a parameter, request body or response written as a `$ref` into
- *   `components.parameters` or `components.requestBodies`, which the spec subset does not type.
+ * - A parameter, request body or response written as a `$ref` into `components` is read as the
+ *   component it names (ruling S6). A parameter with no valid `in` or no `name` is left out, and one
+ *   with no schema is typed `string`; `EndpointAccountingService.reportSpecShapes` reports each
+ *   (P12). A body is JSON when `isJsonMediaType` says so, parameters and case included.
  * - A JSON object body that composes a declared model through `allOf`, has a part no object can
  *   merge (a `oneOf` beside its `properties`, a union `allOf` entry), or has
  *   `additionalProperties`, yields no body parameter either: its fields cannot all be named, so the
@@ -76,9 +83,7 @@ export class MethodParameterService {
   ): IMethodParameters {
     const body = this.buildBodyParameters(endpoint, context, source.declaration.body_param_name);
     const parameters = [
-      ...this.mergeSpecParameters(endpoint).flatMap((parameter) =>
-        this.toParameterModel(parameter, context, this.locateParameterSchema(endpoint, parameter)),
-      ),
+      ...endpoint.parameters.flatMap((parameter) => this.toParameterModel(parameter, context)),
       ...body.parameters,
     ];
     this.reportBodyParameterName(source, body.bodyParameterName, context);
@@ -220,57 +225,29 @@ export class MethodParameterService {
   }
 
   /**
-   * Merges path-item and operation parameters. An operation parameter replaces the path-item one
-   * with the same name and location, in place, as OpenAPI specifies.
-   */
-  private mergeSpecParameters(endpoint: IEndpoint): IOpenApiParameter[] {
-    const merged = [...(endpoint.pathItem.parameters ?? [])];
-    for (const parameter of endpoint.operation.parameters ?? []) {
-      const index = merged.findIndex(
-        (candidate) => candidate.name === parameter.name && candidate.in === parameter.in,
-      );
-      if (index === -1) {
-        merged.push(parameter);
-      } else {
-        merged[index] = parameter;
-      }
-    }
-    return merged;
-  }
-
-  /**
-   * Locates a parameter's schema: in the operation's `parameters` when it is there, else in the
-   * path item's.
+   * Builds one spec parameter, or none for one with no valid `in` or no `name`.
    *
-   * @returns the schema's JSON pointer segments.
+   * @param entry - the parameter, its `$ref` followed, and its pointer.
+   * @param context - the schema context.
    */
-  private locateParameterSchema(endpoint: IEndpoint, parameter: IOpenApiParameter): string[] {
-    const { path, httpMethod, operation, pathItem } = endpoint;
-    const operationIndex = operation.parameters?.indexOf(parameter) ?? -1;
-    const segments =
-      operationIndex === -1
-        ? ['paths', path, 'parameters', String(pathItem.parameters?.indexOf(parameter) ?? -1)]
-        : ['paths', path, httpMethod, 'parameters', String(operationIndex)];
-    return [...segments, 'schema'];
-  }
-
   private toParameterModel(
-    parameter: IOpenApiParameter,
+    entry: IResolvedSpecNode<IOpenApiParameter>,
     context: ISchemaContext,
-    schemaLocation: readonly string[],
   ): IParameterModel[] {
+    const { specPointer } = entry;
+    const parameter = { schema: missingParameterSchema, ...entry.node };
     const location = parameterLocationByIn.get(parameter.in ?? '');
     if (location === undefined || parameter.name === undefined) {
       return [];
     }
-    const { schema } = parameter;
-    const resolved =
-      schema === undefined ? null : this.typeReferenceService.findSchema(schema, context);
+    const resolved = this.typeReferenceService.findSchema(parameter.schema, context);
     const { propertyExtensionService } = this;
-    const schemaPointer = this.specPointerService.format(schemaLocation);
+    const schemaPointer = this.specPointerService.childOf(specPointer, 'schema');
+    const schemaLocation = this.specPointerService.parse(schemaPointer) ?? [];
     return [
       {
         wireName: parameter.name,
+        specPointer,
         location,
         type: this.typeReferenceService.buildTypeReference(
           propertyExtensionService.applyParameterEmptyObject(
@@ -308,48 +285,44 @@ export class MethodParameterService {
     context: ISchemaContext,
     configuredName: string | undefined,
   ): IMethodParameters {
-    const bodySchema = this.findJsonBodySchema(endpoint);
-    const schema =
-      bodySchema === undefined
-        ? null
-        : this.typeReferenceService.resolveSchema(bodySchema, context);
-    if (bodySchema === undefined || schema === null) {
+    const { requestBody } = endpoint;
+    const bodySchema = requestBody?.jsonSchema ?? null;
+    if (requestBody === null || bodySchema === null) {
+      return { parameters: [], bodyParameterName: null };
+    }
+    const schema = this.typeReferenceService.resolveSchema(bodySchema, context);
+    if (schema === null) {
       return { parameters: [], bodyParameterName: null };
     }
     if (this.typeReferenceService.isObjectSchema(schema)) {
       return {
-        parameters: this.buildBodyFields(endpoint, schema, context),
+        parameters: this.buildBodyFields(requestBody, schema, context),
         bodyParameterName: null,
       };
     }
     const bodyParameterName = configuredName ?? fallbackBodyParameterName;
     return {
-      parameters: [this.buildWholeBodyParameter(endpoint, bodySchema, bodyParameterName, context)],
+      parameters: [
+        this.buildWholeBodyParameter(requestBody, bodySchema, bodyParameterName, context),
+      ],
       bodyParameterName,
     };
   }
 
-  /** Finds the schema of the endpoint's JSON request body, if it has one. */
-  private findJsonBodySchema(endpoint: IEndpoint): IOpenApiSchema | undefined {
-    return endpoint.operation.requestBody?.content?.[jsonMediaType]?.schema;
-  }
-
   /** Builds the one parameter that holds a JSON body that is not an object. */
   private buildWholeBodyParameter(
-    endpoint: IEndpoint,
+    requestBody: IEndpointBody,
     bodySchema: IOpenApiSchema,
     bodyParameterName: string,
     context: ISchemaContext,
   ): IParameterModel {
+    const schemaLocation = requestBody.schemaLocation;
     return {
       wireName: bodyParameterName,
+      specPointer: this.specPointerService.format(schemaLocation),
       location: ParameterLocation.body,
-      type: this.typeReferenceService.buildTypeReference(
-        bodySchema,
-        context,
-        this.locateBodySchema(endpoint),
-      ),
-      isRequired: endpoint.operation.requestBody?.required === true,
+      type: this.typeReferenceService.buildTypeReference(bodySchema, context, schemaLocation),
+      isRequired: requestBody.isRequired,
       isPositional: false,
       isSoftRequired: false,
       defaultValue: null,
@@ -358,44 +331,28 @@ export class MethodParameterService {
     };
   }
 
-  /** The JSON pointer segments of the endpoint's JSON request body schema. */
-  private locateBodySchema(endpoint: IEndpoint): string[] {
-    return [
-      'paths',
-      endpoint.path,
-      endpoint.httpMethod,
-      'requestBody',
-      'content',
-      jsonMediaType,
-      'schema',
-    ];
-  }
-
   /**
    * Builds one body parameter per property of an object body, or none when its fields cannot all
    * be named.
    */
   private buildBodyFields(
-    endpoint: IEndpoint,
+    requestBody: IEndpointBody,
     schema: IOpenApiSchema,
     context: ISchemaContext,
   ): IParameterModel[] {
-    const body = this.typeReferenceService.buildObject(
-      schema,
-      context,
-      this.locateBodySchema(endpoint),
-    );
+    const body = this.typeReferenceService.buildObject(schema, context, requestBody.schemaLocation);
     const hasUnnamedParts = body.composedModels.length > 0 || body.unmergedTypes.length > 0;
     if (hasUnnamedParts || body.additionalProperties !== null || body.isEmptyObject) {
       return [];
     }
     this.propertyExtensionService.reportUncarriedTerraform(
       body.properties,
-      this.specPointerService.format(this.locateBodySchema(endpoint)),
+      this.specPointerService.format(requestBody.schemaLocation),
       context,
     );
     return body.properties.map((property) => ({
       wireName: property.wireName,
+      specPointer: property.specPointer,
       location: ParameterLocation.body,
       type: property.type,
       isRequired: property.isRequired,

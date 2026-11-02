@@ -7,10 +7,11 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
@@ -200,7 +201,7 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
     expect(carrying).toEqual(plain);
   });
 
-  it('refuses nothing on a model TypeScript does not write', async () => {
+  it('lists nothing on a model TypeScript does not write', async () => {
     const plain = await writeWidgets({});
     const excluded = await writeWidgets({
       gadget: [
@@ -221,37 +222,42 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
     [
       'an auth scheme keyword',
       { scheme: '      x-stainless-auth: { scheme_keyword: Token }\n' },
-      /scheme_keyword Token is written from F11/,
+      UnwritableShapeKind.authKeyword,
+      'F11 (M1b)',
     ],
     [
       'an empty-object model',
       { widget: '      x-stainless-empty-object: true\n' },
-      /x-stainless-empty-object model is written from F19/,
+      UnwritableShapeKind.emptyObject,
+      'F19 (M1b)',
     ],
     [
       'a default the SDK sends',
       { pageSize: '          x-stainless-useDefault: true\n', pageSizeSchema: ', default: 20' },
-      /sending the default of page_size \(x-stainless-useDefault\) is written from F19/,
+      UnwritableShapeKind.sentDefault,
+      'F19 (M1b)',
     ],
     [
       'the legacy array suffix',
       { widget: '      x-stainless-typescript-use-array-suffix: true\n' },
-      /x-stainless-typescript-use-array-suffix is written from F21/,
+      UnwritableShapeKind.arraySuffix,
+      'F21 (M1b)',
     ],
     [
       'a media type kept from TypeScript',
       { jsonMediaType: '            x-stainless-only: [python]\n' },
-      /x-stainless-only leaves TypeScript out of application\/json/,
+      UnwritableShapeKind.excludedMediaType,
+      'F8 (M1b)',
     ],
     [
       'a TypeScript naming override',
       { widget: '      x-stainless-naming: { node: { type_name: Gadget } }\n' },
-      /x-stainless-naming override for typescript is written from F7/,
+      UnwritableShapeKind.namingOverride,
+      'F7 (M1b)',
     ],
-  ])('refuses %s until its owner lands', async (_label, extensions: ISpecExtensions, reason) => {
-    const writing = writeWidgets(extensions);
+  ])('lists %s until its owner lands', async (_label, extensions: ISpecExtensions, kind, owner) => {
+    const model = await buildModel(widgetSpec(extensions));
 
-    await expect(writing).rejects.toThrow(UnwritableSdkModelException);
-    await expect(writing).rejects.toThrow(reason);
+    expect(requireShape(typeScriptWriter.findUnwritableShapes(model), kind).owner).toBe(owner);
   });
 });

@@ -32,6 +32,12 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
     still builds. It never silently produces no output
     ([key mapping — targets](../04-migration/key-mapping-targets.md)).
   - `targets.<name>.skip: true` keeps the target's config valid but emits nothing for it.
+  - A generated target's writer lists every shape of the SDK model it cannot write yet. Each one is
+    `Unsupported/NotYetWritten` (**Error**), raised right after the SDK model is built, so `lint` and
+    `build` report the same findings. Each names the target and the feature and milestone that write
+    the shape, and is located at its spec node. That target is not written and is reported as failed;
+    every other target still builds. A model field is either written or listed, never silently
+    dropped ([P1](../01-principles/principles.md), M1 design §3C).
   - Target dependencies are checked up front: `terraform` and `cli` need `go`, and `sql` needs `python`.
     A missing dependency is an Error.
 - **The contract is behaviour, not shape.** Two layers are kept apart.

@@ -69,6 +69,7 @@ export class ModelDefinitionService {
         {
           ...this.buildFields(declaredModel, context),
           name: declaredModel.name,
+          specPointer: declaredModel.reference?.slice('#'.length) ?? '',
           resourceName: declaredModel.resourceName,
           description: declaredModel.schema?.description ?? null,
           aliasOf,

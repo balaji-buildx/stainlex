@@ -9,6 +9,7 @@ import type { ModelDeclarationService } from '../services/model-declaration.serv
 import type { ModelDefinitionService } from '../services/model-definition.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
+import type { ReadmeExampleService } from '../services/readme-example.service.js';
 import type { ModelRecommendationService } from '../services/model-recommendation.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
 import type { SpecBindingService } from '../services/spec-binding.service.js';
@@ -50,4 +51,6 @@ export interface ISdkModelBuilderParts {
   editionService: EditionService;
   /** Answers whether normalizer V2 is on, which makes the build share `$ref`'d types (D34). */
   normalizerService: NormalizerService;
+  /** Resolves the README example requests to their methods (F34). */
+  readmeExampleService: ReadmeExampleService;
 }

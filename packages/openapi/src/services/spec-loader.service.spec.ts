@@ -365,6 +365,25 @@ describe('SpecLoaderService', () => {
     });
   });
 
+  it('normalises [T, "null"] inside components.parameters, requestBodies and responses', async () => {
+    const { spec } = await load(fixturePath('nullable-31.yaml'));
+
+    const components = spec?.document.components;
+    expect(components?.parameters?.Cursor?.schema).toMatchObject({
+      type: 'string',
+      nullable: true,
+    });
+    expect(
+      components?.requestBodies?.NewAccount?.content?.['application/json']?.schema,
+    ).toMatchObject({ type: 'object', nullable: true });
+    expect(components?.responses?.AccountList?.content?.['application/json']?.schema).toMatchObject(
+      {
+        type: 'array',
+        nullable: true,
+      },
+    );
+  });
+
   it('reads a BOM-prefixed CRLF file at the same positions as its plain twin', async () => {
     const plain = 'openapi: 3.0.3\ninfo: {title: t, version: v}\npaths:\n  /a:\n    get: {}\n';
     const crlf = `\uFEFF${plain.replaceAll('\n', '\r\n')}`;

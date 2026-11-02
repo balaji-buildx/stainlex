@@ -163,7 +163,8 @@ export class BuildService {
   }
 
   /**
-   * Stages 1 to 9.
+   * Stages 1 to 9. Right after the SDK model, in `lint` and `build` alike, each generated target's
+   * writer reports the shapes it cannot write yet (design §3C).
    */
   private async runStages(request: IBuildRequest, run: IBuildRun): Promise<IBuildOutcome> {
     const { collector, lastStage } = run;
@@ -179,16 +180,18 @@ export class BuildService {
       // `--fail-on never` cannot turn it into a success (ruling G45).
       return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
     }
+    const { targetBuildService } = this.parts;
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
+    const blockedTargets = targetBuildService.reportUnwritableShapes(model, sources, collector);
     if (lastStage === BuildStage.buildSdkModel) {
       return this.parts.buildOutcomeService.toOutcome(request, run, noTargetsOutcome, true);
     }
-    const targetsOutcome = await this.parts.targetBuildService.buildTargets(
+    const targetsOutcome = await targetBuildService.buildTargets(
       {
         model,
-        config: sources.modelSource.config,
         spec: sources.modelSource.spec,
         enabledTargets: sources.enabledTargets,
+        blockedTargets,
         targetOutputPaths: sources.workspace.targetOutputPaths,
       },
       collector,

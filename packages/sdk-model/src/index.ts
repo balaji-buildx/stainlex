@@ -5,7 +5,7 @@ export {
   testBaseUrlVariable,
 } from './constants/mock-server-address.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
-export { jsonMediaType } from './constants/openapi.constant.js';
+export { isJsonMediaType, jsonMediaType } from './constants/openapi.constant.js';
 export { writerGlobalTypeNames } from './constants/writer-global-type-names.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';
@@ -33,12 +33,14 @@ export type { IModelTypeReference } from './interfaces/i-model-type-reference.js
 export type { INamingOverrideModel } from './interfaces/i-naming-override-model.js';
 export type { IObjectTypeReference } from './interfaces/i-object-type-reference.js';
 export type { IPackageConstantModel } from './interfaces/i-package-constant-model.js';
+export type { IReadmeExampleModel } from './interfaces/i-readme-example-model.js';
 export type { IParameterModel } from './interfaces/i-parameter-model.js';
 export type { IPrimitiveTypeReference } from './interfaces/i-primitive-type-reference.js';
 export type { IPropertyModel } from './interfaces/i-property-model.js';
 export type { IResourceModel } from './interfaces/i-resource-model.js';
 export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';
 export type { ISdkModel } from './interfaces/i-sdk-model.js';
+export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
 export type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 export type { ISdkModelSource } from './interfaces/i-sdk-model-source.js';
 export type { ISecuritySchemeModel } from './interfaces/i-security-scheme-model.js';

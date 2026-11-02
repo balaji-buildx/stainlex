@@ -1,4 +1,5 @@
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
+export { UnwritableShapeKind } from './enums/unwritable-shape-kind.enum.js';
 export { DuplicateTargetWriterException } from './exceptions/duplicate-target-writer.exception.js';
 export { OutputPathNotOwnedException } from './exceptions/output-path-not-owned.exception.js';
 export { OutputWriteFailedException } from './exceptions/output-write-failed.exception.js';
@@ -8,6 +9,7 @@ export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetWriterContext } from './interfaces/i-target-writer-context.js';
+export type { IUnwritableShape } from './interfaces/i-unwritable-shape.js';
 export type { IWriterKitModule } from './interfaces/i-writer-kit-module.js';
 export type { IClock } from './ports/clock.port.js';
 export type { IFileSystem } from './ports/file-system.port.js';

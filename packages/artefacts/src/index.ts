@@ -1,7 +1,6 @@
 export { createArtefactsModule } from './artefacts.module.js';
 export { sdkDevDependencies } from './constants/sdk-dev-dependencies.constant.js';
 export { initialSdkVersion } from './constants/sdk-package.constant.js';
-export { InvalidReadmeExampleException } from './exceptions/invalid-readme-example.exception.js';
 export { MissingPackageNameException } from './exceptions/missing-package-name.exception.js';
 export type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
 export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';

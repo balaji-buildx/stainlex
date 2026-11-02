@@ -1,4 +1,3 @@
-import type { IStainlessConfig } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
@@ -25,13 +24,13 @@ const closingFence = '```';
  * M0 writes only the sections the generated runtime supports: installation, usage, errors, retries,
  * timeouts and requirements. Pagination, streaming, raw responses, logging and the rest arrive with
  * the runtime features they describe, so the README never documents something the SDK cannot do.
- * Every code block is TypeScript that compiles against the generated SDK, built from the SDK model
- * and `readme.example_requests.default` rather than written by hand.
+ * Every code block is TypeScript that compiles against the generated SDK, built from the SDK model,
+ * whose README examples are already resolved to their methods, rather than written by hand.
  */
 export class ReadmeFileService {
   /**
    * @param typeScriptNamingService - cases client option names the way the writer does.
-   * @param readmeExampleCallService - renders the config's example request as a call.
+   * @param readmeExampleCallService - renders the model's README example as a call.
    * @param typeScriptPackageFilesService - reads the package name the README installs.
    */
   constructor(
@@ -43,25 +42,21 @@ export class ReadmeFileService {
   /**
    * Builds the README.
    *
-   * @param model - the SDK model: the client's name, options and defaults.
-   * @param config - the validated config: the package name, the docs link and the example request.
+   * @param model - the SDK model: the client's name, options and defaults, the package name, the
+   *   docs link and the README examples.
    * @returns `README.md`.
-   * @throws MissingPackageNameException when `targets.typescript.package_name` is absent.
-   * @throws InvalidReadmeExampleException when the example request does not fit the SDK.
+   * @throws MissingPackageNameException when the model names no TypeScript package.
    * @remarks
-   * Without `readme.example_requests.default` the README still has its install, usage and
-   * requirements sections, but no code that calls a method: inventing a call would mean inventing
-   * its arguments.
+   * Without a README example (none configured, or one that does not fit the SDK, which the SDK
+   * model reports) the README still has its install, usage and requirements sections, but no code
+   * that calls a method: inventing a call would mean inventing its arguments.
    */
-  build(model: ISdkModel, config: IStainlessConfig): IOutputFile {
-    const packageName = this.typeScriptPackageFilesService.requirePackageName(config);
-    const defaultRequest = config.readme?.example_requests?.default;
-    const call =
-      defaultRequest === undefined
-        ? null
-        : this.readmeExampleCallService.build(model, defaultRequest);
+  build(model: ISdkModel): IOutputFile {
+    const packageName = this.typeScriptPackageFilesService.requirePackageName(model);
+    const [example] = model.readmeExamples;
+    const call = example === undefined ? null : this.readmeExampleCallService.build(model, example);
     const sections = [
-      this.buildIntroduction(model, config),
+      this.buildIntroduction(model),
       this.buildInstallation(packageName),
       this.buildUsage(model, packageName, call),
       this.buildErrors(model, call),
@@ -75,17 +70,16 @@ export class ReadmeFileService {
   /**
    * Writes the title, the one-line description and the documentation link.
    *
-   * @param model - the SDK model, for the client's name.
-   * @param config - the validated config, for `organization.docs`.
+   * @param model - the SDK model, for the client's name and the docs link.
    */
-  private buildIntroduction(model: ISdkModel, config: IStainlessConfig): string {
-    const className = model.client.className;
-    const docsUrl = config.organization.docs;
+  private buildIntroduction(model: ISdkModel): string {
+    const { className } = model.client;
+    const { docsUrl } = model;
     const lines = [
       `# ${className} TypeScript API Library`,
       `This library provides convenient access to the ${className} REST API from server-side TypeScript or JavaScript.`,
     ];
-    if (docsUrl !== undefined) {
+    if (docsUrl !== null) {
       lines.push(`The REST API documentation can be found at [${docsUrl}](${docsUrl}).`);
     }
     return lines.join('\n\n');

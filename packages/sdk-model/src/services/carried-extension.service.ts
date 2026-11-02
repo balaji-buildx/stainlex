@@ -72,7 +72,7 @@ export class CarriedExtensionService {
         pointerOf('x-stainless-examples'),
         context,
       ),
-      requestMediaTypes: this.listRequestMediaTypes(operation.requestBody?.content),
+      requestMediaTypes: this.listRequestMediaTypes(endpoint.requestBody?.content ?? null),
       namingOverrides: this.readNamingOverrides(
         operation['x-stainless-naming'],
         pointerOf('x-stainless-naming'),
@@ -177,7 +177,7 @@ export class CarriedExtensionService {
 
   /** Lists a request body's media types, each with the targets its `x-stainless-only` leaves out. */
   private listRequestMediaTypes(
-    content: Record<string, IOpenApiMediaType> | undefined,
+    content: Readonly<Record<string, IOpenApiMediaType>> | null,
   ): IMediaTypeModel[] {
     return Object.entries(content ?? {}).map(([mediaType, entry]) => {
       const only = entry['x-stainless-only'];

@@ -6,6 +6,6 @@ import type { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js
 export interface IUnmodelledShape {
   /** What it is. */
   kind: UnmodelledShapeKind;
-  /** The `$ref` it is written as, for the three reference kinds; `null` otherwise. */
-  reference: string | null;
+  /** The JSON pointer of the spec node it is, which locates the finding about it. */
+  specPointer: string;
 }

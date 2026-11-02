@@ -2,7 +2,6 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
-import { jsonMediaType } from '../constants/openapi.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
@@ -186,9 +185,9 @@ export class MethodTypeNamingService {
     return typeof name === 'string' && name !== '' ? name : null;
   }
 
-  /** The JSON request body's schema, as written. */
+  /** The JSON request body's schema, as written, its `$ref` into `requestBodies` followed. */
   private findRequestBodySchema(endpoint: IEndpoint): IOpenApiSchema | undefined {
-    return endpoint.operation.requestBody?.content?.[jsonMediaType]?.schema;
+    return endpoint.requestBody?.jsonSchema ?? undefined;
   }
 
   /**

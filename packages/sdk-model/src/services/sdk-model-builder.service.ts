@@ -1,4 +1,4 @@
-import { EditionSwitch } from '@stainlex/config';
+import { EditionSwitch, type ITargetsConfig } from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
@@ -11,6 +11,7 @@ import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
+import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISdkModelBuilderParts } from '../interfaces/i-sdk-model-builder-parts.js';
@@ -40,7 +41,8 @@ export class SdkModelBuilderService {
    * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/IsIgnored`, `Endpoint/NotFound`,
    *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound`, the extension findings and the
    *   config-versus-spec findings (F8), the model, naming and schema findings (F7), and the
-   *   resource-tree findings (F6).
+   *   resource-tree findings (F6), the spec-shape findings (P12) and the README example findings
+   *   (F34).
    * @returns the SDK model.
    * @throws PipelineStoppedException with `NoHTTPMethodFound` (Fatal) when no endpoint is bound to a
    *   method, because there is nothing to generate; every other finding is collected first.
@@ -98,7 +100,38 @@ export class SdkModelBuilderService {
       configuredEndpointCount,
       specHash: inputHashService.hashSpecSources(spec.sourceFiles),
       configHash: inputHashService.md5Hex(configDocument.rawBytes),
+      ...this.buildArtefactFields(resources, clientMethods, context),
     };
+  }
+
+  /**
+   * Reads what the files beside an SDK's source need (F34, G47-I3): each target's package name,
+   * the docs link and the README examples, resolved to their methods.
+   */
+  private buildArtefactFields(
+    resources: readonly IResourceModel[],
+    clientMethods: readonly IMethodModel[],
+    context: IModelDeclarationContext,
+  ): Pick<ISdkModel, 'targetPackages' | 'docsUrl' | 'readmeExamples'> {
+    return {
+      targetPackages: this.listTargetPackages(context),
+      docsUrl: context.config.organization.docs ?? null,
+      readmeExamples: this.parts.readmeExampleService.resolveReadmeExamples(
+        resources,
+        clientMethods,
+        context,
+      ),
+    };
+  }
+
+  /**
+   * Reads each target's `package_name`. Only `targets.typescript.package_name` is typed, and so
+   * honoured, in M1a; another target's joins with that target's writer.
+   */
+  private listTargetPackages(context: IModelDeclarationContext): ITargetPackageModel[] {
+    const target: keyof ITargetsConfig = 'typescript';
+    const packageName = context.config.targets?.[target]?.package_name;
+    return packageName === undefined ? [] : [{ target, packageName }];
   }
 
   /**

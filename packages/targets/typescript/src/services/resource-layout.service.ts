@@ -6,7 +6,7 @@ import type {
   IResourceModel,
   ISdkModel,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import {
   resourceIndexFilePath,
@@ -14,6 +14,7 @@ import {
   topLevelTestFilePath,
 } from '../constants/resource-file-paths.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { IFilePathClaim } from '../interfaces/i-file-path-claim.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -28,8 +29,10 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * - A resource without written sub-resources is `src/resources/<parents…>/<name>.ts`. One with them
  *   moves into a directory of its own name, `<parents…>/<name>/<name>.ts`, beside the sub-resources'
  *   files, so a top-level `cards` and `accounts.cards` never share a file.
- * - A `custom: true` resource is refused until custom-code preservation ships (F37, phase 2), because
- *   writing it would replace the code it hands the resource to.
+ * - A resource gets a test file only when it has a written method, so no test file is empty (P6).
+ * - `listLayoutShapes` lists a `custom: true` resource, which is not written until custom-code
+ *   preservation ships (F37, phase 2) because writing it would replace the code it hands the
+ *   resource to, and any two things that would write one path.
  */
 export class ResourceLayoutService {
   /**
@@ -42,24 +45,52 @@ export class ResourceLayoutService {
    *
    * @param model - the SDK model.
    * @returns the written resources, depth first, each before its sub-resources, in config order.
-   * @throws UnwritableSdkModelException for a written `custom: true` resource, or two resources
-   *   (or a resource and the client's or index files) that would write one path.
+   *   One that cannot be laid out is listed by `listLayoutShapes`.
    */
   listWrittenResources(model: ISdkModel): IResourceLocation[] {
-    const locations = this.listLocations(model.resources, [], model);
+    return this.listLocations(model.resources, [], model);
+  }
+
+  /**
+   * Lists what the layout cannot write: a written `custom: true` resource, and anything that would
+   * write a path something before it already writes, such as a resource named `index`, a
+   * sub-resource named like its parent, or a resource named like `$shared`'s models-only file.
+   *
+   * @param locations - every written resource, as `listWrittenResources` lists them.
+   * @param model - the SDK model.
+   * @returns the shapes, the custom resources first, then the collisions in claim order.
+   */
+  listLayoutShapes(locations: readonly IResourceLocation[], model: ISdkModel): IUnwritableShape[] {
+    const customShapes = locations
+      .filter(({ resource }) => resource.isCustom)
+      .map(({ names }) =>
+        toUnwritableShape(
+          UnwritableShapeKind.customResource,
+          null,
+          `resource ${names.join('.')}: custom: true hands it to custom code`,
+        ),
+      );
     const claims: IFilePathClaim[] = [];
-    for (const claim of this.listPathClaims(locations, model)) {
+    const collisionShapes = [
+      ...this.listPathClaims(locations, model),
+      ...this.listModelOnlyResourceNames(model).map((resourceName) => ({
+        path: this.toTopLevelFilePath(resourceName),
+        owner: `the models of ${resourceName}`,
+      })),
+    ].flatMap((claim) => {
       const owner = this.findPathOwner(claim.path, claims);
-      if (owner !== null) {
-        throw new UnwritableSdkModelException(
-          typescriptTarget,
-          claim.owner,
-          `its file ${claim.path} would replace that of ${owner}`,
-        );
-      }
       claims.push(claim);
-    }
-    return locations;
+      return owner === null
+        ? []
+        : [
+            toUnwritableShape(
+              UnwritableShapeKind.filePathCollision,
+              null,
+              `${claim.owner}: its file ${claim.path} would replace that of ${owner}`,
+            ),
+          ];
+    });
+    return [...customShapes, ...collisionShapes];
   }
 
   /**
@@ -87,7 +118,7 @@ export class ResourceLayoutService {
         const directory = posix.dirname(location.filePath);
         return [
           { path: location.filePath, owner },
-          { path: location.testFilePath, owner },
+          ...(location.testFilePath === null ? [] : [{ path: location.testFilePath, owner }]),
           ...(location.hasSubresources
             ? [
                 { path: `${directory}/index.ts`, owner: `the index of ${owner}` },
@@ -224,13 +255,6 @@ export class ResourceLayoutService {
       .filter((resource) => this.isWritten(resource))
       .flatMap((resource) => {
         const location = this.toLocation(resource, parentNames, model);
-        if (resource.isCustom) {
-          throw new UnwritableSdkModelException(
-            typescriptTarget,
-            `resource ${location.names.join('.')}`,
-            'custom: true hands it to custom code, which is preserved from F37 (phase 2)',
-          );
-        }
         return [location, ...this.listLocations(resource.subresources, location.names, model)];
       });
   }
@@ -254,7 +278,10 @@ export class ResourceLayoutService {
       className: typeScriptNamingService.toPascalCase(resource.name, model.casing),
       propertyPath: names.map((name) => typeScriptNamingService.toCamelCase(name, model.casing)),
       filePath: `src/resources/${fileSegments.join('/')}.ts`,
-      testFilePath: `tests/api-resources/${fileSegments.join('/')}.test.ts`,
+      testFilePath:
+        this.listWrittenMethods(resource.methods).length === 0
+          ? null
+          : `tests/api-resources/${fileSegments.join('/')}.test.ts`,
       hasSubresources,
     };
   }

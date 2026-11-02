@@ -6,7 +6,6 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import {
   createSdkModelModule,
-  defaultInitialisms,
   HttpMethod,
   ModelNamingService,
   type IObjectTypeReference,
@@ -18,7 +17,7 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { UnwritableShapeKind } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -27,6 +26,7 @@ import { ResourceMethodService } from './resource-method.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
+import { requireShape } from './unwritable-shape.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/shapes/', import.meta.url),
@@ -44,8 +44,8 @@ const text: IPrimitiveTypeReference = {
   constraints: null,
   isNullable: false,
 };
-/** A property's carried extensions when its schema sets none. */
-const carriedNone = { paginationPurpose: null, terraform: null };
+/** A property's pointer and carried extensions, when neither matters to the test. */
+const carriedNone = { specPointer: '', paginationPurpose: null, terraform: null };
 const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
   isEmptyObject: false,
@@ -102,13 +102,16 @@ async function buildShapesModel(configFile: string): Promise<ISdkModel> {
 describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   const { typeScriptWriter } = createTypescriptModule();
 
-  it('the TS writer refuses a union', async () => {
+  it('the TS writer lists a union, located at its schema', async () => {
     const model = await buildShapesModel('stainless.yml');
 
-    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
-      UnwritableSdkModelException,
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.union,
     );
-    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(/union/);
+
+    expect(shape.owner).toBe('F21 (M1b)');
+    expect(shape.description).toMatch(/a union of/);
   });
 
   it("ModelInfo writes type: 'model' and capabilities: ModelCapabilities | null", async () => {
@@ -136,7 +139,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     ).toBe('string | null');
   });
 
-  it('refuses properties beside additionalProperties, and a composition of declared models', () => {
+  it('lists properties beside additionalProperties, a composition of declared models and an empty object', () => {
     const property = {
       wireName: 'id',
       type: text,
@@ -146,93 +149,106 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     };
     const model = { kind: TypeReferenceKind.model, name: 'Base', isNullable: false } as const;
 
-    expect(() =>
-      typeDeclarationService.renderType({
-        ...emptyObject,
-        properties: [property],
-        additionalProperties: text,
-      }),
-    ).toThrow(/additionalProperties/);
-    expect(() =>
-      typeDeclarationService.renderType({ ...emptyObject, composedModels: [model] }),
-    ).toThrow(/allOf composition of Base/);
-    expect(() =>
-      typeDeclarationService.renderType({ ...emptyObject, isEmptyObject: true }),
-    ).toThrow(/x-stainless-empty-object object is written from F19/);
+    const listShapes = (reference: TypeReference): string[] =>
+      typeDeclarationService
+        .listTypeShapes(reference, 'model Thing', '/components/schemas/Thing')
+        .map(({ kind, description }) => `${kind} ${description}`);
+
+    expect(
+      listShapes({ ...emptyObject, properties: [property], additionalProperties: text }),
+    ).toEqual([
+      'propertiesWithAdditionalProperties model Thing, an inline object: properties together with additionalProperties (D41)',
+    ]);
+    expect(listShapes({ ...emptyObject, composedModels: [model] })).toEqual([
+      'composition model Thing, an inline object: an allOf composition of Base',
+    ]);
+    expect(listShapes({ ...emptyObject, isEmptyObject: true })).toEqual([
+      'emptyObject model Thing, an inline object: an x-stainless-empty-object object',
+    ]);
   });
 
-  it('refuses a required constant request parameter, which Stainless fills in', () => {
+  it('lists a required constant request parameter, which Stainless fills in, at the parameter', () => {
     const resourceMethodService = new ResourceMethodService(
       typeScriptNamingService,
       typeDeclarationService,
     );
 
-    expect(() =>
-      resourceMethodService.buildMethodMember(
-        'things',
-        {
-          name: 'create',
-          httpMethod: HttpMethod.post,
-          path: '/things',
-          parameters: [
-            {
-              wireName: 'type',
-              location: ParameterLocation.body,
-              type: {
-                kind: TypeReferenceKind.constant,
-                value: 'thing',
-                isNullable: false,
-                isNominal: false,
-              },
-              isRequired: true,
-              isPositional: false,
-              isSoftRequired: false,
-              defaultValue: null,
-              isDefaultSent: false,
-              paginationPurpose: null,
+    expect(
+      resourceMethodService.listMethodShapes('things', {
+        name: 'create',
+        specPointer: '/paths/~1things/post',
+        httpMethod: HttpMethod.post,
+        path: '/things',
+        parameters: [
+          {
+            wireName: 'type',
+            specPointer:
+              '/paths/~1things/post/requestBody/content/application~1json/schema/properties/type',
+            location: ParameterLocation.body,
+            type: {
+              kind: TypeReferenceKind.constant,
+              value: 'thing',
+              isNullable: false,
+              isNominal: false,
             },
-          ],
-          paramsTypeName: 'ThingCreateParams',
-          bodyParameterName: null,
-          requestMediaType: 'application/json',
-          responseType: null,
-          responseEnvelopeProperty: null,
-          isResponseEnvelopePropertyRequired: false,
-          responseTypeName: null,
-          responseMediaType: null,
-          unmodelledShapes: [],
-          aliasOf: null,
-          excludedTargets: [],
-          deprecation: null,
-          isDocumented: true,
-          snippets: [],
-          examples: [],
-          requestMediaTypes: [],
-          namingOverrides: [],
-        },
-        { initialisms: defaultInitialisms, overrides: [] },
-        'this._client',
-      ),
-    ).toThrow(UnwritableSdkModelException);
+            isRequired: true,
+            isPositional: false,
+            isSoftRequired: false,
+            defaultValue: null,
+            isDefaultSent: false,
+            paginationPurpose: null,
+          },
+        ],
+        paramsTypeName: 'ThingCreateParams',
+        bodyParameterName: null,
+        requestMediaType: 'application/json',
+        responseType: null,
+        responseEnvelopeProperty: null,
+        isResponseEnvelopePropertyRequired: false,
+        responseTypeName: null,
+        responseMediaType: null,
+        unmodelledShapes: [],
+        aliasOf: null,
+        excludedTargets: [],
+        deprecation: null,
+        isDocumented: true,
+        snippets: [],
+        examples: [],
+        requestMediaTypes: [],
+        namingOverrides: [],
+      }),
+    ).toEqual([
+      {
+        kind: UnwritableShapeKind.requiredConstant,
+        specPointer:
+          '/paths/~1things/post/requestBody/content/application~1json/schema/properties/type',
+        owner: 'F19 (M1b)',
+        description: "method things.create: required constant parameter 'type'",
+      },
+    ]);
   });
 
-  it('refuses a declared model whose schema is a union rather than writing an empty interface', async () => {
+  it('lists a declared model whose schema is a union rather than writing an empty interface', async () => {
     const model = await buildShapesModel('declared-union.stainless.yml');
 
-    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
-      /model PaymentMethod.*a declared model whose schema is a union/,
-    );
+    expect(
+      requireShape(typeScriptWriter.findUnwritableShapes(model), UnwritableShapeKind.nonObjectModel)
+        .description,
+    ).toMatch(/model PaymentMethod.*a declared model whose schema is a union/);
   });
 
-  it('refuses a request body with properties beside a oneOf rather than sending the fields alone', async () => {
+  it('lists a request body with properties beside a oneOf rather than sending the fields alone', async () => {
     const model = await buildShapesModel('body-union.stainless.yml');
 
-    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
-      /JSON request body with no named fields/,
+    expect(typeScriptWriter.findUnwritableShapes(model)).toContainEqual(
+      expect.objectContaining({
+        kind: UnwritableShapeKind.jsonBodyWithoutFields,
+        specPointer: '/paths/~1payments/post/requestBody',
+      }),
     );
   });
 
-  it('refuses an object with an unmerged part, such as an allOf union entry', () => {
+  it('lists an object with an unmerged part, such as an allOf union entry', () => {
     const union = {
       kind: TypeReferenceKind.union,
       variants: [],
@@ -240,12 +256,16 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       isNullable: false,
     } as const;
 
-    expect(() =>
-      typeDeclarationService.renderType({ ...emptyObject, unmergedTypes: [union] }),
-    ).toThrow(/intersection with a union/);
+    expect(
+      typeDeclarationService
+        .listTypeShapes({ ...emptyObject, unmergedTypes: [union] }, 'model Thing', null)
+        .map(({ description }) => description),
+    ).toEqual([
+      'model Thing, an inline object: an intersection with a union (allOf, or oneOf/anyOf beside properties)',
+    ]);
   });
 
-  it('declares nested types in a namespace, and refuses a nested object an interface cannot hold', () => {
+  it('declares nested types in a namespace, and lists a nested object an interface cannot hold', () => {
     const address: IObjectTypeReference = {
       ...emptyObject,
       properties: [
@@ -275,15 +295,18 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     expect(namespace?.members.map(({ code }) => code)).toEqual([
       'export interface Address {\n/**\n * The street.\n */\nline1: string;\n}',
     ]);
-    expect(() =>
-      typeDeclarationService.buildNestedNamespaces('ThingCreateParams', [
-        { ...property, type: withExtras },
-      ]),
-    ).toThrow(
-      /nested type ThingCreateParams\.Address yet: properties together with additionalProperties/,
-    );
+    expect(
+      typeDeclarationService
+        .listNestedShapes('ThingCreateParams', [{ ...property, type: withExtras }])
+        .map(({ kind, description }) => [kind, description]),
+    ).toEqual([
+      [
+        UnwritableShapeKind.propertiesWithAdditionalProperties,
+        'nested type ThingCreateParams.Address: properties together with additionalProperties (D41)',
+      ],
+    ]);
   });
-  it('refuses a nested type named like a model a nested type uses, which it would hide', () => {
+  it('lists a nested type named like a model a nested type uses, which it would hide', () => {
     const merchantModel: TypeReference = {
       kind: TypeReferenceKind.model,
       name: 'Merchant',
@@ -303,18 +326,22 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       nestedName: { parentNames: ['Card'], name: 'Merchant' },
     };
 
-    expect(() =>
-      typeDeclarationService.buildNestedNamespaces('Card', [
-        {
-          wireName: 'merchant',
-          type: merchant,
-          isRequired: false,
-          description: null,
-          ...carriedNone,
-        },
-      ]),
-    ).toThrow(
-      /nested type Card\.Merchant yet: inside namespace Card it would hide the model Merchant/,
+    const shapes = typeDeclarationService.listNestedShapes('Card', [
+      {
+        wireName: 'merchant',
+        type: merchant,
+        isRequired: false,
+        description: null,
+        ...carriedNone,
+        specPointer: '/components/schemas/Card/properties/merchant',
+      },
+    ]);
+    const shape = requireShape(shapes, UnwritableShapeKind.hiddenModel);
+
+    expect(shapes).toHaveLength(1);
+    expect(shape.specPointer).toBe('/components/schemas/Card/properties/merchant');
+    expect(shape.description).toMatch(
+      /nested type Card\.Merchant: inside namespace Card it would hide the model Merchant/,
     );
   });
 });

@@ -323,6 +323,7 @@ describe('ModelDefinitionService', () => {
     expect(definitions).toEqual([
       {
         name: 'AccountAlias',
+        specPointer: '/components/schemas/AccountAlias',
         resourceName: 'accounts',
         description: null,
         additionalProperties: null,
@@ -340,6 +341,7 @@ describe('ModelDefinitionService', () => {
         properties: [
           {
             wireName: 'id',
+            specPointer: '/components/schemas/AccountAlias/properties/id',
             type: {
               kind: TypeReferenceKind.primitive,
               primitive: PrimitiveKind.string,

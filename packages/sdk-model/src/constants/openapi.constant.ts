@@ -1,7 +1,28 @@
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 
-/** The one request and response media type M0 reads. */
+/** The JSON media type: the one a body is sent as when an operation offers it. */
 export const jsonMediaType = 'application/json';
+
+/** The structured-syntax suffix that marks a media type as JSON (RFC 6839), such as `+json`. */
+const jsonSuffix = '+json';
+
+/**
+ * Whether a body of this media type is JSON: its essence is `application/json`, or its subtype ends
+ * in `+json` (`application/vnd.api+json`, `application/problem+json`).
+ *
+ * @param mediaType - a `content` key, for example `application/vnd.api+json; charset=UTF-8`.
+ * @returns `true` for JSON. Case is ignored and parameters after `;` are dropped (RFC 9110 §8.3.1),
+ *   so `Application/JSON; charset=utf-8` is JSON; `application/x-jsonl` and `application/jsonp`
+ *   are not.
+ * @remarks
+ * The one test every stage uses to tell a JSON body from any other (design §3C), so the SDK model
+ * and the writers never disagree on what JSON is.
+ */
+export const isJsonMediaType = (mediaType: string): boolean => {
+  const essence = (mediaType.split(';')[0] ?? '').trim().toLowerCase();
+  const [type, subtype = ''] = essence.split('/');
+  return essence === jsonMediaType || (type !== '' && subtype.endsWith(jsonSuffix));
+};
 
 /**
  * The location each OpenAPI `in` value names, for a parameter and for an `apiKey` security scheme.

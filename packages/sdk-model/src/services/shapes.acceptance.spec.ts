@@ -276,7 +276,10 @@ describe('enums, unions, composition and value constraints (F7)', () => {
 
     expect(create?.parameters).toEqual([]);
     expect(create?.unmodelledShapes).toEqual([
-      { kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null },
+      {
+        kind: UnmodelledShapeKind.jsonBodyWithoutFields,
+        specPointer: '/paths/~1payments/post/requestBody',
+      },
     ]);
   });
 });

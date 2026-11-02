@@ -74,6 +74,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     ),
     mockServer,
     generatorVersion: version,
+    specPointerService: openapiModule.specPointerService,
   });
   const workspaceRelativePathService = new WorkspaceRelativePathService();
   const buildService = new BuildService({

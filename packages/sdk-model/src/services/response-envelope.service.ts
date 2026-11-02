@@ -2,7 +2,8 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode, SpecPointerService } from '@stainlex/openapi';
 
-import { jsonMediaType } from '../constants/openapi.constant.js';
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEnvelopePart } from '../interfaces/i-envelope-part.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
@@ -15,6 +16,21 @@ const responseAsItIs: IResponseEnvelopeOutcome = {
   responseType: null,
   responseEnvelopeProperty: null,
   isResponseEnvelopePropertyRequired: false,
+};
+
+/**
+ * The type of a JSON success response with no schema: `unknown`, which
+ * `EndpointAccountingService.reportSpecShapes` reports as `Schema/TypeMissing` (P12).
+ */
+const untypedJsonResponse: IResponseEnvelopeOutcome = {
+  ...responseAsItIs,
+  responseType: {
+    kind: TypeReferenceKind.primitive,
+    primitive: PrimitiveKind.unknown,
+    format: null,
+    constraints: null,
+    isNullable: false,
+  },
 };
 
 /**
@@ -55,32 +71,39 @@ export class ResponseEnvelopeService {
    * Types a method's JSON success response, or its envelope property's.
    *
    * @param source - the method's key tokens and declaration.
-   * @param endpoint - the endpoint it calls.
-   * @param successStatus - its success status, if it declares one.
+   * @param endpoint - the endpoint it calls, whose success response is typed.
    * @param context - the build context, whose collector receives the envelope findings.
-   * @returns the type the method resolves to, the property unwrapped and whether it is required.
+   * @returns the type the method resolves to, the property unwrapped and whether it is required. A
+   *   JSON success response with no schema is `unknown`; no JSON success response is no type.
    */
   buildResponseType(
     source: IMethodBindingSource,
     endpoint: IEndpoint,
-    successStatus: string | undefined,
     context: ISdkModelBuildContext,
   ): IResponseEnvelopeOutcome {
-    const schema = this.findResponseSchema(endpoint, successStatus);
-    if (successStatus === undefined || schema === undefined) {
+    const { successResponse } = endpoint;
+    const schema = successResponse?.jsonSchema ?? null;
+    if (successResponse === null || schema === null) {
       this.reportNotObject(source, context);
-      return responseAsItIs;
+      return successResponse?.isJson === true ? untypedJsonResponse : responseAsItIs;
     }
-    const location = [
-      'paths',
-      endpoint.path,
-      endpoint.httpMethod,
-      'responses',
-      successStatus,
-      'content',
-      jsonMediaType,
-      'schema',
-    ];
+    return this.buildSchemaResponseType(source, schema, successResponse.schemaLocation, context);
+  }
+
+  /**
+   * Types a JSON success response that has a schema, or its envelope property's.
+   *
+   * @param source - the method's key tokens and declaration.
+   * @param schema - the response's schema.
+   * @param location - the schema's pointer segments.
+   * @param context - the build context, whose collector receives the envelope findings.
+   */
+  private buildSchemaResponseType(
+    source: IMethodBindingSource,
+    schema: IOpenApiSchema,
+    location: readonly string[],
+    context: ISdkModelBuildContext,
+  ): IResponseEnvelopeOutcome {
     const parts = this.listEnvelopeParts(schema, location, context);
     const property = this.selectEnvelopeProperty(source, parts, context);
     const owner = property === null ? undefined : this.findPropertyOwner(parts, property);
@@ -101,16 +124,6 @@ export class ResponseEnvelopeService {
         (part) => part.schema.required?.includes(property) === true,
       ),
     };
-  }
-
-  /** Finds the JSON schema of the success response, if it has one. */
-  private findResponseSchema(
-    endpoint: IEndpoint,
-    successStatus: string | undefined,
-  ): IOpenApiSchema | undefined {
-    const response =
-      successStatus === undefined ? undefined : endpoint.operation.responses?.[successStatus];
-    return response?.content?.[jsonMediaType]?.schema;
   }
 
   /**

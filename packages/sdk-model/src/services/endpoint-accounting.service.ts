@@ -9,6 +9,7 @@ import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { EndpointShapeService } from './endpoint-shape.service.js';
 
 /** An endpoint as the config writes it: a lowercase HTTP verb, one space, then the path (F6). */
 const endpointPattern = new RegExp(`^(?:${Object.values(HttpMethod).join('|')}) (\\S+)$`);
@@ -27,10 +28,13 @@ export class EndpointAccountingService {
   /**
    * @param specPointerService - writes the pointer that locates each unbound operation.
    * @param keyPathService - writes the key path that locates each `unspecified_endpoints` entry.
+   * @param endpointShapeService - follows each endpoint's parameters, request body and success
+   *   response through their `$ref`s (ruling S6).
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly keyPathService: KeyPathService,
+    private readonly endpointShapeService: EndpointShapeService,
   ) {}
 
   /**
@@ -53,12 +57,25 @@ export class EndpointAccountingService {
    *   Path keys always begin `/`, so they are never integer-like and the object keeps their order.
    */
   listEndpoints(spec: ISpecDocument): IEndpoint[] {
+    const { components } = spec.document;
     return Object.entries(spec.document.paths ?? {}).flatMap(([path, pathItem]) =>
       Object.values(HttpMethod).flatMap((httpMethod) => {
         const operation = pathItem[httpMethod];
-        return operation === undefined
-          ? []
-          : [{ httpMethod, path, key: this.toEndpointKey(httpMethod, path), pathItem, operation }];
+        if (operation === undefined) {
+          return [];
+        }
+        const segments = ['paths', path, httpMethod];
+        return [
+          {
+            httpMethod,
+            path,
+            key: this.toEndpointKey(httpMethod, path),
+            pathItem,
+            operation,
+            specPointer: this.specPointerService.format(segments),
+            ...this.endpointShapeService.resolveParts(pathItem, operation, segments, components),
+          },
+        ];
       }),
     );
   }

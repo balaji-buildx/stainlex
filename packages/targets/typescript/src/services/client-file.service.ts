@@ -4,11 +4,9 @@ import type {
   IClientOptionModel,
   ISdkModel,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
@@ -44,18 +42,11 @@ export class ClientFileService {
    * Builds the client file.
    *
    * @param model - the SDK model.
-   * @returns the source file at `src/client.ts`.
-   * @throws UnwritableSdkModelException when the client has no environment, so no default base URL.
+   * @returns the source file at `src/client.ts`. A client with no environment, so no default base
+   *   URL, is listed by `ClientClassService.listClientShapes` first.
    */
   buildClientFile(model: ISdkModel): ITypeScriptSourceFile {
     const { client } = model;
-    if (client.environments.length === 0) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `client ${client.className}`,
-        'no environments',
-      );
-    }
     return {
       path: 'src/client.ts',
       imports: [

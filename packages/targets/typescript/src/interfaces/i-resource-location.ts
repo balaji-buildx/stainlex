@@ -18,8 +18,11 @@ export interface IResourceLocation {
   propertyPath: readonly string[];
   /** The source file of its class and types, for example `src/resources/accounts/cards.ts`. */
   filePath: string;
-  /** Its endpoint test file, for example `tests/api-resources/accounts/cards.test.ts`. */
-  testFilePath: string;
+  /**
+   * Its endpoint test file, for example `tests/api-resources/accounts/cards.test.ts`, or `null` when
+   * it has no written method, so no test file is empty (P6).
+   */
+  testFilePath: string | null;
   /**
    * Whether it has written sub-resources: then its file sits in a directory of its own name, beside
    * an `index.ts` re-exporting it and them, and a file of its name re-exports that index.

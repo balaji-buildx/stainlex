@@ -4,6 +4,7 @@ import {
   type ITargetCheckCommand,
   type ITargetWriter,
   type ITargetWriterContext,
+  type IUnwritableShape,
   TargetCheckStep,
 } from '@stainlex/writer-kit';
 
@@ -44,13 +45,18 @@ export class TypeScriptWriter implements ITargetWriter {
    */
   constructor(private readonly parts: ITypeScriptWriterParts) {}
 
+  /** {@inheritDoc ITargetWriter.findUnwritableShapes} */
+  findUnwritableShapes(model: ISdkModel): readonly IUnwritableShape[] {
+    return this.parts.unwritableShapeFinderService.findUnwritableShapes(model);
+  }
+
   /**
    * Writes the SDK's source files.
    *
-   * @param model - the SDK model.
+   * @param model - the SDK model, with no shape `findUnwritableShapes` lists.
    * @param context - the generator version, stamped into every file's header.
    * @returns the generated and runtime files, formatted.
-   * @throws UnwritableSdkModelException when the model holds a shape M0 cannot write.
+   * @throws UnwritableSdkModelException, as an internal guard, for a shape the finder missed.
    */
   async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
     const {
@@ -68,7 +74,7 @@ export class TypeScriptWriter implements ITargetWriter {
         resourceFileService.buildResourceFile(location, locations, model),
       ),
       ...resourceIndexFileService.buildSubresourceIndexFiles(locations, model),
-      ...resourceFileService.buildModelOnlyFiles(locations, model),
+      ...resourceFileService.buildModelOnlyFiles(model),
       ...(topLevelFile === null ? [] : [topLevelFile]),
       resourceIndexFileService.buildResourceIndexFile(locations, model),
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
@@ -84,23 +90,27 @@ export class TypeScriptWriter implements ITargetWriter {
   }
 
   /**
-   * Builds the endpoint test files: one per written resource, then `top-level.test.ts` for the
-   * client's own written methods, when it has any.
+   * Builds the endpoint test files: one per written resource with a written method, so none is
+   * empty (P6), then `top-level.test.ts` for the client's own written methods, when it has any.
    */
   private buildTestFiles(locations: readonly IResourceLocation[], model: ISdkModel): IOutputFile[] {
     const { endpointTestFileService, resourceLayoutService } = this.parts;
     const clientMethods = resourceLayoutService.listWrittenMethods(model.client.methods);
     return [
-      ...locations.map((location) =>
-        endpointTestFileService.buildTestFile(
-          {
-            path: location.testFilePath,
-            receiver: ['client', ...location.propertyPath].join('.'),
-            title: `resource ${location.resource.name}`,
-            methods: resourceLayoutService.listWrittenMethods(location.resource.methods),
-          },
-          model,
-        ),
+      ...locations.flatMap(({ testFilePath, propertyPath, resource }) =>
+        testFilePath === null
+          ? []
+          : [
+              endpointTestFileService.buildTestFile(
+                {
+                  path: testFilePath,
+                  receiver: ['client', ...propertyPath].join('.'),
+                  title: `resource ${resource.name}`,
+                  methods: resourceLayoutService.listWrittenMethods(resource.methods),
+                },
+                model,
+              ),
+            ],
       ),
       ...(clientMethods.length === 0
         ? []
