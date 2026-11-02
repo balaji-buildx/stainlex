@@ -72,7 +72,7 @@ Retrieved 2026-11-02.
 | Two path parameters | The last one is positional, and the other is read from `params` (`retrieve(version, { skill_id, betas })`) | AN, CF |
 | Query parameter beside a JSON body | `const { include, ...body } = params`, sent as `query: { include }, body` | O7 |
 | Header parameter renamed by `x-stainless-param` | The argument takes the new name (`betas` for `anthropic-beta`), and it is spread back into the header | AN |
-| JSON success response with no schema | `APIPromise<void>`, sending the header `Accept: */*`; `api.md` shows `-> void` | CF |
+| A DELETE with a JSON success response that has no schema | `APIPromise<void>`, sending the header `Accept: */*`; `api.md` shows `-> void`. The evidence is two DELETEs checked against a nearby spec; other verbs are UNCONFIRMED | CF |
 | `standalone_api: true` on a subresource | The params type keeps the resource's own name (`UniversalCreateParams`) | IS |
 | Query string | Anthropic writes a stringifier for primitives only. O7 calls `qs.stringify` with `arrayFormat: 'brackets'` | AN, O7 |
 

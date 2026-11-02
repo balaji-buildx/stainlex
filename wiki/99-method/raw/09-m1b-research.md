@@ -220,6 +220,9 @@ those specs.
 - [DG] `Parameter/DuplicateNames` advises `x-stainless-param: other_<name>` on a Parameter to rename it.
 - [EX] `x-stainless-param` on a top-level request-body schema: `false` stops a named params type, and a
   string renames it. It also works on parameters. Not observed: a whole non-object body, or `false`.
+- *Addendum 2026-11-02 (Task 25 fix round 1):* [EX]'s prose for `x-stainless-param` names only
+  schemas used as top-level request bodies. Its placement table also lists Parameter Objects. The two
+  disagree, and the Parameter placement rests on the table, on [DG] and on [AS]'s usage.
 
 ## 12. `style` / `explode`
 

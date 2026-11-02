@@ -187,8 +187,9 @@ the raw notes are in [raw evidence 09](../99-method/raw/09-m1b-research.md).
 - **`style` and `explode`.** No source mentions them. Query encoding is described only through
   `query_settings`. The bracket diagnostics key on a parameter name that ends in `[]`. Whether Stainless
   reads `style` or `explode` at all is UNCONFIRMED.
-- **`settings.suggest_all_potential_models`** (also on [README, OpenAPI and settings](config-reference-readme-openapi-settings.md)). Suggests every schema that could be a model as
-  `Model/Recommended`, not only the repeated ones.
+- **`settings.suggest_all_potential_models`** (also on [README, OpenAPI and settings](config-reference-readme-openapi-settings.md)). With this flag set, `Model/Recommended`
+  is raised for any schema that qualifies as a model candidate. Without it, only schemas used more than once
+  are proposed.
 - **The default initialisms.** `custom_casings` starts from a default set of initialisms:
   - 3ds, ach, acl, ai, api, ats, cpu, crm, db, dns, e2e, eeoc;
   - gb, gpu, hd, hris, html, http, https, id, ip, iso, jsonl, kb;

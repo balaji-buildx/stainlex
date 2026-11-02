@@ -51,7 +51,7 @@ leaves unconfirmed, keeps its plan text and needs no follow-up.
 | Follow-up | State | What the research found |
 |---|---|---|
 | **27-R2** | **active** | Inline object union variants are declared as namespace members, `<Parent>.<Variant>` (openai-node `Custom.Text \| Custom.Grammar`). Do not inline them, and update F7's naming paragraph. How variant names derive from titles is UNCONFIRMED, so keep the 2026-02-23 order (model, `x-stainless-variantName`, title, components name, `UnionVariant<n>`) |
-| **33-R1** | **active** (scope only) | `x-stainless-naming` is documented on schemas and property schemas. Anthropic also uses it on inline variants and array `items`. No source places it on an operation, so an operation placement raises `OAS/ExtensionMisplaced`. Precedence is unchanged: `custom_casings` wins (UNCONFIRMED) |
+| **33-R1** | **active** (scope only; narrowed on absence of evidence) | `x-stainless-naming` is documented on schemas and property schemas. Anthropic also uses it on inline variants and array `items`. No source places it on an operation, so an operation placement raises `OAS/ExtensionMisplaced`. Precedence is unchanged: `custom_casings` wins (UNCONFIRMED) |
 | **33-R2** | **active** | `x-stainless-typescript-use-array-suffix` names the array item as its singular plus `Item` (`Request.RequestItem`). Write that rule and remove the `arraySuffix` refusal (M55 superseded) |
 | **33-R3** | **active** | Three changes, plus one check: |
 | | | (1) A model covers only `$ref`s to its schema; structural copies need `deduplicate`. Drop fingerprint matching (M14 superseded); `deduplicate` stays not yet honoured (M28). Keep the Anthropic parity case green: if the loader turns `$ref`s into inline copies, re-key the matching on `$ref` identity rather than deleting the matcher. |
@@ -59,7 +59,7 @@ leaves unconfirmed, keeps its plan text and needs no follow-up.
 | | | (3) `standalone_api: true` keeps the resource's own name in TypeScript (Isaacus `UniversalCreateParams`). `resolveTypePrefix` must not return `''` for TypeScript. |
 | | | Check: a JMESPath `openapi_uri` is valid in Stainless. Raise `Config/NotYetHonoured`, not `OAS/ReferenceNotFound`. Then re-derive `exported-type-names.json`. |
 | **36-R2** | **active** | `settings.suggest_all_potential_models` suggests every schema that could be a model as `Model/Recommended`, not only repeated ones |
-| 27-R1 | inactive | A plain `enum` is not widened. A string beside `const`s widens. Anthropic writes `(string & {})` last although the spec puts the string first, so match that order in the T27 expectations. The order elsewhere is UNCONFIRMED |
+| **27-R1** | **active** (expectation) | A plain `enum` is not widened, and a string beside `const`s widens. T27 matches Anthropic's last-position `(string & {})`, written last although the spec puts the string first. openai-node writes it first in one case, where the spec order is unknown (UNCONFIRMED) |
 | 27-R3 | inactive | None of the four Q11 kinds is pinned (M75 stands) |
 | 28-R1 | inactive | `extends` for a model entry is confirmed (requirements page; openai-node). No `&` was observed, so the fallback stands |
 | 29-R1 | inactive | `param_model` is documented as generating conversion helpers, but no TypeScript use was found |

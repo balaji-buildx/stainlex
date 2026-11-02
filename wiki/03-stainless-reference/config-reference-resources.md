@@ -197,7 +197,8 @@ the raw notes are in [raw evidence 09](../99-method/raw/09-m1b-research.md), and
   output was not found in any public SDK, so it is UNCONFIRMED.
   - Paired `X` and `XParam` types are common in TypeScript SDKs, but the key that produces them is
     unknown.
-- **`custom: true`.** The resource uses `customer_code` content in place of generated code.
+- **`custom: true`.** The resource's generated code is replaced by hand-written code supplied through the
+  `customer_code` key.
 - **`skip` and `only`.** One rule is documented: when both are set, `skip` is respected, and
   `Unsupported/SkipAndOnly` [W] is raised. The diagnostic names no scope. Resources, methods and models
   describe `skip` and `only` with the same wording, and no source gives a different rule for any of them.
