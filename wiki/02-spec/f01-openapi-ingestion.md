@@ -43,6 +43,13 @@ workspace file ([F2](f02-config-file.md)).
 - **Resolve `$ref`s.**
   - Internal refs (`#/components/...`) and relative file refs (`./schemas/card.yaml#/Card`) resolve from
     the local disk, relative to the referring file.
+  - A spec is untrusted input: it arrives in pull requests. A local file ref is therefore followed only
+    inside the repository that holds the root spec (its nearest ancestor with a `.git`), or inside the
+    root spec's own directory when no repository holds it
+    ([D51](../06-decisions/decision-log-phase-1.md)). Containment is judged on the real path, so an
+    absolute path, a `../` past the boundary and a symbolic link leading out are all refused. Each
+    raises `Schema/ExternalReference` (Error) at the `$ref`, and the file is never read. A `../shared`
+    ref inside the repository keeps working.
   - Remote `http(s)` refs are never fetched implicitly (P8). They raise `Schema/ExternalReference`
     (Error) at the `$ref` unless the user passes `--allow-remote-refs`, which
     [F42](f42-stainlex-cli.md) defines (D35). With it, the document is fetched over HTTPS only, once

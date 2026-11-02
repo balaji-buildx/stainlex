@@ -9,6 +9,7 @@ import type { IBundleContext } from '../interfaces/i-bundle-context.js';
 import type { IBundleRun } from '../interfaces/i-bundle-run.js';
 import type { ILoadedSpecFile } from '../interfaces/i-loaded-spec-file.js';
 import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
+import { ReferenceBoundaryService } from './reference-boundary.service.js';
 import { ReferenceTargetService } from './reference-target.service.js';
 import { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import { SpecParserService } from './spec-parser.service.js';
@@ -21,12 +22,14 @@ const specParserService = new SpecParserService(
   specPointerService,
   specDiagnosticService,
 );
-const service = new ReferenceTargetService(
+const referenceBoundaryService = new ReferenceBoundaryService();
+const service = new ReferenceTargetService({
   specParserService,
   specPointerService,
   specDiagnosticService,
-  new NodeRemoteDocumentFetcher(null),
-);
+  remoteDocumentFetcher: new NodeRemoteDocumentFetcher(null),
+  referenceBoundaryService,
+});
 const multiFileDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/openapi/multi-file/', import.meta.url),
 );
@@ -55,6 +58,7 @@ function startRun(): IBundleRun {
   return {
     collector,
     rootFile,
+    referenceBoundary: referenceBoundaryService.findBoundary(rootFile.path),
     loadScope: { allowRemoteRefs: false, fetchesByUrl: new Map(), readPaths: [] },
     filesByKey: new Map([[rootFile.key, rootFile]]),
     sourceFiles: [],

@@ -11,6 +11,7 @@ import type { IReferenceTarget } from '../interfaces/i-reference-target.js';
 import type { ISpecLoadScope } from '../interfaces/i-spec-load-scope.js';
 import type { ISpecSourceFile } from '../interfaces/i-spec-source-file.js';
 import type { ComponentPlacementService } from './component-placement.service.js';
+import type { ReferenceBoundaryService } from './reference-boundary.service.js';
 import type { ReferenceTargetService } from './reference-target.service.js';
 import type { SpecPointerService } from './spec-pointer.service.js';
 
@@ -39,6 +40,9 @@ import type { SpecPointerService } from './spec-pointer.service.js';
  *   `cat.yaml`) is rewritten like a `$ref` to the same schema; a bare schema name is kept.
  * - Objects are walked in their source key order, so files load in the order the spec writes
  *   their references (P3, D24).
+ * - A local reference is followed only inside the repository that holds the root spec, else
+ *   inside the root spec's directory; any other is `Schema/ExternalReference` at the `$ref` and is
+ *   never read (D51).
  * - A reference to a missing file or node is `OAS/ReferenceNotFound` at that `$ref`, in the file
  *   that holds it. It is left pointing at the file it named, relative to the root, so it is never
  *   mistaken for one of the root's own references.
@@ -50,11 +54,14 @@ export class SpecBundlerService {
    * @param componentPlacementService - places a reference's target under `components` and
    *   merges the placed components into the root.
    * @param specPointerService - writes JSON pointers.
+   * @param referenceBoundaryService - finds the directory each root's local references are
+   *   confined to (D51).
    */
   constructor(
     private readonly referenceTargetService: ReferenceTargetService,
     private readonly componentPlacementService: ComponentPlacementService,
     private readonly specPointerService: SpecPointerService,
+    private readonly referenceBoundaryService: ReferenceBoundaryService,
   ) {}
 
   /**
@@ -80,6 +87,7 @@ export class SpecBundlerService {
     const run: IBundleRun = {
       collector,
       rootFile,
+      referenceBoundary: this.referenceBoundaryService.findBoundary(root.path),
       loadScope,
       filesByKey: new Map([[rootFile.key, rootFile]]),
       sourceFiles: [root],

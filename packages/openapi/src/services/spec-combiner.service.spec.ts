@@ -14,6 +14,7 @@ import { createOpenapiModule } from '../openapi.module.js';
 import { ComponentPlacementService } from './component-placement.service.js';
 import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
 import { OriginMappedPositionIndexService } from './origin-mapped-position-index.service.js';
+import { ReferenceBoundaryService } from './reference-boundary.service.js';
 import { ReferenceTargetService } from './reference-target.service.js';
 import { SpecCombinerService } from './spec-combiner.service.js';
 import { SpecDiagnosticService } from './spec-diagnostic.service.js';
@@ -32,12 +33,17 @@ const componentPlacementService = new ComponentPlacementService(
   specPointerService,
   specDiagnosticService,
 );
-const referenceTargetService = new ReferenceTargetService(
-  new SpecParserService(yamlSourceService, specPointerService, specDiagnosticService),
+const referenceTargetService = new ReferenceTargetService({
+  specParserService: new SpecParserService(
+    yamlSourceService,
+    specPointerService,
+    specDiagnosticService,
+  ),
   specPointerService,
   specDiagnosticService,
-  new NodeRemoteDocumentFetcher(null),
-);
+  remoteDocumentFetcher: new NodeRemoteDocumentFetcher(null),
+  referenceBoundaryService: new ReferenceBoundaryService(),
+});
 const combiner = new SpecCombinerService({
   specPointerService,
   specDiagnosticService,

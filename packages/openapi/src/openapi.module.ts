@@ -8,6 +8,7 @@ import { ComponentPlacementService } from './services/component-placement.servic
 import { InputHashService } from './services/input-hash.service.js';
 import { OpenApiNormaliserService } from './services/openapi-normaliser.service.js';
 import { OriginMappedPositionIndexService } from './services/origin-mapped-position-index.service.js';
+import { ReferenceBoundaryService } from './services/reference-boundary.service.js';
 import { ReferenceResolverService } from './services/reference-resolver.service.js';
 import { ReferenceTargetService } from './services/reference-target.service.js';
 import { SpecBundlerService } from './services/spec-bundler.service.js';
@@ -54,37 +55,33 @@ export function createOpenapiModule(
     specPointerService,
     specDiagnosticService,
   );
-  const specValidationService = new SpecValidationService(
-    ajv,
-    specDiagnosticService,
-    specPointerService,
-  );
-  const referenceTargetService = new ReferenceTargetService(
+  const referenceBoundaryService = new ReferenceBoundaryService();
+  const referenceTargetService = new ReferenceTargetService({
     specParserService,
     specPointerService,
     specDiagnosticService,
     remoteDocumentFetcher,
-  );
+    referenceBoundaryService,
+  });
   const referenceResolverService = new ReferenceResolverService(
     ajv,
     specPointerService,
     specDiagnosticService,
   );
-  const stageParts = {
+  const stageParts = createStageParts(
     specPointerService,
     specDiagnosticService,
-    componentPlacementService: new ComponentPlacementService(
-      specPointerService,
-      specDiagnosticService,
-    ),
     referenceTargetService,
-    originMappedPositionIndexService: new OriginMappedPositionIndexService(),
-  };
+  );
   return {
     specLoaderService: new SpecLoaderService({
       specParserService,
-      specValidationService,
-      specBundlerService: createSpecBundlerService(stageParts),
+      specValidationService: new SpecValidationService(
+        ajv,
+        specDiagnosticService,
+        specPointerService,
+      ),
+      specBundlerService: createSpecBundlerService(stageParts, referenceBoundaryService),
       swagger2UpgradeService: createSwagger2UpgradeService(stageParts),
       specCombinerService: createSpecCombinerService(stageParts),
       specTransformService: createSpecTransformService(stageParts),
@@ -104,20 +101,48 @@ export function createOpenapiModule(
 }
 
 /**
+ * Wires the services the loader's stages share.
+ *
+ * @param specPointerService - writes JSON pointers.
+ * @param specDiagnosticService - records the findings.
+ * @param referenceTargetService - reads referenced files and names a file by identity.
+ * @returns the shared stage services.
+ */
+function createStageParts(
+  specPointerService: SpecPointerService,
+  specDiagnosticService: SpecDiagnosticService,
+  referenceTargetService: ReferenceTargetService,
+): Omit<ISpecCombinerParts, 'specTopLevelMergeService'> {
+  return {
+    specPointerService,
+    specDiagnosticService,
+    componentPlacementService: new ComponentPlacementService(
+      specPointerService,
+      specDiagnosticService,
+    ),
+    referenceTargetService,
+    originMappedPositionIndexService: new OriginMappedPositionIndexService(),
+  };
+}
+
+/**
  * Wires the bundler, which the loader runs for each root.
  *
  * @param parts - the services the loader's stages share; the bundler uses the reference-target,
  *   component-placement and pointer services.
+ * @param referenceBoundaryService - confines each root's local references (D51).
  * @returns the bundler.
  */
 function createSpecBundlerService(
   parts: Omit<ISpecCombinerParts, 'specTopLevelMergeService'>,
+  referenceBoundaryService: ReferenceBoundaryService,
 ): SpecBundlerService {
   const { referenceTargetService, componentPlacementService, specPointerService } = parts;
   return new SpecBundlerService(
     referenceTargetService,
     componentPlacementService,
     specPointerService,
+    referenceBoundaryService,
   );
 }
 
