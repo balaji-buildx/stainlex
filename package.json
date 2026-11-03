@@ -18,6 +18,8 @@
     "test:e2e": "vitest run --project e2e --passWithNoTests",
     "test:parity": "pnpm build && vitest run --project parity --reporter=verbose",
     "parity:fetch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/parity/fetch-spec.ts",
+    "benchmark:fetch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/benchmark/fetch-benchmark-spec.ts",
+    "benchmark": "pnpm build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/benchmark/run-benchmark.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "wiki:serve": "node tools/serve-wiki.js",
