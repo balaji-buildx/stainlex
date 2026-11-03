@@ -335,7 +335,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     const modelName =
       walk.jsonPointer === context.ownModelPointer
         ? undefined
-        : context.modelNamesByReference.get(`#${walk.jsonPointer}`);
+        : context.modelNamesByDuplicatePointer.get(walk.jsonPointer);
     return modelName === undefined
       ? null
       : { kind: TypeReferenceKind.model, name: modelName, isNullable: schema.nullable === true };

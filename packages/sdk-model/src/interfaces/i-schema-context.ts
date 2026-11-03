@@ -15,6 +15,16 @@ export interface ISchemaContext extends ISpecContext {
    */
   modelNamesByReference: ReadonlyMap<string, string>;
   /**
+   * The declared models' type names, keyed by the JSON pointer of each schema their `deduplicate`
+   * lists (`/paths/~1accounts/get/responses/200/content/application~1json/schema`), so a listed
+   * schema written inline is the model too. A model's own schema is not keyed here: it covers only
+   * the `$ref`s to it (erratum 33-R3(1)).
+   *
+   * @remarks
+   * A lookup only, never iterated, so its insertion order cannot reach the output (P3).
+   */
+  modelNamesByDuplicatePointer: ReadonlyMap<string, string>;
+  /**
    * Whether a union variant's `title` names it before its ref name: edition `2026-02-23`'s
    * `unionVariantNameFromTitle` switch, after `prefer_title_over_refnames` (F3, F7).
    */

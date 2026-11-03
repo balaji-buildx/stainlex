@@ -36,7 +36,8 @@ const jmesPathSyntaxPattern = /[.[|]/;
  * A `deduplicate` entry is a reference (`#/components/schemas/LegacyAccount`, or the pointer of an
  * inline copy) or a bare schema name, both UNCONFIRMED forms (ruling R9): the schema it names renders
  * as the model. A query entry, JSONPath (`$…`) or JMESPath, is `Config/NotYetHonoured` (Error), and
- * an entry that names no schema is `Model/NotFound` (Error); either is left out of the list.
+ * an entry that names no schema is `Model/NotFound` (Error); either is left out of the list. An
+ * alias's `deduplicate` is `Config/NotYetHonoured` too, and is not read.
  *
  * Two declarations with one type name are `Model/DuplicateName` (the later is dropped); two models
  * of one schema, by its own reference or a `deduplicate` entry, are `Model/DuplicateDefinition`
@@ -212,39 +213,55 @@ export class ModelDeclarationService {
    * Turns each `deduplicate` entry into a canonical reference, in the order the entries are listed.
    *
    * @returns the references of the entries that name a schema: a reference as written, a bare name
-   *   as its component schema. A query entry is `Config/NotYetHonoured` and an entry that names no
-   *   schema `Model/NotFound`; neither is returned.
+   *   as its component schema. An alias's entry and a query entry are `Config/NotYetHonoured`, and an
+   *   entry that names no schema `Model/NotFound`; none of them is returned.
    */
   private resolveDuplicateReferences(
     source: IModelDeclarationSource,
     context: IModelDeclarationContext,
   ): string[] {
     return (source.modelConfig.deduplicate ?? []).flatMap((entry) => {
-      const isReference = entry.startsWith('#');
-      const isQuery =
-        entry.startsWith(jsonPathRoot) || (!isReference && this.isJmesPathQuery(entry, context));
-      const reference = isReference
+      const unhonouredReason = this.findUnhonouredReason(entry, source, context);
+      const reference = entry.startsWith('#')
         ? entry
         : `#${this.parts.specPointerService.format([...componentSchemasSegments, entry])}`;
-      const schema = isQuery
-        ? null
-        : this.parts.typeReferenceService.findSchema({ $ref: reference }, context);
+      const schema =
+        unhonouredReason === null
+          ? this.parts.typeReferenceService.findSchema({ $ref: reference }, context)
+          : null;
       if (schema !== null) {
         return [reference];
       }
-      const problem = isQuery
-        ? `the query ${entry} in deduplicate, which is not honoured yet (F7)`
-        : `${entry} in deduplicate, which names no schema`;
       context.collector.add({
-        code: isQuery ? 'Config/NotYetHonoured' : 'Model/NotFound',
+        code: unhonouredReason === null ? 'Model/NotFound' : 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.error,
-        message: `The model ${this.parts.modelNamingService.formatModelLink(source.resourcePath, source.configName)} lists ${problem}, so it is left out.`,
+        message: `The model ${this.parts.modelNamingService.formatModelLink(source.resourcePath, source.configName)} lists ${entry} in deduplicate, which ${unhonouredReason ?? 'names no schema'}, so it is left out.`,
         location: source.location,
         target: null,
         fix: 'List the schema by its #/components/schemas reference, its bare name or the JSON pointer of the copy.',
       });
       return [];
     });
+  }
+
+  /**
+   * Says why a `deduplicate` entry is not honoured yet: an alias's, because which schemas an alias
+   * could cover is not documented (UNCONFIRMED), or a JSONPath or JMESPath query (ruling R9).
+   *
+   * @returns the reason, worded for the message, or `null` for an entry that is read.
+   */
+  private findUnhonouredReason(
+    entry: string,
+    source: IModelDeclarationSource,
+    context: IModelDeclarationContext,
+  ): string | null {
+    if (source.modelConfig.type === 'alias') {
+      return 'an alias does not take yet (F7)';
+    }
+    const isQuery =
+      entry.startsWith(jsonPathRoot) ||
+      (!entry.startsWith('#') && this.isJmesPathQuery(entry, context));
+    return isQuery ? 'is a query that is not honoured yet (F7)' : null;
   }
 
   /**

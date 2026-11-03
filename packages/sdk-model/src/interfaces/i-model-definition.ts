@@ -13,8 +13,8 @@ export interface IModelDefinition {
   name: string;
   /**
    * The JSON pointer of its schema, which locates findings about it, for example
-   * `/components/schemas/Account`; `null` for an alias model, which has no schema of its own, so its
-   * findings are located at its config key.
+   * `/components/schemas/Account`; `null` for an alias model, which has no schema of its own and so
+   * no spec location. The SDK model's own findings about an alias sit at its declaration.
    */
   specPointer: string | null;
   /**

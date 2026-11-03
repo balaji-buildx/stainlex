@@ -129,6 +129,7 @@ async function resolveModels(
   const definitions = modelDefinitionService.buildModelDefinitions(declaredModels, {
     ...declarationContext,
     modelNamesByReference: new Map<string, string>(),
+    modelNamesByDuplicatePointer: new Map<string, string>(),
     isVariantTitleFirst: false,
     sharedTypes: null,
     ownModelPointer: null,

@@ -133,12 +133,12 @@ describe('model keys: deduplicate and force_params_generation (F7)', () => {
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
-        'The model accounts.account lists the query $.components.schemas.LegacyAccount in deduplicate, which is not honoured yet (F7), so it is left out.',
+        'The model accounts.account lists $.components.schemas.LegacyAccount in deduplicate, which is a query that is not honoured yet (F7), so it is left out.',
       ],
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
-        'The model accounts.account lists the query components.schemas.LegacyAccount in deduplicate, which is not honoured yet (F7), so it is left out.',
+        'The model accounts.account lists components.schemas.LegacyAccount in deduplicate, which is a query that is not honoured yet (F7), so it is left out.',
       ],
       [
         'Model/NotFound',
@@ -149,6 +149,75 @@ describe('model keys: deduplicate and force_params_generation (F7)', () => {
         'Model/NotFound',
         DiagnosticSeverity.error,
         'The model accounts.account lists #/components/schemas/Gone in deduplicate, which names no schema, so it is left out.',
+      ],
+    ]);
+    expect(findMethod(model, 'legacy')?.responseType).toMatchObject({
+      kind: TypeReferenceKind.object,
+    });
+  });
+
+  it('a model whose own openapi_uri is an inline schema still covers only the $refs to it, so that inline response keeps its inferred type', async () => {
+    const { model } = await buildWithAccountModel(`'${inlineResponseReference}'`);
+
+    expect(model.models.map(({ name, specPointer }) => [name, specPointer])).toEqual([
+      ['Account', inlineResponseReference.slice('#'.length)],
+    ]);
+    expect(findMethod(model, 'inline')?.responseType).toMatchObject({
+      kind: TypeReferenceKind.object,
+      properties: [expect.objectContaining({ wireName: 'id' })],
+    });
+  });
+
+  it('a deduplicate entry naming the schema of a later model is Model/DuplicateDefinition on that model, and the first model holds its uses', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      specYaml,
+      [
+        'organization: { name: acme }',
+        'environments: { production: https://api.acme.example }',
+        'resources:',
+        '  accounts:',
+        '    models:',
+        '      account: { openapi_uri: Account, deduplicate: [LegacyAccount] }',
+        '      legacy_account: LegacyAccount',
+        '    methods:',
+        '      retrieve: get /accounts/{id}',
+        '      legacy: get /legacy/{id}',
+        '',
+      ].join('\n'),
+    );
+
+    expect(listFindings(diagnostics, ['Model/DuplicateDefinition'])).toEqual([
+      [
+        'Model/DuplicateDefinition',
+        DiagnosticSeverity.warning,
+        'The model LegacyAccount has the same schema as Account, which names every use of it.',
+      ],
+    ]);
+    expect(findMethod(model, 'legacy')?.responseType).toEqual(accountReference);
+  });
+
+  it("an alias's deduplicate is Config/NotYetHonoured and is not read", async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      specYaml,
+      [
+        'organization: { name: acme }',
+        'environments: { production: https://api.acme.example }',
+        'resources:',
+        '  accounts:',
+        '    models:',
+        '      account: Account',
+        '      profile: { type: alias, to: accounts.account, deduplicate: [LegacyAccount] }',
+        '    methods:',
+        '      legacy: get /legacy/{id}',
+        '',
+      ].join('\n'),
+    );
+
+    expect(listFindings(diagnostics, ['Config/NotYetHonoured'])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'The model accounts.profile lists LegacyAccount in deduplicate, which an alias does not take yet (F7), so it is left out.',
       ],
     ]);
     expect(findMethod(model, 'legacy')?.responseType).toMatchObject({

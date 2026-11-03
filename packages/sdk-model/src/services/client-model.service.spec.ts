@@ -123,6 +123,7 @@ async function buildClient(
       config,
       keyOrder: configKeyOrderService.index(document.positions),
       modelNamesByReference: new Map(),
+      modelNamesByDuplicatePointer: new Map(),
       isVariantTitleFirst: false,
       sharedTypes: null,
       ownModelPointer: null,

@@ -64,6 +64,7 @@ async function typeUnion(
     collector,
     reportedSchemaFindings: new Set(),
     modelNamesByReference,
+    modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: true,
     sharedTypes: null,
     ownModelPointer: null,

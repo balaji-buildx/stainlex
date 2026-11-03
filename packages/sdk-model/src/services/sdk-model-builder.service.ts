@@ -177,7 +177,8 @@ export class SdkModelBuilderService {
    * an inline copy it does not list is not that model (erratum 33-R3(1), ruling R8, superseding
    * M14). The spec loader keeps `$ref`s as written, so matching on reference identity sees every use
    * the spec shares. Each model's own reference comes before its `deduplicate` entries, and the first
-   * model in source order to cover a reference holds it.
+   * model in source order to cover a reference holds it. Only the `deduplicate` entries are also
+   * keyed by pointer, for a listed schema written inline.
    */
   private createContext(
     source: ISdkModelSource,
@@ -202,6 +203,14 @@ export class SdkModelBuilderService {
       ...declarationContext,
       modelNamesByReference: firstOf(
         referencedModels.map(({ name, reference }) => [reference, name]),
+      ),
+      modelNamesByDuplicatePointer: firstOf(
+        declaredModels.flatMap(({ name, duplicateReferences }) =>
+          duplicateReferences.map((reference): [string, string] => [
+            reference.slice('#'.length),
+            name,
+          ]),
+        ),
       ),
       ownModelPointer: null,
       direction: null,

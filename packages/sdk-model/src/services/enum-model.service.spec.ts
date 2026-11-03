@@ -59,6 +59,7 @@ async function typeSchema(schema: IOpenApiSchema): Promise<ITypedSchema> {
     collector,
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
+    modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: true,
     sharedTypes: null,
     ownModelPointer: null,
