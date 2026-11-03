@@ -1,9 +1,9 @@
 import type { KeyPathService } from '@stainlex/config';
-import type { SpecPointerService, TransformTargetService } from '@stainlex/openapi';
 
 import type { ModelAttributeService } from '../services/model-attribute.service.js';
 import type { ModelExtensionService } from '../services/model-extension.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { ModelReferenceService } from '../services/model-reference.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
 
@@ -14,10 +14,8 @@ import type { TypeReferenceService } from '../services/type-reference.service.js
  * Grouped because the declaration service's constructor would otherwise pass the parameter cap.
  */
 export interface IModelDeclarationParts {
-  /** Escapes a bare model name into a schema reference, and locates spec findings. */
-  specPointerService: SpecPointerService;
-  /** Evaluates a JSONPath model value in the transforms' dialect. */
-  transformTargetService: TransformTargetService;
+  /** Turns each `openapi_uri` and `deduplicate` entry into a canonical reference. */
+  modelReferenceService: ModelReferenceService;
   /** Follows each declared reference chain to the schema at its end. */
   typeReferenceService: TypeReferenceService;
   /** Reads each model's deprecation and excluded targets. */

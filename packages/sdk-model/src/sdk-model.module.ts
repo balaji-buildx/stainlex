@@ -19,6 +19,7 @@ import { MethodParameterService } from './services/method-parameter.service.js';
 import { MethodTypeNamingService } from './services/method-type-naming.service.js';
 import { ModelAttributeService } from './services/model-attribute.service.js';
 import { ModelDeclarationService } from './services/model-declaration.service.js';
+import { ModelReferenceService } from './services/model-reference.service.js';
 import { ModelExtensionService } from './services/model-extension.service.js';
 import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelNamingService } from './services/model-naming.service.js';
@@ -299,8 +300,12 @@ function createModelParts(
   );
   return {
     modelDeclarationService: new ModelDeclarationService({
-      specPointerService,
-      transformTargetService: openapiModule.transformTargetService,
+      modelReferenceService: new ModelReferenceService(
+        specPointerService,
+        openapiModule.transformTargetService,
+        openapiModule.referenceResolverService,
+        shared.modelNamingService,
+      ),
       typeReferenceService: shared.typeReferenceService,
       modelAttributeService,
       modelExtensionService: new ModelExtensionService({

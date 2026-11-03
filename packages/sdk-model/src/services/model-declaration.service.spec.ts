@@ -156,6 +156,29 @@ describe('model keys: deduplicate and force_params_generation (F7)', () => {
     });
   });
 
+  it('a deduplicate entry that points at a $ref is refused, naming the schema it refers to, and one that points at a node that is no schema is Model/NotFound', async () => {
+    const { diagnostics } = await buildWithAccountModel(
+      "{ openapi_uri: Account, deduplicate: ['#/paths/~1legacy~1{id}/get/responses/200/content/application~1json/schema', '#/paths/~1legacy~1{id}/get'] }",
+    );
+
+    expect(
+      diagnostics
+        .filter(({ code }) => ['Config/NotYetHonoured', 'Model/NotFound'].includes(code))
+        .map(({ code, message, fix }) => [code, message, fix]),
+    ).toEqual([
+      [
+        'Config/NotYetHonoured',
+        'The model accounts.account lists #/paths/~1legacy~1{id}/get/responses/200/content/application~1json/schema in deduplicate, which is a $ref to #/components/schemas/LegacyAccount, not a schema, so it is left out.',
+        'List the schema it refers to, #/components/schemas/LegacyAccount, in deduplicate.',
+      ],
+      [
+        'Model/NotFound',
+        'The model accounts.account lists #/paths/~1legacy~1{id}/get in deduplicate, which names no schema, so it is left out.',
+        'List the schema by its #/components/schemas reference, its bare name or the JSON pointer of the copy.',
+      ],
+    ]);
+  });
+
   it('a model whose own openapi_uri is an inline schema still covers only the $refs to it, so that inline response keeps its inferred type', async () => {
     const { model } = await buildWithAccountModel(`'${inlineResponseReference}'`);
 

@@ -19,6 +19,7 @@ import { ModelDeclarationService } from './model-declaration.service.js';
 import { ModelExtensionService } from './model-extension.service.js';
 import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
+import { ModelReferenceService } from './model-reference.service.js';
 import { NestedTypeNamingService } from './nested-type-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
@@ -47,8 +48,12 @@ const modelAttributeService = new ModelAttributeService(
   schemaExtensionService,
 );
 const modelDeclarationService = new ModelDeclarationService({
-  specPointerService: openapiModule.specPointerService,
-  transformTargetService: openapiModule.transformTargetService,
+  modelReferenceService: new ModelReferenceService(
+    openapiModule.specPointerService,
+    openapiModule.transformTargetService,
+    openapiModule.referenceResolverService,
+    modelNamingService,
+  ),
   typeReferenceService,
   modelNamingService,
   modelAttributeService,

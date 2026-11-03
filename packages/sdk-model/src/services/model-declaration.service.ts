@@ -8,36 +8,19 @@ import type { IModelDeclarationContext } from '../interfaces/i-model-declaration
 import type { IModelDeclarationParts } from '../interfaces/i-model-declaration-parts.js';
 import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
 
-/** Where a bare model value such as `Account` points: `#/components/schemas/<value>`. */
-const componentSchemasSegments = ['components', 'schemas'];
-
-/** The first character of a JSONPath model value, `$.components.schemas.Account`. */
-const jsonPathRoot = '$';
-
-/**
- * The JMESPath syntax a schema-selecting query holds and a bare schema name does not need: a
- * sub-expression's `.`, an index or filter's `[`, or a pipe (`components.schemas.Account`).
- */
-const jmesPathSyntaxPattern = /[.[|]/;
-
 /**
  * Reads the declared models: every `resources.<r>.models` entry, at any depth of `subresources`,
  * then every `x-stainless-model` (F7, F8), with the schema each one names and the attributes its
  * declaration gives.
  *
  * @remarks
- * A model value is a reference (`#/components/schemas/Account`), a bare schema name (`Account`), a
- * JSONPath (`$…`) that must match exactly one schema (else `Model/NotFound`), or the object form.
- * A JMESPath query is valid in Stainless but not honoured yet: a value that names no component
- * schema and holds JMESPath syntax (`.`, `[` or `|`) is `Config/NotYetHonoured` (Error), and the
- * model is left out. How Stainless tells a JMESPath value from a bare name is UNCONFIRMED (D38,
- * erratum 33-R3). `type: alias` declares an alias, resolved by `ModelDefinitionService`.
+ * `ModelReferenceService` turns each `openapi_uri` and each `deduplicate` entry into a canonical
+ * reference, refusing what it cannot read. `type: alias` declares an alias, resolved by
+ * `ModelDefinitionService`.
  *
- * A `deduplicate` entry is a reference (`#/components/schemas/LegacyAccount`, or the pointer of an
- * inline copy) or a bare schema name, both UNCONFIRMED forms (ruling R9): the schema it names renders
- * as the model. A query entry, JSONPath (`$…`) or JMESPath, is `Config/NotYetHonoured` (Error), and
- * an entry that names no schema is `Model/NotFound` (Error); either is left out of the list. An
- * alias's `deduplicate` is `Config/NotYetHonoured` too, and is not read.
+ * A listed copy renders as the model wherever the type walk meets it. An inline request-body root
+ * listed in `deduplicate` changes nothing, because a body is flattened into parameters whether or
+ * not it is a model, as a `$ref` body to the model is.
  *
  * Two declarations with one type name are `Model/DuplicateName` (the later is dropped); two models
  * of one schema, by its own reference or a `deduplicate` entry, are `Model/DuplicateDefinition`
@@ -46,8 +29,9 @@ const jmesPathSyntaxPattern = /[.[|]/;
  */
 export class ModelDeclarationService {
   /**
-   * @param parts - the pointer and JSONPath services, the type-reference service that follows each
-   *   reference, the naming and schema-diagnostic services and the key-path writer.
+   * @param parts - the model-reference service that reads each schema value, the type-reference
+   *   service that follows each reference, the attribute, extension, naming and schema-diagnostic
+   *   services and the key-path writer.
    */
   constructor(private readonly parts: IModelDeclarationParts) {}
 
@@ -138,7 +122,11 @@ export class ModelDeclarationService {
     const { modelConfig } = source;
     if (modelConfig.type === 'alias') {
       if (modelConfig.to === undefined) {
-        this.reportNotFound(source, 'is an alias that gives no to', context);
+        this.parts.modelReferenceService.reportNotFound(
+          source,
+          'is an alias that gives no to',
+          context,
+        );
         return [];
       }
       return [
@@ -149,7 +137,7 @@ export class ModelDeclarationService {
         ),
       ];
     }
-    const reference = this.resolveReference(source, context);
+    const reference = this.parts.modelReferenceService.resolveReference(source, context);
     const schema =
       reference === null
         ? null
@@ -205,132 +193,11 @@ export class ModelDeclarationService {
       ),
       isForced: modelConfig.force_generation === true,
       isParamsForced: modelConfig.force_params_generation === true,
-      duplicateReferences: this.resolveDuplicateReferences(source, context),
+      duplicateReferences: this.parts.modelReferenceService.resolveDuplicateReferences(
+        source,
+        context,
+      ),
     };
-  }
-
-  /**
-   * Turns each `deduplicate` entry into a canonical reference, in the order the entries are listed.
-   *
-   * @returns the references of the entries that name a schema: a reference as written, a bare name
-   *   as its component schema. An alias's entry and a query entry are `Config/NotYetHonoured`, and an
-   *   entry that names no schema `Model/NotFound`; none of them is returned.
-   */
-  private resolveDuplicateReferences(
-    source: IModelDeclarationSource,
-    context: IModelDeclarationContext,
-  ): string[] {
-    return (source.modelConfig.deduplicate ?? []).flatMap((entry) => {
-      const unhonouredReason = this.findUnhonouredReason(entry, source, context);
-      const reference = entry.startsWith('#')
-        ? entry
-        : `#${this.parts.specPointerService.format([...componentSchemasSegments, entry])}`;
-      const schema =
-        unhonouredReason === null
-          ? this.parts.typeReferenceService.findSchema({ $ref: reference }, context)
-          : null;
-      if (schema !== null) {
-        return [reference];
-      }
-      context.collector.add({
-        code: unhonouredReason === null ? 'Model/NotFound' : 'Config/NotYetHonoured',
-        severity: DiagnosticSeverity.error,
-        message: `The model ${this.parts.modelNamingService.formatModelLink(source.resourcePath, source.configName)} lists ${entry} in deduplicate, which ${unhonouredReason ?? 'names no schema'}, so it is left out.`,
-        location: source.location,
-        target: null,
-        fix: 'List the schema by its #/components/schemas reference, its bare name or the JSON pointer of the copy.',
-      });
-      return [];
-    });
-  }
-
-  /**
-   * Says why a `deduplicate` entry is not honoured yet: an alias's, because which schemas an alias
-   * could cover is not documented (UNCONFIRMED), or a JSONPath or JMESPath query (ruling R9).
-   *
-   * @returns the reason, worded for the message, or `null` for an entry that is read.
-   */
-  private findUnhonouredReason(
-    entry: string,
-    source: IModelDeclarationSource,
-    context: IModelDeclarationContext,
-  ): string | null {
-    if (source.modelConfig.type === 'alias') {
-      return 'an alias does not take yet (F7)';
-    }
-    const isQuery =
-      entry.startsWith(jsonPathRoot) ||
-      (!entry.startsWith('#') && this.isJmesPathQuery(entry, context));
-    return isQuery ? 'is a query that is not honoured yet (F7)' : null;
-  }
-
-  /**
-   * Whether a model value is a JMESPath query: it names no component schema and holds JMESPath
-   * syntax (`.`, `[` or `|`). How Stainless tells a query from a bare name is UNCONFIRMED (erratum
-   * 33-R3).
-   */
-  private isJmesPathQuery(value: string, context: IModelDeclarationContext): boolean {
-    const isComponentName = context.spec.document.components?.schemas?.[value] !== undefined;
-    return !isComponentName && jmesPathSyntaxPattern.test(value);
-  }
-
-  /**
-   * Turns a model's schema value into a canonical reference.
-   *
-   * @returns the reference, or `null` when there is no value, a JSONPath does not match exactly
-   *   one schema (`Model/NotFound`), or the value is a JMESPath query (`Config/NotYetHonoured`).
-   */
-  private resolveReference(
-    source: IModelDeclarationSource,
-    context: IModelDeclarationContext,
-  ): string | null {
-    const value = source.modelConfig.openapi_uri;
-    if (value === undefined) {
-      this.reportNotFound(source, 'gives no openapi_uri', context);
-      return null;
-    }
-    if (value.startsWith('#')) {
-      return value;
-    }
-    if (!value.startsWith(jsonPathRoot)) {
-      return this.resolveBareName(source, value, context);
-    }
-    const pointers = this.parts.transformTargetService.selectPointers(
-      context.spec.bundledDocument,
-      value,
-    );
-    if (pointers?.length !== 1) {
-      const matched =
-        pointers === null ? 'cannot be evaluated' : `matches ${String(pointers.length)} schemas`;
-      this.reportNotFound(source, `${value} ${matched}, and must match exactly one`, context);
-      return null;
-    }
-    return `#${pointers[0] ?? ''}`;
-  }
-
-  /**
-   * Turns a bare schema name into its component schema reference, refusing a JMESPath query.
-   *
-   * @returns the reference, or `null` for a value that names no component schema and holds
-   *   JMESPath syntax (`Config/NotYetHonoured`, Error).
-   */
-  private resolveBareName(
-    source: IModelDeclarationSource,
-    value: string,
-    context: IModelDeclarationContext,
-  ): string | null {
-    if (!this.isJmesPathQuery(value, context)) {
-      return `#${this.parts.specPointerService.format([...componentSchemasSegments, value])}`;
-    }
-    context.collector.add({
-      code: 'Config/NotYetHonoured',
-      severity: DiagnosticSeverity.error,
-      message: `The model ${this.parts.modelNamingService.formatModelLink(source.resourcePath, source.configName)} names its schema with the JMESPath query ${value}, which is not honoured yet (F7), so it is left out.`,
-      location: source.location,
-      target: null,
-      fix: 'Name the schema with a #/components/schemas reference, a bare schema name or a JSONPath.',
-    });
-    return null;
   }
 
   /**
@@ -395,21 +262,6 @@ export class ModelDeclarationService {
     return model.reference === null
       ? model.duplicateReferences
       : [model.reference, ...model.duplicateReferences];
-  }
-
-  private reportNotFound(
-    source: IModelDeclarationSource,
-    problem: string,
-    context: IModelDeclarationContext,
-  ): void {
-    context.collector.add({
-      code: 'Model/NotFound',
-      severity: DiagnosticSeverity.error,
-      message: `The model ${this.parts.modelNamingService.formatModelLink(source.resourcePath, source.configName)} ${problem}, so it is left out.`,
-      location: source.location,
-      target: null,
-      fix: 'Name exactly one schema: a #/components/schemas reference, a bare schema name or a JSONPath.',
-    });
   }
 
   private locateConfigKey(

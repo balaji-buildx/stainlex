@@ -63,8 +63,11 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
     Stainlex reads an entry as a reference (`#/components/schemas/LegacyAccount`, or the JSON pointer
     of an inline copy) or as a bare schema name; both forms are UNCONFIRMED (ruling R9). The schema it
     names renders as the model at every `$ref` to it and where it is written inline; a copy it does
-    not list keeps its own type. A JSONPath or JMESPath entry is `Config/NotYetHonoured` (Error), and
-    an entry that names no schema is `Model/NotFound` (Error); neither is read (M1b task 36). Two
+    not list keeps its own type. An entry is looked up without following a `$ref`. A JSONPath or
+    JMESPath entry, an entry whose node is itself a `$ref` (its fix names the schema it refers to)
+    and an alias's entry are `Config/NotYetHonoured` (Error); an entry that names nothing, or a node
+    that is not a schema, is `Model/NotFound` (Error); none of them is read (M1b task 36, ruling
+    T36-a). Two
     models that cover one schema, by their own reference or a `deduplicate` entry, are
     `Model/DuplicateDefinition`, and the first holds the schema's uses.
   - `force_generation` emits a model no endpoint uses.
