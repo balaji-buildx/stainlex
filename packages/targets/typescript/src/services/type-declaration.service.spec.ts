@@ -159,6 +159,7 @@ async function buildShapesModel(configFile: string): Promise<ISdkModel> {
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
     },
     collector,
   );

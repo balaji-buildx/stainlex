@@ -79,6 +79,7 @@ async function buildFixtureModel(directory: string = fixtureDirectory): Promise<
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
     },
     collector,
   );

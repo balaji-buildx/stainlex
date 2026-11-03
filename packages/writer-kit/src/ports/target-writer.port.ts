@@ -16,6 +16,16 @@ import type { IUnwritableShape } from '../interfaces/i-unwritable-shape.js';
 export interface ITargetWriter {
   /** The target name this writer answers to, e.g. `typescript`. Unique across registered writers. */
   readonly target: string;
+  /**
+   * The type names this writer's output names unqualified inside the members of the types it
+   * declares, for example TypeScript's `Array<T>` and `Record<string, T>`.
+   *
+   * @remarks
+   * Nested type naming (F7) never gives a nested type one of these names, because inside its
+   * namespace it would hide the global. Core takes the sorted union of the generated writers' names
+   * (D46, D52). A declared model keeps its name: the writer qualifies the global instead.
+   */
+  readonly reservedTypeNames: readonly string[];
   /** The commands that lint and test this target's output, run by the check runner in order. */
   readonly checkCommands: readonly ITargetCheckCommand[];
   /**

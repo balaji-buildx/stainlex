@@ -100,9 +100,8 @@ export class MethodTypeNamingService {
     }
     const scope = this.nestedTypeNamingService.createNestedScope(
       paramsTypeName,
-      context.casing,
       this.locateMethod(source, context),
-      context.collector,
+      context,
     );
     const takenNames: string[] = [];
     return parameters.map((parameter) =>
@@ -142,9 +141,8 @@ export class MethodTypeNamingService {
     }
     const scope = this.nestedTypeNamingService.createNestedScope(
       responseTypeName,
-      context.casing,
       this.locateMethod(source, context),
-      context.collector,
+      context,
     );
     if (responseType.kind === TypeReferenceKind.union) {
       return this.nestedTypeNamingService.nameNestedType(responseType, responseTypeName, scope, []);

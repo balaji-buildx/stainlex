@@ -67,6 +67,7 @@ async function buildWithMethods(fileName: string, methodLines: string): Promise<
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
     },
     collector,
   );
@@ -180,6 +181,7 @@ describe('ResourceMappingService media types', () => {
         config,
         editions: configModule.editionService.resolve(config, collector, configDocument.positions),
         extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+        reservedTypeNames: [],
       },
       collector,
     );

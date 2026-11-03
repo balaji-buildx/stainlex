@@ -72,6 +72,7 @@ async function buildShapes(configFile = 'stainless.yml'): Promise<IShapesBuild> 
       config,
       editions,
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
     },
     collector,
   );

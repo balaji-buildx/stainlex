@@ -72,6 +72,7 @@ async function buildCompositionFixture(configName: string): Promise<IComposition
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
     },
     collector,
   );

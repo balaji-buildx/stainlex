@@ -56,6 +56,7 @@ async function buildPetstore(specFile: string): Promise<IBuildOutcome> {
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
     },
     collector,
   );

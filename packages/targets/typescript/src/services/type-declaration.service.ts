@@ -7,10 +7,10 @@ import {
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
-  writerGlobalTypeNames,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { arrayTypeName, mapTypeName } from '../constants/reserved-type-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
@@ -300,7 +300,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       case TypeReferenceKind.model:
         return typePositionService.resolveModelName(reference.name, scope);
       case TypeReferenceKind.array:
-        return `${writerGlobalTypeNames.array}<${this.renderType(reference.items, scope)}>`;
+        return `${typePositionService.qualifyGlobalName(arrayTypeName, scope)}<${this.renderType(reference.items, scope)}>`;
       case TypeReferenceKind.object:
         return this.renderObjectReference(reference, scope);
       case TypeReferenceKind.enum:
@@ -331,7 +331,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   private renderObject(reference: IObjectTypeReference, scope: ITypeScope): string {
     const { additionalProperties } = reference;
     if (additionalProperties !== null && this.parts.indexSignatureService.isMap(reference)) {
-      return `${writerGlobalTypeNames.map}<string, ${this.renderType(additionalProperties, scope)}>`;
+      return `${this.parts.typePositionService.qualifyGlobalName(mapTypeName, scope)}<string, ${this.renderType(additionalProperties, scope)}>`;
     }
     return this.parts.composedTypeService.renderComposed(
       reference,

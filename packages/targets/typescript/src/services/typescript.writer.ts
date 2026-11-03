@@ -10,6 +10,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
+import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
@@ -31,6 +32,8 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  */
 export class TypeScriptWriter implements ITargetWriter {
   readonly target = typescriptTarget;
+
+  readonly reservedTypeNames = reservedTypeNames;
 
   readonly checkCommands: readonly ITargetCheckCommand[] = [
     {

@@ -8,6 +8,7 @@ import { TargetWriterRegistryService } from './target-writer-registry.service.js
 
 const typescriptWriter: ITargetWriter = {
   target: 'typescript',
+  reservedTypeNames: ['Array', 'Record'],
   checkCommands: [
     { step: TargetCheckStep.lint, command: 'tsc', args: ['--noEmit'] },
     { step: TargetCheckStep.test, command: 'jest', args: [] },

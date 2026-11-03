@@ -1,14 +1,9 @@
-import {
-  type DiagnosticCollector,
-  DiagnosticSeverity,
-  type IDiagnosticLocation,
-} from '@stainlex/diagnostics';
+import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
-import { writerGlobalTypeNames } from '../constants/writer-global-type-names.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
-import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { INestedNameSource } from '../interfaces/i-nested-name-source.js';
 import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js';
+import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js';
@@ -25,8 +20,8 @@ const typeStartPattern = /^[A-Za-z_$]/;
  * `<Parent><Property>`), never with a name that would clash.
  *
  * @remarks
- * A nested name a sibling or an ancestor already has, or a global type a writer names in members
- * (`writerGlobalTypeNames`), gets the next free `<name><n>` from 2, with `Name/Collision` (Warning)
+ * A nested name a sibling or an ancestor already has, or a type name a writer reserves for members
+ * (`ISdkModelSource.reservedTypeNames`, for example `Array`), gets the next free `<name><n>` from 2, with `Name/Collision` (Warning)
  * saying which it clashed with.
  */
 export class NestedTypeNamingService {
@@ -39,20 +34,24 @@ export class NestedTypeNamingService {
    * Starts naming the nested types of one named type.
    *
    * @param rootName - the named type, for example `AccountCreateParams`.
-   * @param casing - the SDK's casing.
    * @param location - where the named type is declared, for a collision's finding.
-   * @param collector - receives `Name/Collision` for a nested name that would clash.
+   * @param context - the SDK's casing, the reserved type names and the collector, which receives
+   *   `Name/Collision` for a nested name that would clash.
    * @returns the scope `nameNestedType` and `nameNestedProperties` take.
    */
   createNestedScope(
     rootName: string,
-    casing: ICasingModel,
     location: IDiagnosticLocation,
-    collector: DiagnosticCollector,
+    {
+      casing,
+      reservedTypeNames,
+      collector,
+    }: Pick<ISchemaContext, 'casing' | 'reservedTypeNames' | 'collector'>,
   ): INestedNamingScope {
     return {
       parentNames: [rootName],
       casing,
+      reservedTypeNames,
       reportCollision: ({ parentNames, name, fallback, clash, isVariant }): void => {
         collector.add({
           code: 'Name/Collision',
@@ -78,8 +77,8 @@ export class NestedTypeNamingService {
    * @param takenNames - the names the owner's other nested types already have, which this one joins.
    * @returns the type with each nested object's `nestedName` set. An array item is named after the
    *   property's singular (`scopes` gives `Scope`; UNCONFIRMED, D38, as OpenAI's
-   *   `ChatCompletion.Choice`). A name a sibling or an ancestor already has, or a global type a writer
-   *   names in members (`writerGlobalTypeNames`), would make the nested type clash, be unreachable
+   *   `ChatCompletion.Choice`). A name a sibling or an ancestor already has, or one a writer reserves
+   *   for members (`scope.reservedTypeNames`), would make the nested type clash, be unreachable
    *   or hide the global, so the next free `<name><n>` from 2 is used, with `Name/Collision`. An
    *   inline object that is a union's variant is named after the variant (`Parent.Card`), as written
    *   (`x-stainless-variantName`, title, component name, `UnionVariant<n>`; UNCONFIRMED, D38). A map
@@ -146,8 +145,8 @@ export class NestedTypeNamingService {
     if (type.kind !== TypeReferenceKind.object || isMap || !typeStartPattern.test(name)) {
       return type;
     }
-    const clash = this.describeNameClash(name, scope.parentNames, takenNames);
-    const uniqueName = this.findFreeNestedName(name, scope.parentNames, takenNames);
+    const clash = this.describeNameClash(name, scope, takenNames);
+    const uniqueName = this.findFreeNestedName(name, scope, takenNames);
     if (clash !== null) {
       scope.reportCollision({
         parentNames: scope.parentNames,
@@ -189,13 +188,13 @@ export class NestedTypeNamingService {
   /** The name itself when no sibling or ancestor has it, else the first free `<name><n>`. */
   private findFreeNestedName(
     name: string,
-    parentNames: readonly string[],
+    scope: INestedNamingScope,
     takenNames: readonly string[],
   ): string {
     let candidate = name;
     for (
       let suffix = firstFallbackSuffix;
-      this.describeNameClash(candidate, parentNames, takenNames) !== null;
+      this.describeNameClash(candidate, scope, takenNames) !== null;
       suffix += 1
     ) {
       candidate = `${name}${String(suffix)}`;
@@ -204,12 +203,12 @@ export class NestedTypeNamingService {
   }
 
   /**
-   * Says what a nested name clashes with: a sibling, an ancestor, or a global type a writer names
-   * in members (`Array`, `Record`); `null` for none.
+   * Says what a nested name clashes with: a sibling, an ancestor, or a type name a writer reserves
+   * for members (`Array`, `Record`); `null` for none.
    */
   private describeNameClash(
     name: string,
-    parentNames: readonly string[],
+    { parentNames, reservedTypeNames }: INestedNamingScope,
     takenNames: readonly string[],
   ): string | null {
     if (takenNames.includes(name)) {
@@ -218,6 +217,6 @@ export class NestedTypeNamingService {
     if (parentNames.includes(name)) {
       return 'an ancestor';
     }
-    return Object.values(writerGlobalTypeNames).includes(name) ? 'a built-in type' : null;
+    return reservedTypeNames.includes(name) ? 'a built-in type' : null;
   }
 }

@@ -10,6 +10,8 @@ export interface INestedNamingScope {
   parentNames: readonly string[];
   /** The SDK's casing. */
   casing: ICasingModel;
+  /** The type names a nested type is never given, because a writer names them in members. */
+  reservedTypeNames: readonly string[];
   /**
    * Reports a nested name a sibling or an ancestor already has, and the fallback used instead.
    *

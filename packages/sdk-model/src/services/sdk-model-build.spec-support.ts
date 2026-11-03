@@ -78,6 +78,7 @@ async function buildFromFiles(specPath: string, configPath: string): Promise<IIn
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
     },
     collector,
   );

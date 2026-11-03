@@ -128,6 +128,7 @@ async function buildClient(
       ownModelPointer: null,
       direction: null,
       casing: defaultCasing,
+      reservedTypeNames: [],
       declaredModelNames: new Set<string>(),
       claimedTypeNames: new Set<string>(),
       endpointsByKey: new Map(),

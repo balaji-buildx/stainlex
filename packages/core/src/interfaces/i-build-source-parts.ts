@@ -21,4 +21,9 @@ export interface IBuildSourceParts {
   generatorVersion: string;
   /** The targets stainlex can write, which set the severity of an unhonoured key (F2). */
   shippedTargets: readonly string[];
+  /**
+   * Each shipped writer's reserved type names (`ITargetWriter.reservedTypeNames`), by target, so
+   * the SDK model is built against those of the targets that will be generated (D46).
+   */
+  reservedTypeNamesByTarget: ReadonlyMap<string, readonly string[]>;
 }

@@ -181,6 +181,7 @@ export class SdkModelBuilderService {
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
       declaredModelNames,
       claimedTypeNames,
+      reservedTypeNames: source.reservedTypeNames,
     };
   }
 

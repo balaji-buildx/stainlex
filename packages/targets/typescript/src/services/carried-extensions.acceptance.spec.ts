@@ -156,6 +156,7 @@ async function buildModel(specYaml: string): Promise<ISdkModel> {
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
     },
     collector,
   );

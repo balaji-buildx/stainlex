@@ -122,7 +122,22 @@ export class BuildSourceService {
       config,
       editions,
       extensionScanTargets: { enabledTargets, generatedTargets },
+      reservedTypeNames: this.listReservedTypeNames(generatedTargets),
     };
+  }
+
+  /**
+   * The type names the generated targets' writers reserve, sorted and without repeats: `lint` and
+   * `build` both read them here, so they name nested types alike (D46, D52).
+   */
+  private listReservedTypeNames(generatedTargets: readonly string[]): readonly string[] {
+    return [
+      ...new Set(
+        generatedTargets.flatMap(
+          (target) => this.parts.reservedTypeNamesByTarget.get(target) ?? [],
+        ),
+      ),
+    ].sort();
   }
 
   /**

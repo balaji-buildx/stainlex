@@ -86,6 +86,9 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       openapiModule,
       generatorVersion: version,
       shippedTargets: writers.map((writer) => writer.target),
+      reservedTypeNamesByTarget: new Map(
+        writers.map((writer) => [writer.target, writer.reservedTypeNames]),
+      ),
     },
     { diagnosticsModule, sdkModelBuilderService, targetBuildService },
     workspaceRelativePathService,

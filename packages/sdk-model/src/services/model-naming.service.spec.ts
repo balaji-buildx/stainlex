@@ -31,12 +31,18 @@ const text: IPrimitiveTypeReference = {
  *
  * @param rootName - the named root type.
  * @param collisions - receives each collision.
+ * @param reservedTypeNames - the names the writers reserve; none by default.
  * @returns the scope.
  */
-function scopeOf(rootName: string, collisions: string[]): INestedNamingScope {
+function scopeOf(
+  rootName: string,
+  collisions: string[],
+  reservedTypeNames: readonly string[] = [],
+): INestedNamingScope {
   return {
     parentNames: [rootName],
     casing: defaultCasing,
+    reservedTypeNames,
     reportCollision: ({ parentNames, name, fallback, clash }): void => {
       collisions.push(`${[...parentNames, name].join('.')} -> ${fallback} (${clash})`);
     },
@@ -322,5 +328,44 @@ describe('ModelNamingService', () => {
       properties: [{ type: { nestedName: { parentNames: ['Address', 'Address2'], name: 'Geo' } } }],
     });
     expect(collisions).toEqual(['Address.Address -> Address2 (an ancestor)']);
+  });
+
+  it("gives a nested name a writer's reserved name the next free number, whatever the name is", () => {
+    const widget = buildObject([
+      { wireName: 'name', type: text, isRequired: true, description: null, ...carriedNone },
+    ]);
+    const properties = [
+      { wireName: 'widget', type: widget, isRequired: false, description: null, ...carriedNone },
+      { wireName: 'record', type: widget, isRequired: false, description: null, ...carriedNone },
+    ];
+    const reserved: string[] = [];
+    const unreserved: string[] = [];
+
+    const reservedNames = nestedTypeNamingService
+      .nameNestedProperties(properties, scopeOf('Params', reserved, ['Widget']))
+      .map(({ type }) => (type.kind === TypeReferenceKind.object ? type.nestedName?.name : null));
+    const unreservedNames = nestedTypeNamingService
+      .nameNestedProperties(properties, scopeOf('Params', unreserved))
+      .map(({ type }) => (type.kind === TypeReferenceKind.object ? type.nestedName?.name : null));
+
+    expect(reservedNames).toEqual(['Widget2', 'Record']);
+    expect(reserved).toEqual(['Params.Widget -> Widget2 (a built-in type)']);
+    expect(unreservedNames).toEqual(['Widget', 'Record']);
+    expect(unreserved).toEqual([]);
+  });
+
+  it('gives a property record, which cases to Record, Record2 when the writer reserves Record', () => {
+    const labels = buildObject([
+      { wireName: 'name', type: text, isRequired: true, description: null, ...carriedNone },
+    ]);
+    const collisions: string[] = [];
+
+    const [property] = nestedTypeNamingService.nameNestedProperties(
+      [{ wireName: 'record', type: labels, isRequired: false, description: null, ...carriedNone }],
+      scopeOf('Params', collisions, ['Array', 'Record']),
+    );
+
+    expect(property?.type).toMatchObject({ nestedName: { name: 'Record2' } });
+    expect(collisions).toEqual(['Params.Record -> Record2 (a built-in type)']);
   });
 });

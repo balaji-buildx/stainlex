@@ -72,6 +72,7 @@ async function buildParamsFixture(configName = 'stainless.yml'): Promise<IParams
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
     },
     collector,
   );

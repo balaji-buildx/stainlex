@@ -79,6 +79,7 @@ async function loadContext(
     ownModelPointer: null,
     direction: null,
     casing: defaultCasing,
+    reservedTypeNames: [],
   };
 }
 

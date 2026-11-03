@@ -124,6 +124,7 @@ async function resolveModels(
     configDocument: document,
     keyOrder: configKeyOrderService.index(document.positions),
     casing: defaultCasing,
+    reservedTypeNames: [],
   };
   const declaredModels = modelDeclarationService.resolveDeclaredModels(declarationContext);
   const definitions = modelDefinitionService.buildModelDefinitions(declaredModels, {

@@ -71,6 +71,7 @@ async function loadSource(
     config,
     editions: configModule.editionService.resolve(config, collector, configDocument.positions),
     extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+    reservedTypeNames: [],
   };
 }
 

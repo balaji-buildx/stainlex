@@ -15,4 +15,10 @@ export interface ITypeScope {
   position: TypePosition;
   /** Every declared model of the SDK model, by name. */
   definitions: ReadonlyMap<string, IModelDefinition>;
+  /**
+   * The reserved global type names an SDK model declares a model of (a model named `Record` hides
+   * the built-in `Record` in the file that declares or imports it), so the writer names the
+   * built-in as `globalThis.<name>` (D46, ruling R11).
+   */
+  shadowedGlobalNames: ReadonlySet<string>;
 }

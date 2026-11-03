@@ -70,6 +70,7 @@ async function typeUnion(
     ownModelPointer: null,
     direction: null,
     casing: defaultCasing,
+    reservedTypeNames: [],
   };
   const type = typeReferenceService.buildTypeReference(schema, context, [
     'components',

@@ -114,9 +114,8 @@ export class ModelDefinitionService {
     );
     const scope = this.parts.nestedTypeNamingService.createNestedScope(
       declaredModel.name,
-      context.casing,
       declaredModel.location,
-      context.collector,
+      context,
     );
     if (type.kind === TypeReferenceKind.union) {
       const nonObjectType = this.parts.nestedTypeNamingService.nameNestedType(

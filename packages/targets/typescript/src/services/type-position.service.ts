@@ -6,6 +6,7 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
+import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
@@ -51,9 +52,26 @@ export class TypePositionService {
     const built = scopes.get(position) ?? {
       position,
       definitions: new Map(models.map((definition) => [definition.name, definition])),
+      shadowedGlobalNames: new Set(
+        reservedTypeNames.filter((name) => models.some((model) => model.name === name)),
+      ),
     };
     scopes.set(position, built);
     return built;
+  }
+
+  /**
+   * Names a reserved global type as the writer writes it: `Record`, or `globalThis.Record` when a
+   * declared model of that name would hide the built-in. Every file is written in the same scope, so
+   * a file that declares such a model, and a file that imports it, both name the built-in
+   * `globalThis.Record`; the form compiles under TypeScript 5 `strict` (D46, ruling R11).
+   *
+   * @param name - the global's name, one of the writer's reserved type names.
+   * @param scope - where the type is written.
+   * @returns the name to write.
+   */
+  qualifyGlobalName(name: string, scope: ITypeScope): string {
+    return scope.shadowedGlobalNames.has(name) ? `globalThis.${name}` : name;
   }
 
   /**
