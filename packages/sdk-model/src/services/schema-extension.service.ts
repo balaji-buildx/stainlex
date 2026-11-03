@@ -95,7 +95,7 @@ export class SchemaExtensionService {
   ): ITargetInclusion {
     const schema = typeof node === 'object' ? node : undefined;
     const skips = skipExtensionNames.map((name) => {
-      const skip = this.readSkipExtension(schema?.[name], `${jsonPointer}/${name}`, context);
+      const skip = this.readSkipExtension(schema?.[name], name, jsonPointer, context);
       return skip === undefined ? {} : { skip };
     });
     const only = this.readOnlyExtension(
@@ -127,15 +127,25 @@ export class SchemaExtensionService {
       this.readInclusion(node, jsonPointer, context),
       [],
       () => {
-        this.schemaDiagnosticService.report(context, {
-          code: 'Unsupported/SkipAndOnly',
-          severity: DiagnosticSeverity.warning,
-          message: 'This schema sets both skip and only, so only skip applies.',
-          jsonPointer,
-          fix: 'Remove only, or remove skip.',
-        });
+        this.reportSkipAndOnly(jsonPointer, context);
       },
     );
+  }
+
+  /**
+   * Reports a schema that sets both a skip and an only extension, once per pointer.
+   *
+   * @param jsonPointer - the schema's pointer.
+   * @param context - the spec and the collector.
+   */
+  reportSkipAndOnly(jsonPointer: string, context: ISpecContext): void {
+    this.schemaDiagnosticService.report(context, {
+      code: 'Unsupported/SkipAndOnly',
+      severity: DiagnosticSeverity.warning,
+      message: 'This schema sets both skip and only, so only skip applies.',
+      jsonPointer,
+      fix: 'Remove only, or remove skip.',
+    });
   }
 
   /**
@@ -407,7 +417,8 @@ export class SchemaExtensionService {
   /** Reads a `true`-or-language-list skip extension; `false` and an absent value are unset. */
   private readSkipExtension(
     value: JsonValue | undefined,
-    jsonPointer: string,
+    name: string,
+    schemaPointer: string,
     context: ISpecContext,
   ): boolean | readonly string[] | undefined {
     if (value === undefined || value === false) {
@@ -417,8 +428,8 @@ export class SchemaExtensionService {
       return value;
     }
     this.reportInvalidSyntax(
-      jsonPointer,
-      `${jsonPointer.split('/').at(-1) ?? ''} must be true or a list of languages`,
+      `${schemaPointer}/${name}`,
+      `${name} must be true or a list of languages`,
       context,
     );
     return undefined;
@@ -453,7 +464,6 @@ export class SchemaExtensionService {
   }
 
   /** Reports a misshapen part of the extension, which is skipped. */
-
   private reportShape(jsonPointer: string, expected: string, context: ISpecContext): void {
     this.schemaDiagnosticService.report(context, {
       code: 'OAS/ExtensionShapeInvalid',

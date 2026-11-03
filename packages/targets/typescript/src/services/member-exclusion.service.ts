@@ -24,8 +24,9 @@ import { typescriptTarget } from '../constants/typescript-target.constant.js';
  *   keeps the member for them (D31).
  * - The copy is a pure function of the model, kept in one memo keyed by the SDK model, so
  *   `findUnwritableShapes` and `write` omit once.
- * - A union whose every variant is excluded keeps no variant: the config asks for a union nothing
- *   can be assigned to, which is UNCONFIRMED against Stainless.
+ * - A union whose every variant is excluded keeps no variant, and `UnwritableShapeFinderService`
+ *   refuses it (`UnwritableShapeKind.emptyUnion`): no source shows what Stainless writes then, so
+ *   nothing is written for it (UNCONFIRMED).
  */
 export class MemberExclusionService {
   private readonly writtenModels = new WeakMap<ISdkModel, ISdkModel>();

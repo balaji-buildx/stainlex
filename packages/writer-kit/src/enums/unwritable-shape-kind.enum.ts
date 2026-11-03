@@ -63,4 +63,6 @@ export enum UnwritableShapeKind {
   nestingDepth = 'nestingDepth',
   /** An `allOf` of scalars, or of a scalar and another part, that no one value satisfies. */
   scalarComposition = 'scalarComposition',
+  /** A union whose every variant the config or the spec excludes from the target. */
+  emptyUnion = 'emptyUnion',
 }

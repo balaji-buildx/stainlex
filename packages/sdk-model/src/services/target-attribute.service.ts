@@ -94,16 +94,22 @@ export class TargetAttributeService {
   }
 
   /**
-   * Raises `Unsupported/SkipAndOnly` for a config entry that sets both.
+   * Raises `Unsupported/SkipAndOnly` for a config entry.
    *
    * @param location - the entry's location: its key.
    * @param collector - receives the Warning.
+   * @param isMerged - whether the entry sets only one of the keys and its schema sets the other, so
+   *   the message says they set both together.
    */
-  reportSkipAndOnly(location: IDiagnosticLocation, collector: DiagnosticCollector): void {
+  reportSkipAndOnly(
+    location: IDiagnosticLocation,
+    collector: DiagnosticCollector,
+    isMerged = false,
+  ): void {
     collector.add({
       code: 'Unsupported/SkipAndOnly',
       severity: DiagnosticSeverity.warning,
-      message: `${location.config?.keyPath ?? 'This entry'} sets both skip and only, so only skip applies.`,
+      message: `${location.config?.keyPath ?? 'This entry'}${isMerged ? ' and its schema together set' : ' sets'} both skip and only, so only skip applies.`,
       location,
       target: null,
       fix: 'Remove only, or remove skip.',

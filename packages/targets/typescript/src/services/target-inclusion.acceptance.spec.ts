@@ -7,7 +7,7 @@ import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@sta
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -41,11 +41,15 @@ interface ISpecInclusions {
   listMethod?: string;
 }
 
-/** One build: the SDK model, what the writer wrote and every finding. */
-interface IBuild {
+/** One SDK model build, before anything is written. */
+interface IModelBuild {
   model: ISdkModel;
-  files: readonly IOutputFile[];
   diagnostics: readonly IDiagnostic[];
+}
+
+/** One build: the SDK model, what the writer wrote and every finding. */
+interface IBuild extends IModelBuild {
+  files: readonly IOutputFile[];
 }
 
 afterAll(() => {
@@ -126,6 +130,17 @@ ${inclusions.secret ?? ''}                gadget:
  * @returns the SDK model, the files written and every finding.
  */
 async function buildWidgets(inclusions: ISpecInclusions = {}): Promise<IBuild> {
+  const built = await buildWidgetModel(inclusions);
+  return { ...built, files: await typeScriptWriter.write(built.model, context) };
+}
+
+/**
+ * Builds a spec into an SDK model through the real pipeline, without writing it.
+ *
+ * @param inclusions - the extensions and config entries the build carries.
+ * @returns the SDK model and every finding.
+ */
+async function buildWidgetModel(inclusions: ISpecInclusions = {}): Promise<IModelBuild> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
@@ -176,11 +191,7 @@ async function buildWidgets(inclusions: ISpecInclusions = {}): Promise<IBuild> {
     },
     collector,
   );
-  return {
-    model,
-    files: await typeScriptWriter.write(model, context),
-    diagnostics: collector.list(),
-  };
+  return { model, diagnostics: collector.list() };
 }
 
 /** Reads one written file. */
@@ -338,5 +349,72 @@ describe('one target-inclusion rule on every placement (D47, F6, F7)', () => {
     expect(pointersOf(diagnostics, 'Model/XStainlessInvalidSyntax')).toEqual([
       '/components/schemas/Widget/properties/internal_code/x-stainless-skip',
     ]);
+  });
+
+  it('refuses a union whose every variant is excluded from TypeScript, instead of writing an empty union', async () => {
+    const { model } = await buildWidgetModel({
+      firstVariant: '              x-stainless-skip: [typescript]\n',
+      secondVariant: '              x-stainless-skip: [node]\n',
+    });
+    const shapes = typeScriptWriter.findUnwritableShapes(model);
+
+    expect(shapes.map(({ kind, owner, specPointer }) => ({ kind, owner, specPointer }))).toEqual([
+      {
+        kind: UnwritableShapeKind.emptyUnion,
+        owner: 'F7 (M2)',
+        specPointer: '/components/schemas/Widget/properties/shape',
+      },
+    ]);
+    expect(shapes[0]?.description).toContain('every variant is excluded from typescript');
+    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
+      'every variant is excluded from typescript',
+    );
+  });
+
+  it('a schema whose x-stainless-model-only names typescript excludes every other target on its own', async () => {
+    const { model, diagnostics } = await buildWidgetModel({
+      widget: '      x-stainless-model-only: [typescript]\n',
+    });
+    const excluded = model.models.find(({ name }) => name === 'Widget')?.excludedTargets ?? [];
+
+    expect(excluded).toEqual(expect.arrayContaining(['go', 'python', 'java', 'cli']));
+    expect(excluded).not.toContain('typescript');
+    expect(codesOf(diagnostics)).not.toContain('Unsupported/SkipAndOnly');
+  });
+
+  it('reports a model whose config sets both keys at its config entry', async () => {
+    const { diagnostics } = await buildWidgetModel({
+      widgetEntry: "{ openapi_uri: '#/components/schemas/Widget', skip: [go], only: [typescript] }",
+    });
+    const [finding] = diagnostics.filter(({ code }) => code === 'Unsupported/SkipAndOnly');
+
+    expect(finding?.message).toBe(
+      'resources.widgets.models.widget sets both skip and only, so only skip applies.',
+    );
+    expect(finding?.location.config?.keyPath).toBe('resources.widgets.models.widget');
+  });
+
+  it('reports a model whose schema sets both keys at the schema', async () => {
+    const { diagnostics } = await buildWidgetModel({
+      widget: '      x-stainless-skip: [go]\n      x-stainless-model-only: [typescript]\n',
+    });
+
+    expect(pointersOf(diagnostics, 'Unsupported/SkipAndOnly')).toEqual([
+      '/components/schemas/Widget',
+    ]);
+    expect(diagnostics.find(({ code }) => code === 'Unsupported/SkipAndOnly')?.message).toBe(
+      'This schema sets both skip and only, so only skip applies.',
+    );
+  });
+
+  it('says a model whose config and schema each set one key sets both together', async () => {
+    const { diagnostics } = await buildWidgetModel({
+      widget: '      x-stainless-model-skip: [python]\n',
+      widgetEntry: "{ openapi_uri: '#/components/schemas/Widget', only: [typescript] }",
+    });
+
+    expect(diagnostics.find(({ code }) => code === 'Unsupported/SkipAndOnly')?.message).toBe(
+      'resources.widgets.models.widget and its schema together set both skip and only, so only skip applies.',
+    );
   });
 });

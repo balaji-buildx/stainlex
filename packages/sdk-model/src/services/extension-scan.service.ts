@@ -291,21 +291,21 @@ export class ExtensionScanService {
   ): boolean {
     const schemaPointer = this.parts.extensionValueService.toReplacedPointer(site.nodePointer);
     const isDeclaredModelSchema = context.writtenModelReferences.includes(`#${schemaPointer}`);
-    const isWithinScopeByScope: Readonly<Record<HonouredExtensionScope, boolean>> = {
-      [HonouredExtensionScope.anywhere]: true,
-      [HonouredExtensionScope.componentSchema]: componentSchemaPointerPattern.test(schemaPointer),
-      [HonouredExtensionScope.declaredModelSchema]: isDeclaredModelSchema,
-      [HonouredExtensionScope.deprecationPlacement]: this.isDeprecationSite(
-        site,
-        isDeclaredModelSchema,
-      ),
-      [HonouredExtensionScope.targetInclusionPlacement]:
+    const checkByScope: Readonly<Record<HonouredExtensionScope, () => boolean>> = {
+      [HonouredExtensionScope.anywhere]: () => true,
+      [HonouredExtensionScope.componentSchema]: () =>
+        componentSchemaPointerPattern.test(schemaPointer),
+      [HonouredExtensionScope.declaredModelSchema]: () => isDeclaredModelSchema,
+      [HonouredExtensionScope.deprecationPlacement]: () =>
+        this.isDeprecationSite(site, isDeclaredModelSchema),
+      [HonouredExtensionScope.targetInclusionPlacement]: () =>
         isDeclaredModelSchema || targetInclusionSiteKinds.includes(site.kind),
-      [HonouredExtensionScope.paramsTypeName]: this.isParamsTypeName(site, placements),
-      [HonouredExtensionScope.requestMediaType]: site.kind === SpecNodeKind.requestBodyMediaType,
-      [HonouredExtensionScope.undeclaredSchema]: !isDeclaredModelSchema,
+      [HonouredExtensionScope.paramsTypeName]: () => this.isParamsTypeName(site, placements),
+      [HonouredExtensionScope.requestMediaType]: () =>
+        site.kind === SpecNodeKind.requestBodyMediaType,
+      [HonouredExtensionScope.undeclaredSchema]: () => !isDeclaredModelSchema,
     };
-    return isWithinScopeByScope[scope];
+    return checkByScope[scope]();
   }
 
   /** Whether a node reads a deprecation: a declared model's schema, an operation, a property or a variant. */

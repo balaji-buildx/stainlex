@@ -60,8 +60,9 @@ export class ModelAttributeService {
   /**
    * Resolves the targets a model is not a named type in.
    *
-   * @param source - the declaration, with its `skip` and `only` and the location of
-   *   `Unsupported/SkipAndOnly`.
+   * @param source - the declaration, with its `skip` and `only`. `Unsupported/SkipAndOnly` is reported
+   *   at each place that sets both keys: the declaration, the schema, or, when each sets one, the
+   *   declaration with a message saying so.
    * @param schema - the model's schema, or `null` for an alias.
    * @param schemaPointer - the schema's JSON pointer, where its findings are located.
    * @param context - the spec and the collector.
@@ -73,15 +74,28 @@ export class ModelAttributeService {
     schemaPointer: string,
     context: ISpecContext,
   ): string[] {
-    const { targetAttributeService } = this;
+    const { targetAttributeService, schemaExtensionService } = this;
+    const { modelConfig, location } = source;
+    const schemaInclusion = schemaExtensionService.readInclusion(
+      schema ?? undefined,
+      schemaPointer,
+      context,
+    );
+    const isConfigBoth = modelConfig.skip !== undefined && modelConfig.only !== undefined;
+    const isSchemaBoth = schemaInclusion.skip !== undefined && schemaInclusion.only !== undefined;
     return targetAttributeService.resolveExcludedTargets(
-      targetAttributeService.mergeInclusions(
-        source.modelConfig,
-        this.schemaExtensionService.readInclusion(schema ?? undefined, schemaPointer, context),
-      ),
+      targetAttributeService.mergeInclusions(modelConfig, schemaInclusion),
       [],
       () => {
-        targetAttributeService.reportSkipAndOnly(source.location, context.collector);
+        if (isConfigBoth) {
+          targetAttributeService.reportSkipAndOnly(location, context.collector);
+        }
+        if (isSchemaBoth) {
+          schemaExtensionService.reportSkipAndOnly(schemaPointer, context);
+        }
+        if (!isConfigBoth && !isSchemaBoth) {
+          targetAttributeService.reportSkipAndOnly(location, context.collector, true);
+        }
       },
     );
   }
