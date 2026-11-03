@@ -50,7 +50,7 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
 | `x-stainless-model-skip` | Schema | bool or language list | No named model; the type is still generated inline | F7 |
 | `x-stainless-model-only` | Schema | language list | Generates the named model only in the listed languages | F7 |
 | `x-stainless-override-schema` | Schema | Schema Object | Replaces the schema for generation only | F8 |
-| `x-stainless-param` | Request-body schema, Parameter | bool or string | `false`: no named params type; string: names it | F7 |
+| `x-stainless-param` | Request-body schema, Parameter | `false` or a name string | `false`: no named params type; string: names it | F7 |
 | `x-stainless-empty-object` | Schema, Parameter | bool | An empty object, not an unknown type | [F19](f19-serialisation-and-presence.md) |
 | `x-stainless-any` | Schema | `true` | Accepts any JSON; silences the bare-`{}` note | F7 |
 | `x-stainless-naming` | Schema / operation (placement UNCONFIRMED) | language → category (e.g. `type_name`) → name | Per-language name override | F7 |

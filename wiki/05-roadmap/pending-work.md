@@ -45,6 +45,9 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - the POSIX process-group kill;
   - the real `NodeFileWatcher` on Linux and macOS;
   - the no-hard-link fallback of `workspace init` on a real FAT/exFAT volume.
+- [ ] D51 hardening: a committed junction or symlink inside the repository that points at a UNC share is
+  still realpath'd, so it reaches the network. Follow links one hop at a time with a lexical check per hop
+  (M1a fix wave, residual concern 1). Not reachable by a spec edit alone.
 - [ ] Regenerate `wiki/_exports/`. It has not been regenerated since before M1a.
 
 ### Deferred minors for the final review to triage
