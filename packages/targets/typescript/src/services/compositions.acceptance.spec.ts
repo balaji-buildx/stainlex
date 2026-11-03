@@ -41,10 +41,13 @@ afterAll(() => {
  * Builds the compositions fixture with one of its configs and writes its TypeScript SDK.
  *
  * @param configName - the config's file name.
+ * @param directory - the fixture's directory under `sdk-model`.
  * @returns the unwritable shapes and the written files.
  */
-async function buildCompositionFixture(configName: string): Promise<ICompositionBuild> {
-  const directory = 'compositions';
+async function buildCompositionFixture(
+  configName: string,
+  directory = 'compositions',
+): Promise<ICompositionBuild> {
   const specName = 'openapi.yml';
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
@@ -225,5 +228,18 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
           'model ConflictedAccount: property name is declared with different types by Base (string), its own properties (number)',
       },
     ]);
+  });
+
+  it('writes a string for an allOf whose parts are all non-objects, and the test compiles (P5)', async () => {
+    const { files } = await buildCompositionFixture('stainless.yml', 'non-object-compositions');
+    const test = readWritten(files, 'tests/api-resources/rules.test.ts');
+
+    expect(test).toContain(
+      "zone: 'zone',\n      pair: 'pair',\n      kind_a: 'alpha',\n      kind_b: 'alpha',\n      inline_kind: 'alpha',\n",
+    );
+    expect(test).toContain(
+      "client.rules.create({ zone: 'zone', pair: 'pair', kind_a: 'alpha', kind_b: 'alpha' })",
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 });

@@ -17,6 +17,7 @@ import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { TypePositionService } from './type-position.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -65,7 +66,7 @@ export class TestValueService {
       case TypeReferenceKind.array:
         return this.renderArrayValue(type.items, name, context);
       case TypeReferenceKind.object:
-        return this.renderObject(type, context, null);
+        return this.renderObject(type, name, context, null);
       case TypeReferenceKind.model:
         return this.renderModel(type, name, context, null);
       case TypeReferenceKind.enum:
@@ -189,7 +190,7 @@ export class TestValueService {
         ? null
         : { propertyName: discriminatorProperty, value: discriminatorValue };
     if (type.kind === TypeReferenceKind.object) {
-      return this.renderObject(type, context, discriminator);
+      return this.renderObject(type, name, context, discriminator);
     }
     if (type.kind === TypeReferenceKind.model) {
       return this.renderModel(type, name, context, discriminator);
@@ -199,15 +200,86 @@ export class TestValueService {
 
   /**
    * Writes an object literal of the properties that are required, or all of them, the values of
-   * the models it composes, and the discriminator property when one is set.
+   * the models it composes, and the discriminator property when one is set. A composition that adds
+   * no entry and whose parts are scalars is written as the type is, the intersection of those
+   * scalars, so it takes the value of the part that narrows the rest.
    */
   private renderObject(
     source: IComposedTypeSource,
+    name: string,
     context: ITestValueContext,
     discriminator: IDiscriminatorSetting | null,
   ): string {
     const entries = [...this.collectEntries(source, context, discriminator).values()];
-    return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
+    if (entries.length > 0) {
+      return `{ ${entries.join(', ')} }`;
+    }
+    const scalarPart = this.findScalarPart(source, context);
+    return scalarPart === null ? '{}' : (this.renderValue(scalarPart, name, context) ?? '{}');
+  }
+
+  /**
+   * Finds the part of a composition of scalars that a value for the whole must come from: the first
+   * enum or constant, which is a subtype of the string or number beside it, else the first scalar.
+   *
+   * @returns the part, or `null` when the composition has no scalar part.
+   */
+  private findScalarPart(
+    source: IComposedTypeSource,
+    context: ITestValueContext,
+  ): TypeReference | null {
+    const modelScope = this.typePositionService.changePosition(
+      context.typeScope,
+      TypePosition.response,
+    );
+    const parts = [
+      ...source.unmergedTypes.filter((type) => this.isScalarType(type)),
+      ...this.typePositionService
+        .resolveComposedModels(source.composedModels, context.typeScope)
+        .flatMap(({ name }) => this.listModelScalarParts(name, modelScope, new Set())),
+    ];
+    return parts.find((type) => type.kind !== TypeReferenceKind.primitive) ?? parts[0] ?? null;
+  }
+
+  /**
+   * Lists the scalar parts of a declared model, through the models it aliases and composes; a model
+   * met twice, or on a cycle, counts once.
+   */
+  private listModelScalarParts(
+    name: string,
+    modelScope: ITypeScope,
+    visited: Set<string>,
+  ): TypeReference[] {
+    const definition = modelScope.definitions.get(name);
+    if (definition === undefined || visited.has(name)) {
+      return [];
+    }
+    visited.add(name);
+    if (definition.aliasOf !== null) {
+      return this.listModelScalarParts(definition.aliasOf, modelScope, visited);
+    }
+    const { nonObjectType } = definition;
+    if (nonObjectType !== null) {
+      return this.isScalarType(nonObjectType) ? [nonObjectType] : [];
+    }
+    return [
+      ...definition.unmergedTypes.filter((type) => this.isScalarType(type)),
+      ...this.typePositionService
+        .resolveComposedModels(definition.composedModels, modelScope)
+        .flatMap((composed) => this.listModelScalarParts(composed.name, modelScope, visited)),
+    ];
+  }
+
+  /**
+   * Whether a type is a primitive, an enum or a constant: a value of one is a value of the whole
+   * when the type is intersected with a supertype of it.
+   */
+  private isScalarType(type: TypeReference): boolean {
+    return (
+      type.kind === TypeReferenceKind.primitive ||
+      type.kind === TypeReferenceKind.enum ||
+      type.kind === TypeReferenceKind.constant
+    );
   }
 
   /**
@@ -314,7 +386,7 @@ export class TestValueService {
     }
     const insideModel = { ...authored, modelsInProgress: [...context.modelsInProgress, name] };
     return definition.nonObjectType === null
-      ? this.renderObject(definition, insideModel, discriminator)
+      ? this.renderObject(definition, valueName, insideModel, discriminator)
       : this.renderValue(definition.nonObjectType, valueName, insideModel);
   }
 }

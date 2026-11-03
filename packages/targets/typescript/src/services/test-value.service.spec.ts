@@ -8,6 +8,8 @@ import {
   createSdkModelModule,
   type IConstantTypeReference,
   type IEnumTypeReference,
+  type IModelDefinition,
+  type IModelTypeReference,
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
   type IPropertyModel,
@@ -15,6 +17,7 @@ import {
   type IUnionVariantModel,
   ModelNamingService,
   PrimitiveKind,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -312,6 +315,64 @@ describe('TestValueService', () => {
       expect(service.renderValue(composed, 'account', { ...base(), includesOptional: false })).toBe(
         "{ ...{ body: 'body' }, id: 'id' }",
       );
+    });
+
+    describe('of scalars only', () => {
+      const scalarModels = (): ITestValueContext => {
+        const { model, ...rest } = base();
+        const [template] = model.models;
+        if (template === undefined) {
+          throw new Error('the acme M1 fixture declares no model');
+        }
+        const declared = (name: string, nonObjectType: TypeReference | null): IModelDefinition => ({
+          ...template,
+          name,
+          aliasOf: null,
+          nonObjectType,
+          composedModels: [],
+          unmergedTypes: [],
+          properties: [],
+        });
+        const models = [
+          declared('Uuid', text),
+          declared('Kind', roleEnum),
+          { ...declared('Slug', null), unmergedTypes: [text] },
+        ];
+        return {
+          ...rest,
+          model: { ...model, models },
+          typeScope: typePositionService.buildScope(TypePosition.request, models),
+        };
+      };
+      const modelRef = (name: string): IModelTypeReference => ({
+        kind: TypeReferenceKind.model,
+        name,
+        isNullable: false,
+      });
+      const scalarComposition = (
+        composedModels: IModelTypeReference[],
+        unmergedTypes: TypeReference[],
+      ): IObjectTypeReference => composedObject({ properties: [], composedModels, unmergedTypes });
+
+      it('is a string for an inline string and a model of a string', () => {
+        const composed = scalarComposition([modelRef('Uuid')], [text]);
+
+        expect(service.renderValue(composed, 'zone', scalarModels())).toBe("'zone'");
+      });
+
+      it('is a string for two models of a string, one through a composition', () => {
+        const composed = scalarComposition([modelRef('Uuid'), modelRef('Slug')], []);
+
+        expect(service.renderValue(composed, 'pair', scalarModels())).toBe("'pair'");
+      });
+
+      it('is the first enum member for a string and an enum, in either order', () => {
+        const inlineEnum = scalarComposition([], [text, roleEnum]);
+        const modelEnum = scalarComposition([modelRef('Kind'), modelRef('Uuid')], []);
+
+        expect(service.renderValue(inlineEnum, 'role', scalarModels())).toBe("'user'");
+        expect(service.renderValue(modelEnum, 'role', scalarModels())).toBe("'user'");
+      });
     });
 
     it("lists a params object's composed entries without the keys the object declares itself", () => {

@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: Non-object compositions API
+  version: 1.0.0
+paths:
+  /rules:
+    get:
+      operationId: listRules
+      parameters:
+        - name: zone
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/ZoneId'
+        - name: pair
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/PairId'
+        - name: kind_a
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/KindOfString'
+        - name: kind_b
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/StringOfKind'
+        - name: inline_kind
+          in: query
+          required: true
+          schema:
+            allOf:
+              - type: string
+              - enum: [alpha, beta]
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [zone, pair, kind_a, kind_b]
+              properties:
+                zone:
+                  $ref: '#/components/schemas/ZoneId'
+                pair:
+                  $ref: '#/components/schemas/PairId'
+                kind_a:
+                  $ref: '#/components/schemas/KindOfString'
+                kind_b:
+                  $ref: '#/components/schemas/StringOfKind'
+      responses:
+        '204':
+          description: Created.
+components:
+  schemas:
+    Uuid:
+      type: string
+      maxLength: 36
+    Slug:
+      type: string
+      minLength: 1
+    Kind:
+      type: string
+      enum: [alpha, beta]
+    ZoneId:
+      allOf:
+        - type: string
+          maxLength: 32
+        - $ref: '#/components/schemas/Uuid'
+    PairId:
+      allOf:
+        - $ref: '#/components/schemas/Uuid'
+        - $ref: '#/components/schemas/Slug'
+    KindOfString:
+      allOf:
+        - type: string
+        - $ref: '#/components/schemas/Kind'
+    StringOfKind:
+      allOf:
+        - $ref: '#/components/schemas/Kind'
+        - type: string
