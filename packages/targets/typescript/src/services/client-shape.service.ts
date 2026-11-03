@@ -1,7 +1,7 @@
 import {
-  type IClientModel,
   type ISdkModel,
   type ISecuritySchemeModel,
+  ParameterLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -31,11 +31,11 @@ export class ClientShapeService {
   ) {}
 
   /**
-   * Lists what about the client M0 cannot write: no environment, so no default base URL (F10);
-   * more than one security scheme, each of which would set `Authorization`; a scheme that is not a
-   * bearer token read from an option, or one with an `x-stainless-auth` `scheme_keyword` (F11); and
-   * a client method named, once cased, like an option, a resource property or another member,
-   * which it would replace.
+   * Lists what about the client the writer cannot write: no environment, so no default base URL
+   * (F10); more than one security scheme under per-endpoint security, which sends only the
+   * credentials each operation's own `security` lists; a scheme that is not a bearer token, basic
+   * credentials or an API key in a header (F11); and a client method named, once cased, like an
+   * option, a resource property or another member, which it would replace.
    *
    * @param model - the SDK model.
    * @returns the shapes, in that order.
@@ -54,45 +54,46 @@ export class ClientShapeService {
             ),
           ]
         : []),
-      ...(client.securitySchemes.length > 1
+      ...(client.isPerEndpointSecurity && client.securitySchemes.length > 1
         ? [
             toUnwritableShape(
               UnwritableShapeKind.multipleSecuritySchemes,
               null,
-              `${subject}: ${client.securitySchemes.length} security schemes would each set the Authorization header`,
+              `${subject}: ${client.securitySchemes.length} security schemes under per-endpoint security, which sends each operation only the credentials its own security lists`,
             ),
           ]
         : []),
-      ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(client, scheme)),
+      ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(scheme)),
       ...this.listMethodNameShapes(model),
     ];
   }
 
-  /** Lists what about one security scheme M0 cannot send. */
-  private listSchemeShapes(client: IClientModel, scheme: ISecuritySchemeModel): IUnwritableShape[] {
-    const subject = `security scheme ${scheme.name}`;
-    const hasOption = client.options.some(
-      (candidate) => candidate.securitySchemeName === scheme.name,
-    );
+  /**
+   * Lists what about one security scheme the writer cannot send: OAuth2 and digest credentials,
+   * and an API key outside a header. An API key in the query is documented, but no TypeScript
+   * output was found to follow, so it stays refused (UNCONFIRMED, D38).
+   */
+  private listSchemeShapes(scheme: ISecuritySchemeModel): IUnwritableShape[] {
+    const isHeaderKey =
+      scheme.kind === SecuritySchemeKind.apiKey &&
+      scheme.apiKeyLocation === ParameterLocation.header;
+    const isWritten =
+      scheme.kind === SecuritySchemeKind.bearer ||
+      scheme.kind === SecuritySchemeKind.basic ||
+      isHeaderKey;
+    if (isWritten) {
+      return [];
+    }
+    const credentials =
+      scheme.kind === SecuritySchemeKind.apiKey
+        ? `apiKey credentials in the ${scheme.apiKeyLocation}`
+        : `${scheme.kind} credentials`;
     return [
-      ...(scheme.kind === SecuritySchemeKind.bearer && hasOption
-        ? []
-        : [
-            toUnwritableShape(
-              UnwritableShapeKind.securityScheme,
-              scheme.specPointer,
-              `${subject}: ${scheme.kind} credentials; M0 writes bearer tokens only`,
-            ),
-          ]),
-      ...(scheme.authKeyword === null
-        ? []
-        : [
-            toUnwritableShape(
-              UnwritableShapeKind.authKeyword,
-              scheme.specPointer,
-              `${subject}: the x-stainless-auth scheme_keyword ${scheme.authKeyword}`,
-            ),
-          ]),
+      toUnwritableShape(
+        UnwritableShapeKind.securityScheme,
+        scheme.specPointer,
+        `security scheme ${scheme.name}: ${credentials}; only bearer, basic and header API-key credentials are written`,
+      ),
     ];
   }
 

@@ -23,6 +23,12 @@ export interface IClientModel {
   environments: readonly IEnvironmentModel[];
   /** The default retry policy. */
   retryPolicy: IRetryPolicyModel;
+  /**
+   * Whether each operation sends only the credentials its own `security` lists: on from edition
+   * `2026-01-30`, unless `settings.per_endpoint_security: false` (F11 target contract 5). When off,
+   * every supplied credential is sent on every request.
+   */
+  isPerEndpointSecurity: boolean;
   /** The default timeout of one attempt. */
   timeoutMs: number;
   /**

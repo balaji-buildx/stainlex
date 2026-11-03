@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -261,6 +262,31 @@ describe('SdkModelBuilderService', () => {
       securitySchemes: [{ name: 'BearerAuth', kind: SecuritySchemeKind.bearer }],
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
     });
+  });
+
+  it.each([
+    ['no edition', '', false],
+    ['edition 2026-01-30', 'edition: 2026-01-30\n', true],
+    [
+      'edition 2026-01-30 with per_endpoint_security: false',
+      'edition: 2026-01-30\nsettings: { per_endpoint_security: false }\n',
+      false,
+    ],
+  ])('client.isPerEndpointSecurity under %s is %s', async (_label, configHead, expected) => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-builder-edition-'));
+    const configPath = join(directory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      `${configHead}${readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')}`,
+    );
+
+    const model = sdkModelBuilderService.build(
+      await loadSource(configPath),
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+    rmSync(directory, { recursive: true, force: true });
+
+    expect(model.client.isPerEndpointSecurity).toBe(expected);
   });
 
   it('retry policy is 2 / 500 / 8000 and timeoutMs 60000', async () => {

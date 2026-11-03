@@ -171,13 +171,14 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
+  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/base64.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual([
       'src/client.ts',
       'src/core/api-promise.ts',
       'src/core/error.ts',
       'src/core/resource.ts',
       'src/index.ts',
+      'src/internal/base64.ts',
       'src/internal/env.ts',
       'src/internal/headers.ts',
       'src/internal/request-options.ts',
@@ -355,24 +356,25 @@ describe('TypeScriptWriter', () => {
   });
 
   it('lists a security scheme it cannot write rather than dropping the credential', () => {
-    const basicModel: ISdkModel = {
+    const oauth2Model: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.basic,
+          kind: SecuritySchemeKind.oauth2,
         })),
       },
     };
 
-    expect(findShapes(basicModel)).toEqual([
+    expect(findShapes(oauth2Model)).toEqual([
       {
         kind: UnwritableShapeKind.securityScheme,
         specPointer: '/components/securitySchemes/BearerAuth',
         configKeyPath: null,
-        owner: 'F11 (M1b)',
-        description: 'security scheme BearerAuth: basic credentials; M0 writes bearer tokens only',
+        owner: 'F11 (M2)',
+        description:
+          'security scheme BearerAuth: oauth2 credentials; only bearer, basic and header API-key credentials are written',
       },
     ]);
   });
@@ -502,28 +504,28 @@ describe('TypeScriptWriter', () => {
   });
 
   it('refuses to write a model with an unwritable shape: an internal guard that exits 1', async () => {
-    const basicModel: ISdkModel = {
+    const oauth2Model: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.basic,
+          kind: SecuritySchemeKind.oauth2,
         })),
       },
     };
 
-    const writing = typeScriptWriter.write(basicModel, context);
+    const writing = typeScriptWriter.write(oauth2Model, context);
 
     await expect(writing).rejects.toMatchObject({
       code: 'unwritableSdkModel',
       exitCode: 1,
       target: 'typescript',
     });
-    await expect(writing).rejects.toThrow('security scheme BearerAuth: basic credentials');
+    await expect(writing).rejects.toThrow('security scheme BearerAuth: oauth2 credentials');
   });
 
-  it('lists two security schemes rather than letting one Authorization header replace the other', () => {
+  it('lists two security schemes under per-endpoint security rather than sending every credential', () => {
     const [scheme] = model.client.securitySchemes;
     const [option] = model.client.options;
     if (scheme === undefined || option === undefined) {
@@ -538,13 +540,16 @@ describe('TypeScriptWriter', () => {
           { ...option, name: 'admin_key', securitySchemeName: 'AdminAuth' },
         ],
         securitySchemes: [scheme, { ...scheme, name: 'AdminAuth' }],
+        isPerEndpointSecurity: true,
       },
     };
 
     expect(findShapes(twoSchemeModel)).toEqual([
       expect.objectContaining({
         kind: UnwritableShapeKind.multipleSecuritySchemes,
-        description: 'client Acme: 2 security schemes would each set the Authorization header',
+        owner: 'F11 (M2)',
+        description:
+          'client Acme: 2 security schemes under per-endpoint security, which sends each operation only the credentials its own security lists',
       }),
     ]);
   });

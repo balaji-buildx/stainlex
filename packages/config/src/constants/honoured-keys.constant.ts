@@ -40,6 +40,9 @@
  * `disable_base64` are read into the SDK model's security schemes, winning over the spec's
  * `x-stainless-auth`. The rest of a `security_schemes` entry stays unhonoured (F11).
  *
+ * `client_settings.opts.*.auth.role` and `client_settings.opts.*.nullable` are F11's and F10's (M1b task 42):
+ * the part of the credentials an option supplies, and whether it may be left out.
+ *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
  * copies it under `transforms` when `transforms` is unset, so the same entries are applied
@@ -54,6 +57,8 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.type',
   'client_settings.opts.*.read_env',
   'client_settings.opts.*.auth.security_scheme',
+  'client_settings.opts.*.auth.role',
+  'client_settings.opts.*.nullable',
   'resources.*.models',
   'resources.*.models.*',
   'resources.*.models.*.type',

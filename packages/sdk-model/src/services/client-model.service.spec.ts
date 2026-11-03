@@ -19,6 +19,7 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { CredentialRole } from '../enums/credential-role.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
@@ -134,7 +135,23 @@ async function buildClient(
       specMethodDeclarations: [],
     },
     [],
+    false,
   );
+}
+
+/**
+ * Writes a config of the acme client with the options and the extra lines given.
+ *
+ * @param optionLines - the `client_settings.opts` entries, each indented four spaces.
+ * @returns the config's path.
+ */
+function writeOptionsConfig(optionLines: readonly string[]): string {
+  const configPath = join(temporaryDirectory, 'options.yml');
+  writeFileSync(
+    configPath,
+    ['organization: { name: acme }', 'client_settings:', '  opts:', ...optionLines, ''].join('\n'),
+  );
+  return configPath;
 }
 
 /**
@@ -164,6 +181,7 @@ describe('ClientModelService', () => {
           type: PrimitiveKind.string,
           environmentVariable: 'ACME_API_KEY',
           securitySchemeName: 'BearerAuth',
+          credentialRole: CredentialRole.value,
           isRequired: true,
         },
       ],
@@ -178,6 +196,7 @@ describe('ClientModelService', () => {
           isBase64Disabled: false,
         },
       ],
+      isPerEndpointSecurity: false,
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
       timeoutMs: 60000,
@@ -204,7 +223,7 @@ describe('ClientModelService', () => {
     expect(client.options).toEqual([]);
   });
 
-  it('describes an apiKey scheme with its name and location, and leaves out a scheme it cannot describe', async () => {
+  it('describes an apiKey scheme with its name and location, a digest scheme, and leaves out a scheme it cannot describe', async () => {
     const configText = [
       'organization: { name: acme }',
       'client_settings:',
@@ -233,6 +252,15 @@ describe('ClientModelService', () => {
         kind: SecuritySchemeKind.apiKey,
         apiKeyName: 'X-Api-Key',
         apiKeyLocation: ParameterLocation.header,
+        authKeyword: null,
+        isBase64Disabled: false,
+      },
+      {
+        name: 'DigestAuth',
+        specPointer: '/components/securitySchemes/DigestAuth',
+        kind: SecuritySchemeKind.digest,
+        apiKeyName: null,
+        apiKeyLocation: null,
         authKeyword: null,
         isBase64Disabled: false,
       },
@@ -268,6 +296,102 @@ describe('ClientModelService', () => {
         target: null,
         fix: 'Name one of the schemes the spec defines: BearerAuth.',
       },
+    ]);
+  });
+
+  it('isRequired is false only for nullable: true, and credentialRole is the auth.role, value by default, null without auth', async () => {
+    const configPath = writeOptionsConfig([
+      '    token: { type: string, nullable: true, auth: { security_scheme: BearerAuth } }',
+      '    region: { type: string }',
+      '    other: { type: string, nullable: false, auth: { security_scheme: BearerAuth, role: value } }',
+    ]);
+
+    const client = await buildClient(configPath);
+
+    expect(
+      client.options.map(({ name, isRequired, credentialRole }) => [
+        name,
+        isRequired,
+        credentialRole,
+      ]),
+    ).toEqual([
+      ['token', false, CredentialRole.value],
+      ['region', true, null],
+      ['other', true, CredentialRole.value],
+    ]);
+  });
+
+  it('accepts a basic scheme whose options supply one username and one password', async () => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = writeOptionsConfig([
+      '    user: { type: string, auth: { security_scheme: BasicAuth, role: username } }',
+      '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+    ]);
+
+    const client = await buildClient(
+      configPath,
+      await withSecuritySchemes({ BasicAuth: { type: 'http', scheme: 'basic' } }),
+      findings,
+    );
+
+    expect(client.options.map(({ credentialRole }) => credentialRole)).toEqual([
+      CredentialRole.username,
+      CredentialRole.password,
+    ]);
+    expect(findings.list()).toEqual([]);
+  });
+
+  it('raises Security/InvalidSchemeRole when a basic scheme has no username option and a password given twice', async () => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = writeOptionsConfig([
+      '    user: { type: string, auth: { security_scheme: BasicAuth } }',
+      '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+      '    pass_again: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+    ]);
+
+    await buildClient(
+      configPath,
+      await withSecuritySchemes({ BasicAuth: { type: 'http', scheme: 'basic' } }),
+      findings,
+    );
+
+    expect(
+      findings.list().map(({ code, severity, message }) => ({ code, severity, message })),
+    ).toEqual([
+      {
+        code: 'Security/InvalidSchemeRole',
+        severity: DiagnosticSeverity.error,
+        message:
+          'client_settings.opts.user.auth.security_scheme: BasicAuth is a basic scheme, which takes the roles username and password; user supplies value.',
+      },
+      {
+        code: 'Security/InvalidSchemeRole',
+        severity: DiagnosticSeverity.error,
+        message:
+          'client_settings.opts.user.auth.security_scheme: BasicAuth needs exactly one option with the role username; 0 supply it.',
+      },
+      {
+        code: 'Security/InvalidSchemeRole',
+        severity: DiagnosticSeverity.error,
+        message:
+          'client_settings.opts.user.auth.security_scheme: BasicAuth needs exactly one option with the role password; 2 supply it.',
+      },
+    ]);
+  });
+
+  it('raises Security/InvalidSchemeRole at auth.role when a bearer option says username', async () => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = writeOptionsConfig([
+      '    token: { type: string, auth: { security_scheme: BearerAuth, role: username } }',
+    ]);
+
+    await buildClient(configPath, null, findings);
+
+    expect(
+      findings.list().map(({ message, location }) => [message, location.config?.keyPath]),
+    ).toContainEqual([
+      'client_settings.opts.token.auth.role: BearerAuth is a bearer scheme, which takes the roles value; token supplies username.',
+      'client_settings.opts.token.auth.role',
     ]);
   });
 

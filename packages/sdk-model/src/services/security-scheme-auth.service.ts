@@ -7,6 +7,11 @@ import {
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { SpecPointerService } from '@stainlex/openapi';
 
+import {
+  configRoleByCredentialRole,
+  credentialRolesBySchemeKind,
+} from '../constants/credential-roles.constant.js';
+import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -19,7 +24,8 @@ const authKeyKinds: ReadonlyArray<[keyof ISecuritySchemeAuthConfig, string]> = [
 
 /**
  * Resolves each security scheme's `x-stainless-auth`, which the config and the spec can both set,
- * the config winning (F8, F11).
+ * the config winning (F8, F11), and checks that the options supplying a scheme's credentials fill
+ * its roles (F11).
  *
  * @remarks
  * A `security_schemes.<name>.x-stainless-auth` in the config wins over the spec scheme's, which
@@ -95,6 +101,91 @@ export class SecuritySchemeAuthService {
       }
       this.reportUnappliedAuth(name, Object.hasOwn(specSchemes, name), context);
     }
+  }
+
+  /**
+   * Reports `Security/InvalidSchemeRole` (Error) for each option whose `auth.role` its scheme does
+   * not take, and for each role its scheme needs that not exactly one option supplies, so no
+   * credential is sent twice, or not at all, silently (F11, P1).
+   *
+   * @param options - the client options, in source order.
+   * @param schemes - the schemes the options supply, each once.
+   * @param context - the config, its positions and the collector.
+   */
+  reportInvalidRoles(
+    options: readonly IClientOptionModel[],
+    schemes: readonly ISecuritySchemeModel[],
+    context: IModelDeclarationContext,
+  ): void {
+    for (const scheme of schemes) {
+      const suppliers = options.filter(
+        ({ securitySchemeName }) => securitySchemeName === scheme.name,
+      );
+      this.reportRolesNotTaken(scheme, suppliers, context);
+      this.reportRolesNotOnceSupplied(scheme, suppliers, context);
+    }
+  }
+
+  /** Reports each option of a scheme whose role the scheme's kind does not take. */
+  private reportRolesNotTaken(
+    scheme: ISecuritySchemeModel,
+    suppliers: readonly IClientOptionModel[],
+    context: IModelDeclarationContext,
+  ): void {
+    const roles = credentialRolesBySchemeKind[scheme.kind];
+    const roleNames = roles.map((role) => configRoleByCredentialRole[role]).join(' and ');
+    for (const option of suppliers) {
+      if (option.credentialRole !== null && !roles.includes(option.credentialRole)) {
+        this.reportRole(
+          option,
+          `${scheme.name} is a ${scheme.kind} scheme, which takes the roles ${roleNames}; ${option.name} supplies ${configRoleByCredentialRole[option.credentialRole]}.`,
+          context,
+        );
+      }
+    }
+  }
+
+  /** Reports each role a scheme needs that not exactly one of its options supplies. */
+  private reportRolesNotOnceSupplied(
+    scheme: ISecuritySchemeModel,
+    suppliers: readonly IClientOptionModel[],
+    context: IModelDeclarationContext,
+  ): void {
+    const [firstSupplier] = suppliers;
+    for (const role of credentialRolesBySchemeKind[scheme.kind]) {
+      const count = suppliers.filter(({ credentialRole }) => credentialRole === role).length;
+      if (count !== 1 && firstSupplier !== undefined) {
+        this.reportRole(
+          firstSupplier,
+          `${scheme.name} needs exactly one option with the role ${configRoleByCredentialRole[role]}; ${count} supply it.`,
+          context,
+        );
+      }
+    }
+  }
+
+  /** Raises one `Security/InvalidSchemeRole` at the option's `auth.role`, else its `auth.security_scheme`. */
+  private reportRole(
+    option: IClientOptionModel,
+    message: string,
+    context: IModelDeclarationContext,
+  ): void {
+    const hasRole = context.config.client_settings?.opts?.[option.name]?.auth?.role !== undefined;
+    const keyPath = this.keyPathService.format([
+      'client_settings',
+      'opts',
+      option.name,
+      'auth',
+      hasRole ? 'role' : 'security_scheme',
+    ]);
+    context.collector.add({
+      code: 'Security/InvalidSchemeRole',
+      severity: DiagnosticSeverity.error,
+      message: `${keyPath}: ${message}`,
+      location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+      target: null,
+      fix: 'Give each option of the scheme one of its roles with auth.role, each role once.',
+    });
   }
 
   /** Reports one config `x-stainless-auth` that applies to no scheme the client describes. */

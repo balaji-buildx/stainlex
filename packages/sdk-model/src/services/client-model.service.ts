@@ -2,6 +2,7 @@ import type { IClientOptionConfig, IStainlessConfig, KeyPathService } from '@sta
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme, SpecPointerService } from '@stainlex/openapi';
 
+import { credentialRoleByConfigRole } from '../constants/credential-roles.constant.js';
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
 import { retryDefaults, timeoutDefaultMs } from '../constants/retry-defaults.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
@@ -28,6 +29,7 @@ const primitiveKindByOptionType: Readonly<Record<IClientOptionConfig['type'], Pr
 const securitySchemeKindByHttpScheme: ReadonlyMap<string, SecuritySchemeKind> = new Map([
   ['bearer', SecuritySchemeKind.bearer],
   ['basic', SecuritySchemeKind.basic],
+  ['digest', SecuritySchemeKind.digest],
 ]);
 
 /** Runs of characters that cannot appear in an environment variable name. */
@@ -38,8 +40,8 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
  * environments, retries and timeout (F10, F11, F12).
  *
  * @remarks
- * M0 reads only the keys it honours (`organization.name`, `environments`, and the `type`, `read_env`
- * and `auth.security_scheme` of each option). Everything else is a default:
+ * It reads only the keys it honours (`organization.name`, `environments`, and the `type`, `read_env`,
+ * `nullable`, `auth.security_scheme` and `auth.role` of each option). Everything else is a default:
  * - the class name is `organization.name` in PascalCase, the default of
  *   `client_settings.default_client_name`;
  * - the prefix is `organization.name` in upper snake case, the default of
@@ -74,13 +76,20 @@ export class ClientModelService {
    * @param context - the validated config, its key order and positions, the spec whose security
    *   schemes the options name, and the collector.
    * @param methods - the methods of `resources.$client`, built with the resource tree (F6).
+   * @param isPerEndpointSecurity - whether edition `2026-01-30`'s per-endpoint security is on.
    * @returns the client model. The retry policy is a fresh copy, so no two models share it.
    */
-  buildClient(context: ISdkModelBuildContext, methods: readonly IMethodModel[]): IClientModel {
+  buildClient(
+    context: ISdkModelBuildContext,
+    methods: readonly IMethodModel[],
+    isPerEndpointSecurity: boolean,
+  ): IClientModel {
     const { config, keyOrder } = context;
     const organizationName = config.organization.name;
     const options = this.buildOptions(config, keyOrder);
+    const securitySchemes = this.buildSecuritySchemes(options, context);
     this.reportMissingSecuritySchemes(options, context);
+    this.securitySchemeAuthService.reportInvalidRoles(options, securitySchemes, context);
     this.securitySchemeAuthService.reportUnappliedConfigAuth(
       options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
       context,
@@ -91,7 +100,8 @@ export class ClientModelService {
         .replace(environmentVariableSeparatorPattern, '_')
         .toUpperCase(),
       options,
-      securitySchemes: this.buildSecuritySchemes(options, context),
+      securitySchemes,
+      isPerEndpointSecurity,
       environments: this.buildEnvironments(config, keyOrder),
       retryPolicy: { ...retryDefaults },
       timeoutMs: timeoutDefaultMs,
@@ -111,9 +121,10 @@ export class ClientModelService {
    * Maps one option entry.
    *
    * @remarks
-   * An option is required unless the config says otherwise. `nullable` is not honoured in M0, and
-   * Stainless's rule for an option without it is UNCONFIRMED (F10 target contract 2), but F10
-   * acceptance 2 has an `api_key` with no `nullable` fail construction when it is missing.
+   * An option is required unless it says `nullable: true`. Stainless's rule for an option without
+   * `nullable` is UNCONFIRMED (F10 target contract 2), but F10 acceptance 2 has an `api_key` with
+   * no `nullable` fail construction when it is missing. An option that names a scheme supplies its
+   * `auth.role`, the whole `value` when it has none.
    */
   private toClientOption(name: string, option: IClientOptionConfig): IClientOptionModel {
     return {
@@ -121,7 +132,9 @@ export class ClientModelService {
       type: primitiveKindByOptionType[option.type],
       environmentVariable: option.read_env ?? null,
       securitySchemeName: option.auth?.security_scheme ?? null,
-      isRequired: true,
+      credentialRole:
+        option.auth === undefined ? null : credentialRoleByConfigRole[option.auth.role ?? 'value'],
+      isRequired: option.nullable !== true,
     };
   }
 

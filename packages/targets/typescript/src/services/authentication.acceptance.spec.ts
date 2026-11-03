@@ -1,0 +1,317 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+import { compileStrictly } from './typescript-compile.spec-support.js';
+import { requireShape } from './unwritable-shape.spec-support.js';
+
+const context = { generatorVersion: '0.0.0-test' };
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { typeScriptWriter } = createTypescriptModule();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-authentication-'));
+
+/** What one variant of the client's authentication is made of. */
+interface IAuthenticationVariant {
+  /** The `components.securitySchemes` entries, each indented four spaces. */
+  schemes: readonly string[];
+  /** The `client_settings.opts` entries, each indented four spaces. */
+  options: readonly string[];
+  /** Lines before `organization`, such as an `edition`. */
+  configHead?: readonly string[];
+}
+
+/** One build of a variant: its SDK model and what the writer wrote. */
+interface IBuiltSdk {
+  model: ISdkModel;
+  files: readonly IOutputFile[];
+}
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/**
+ * Builds a one-method SDK whose client has the authentication a variant describes, through the
+ * real pipeline.
+ *
+ * @param variant - the schemes, the options and the config head.
+ * @returns the SDK model.
+ */
+async function buildModel(variant: IAuthenticationVariant): Promise<ISdkModel> {
+  const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
+  const specPath = join(directory, 'openapi.yml');
+  const configPath = join(directory, 'stainless.yml');
+  writeFileSync(
+    specPath,
+    [
+      'openapi: 3.0.3',
+      'info: { title: Pings, version: 1.0.0 }',
+      'components:',
+      '  securitySchemes:',
+      ...variant.schemes,
+      'paths:',
+      '  /pings:',
+      '    get:',
+      '      responses: { "204": { description: Pong. } }',
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(
+    configPath,
+    [
+      ...(variant.configHead ?? []),
+      'organization: { name: acme }',
+      'environments: { production: https://api.acme.example }',
+      'client_settings:',
+      '  opts:',
+      ...variant.options,
+      'targets:',
+      '  typescript: { package_name: acme }',
+      'resources:',
+      '  pings:',
+      '    methods:',
+      '      list: get /pings',
+      '',
+    ].join('\n'),
+  );
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [specPath],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the authentication fixture did not load');
+  }
+  return sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
+    },
+    collector,
+  );
+}
+
+/**
+ * Builds a variant's SDK model and writes it with the TypeScript writer.
+ *
+ * @param variant - the schemes, the options and the config head.
+ * @returns the SDK model and the files the writer wrote.
+ */
+async function buildSdk(variant: IAuthenticationVariant): Promise<IBuiltSdk> {
+  const model = await buildModel(variant);
+  return { model, files: await typeScriptWriter.write(model, context) };
+}
+
+/**
+ * Reads one written file.
+ *
+ * @param files - the writer's output.
+ * @param path - the POSIX path to find.
+ * @returns the file's content.
+ */
+function contentOf(files: readonly IOutputFile[], path: string): string {
+  const file = files.find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(`${path} was not written; written: ${files.map((f) => f.path).join(', ')}`);
+  }
+  return file.content;
+}
+
+/**
+ * Asserts that a written SDK compiles as both kinds of consumer (R35).
+ *
+ * @param files - the writer's output.
+ */
+function expectCompiles(files: readonly IOutputFile[]): void {
+  const outcome = compileStrictly(files, temporaryDirectory);
+
+  expect(outcome.output).toBe('');
+  expect(outcome.status).toBe(0);
+}
+
+const bearerScheme = ['    BearerAuth:', '      type: http', '      scheme: bearer'];
+const tokenOption = '    token: { type: string, auth: { security_scheme: BearerAuth } }';
+const apiKeyScheme = [
+  '    KeyAuth:',
+  '      type: apiKey',
+  '      in: header',
+  '      name: X-Api-Key',
+];
+const apiKeyOption = '    api_key: { type: string, auth: { security_scheme: KeyAuth } }';
+const basicScheme = ['    BasicAuth:', '      type: http', '      scheme: basic'];
+const basicOptions = [
+  '    username: { type: string, auth: { security_scheme: BasicAuth, role: username } }',
+  '    password: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+];
+
+describe('authentication in TypeScript (F11, F10)', () => {
+  it('f11-acceptance-1: scheme_keyword Token sends Authorization: Token abc', async () => {
+    const { files } = await buildSdk({
+      schemes: [...bearerScheme, '      x-stainless-auth: { scheme_keyword: Token }'],
+      options: [tokenOption],
+    });
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      `return { Authorization: \`Token \${this.token}\` };`,
+    );
+    expectCompiles(files);
+  });
+
+  it('a bearer scheme without a keyword sends Authorization: Bearer <value>', async () => {
+    const { files } = await buildSdk({ schemes: bearerScheme, options: [tokenOption] });
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      `return { Authorization: \`Bearer \${this.token}\` };`,
+    );
+  });
+
+  it('basic with disable_base64 sends Basic u:p', async () => {
+    const { files } = await buildSdk({
+      schemes: [...basicScheme, '      x-stainless-auth: { disable_base64: true }'],
+      options: basicOptions,
+    });
+
+    const client = contentOf(files, 'src/client.ts');
+    expect(client).toContain(
+      `return { Authorization: \`Basic \${this.username}:\${this.password}\` };`,
+    );
+    expect(client).not.toContain('toBase64');
+    expectCompiles(files);
+  });
+
+  it('basic sends Basic base64(u:p), with the keyword replaced by scheme_keyword', async () => {
+    const { files } = await buildSdk({
+      schemes: [...basicScheme, '      x-stainless-auth: { scheme_keyword: Credentials }'],
+      options: basicOptions,
+    });
+
+    const client = contentOf(files, 'src/client.ts');
+    expect(client).toContain(
+      `return { Authorization: \`Credentials \${toBase64(\`\${this.username}:\${this.password}\`)}\` };`,
+    );
+    expect(client).toContain("import { toBase64 } from './internal/base64';");
+    expect(contentOf(files, 'src/internal/base64.ts')).toContain('export const toBase64');
+    expectCompiles(files);
+  });
+
+  it('an apiKey header scheme sends X-Api-Key', async () => {
+    const { files } = await buildSdk({ schemes: apiKeyScheme, options: [apiKeyOption] });
+
+    expect(contentOf(files, 'src/client.ts')).toContain("return { 'X-Api-Key': this.apiKey };");
+    expectCompiles(files);
+  });
+
+  it('bearer and apiKey both supplied send both headers before 2026-01-30', async () => {
+    const { model, files } = await buildSdk({
+      schemes: [...bearerScheme, ...apiKeyScheme],
+      options: [tokenOption, apiKeyOption],
+    });
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      `return { Authorization: \`Bearer \${this.token}\`, 'X-Api-Key': this.apiKey };`,
+    );
+    expect(model.client.isPerEndpointSecurity).toBe(false);
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expectCompiles(files);
+  });
+
+  it('several schemes under per-endpoint security (edition 2026-01-30) are listed for F11 (M2)', async () => {
+    const model = await buildModel({
+      configHead: ['edition: 2026-01-30'],
+      schemes: [...bearerScheme, ...apiKeyScheme],
+      options: [tokenOption, apiKeyOption],
+    });
+
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.multipleSecuritySchemes,
+    );
+    expect(shape.owner).toBe('F11 (M2)');
+  });
+
+  it('a nullable option is optional and sends nothing when unset', async () => {
+    const { files } = await buildSdk({
+      schemes: bearerScheme,
+      options: [
+        '    token: { type: string, nullable: true, auth: { security_scheme: BearerAuth } }',
+      ],
+    });
+
+    const client = contentOf(files, 'src/client.ts');
+    expect(client).toContain('token: string | null;');
+    expect(client).toContain(
+      `return { Authorization: this.token === null ? undefined : \`Bearer \${this.token}\` };`,
+    );
+    expect(client).not.toContain('option is missing');
+    expectCompiles(files);
+  });
+
+  it('a required option that resolves to no value fails at construction naming its variable', async () => {
+    const { files } = await buildSdk({
+      schemes: bearerScheme,
+      options: [
+        '    token: { type: string, read_env: ACME_TOKEN, auth: { security_scheme: BearerAuth } }',
+      ],
+    });
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      'The ACME_TOKEN environment variable is missing or empty',
+    );
+  });
+
+  it.each([
+    [
+      'an oauth2 scheme',
+      ['    OAuth:', '      type: oauth2', '      flows: {}'],
+      [
+        '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+      ],
+    ],
+    [
+      'a digest scheme',
+      ['    DigestAuth:', '      type: http', '      scheme: digest'],
+      [
+        '    user: { type: string, auth: { security_scheme: DigestAuth, role: username } }',
+        '    pass: { type: string, auth: { security_scheme: DigestAuth, role: password } }',
+      ],
+    ],
+    [
+      'an apiKey scheme sent in the query',
+      ['    KeyAuth:', '      type: apiKey', '      in: query', '      name: api_key'],
+      [apiKeyOption],
+    ],
+  ])('lists %s for F11 (M2) until its target writes it', async (_label, schemes, options) => {
+    const model = await buildModel({ schemes, options });
+
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.securityScheme,
+    );
+    expect(shape.owner).toBe('F11 (M2)');
+  });
+});

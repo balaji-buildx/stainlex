@@ -5,6 +5,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
@@ -84,7 +85,7 @@ export class SdkModelBuilderService {
       },
       collector,
     );
-    const client = this.parts.clientModelService.buildClient(context, clientMethods);
+    const client = this.buildClientModel(source, context, clientMethods);
     const models = modelDefinitionService.buildModelDefinitions(declaredModels, context);
     const configuredEndpointCount = this.countConfiguredEndpoints(
       endpoints,
@@ -225,6 +226,27 @@ export class SdkModelBuilderService {
     };
     context.collector.add(diagnostic);
     throw new PipelineStoppedException(diagnostic);
+  }
+
+  /**
+   * Builds the client model, with whether the config's edition turns per-endpoint security on
+   * (F11 target contract 5).
+   */
+  private buildClientModel(
+    source: ISdkModelSource,
+    context: ISdkModelBuildContext,
+    clientMethods: readonly IMethodModel[],
+  ): IClientModel {
+    return this.parts.clientModelService.buildClient(
+      context,
+      clientMethods,
+      this.parts.editionService.isSwitchOn(
+        EditionSwitch.perEndpointSecurity,
+        source.editions,
+        source.config,
+        null,
+      ),
+    );
   }
 
   /**
