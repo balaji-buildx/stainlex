@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
+import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -27,7 +28,11 @@ const openapiModule = createOpenapiModule(
 const endpointAccountingService = new EndpointAccountingService(
   openapiModule.specPointerService,
   new KeyPathService(),
-  new EndpointShapeService(openapiModule.specPointerService),
+  new EndpointShapeService(
+    openapiModule.specPointerService,
+    openapiModule.referenceResolverService,
+    new SchemaDiagnosticService(openapiModule.specPointerService),
+  ),
 );
 const accountingDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/sdk-model/accounting/', import.meta.url),
@@ -74,7 +79,10 @@ async function loadSpec(): Promise<ISpecDocument> {
 
 describe('EndpointAccountingService', () => {
   it('lists every spec endpoint in path source order', async () => {
-    const endpoints = endpointAccountingService.listEndpoints(await loadSpec());
+    const endpoints = endpointAccountingService.listEndpoints(
+      await loadSpec(),
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
 
     expect(endpoints.map((endpoint) => [endpoint.httpMethod, endpoint.path])).toEqual([
       [HttpMethod.get, '/accounts/{account_id}'],
@@ -85,8 +93,8 @@ describe('EndpointAccountingService', () => {
 
   it('reports each unbound endpoint as Endpoint/NotConfigured and counts the bound ones', async () => {
     const spec = await loadSpec();
-    const endpoints = endpointAccountingService.listEndpoints(spec);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const endpoints = endpointAccountingService.listEndpoints(spec, collector);
 
     const configuredEndpointCount = endpointAccountingService.reportNotConfigured(
       spec,

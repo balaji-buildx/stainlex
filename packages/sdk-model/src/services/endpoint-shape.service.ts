@@ -1,10 +1,10 @@
 import type {
-  IOpenApiComponents,
   IOpenApiOperation,
   IOpenApiParameter,
   IOpenApiPathItem,
   IOpenApiRequestBody,
   IOpenApiResponse,
+  ReferenceResolverService,
   SpecPointerService,
 } from '@stainlex/openapi';
 
@@ -13,6 +13,8 @@ import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
 import type { IEndpointResolution } from '../interfaces/i-endpoint-resolution.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
+import type { ISpecContext } from '../interfaces/i-spec-context.js';
+import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 
 /** A success status: `200`–`299`, or the `2XX` range. */
 const successStatusPattern = /^2(?:\d\d|XX)$/;
@@ -22,14 +24,21 @@ const requestBodyKey = 'requestBody';
 
 /**
  * Reads the parts of an endpoint a method is built from, its parameters, request body and success
- * response, through any `$ref` into `components` (ruling S6). `EndpointShapeReportService` reports
- * the parts the SDK model drops or cannot type.
+ * response, through any local `$ref` the loader resolved: into `components`, into `paths` or into a
+ * nested node (ruling S6, F1). `EndpointShapeReportService` reports the parts the SDK model drops or
+ * cannot type.
  */
 export class EndpointShapeService {
   /**
    * @param specPointerService - writes and reads the pointer of each part.
+   * @param referenceResolverService - follows each `$ref`, and reports one that points at nothing.
+   * @param schemaDiagnosticService - reports a `$ref` loop.
    */
-  constructor(private readonly specPointerService: SpecPointerService) {}
+  constructor(
+    private readonly specPointerService: SpecPointerService,
+    private readonly referenceResolverService: ReferenceResolverService,
+    private readonly schemaDiagnosticService: SchemaDiagnosticService,
+  ) {}
 
   /**
    * Reads one operation's parameters, request body and success response.
@@ -37,26 +46,22 @@ export class EndpointShapeService {
    * @param pathItem - the operation's path item, whose parameters it inherits.
    * @param operation - the operation.
    * @param operationSegments - the operation's pointer segments, `['paths', path, verb]`.
-   * @param components - the spec's components, which a `$ref` names.
-   * @returns the parts, each with the pointer of the node it is, and the pointer of each `$ref`
-   *   that could not be followed, which is recorded rather than dropped.
+   * @param context - the spec a `$ref` is followed in and the collector that receives each `$ref`
+   *   that points at nothing (`OAS/ReferenceNotFound`) and each loop (`Schema/DirectlyReferencesSelf`
+   *   or `Schema/RecursiveMustBeModel`); a part whose `$ref` cannot be followed is left out.
+   * @returns the parts, each with the pointer of the node it is.
    */
   resolveParts(
     pathItem: IOpenApiPathItem,
     operation: IOpenApiOperation,
     operationSegments: readonly string[],
-    components: IOpenApiComponents | undefined,
-  ): Pick<IEndpoint, 'parameters' | 'requestBody' | 'successResponse' | 'unresolvedReferences'> {
-    const resolution: IEndpointResolution = {
-      operationSegments,
-      components: components ?? {},
-      unresolvedReferences: [],
-    };
+    context: ISpecContext,
+  ): Pick<IEndpoint, 'parameters' | 'requestBody' | 'successResponse'> {
+    const resolution: IEndpointResolution = { operationSegments, context };
     return {
       parameters: this.mergeParameters(pathItem, operation, resolution),
       requestBody: this.resolveRequestBody(operation, resolution),
       successResponse: this.resolveSuccessResponse(operation, resolution),
-      unresolvedReferences: resolution.unresolvedReferences,
     };
   }
 
@@ -64,7 +69,7 @@ export class EndpointShapeService {
    * Merges the path item's parameters with the operation's, as OpenAPI specifies: an operation
    * parameter replaces the path item's of the same name and `in`, in place. Each `$ref` is followed
    * first, so a shared parameter merges by its own name (ruling S6); one that cannot be followed
-   * is recorded in the resolution instead. A parameter with no `name` or no `in` replaces nothing,
+   * is reported and left out. A parameter with no `name` or no `in` replaces nothing,
    * so each is reported on its own.
    */
   private mergeParameters(
@@ -107,8 +112,12 @@ export class EndpointShapeService {
           node: parameter,
           specPointer: this.specPointerService.format([...listSegments, String(index)]),
         },
-        'parameters',
-        resolution.components.parameters,
+        (reference) =>
+          this.referenceResolverService.resolveParameter(
+            resolution.context.spec,
+            reference,
+            resolution.context.collector,
+          ),
         resolution,
       );
       return resolved === null ? [] : [resolved];
@@ -132,8 +141,12 @@ export class EndpointShapeService {
                 requestBodyKey,
               ]),
             },
-            'requestBodies',
-            resolution.components.requestBodies,
+            (reference) =>
+              this.referenceResolverService.resolveRequestBody(
+                resolution.context.spec,
+                reference,
+                resolution.context.collector,
+              ),
             resolution,
           );
     return resolved === null
@@ -167,8 +180,12 @@ export class EndpointShapeService {
                 status,
               ]),
             },
-            'responses',
-            resolution.components.responses,
+            (reference) =>
+              this.referenceResolverService.resolveResponse(
+                resolution.context.spec,
+                reference,
+                resolution.context.collector,
+              ),
             resolution,
           );
     return resolved === null || status === undefined ? null : this.toBody(status, resolved, false);
@@ -213,49 +230,34 @@ export class EndpointShapeService {
   }
 
   /**
-   * Follows a node's `$ref` chain into one `components` section.
+   * Follows a node's `$ref` chain to the node it ends at.
    *
    * @param start - the node as written, with its own pointer.
-   * @param section - the `components` section its `$ref` may name, for example `parameters`.
-   * @param entries - that section's entries.
-   * @param resolution - receives the node's pointer when its `$ref` cannot be followed.
-   * @returns the node a `$ref` chain ends at with that component's pointer, or the node itself with
-   *   its own; `null`, with the pointer recorded, when a `$ref` names nothing in the section (a node
-   *   elsewhere, or a dangling one) or the chain loops.
+   * @param resolve - looks one `$ref` up as this kind of node, reporting one that points at nothing.
+   * @param resolution - the spec and the collector, which receives each loop.
+   * @returns the node a `$ref` chain ends at with that node's pointer, or the node itself with its
+   *   own; `null`, after a finding, when a `$ref` points at nothing or the chain loops.
    */
   private followReference<TNode extends IOpenApiParameter | IOpenApiRequestBody | IOpenApiResponse>(
     start: IResolvedSpecNode<TNode>,
-    section: string,
-    entries: Readonly<Record<string, TNode>> | undefined,
+    resolve: (reference: string) => TNode | null,
     resolution: IEndpointResolution,
   ): IResolvedSpecNode<TNode> | null {
-    const seen = new Set<string>();
+    const followedReferences: string[] = [];
     let resolved = start;
     for (let reference = start.node.$ref; reference !== undefined; reference = resolved.node.$ref) {
-      const name = this.toComponentName(reference, section);
-      const target = name === null ? undefined : entries?.[name];
-      if (target === undefined || seen.has(reference)) {
-        resolution.unresolvedReferences.push(start.specPointer);
+      if (followedReferences.includes(reference)) {
+        const isDirect = reference === followedReferences.at(-1);
+        this.schemaDiagnosticService.reportLoop(resolution.context, reference, isDirect);
         return null;
       }
-      seen.add(reference);
+      const target = resolve(reference);
+      if (target === null) {
+        return null;
+      }
+      followedReferences.push(reference);
       resolved = { node: target, specPointer: reference.slice('#'.length) };
     }
     return resolved;
-  }
-
-  /**
-   * Reads the component name a local `$ref` names in one `components` section.
-   *
-   * @returns `Cursor` for `#/components/parameters/Cursor` in `parameters`; `null` for a `$ref` to
-   *   anything else.
-   */
-  private toComponentName(reference: string, section: string): string | null {
-    const segments = reference.startsWith('#')
-      ? this.specPointerService.parse(reference.slice('#'.length))
-      : null;
-    const [root, sectionName, name] = segments ?? [];
-    const isComponent = segments?.length === 3 && root === 'components' && sectionName === section;
-    return isComponent && name !== undefined ? name : null;
   }
 }

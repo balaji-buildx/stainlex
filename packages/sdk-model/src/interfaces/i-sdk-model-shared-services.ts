@@ -2,7 +2,6 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
-import type { EndpointShapeService } from '../services/endpoint-shape.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NestedTypeNamingService } from '../services/nested-type-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
@@ -42,8 +41,6 @@ export interface ISdkModelSharedServices {
   nestedTypeNamingService: NestedTypeNamingService;
   /** Reads the extensions the SDK model carries for other targets. */
   carriedExtensionService: CarriedExtensionService;
-  /** Says what an endpoint's parts are. */
-  endpointShapeService: EndpointShapeService;
   /** Resolves each query parameter's encoding and refuses non-default `query_settings`. */
   parameterSerialisationService: ParameterSerialisationService;
 }

@@ -32,7 +32,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - M46/M74: the status rule.
   - M59/M63: the scope of the relative-path rewrite.
   - M66: `workspace status` prints its findings.
-  - M72: an unfollowable `$ref` is refused.
   - M75/M76: the shipped fallbacks.
 - [ ] Decide whether to push or merge `m1-pipeline`. It is local only.
 
@@ -124,8 +123,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 
 **Musts found during M1a:**
 - [ ] Read models declared under sub-resources. 11 of the 17 real corpus configs use them (M41, M43).
-- [ ] Follow loader-resolved `$ref`s that are not `#/components/<section>/<name>` instead of refusing them
-  (M72, owner F1).
 - [ ] Research open questions [Q11–Q15](../06-decisions/open-questions.md) and replace each UNCONFIRMED
   fallback (M75, M76, D38).
 

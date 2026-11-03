@@ -4,7 +4,6 @@ import {
   isJsonMediaType,
   isParameterFilledBySdk,
   ParameterLocation,
-  UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
@@ -60,18 +59,12 @@ export class MethodShapeService {
       ...(clientHttpHelperMethods.includes(method.httpMethod)
         ? []
         : [shape(UnwritableShapeKind.httpMethod, `HTTP method ${method.httpMethod}`)]),
-      ...method.unmodelledShapes.map(({ kind, specPointer }) =>
-        kind === UnmodelledShapeKind.unresolvedReference
-          ? shape(
-              UnwritableShapeKind.unresolvedReference,
-              'a $ref the SDK model cannot follow: to a node outside its components section, a dangling one or a loop',
-              specPointer,
-            )
-          : shape(
-              UnwritableShapeKind.jsonBodyWithoutFields,
-              'JSON request body with no named fields (a free-form object, one composing a model or a union, or no schema); M0 sends a body as named fields only',
-              specPointer,
-            ),
+      ...method.unmodelledShapes.map(({ specPointer }) =>
+        shape(
+          UnwritableShapeKind.jsonBodyWithoutFields,
+          'JSON request body with no named fields (a free-form object, one composing a model or a union, or no schema); M0 sends a body as named fields only',
+          specPointer,
+        ),
       ),
       ...this.listCarriedFieldShapes(method, shape),
       ...this.listBodyShapes(method, shape),

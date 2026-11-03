@@ -109,9 +109,11 @@ Method *types* other than `http` are specified by their own features:
 - **No endpoint limit.** Stainless's free tier capped a project at 25 endpoints. Stainlex has no cap
   (P10, [D6](../06-decisions/decision-log.md)).
 - **No silent drops in a bound endpoint** ([P1](../01-principles/principles.md), M1 design §3C and §7 item P12). A
-  parameter, request body or response written as a `$ref` into `components` is read as the
-  component; a `$ref` the SDK model cannot follow (outside its `components` section, dangling, or a
-  loop) is recorded on the method, and a target that cannot write it refuses the method. A parameter with no `in`, or one other than `path`, `query`, `header` or `cookie`, is
+  parameter, request body or response written as a local `$ref` is read as the node it points at,
+  wherever in the spec that is: a component, a node under `paths`, or one the loader resolved from
+  another file. A `$ref` that points at nothing is `OAS/ReferenceNotFound`, and a loop is
+  `Schema/DirectlyReferencesSelf` or `Schema/RecursiveMustBeModel`; the part is left out after the
+  finding, so nothing reaches a writer unresolved. A parameter with no `in`, or one other than `path`, `query`, `header` or `cookie`, is
   `Parameter/InvalidLocation`; one with no `name` is `Parameter/MissingName`. Both are Warnings, and
   the parameter is ignored. One written with `content` takes its media type's schema. One with no
   schema, its own or under `content`, is `Parameter/MissingSchema` (Warning) and typed `string`. A `requestBody` with no `content`, or an empty one, is `Method/RequestBodyWithoutContent`

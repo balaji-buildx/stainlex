@@ -9,8 +9,6 @@
 export enum UnwritableShapeKind {
   /** A JSON request body that yields no body parameter (`UnmodelledShapeKind.jsonBodyWithoutFields`). */
   jsonBodyWithoutFields = 'jsonBodyWithoutFields',
-  /** A `$ref` the SDK model cannot follow (`UnmodelledShapeKind.unresolvedReference`). */
-  unresolvedReference = 'unresolvedReference',
   /** A method whose HTTP verb the client has no helper for. */
   httpMethod = 'httpMethod',
   /** A request body that is not JSON, such as `multipart/form-data`. */

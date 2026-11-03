@@ -2,9 +2,17 @@ import type { JsonValue } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { Ajv, ValidateFunction } from 'ajv';
 
+import type { IOpenApiParameter } from '../interfaces/i-openapi-parameter.js';
+import type { IOpenApiRequestBody } from '../interfaces/i-openapi-request-body.js';
+import type { IOpenApiResponse } from '../interfaces/i-openapi-response.js';
 import type { IOpenApiSchema } from '../interfaces/i-openapi-schema.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
-import { openApiSchemaObjectSchema } from '../schemas/openapi-document.schema.js';
+import {
+  openApiParameterObjectSchema,
+  openApiRequestBodyObjectSchema,
+  openApiResponseObjectSchema,
+  openApiSchemaObjectSchema,
+} from '../schemas/openapi-document.schema.js';
 import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import type { SpecPointerService } from './spec-pointer.service.js';
 
@@ -18,6 +26,9 @@ import type { SpecPointerService } from './spec-pointer.service.js';
  */
 export class ReferenceResolverService {
   private readonly validateSchema: ValidateFunction<IOpenApiSchema>;
+  private readonly validateParameter: ValidateFunction<IOpenApiParameter>;
+  private readonly validateRequestBody: ValidateFunction<IOpenApiRequestBody>;
+  private readonly validateResponse: ValidateFunction<IOpenApiResponse>;
 
   /**
    * @param ajv - the shared Ajv instance. It must allow union types.
@@ -30,6 +41,9 @@ export class ReferenceResolverService {
     private readonly specDiagnosticService: SpecDiagnosticService,
   ) {
     this.validateSchema = ajv.compile<IOpenApiSchema>(openApiSchemaObjectSchema);
+    this.validateParameter = ajv.compile<IOpenApiParameter>(openApiParameterObjectSchema);
+    this.validateRequestBody = ajv.compile<IOpenApiRequestBody>(openApiRequestBodyObjectSchema);
+    this.validateResponse = ajv.compile<IOpenApiResponse>(openApiResponseObjectSchema);
   }
 
   /**
@@ -53,10 +67,71 @@ export class ReferenceResolverService {
     reference: string,
     collector: DiagnosticCollector,
   ): IOpenApiSchema | null {
+    return this.resolveWith(spec, reference, this.validateSchema, collector);
+  }
+
+  /**
+   * Looks a reference up in the spec as a parameter: the target may be anywhere in the spec, for
+   * example `#/paths/~1a/get/parameters/0` (F1).
+   *
+   * @param spec - the spec the reference appears in.
+   * @param reference - the `$ref` value.
+   * @param collector - receives `OAS/ReferenceNotFound` when the reference does not resolve.
+   * @returns the parameter the reference points at, or `null` as `resolve` explains. One hop only.
+   */
+  resolveParameter(
+    spec: ISpecDocument,
+    reference: string,
+    collector: DiagnosticCollector,
+  ): IOpenApiParameter | null {
+    return this.resolveWith(spec, reference, this.validateParameter, collector);
+  }
+
+  /**
+   * Looks a reference up in the spec as a request body, wherever in the spec it points (F1).
+   *
+   * @param spec - the spec the reference appears in.
+   * @param reference - the `$ref` value.
+   * @param collector - receives `OAS/ReferenceNotFound` when the reference does not resolve.
+   * @returns the request body the reference points at, or `null` as `resolve` explains.
+   */
+  resolveRequestBody(
+    spec: ISpecDocument,
+    reference: string,
+    collector: DiagnosticCollector,
+  ): IOpenApiRequestBody | null {
+    return this.resolveWith(spec, reference, this.validateRequestBody, collector);
+  }
+
+  /**
+   * Looks a reference up in the spec as a response, wherever in the spec it points (F1).
+   *
+   * @param spec - the spec the reference appears in.
+   * @param reference - the `$ref` value.
+   * @param collector - receives `OAS/ReferenceNotFound` when the reference does not resolve.
+   * @returns the response the reference points at, or `null` as `resolve` explains.
+   */
+  resolveResponse(
+    spec: ISpecDocument,
+    reference: string,
+    collector: DiagnosticCollector,
+  ): IOpenApiResponse | null {
+    return this.resolveWith(spec, reference, this.validateResponse, collector);
+  }
+
+  /**
+   * Looks a reference up as the node `validate` accepts, and reports it when it points at nothing.
+   */
+  private resolveWith<TNode>(
+    spec: ISpecDocument,
+    reference: string,
+    validate: ValidateFunction<TNode>,
+    collector: DiagnosticCollector,
+  ): TNode | null {
     if (!reference.startsWith('#')) {
       return null;
     }
-    const target = this.lookUp(spec, reference);
+    const target = this.lookUpAs(spec, reference, validate);
     if (target === null) {
       this.specDiagnosticService.reportReferenceNotFound(
         collector,
@@ -89,6 +164,17 @@ export class ReferenceResolverService {
    *   that is not a schema, or at another document. One hop only, as `resolve`.
    */
   lookUp(spec: ISpecDocument, reference: string): IOpenApiSchema | null {
+    return this.lookUpAs(spec, reference, this.validateSchema);
+  }
+
+  /**
+   * Looks a local reference up as the node `validate` accepts, reporting nothing.
+   */
+  private lookUpAs<TNode>(
+    spec: ISpecDocument,
+    reference: string,
+    validate: ValidateFunction<TNode>,
+  ): TNode | null {
     if (!reference.startsWith('#')) {
       return null;
     }
@@ -97,7 +183,7 @@ export class ReferenceResolverService {
       return null;
     }
     const target = this.walk(spec.document, segments);
-    return this.validateSchema(target) ? target : null;
+    return validate(target) ? target : null;
   }
 
   /**

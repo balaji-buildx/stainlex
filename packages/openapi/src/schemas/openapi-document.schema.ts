@@ -275,3 +275,27 @@ export const versionProbeSchema: SchemaObject = {
     swaggerVersion: { type: ['string', 'number'] },
   },
 };
+
+/**
+ * The JSON Schema for one parameter object, used as a type guard when a `$ref` is resolved.
+ */
+export const openApiParameterObjectSchema: SchemaObject = {
+  $ref: '#/$defs/parameter',
+  $defs: openApiDefinitions,
+};
+
+/**
+ * The JSON Schema for one request body object, used as a type guard when a `$ref` is resolved.
+ */
+export const openApiRequestBodyObjectSchema: SchemaObject = {
+  $ref: '#/$defs/requestBody',
+  $defs: openApiDefinitions,
+};
+
+/**
+ * The JSON Schema for one response object, used as a type guard when a `$ref` is resolved.
+ */
+export const openApiResponseObjectSchema: SchemaObject = {
+  $ref: '#/$defs/response',
+  $defs: openApiDefinitions,
+};

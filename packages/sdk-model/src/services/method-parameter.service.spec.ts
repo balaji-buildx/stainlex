@@ -120,7 +120,11 @@ async function loadContext(
 const endpointAccountingService = new EndpointAccountingService(
   openapiModule.specPointerService,
   keyPathService,
-  new EndpointShapeService(openapiModule.specPointerService),
+  new EndpointShapeService(
+    openapiModule.specPointerService,
+    openapiModule.referenceResolverService,
+    schemaDiagnosticService,
+  ),
 );
 
 /**
@@ -136,10 +140,13 @@ function toEndpoint(
   path: string,
   pathItem: IOpenApiPathItem,
 ): IEndpoint {
-  const [endpoint] = endpointAccountingService.listEndpoints({
-    ...context.spec,
-    document: { ...context.spec.document, paths: { [path]: pathItem } },
-  });
+  const [endpoint] = endpointAccountingService.listEndpoints(
+    {
+      ...context.spec,
+      document: { ...context.spec.document, paths: { [path]: pathItem } },
+    },
+    context.collector,
+  );
   if (endpoint === undefined) {
     throw new Error(`${path} has no operation`);
   }

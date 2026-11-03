@@ -74,12 +74,17 @@ export function createSdkModelModule(
   configModule: IConfigModule,
 ): ISdkModelModule {
   const shared = createSharedServices(openapiModule, configModule);
-  const { keyPathService, modelNamingService, specPointerService } = shared;
+  const { keyPathService, modelNamingService, specPointerService, schemaDiagnosticService } =
+    shared;
   const specReachabilityService = new SpecReachabilityService(specPointerService);
   const endpointAccountingService = new EndpointAccountingService(
     specPointerService,
     keyPathService,
-    shared.endpointShapeService,
+    new EndpointShapeService(
+      specPointerService,
+      openapiModule.referenceResolverService,
+      schemaDiagnosticService,
+    ),
   );
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
@@ -170,7 +175,6 @@ function createSharedServices(
       schemaDiagnosticService,
       targetAttributeService,
     ),
-    endpointShapeService: new EndpointShapeService(specPointerService),
     parameterSerialisationService: new ParameterSerialisationService(
       schemaDiagnosticService,
       typeReferenceService,
