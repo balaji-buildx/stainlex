@@ -251,13 +251,42 @@ export class EndpointShapeService {
         this.schemaDiagnosticService.reportLoop(resolution.context, reference, isDirect);
         return null;
       }
-      const target = resolve(reference);
+      const target = this.resolveOnce(reference, resolve, resolution);
       if (target === null) {
         return null;
       }
       followedReferences.push(reference);
-      resolved = { node: target, specPointer: reference.slice('#'.length) };
+      resolved = { node: target, specPointer: this.toDecodedPointer(reference) };
     }
     return resolved;
+  }
+
+  /**
+   * Looks one `$ref` up, reporting it once per build however many operations use it.
+   *
+   * @returns the node, or `null` when the `$ref` points at nothing or at a node of another kind.
+   */
+  private resolveOnce<TNode>(
+    reference: string,
+    resolve: (reference: string) => TNode | null,
+    resolution: IEndpointResolution,
+  ): TNode | null {
+    const { reportedSchemaFindings } = resolution.context;
+    const findingKey = `OAS/ReferenceNotFound ${reference}`;
+    const target = reportedSchemaFindings.has(findingKey) ? null : resolve(reference);
+    if (target === null) {
+      reportedSchemaFindings.add(findingKey);
+    }
+    return target;
+  }
+
+  /**
+   * Turns a local `$ref` into the JSON pointer of its target: the fragment percent-decoded, as the
+   * lookup reads it, so a `$ref` into a templated path (`~1items~1%7Bid%7D`) locates its findings at
+   * the key the spec has.
+   */
+  private toDecodedPointer(reference: string): string {
+    const segments = this.specPointerService.parse(decodeURIComponent(reference.slice('#'.length)));
+    return this.specPointerService.format(segments ?? []);
   }
 }

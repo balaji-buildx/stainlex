@@ -67,7 +67,7 @@ export class ReferenceResolverService {
     reference: string,
     collector: DiagnosticCollector,
   ): IOpenApiSchema | null {
-    return this.resolveWith(spec, reference, this.validateSchema, collector);
+    return this.resolveAs(spec, reference, this.validateSchema, collector);
   }
 
   /**
@@ -84,7 +84,7 @@ export class ReferenceResolverService {
     reference: string,
     collector: DiagnosticCollector,
   ): IOpenApiParameter | null {
-    return this.resolveWith(spec, reference, this.validateParameter, collector);
+    return this.resolveAs(spec, reference, this.validateParameter, collector);
   }
 
   /**
@@ -100,7 +100,7 @@ export class ReferenceResolverService {
     reference: string,
     collector: DiagnosticCollector,
   ): IOpenApiRequestBody | null {
-    return this.resolveWith(spec, reference, this.validateRequestBody, collector);
+    return this.resolveAs(spec, reference, this.validateRequestBody, collector);
   }
 
   /**
@@ -116,13 +116,13 @@ export class ReferenceResolverService {
     reference: string,
     collector: DiagnosticCollector,
   ): IOpenApiResponse | null {
-    return this.resolveWith(spec, reference, this.validateResponse, collector);
+    return this.resolveAs(spec, reference, this.validateResponse, collector);
   }
 
   /**
-   * Looks a reference up as the node `validate` accepts, and reports it when it points at nothing.
+   * Looks a reference up as the node `validate` accepts, and reports it when it points at nothing or at a node of another kind.
    */
-  private resolveWith<TNode>(
+  private resolveAs<TNode>(
     spec: ISpecDocument,
     reference: string,
     validate: ValidateFunction<TNode>,
@@ -136,7 +136,7 @@ export class ReferenceResolverService {
       this.specDiagnosticService.reportReferenceNotFound(
         collector,
         this.specPointerService.locateNode(spec.positions, this.locateReference(spec, reference)),
-        `The reference '${reference}' points at nothing in this spec.`,
+        `The reference '${reference}' points at nothing, or at the wrong kind of node, in this spec.`,
       );
     }
     return target;

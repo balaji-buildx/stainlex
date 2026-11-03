@@ -4,6 +4,7 @@ import {
   isJsonMediaType,
   isParameterFilledBySdk,
   ParameterLocation,
+  UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
@@ -15,6 +16,11 @@ import { reservedLocalNames } from '../constants/reserved-local-names.constant.j
 import type { MethodShapeFactory } from '../interfaces/i-method-shape-factory.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/** The refusal each kind of part the SDK model could not describe becomes. */
+const unwritableKindByUnmodelledKind: Readonly<Record<UnmodelledShapeKind, UnwritableShapeKind>> = {
+  [UnmodelledShapeKind.jsonBodyWithoutFields]: UnwritableShapeKind.jsonBodyWithoutFields,
+};
 
 /**
  * Lists what about one method the TypeScript writer cannot write yet, for
@@ -59,9 +65,9 @@ export class MethodShapeService {
       ...(clientHttpHelperMethods.includes(method.httpMethod)
         ? []
         : [shape(UnwritableShapeKind.httpMethod, `HTTP method ${method.httpMethod}`)]),
-      ...method.unmodelledShapes.map(({ specPointer }) =>
+      ...method.unmodelledShapes.map(({ kind, specPointer }) =>
         shape(
-          UnwritableShapeKind.jsonBodyWithoutFields,
+          unwritableKindByUnmodelledKind[kind],
           'JSON request body with no named fields (a free-form object, one composing a model or a union, or no schema); M0 sends a body as named fields only',
           specPointer,
         ),

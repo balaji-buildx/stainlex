@@ -307,6 +307,10 @@ describe('loader-resolved $refs outside components (F1)', () => {
       '    post:',
       `      requestBody: { $ref: '${body}' }`,
       createOk,
+      '  /templated/{id}:',
+      '    get:',
+      '      parameters: [{ name: id, in: path, required: true }]',
+      "      responses: { '200': { description: OK } }",
       '  /other:',
       '    get:',
       '      parameters: [{ name: limit, in: query, schema: { type: integer } }]',
@@ -318,6 +322,7 @@ describe('loader-resolved $refs outside components (F1)', () => {
       'components:',
       '  schemas:',
       '    A: { type: object, properties: { b: { type: boolean } } }',
+      '    B: { type: object, description: not a response, properties: { c: { type: string } } }',
       '',
     ].join('\n');
   }
@@ -347,18 +352,11 @@ describe('loader-resolved $refs outside components (F1)', () => {
     expect(diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.error)).toEqual([]);
   });
 
-  it('a schema $ref to #/components/schemas/A/properties/b is followed', async () => {
+  it('a schema $ref to #/components/schemas/A/properties/b, in a response reached through paths, is followed', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
-      referencingSpec(otherParameter, otherBody, '#/components/responses/Nested').replace(
-        'components:\n',
-        [
-          'components:',
-          '  responses:',
-          '    Nested:',
-          '      description: OK',
-          "      content: { application/json: { schema: { $ref: '#/components/schemas/A/properties/b' } } }",
-          '',
-        ].join('\n'),
+      referencingSpec(otherParameter, otherBody, otherResponse).replace(
+        'application/json: { schema: { type: integer } }',
+        "application/json: { schema: { $ref: '#/components/schemas/A/properties/b' } }",
       ),
       itemsConfig,
     );
@@ -367,6 +365,38 @@ describe('loader-resolved $refs outside components (F1)', () => {
       primitive: PrimitiveKind.boolean,
     });
     expect(diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.error)).toEqual([]);
+  });
+
+  it('a $ref into a templated path is followed, and its findings sit at the decoded pointer', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      referencingSpec('#/paths/~1templated~1%7Bid%7D/get/parameters/0', otherBody, otherResponse),
+      itemsConfig,
+    );
+
+    const followed = findMethod(model, 'retrieve')?.parameters[1];
+    expect(followed?.wireName).toBe('id');
+    expect(followed?.specPointer).toBe('/paths/~1templated~1{id}/get/parameters/0');
+    expect(diagnostics.find(({ code }) => code === 'Parameter/MissingSchema')).toMatchObject({
+      location: { spec: { jsonPointer: '/paths/~1templated~1{id}/get/parameters/0' } },
+    });
+  });
+
+  it('a $ref to the wrong kind of node is OAS/ReferenceNotFound, not read as that kind', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      referencingSpec(
+        '#/components/schemas/A',
+        '#/components/schemas/A/properties/b',
+        '#/components/schemas/B',
+      ),
+      itemsConfig,
+    );
+
+    const wrongKind = diagnostics.filter(({ code }) => code === 'OAS/ReferenceNotFound');
+    expect(wrongKind.map(({ message }) => message).sort()).toEqual([
+      "The reference '#/components/schemas/A' points at nothing, or at the wrong kind of node, in this spec.",
+      "The reference '#/components/schemas/A/properties/b' points at nothing, or at the wrong kind of node, in this spec.",
+      "The reference '#/components/schemas/B' points at nothing, or at the wrong kind of node, in this spec.",
+    ]);
   });
 
   it('a dangling $ref is OAS/ReferenceNotFound and nothing is left unmodelled', async () => {
@@ -381,9 +411,9 @@ describe('loader-resolved $refs outside components (F1)', () => {
 
     const notFound = diagnostics.filter(({ code }) => code === 'OAS/ReferenceNotFound');
     expect(notFound.map(({ message }) => message).sort()).toEqual([
-      "The reference '#/components/parameters/Nope' points at nothing in this spec.",
-      "The reference '#/components/requestBodies/Nope' points at nothing in this spec.",
-      "The reference '#/components/responses/Nope' points at nothing in this spec.",
+      "The reference '#/components/parameters/Nope' points at nothing, or at the wrong kind of node, in this spec.",
+      "The reference '#/components/requestBodies/Nope' points at nothing, or at the wrong kind of node, in this spec.",
+      "The reference '#/components/responses/Nope' points at nothing, or at the wrong kind of node, in this spec.",
     ]);
     expect([
       findMethod(model, 'retrieve')?.unmodelledShapes,
@@ -424,7 +454,7 @@ describe('loader-resolved $refs outside components (F1)', () => {
       ],
       [
         'Schema/RecursiveMustBeModel',
-        '#/components/requestBodies/Ping contains itself but is not a declared model, so the recursion is typed unknown.',
+        '#/components/requestBodies/Ping refers back to itself through its own $refs, so it is ignored.',
       ],
     ]);
   });
