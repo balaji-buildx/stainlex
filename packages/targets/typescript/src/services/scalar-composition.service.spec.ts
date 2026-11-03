@@ -5,6 +5,7 @@ import {
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
   type IPropertyModel,
+  type IUnionTypeReference,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -90,7 +91,6 @@ const part = (
 describe('ScalarCompositionService', () => {
   it('has no outcome for a composition with no scalar part, which is an object as usual', () => {
     expect(service.resolveScalarComposition([part([])])).toBeNull();
-    expect(service.resolveScalarComposition([part([arrayOfString], [idProperty])])).toBeNull();
   });
 
   describe('of lists only (an allOf of arrays)', () => {
@@ -135,11 +135,54 @@ describe('ScalarCompositionService', () => {
       });
     });
 
-    it('is not decided when a list is composed with a part that is not a list', () => {
-      expect(
-        service.resolveScalarComposition([part([arrayOfString, emptyObject])])?.refusal,
-      ).toBeNull();
-      expect(service.resolveScalarComposition([part([arrayOfString], [idProperty])])).toBeNull();
+    it('ignores an empty object beside the lists, which says nothing about a value', () => {
+      const composed = service.resolveScalarComposition([part([arrayOfString, emptyObject])]);
+
+      expect(composed).toEqual({ valueType: arrayOfString, refusal: null });
+    });
+
+    it('refuses a list beside own properties, which no object literal satisfies', () => {
+      expect(service.resolveScalarComposition([part([arrayOfString], [idProperty])])).toEqual({
+        valueType: null,
+        refusal: 'a list is composed with own properties',
+      });
+    });
+  });
+
+  describe('of parts that are neither all lists nor all scalars', () => {
+    const unionOf = (...types: TypeReference[]): IUnionTypeReference => ({
+      kind: TypeReferenceKind.union,
+      variants: types.map((type) => ({
+        name: 'Variant',
+        type,
+        discriminatorValue: null,
+        deprecation: null,
+        reference: null,
+        excludedTargets: [],
+        namingOverrides: [],
+      })),
+      discriminatorProperty: null,
+      isNullable: false,
+      namingOverrides: [],
+    });
+    const notAllObjects = 'its parts are not all objects, lists or scalars';
+    const string = primitive(PrimitiveKind.string);
+
+    it('refuses two unions of non-objects, and a list beside a union', () => {
+      const textOrCount = unionOf(string, primitive(PrimitiveKind.integer));
+
+      expect(service.resolveScalarComposition([part([textOrCount, unionOf(string)])])).toEqual({
+        valueType: null,
+        refusal: notAllObjects,
+      });
+      expect(service.resolveScalarComposition([part([arrayOfString, textOrCount])])).toEqual({
+        valueType: null,
+        refusal: notAllObjects,
+      });
+    });
+
+    it('has no outcome for a union of objects, which spreads into the object literal', () => {
+      expect(service.resolveScalarComposition([part([unionOf(emptyObject)])])).toBeNull();
     });
   });
 

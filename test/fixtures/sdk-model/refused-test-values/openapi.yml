@@ -17,6 +17,27 @@ paths:
             allOf:
               - { type: array, items: { type: string, enum: [a] } }
               - { type: array, items: { type: string, enum: [b] } }
+        - name: list_with_fields
+          in: query
+          required: true
+          schema:
+            allOf:
+              - { type: array, items: { type: string } }
+              - { type: object, properties: { id: { type: string } } }
+        - name: crossed_unions
+          in: query
+          required: true
+          schema:
+            allOf:
+              - { oneOf: [{ type: string }, { type: integer }] }
+              - { oneOf: [{ type: boolean }, { type: number }] }
+        - name: crossed_list_counts
+          in: query
+          required: true
+          schema:
+            allOf:
+              - { type: array, minItems: 3, items: { type: string } }
+              - { type: array, maxItems: 2, items: { type: string } }
       responses:
         '204':
           description: Listed.

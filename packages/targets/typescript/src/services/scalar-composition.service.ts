@@ -12,21 +12,23 @@ import type { IComposedPart } from '../interfaces/i-composed-part.js';
 import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 
 /**
- * Decides what a composition (`allOf`) with a scalar part, or of lists only, is, so the type writer's intersection
- * `A & B`, the test value and the refusal of what no value satisfies read one rule.
+ * Decides what a composition (`allOf`) with a scalar part, of lists, or with a non-object part is,
+ * so the type writer's intersection `A & B`, the test value and the refusal of what no value
+ * satisfies read one rule.
  *
  * @remarks
  * Every method is pure: it reads what it is given and keeps no state.
  */
 export class ScalarCompositionService {
   /**
-   * Decides what a composition with a scalar part is: the one primitive or constant that satisfies
-   * every part (the intersection the type is written as), or why none is proved. This is the only
-   * place a composition of scalars is decided; the test value writer and the refusal both read it.
+   * Decides what a composition with a scalar part, or of lists, or with a part no object literal
+   * satisfies, is: the one primitive, constant or list that satisfies every part (the intersection
+   * the type is written as), or why none is proved. This is the only place such a composition is
+   * decided; the test value writer and the refusal both read it.
    *
    * @param parts - the parts the composition is written as, `ComposedTypeService.listPartMembers`.
-   * @returns the outcome, or `null` when no part is a primitive, an enum or a constant, so the
-   *   composition is an object as usual.
+   * @returns the outcome, or `null` when every part is object-shaped, so the composition is an
+   *   object as usual.
    */
   resolveScalarComposition(parts: readonly IComposedPart[]): IScalarComposition | null {
     const valueTypes = parts.flatMap((part) => part.valueTypes);
@@ -37,13 +39,7 @@ export class ScalarCompositionService {
     );
     const constrainingTypes = valueTypes.filter((type) => !this.isEmptyObject(type));
     if (scalars.length === 0) {
-      const lists = constrainingTypes.filter(
-        (type): type is IArrayTypeReference => type.kind === TypeReferenceKind.array,
-      );
-      const [first] = lists;
-      return hasMembers || first === undefined || lists.length < constrainingTypes.length
-        ? null
-        : this.narrowLists(first, lists);
+      return this.resolveWithoutScalars(constrainingTypes, hasMembers);
     }
     if (hasMembers || scalars.length < constrainingTypes.length) {
       return {
@@ -52,6 +48,50 @@ export class ScalarCompositionService {
       };
     }
     return this.narrowScalars(scalars);
+  }
+
+  /**
+   * Decides a composition with no scalar part: lists only are one list (`narrowLists`), a list
+   * beside own properties is refused, and any other part that is not an object (a union of
+   * non-objects, a list beside a union) is refused, because no object literal satisfies it.
+   *
+   * @param constrainingTypes - the parts' types that say something about a value.
+   * @param hasMembers - whether some part declares properties or extra properties.
+   * @returns the outcome, or `null` when every part is object-shaped, so it is an object as usual.
+   */
+  private resolveWithoutScalars(
+    constrainingTypes: readonly TypeReference[],
+    hasMembers: boolean,
+  ): IScalarComposition | null {
+    const lists = constrainingTypes.filter(
+      (type): type is IArrayTypeReference => type.kind === TypeReferenceKind.array,
+    );
+    const [first] = lists;
+    if (first !== undefined && lists.length === constrainingTypes.length) {
+      return hasMembers
+        ? { valueType: null, refusal: 'a list is composed with own properties' }
+        : this.narrowLists(first, lists);
+    }
+    return constrainingTypes.every((type) => this.isObjectShaped(type))
+      ? null
+      : { valueType: null, refusal: 'its parts are not all objects, lists or scalars' };
+  }
+
+  /**
+   * Whether a part is written as an object literal: an object, or a union whose every variant is
+   * an object or a model, which spreads into the literal.
+   */
+  private isObjectShaped(type: TypeReference): boolean {
+    if (type.kind === TypeReferenceKind.object) {
+      return true;
+    }
+    return (
+      type.kind === TypeReferenceKind.union &&
+      type.variants.every(
+        ({ type: variant }) =>
+          variant.kind === TypeReferenceKind.object || variant.kind === TypeReferenceKind.model,
+      )
+    );
   }
 
   /**

@@ -241,13 +241,13 @@ export class ComposedTypeService {
   }
 
   /**
-   * Decides what a composition with a scalar part is, from the parts it is written as
-   * (`ScalarCompositionService`).
+   * Decides what a composition with a scalar part, of lists, or with a non-object part is, from the
+   * parts it is written as (`ScalarCompositionService`).
    *
    * @param source - the composed type.
    * @param scope - where the type is written.
-   * @returns the outcome, or `null` when no part is a primitive, an enum or a constant, so the
-   *   composition is an object as usual.
+   * @returns the outcome, or `null` when every part is object-shaped, so the composition is an
+   *   object as usual.
    */
   resolveScalarComposition(
     source: IComposedTypeSource,
