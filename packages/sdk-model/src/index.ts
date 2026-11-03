@@ -10,6 +10,7 @@ export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.cons
 export { HttpMethod } from './enums/http-method.enum.js';
 export { PaginationKind } from './enums/pagination-kind.enum.js';
 export { ParameterLocation } from './enums/parameter-location.enum.js';
+export { QueryEncoding } from './enums/query-encoding.enum.js';
 export { PrimitiveKind } from './enums/primitive-kind.enum.js';
 export { CredentialRole } from './enums/credential-role.enum.js';
 export { SecuritySchemeKind } from './enums/security-scheme-kind.enum.js';

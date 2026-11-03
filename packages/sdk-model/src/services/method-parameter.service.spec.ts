@@ -20,6 +20,7 @@ import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
 import { BodyParameterService } from './body-parameter.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
+import { ParameterStyleService } from './parameter-style.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
@@ -50,6 +51,7 @@ const methodParameterService = new MethodParameterService({
     propertyExtensionService,
     openapiModule.specPointerService,
   ),
+  parameterStyleService: new ParameterStyleService(schemaDiagnosticService, keyPathService),
 });
 
 /** A method with no config keys of its own, so the defaults apply. */

@@ -44,6 +44,10 @@
  * `client_settings.opts.*.auth.role` and `client_settings.opts.*.nullable` are F11's and F10's (M1b task 42):
  * the part of the credentials an option supplies, and whether it may be left out.
  *
+ * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38, ruling
+ * R22): the default values, `comma` and `brackets`, are honoured; the SDK model refuses every other
+ * value with `Config/NotYetHonoured`, because a key listed here is not reported by its path.
+ *
  * The `pagination` keys and a method's `paginated` are F13's (M1b task 43): each scheme, single or in
  * a list, is read into the SDK model's page schemes, and its `request` and `response` fragments
  * with their `x-stainless-pagination-property` blocks are checked there. A single scheme's keys
@@ -66,6 +70,9 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.auth.security_scheme',
   'client_settings.opts.*.auth.role',
   'client_settings.opts.*.nullable',
+  'query_settings',
+  'query_settings.array_format',
+  'query_settings.nested_format',
   'resources.*.models',
   'resources.*.models.*',
   'resources.*.models.*.type',

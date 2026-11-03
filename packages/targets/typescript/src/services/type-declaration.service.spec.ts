@@ -320,6 +320,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
                 isNullable: false,
                 isNominal: false,
               },
+              queryEncoding: null,
               isRequired: true,
               isPositional: false,
               isSoftRequired: false,

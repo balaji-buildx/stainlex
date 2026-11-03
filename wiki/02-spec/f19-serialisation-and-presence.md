@@ -148,7 +148,7 @@ array-format vocabulary ([key mapping](../04-migration/key-mapping-config.md)).
 5. A response missing a required field parses leniently by default. In strict mode it raises the
    response-validation error.
 
-**M1b status** (2026-11-03, task 37, `in-progress`). Built in TypeScript: a query beside a body, and a path, query and body together, in one method; each field says where it travels when the params object mixes locations. Not built: the rest of this page, in particular `array_format` and `nested_format`, `deepObject` queries, `x-stainless-useDefault`, `x-stainless-empty-object`, non-path positionals, non-object bodies and header and cookie parameters (owner F10, F19 (M2)).
+**M1b status** (2026-11-04, task 38, `in-progress`). Built in TypeScript: a query beside a body, and a path, query and body together, in one method; each field says where it travels when the params object mixes locations (task 37). A query object is sent as `metadata[key]=value`, depth first in key order, and an array as `ids=a,b` (task 38); each query parameter carries the encoding its type gets (`comma` for an array, `brackets` for an object), and a `style`, `explode` or `allowReserved` that says something else raises `Parameter/StyleNotHonoured` (stainlex-only, Warning, [F4](f04-diagnostics.md)). Whether Stainless reads `style` at all is UNCONFIRMED ([Q22](../06-decisions/open-questions.md)). `query_settings.array_format: comma` and `nested_format: brackets`, the defaults, are honoured (ruling R22); every other value is `Config/NotYetHonoured`. Not built: `repeat`, `indices` and `dots`, `x-stainless-useDefault`, `x-stainless-empty-object`, non-path positionals, non-object bodies and header and cookie parameters (owner F10, F19 (M2)).
 
 ---
 

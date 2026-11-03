@@ -99,7 +99,7 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - `readOnly`/`writeOnly` are left out of inline request and response types (ruling F-d), but not
     inside a declared model used in a request, nor consistently inside a normalizer-V2 shared type used
     on both sides of the wire (M1a fix wave, I4);
-  - deepObject query objects (D41);
+  - `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`; refused with `Config/NotYetHonoured` since task 38);
   - `x-stainless-empty-object`, including on a `$ref`'d declared model (M58), and `x-stainless-useDefault`;
   - non-path positionals and non-object bodies.
 - [ ] F21 (M2): the SDK model carries no parameter descriptions, so a params field's doc comment is its

@@ -284,6 +284,12 @@ export class MethodParameterService {
           context,
           schemaLocation,
         ),
+        queryEncoding: this.parts.parameterStyleService.resolveQueryEncoding(
+          entry,
+          resolved,
+          location,
+          context,
+        ),
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,

@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { BodyParameterService } from '../services/body-parameter.service.js';
+import type { ParameterStyleService } from '../services/parameter-style.service.js';
 import type { PropertyExtensionService } from '../services/property-extension.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
 
@@ -23,4 +24,6 @@ export interface IMethodParameterParts {
   specPointerService: SpecPointerService;
   /** Builds the request body's parameters. */
   bodyParameterService: BodyParameterService;
+  /** Resolves each query parameter's encoding and reports a `style` that is not honoured. */
+  parameterStyleService: ParameterStyleService;
 }

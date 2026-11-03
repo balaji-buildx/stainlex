@@ -1,6 +1,7 @@
 import type { JsonValue } from '@stainlex/config';
 
 import type { ParameterLocation } from '../enums/parameter-location.enum.js';
+import type { QueryEncoding } from '../enums/query-encoding.enum.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
@@ -21,6 +22,14 @@ export interface IParameterModel {
   location: ParameterLocation;
   /** The parameter's type. */
   type: TypeReference;
+  /**
+   * How a query parameter's array or object value is written into the query string: an array
+   * `comma`, an object `brackets`, the encodings Stainless's defaults send whatever `style` and
+   * `explode` the spec declares (a pair that differs raises `Parameter/StyleNotHonoured`; F19).
+   * `null` for a parameter outside the query, a body field, and a query parameter that is neither an
+   * array nor an object.
+   */
+  queryEncoding: QueryEncoding | null;
   /** Whether the caller must supply it. A path parameter always must. */
   isRequired: boolean;
   /**

@@ -15,6 +15,12 @@ export interface IOpenApiParameter {
   in?: string;
   required?: boolean;
   description?: string;
+  /** How the value is serialised: `form` by default for a query or cookie parameter, else `simple`. */
+  style?: string;
+  /** Whether an array or object is written as one entry per member (OpenAPI 3). */
+  explode?: boolean;
+  /** Whether reserved characters in a query value are left unencoded (OpenAPI 3). */
+  allowReserved?: boolean;
   schema?: IOpenApiSchema;
   /**
    * The parameter's value by media type, which OpenAPI 3 allows in place of `schema` for a
