@@ -328,6 +328,41 @@ describe('ExtensionScanService', () => {
     ]);
   });
 
+  it('a wrong-typed x-stainless-param is OAS/ExtensionShapeInvalid at its key, not dropped', async () => {
+    const diagnostics = await scan([
+      'paths:',
+      '  /a:',
+      '    post:',
+      '      requestBody:',
+      '        content:',
+      '          application/json:',
+      '            schema: { type: object, x-stainless-param: 5 }',
+      '      responses: { "204": { description: ok } }',
+      '  /b:',
+      '    post:',
+      '      requestBody:',
+      '        content:',
+      '          application/json:',
+      '            schema: { type: object, x-stainless-param: true }',
+      '      responses: { "204": { description: ok } }',
+    ]);
+
+    expect(
+      diagnostics.map(({ code, message, location }) => [code, message, location.spec?.line]),
+    ).toEqual([
+      [
+        'OAS/ExtensionShapeInvalid',
+        'x-stainless-param must be a name or false, so it is ignored.',
+        9,
+      ],
+      [
+        'OAS/ExtensionShapeInvalid',
+        'x-stainless-param must be a name or false, so it is ignored.',
+        16,
+      ],
+    ]);
+  });
+
   it('does not read x-stainless keys inside an example or a property that is named like one', async () => {
     const diagnostics = await scan([
       'paths: {}',

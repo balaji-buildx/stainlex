@@ -35,4 +35,8 @@ export const extensionShapeRules: Readonly<Record<ExtensionShape, IExtensionShap
     isSatisfiedBy: (value) =>
       Array.isArray(value) && value.every((item: unknown) => typeof item === 'string'),
   },
+  [ExtensionShape.nameOrFalse]: {
+    description: 'a name or false',
+    isSatisfiedBy: (value) => value === false || (typeof value === 'string' && value !== ''),
+  },
 };

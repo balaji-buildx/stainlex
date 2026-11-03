@@ -12,7 +12,9 @@ import type { IExtensionDefinition } from '../interfaces/i-extension-definition.
  * not Stainless-prefixed but is catalogued (S11). A row's `shape` is `null` when its owner has a code
  * of its own for a malformed value: `Method/XStainlessInvalidSyntax`, `Model/XStainlessInvalidSyntax`
  * and the three `Terraform/XStainless…Invalid` codes. `x-stainless-examples` is a mapping or a
- * sequence of them, as the catalogue reference documents.
+ * sequence of them, as the catalogue reference documents. `x-stainless-param` is `false` or a name
+ * string, as the extensions reference documents ([X]); F8's table says "bool or string", and `true`
+ * has no documented meaning, so it is refused with the other wrong kinds.
  */
 export const extensionCatalogue: readonly IExtensionDefinition[] = [
   {
@@ -51,7 +53,7 @@ export const extensionCatalogue: readonly IExtensionDefinition[] = [
     name: 'x-stainless-param',
     placements: [ExtensionPlacement.requestBodySchema, ExtensionPlacement.parameter],
     owner: 'F7',
-    shape: null,
+    shape: ExtensionShape.nameOrFalse,
   },
   {
     name: 'x-stainless-empty-object',
