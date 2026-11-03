@@ -16,9 +16,6 @@ import { typeNameCategory } from '../constants/type-name-category.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
-/** What separates the words of a snake_case or kebab-case `type_name`, which is then cased. */
-const wordSeparatorPattern = /[^A-Za-z0-9]/;
-
 /**
  * Honours the `typescript` `type_name` of `x-stainless-naming` on a declared model (F7, F8): the
  * writer writes a copy of the SDK model with each such model renamed. `NamingOverrideShapeService`
@@ -29,10 +26,11 @@ const wordSeparatorPattern = /[^A-Za-z0-9]/;
  *   (model references, aliases, `param_model` links, compositions, union variants named for the
  *   model, and the namespace its nested types live in), because the writer writes a renamed copy
  *   of the SDK model. Other targets' entries are carried and change nothing here (D31).
- * - A `type_name` that is one word (`PostalAddress`, `iOSDevice`) is used as written. One with word
- *   separators (`postal_address`) is PascalCased with the SDK's casing, so a `custom_casings` term
- *   in it wins over its spelling there (ruling M76 as applied by task 33, UNCONFIRMED: no source
- *   states the precedence, and a one-word name cannot be split into terms reliably).
+ * - A `type_name` is PascalCased with the SDK's casing, as every type name is: `custom_casings` and
+ *   the initialisms win over its spelling (`widget` is `Widget`, `api` is `API`, `acme` under
+ *   `acme: {pascal: ACME}` is `ACME`). This is ruling M76, "config wins" (Q14), UNCONFIRMED: no
+ *   source states the precedence. Within one word only the first letter is re-cased, so
+ *   `iOSDevice` becomes `IOSDevice`; a type name never starts lower-case.
  * - It keeps one memo of the renamed copies, keyed by the SDK model, so `findUnwritableShapes` and
  *   `write` rename one model once. The copy is a pure function of the model.
  */
@@ -78,8 +76,8 @@ export class NamingOverrideService {
   }
 
   /**
-   * The TypeScript name a model's overrides give it: one word as written, else PascalCased with
-   * the SDK's casing; `null` when they give none.
+   * The TypeScript name a model's overrides give it, PascalCased with the SDK's casing, or `null`
+   * when they give none.
    */
   private resolveTypeName(
     namingOverrides: readonly INamingOverrideModel[],
@@ -88,12 +86,8 @@ export class NamingOverrideService {
     const override = namingOverrides.find(
       ({ target, category }) => target === typescriptTarget && category === typeNameCategory,
     );
-    if (override === undefined) {
-      return null;
-    }
-    const isOneWord = !wordSeparatorPattern.test(override.name);
-    return isOneWord
-      ? override.name
+    return override === undefined
+      ? null
       : this.typeScriptNamingService.toPascalCase(override.name, casing);
   }
 

@@ -114,9 +114,10 @@ ${extensions.multipartMediaType ?? ''}            schema: { type: object, proper
  * Builds a spec's SDK model through the real pipeline.
  *
  * @param specYaml - the spec.
+ * @param configLines - top-level lines appended to the config, ending in a newline; none by default.
  * @returns the SDK model.
  */
-async function buildModel(specYaml: string): Promise<ISdkModel> {
+async function buildModel(specYaml: string, configLines = ''): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
@@ -137,7 +138,7 @@ async function buildModel(specYaml: string): Promise<ISdkModel> {
       '    methods:',
       '      list: get /widgets',
       '      create: post /widgets',
-      '',
+      configLines,
     ].join('\n'),
   );
   const collector = new DiagnosticCollector(diagnosticCatalogue);
@@ -254,15 +255,18 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
   });
 
   it.each([
-    ['iOSWidget', 'iOSWidget'],
-    ['api_widget', 'APIWidget'],
+    ['widget', '', 'Widget'],
+    ['api', '', 'API'],
+    ['api_widget', '', 'APIWidget'],
+    ['acme', 'custom_casings:\n  acme: { pascal: ACME }\n', 'ACME'],
   ])(
-    'a typescript type_name %s names the model %s: one word verbatim, snake_case cased with the SDK casing',
-    async (typeName, expected) => {
+    'a typescript type_name %s is cased as every name is, custom_casings and initialisms included (M76)',
+    async (typeName, configLines, expected) => {
       const model = await buildModel(
         widgetSpec({
           widget: `      x-stainless-naming: { typescript: { type_name: ${typeName} } }\n`,
         }),
+        configLines,
       );
       const files = await typeScriptWriter.write(model, context);
 

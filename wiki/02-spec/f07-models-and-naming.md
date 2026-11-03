@@ -213,8 +213,9 @@ TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
   `additionalProperties` (D41), M1b; until then the writer refuses each with
   `Unsupported/NotYetWritten`. M1b task 33 honours a declared model's `x-stainless-naming`
   `typescript` `type_name`, which renames the model at every use; any other TypeScript override is
-  refused until M2. A one-word `type_name` is used as written, and a snake_case or kebab-case one is
-  PascalCased with `custom_casings` (UNCONFIRMED, M76 as applied by task 33);
+  refused until M2. The `type_name` is PascalCased with the SDK's casing, as every type name is,
+  so `custom_casings` and the initialisms win (`api` is `API`; UNCONFIRMED, M76 and Q14, "config
+  wins"). Within one word only the first letter is re-cased (`iOSDevice` is `IOSDevice`);
 - M1b task 36 must call `TypeReferenceService.fingerprintSchema`, for the schemas `deduplicate`
   lists, or delete it together with its `fingerprints` cache: since task 33 (ruling R8) nothing
   calls it;
