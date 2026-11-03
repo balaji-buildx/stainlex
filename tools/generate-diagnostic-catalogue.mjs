@@ -68,6 +68,14 @@ function readTableRows(source, heading) {
       `A row of the table under "${heading}" is wrapped or malformed: "${strayLine}".`,
     );
   }
+  // A row after a blank line inside the section would be dropped the same way.
+  const rowAfterTable =
+    tableEnd === -1 ? undefined : lines.slice(tableEnd).find((line) => line.startsWith('| `'));
+  if (rowAfterTable !== undefined) {
+    throw new Error(
+      `A row under "${heading}" follows a blank line that ends its table: "${rowAfterTable}".`,
+    );
+  }
   return tableLines.map((line) =>
     line
       .split('|')
