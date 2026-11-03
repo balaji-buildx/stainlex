@@ -1,14 +1,22 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
+import type { ITypeScope } from './i-type-scope.js';
+
 /**
  * What deriving a test value depends on besides the type: whether to fill optional fields, the SDK
- * model to look a referenced model up in, and the models already being filled.
+ * model to look a referenced model up in, the scope the value is written in, and the models already
+ * being filled.
  */
 export interface ITestValueContext {
   /** Whether optional properties are filled as well as required ones. */
   includesOptional: boolean;
   /** The SDK model, to look a referenced model up. */
   model: ISdkModel;
+  /**
+   * Where the value is written. A test sends a request, so a reference to a model with a params
+   * model is filled from the params model; inside a declared model the position is its authored one.
+   */
+  typeScope: ITypeScope;
   /** The models being filled, outermost first, which ends a model that contains itself. */
   modelsInProgress: readonly string[];
 }

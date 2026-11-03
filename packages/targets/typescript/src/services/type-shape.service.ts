@@ -1,5 +1,4 @@
 import {
-  type IModelDefinition,
   type IObjectTypeReference,
   type TypeReference,
   TypeReferenceKind,
@@ -10,10 +9,12 @@ import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
 import type { ComposedTypeService } from './composed-type.service.js';
 import type { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
+import type { TypePositionService } from './type-position.service.js';
 
 /**
  * Lists what a type, an object or a namespace of nested types cannot hold when the TypeScript
@@ -26,14 +27,16 @@ import type { TypeDeclarationService } from './type-declaration.service.js';
  */
 export class TypeShapeService implements ITypeShapeLister {
   /**
-   * @param typeDeclarationService - lists the models a type uses, as the writer imports them.
+   * @param typeDeclarationService - spells a property's type, as the writer writes it.
    * @param nestedTypeDeclarationService - walks the nested types a namespace declares.
    * @param composedTypeService - lists the properties a composition declares with different types.
+   * @param typePositionService - lists the models a type uses, as the writer imports them.
    */
   constructor(
     private readonly typeDeclarationService: TypeDeclarationService,
     private readonly nestedTypeDeclarationService: NestedTypeDeclarationService,
     private readonly composedTypeService: ComposedTypeService,
+    private readonly typePositionService: TypePositionService,
   ) {}
 
   /**
@@ -42,20 +45,20 @@ export class TypeShapeService implements ITypeShapeLister {
    *
    * @param subject - what the object is, for example `model Account`.
    * @param root - the composed object or model.
-   * @param definitions - every declared model by name.
+   * @param scope - where the object is written, and every declared model by name.
    * @param specPointer - the spec node that locates a finding, or `null`.
    * @returns one shape per such property.
    */
   listConflictShapes(
     subject: string,
     root: IComposedTypeSource,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    scope: ITypeScope,
     specPointer: string | null,
   ): IUnwritableShape[] {
     return this.composedTypeService.listConflictShapes(
       subject,
       root,
-      { definitions, renderer: this.typeDeclarationService },
+      { typeScope: scope, renderer: this.typeDeclarationService },
       specPointer,
     );
   }
@@ -65,27 +68,27 @@ export class TypeShapeService implements ITypeShapeLister {
    *
    * @param subject - what holds the type, for example `the response of method accounts.list`.
    * @param type - the type to search.
-   * @param definitions - every declared model by name.
+   * @param scope - where the object is written, and every declared model by name.
    * @param specPointer - the spec node that locates a finding, or `null`.
    * @returns one shape per such property.
    */
   listTypeConflictShapes(
     subject: string,
     type: TypeReference,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    scope: ITypeScope,
     specPointer: string | null,
   ): IUnwritableShape[] {
     return this.composedTypeService.listTypeConflictShapes(
       subject,
       type,
-      { definitions, renderer: this.typeDeclarationService },
+      { typeScope: scope, renderer: this.typeDeclarationService },
       specPointer,
     );
   }
 
   /** {@inheritDoc ITypeShapeLister.listModelNames} */
-  listModelNames(reference: TypeReference): string[] {
-    return this.typeDeclarationService.listModelNames(reference);
+  listModelNames(reference: TypeReference, scope: ITypeScope): string[] {
+    return this.typePositionService.listModelNames(reference, scope);
   }
 
   /**
@@ -95,10 +98,15 @@ export class TypeShapeService implements ITypeShapeLister {
    * @param rootName - the named type, for example `AccountCreateParams`.
    * @param holders - its properties, or the union it is, whose named inline objects are declared, at
    *   every depth.
+   * @param scope - where the named type is written.
    * @returns the shapes, nested type by nested type, depth first.
    */
-  listNestedShapes(rootName: string, holders: readonly INestedTypeHolder[]): IUnwritableShape[] {
-    return this.nestedTypeDeclarationService.listNestedShapes(rootName, holders, this);
+  listNestedShapes(
+    rootName: string,
+    holders: readonly INestedTypeHolder[],
+    scope: ITypeScope,
+  ): IUnwritableShape[] {
+    return this.nestedTypeDeclarationService.listNestedShapes(rootName, holders, scope, this);
   }
 
   /** {@inheritDoc ITypeShapeLister.listTypeShapes} */

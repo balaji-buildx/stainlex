@@ -8,6 +8,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 
 /** The open string a union of string literals ends with, so an editor still offers the literals. */
 const openStringType = '(string & {})';
@@ -70,15 +71,16 @@ export class LiteralTypeService {
    *
    * @param reference - the union.
    * @param renderer - writes each variant's type.
+   * @param scope - where the union is written, which its variants are written in.
    * @returns the union without `| null` when the union is itself nullable (`renderType` adds it),
    *   else with one when any variant is nullable; for example `'a' | 'b' | (string & {})`.
    */
-  renderUnion(reference: IUnionTypeReference, renderer: ITypeRenderer): string {
+  renderUnion(reference: IUnionTypeReference, renderer: ITypeRenderer, scope: ITypeScope): string {
     const types = reference.variants.map(({ type }) => type);
     const nullSuffix =
       !reference.isNullable && types.some((type) => type.isNullable) ? ' | null' : '';
     const render = (list: readonly TypeReference[]): string[] =>
-      list.map((type) => renderer.renderType({ ...type, isNullable: false }));
+      list.map((type) => renderer.renderType({ ...type, isNullable: false }, scope));
     const literals = types.filter((type) => this.isStringLiteral(type));
     const openStrings = types.filter((type) => this.isOpenString(type));
     if (literals.length === 0 || openStrings.length === 0) {

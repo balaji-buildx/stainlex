@@ -23,6 +23,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { UnwritableShapeKind } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { TypePosition } from '../enums/type-position.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { ComposedTypeService } from './composed-type.service.js';
@@ -31,6 +32,7 @@ import { NestedTypeDeclarationService } from './nested-type-declaration.service.
 import { MethodShapeService } from './method-shape.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
+import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 import { TypeShapeService } from './type-shape.service.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
@@ -43,19 +45,22 @@ const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingServi
 const nestedTypeDeclarationService = new NestedTypeDeclarationService(
   new SourceFileRendererService(),
 );
-const typeDeclarationService = new TypeDeclarationService(
+const typePositionService = new TypePositionService();
+const typeDeclarationService = new TypeDeclarationService({
   typeScriptNamingService,
   nestedTypeDeclarationService,
-  new LiteralTypeService(),
-  new ComposedTypeService(),
-);
+  literalTypeService: new LiteralTypeService(),
+  composedTypeService: new ComposedTypeService(typePositionService),
+  typePositionService,
+});
 const typeShapeService = new TypeShapeService(
   typeDeclarationService,
   nestedTypeDeclarationService,
-  new ComposedTypeService(),
+  new ComposedTypeService(typePositionService),
+  typePositionService,
 );
-/** The declared models, for a declaration that composes none. */
-const noModels: readonly IModelDefinition[] = [];
+/** A response scope over no declared models, for a declaration that composes none. */
+const noModelsScope = typePositionService.buildScope(TypePosition.response, []);
 const text: IPrimitiveTypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.string,
@@ -191,7 +196,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   it("a declared enum model writes export type StopReason = 'end_turn' | 'max_tokens'", () => {
     const declaration = typeDeclarationService.buildModelDeclaration(
       buildModelOf('StopReason', buildStringEnum(['end_turn', 'max_tokens'], false)),
-      noModels,
+      noModelsScope,
     );
 
     expect(declaration).toMatchObject({
@@ -212,7 +217,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         maxItems: null,
         isNullable: false,
       }),
-      noModels,
+      noModelsScope,
     );
 
     expect(declaration).toMatchObject({
@@ -230,11 +235,11 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       isNominal: false,
     });
 
-    expect(typeDeclarationService.buildModelDeclaration(constantModel, noModels).initializer).toBe(
-      "'model'",
-    );
     expect(
-      typeDeclarationService.buildModelDeclaration(buildModelOf('Label', text), noModels)
+      typeDeclarationService.buildModelDeclaration(constantModel, noModelsScope).initializer,
+    ).toBe("'model'");
+    expect(
+      typeDeclarationService.buildModelDeclaration(buildModelOf('Label', text), noModelsScope)
         .initializer,
     ).toBe('string');
   });
@@ -429,9 +434,11 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       description: null,
       ...carriedNone,
     };
-    const [namespace] = typeDeclarationService.buildNestedNamespaces('ThingCreateParams', [
-      property,
-    ]);
+    const [namespace] = typeDeclarationService.buildNestedNamespaces(
+      'ThingCreateParams',
+      [property],
+      noModelsScope,
+    );
     const withExtras = { ...address, additionalProperties: text };
 
     expect(typeDeclarationService.renderType(address)).toBe('ThingCreateParams.Address');
@@ -440,7 +447,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     ]);
     expect(
       typeShapeService
-        .listNestedShapes('ThingCreateParams', [{ ...property, type: withExtras }])
+        .listNestedShapes('ThingCreateParams', [{ ...property, type: withExtras }], noModelsScope)
         .map(({ kind, description }) => [kind, description]),
     ).toEqual([
       [
@@ -464,9 +471,11 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       composedModels: [{ kind: TypeReferenceKind.model, name: 'Place', isNullable: false }],
       nestedName: { parentNames: ['ThingCreateParams'], name: 'Address' },
     };
-    const [namespace] = typeDeclarationService.buildNestedNamespaces('ThingCreateParams', [
-      { type: address, specPointer: null },
-    ]);
+    const [namespace] = typeDeclarationService.buildNestedNamespaces(
+      'ThingCreateParams',
+      [{ type: address, specPointer: null }],
+      noModelsScope,
+    );
 
     expect(namespace?.members.map(({ code }) => code)).toEqual([
       'export type Address = Place & {\n/**\n * The street.\n */\nline1: string;\n};',
@@ -525,7 +534,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       specPointer: '/components/schemas/Card/properties/merchant',
     };
 
-    const shapes = typeShapeService.listNestedShapes('Card', [merchantProperty]);
+    const shapes = typeShapeService.listNestedShapes('Card', [merchantProperty], noModelsScope);
     const shape = requireShape(shapes, UnwritableShapeKind.hiddenModel);
 
     expect(shapes).toHaveLength(1);

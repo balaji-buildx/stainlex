@@ -3,6 +3,7 @@ import type { MethodShapeService } from '../services/method-shape.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
 import type { TypeDeclarationService } from '../services/type-declaration.service.js';
+import type { TypePositionService } from '../services/type-position.service.js';
 import type { TypeShapeService } from '../services/type-shape.service.js';
 
 /**
@@ -26,4 +27,6 @@ export interface IUnwritableShapeFinderParts {
   typeDeclarationService: TypeDeclarationService;
   /** Lists what a type, an object or a namespace of nested types cannot hold. */
   typeShapeService: TypeShapeService;
+  /** Builds the scope each type is written in, which says what a model is written as. */
+  typePositionService: TypePositionService;
 }

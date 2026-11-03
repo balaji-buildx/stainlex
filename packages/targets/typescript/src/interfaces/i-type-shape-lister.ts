@@ -1,6 +1,8 @@
 import type { IObjectTypeReference, TypeReference } from '@stainlex/sdk-model';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 
+import type { ITypeScope } from './i-type-scope.js';
+
 /**
  * What listing a namespace's unwritable nested types needs: what an object or a type cannot hold,
  * and the models a type uses.
@@ -48,7 +50,8 @@ export interface ITypeShapeLister {
    * Lists the declared models a type uses.
    *
    * @param reference - the type.
+   * @param scope - where the type is written.
    * @returns the model names, in the order they appear, possibly repeated.
    */
-  listModelNames(reference: TypeReference): string[];
+  listModelNames(reference: TypeReference, scope: ITypeScope): string[];
 }

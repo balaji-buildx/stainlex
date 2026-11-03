@@ -9,20 +9,24 @@ import {
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
+import { responseTypeScope } from '../constants/response-type-scope.constant.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
+import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const service = new LiteralTypeService();
-const renderer = new TypeDeclarationService(
-  new TypeScriptNamingService(new ModelNamingService()),
-  new NestedTypeDeclarationService(new SourceFileRendererService()),
-  service,
-  new ComposedTypeService(),
-);
+const typePositionService = new TypePositionService();
+const renderer = new TypeDeclarationService({
+  typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
+  nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
+  literalTypeService: service,
+  composedTypeService: new ComposedTypeService(typePositionService),
+  typePositionService,
+});
 const primitive = (kind: PrimitiveKind): IPrimitiveTypeReference => ({
   kind: TypeReferenceKind.primitive,
   primitive: kind,
@@ -103,7 +107,9 @@ describe('LiteralTypeService', () => {
       isNullable: false,
     });
 
-    expect(service.renderUnion(union, renderer)).toBe("'a' | 'b' | (string & {})");
+    expect(service.renderUnion(union, renderer, responseTypeScope)).toBe(
+      "'a' | 'b' | (string & {})",
+    );
   });
 
   it('a union of string constants and the string primitive is widened, other variants in spec order between', () => {
@@ -120,7 +126,9 @@ describe('LiteralTypeService', () => {
       constant('off'),
     );
 
-    expect(service.renderUnion(union, renderer)).toBe("'on' | 'off' | boolean | (string & {})");
+    expect(service.renderUnion(union, renderer, responseTypeScope)).toBe(
+      "'on' | 'off' | boolean | (string & {})",
+    );
   });
 
   it('a plain enum, and a union of an enum and a number, are not widened', () => {
@@ -129,9 +137,13 @@ describe('LiteralTypeService', () => {
       isNullable: false,
     };
 
-    expect(service.renderUnion(buildUnion(letters), renderer)).toBe("'a'");
+    expect(service.renderUnion(buildUnion(letters), renderer, responseTypeScope)).toBe("'a'");
     expect(
-      service.renderUnion(buildUnion(primitive(PrimitiveKind.integer), letters), renderer),
+      service.renderUnion(
+        buildUnion(primitive(PrimitiveKind.integer), letters),
+        renderer,
+        responseTypeScope,
+      ),
     ).toBe("number | 'a'");
   });
 
@@ -141,7 +153,7 @@ describe('LiteralTypeService', () => {
       { kind: TypeReferenceKind.model, name: 'ToolUseBlock', isNullable: false },
     );
 
-    expect(service.renderUnion({ ...union, isNullable: true }, renderer)).toBe(
+    expect(service.renderUnion({ ...union, isNullable: true }, renderer, responseTypeScope)).toBe(
       'TextBlock | ToolUseBlock',
     );
     expect(renderer.renderType({ ...union, isNullable: true })).toBe(

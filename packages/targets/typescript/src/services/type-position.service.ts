@@ -1,0 +1,126 @@
+import {
+  type IModelDefinition,
+  type IModelTypeReference,
+  type IObjectTypeReference,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+
+import { TypePosition } from '../enums/type-position.enum.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
+
+/**
+ * Decides which declared model a reference names in a position (F7, F21): a model with a
+ * `param_model` is written as that params model where a caller sends it, and unchanged where the
+ * API returns it.
+ *
+ * @remarks
+ * TypeScript's structural types need no conversion helper to pass a value from one to the other, so
+ * none is written. UNCONFIRMED (D38): the config reference describes `param_model` as generating
+ * conversion helpers, but no TypeScript SDK that uses it was found (erratum 29-R1, inactive).
+ *
+ * The swap happens once, at the reference a request position names. A declared model is written as
+ * its spec authors it, so a params model's own fields name the models its schema names, whatever
+ * their params models are. UNCONFIRMED (D38): whether a params model's fields map their models too.
+ *
+ * Every method is pure: it reads what it is given and keeps no state.
+ */
+export class TypePositionService {
+  /**
+   * Builds the scope a type is written in.
+   *
+   * @param position - where the type is written.
+   * @param models - every declared model of the SDK model.
+   * @returns the scope.
+   */
+  buildScope(position: TypePosition, models: readonly IModelDefinition[]): ITypeScope {
+    return {
+      position,
+      definitions: new Map(models.map((definition) => [definition.name, definition])),
+    };
+  }
+
+  /**
+   * Moves a scope to another position, keeping its models.
+   *
+   * @param scope - the scope.
+   * @param position - the new position.
+   * @returns the scope at that position.
+   */
+  changePosition(scope: ITypeScope, position: TypePosition): ITypeScope {
+    return { ...scope, position };
+  }
+
+  /**
+   * Names the model a reference writes: its params model in a request position when it has one,
+   * else its own name.
+   *
+   * @param name - the referenced model's name.
+   * @param scope - where the reference is written.
+   * @returns the name to write.
+   */
+  resolveModelName(name: string, scope: ITypeScope): string {
+    return scope.position === TypePosition.request
+      ? (scope.definitions.get(name)?.paramsModelName ?? name)
+      : name;
+  }
+
+  /**
+   * Names the models a composition writes: each composed model, or its params model in a request
+   * position.
+   *
+   * @param composedModels - the composed models, in `allOf` order.
+   * @param scope - where the composition is written.
+   * @returns the references to write, in the same order.
+   */
+  resolveComposedModels(
+    composedModels: readonly IModelTypeReference[],
+    scope: ITypeScope,
+  ): IModelTypeReference[] {
+    return composedModels.map((reference) => ({
+      ...reference,
+      name: this.resolveModelName(reference.name, scope),
+    }));
+  }
+
+  /**
+   * Lists the declared models a type reference uses as written in a position, so the file using it
+   * can import them.
+   *
+   * @param reference - the type to search.
+   * @param scope - where the type is written.
+   * @returns the model names, in the order they appear, possibly repeated.
+   */
+  listModelNames(reference: TypeReference, scope: ITypeScope): string[] {
+    switch (reference.kind) {
+      case TypeReferenceKind.primitive:
+        return [];
+      case TypeReferenceKind.model:
+        return [this.resolveModelName(reference.name, scope)];
+      case TypeReferenceKind.array:
+        return this.listModelNames(reference.items, scope);
+      case TypeReferenceKind.object:
+        return this.listObjectModelNames(reference, scope);
+      case TypeReferenceKind.union:
+        return reference.variants.flatMap((variant) => this.listModelNames(variant.type, scope));
+      case TypeReferenceKind.enum:
+      case TypeReferenceKind.constant:
+        return [];
+    }
+  }
+
+  /**
+   * Lists the declared models an inline object uses: those it composes, those its unmerged parts
+   * use, then its properties' and its extra properties'.
+   */
+  private listObjectModelNames(reference: IObjectTypeReference, scope: ITypeScope): string[] {
+    return [
+      ...this.resolveComposedModels(reference.composedModels, scope).map(({ name }) => name),
+      ...reference.unmergedTypes.flatMap((type) => this.listModelNames(type, scope)),
+      ...reference.properties.flatMap((property) => this.listModelNames(property.type, scope)),
+      ...(reference.additionalProperties === null
+        ? []
+        : this.listModelNames(reference.additionalProperties, scope)),
+    ];
+  }
+}

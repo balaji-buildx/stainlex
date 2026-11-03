@@ -1,13 +1,16 @@
 import { type IMethodModel, type IModelDefinition, type ISdkModel } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { responseTypeScope } from '../constants/response-type-scope.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
-
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
+import type { TypePositionService } from './type-position.service.js';
 
 /**
  * Declares the types a resource file (or `top-level.ts`) owns, and lists the models those types use:
@@ -17,15 +20,21 @@ import type { TypeDeclarationService } from './type-declaration.service.js';
  * An alias method reuses its target's types, so the types of a method and its aliases are declared
  * once, by the first of them the file writes: the target, or an alias when the target is excluded
  * from TypeScript (F6, acceptance 3).
+ *
+ * A model with a `param_model` is written as its params model in a method's params type, and the
+ * file imports the params model there; a declared model, a response type and a nested response type
+ * name the models their spec names (F7, F21).
  */
 export class ResourceTypeDeclarationService {
   /**
    * @param resourceLayoutService - lists the models TypeScript writes.
-   * @param typeDeclarationService - declares each type and lists the models a type uses.
+   * @param typeDeclarationService - declares each type.
+   * @param typePositionService - builds each type's scope and lists the models a type uses.
    */
   constructor(
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly typeDeclarationService: TypeDeclarationService,
+    private readonly typePositionService: TypePositionService,
   ) {}
 
   /**
@@ -55,10 +64,11 @@ export class ResourceTypeDeclarationService {
    * @returns the declarations, in the SDK model's order.
    */
   buildModelDeclarations(resourceName: string, model: ISdkModel): ITypeScriptDeclaration[] {
+    const scope = this.typePositionService.buildScope(TypePosition.response, model.models);
     return this.resourceLayoutService
       .listWrittenModels(resourceName, model)
       .flatMap((definition) => [
-        this.typeDeclarationService.buildModelDeclaration(definition, model.models),
+        this.typeDeclarationService.buildModelDeclaration(definition, scope),
         ...this.typeDeclarationService.buildNestedNamespaces(
           definition.name,
           definition.nonObjectType === null
@@ -70,6 +80,7 @@ export class ResourceTypeDeclarationService {
                 })),
               ]
             : [{ type: definition.nonObjectType, specPointer: definition.specPointer }],
+          scope,
         ),
       ]);
   }
@@ -79,7 +90,8 @@ export class ResourceTypeDeclarationService {
    * type, each with its nested types.
    *
    * @param methods - the written methods of one resource or of the client.
-   * @param model - the SDK model, whose interface models a params type may extend.
+   * @param model - the SDK model, whose interface models a params type may extend and whose models
+   *   have params models.
    * @returns the declarations; one set per method and its aliases.
    */
   buildMethodTypeDeclarations(
@@ -87,9 +99,10 @@ export class ResourceTypeDeclarationService {
     model: ISdkModel,
   ): ITypeScriptDeclaration[] {
     const declaringMethods = this.listDeclaringMethods(methods);
+    const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
     return [
       ...declaringMethods.flatMap((method) => this.buildResponseDeclarations(method)),
-      ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method, model.models)),
+      ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method, requestScope)),
     ];
   }
 
@@ -99,13 +112,15 @@ export class ResourceTypeDeclarationService {
    * @param ownModelsName - the resource name whose models the file declares, or `null` for none.
    * @param methods - the file's written methods.
    * @param model - the SDK model.
-   * @returns the model names, with repeats, in use order.
+   * @returns the model names, with repeats, in use order. A params type uses a model with a params
+   *   model as that params model; a response uses the model itself.
    */
   listUsedModelNames(
     ownModelsName: string | null,
     methods: readonly IMethodModel[],
     model: ISdkModel,
   ): string[] {
+    const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
     return [
       ...(ownModelsName === null
         ? []
@@ -115,10 +130,12 @@ export class ResourceTypeDeclarationService {
       ...methods.flatMap((method) => [
         ...(method.responseType === null
           ? []
-          : this.typeDeclarationService.listModelNames(method.responseType)),
-        ...method.paramsComposedModels.map(({ name }) => name),
+          : this.typePositionService.listModelNames(method.responseType, responseTypeScope)),
+        ...this.typePositionService
+          .resolveComposedModels(method.paramsComposedModels, requestScope)
+          .map(({ name }) => name),
         ...method.parameters.flatMap((parameter) =>
-          this.typeDeclarationService.listModelNames(parameter.type),
+          this.typePositionService.listModelNames(parameter.type, requestScope),
         ),
       ]),
     ];
@@ -177,14 +194,14 @@ export class ResourceTypeDeclarationService {
       ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
       ...definition.composedModels.map(({ name }) => name),
       ...definition.unmergedTypes.flatMap((type) =>
-        this.typeDeclarationService.listModelNames(type),
+        this.typePositionService.listModelNames(type, responseTypeScope),
       ),
       ...definition.properties.flatMap((property) =>
-        this.typeDeclarationService.listModelNames(property.type),
+        this.typePositionService.listModelNames(property.type, responseTypeScope),
       ),
       ...(definition.nonObjectType === null
         ? []
-        : this.typeDeclarationService.listModelNames(definition.nonObjectType)),
+        : this.typePositionService.listModelNames(definition.nonObjectType, responseTypeScope)),
     ];
   }
 
@@ -214,14 +231,15 @@ export class ResourceTypeDeclarationService {
       ...this.typeDeclarationService.buildNestedNamespaces(
         responseTypeName,
         this.typeDeclarationService.toResponseHolders(responseType, null),
+        responseTypeScope,
       ),
     ];
   }
 
-  /** Declares a method's params type when it has one. */
+  /** Declares a method's params type when it has one, written in a request scope. */
   private buildParamsDeclarations(
     { paramsTypeName, parameters, paramsComposedModels }: IMethodModel,
-    models: readonly IModelDefinition[],
+    requestScope: ITypeScope,
   ): ITypeScriptDeclaration[] {
     if (paramsTypeName === null) {
       return [];
@@ -232,11 +250,12 @@ export class ResourceTypeDeclarationService {
         paramsTypeName,
         fields,
         paramsComposedModels,
-        models,
+        requestScope,
       ),
       ...this.typeDeclarationService.buildNestedNamespaces(
         paramsTypeName,
         this.typeDeclarationService.toParamsProperties(fields),
+        requestScope,
       ),
     ];
   }

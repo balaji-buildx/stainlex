@@ -20,6 +20,7 @@ import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import { TestValueService } from './services/test-value.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
+import { TypePositionService } from './services/type-position.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
@@ -39,25 +40,19 @@ export function createTypescriptModule(): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
   const sourceFileRendererService = new SourceFileRendererService();
   const nestedTypeDeclarationService = new NestedTypeDeclarationService(sourceFileRendererService);
-  const [typeDeclarationService, testValueService, typeShapeService] = createTypeServices(
-    typeScriptNamingService,
-    nestedTypeDeclarationService,
-  );
+  const [typeDeclarationService, testValueService, typeShapeService, typePositionService] =
+    createTypeServices(typeScriptNamingService, nestedTypeDeclarationService);
   const prettierFormatter = new PrettierFormatter();
-  const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
-  const resourceMethodService = new ResourceMethodService(
-    typeScriptNamingService,
-    typeDeclarationService,
-  );
-  const resourceTypeDeclarationService = new ResourceTypeDeclarationService(
+  const [
     resourceLayoutService,
-    typeDeclarationService,
-  );
-  const resourceFileService = new ResourceFileService(
-    resourceLayoutService,
-    resourceTypeDeclarationService,
     resourceMethodService,
+    resourceTypeDeclarationService,
+    resourceFileService,
+  ] = createResourceServices(
+    typeScriptNamingService,
     sourceFileRendererService,
+    typeDeclarationService,
+    typePositionService,
   );
   const typeScriptWriter = new TypeScriptWriter({
     clientFileService: new ClientFileService(
@@ -75,6 +70,7 @@ export function createTypescriptModule(): ITypescriptModule {
       typeScriptNamingService,
       typeDeclarationService,
       testValueService,
+      typePositionService,
     ),
     resourceFileService,
     resourceIndexFileService: new ResourceIndexFileService(
@@ -87,7 +83,12 @@ export function createTypescriptModule(): ITypescriptModule {
     sourceFileRendererService,
     formatter: prettierFormatter,
     unwritableShapeFinderService: createUnwritableShapeFinderService(
-      { resourceLayoutService, resourceTypeDeclarationService, typeDeclarationService },
+      {
+        resourceLayoutService,
+        resourceTypeDeclarationService,
+        typeDeclarationService,
+        typePositionService,
+      },
       typeScriptNamingService,
       typeShapeService,
     ),
@@ -96,38 +97,95 @@ export function createTypescriptModule(): ITypescriptModule {
 }
 
 /**
+ * Wires the services that write a resource's file: the layout, the method writer, the type
+ * declarations and the file writer.
+ *
+ * @param typeScriptNamingService - cases method and file names.
+ * @param sourceFileRendererService - renders the file's declarations.
+ * @param typeDeclarationService - declares and writes the types.
+ * @param typePositionService - builds the scope each type is written in.
+ * @returns the layout, the method, the type declaration and the resource file services, in that
+ *   order.
+ */
+function createResourceServices(
+  typeScriptNamingService: TypeScriptNamingService,
+  sourceFileRendererService: SourceFileRendererService,
+  typeDeclarationService: TypeDeclarationService,
+  typePositionService: TypePositionService,
+): [
+  ResourceLayoutService,
+  ResourceMethodService,
+  ResourceTypeDeclarationService,
+  ResourceFileService,
+] {
+  const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
+  const resourceMethodService = new ResourceMethodService(
+    typeScriptNamingService,
+    typeDeclarationService,
+    typePositionService,
+  );
+  const resourceTypeDeclarationService = new ResourceTypeDeclarationService(
+    resourceLayoutService,
+    typeDeclarationService,
+    typePositionService,
+  );
+  return [
+    resourceLayoutService,
+    resourceMethodService,
+    resourceTypeDeclarationService,
+    new ResourceFileService(
+      resourceLayoutService,
+      resourceTypeDeclarationService,
+      resourceMethodService,
+      sourceFileRendererService,
+    ),
+  ];
+}
+
+/**
  * Wires the type writer, the test value writer and the type shape lister around one shared literal
- * writer and one shared composed type writer, so enums and constants are written as the same literals
- * in a declaration and in a generated test, and a composition is written and refused by one rule.
+ * writer, one shared composed type writer and one shared type position service, so enums and
+ * constants are written as the same literals in a declaration and in a generated test, a composition
+ * is written and refused by one rule, and a model is written as its params model in every request
+ * position by one rule.
  *
  * @param typeScriptNamingService - cases property names and option labels.
  * @param nestedTypeDeclarationService - declares the namespaces of nested types.
- * @returns the type declaration service, the test value service and the type shape service, in that
- *   order.
+ * @returns the type declaration service, the test value service, the type shape service and the
+ *   type position service, in that order.
  */
 function createTypeServices(
   typeScriptNamingService: TypeScriptNamingService,
   nestedTypeDeclarationService: NestedTypeDeclarationService,
-): [TypeDeclarationService, TestValueService, TypeShapeService] {
+): [TypeDeclarationService, TestValueService, TypeShapeService, TypePositionService] {
   const literalTypeService = new LiteralTypeService();
-  const composedTypeService = new ComposedTypeService();
-  const typeDeclarationService = new TypeDeclarationService(
+  const typePositionService = new TypePositionService();
+  const composedTypeService = new ComposedTypeService(typePositionService);
+  const typeDeclarationService = new TypeDeclarationService({
     typeScriptNamingService,
     nestedTypeDeclarationService,
     literalTypeService,
     composedTypeService,
-  );
+    typePositionService,
+  });
   return [
     typeDeclarationService,
-    new TestValueService(typeScriptNamingService, literalTypeService),
-    new TypeShapeService(typeDeclarationService, nestedTypeDeclarationService, composedTypeService),
+    new TestValueService(typeScriptNamingService, literalTypeService, typePositionService),
+    new TypeShapeService(
+      typeDeclarationService,
+      nestedTypeDeclarationService,
+      composedTypeService,
+      typePositionService,
+    ),
+    typePositionService,
   ];
 }
 
 /**
  * Wires the unwritable-shape finder with a shape lister beside each writer it shares rules with.
  *
- * @param writers - the layout, the resource type declarations and the type writer.
+ * @param writers - the layout, the resource type declarations, the type writer and the type position
+ *   service.
  * @param typeScriptNamingService - cases option and method names as the client class does.
  * @param typeShapeService - lists what a type, an object or a namespace of nested types cannot hold.
  * @returns the finder.
@@ -135,7 +193,10 @@ function createTypeServices(
 function createUnwritableShapeFinderService(
   writers: Pick<
     IUnwritableShapeFinderParts,
-    'resourceLayoutService' | 'resourceTypeDeclarationService' | 'typeDeclarationService'
+    | 'resourceLayoutService'
+    | 'resourceTypeDeclarationService'
+    | 'typeDeclarationService'
+    | 'typePositionService'
   >,
   typeScriptNamingService: TypeScriptNamingService,
   typeShapeService: TypeShapeService,

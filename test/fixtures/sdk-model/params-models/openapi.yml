@@ -1,0 +1,145 @@
+openapi: 3.1.0
+info:
+  title: Params API
+  version: 1.0.0
+paths:
+  /cards:
+    post:
+      operationId: createCard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [card]
+              properties:
+                card:
+                  $ref: '#/components/schemas/Card'
+                cards:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Card'
+                extras:
+                  type: object
+                  properties:
+                    owner:
+                      $ref: '#/components/schemas/Card'
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}:
+    get:
+      operationId: retrieveCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}/rename:
+    post:
+      operationId: renameCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Card'
+                - type: object
+                  properties:
+                    nickname:
+                      type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}/tags:
+    post:
+      operationId: addTag
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Tag'
+                - type: object
+                  properties:
+                    note:
+                      type: string
+      responses:
+        '204':
+          description: Tagged.
+components:
+  schemas:
+    Card:
+      type: object
+      description: A payment card, as a response returns it.
+      required: [id, number]
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+          description: The card number.
+        holder:
+          $ref: '#/components/schemas/Person'
+    CardParam:
+      type: object
+      description: A payment card, as a request sends it.
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: The card token.
+        label:
+          type: string
+    Person:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    PersonParam:
+      type: object
+      required: [fullName]
+      properties:
+        fullName:
+          type: string
+    Tag:
+      type: object
+      required: [label]
+      properties:
+        label:
+          type: string
+    TagParam:
+      type: object
+      properties:
+        label:
+          type: string

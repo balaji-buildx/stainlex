@@ -287,20 +287,18 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(shape.description).toMatch(/model Card: it is excluded from typescript/);
   });
 
-  it('refuses a model with a param_model, whose conversion helpers are not written yet', async () => {
+  it('writes a model with a param_model as its own interface and lists nothing for the link', async () => {
     const configPath = writeConfigVariant(
       '',
       cardModelEntry,
       "card: { openapi_uri: '#/components/schemas/Card', param_model: $shared.address }",
     );
+    const { shapes, files } = await buildFixture('openapi/models.yaml', configPath);
 
-    expect((await buildFixture('openapi/models.yaml', configPath)).shapes).toContainEqual(
-      expect.objectContaining({
-        kind: UnwritableShapeKind.paramsModel,
-        description: 'model Card: param_model Address needs conversion helpers',
-      }),
-    );
+    expect(shapes).toEqual([]);
+    expect(contentOf(files, 'src/resources/cards.ts')).toContain('export interface Card {');
   });
+
   it('writes nested inline objects as <Parent>.<Property> types in a namespace under their parent', async () => {
     const { files } = await buildFixture();
     const accountsFile = contentOf(files, 'src/resources/accounts.ts');

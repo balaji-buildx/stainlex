@@ -11,6 +11,7 @@ import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { INestedTypeDeclaration } from '../interfaces/i-nested-type-declaration.js';
 import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
@@ -39,15 +40,17 @@ export class NestedTypeDeclarationService {
    * @param rootName - the named type, for example `AccountCreateParams`.
    * @param holders - its properties, or the union it is, whose named inline objects are declared, at
    *   every depth.
+   * @param scope - where the named type is written, which its nested types' members are written in.
    * @param writer - writes each property.
    * @returns the namespace, or nothing when none holds a named object.
    */
   buildNestedNamespaces(
     rootName: string,
     holders: readonly INestedTypeHolder[],
+    scope: ITypeScope,
     writer: ITypeMemberWriter,
   ): ITypeScriptDeclaration[] {
-    const members = this.buildNestedMembers(rootName, holders, writer);
+    const members = this.buildNestedMembers(rootName, holders, scope, writer);
     if (members.length === 0) {
       return [];
     }
@@ -71,17 +74,18 @@ export class NestedTypeDeclarationService {
   private buildNestedMembers(
     parentPath: string,
     holders: readonly INestedTypeHolder[],
+    scope: ITypeScope,
     writer: ITypeMemberWriter,
   ): ITypeScriptMember[] {
     return this.listNestedObjects(holders).flatMap((object) => {
       const name = object.nestedName?.name ?? '';
       const path = `${parentPath}.${name}`;
-      const inner = this.buildNestedMembers(path, object.properties, writer);
+      const inner = this.buildNestedMembers(path, object.properties, scope, writer);
       const innerCode = inner.map(({ code }) => code).join('\n\n');
       return [
         {
           docComment: null,
-          code: this.renderNestedDeclaration(name, object, writer),
+          code: this.renderNestedDeclaration(name, object, scope, writer),
         },
         ...(inner.length === 0
           ? []
@@ -97,25 +101,31 @@ export class NestedTypeDeclarationService {
   private renderNestedDeclaration(
     name: string,
     object: IObjectTypeReference,
+    scope: ITypeScope,
     writer: ITypeMemberWriter,
   ): string {
     if (object.composedModels.length > 0 || object.unmergedTypes.length > 0) {
-      return `export type ${name} = ${writer.renderComposedObject(object)};`;
+      return `export type ${name} = ${writer.renderComposedObject(object, scope)};`;
     }
-    return `export interface ${name} {\n${this.renderMembers(object.properties, writer)}\n}`;
+    return `export interface ${name} {\n${this.renderMembers(object.properties, scope, writer)}\n}`;
   }
 
   /**
    * Writes the properties of an interface or an object type, each after its doc comment.
    *
    * @param properties - the properties.
+   * @param scope - where the properties are written.
    * @param writer - writes each property.
    * @returns the members, separated by a blank line.
    */
-  renderMembers(properties: readonly IPropertyModel[], writer: ITypeMemberWriter): string {
+  renderMembers(
+    properties: readonly IPropertyModel[],
+    scope: ITypeScope,
+    writer: ITypeMemberWriter,
+  ): string {
     return properties
       .map((property) => {
-        const member = writer.buildPropertyMember(property);
+        const member = writer.buildPropertyMember(property, scope);
         return `${this.sourceFileRendererService.renderDocComment(member.docComment)}${member.code}`;
       })
       .join('\n\n');
@@ -129,16 +139,20 @@ export class NestedTypeDeclarationService {
    * @param rootName - the named type, for example `AccountCreateParams`.
    * @param holders - its properties, or the union it is, whose named inline objects are declared, at
    *   every depth.
+   * @param scope - where the named type is written, which names the models its nested types use.
    * @param lister - lists what each nested object and member type cannot hold.
    * @returns the shapes, nested type by nested type, depth first.
    */
   listNestedShapes(
     rootName: string,
     holders: readonly INestedTypeHolder[],
+    scope: ITypeScope,
     lister: ITypeShapeLister,
   ): IUnwritableShape[] {
     const nestedTypes = this.listNestedTypes(rootName, holders);
-    const usedModelNames = nestedTypes.flatMap(({ object }) => lister.listModelNames(object));
+    const usedModelNames = nestedTypes.flatMap(({ object }) =>
+      lister.listModelNames(object, scope),
+    );
     return nestedTypes.flatMap(({ path, object, specPointer }) => {
       const name = object.nestedName?.name ?? '';
       const subject = `nested type ${path}`;

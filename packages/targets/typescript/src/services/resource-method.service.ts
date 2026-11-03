@@ -9,8 +9,11 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { paramsArgumentByLocation } from '../constants/params-argument-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
+import type { TypePositionService } from './type-position.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** A `{name}` segment of a path template. */
@@ -35,10 +38,12 @@ export class ResourceMethodService {
   /**
    * @param typeScriptNamingService - cases argument and method names.
    * @param typeDeclarationService - writes argument and response types.
+   * @param typePositionService - builds the request scope the arguments are written in.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly typeDeclarationService: TypeDeclarationService,
+    private readonly typePositionService: TypePositionService,
   ) {}
 
   /**
@@ -65,17 +70,18 @@ export class ResourceMethodService {
     clientReference: string,
   ): ITypeScriptMember {
     const { casing } = model;
+    const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
     const subject = `method ${ownerPath}.${method.name}`;
     const positional = method.parameters.filter((parameter) => parameter.isPositional);
     const paramsArgument = this.resolveParamsArgument(subject, method);
     const signature = [
       ...positional.map(
         (parameter) =>
-          `${this.typeScriptNamingService.toCamelCase(parameter.wireName, casing)}: ${this.typeDeclarationService.renderType(parameter.type)}`,
+          `${this.typeScriptNamingService.toCamelCase(parameter.wireName, casing)}: ${this.typeDeclarationService.renderType(parameter.type, requestScope)}`,
       ),
       ...(paramsArgument === null
         ? []
-        : [this.renderParamsArgument(subject, method, paramsArgument, model)]),
+        : [this.renderParamsArgument(subject, method, paramsArgument, requestScope)]),
       'options?: RequestOptions',
     ];
     const requestOptions =
@@ -197,7 +203,7 @@ export class ResourceMethodService {
     subject: string,
     method: IMethodModel,
     paramsArgument: string,
-    model: ISdkModel,
+    requestScope: ITypeScope,
   ): string {
     const { paramsTypeName } = method;
     if (paramsTypeName === null) {
@@ -210,7 +216,7 @@ export class ResourceMethodService {
     const hasRequiredField =
       this.typeDeclarationService.hasRequiredComposedProperty(
         method.paramsComposedModels,
-        model.models,
+        requestScope,
       ) ||
       method.parameters.some(
         (parameter) =>

@@ -1,12 +1,15 @@
-import { type IModelDefinition, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
+import { type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedConflictScope } from '../interfaces/i-composed-conflict-scope.js';
 import type { IComposedPart } from '../interfaces/i-composed-part.js';
 import type { IComposedPropertyDeclaration } from '../interfaces/i-composed-property-declaration.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { TypePositionService } from './type-position.service.js';
 
 /**
  * Writes `allOf` compositions and intersections as TypeScript (F7, F21), and lists the one
@@ -22,25 +25,35 @@ import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
  * `extends` for an interface model only. A part no object can merge (`unmergedTypes`) joins as
  * `& (U)`.
  *
+ * In a request position a composed model with a params model is that params model (F7, F21): its
+ * `extends`, its required fields and its conflicts are read from the params model's definition.
+ * A declared model's own properties are written as its spec authors them, in any position.
+ *
  * Every method is pure: it reads what it is given and keeps no state.
  */
 export class ComposedTypeService {
+  /**
+   * @param typePositionService - names the model a composed model is written as in a position.
+   */
+  constructor(private readonly typePositionService: TypePositionService) {}
+
   /**
    * Names what an interface extends when a composition can be written as `interface X extends A, B`:
    * it composes models, every one of them is declared as an interface, no part is one no object can
    * merge, and the parts agree on the optionality of every property.
    *
    * @param source - the composed type.
-   * @param models - every declared model of the SDK model.
+   * @param scope - where the type is written, and every declared model of the SDK model. In a request
+   *   position a composed model is its params model.
    * @returns the models, comma separated, or `null` when the type is written as an intersection.
    */
-  buildHeritage(source: IComposedTypeSource, models: readonly IModelDefinition[]): string | null {
-    if (source.composedModels.length === 0) {
+  buildHeritage(source: IComposedTypeSource, scope: ITypeScope): string | null {
+    const written = this.resolveSource(source, scope);
+    if (written.composedModels.length === 0) {
       return null;
     }
-    const definitions = new Map(models.map((definition) => [definition.name, definition]));
-    return this.canExtend(source, definitions, new Set())
-      ? source.composedModels.map(({ name }) => name).join(', ')
+    return this.canExtend(written, scope, new Set())
+      ? written.composedModels.map(({ name }) => name).join(', ')
       : null;
   }
 
@@ -49,20 +62,29 @@ export class ComposedTypeService {
    * that composes them cannot be left out.
    *
    * @param source - the composed type, whose own properties are not read.
-   * @param models - every declared model of the SDK model.
+   * @param scope - where the type is written, and every declared model of the SDK model. In a request
+   *   position a composed model is its params model, whose required fields count.
    * @returns `true` when some composed model, or a model it composes, requires a property.
    */
   hasRequiredProperty(
     source: Pick<IComposedTypeSource, 'composedModels'>,
-    models: readonly IModelDefinition[],
+    scope: ITypeScope,
   ): boolean {
-    if (source.composedModels.length === 0) {
-      return false;
-    }
-    const definitions = new Map(models.map((definition) => [definition.name, definition]));
-    return source.composedModels
-      .flatMap(({ name }) => this.listModelParts(name, definitions, new Set()))
+    const modelScope = this.typePositionService.changePosition(scope, TypePosition.response);
+    return this.typePositionService
+      .resolveComposedModels(source.composedModels, scope)
+      .flatMap(({ name }) => this.listModelParts(name, modelScope, new Set()))
       .some(({ properties }) => properties.some(({ isRequired }) => isRequired));
+  }
+
+  /**
+   * Reads a composition as it is written: its composed models named as the position writes them.
+   */
+  private resolveSource(source: IComposedTypeSource, scope: ITypeScope): IComposedTypeSource {
+    return {
+      ...source,
+      composedModels: this.typePositionService.resolveComposedModels(source.composedModels, scope),
+    };
   }
 
   /**
@@ -70,15 +92,15 @@ export class ComposedTypeService {
    */
   private canExtend(
     source: IComposedTypeSource,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    scope: ITypeScope,
     visiting: ReadonlySet<string>,
   ): boolean {
     const { composedModels, unmergedTypes } = source;
     return (
       composedModels.length > 0 &&
       unmergedTypes.length === 0 &&
-      composedModels.every(({ name }) => this.isInterfaceModel(name, definitions, visiting)) &&
-      !this.hasOptionalityMismatch(source, definitions)
+      composedModels.every(({ name }) => this.isInterfaceModel(name, scope, visiting)) &&
+      !this.hasOptionalityMismatch(source, scope)
     );
   }
 
@@ -88,10 +110,10 @@ export class ComposedTypeService {
    */
   private isInterfaceModel(
     name: string,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    scope: ITypeScope,
     visiting: ReadonlySet<string>,
   ): boolean {
-    const definition = definitions.get(name);
+    const definition = scope.definitions.get(name);
     if (definition === undefined || visiting.has(name)) {
       return false;
     }
@@ -102,7 +124,7 @@ export class ComposedTypeService {
     return (
       isPlain &&
       (definition.composedModels.length === 0 ||
-        this.canExtend(definition, definitions, new Set([...visiting, name])))
+        this.canExtend(definition, scope, new Set([...visiting, name])))
     );
   }
 
@@ -111,11 +133,8 @@ export class ComposedTypeService {
    * required: an interface cannot extend a base that requires what it declares optional (TS2430), nor
    * two bases that disagree (TS2320).
    */
-  private hasOptionalityMismatch(
-    source: IComposedTypeSource,
-    definitions: ReadonlyMap<string, IModelDefinition>,
-  ): boolean {
-    const properties = this.listParts(source, definitions).flatMap((part) => part.properties);
+  private hasOptionalityMismatch(source: IComposedTypeSource, scope: ITypeScope): boolean {
+    const properties = this.listParts(source, scope).flatMap((part) => part.properties);
     return properties.some((property) =>
       properties.some(
         (other) => other.wireName === property.wireName && other.isRequired !== property.isRequired,
@@ -132,15 +151,22 @@ export class ComposedTypeService {
    *   when the type has no property of its own beside other parts.
    * @param renderer - writes each part no object can merge; a union is written through
    *   `LiteralTypeService.renderUnion`, as every union is.
+   * @param scope - where the type is written. In a request position a composed model is its params
+   *   model.
    * @returns the type expression; `body` alone when nothing is composed.
    */
-  renderComposed(source: IComposedTypeSource, body: string, renderer: ITypeRenderer): string {
-    const { properties, composedModels, unmergedTypes } = source;
+  renderComposed(
+    source: IComposedTypeSource,
+    body: string,
+    renderer: ITypeRenderer,
+    scope: ITypeScope,
+  ): string {
+    const { properties, composedModels, unmergedTypes } = this.resolveSource(source, scope);
     const hasOtherParts = composedModels.length > 0 || unmergedTypes.length > 0;
     return [
       ...composedModels.map(({ name }) => name),
       ...(properties.length > 0 || !hasOtherParts ? [body] : []),
-      ...unmergedTypes.map((type) => `(${renderer.renderType(type)})`),
+      ...unmergedTypes.map((type) => `(${renderer.renderType(type, scope)})`),
     ].join(' & ');
   }
 
@@ -161,14 +187,16 @@ export class ComposedTypeService {
     scope: IComposedConflictScope,
     specPointer: string | null,
   ): IUnwritableShape[] {
-    const { definitions, renderer } = scope;
-    const declarations = this.listParts(root, definitions).flatMap(({ label, properties }) =>
-      properties.map((property): IComposedPropertyDeclaration => ({
-        wireName: property.wireName,
-        label,
-        typeText: renderer.renderType(property.type),
-        isInlineObject: property.type.kind === TypeReferenceKind.object,
-      })),
+    const { typeScope, renderer } = scope;
+    const written = this.resolveSource(root, typeScope);
+    const declarations = this.listParts(written, typeScope).flatMap(
+      ({ label, properties, typeScope: partScope }) =>
+        properties.map((property): IComposedPropertyDeclaration => ({
+          wireName: property.wireName,
+          label,
+          typeText: renderer.renderType(property.type, partScope),
+          isInlineObject: property.type.kind === TypeReferenceKind.object,
+        })),
     );
     const conflicts = [...new Set(declarations.map(({ wireName }) => wireName))].flatMap(
       (wireName) => this.describeConflict(subject, wireName, declarations, specPointer),
@@ -182,15 +210,13 @@ export class ComposedTypeService {
   /**
    * Lists the parts of a composition: the parts of each model it composes, then its own properties.
    */
-  private listParts(
-    source: IComposedTypeSource,
-    definitions: ReadonlyMap<string, IModelDefinition>,
-  ): IComposedPart[] {
+  private listParts(source: IComposedTypeSource, scope: ITypeScope): IComposedPart[] {
+    const modelScope = this.typePositionService.changePosition(scope, TypePosition.response);
     return [
       ...source.composedModels.flatMap(({ name }) =>
-        this.listModelParts(name, definitions, new Set()),
+        this.listModelParts(name, modelScope, new Set()),
       ),
-      { label: 'its own properties', properties: source.properties },
+      { label: 'its own properties', properties: source.properties, typeScope: scope },
     ];
   }
 
@@ -254,26 +280,27 @@ export class ComposedTypeService {
 
   /**
    * Lists the parts a declared model is made of: the parts of the models it composes, then its own
-   * properties. An alias is its target; a model met twice, or on a cycle, counts once.
+   * properties, written as the spec authors them (`modelScope` is a response scope). An alias is its
+   * target; a model met twice, or on a cycle, counts once.
    */
   private listModelParts(
     name: string,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    modelScope: ITypeScope,
     visited: Set<string>,
   ): IComposedPart[] {
-    const definition = definitions.get(name);
+    const definition = modelScope.definitions.get(name);
     if (definition === undefined || visited.has(name)) {
       return [];
     }
     visited.add(name);
     if (definition.aliasOf !== null) {
-      return this.listModelParts(definition.aliasOf, definitions, visited);
+      return this.listModelParts(definition.aliasOf, modelScope, visited);
     }
     return [
       ...definition.composedModels.flatMap((composed) =>
-        this.listModelParts(composed.name, definitions, visited),
+        this.listModelParts(composed.name, modelScope, visited),
       ),
-      { label: name, properties: definition.properties },
+      { label: name, properties: definition.properties, typeScope: modelScope },
     ];
   }
 }

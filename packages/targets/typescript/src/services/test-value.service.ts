@@ -13,10 +13,12 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { LiteralTypeService } from './literal-type.service.js';
+import type { TypePositionService } from './type-position.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
@@ -30,15 +32,20 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * and of the first union variant of a part no object can merge. The same
  * type always yields the same text (P3). A model that contains itself is cut at its second
  * appearance, because a finite value cannot hold it.
+ *
+ * A test sends a request, so a reference to a model with a params model is filled from the params
+ * model (F7, F21), and the params model's own fields are filled as its spec authors them.
  */
 export class TestValueService {
   /**
    * @param typeScriptNamingService - cases the property keys and the option labels.
    * @param literalTypeService - writes an enum member's or a constant's literal.
+   * @param typePositionService - names the model a reference is filled from.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly literalTypeService: LiteralTypeService,
+    private readonly typePositionService: TypePositionService,
   ) {}
 
   /**
@@ -245,10 +252,21 @@ export class TestValueService {
     context: ITestValueContext,
   ): Map<string, string> {
     const entries = new Map<string, string>();
-    for (const { name } of composedModels) {
+    const authoredScope = this.typePositionService.changePosition(
+      context.typeScope,
+      TypePosition.response,
+    );
+    for (const { name } of this.typePositionService.resolveComposedModels(
+      composedModels,
+      context.typeScope,
+    )) {
       const definition = context.model.models.find((candidate) => candidate.name === name);
       if (definition !== undefined && !context.modelsInProgress.includes(name)) {
-        const insideModel = { ...context, modelsInProgress: [...context.modelsInProgress, name] };
+        const insideModel = {
+          ...context,
+          typeScope: authoredScope,
+          modelsInProgress: [...context.modelsInProgress, name],
+        };
         const own =
           definition.aliasOf === null
             ? this.collectEntries(definition, insideModel, null)
@@ -263,8 +281,8 @@ export class TestValueService {
   }
 
   /**
-   * Writes a declared model: an object literal of its properties, or the value of the enum, constant,
-   * primitive or array it is a type alias of. A model already being filled further out cannot be
+   * Writes a declared model, or its params model in a request scope: an object literal of its
+   * properties, or the value of the enum, constant, primitive or array it is a type alias of. A model already being filled further out cannot be
    * written again, so it is `null` (the value) when the reference allows that, else left out.
    *
    * @param reference - the reference to the model: its name, and whether it allows `null`.
@@ -277,21 +295,25 @@ export class TestValueService {
     context: ITestValueContext,
     discriminator: IDiscriminatorSetting | null,
   ): string | null {
-    const { name } = reference;
+    const name = this.typePositionService.resolveModelName(reference.name, context.typeScope);
     if (context.modelsInProgress.includes(name)) {
       return reference.isNullable ? 'null' : null;
     }
     const definition: IModelDefinition | undefined = context.model.models.find(
       (candidate) => candidate.name === name,
     );
+    const authored = {
+      ...context,
+      typeScope: this.typePositionService.changePosition(context.typeScope, TypePosition.response),
+    };
     const aliasOf = definition?.aliasOf ?? null;
     if (aliasOf !== null) {
-      return this.renderModel({ ...reference, name: aliasOf }, valueName, context, discriminator);
+      return this.renderModel({ ...reference, name: aliasOf }, valueName, authored, discriminator);
     }
     if (definition === undefined) {
       return '{}';
     }
-    const insideModel = { ...context, modelsInProgress: [...context.modelsInProgress, name] };
+    const insideModel = { ...authored, modelsInProgress: [...context.modelsInProgress, name] };
     return definition.nonObjectType === null
       ? this.renderObject(definition, insideModel, discriminator)
       : this.renderValue(definition.nonObjectType, valueName, insideModel);

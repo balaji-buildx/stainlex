@@ -20,17 +20,21 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { TypePosition } from '../enums/type-position.enum.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { TestValueService } from './test-value.service.js';
+import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
 );
+const typePositionService = new TypePositionService();
 const service = new TestValueService(
   new TypeScriptNamingService(new ModelNamingService()),
   new LiteralTypeService(),
+  typePositionService,
 );
 
 /**
@@ -71,7 +75,12 @@ async function buildContext(): Promise<ITestValueContext> {
     },
     collector,
   );
-  return { includesOptional: true, model, modelsInProgress: [] };
+  return {
+    includesOptional: true,
+    model,
+    typeScope: typePositionService.buildScope(TypePosition.request, model.models),
+    modelsInProgress: [],
+  };
 }
 
 const text: IPrimitiveTypeReference = {

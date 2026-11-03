@@ -9,6 +9,8 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { IUnwritableShapeFinderParts } from '../interfaces/i-unwritable-shape-finder-parts.js';
 
 /**
@@ -40,16 +42,19 @@ export class UnwritableShapeFinderService {
   findUnwritableShapes(model: ISdkModel): IUnwritableShape[] {
     const { clientShapeService, resourceLayoutService } = this.parts;
     const locations = resourceLayoutService.listWrittenResources(model);
-    const definitions = new Map(model.models.map((definition) => [definition.name, definition]));
+    const responseScope = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
+    );
     const methodShapes = [
       ...locations.flatMap(({ names, resource }) =>
         resourceLayoutService
           .listWrittenMethods(resource.methods)
-          .flatMap((method) => this.listMethodShapes(names.join('.'), method, definitions)),
+          .flatMap((method) => this.listMethodShapes(names.join('.'), method, responseScope)),
       ),
       ...resourceLayoutService
         .listWrittenMethods(model.client.methods)
-        .flatMap((method) => this.listMethodShapes('client', method, definitions)),
+        .flatMap((method) => this.listMethodShapes('client', method, responseScope)),
     ];
     const shapes = [
       ...this.listPackageShapes(model),
@@ -58,7 +63,7 @@ export class UnwritableShapeFinderService {
       ...methodShapes,
       ...model.models
         .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
-        .flatMap((definition) => this.listModelShapes(definition, definitions)),
+        .flatMap((definition) => this.listModelShapes(definition, responseScope)),
       ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(locations, model),
     ];
     const seen = new Set<string>();
@@ -91,9 +96,11 @@ export class UnwritableShapeFinderService {
   private listMethodShapes(
     ownerPath: string,
     method: IMethodModel,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    responseScope: ITypeScope,
   ): IUnwritableShape[] {
-    const { methodShapeService, typeShapeService, typeDeclarationService } = this.parts;
+    const { methodShapeService, typeShapeService, typeDeclarationService, typePositionService } =
+      this.parts;
+    const requestScope = typePositionService.changePosition(responseScope, TypePosition.request);
     const subject = `method ${ownerPath}.${method.name}`;
     const fields = method.parameters.filter(({ isPositional }) => !isPositional);
     return [
@@ -111,23 +118,25 @@ export class UnwritableShapeFinderService {
         : typeShapeService.listNestedShapes(
             method.paramsTypeName,
             typeDeclarationService.toParamsProperties(fields),
+            requestScope,
           )),
-      ...this.listResponseShapes(method, subject),
-      ...this.listMethodConflictShapes(method, subject, definitions),
+      ...this.listResponseShapes(method, subject, responseScope),
+      ...this.listMethodConflictShapes(method, subject, requestScope),
     ];
   }
 
   /**
    * Lists the properties two parts of a composition declare with different types, in a method's
    * params type (which also inherits the models its body composes), its positional parameters'
-   * types and its response type.
+   * types, all written in the request scope, and its response type.
    */
   private listMethodConflictShapes(
     method: IMethodModel,
     subject: string,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    requestScope: ITypeScope,
   ): IUnwritableShape[] {
-    const { typeDeclarationService, typeShapeService } = this.parts;
+    const { typeDeclarationService, typeShapeService, typePositionService } = this.parts;
+    const responseScope = typePositionService.changePosition(requestScope, TypePosition.response);
     const { specPointer, responseType, paramsTypeName, paramsComposedModels } = method;
     const fields = method.parameters.filter(({ isPositional }) => !isPositional);
     const paramsSource = {
@@ -139,15 +148,22 @@ export class UnwritableShapeFinderService {
       ...typeShapeService.listConflictShapes(
         `params type ${paramsTypeName ?? ''} of ${subject}`,
         paramsSource,
-        definitions,
+        requestScope,
         specPointer,
       ),
-      ...[
-        ...method.parameters.filter(({ isPositional }) => isPositional).map(({ type }) => type),
-        ...(responseType === null ? [] : [responseType]),
-      ].flatMap((type) =>
-        typeShapeService.listTypeConflictShapes(subject, type, definitions, specPointer),
-      ),
+      ...method.parameters
+        .filter(({ isPositional }) => isPositional)
+        .flatMap(({ type }) =>
+          typeShapeService.listTypeConflictShapes(subject, type, requestScope, specPointer),
+        ),
+      ...(responseType === null
+        ? []
+        : typeShapeService.listTypeConflictShapes(
+            subject,
+            responseType,
+            responseScope,
+            specPointer,
+          )),
     ];
   }
 
@@ -156,7 +172,11 @@ export class UnwritableShapeFinderService {
    * properties under its inferred name when it is a plain object, else written in place, and the
    * nested types of an object either way, as `ResourceTypeDeclarationService` declares them.
    */
-  private listResponseShapes(method: IMethodModel, subject: string): IUnwritableShape[] {
+  private listResponseShapes(
+    method: IMethodModel,
+    subject: string,
+    responseScope: ITypeScope,
+  ): IUnwritableShape[] {
     const { typeDeclarationService, typeShapeService } = this.parts;
     const { responseType, responseTypeName, specPointer } = method;
     if (responseType === null) {
@@ -173,6 +193,7 @@ export class UnwritableShapeFinderService {
         : typeShapeService.listNestedShapes(
             responseTypeName,
             typeDeclarationService.toResponseHolders(responseType, specPointer),
+            responseScope,
           )),
     ];
     if (responseTypeName === null || !typeDeclarationService.isInterfaceResponse(responseType)) {
@@ -206,25 +227,17 @@ export class UnwritableShapeFinderService {
   }
 
   /**
-   * Lists what a written model cannot be written with: a params model link (F21), the legacy array
+   * Lists what a written model cannot be written with: the legacy array
    * suffix (F21; UNCONFIRMED, D38: whether it renames a declared model is not documented, so any
    * written one is listed), a TypeScript naming override (F7), and, for a model that is no alias, a
    * schema that is another model or an empty object, what a type alias of an enum, constant,
    * primitive, array or union cannot hold, the parts an interface would drop, and its properties'
    * types.
    */
-  private listModelShapes(
-    definition: IModelDefinition,
-    definitions: ReadonlyMap<string, IModelDefinition>,
-  ): IUnwritableShape[] {
+  private listModelShapes(definition: IModelDefinition, scope: ITypeScope): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
     const specPointer = definition.specPointer === '' ? null : definition.specPointer;
     const carried: Array<[UnwritableShapeKind, boolean, string]> = [
-      [
-        UnwritableShapeKind.paramsModel,
-        definition.paramsModelName !== null,
-        `param_model ${definition.paramsModelName ?? ''} needs conversion helpers`,
-      ],
       [
         UnwritableShapeKind.arraySuffix,
         definition.hasArraySuffix,
@@ -241,7 +254,7 @@ export class UnwritableShapeFinderService {
         isPresent ? [toUnwritableShape(kind, specPointer, `${subject}: ${reason}`)] : [],
       ),
       ...(definition.aliasOf === null
-        ? this.listModelBodyShapes(definition, subject, specPointer, definitions)
+        ? this.listModelBodyShapes(definition, subject, specPointer, scope)
         : []),
     ];
   }
@@ -254,23 +267,20 @@ export class UnwritableShapeFinderService {
     definition: IModelDefinition,
     subject: string,
     specPointer: string | null,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    scope: ITypeScope,
   ): IUnwritableShape[] {
     const { typeShapeService, typeDeclarationService } = this.parts;
     const { nonObjectType } = definition;
     if (nonObjectType !== null && typeDeclarationService.isTypeAliasType(nonObjectType)) {
       return [
         ...typeShapeService.listTypeShapes(nonObjectType, subject, specPointer),
-        ...typeShapeService.listNestedShapes(definition.name, [
-          { type: nonObjectType, specPointer },
-        ]),
-        ...typeShapeService.listNestingShapes(subject, [nonObjectType], specPointer),
-        ...typeShapeService.listTypeConflictShapes(
-          subject,
-          nonObjectType,
-          definitions,
-          specPointer,
+        ...typeShapeService.listNestedShapes(
+          definition.name,
+          [{ type: nonObjectType, specPointer }],
+          scope,
         ),
+        ...typeShapeService.listNestingShapes(subject, [nonObjectType], specPointer),
+        ...typeShapeService.listTypeConflictShapes(subject, nonObjectType, scope, specPointer),
       ];
     }
     if (nonObjectType !== null) {
@@ -288,7 +298,7 @@ export class UnwritableShapeFinderService {
             ),
       ];
     }
-    return this.listObjectModelShapes(definition, subject, specPointer, definitions);
+    return this.listObjectModelShapes(definition, subject, specPointer, scope);
   }
 
   /**
@@ -300,7 +310,7 @@ export class UnwritableShapeFinderService {
     definition: IModelDefinition,
     subject: string,
     specPointer: string | null,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    scope: ITypeScope,
   ): IUnwritableShape[] {
     const { typeShapeService } = this.parts;
     return [
@@ -311,17 +321,21 @@ export class UnwritableShapeFinderService {
         true,
         specPointer,
       ),
-      ...typeShapeService.listConflictShapes(subject, definition, definitions, specPointer),
+      ...typeShapeService.listConflictShapes(subject, definition, scope, specPointer),
       ...definition.properties.flatMap((property) =>
         typeShapeService.listTypeShapes(property.type, subject, property.specPointer),
       ),
       ...definition.unmergedTypes.flatMap((type) =>
         typeShapeService.listTypeShapes(type, subject, specPointer),
       ),
-      ...typeShapeService.listNestedShapes(definition.name, [
-        ...definition.properties,
-        ...definition.unmergedTypes.map((type) => ({ type, specPointer })),
-      ]),
+      ...typeShapeService.listNestedShapes(
+        definition.name,
+        [
+          ...definition.properties,
+          ...definition.unmergedTypes.map((type) => ({ type, specPointer })),
+        ],
+        scope,
+      ),
       ...typeShapeService.listNestingShapes(
         subject,
         definition.properties.map(({ type }) => type),

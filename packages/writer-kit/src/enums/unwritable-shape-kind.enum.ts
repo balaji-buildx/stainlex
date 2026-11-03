@@ -43,8 +43,6 @@ export enum UnwritableShapeKind {
   composition = 'composition',
   /** An object with both properties and `additionalProperties`, or a model with `additionalProperties`. */
   propertiesWithAdditionalProperties = 'propertiesWithAdditionalProperties',
-  /** A model linked to a params model (`param_model`). */
-  paramsModel = 'paramsModel',
   /** A declared model whose schema is another model: not an object and not a type alias. */
   nonObjectModel = 'nonObjectModel',
   /** A model with the legacy array suffix (`x-stainless-typescript-use-array-suffix`). */

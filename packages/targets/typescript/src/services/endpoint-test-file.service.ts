@@ -8,10 +8,12 @@ import {
 import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TestValueService } from './test-value.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
+import type { TypePositionService } from './type-position.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The two tests every method gets, in order: the second sends every parameter, the first does not. */
@@ -37,11 +39,13 @@ export class EndpointTestFileService {
    * @param typeScriptNamingService - cases the method, option and argument names.
    * @param typeDeclarationService - says which parameters the signature requires.
    * @param testValueService - derives the value each parameter and client option is given.
+   * @param typePositionService - builds the request scope the values are derived in.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly typeDeclarationService: TypeDeclarationService,
     private readonly testValueService: TestValueService,
+    private readonly typePositionService: TypePositionService,
   ) {}
 
   /**
@@ -55,8 +59,14 @@ export class EndpointTestFileService {
    */
   buildTestFile(scope: IEndpointTestScope, model: ISdkModel): IOutputFile {
     const { className } = model.client;
+    const baseContext: ITestValueContext = {
+      includesOptional: false,
+      model,
+      typeScope: this.typePositionService.buildScope(TypePosition.request, model.models),
+      modelsInProgress: [],
+    };
     const tests = scope.methods.flatMap((method) =>
-      testVariants.map((variant) => this.buildTest(scope.receiver, method, variant, model)),
+      testVariants.map((variant) => this.buildTest(scope.receiver, method, variant, baseContext)),
     );
     const packageName = model.targetPackages.find(
       ({ target }) => target === typescriptTarget,
@@ -110,13 +120,15 @@ export class EndpointTestFileService {
     receiver: string,
     method: IMethodModel,
     variant: (typeof testVariants)[number],
-    model: ISdkModel,
+    baseContext: ITestValueContext,
   ): string {
-    const methodName = this.typeScriptNamingService.toCamelCase(method.name, model.casing);
+    const methodName = this.typeScriptNamingService.toCamelCase(
+      method.name,
+      baseContext.model.casing,
+    );
     const context: ITestValueContext = {
+      ...baseContext,
       includesOptional: variant.includesOptional,
-      model,
-      modelsInProgress: [],
     };
     const call = `${receiver}.${methodName}(${this.buildArguments(method, context).join(', ')})`;
     const isAlwaysPresent =

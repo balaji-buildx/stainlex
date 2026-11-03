@@ -31,6 +31,7 @@ import { ResourceLayoutService } from './resource-layout.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
+import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -197,15 +198,20 @@ function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTe
 }
 
 describe('EndpointTestFileService', () => {
+  const typePositionService = new TypePositionService();
   const service = new EndpointTestFileService(
     typeScriptNamingService,
-    new TypeDeclarationService(
+    new TypeDeclarationService({
       typeScriptNamingService,
-      new NestedTypeDeclarationService(new SourceFileRendererService()),
-      new LiteralTypeService(),
-      new ComposedTypeService(),
-    ),
-    new TestValueService(typeScriptNamingService, new LiteralTypeService()),
+      nestedTypeDeclarationService: new NestedTypeDeclarationService(
+        new SourceFileRendererService(),
+      ),
+      literalTypeService: new LiteralTypeService(),
+      composedTypeService: new ComposedTypeService(typePositionService),
+      typePositionService,
+    }),
+    new TestValueService(typeScriptNamingService, new LiteralTypeService(), typePositionService),
+    typePositionService,
   );
   const [accounts] = acme.resources;
   if (accounts === undefined) {
