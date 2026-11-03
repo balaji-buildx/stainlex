@@ -109,7 +109,7 @@ export class UnwritableShapeFinderService {
     const subject = `method ${ownerPath}.${method.name}`;
     const fields = method.parameters.filter(({ isPositional }) => !isPositional);
     return [
-      ...methodShapeService.listMethodShapes(ownerPath, method),
+      ...methodShapeService.listMethodShapes(ownerPath, method, model.casing),
       ...typeShapeService.listNestingShapes(
         subject,
         method.parameters.map(({ type }) => type),

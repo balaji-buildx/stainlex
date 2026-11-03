@@ -17,8 +17,9 @@ export const mixedParamsArgument = 'params';
 
 /**
  * What a params field's doc comment starts with, by where the field travels, when the params
- * object mixes locations (reference SDK, O7). A description, once the SDK model carries one,
- * follows the prefix.
+ * object mixes locations (reference SDK, AN, `typescript-output-observed.md`). The reference
+ * follows the prefix with the description; the SDK model carries none yet, so only the prefix is
+ * written.
  */
 export const paramDocPrefixByLocation: ReadonlyMap<ParameterLocation, string> = new Map([
   [ParameterLocation.path, 'Path param:'],

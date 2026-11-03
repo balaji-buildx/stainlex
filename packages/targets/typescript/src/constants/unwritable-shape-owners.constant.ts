@@ -23,6 +23,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.requiredConstant]: 'F19 (M1b)',
   [UnwritableShapeKind.positionalOutsidePath]: 'F6, F21 (M1b)',
   [UnwritableShapeKind.paramsLocation]: 'F10, F19 (M2)',
+  [UnwritableShapeKind.unsafeLocalName]: 'F21 (M2)',
   [UnwritableShapeKind.emptyObject]: 'F19 (M1b)',
   [UnwritableShapeKind.intersection]: 'F21 (M2)',
   [UnwritableShapeKind.nonObjectModel]: 'F21 (M1b)',

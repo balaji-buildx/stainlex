@@ -253,22 +253,35 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Whether a params object has fields that travel in more than one place: the models a composed
-   * body names count as body fields.
+   * Lists where a params object's fields travel: the places of its non-positional parameters, and
+   * the body when it composes models. The one place every writer rule about the params argument
+   * reads them from.
    *
-   * @param parameters - the non-positional parameters.
+   * @param parameters - the method's parameters; positional ones are not params fields.
    * @param composedModels - the models the body composes, `IMethodModel.paramsComposedModels`.
-   * @returns `true` when its fields do not all travel in one place.
+   * @returns each location once, in first-seen order; empty when there is no params object.
    */
-  mixesParameterLocations(
+  listParamsLocations(
     parameters: readonly IParameterModel[],
     composedModels: readonly IModelTypeReference[],
-  ): boolean {
-    const locations = new Set([
-      ...parameters.map(({ location }) => location),
-      ...(composedModels.length > 0 ? [ParameterLocation.body] : []),
-    ]);
-    return locations.size > 1;
+  ): ParameterLocation[] {
+    return [
+      ...new Set([
+        ...parameters.filter(({ isPositional }) => !isPositional).map(({ location }) => location),
+        ...(composedModels.length > 0 ? [ParameterLocation.body] : []),
+      ]),
+    ];
+  }
+
+  /**
+   * Whether the params argument is destructured in the method: its fields travel in more than one
+   * place, or one of them builds the path.
+   *
+   * @param locations - `listParamsLocations`.
+   * @returns `true` for a destructured `params` argument; `false` for `body` or `query`.
+   */
+  isParamsDestructured(locations: readonly ParameterLocation[]): boolean {
+    return locations.length > 1 || locations.includes(ParameterLocation.path);
   }
 
   /**
@@ -292,7 +305,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     const source = {
       properties: this.toParamsProperties(
         parameters,
-        this.mixesParameterLocations(parameters, composedModels),
+        this.listParamsLocations(parameters, composedModels).length > 1,
       ),
       additionalProperties: null,
       composedModels,
@@ -307,8 +320,8 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * Terraform data.
    *
    * @param parameters - the non-positional parameters, in SDK model order.
-   * @param isMixed - whether the params object mixes locations (`mixesParameterLocations`), so
-   *   each field's doc comment says where it travels.
+   * @param isMixed - whether the params object mixes locations (`listParamsLocations`), so each
+   *   field's doc comment says where it travels.
    * @returns one property per parameter, in the same order.
    */
   toParamsProperties(parameters: readonly IParameterModel[], isMixed = false): IPropertyModel[] {

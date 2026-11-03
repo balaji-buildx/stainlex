@@ -255,7 +255,7 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
     );
     expect(accounts).toContain('const { id } = params;');
     expect(accounts).toMatch(/`\/accounts\/\$\{encodeURIComponent\(id\)\}`/);
-    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
 
   it('lists a body that is not an object, and a positional parameter outside the path (F19)', async () => {

@@ -232,27 +232,26 @@ export class ResourceMethodService {
    * field travels there, else `params`, which the request destructures.
    */
   private resolveParamsArgument(subject: string, method: IMethodModel): string | null {
-    const locations = new Set([
-      ...method.parameters
-        .filter((parameter) => !parameter.isPositional)
-        .map((parameter) => parameter.location),
-      ...(method.paramsComposedModels.length > 0 ? [ParameterLocation.body] : []),
-    ]);
-    if (locations.size === 0) {
+    const locations = this.typeDeclarationService.listParamsLocations(
+      method.parameters,
+      method.paramsComposedModels,
+    );
+    const [location] = locations;
+    if (location === undefined) {
       return null;
     }
-    const unplaced = [...locations].filter(
-      (location) => location !== ParameterLocation.path && !paramsArgumentByLocation.has(location),
+    const unplaced = locations.filter(
+      (candidate) =>
+        candidate !== ParameterLocation.path && !paramsArgumentByLocation.has(candidate),
     );
-    const [location] = [...locations];
-    const isOnePlace =
-      locations.size === 1 && location !== undefined && location !== ParameterLocation.path;
-    const argument = isOnePlace ? paramsArgumentByLocation.get(location) : mixedParamsArgument;
+    const argument = this.typeDeclarationService.isParamsDestructured(locations)
+      ? mixedParamsArgument
+      : paramsArgumentByLocation.get(location);
     if (unplaced.length > 0 || argument === undefined) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         subject,
-        `params sent in ${[...locations].join(' and ')}`,
+        `params sent in ${locations.join(' and ')}`,
       );
     }
     return argument;
@@ -341,8 +340,8 @@ export class ResourceMethodService {
    * Writes the params argument. It defaults to `{}` when none of its fields is required or
    * soft-required, whether the method's own or one of the declared models its body composes.
    *
-   * @throws UnwritableSdkModelException when the method has params but the SDK model names no params
-   *   type for them, because there is no type to declare the argument as.
+   * @throws UnwritableSdkModelException as a narrowing guard only: a method with params always has a
+   *   params type name (`MethodTypeNamingService.claimParamsTypeName`), so no finding lists it.
    */
   private renderParamsArgument(
     subject: string,

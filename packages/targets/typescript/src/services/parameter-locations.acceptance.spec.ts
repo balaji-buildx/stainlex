@@ -81,6 +81,21 @@ const specYaml = [
   '        - { name: card_id, in: path, required: true, schema: { type: string } }',
   '        - { name: status, in: query, schema: { type: string } }',
   "      responses: { '204': { description: ok } }",
+  '  /drafts:',
+  '    post:',
+  '      parameters:',
+  '        - { name: default, in: query, schema: { type: string } }',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, properties: { title: { type: string } } }',
+  "      responses: { '204': { description: ok } }",
+  '  /boxes/{body}/items/{item_id}:',
+  '    get:',
+  '      parameters:',
+  '        - { name: body, in: path, required: true, schema: { type: string } }',
+  '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
   '  /lookups:',
   '    get:',
   '      parameters:',
@@ -242,6 +257,41 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     ).toMatchObject({
       owner: 'F10, F19 (M2)',
       description: 'method client.lookup: params sent in header',
+    });
+  });
+
+  it('refuses a query field named default beside a body, which is no local name', async () => {
+    const model = await buildModel(['  drafts:', '    methods:', '      create: post /drafts']);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.unsafeLocalName,
+      ),
+    ).toMatchObject({
+      owner: 'F21 (M2)',
+      specPointer: '/paths/~1drafts/post/parameters/0',
+      description:
+        "method drafts.create: parameter default would be the local 'default', which is reserved or already used in the method",
+    });
+  });
+
+  it('refuses a path field named body, which would shadow the request body', async () => {
+    const model = await buildModel([
+      '  boxes:',
+      '    methods:',
+      '      retrieve_item: get /boxes/{body}/items/{item_id}',
+    ]);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.unsafeLocalName,
+      ),
+    ).toMatchObject({
+      owner: 'F21 (M2)',
+      description:
+        "method boxes.retrieve_item: parameter body would be the local 'body', which is reserved or already used in the method",
     });
   });
 

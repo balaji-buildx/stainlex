@@ -198,7 +198,10 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     expect(accounts).toContain('const { limit, ...body } = params ?? {};');
     expect(accounts).toContain("'/lookups', { query: { limit }, body, ...options }");
     expect(accounts).toContain('/**\n   * Query param:\n   */\n  limit?: number;');
-    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+    expect(compileStrictly(files, temporaryDirectory, 'compositions')).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('writes an allOf beside additionalProperties as Base & { [k: string]: string }, and compiles', async () => {

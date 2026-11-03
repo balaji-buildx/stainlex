@@ -102,6 +102,10 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - deepObject query objects (D41);
   - `x-stainless-empty-object`, including on a `$ref`'d declared model (M58), and `x-stainless-useDefault`;
   - non-path positionals and non-object bodies.
+- [ ] F21 (M2): the SDK model carries no parameter descriptions, so a params field's doc comment is its
+  `Path param:`, `Query param:` or `Body param:` prefix alone. The reference SDK writes the description
+  after the prefix. Also owed: a rename rule for params fields whose local name is reserved or taken
+  (refused today, kind `unsafeLocalName`).
 - [ ] F11: `x-stainless-auth`, the `client_settings` forms and API-key header auth. Writing the auth keyword
   is refused today.
 - [ ] F6: a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema, is not read
