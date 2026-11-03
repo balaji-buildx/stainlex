@@ -63,7 +63,7 @@ const service = new TestValueService({
 });
 
 /**
- * Builds the SDK model of the acme M1 buildable fixture through the real pipeline, so the declared
+ * Builds the SDK model of the acme M1 fixture through the real pipeline, so the declared
  * `CardStatus` enum model is the one the writer sees.
  */
 async function buildContext(): Promise<ITestValueContext> {
@@ -73,7 +73,7 @@ async function buildContext(): Promise<ITestValueContext> {
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(fixtureDirectory, 'stainless.buildable.yml'),
+    join(fixtureDirectory, 'stainless.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);

@@ -29,11 +29,8 @@ import { requireShape } from './unwritable-shape.spec-support.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
 );
-/**
- * The fixture's config without the methods TypeScript cannot write until M1b, which its
- * `stainless.yml` binds for the M1a end-to-end test.
- */
-const fixtureConfigPath = join(fixtureDirectory, 'stainless.buildable.yml');
+/** The fixture's config, which TypeScript writes in full since M1b task 37. */
+const fixtureConfigPath = join(fixtureDirectory, 'stainless.yml');
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -77,7 +74,7 @@ afterAll(() => {
  * Builds the acme M1 fixture through the real pipeline and writes its TypeScript SDK.
  *
  * @param specPath - the root spec, relative to the fixture directory.
- * @param configPath - the config, absolute; the fixture's buildable config by default.
+ * @param configPath - the config, absolute; the fixture's `stainless.yml` by default.
  * @returns the SDK model, the written files and the findings.
  */
 async function buildFixture(

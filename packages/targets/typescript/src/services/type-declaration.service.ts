@@ -86,8 +86,8 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * @param scope - a response scope: a model is written as its spec authors it. Holds every declared
    *   model of the SDK model, which says what an interface can extend.
    * @returns the declaration, one member per property in spec order.
-   * @throws UnwritableSdkModelException for a model whose schema is another model, which the
-   *   unwritable-shape finder lists first.
+   * @throws UnwritableSdkModelException for a `nonObjectType` that is an inline object, which
+   *   `ModelDefinitionService` never builds.
    */
   buildModelDeclaration(model: IModelDefinition, scope: ITypeScope): ITypeScriptDeclaration {
     const docComment = this.parts.sourceFileRendererService.buildDocComment(
@@ -130,20 +130,17 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
 
   /**
    * Whether a declared model whose schema is not an object is written as a type alias: an enum, a
-   * constant, a primitive, an array or a union. Another model is not, and the unwritable-shape
-   * finder lists it.
+   * constant, a primitive, an array, a union, or another model. A schema that collapses to another
+   * declared model (a lone `allOf` part, or an `anyOf` of the model and `null`) is written
+   * `export type OnlyCard = Card` (M1b task 48). Stainless's form for it is UNCONFIRMED (D38); the
+   * published Anthropic SDK writes a config alias model the same way (`MessageStreamEvent =
+   * RawMessageStreamEvent`).
    *
    * @param type - the model's `nonObjectType`.
-   * @returns `true` for a type alias.
+   * @returns `true` for a type alias: every kind but an inline object.
    */
   isTypeAliasType(type: TypeReference): boolean {
-    return (
-      type.kind === TypeReferenceKind.enum ||
-      type.kind === TypeReferenceKind.constant ||
-      type.kind === TypeReferenceKind.primitive ||
-      type.kind === TypeReferenceKind.array ||
-      type.kind === TypeReferenceKind.union
-    );
+    return type.kind !== TypeReferenceKind.object;
   }
 
   /**

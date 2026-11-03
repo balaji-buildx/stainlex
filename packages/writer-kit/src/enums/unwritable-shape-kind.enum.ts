@@ -27,8 +27,6 @@ export enum UnwritableShapeKind {
   unsafeLocalName = 'unsafeLocalName',
   /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',
-  /** A declared model whose schema is another model: not an object and not a type alias. */
-  nonObjectModel = 'nonObjectModel',
   /** A nested type that would hide a model of the same name inside its namespace. */
   hiddenModel = 'hiddenModel',
   /** A written type that uses a model the target leaves out. */

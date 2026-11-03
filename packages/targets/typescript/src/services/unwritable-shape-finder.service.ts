@@ -248,8 +248,8 @@ export class UnwritableShapeFinderService {
   }
 
   /**
-   * Lists what a model's interface cannot hold, what its type alias cannot hold when its schema is
-   * an enum, constant, primitive, array or union, or a model whose schema is none of them.
+   * Lists what a model's interface cannot hold, or what its type alias cannot hold when its schema
+   * is an enum, constant, primitive, array, union or another model.
    */
   private listModelBodyShapes(
     definition: IModelDefinition,
@@ -269,15 +269,6 @@ export class UnwritableShapeFinderService {
         ),
         ...typeShapeService.listNestingShapes(subject, [nonObjectType], specPointer),
         ...typeShapeService.listTypeConflictShapes(subject, nonObjectType, scope, specPointer),
-      ];
-    }
-    if (nonObjectType !== null) {
-      return [
-        toUnwritableShape(
-          UnwritableShapeKind.nonObjectModel,
-          specPointer,
-          `${subject}: a declared model whose schema is a ${nonObjectType.kind}, not an object or a type alias`,
-        ),
       ];
     }
     return this.listObjectModelShapes(definition, subject, specPointer, scope);

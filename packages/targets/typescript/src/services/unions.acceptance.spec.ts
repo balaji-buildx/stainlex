@@ -150,4 +150,21 @@ describe('unions, written (F21, F7)', () => {
     expect(readWritten(v2.files, 'src/resources/payments.ts')).toContain(flat);
     expect(compileStrictly(v1.files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
+
+  it('a declared model whose schema is another model writes a type alias of it, and the SDK compiles (UNCONFIRMED)', async () => {
+    const { unwritableKinds, files } = await buildUnionFixture(
+      'model-aliases',
+      'openapi.yml',
+      'stainless.yml',
+    );
+    const cards = readWritten(files, 'src/resources/cards.ts');
+
+    expect(unwritableKinds).toEqual([]);
+    expect(cards).toContain('export type PrimaryCard = Card | null;');
+    expect(cards).toContain('export type OnlyCard = Card;');
+    expect(compileStrictly(files, temporaryDirectory, 'aliases')).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
 });
