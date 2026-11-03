@@ -19,7 +19,7 @@ import type { TargetAttributeService } from './target-attribute.service.js';
 
 /**
  * Reads the extensions an operation hands to the SDK model for a later feature to act on (F8, D31):
- * snippets, examples and request media types.
+ * snippets, examples, and request and success response media types.
  *
  * @remarks
  * - `x-stainless-snippets` maps a language to code. A key that is not a language, or a value that is
@@ -50,12 +50,12 @@ export class CarriedExtensionService {
    *
    * @param endpoint - the endpoint a method is bound to.
    * @param context - the spec and the collector.
-   * @returns the method's snippets, examples and request media types.
+   * @returns the method's snippets, examples, and request and success response media types.
    */
   readOperationExtensions(
     endpoint: IEndpoint,
     context: ISpecContext,
-  ): Pick<IMethodModel, 'snippets' | 'examples' | 'requestMediaTypes'> {
+  ): Pick<IMethodModel, 'snippets' | 'examples' | 'requestMediaTypes' | 'responseMediaTypes'> {
     const { operation } = endpoint;
     const pointerOf = (name: string): string =>
       this.specPointerService.format(['paths', endpoint.path, endpoint.httpMethod, name]);
@@ -70,7 +70,8 @@ export class CarriedExtensionService {
         pointerOf('x-stainless-examples'),
         context,
       ),
-      requestMediaTypes: this.listRequestMediaTypes(endpoint.requestBody?.content ?? null),
+      requestMediaTypes: this.listMediaTypes(endpoint.requestBody?.content ?? null),
+      responseMediaTypes: this.listMediaTypes(endpoint.successResponse?.content ?? null),
     };
   }
 
@@ -133,8 +134,11 @@ export class CarriedExtensionService {
     };
   }
 
-  /** Lists a request body's media types, each with the targets its `x-stainless-only` leaves out. */
-  private listRequestMediaTypes(
+  /**
+   * Lists a request body's or success response's media types, each with the targets its
+   * `x-stainless-only` leaves out.
+   */
+  private listMediaTypes(
     content: Readonly<Record<string, IOpenApiMediaType>> | null,
   ): IMediaTypeModel[] {
     return Object.entries(content ?? {}).map(([mediaType, entry]) => {

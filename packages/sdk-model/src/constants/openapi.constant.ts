@@ -1,5 +1,11 @@
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 
+/**
+ * A success status key: a `2xx` code or the `2XX` range. An operation's success response is the
+ * first, in code-unit order, that it lists.
+ */
+export const successStatusPattern = /^2(?:\d\d|XX)$/;
+
 /** The JSON media type: the one a body is sent as when an operation offers it. */
 export const jsonMediaType = 'application/json';
 

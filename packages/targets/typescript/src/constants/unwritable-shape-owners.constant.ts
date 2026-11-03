@@ -11,15 +11,15 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * closest feature page's, UNCONFIRMED (D38).
  */
 const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
-  [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (M1b)',
+  [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (M2)',
   [UnwritableShapeKind.unresolvedReference]: 'F1 (M1b)',
   [UnwritableShapeKind.httpMethod]: 'F21 (M2)',
   [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M2)',
   [UnwritableShapeKind.nonJsonResponse]: 'F14, F15 (M2)',
-  [UnwritableShapeKind.excludedMediaType]: 'F8 (M1b)',
+  [UnwritableShapeKind.excludedMediaType]: 'F15 (M2)',
+  [UnwritableShapeKind.excludedResponseMediaType]: 'F15 (M2)',
   [UnwritableShapeKind.namingOverride]: 'F7 (M2)',
-  [UnwritableShapeKind.wholeBodyParameter]: 'F19 (M1b)',
-  [UnwritableShapeKind.positionalOutsidePath]: 'F6, F21 (M1b)',
+  [UnwritableShapeKind.wholeBodyParameter]: 'F19 (M2)',
   [UnwritableShapeKind.paramsLocation]: 'F10, F19 (M2)',
   [UnwritableShapeKind.unsafeLocalName]: 'F21 (M2)',
   [UnwritableShapeKind.intersection]: 'F21 (M2)',

@@ -2,6 +2,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, SpecPointerService } from '@stainlex/openapi';
 
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
+import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -37,7 +38,9 @@ export class EndpointShapeReportService {
    * - An operation whose only response is `default` is `Response/OnlyDefaultResponse` (Error): it
    *   has no success response to type (UNCONFIRMED, D38: Stainless's handling is undocumented).
    * - A JSON success response with no schema is `Schema/TypeMissing` (Warning): it is typed
-   *   `unknown`.
+   *   `unknown`. On a `DELETE` it is not reported: the method returns nothing (erratum 40-R2), so
+   *   nothing is typed `unknown` (ruling R20; every other verb is UNCONFIRMED, proof-plan ruling
+   *   P3).
    */
   reportSpecShapes(endpoint: IEndpoint, context: ISpecContext): void {
     for (const { node: parameter, specPointer } of endpoint.parameters) {
@@ -63,7 +66,9 @@ export class EndpointShapeReportService {
         fix: "Declare the success status, such as '200', with its content.",
       });
     }
-    this.reportUntypedSuccess(endpoint, context);
+    if (endpoint.httpMethod !== HttpMethod.delete) {
+      this.reportUntypedSuccess(endpoint, context);
+    }
   }
 
   /** Reports a JSON success response with no schema, which is typed `unknown`. */

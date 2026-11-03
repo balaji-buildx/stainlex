@@ -19,10 +19,16 @@ export enum HonouredExtensionScope {
    * the extension names.
    */
   targetInclusionPlacement = 'targetInclusionPlacement',
-  /** On a request body's schema, as a string naming its params type. */
-  paramsTypeName = 'paramsTypeName',
-  /** On a media type of a request body, which a method's request media types carry. */
-  requestMediaType = 'requestMediaType',
+  /**
+   * As a string: on a request body's schema that is an object or untyped, naming its params type;
+   * on a parameter or its own schema, renaming the parameter (erratum 40-R1).
+   */
+  paramName = 'paramName',
+  /**
+   * On a media type of a request body or of an operation's success response, which a method's
+   * request and response media types carry.
+   */
+  bodyMediaType = 'bodyMediaType',
   /** On a schema that is not a declared model's: an inline schema or an undeclared component. */
   undeclaredSchema = 'undeclaredSchema',
 }

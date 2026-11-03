@@ -8,14 +8,15 @@ import type {
   SpecPointerService,
 } from '@stainlex/openapi';
 
-import { isJsonMediaType, jsonMediaType } from '../constants/openapi.constant.js';
+import {
+  isJsonMediaType,
+  jsonMediaType,
+  successStatusPattern,
+} from '../constants/openapi.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
 import type { IEndpointResolution } from '../interfaces/i-endpoint-resolution.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
-
-/** A success status: `200`–`299`, or the `2XX` range. */
-const successStatusPattern = /^2(?:\d\d|XX)$/;
 
 /** The key of an operation's request body, which is also its pointer segment. */
 const requestBodyKey = 'requestBody';

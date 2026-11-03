@@ -98,7 +98,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - `readOnly`/`writeOnly` are left out of inline request and response types (ruling F-d), but not
     inside a declared model used in a request, nor consistently inside a normalizer-V2 shared type used
     on both sides of the wire (M1a fix wave, I4);
-  - non-path positionals and non-object bodies;
   - sent defaults (`x-stainless-useDefault`) on declared-model and composed types are not checked against the
     model (the `$ref`'d schema is held, but no typed model is built from it); an enum model's default is
     sent unchecked.
@@ -138,7 +137,12 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 
 - [ ] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
   `Config/NotYetHonoured` since M1b task 38; and a query parameter serialised with `content` instead of `style`,
-  refused as `contentSerialisedQuery`.
+  refused as `contentSerialisedQuery`. Since M1b task 40: a JSON body with no schema, with properties or
+  composed models beside `additionalProperties` (ruling R34), with no property, or `x-stainless-empty-object`,
+  refused as `jsonBodyWithoutFields`; a body sent whole beside params fields, refused as `wholeBodyParameter`;
+  and the whole-body and positional forms themselves, which are UNCONFIRMED (ruling M48).
+- [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media
+  type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`
   alias (R17) and enum output beyond M0's primitive.
 - [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the

@@ -30,9 +30,14 @@ const missingParameterSchema: IOpenApiSchema = { type: 'string' };
  *   unknown name is `Parameter/NotFound` and ignored); `settings.positional_params: false` empties
  *   the default list. A method's own list wins over the setting (UNCONFIRMED, D38). A name matches
  *   the first parameter of that wire name in spec order (UNCONFIRMED, D38).
- * - The request body's parameters come from `BodyParameterService`. A body that is not an object
- *   and has no `body_param_name` is `Method/BodyRootParamUnnamed`, and `body_param_name` on a
- *   method without such a body is `Config/NotYetHonoured`, not ignored.
+ * - The request body's parameters come from `BodyParameterService`. A body sent whole is one
+ *   positional parameter, after the listed positional ones. One with no `body_param_name` is
+ *   `Method/BodyRootParamUnnamed`, and `body_param_name` on a method without such a body is
+ *   `Config/NotYetHonoured`, not ignored.
+ * - A string `x-stainless-param` on a parameter, or on its own schema (Anthropic writes it in the
+ *   schema's `x-stainless-override-schema`), is the name the SDK gives it (erratum 40-R1); the
+ *   Parameter Object's wins over its schema's (UNCONFIRMED, D38). `false` there names nothing and is
+ *   `Config/NotYetHonoured` (the extension scan).
  * - `x-stainless-soft-required` on a parameter makes it soft-required (F6). Its schema's `default`,
  *   `x-stainless-useDefault` and pagination purpose are carried for F19 and F13 (F8), and its
  *   `x-stainless-empty-object` applies to its schema.
@@ -88,7 +93,8 @@ export class MethodParameterService {
   }
 
   /**
-   * Marks the positional parameters and moves them first, in argument order.
+   * Marks the positional parameters and moves them first, in argument order: the listed ones, then
+   * a body sent whole, which is positional already.
    *
    * @remarks
    * A name the method lists that matches no parameter is `Parameter/NotFound` and ignored; a
@@ -120,9 +126,11 @@ export class MethodParameterService {
         this.reportUnknownPositionalName(source, name, index, context);
       }
     });
+    const others = parameters.filter((parameter) => !positional.includes(parameter));
     return [
       ...positional.map((parameter) => ({ ...parameter, isPositional: true })),
-      ...parameters.filter((parameter) => !positional.includes(parameter)),
+      ...others.filter(({ isPositional }) => isPositional),
+      ...others.filter(({ isPositional }) => !isPositional),
     ];
   }
 
@@ -286,6 +294,7 @@ export class MethodParameterService {
     return [
       {
         wireName: parameter.name,
+        name: this.readSdkName(node, parameter.name),
         specPointer,
         location,
         type,
@@ -304,6 +313,20 @@ export class MethodParameterService {
         ),
       },
     ];
+  }
+
+  /**
+   * Reads the name the SDK gives a parameter: a string `x-stainless-param` on the Parameter Object,
+   * else on its own schema, else its wire name (erratum 40-R1).
+   *
+   * @param parameter - the Parameter Object as written, its `$ref` followed.
+   * @param wireName - its `name`.
+   */
+  private readSdkName(parameter: IOpenApiParameter, wireName: string): string {
+    const name = [parameter['x-stainless-param'], parameter.schema?.['x-stainless-param']].find(
+      (candidate) => typeof candidate === 'string' && candidate !== '',
+    );
+    return typeof name === 'string' ? name : wireName;
   }
 
   /**

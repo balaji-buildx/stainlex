@@ -298,7 +298,7 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
       'a media type kept from TypeScript',
       { jsonMediaType: '            x-stainless-only: [python]\n' },
       UnwritableShapeKind.excludedMediaType,
-      'F8 (M1b)',
+      'F15 (M2)',
     ],
     [
       'a TypeScript naming override on an inline schema',

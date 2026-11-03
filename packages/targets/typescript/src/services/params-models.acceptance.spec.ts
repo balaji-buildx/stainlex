@@ -195,6 +195,23 @@ describe('param_model: a params model in every request position (F7, F21)', () =
     });
   });
 
+  it('writes a model-typed positional body field as its params model, in the request scope (R34)', async () => {
+    const { unwritableShapes, files } = await buildParamsFixture('positional.stainless.yml');
+    const cards = readWritten(files, 'src/resources/cards.ts');
+
+    expect(unwritableShapes).toEqual([]);
+    expect(cards).toContain(
+      'create(\n    card: CardParam,\n    body: CardCreateParams | null | undefined = {},\n    options?: RequestOptions,\n  ): APIPromise<Card> {',
+    );
+    expect(cards).toContain(
+      "return this._client.post('/cards', { body: { ...body, card }, ...options });",
+    );
+    expect(readWritten(files, 'tests/api-resources/cards.test.ts')).toContain(
+      "client.cards.create({ token: 'token' })",
+    );
+    expect(compileStrictly(files, temporaryDirectory, 'params')).toEqual({ status: 0, output: '' });
+  });
+
   it('lists a params model excluded from typescript that a request still uses', async () => {
     const { unwritableShapes } = await buildParamsFixture('excluded.stainless.yml');
 

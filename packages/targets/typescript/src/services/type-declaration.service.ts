@@ -278,13 +278,19 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
 
   /**
    * Whether the params argument is destructured in the method: its fields travel in more than one
-   * place, or one of them builds the path.
+   * place, one of them builds the path, or one is renamed (`IParameterModel.name`), so it is sent
+   * under its wire name.
    *
    * @param locations - `listParamsLocations`.
+   * @param fields - `listParamsFields`.
    * @returns `true` for a destructured `params` argument; `false` for `body` or `query`.
    */
-  isParamsDestructured(locations: readonly ParameterLocation[]): boolean {
-    return locations.length > 1 || locations.includes(ParameterLocation.path);
+  isParamsDestructured(
+    locations: readonly ParameterLocation[],
+    fields: readonly IParameterModel[],
+  ): boolean {
+    const isRenamed = fields.some(({ name, wireName }) => name !== wireName);
+    return locations.length > 1 || locations.includes(ParameterLocation.path) || isRenamed;
   }
 
   /**
@@ -318,9 +324,9 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Reads a params type's fields as the properties of its interface: each required when the
-   * signature requires it (`isParameterRequiredInSignature`), undocumented but for its deprecation, with no
-   * Terraform data.
+   * Reads a params type's fields as the properties of its interface: each keyed by the name the SDK
+   * gives it, required when the signature requires it (`isParameterRequiredInSignature`),
+   * undocumented but for its deprecation, with no Terraform data.
    *
    * @param parameters - the non-positional parameters, in SDK model order.
    * @param isMixed - whether the params object mixes locations (`listParamsLocations`), so each
@@ -329,7 +335,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    */
   toParamsProperties(parameters: readonly IParameterModel[], isMixed = false): IPropertyModel[] {
     return parameters.map((parameter) => ({
-      wireName: parameter.wireName,
+      wireName: parameter.name,
       specPointer: parameter.specPointer,
       type: parameter.type,
       isRequired: isParameterRequiredInSignature(parameter),

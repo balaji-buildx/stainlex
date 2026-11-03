@@ -1,5 +1,6 @@
 import {
   HttpMethod,
+  type ICasingModel,
   type IMethodModel,
   isParameterFilledBySdk,
   isParameterRequiredInSignature,
@@ -12,6 +13,7 @@ import {
   mixedParamsArgument,
   paramsArgumentByLocation,
 } from '../constants/params-argument-names.constant.js';
+import { anyMediaHeaders, isJsonResponseIgnored } from '../constants/ignored-response.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
@@ -23,8 +25,11 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  * `retrieve(accountID: string, options?: RequestOptions): APIPromise<Account>`.
  *
  * @remarks
- * Positional parameters come first, camelCased, then the params object, then the per-call
- * `RequestOptions` (F21, idioms). Path parameters are percent-encoded into the path.
+ * Positional parameters come first, named like `IParameterModel.name` and camelCased, then the
+ * params object, then the per-call `RequestOptions` (F21, idioms). Path parameters are
+ * percent-encoded into the path; a positional query or body parameter, and a body sent whole, go
+ * where `RequestEntryService` places them. An optional positional parameter is `name?: T`, or
+ * `name: T | undefined` when a required argument follows it (UNCONFIRMED, D38).
  *
  * The params argument is named `body` or `query` when all its fields travel there, and `params`
  * when they travel in more than one place or any of them builds the path (a method with two path
@@ -33,8 +38,9 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  * reference SDK writes it (`const { include, ...body } = params`).
  *
  * A soft-required parameter is required in the signature, and an unwrapped response is unwrapped
- * from its envelope (F6). Anything else, a positional parameter outside the path, a header or cookie
- * parameter and a body that is not an object among them (F19), is listed by
+ * from its envelope (F6). A method that ignores its JSON response sends an `Accept` of any media
+ * type (erratum 40-R2). Anything else, a header or cookie parameter and a body sent whole beside
+ * params fields among them (F19), is listed by
  * `MethodShapeService.listMethodShapes` rather than written approximately, and a target with any is
  * not written.
  */
@@ -78,27 +84,21 @@ export class ResourceMethodService {
       model.models,
     );
     const subject = `method ${ownerPath}.${method.name}`;
-    const positional = method.parameters.filter(
-      (parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter),
-    );
     const paramsArgument = this.resolveParamsArgument(subject, method);
+    const isParamsRequired = this.hasRequiredParams(method, requestScope);
     const [statements, entries] = this.parts.requestEntryService.renderRequestEntries(
       method,
       paramsArgument,
-      { casing, requestScope, isParamsRequired: this.hasRequiredParams(method, requestScope) },
+      { casing, requestScope, isParamsRequired },
     );
     const signature = [
-      ...positional.map(
-        (parameter) =>
-          `${this.parts.typeScriptNamingService.toCamelCase(parameter.wireName, casing)}: ${this.parts.typeDeclarationService.renderType(parameter.type, requestScope)}`,
-      ),
+      ...this.renderPositionalArguments(method, casing, requestScope, isParamsRequired),
       ...(paramsArgument === null
         ? []
         : [this.renderParamsArgument(subject, method, paramsArgument, requestScope)]),
       'options?: RequestOptions',
     ];
-    const requestOptions =
-      entries.length === 0 ? 'options' : `{ ${[...entries, '...options'].join(', ')} }`;
+    const requestOptions = this.renderRequestOptions(method, entries);
     const methodName = this.parts.typeScriptNamingService.toCamelCase(method.name, casing);
     const path = this.parts.requestEntryService.renderPath(method, casing, requestScope);
     const request = `${path}, ${requestOptions}`;
@@ -119,6 +119,56 @@ export class ResourceMethodService {
         '}',
       ].join('\n'),
     };
+  }
+
+  /**
+   * Writes the options the HTTP helper is called with: the caller's `options` alone, or an object
+   * of the request entries, the spread options and, for a method that ignores its JSON response,
+   * an `Accept` of any media type (erratum 40-R2).
+   *
+   * @param method - the method.
+   * @param entries - the request options the params add, from `renderRequestEntries`.
+   * @returns the options as TypeScript.
+   */
+  private renderRequestOptions(method: IMethodModel, entries: readonly string[]): string {
+    const optionEntries = [
+      ...entries,
+      '...options',
+      ...(isJsonResponseIgnored(method) ? [anyMediaHeaders] : []),
+    ];
+    return optionEntries.length === 1 ? 'options' : `{ ${optionEntries.join(', ')} }`;
+  }
+
+  /**
+   * Writes the positional arguments, each `name: T`. An optional one is `name?: T`, or
+   * `name: T | undefined` when a required argument follows it, which `?` would not allow.
+   *
+   * @param method - the method.
+   * @param casing - the SDK model's casing, for the argument names.
+   * @param requestScope - a request scope: a model with a params model is written as it.
+   * @param isParamsRequired - whether the params argument, which follows them, is required.
+   * @returns the arguments, in order.
+   */
+  private renderPositionalArguments(
+    method: IMethodModel,
+    casing: ICasingModel,
+    requestScope: ITypeScope,
+    isParamsRequired: boolean,
+  ): string[] {
+    const positional = method.parameters.filter(
+      (parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter),
+    );
+    return positional.map((parameter, index) => {
+      const name = this.parts.typeScriptNamingService.toCamelCase(parameter.name, casing);
+      const type = this.parts.typeDeclarationService.renderType(parameter.type, requestScope);
+      const isRequiredLater =
+        isParamsRequired ||
+        positional.slice(index + 1).some((later) => isParameterRequiredInSignature(later));
+      if (isParameterRequiredInSignature(parameter)) {
+        return `${name}: ${type}`;
+      }
+      return isRequiredLater ? `${name}: ${type} | undefined` : `${name}?: ${type}`;
+    });
   }
 
   /**
@@ -241,7 +291,8 @@ export class ResourceMethodService {
       (candidate) =>
         candidate !== ParameterLocation.path && !paramsArgumentByLocation.has(candidate),
     );
-    const argument = this.parts.typeDeclarationService.isParamsDestructured(locations)
+    const fields = this.parts.typeDeclarationService.listParamsFields(method.parameters);
+    const argument = this.parts.typeDeclarationService.isParamsDestructured(locations, fields)
       ? mixedParamsArgument
       : paramsArgumentByLocation.get(location);
     if (unplaced.length > 0 || argument === undefined) {

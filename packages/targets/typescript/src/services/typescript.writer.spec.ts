@@ -493,7 +493,7 @@ describe('TypeScriptWriter', () => {
       expect.objectContaining({
         kind: UnwritableShapeKind.jsonBodyWithoutFields,
         specPointer: '/paths/~1accounts/post/requestBody',
-        owner: 'F19 (M1b)',
+        owner: 'F19 (M2)',
       }),
     ]);
   });

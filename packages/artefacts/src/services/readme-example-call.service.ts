@@ -84,7 +84,8 @@ export class ReadmeExampleCallService {
   }
 
   /**
-   * Builds the params object literal from the method's non-positional parameters.
+   * Builds the params object literal from the method's non-positional parameters: each value read
+   * by its wire name, as the example's `params` give it, and keyed by the name the SDK gives it.
    *
    * @returns the object literal; `{}` when the method has a params object and the example sets no
    *   field, so a per-request options argument still lands in the right position; or `null` when the
@@ -98,7 +99,7 @@ export class ReadmeExampleCallService {
         return value === undefined
           ? []
           : [
-              `${this.typeScriptNamingService.toPropertyKey(parameter.wireName)}: ${this.toLiteral(value)}`,
+              `${this.typeScriptNamingService.toPropertyKey(parameter.name)}: ${this.toLiteral(value)}`,
             ];
       });
     if (fields.length > 0) {

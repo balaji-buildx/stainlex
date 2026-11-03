@@ -50,7 +50,7 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
 | `x-stainless-model-skip` | Schema | bool or language list | No named model; the type is still generated inline | F7 |
 | `x-stainless-model-only` | Schema | language list | Generates the named model only in the listed languages | F7 |
 | `x-stainless-override-schema` | Schema | Schema Object | Replaces the schema for generation only | F8 |
-| `x-stainless-param` | Request-body schema, Parameter | `false` or a name string | `false`: no named params type; string: names it | F7 |
+| `x-stainless-param` | Request-body schema, Parameter, a parameter's schema | `false` or a name string | `false`: no named params type; string: names it, or renames the parameter | F7 |
 | `x-stainless-empty-object` | Schema, Parameter | bool | An empty object, not an unknown type | [F19](f19-serialisation-and-presence.md) |
 | `x-stainless-any` | Schema | `true` | Accepts any JSON; silences the bare-`{}` note | F7 |
 | `x-stainless-naming` | Schema (any, inline variants and array `items` included; erratum 33-R1) | language → category (e.g. `type_name`) → name | Per-language name override | F7 |
@@ -121,8 +121,9 @@ an SDK-model field, the config winning where both set one (`OAS/ExtensionOverrid
 `x-stainless-auth`, `Model/DuplicateDefinition` for a model, `Method/XStainlessAlreadyConfigured`
 for a method). The Go, Terraform, snippet and example fields are carried only ([D31](../06-decisions/decision-log-phase-1.md)).
 A field that would change TypeScript output before its owner lands is refused by the TypeScript
-writer: the auth keyword (F11), an empty object and a sent default (F19), and a request media type
-`x-stainless-only` keeps from TypeScript. The array suffix is read on any schema that is not a
+writer: the auth keyword (F11), an empty object and a sent default (F19), and a request or success
+response media type `x-stainless-only` keeps from TypeScript (owner F15 (M2): choosing another media
+type needs a non-JSON encoder). The array suffix is read on any schema that is not a
 declared model's: an inline array item is named its property's singular plus `Item`
 (`Request.RequestItem`, erratum 33-R2, ruling R15). On a declared model, whose name the config
 gives, its effect is UNCONFIRMED, so it is `Config/NotYetHonoured`. `x-stainless-naming` is read on
@@ -174,14 +175,25 @@ F13 (M1b task 43) reads `x-stainless-pagination-property` in a pagination scheme
   carry, are `Config/NotYetHonoured` (ruling M52);
 - an `x-stainless-naming` category must be a snake_case name.
 
+M1b task 40 reads `x-stainless-only` on the media types of an operation's success response (its first
+`2xx` or `2XX` status, inline or through `components.responses`) into `IMethodModel.responseMediaTypes`;
+on another response it stays `Config/NotYetHonoured`. A string `x-stainless-param` on a parameter, or
+on a parameter's own schema, renames the parameter: Anthropic's spec writes `x-stainless-param: betas`
+inside the `x-stainless-override-schema` of its `anthropic-beta` header's schema, and the published SDK
+names the argument `betas` (erratum 40-R1, evidence AN). So the placement "a parameter's schema" is
+added beside the Parameter Object. The Parameter Object's name wins over its schema's (UNCONFIRMED,
+D38). The rename holds in the SDK model for every location; the TypeScript writer names the params field
+or argument by it and sends the value under the wire name. Header parameters stay refused. A string on
+a request body's schema typed other than an object names nothing (the body is sent whole, with no params
+type), so it is `Config/NotYetHonoured`, as `x-stainless-param: false` is everywhere.
+
 Still to build:
 - acceptance 4, which needs the Go target ([F23](f23-go.md));
 - the behaviour each carried field triggers, on its owner's page (F11, F13, F19, F21, F23, F29, F36,
   F45), and the TypeScript naming overrides other than a model's `type_name` (F7, M2);
-- `x-stainless-only` on a response media type, the Go rename on a schema that is not a declared
-  model, and the array suffix on a declared model;
+- the Go rename on a schema that is not a declared model, and the array suffix on a declared model;
 - the model extensions on a schema that is not a declared model, and `x-stainless-param` as `false`
-  or on a parameter;
+  (owner F8 (M2));
 - the `x-stainless-pagination-property` keys other than `purpose` on a spec schema, and
   request-body Terraform attributes (F13, F29).
 

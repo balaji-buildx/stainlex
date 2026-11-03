@@ -27,13 +27,20 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * @remarks
  * A `params` argument is destructured first: path fields build the path, query fields go in `query`
  * and the rest is the `body`, as the reference SDK writes it (`const { include, ...body } = params`).
- * Two things the caller does not pass are added to the request here (F19):
+ * Three things the params argument does not hold are added to the request here (F6, F19):
+ * - a positional query or body argument, as `key: local` beside the params argument's fields
+ *   (`query: { ...query, cursor }`), and a body sent whole as the `body` itself (`body: items`). How
+ *   Stainless writes either is UNCONFIRMED (D38, ruling M48);
  * - a required or soft-required `x-stainless-const` constant, written as its literal in the `query`,
  *   the `body` or the path it belongs to (`isParameterFilledBySdk`);
  * - the `default` of a query field marked `x-stainless-useDefault`, written as
  *   `key: <caller's value> === undefined ? <default> : <caller's value>`. Only `undefined` is
  *   omitted: an explicit `null` is sent as `null`, as the runtime encodes it. How Stainless writes a
  *   sent default is UNCONFIRMED (D38).
+ *
+ * Every local, and every params field's key, is named like `IParameterModel.name`; every key sent is
+ * its wire name. A renamed field is destructured into its local and sent as `wire: local`
+ * (erratum 40-R1), as the reference SDK destructures `betas` (`const { betas, ...query } = params`).
  */
 export class RequestEntryService {
   /**
@@ -60,9 +67,29 @@ export class RequestEntryService {
     context: IRequestEntryContext,
   ): [string[], string[]] {
     const fields = this.typeDeclarationService.listParamsFields(method.parameters);
+    const { casing, requestScope } = context;
+    const wholeBody = method.parameters.find(
+      ({ isPositional, location, wireName }) =>
+        isPositional &&
+        location === ParameterLocation.body &&
+        wireName === method.bodyParameterName,
+    );
+    const positional = method.parameters.filter(
+      (parameter) =>
+        parameter.isPositional && !isParameterFilledBySdk(parameter) && parameter !== wholeBody,
+    );
+    const placedAt = (location: ParameterLocation): IParameterModel[] =>
+      positional.filter((parameter) => parameter.location === location);
     const fills: IRequestFills = {
-      query: this.renderFills(method, ParameterLocation.query, context.requestScope),
-      body: this.renderFills(method, ParameterLocation.body, context.requestScope),
+      query: [
+        ...this.renderFills(method, ParameterLocation.query, requestScope),
+        ...this.renderLocalEntries(placedAt(ParameterLocation.query), casing),
+      ],
+      body: [
+        ...this.renderFills(method, ParameterLocation.body, requestScope),
+        ...this.renderLocalEntries(placedAt(ParameterLocation.body), casing),
+      ],
+      wholeBodyLocal: wholeBody === undefined ? null : this.toLocal(wholeBody, casing),
     };
     return paramsArgument === mixedParamsArgument
       ? this.renderMixedEntries(method, fields, fills, context)
@@ -83,15 +110,20 @@ export class RequestEntryService {
     if (!path.includes('{')) {
       return JSON.stringify(path);
     }
-    const fills = new Map(
+    const values = new Map(
       method.parameters
-        .filter((parameter) => isParameterFilledBySdk(parameter))
-        .map((parameter) => [parameter.wireName, this.renderFillValue(parameter, requestScope)]),
+        .filter(({ location }) => location === ParameterLocation.path)
+        .map((parameter) => [
+          parameter.wireName,
+          isParameterFilledBySdk(parameter)
+            ? this.renderFillValue(parameter, requestScope)
+            : this.toLocal(parameter, casing),
+        ]),
     );
     const template = path.replace(
       pathParameterPattern,
       (_segment, wireName: string) =>
-        `\${encodeURIComponent(${fills.get(wireName) ?? this.typeScriptNamingService.toCamelCase(wireName, casing)})}`,
+        `\${encodeURIComponent(${values.get(wireName) ?? this.typeScriptNamingService.toCamelCase(wireName, casing)})}`,
     );
     return `\`${template}\``;
   }
@@ -105,8 +137,8 @@ export class RequestEntryService {
     fields: readonly IParameterModel[],
     fills: IRequestFills,
   ): string[] {
-    const queryDefaults = this.renderDefaults(fields, ({ wireName }, isNarrowed) =>
-      this.renderMember(queryArgument, wireName, !isNarrowed),
+    const queryDefaults = this.renderDefaults(fields, ({ name }, isNarrowed) =>
+      this.renderMember(queryArgument, name, !isNarrowed),
     );
     return [
       ...this.renderEntry(queryArgument, paramsArgument === queryArgument ? queryArgument : null, [
@@ -115,7 +147,7 @@ export class RequestEntryService {
       ]),
       ...this.renderEntry(
         bodyArgument,
-        paramsArgument === bodyArgument ? bodyArgument : null,
+        paramsArgument === bodyArgument ? bodyArgument : fills.wholeBodyLocal,
         fills.body,
       ),
     ];
@@ -123,8 +155,8 @@ export class RequestEntryService {
 
   /**
    * Writes the destructuring and the options of a `params` argument: with a body the query fields
-   * are bound to locals and go in `query`, and the rest is the `body`; without one the rest is the
-   * `query`.
+   * are bound to locals and go in `query`, and the rest is the `body`; without one the renamed query
+   * fields are bound and the rest is the `query`.
    */
   private renderMixedEntries(
     method: IMethodModel,
@@ -134,6 +166,7 @@ export class RequestEntryService {
   ): [string[], string[]] {
     const pathBindings = this.renderBindings(fields, ParameterLocation.path, casing);
     const queryBindings = this.renderBindings(fields, ParameterLocation.query, casing);
+    const queryFields = fields.filter(({ location }) => location === ParameterLocation.query);
     const hasBody =
       method.paramsComposedModels.length > 0 ||
       fields.some(({ location }) => location === ParameterLocation.body);
@@ -146,25 +179,29 @@ export class RequestEntryService {
         destructure([...pathBindings, ...queryBindings, '...body']),
         [
           ...this.renderEntry(queryArgument, null, [
-            ...this.renderQueryEntries(fields, casing),
+            ...this.renderLocalEntries(queryFields, casing),
             ...fills.query,
           ]),
           ...this.renderEntry(bodyArgument, bodyArgument, fills.body),
         ],
       ];
     }
-    const hasQuery = queryBindings.length > 0;
-    const queryDefaults = this.renderDefaults(fields, ({ wireName }) =>
-      this.renderMember(queryArgument, wireName, false),
+    const hasQuery = queryFields.length > 0;
+    const renamedFields = queryFields.filter(({ name, wireName }) => name !== wireName);
+    const queryDefaults = this.renderDefaults(
+      queryFields.filter((field) => !renamedFields.includes(field)),
+      ({ name }) => this.renderMember(queryArgument, name, false),
     );
+    const renamedBindings = this.renderBindings(renamedFields, ParameterLocation.query, casing);
     return [
-      destructure(hasQuery ? [...pathBindings, '...query'] : pathBindings),
+      destructure(hasQuery ? [...pathBindings, ...renamedBindings, '...query'] : pathBindings),
       [
         ...this.renderEntry(queryArgument, hasQuery ? queryArgument : null, [
           ...fills.query,
           ...queryDefaults,
+          ...this.renderLocalEntries(renamedFields, casing),
         ]),
-        ...this.renderEntry(bodyArgument, null, fills.body),
+        ...this.renderEntry(bodyArgument, fills.wholeBodyLocal, fills.body),
       ],
     ];
   }
@@ -236,32 +273,28 @@ export class RequestEntryService {
    * Writes the read of one property of an object: `query.limit`, `query?.limit` or
    * `query['page-size']`.
    */
-  private renderMember(object: string, wireName: string, isNullable: boolean): string {
-    const key = this.typeScriptNamingService.toPropertyKey(wireName);
+  private renderMember(object: string, name: string, isNullable: boolean): string {
+    const key = this.typeScriptNamingService.toPropertyKey(name);
     const chain = isNullable ? '?.' : '.';
-    return key === wireName
-      ? `${object}${chain}${key}`
-      : `${object}${isNullable ? '?.' : ''}[${key}]`;
+    return key === name ? `${object}${chain}${key}` : `${object}${isNullable ? '?.' : ''}[${key}]`;
   }
 
   /**
-   * Writes the `key: value` entries of the query fields a destructured `params` binds to locals,
-   * the value being the local, or the local with its default.
+   * Writes the `key: value` entries of parameters held in locals (bound from a destructured
+   * `params`, or positional): the wire name's key, then the local, or the local with its default.
    */
-  private renderQueryEntries(fields: readonly IParameterModel[], casing: ICasingModel): string[] {
-    return fields
-      .filter(({ location }) => location === ParameterLocation.query)
-      .map((parameter) => {
-        const key = this.typeScriptNamingService.toPropertyKey(parameter.wireName);
-        const name = this.typeScriptNamingService.toCamelCase(parameter.wireName, casing);
-        const [sentDefault] = this.renderDefaults([parameter], () => name);
-        return sentDefault ?? (key === name ? key : `${key}: ${name}`);
-      });
+  private renderLocalEntries(fields: readonly IParameterModel[], casing: ICasingModel): string[] {
+    return fields.map((parameter) => {
+      const key = this.typeScriptNamingService.toPropertyKey(parameter.wireName);
+      const local = this.toLocal(parameter, casing);
+      const [sentDefault] = this.renderDefaults([parameter], () => local);
+      return sentDefault ?? (key === local ? key : `${key}: ${local}`);
+    });
   }
 
   /**
-   * Writes the destructuring bindings of the fields that travel in one place: the property key,
-   * renamed to the camelCased local the path uses when the two differ (`account_id: accountID`).
+   * Writes the destructuring bindings of the fields that travel in one place: the params field's
+   * key, renamed to the camelCased local when the two differ (`account_id: accountID`).
    */
   private renderBindings(
     fields: readonly IParameterModel[],
@@ -270,10 +303,15 @@ export class RequestEntryService {
   ): string[] {
     return fields
       .filter((parameter) => parameter.location === location)
-      .map(({ wireName }) => {
-        const key = this.typeScriptNamingService.toPropertyKey(wireName);
-        const name = this.typeScriptNamingService.toCamelCase(wireName, casing);
-        return key === name ? key : `${key}: ${name}`;
+      .map((parameter) => {
+        const key = this.typeScriptNamingService.toPropertyKey(parameter.name);
+        const local = this.toLocal(parameter, casing);
+        return key === local ? key : `${key}: ${local}`;
       });
+  }
+
+  /** Names the local that holds a parameter: its SDK name, camelCased. */
+  private toLocal(parameter: IParameterModel, casing: ICasingModel): string {
+    return this.typeScriptNamingService.toCamelCase(parameter.name, casing);
   }
 }

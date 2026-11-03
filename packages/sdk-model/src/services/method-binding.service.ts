@@ -125,9 +125,10 @@ export class MethodBindingService {
    * @param parameters - the parameters built for it.
    * @param composedModels - the declared models its object body composes.
    * @returns each `$ref` the SDK model could not follow, then a JSON body that yields no body
-   *   parameter (an object whose fields cannot all be named, or no schema): a writer must refuse
-   *   each rather than drop it. A body that is not an object is one parameter, so it is not
-   *   listed. A `$ref` into its `components` section is followed (ruling S6).
+   *   parameter (no schema; properties or composed models beside `additionalProperties`, ruling
+   *   R34; an object with no property, or an empty object): a writer must refuse each rather than
+   *   drop it. A body sent whole is one parameter, so it is not listed. A `$ref` into its
+   *   `components` section is followed (ruling S6).
    */
   private listUnmodelledShapes(
     endpoint: IEndpoint,

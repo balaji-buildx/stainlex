@@ -1,6 +1,8 @@
 import {
   type ICasingModel,
+  type IMediaTypeModel,
   type IMethodModel,
+  type IParameterModel,
   isJsonMediaType,
   isParameterFilledBySdk,
   ParameterLocation,
@@ -12,7 +14,10 @@ import { clientHttpHelperMethods } from '../constants/client-http-helpers.consta
 import { paramsArgumentByLocation } from '../constants/params-argument-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
-import { reservedLocalNames } from '../constants/reserved-local-names.constant.js';
+import {
+  methodLocalNames,
+  reservedLocalNames,
+} from '../constants/reserved-local-names.constant.js';
 import type { MethodShapeFactory } from '../interfaces/i-method-shape-factory.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -38,10 +43,10 @@ export class MethodShapeService {
   ) {}
 
   /**
-   * Lists what about one method M0 cannot write: an HTTP verb the client has no helper for, a part
-   * the SDK model could not describe (P1, D26), a carried F8 field that would change its output, a
-   * body that is not JSON, a body that is not an object, a required constant, a positional
-   * parameter outside the path, and params sent in a header or a cookie.
+   * Lists what about one method the writer cannot write: an HTTP verb the client has no helper for,
+   * a part the SDK model could not describe (P1, D26), a carried F8 field that would change its
+   * output, a body that is not JSON, a body sent whole beside params fields, params sent in a header
+   * or a cookie, and a local name the method cannot declare.
    *
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
    * @param method - the method.
@@ -69,7 +74,7 @@ export class MethodShapeService {
             )
           : shape(
               UnwritableShapeKind.jsonBodyWithoutFields,
-              'JSON request body with no named fields (a free-form object, one composing a model or a union, or no schema); M0 sends a body as named fields only',
+              'JSON request body with no schema, with properties or composed models beside additionalProperties, or with no property; no params object carries it yet',
               specPointer,
             ),
       ),
@@ -83,28 +88,55 @@ export class MethodShapeService {
 
   /**
    * Lists the carried F8 fields of a method that would change its TypeScript output before their
-   * owner lands: a request media type `x-stainless-only` keeps from TypeScript (F8). Snippets and
-   * examples change nothing here.
+   * owner lands: the request or success response media type `x-stainless-only` keeps from
+   * TypeScript, since choosing another one needs a non-JSON encoder (F15). Snippets and examples
+   * change nothing here.
    */
   private listCarriedFieldShapes(
     method: IMethodModel,
     shape: MethodShapeFactory,
   ): IUnwritableShape[] {
-    const excludedMediaTypes = method.requestMediaTypes.filter(
-      ({ mediaType, excludedTargets }) =>
-        mediaType === method.requestMediaType && excludedTargets.includes(typescriptTarget),
-    );
-    return excludedMediaTypes.map(({ mediaType }) =>
-      shape(
-        UnwritableShapeKind.excludedMediaType,
-        `x-stainless-only leaves TypeScript out of ${mediaType}, and choosing another media type is not written yet`,
+    return [
+      ...this.listExcludedMediaTypes(method.requestMediaTypes, method.requestMediaType).map(
+        (mediaType) =>
+          shape(
+            UnwritableShapeKind.excludedMediaType,
+            `x-stainless-only leaves TypeScript out of ${mediaType}, and choosing another media type is not written yet`,
+          ),
       ),
-    );
+      ...this.listExcludedMediaTypes(method.responseMediaTypes, method.responseMediaType).map(
+        (mediaType) =>
+          shape(
+            UnwritableShapeKind.excludedResponseMediaType,
+            `x-stainless-only leaves TypeScript out of the ${mediaType} response, and reading another media type is not written yet`,
+          ),
+      ),
+    ];
   }
 
   /**
-   * Lists a request body or success response that is not JSON, the only body M0 sends and reads,
-   * and a body that is not an object, sent as one named parameter (F19).
+   * Lists the chosen media type when its `x-stainless-only` leaves TypeScript out.
+   *
+   * @param mediaTypes - a body's media types, `IMethodModel.requestMediaTypes` or `responseMediaTypes`.
+   * @param chosen - the one the body is sent as, or `null` for no body.
+   * @returns the chosen media type, or none.
+   */
+  private listExcludedMediaTypes(
+    mediaTypes: readonly IMediaTypeModel[],
+    chosen: string | null,
+  ): string[] {
+    return mediaTypes
+      .filter(
+        ({ mediaType, excludedTargets }) =>
+          mediaType === chosen && excludedTargets.includes(typescriptTarget),
+      )
+      .map(({ mediaType }) => mediaType);
+  }
+
+  /**
+   * Lists a request body or success response that is not JSON, the only body the writer sends and
+   * reads, and a body sent whole beside params fields: no form for the pair was observed, so it is
+   * not invented (UNCONFIRMED, D38, ruling M48; F19).
    *
    * @remarks
    * Without these, a multipart upload would be written with no body parameter and a binary, JSONL
@@ -112,6 +144,11 @@ export class MethodShapeService {
    */
   private listBodyShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
     const { requestMediaType, responseMediaType, bodyParameterName } = method;
+    const hasParamsFields =
+      this.typeDeclarationService.listParamsLocations(
+        method.parameters,
+        method.paramsComposedModels,
+      ).length > 0;
     return [
       ...(requestMediaType === null || isJsonMediaType(requestMediaType)
         ? []
@@ -129,12 +166,12 @@ export class MethodShapeService {
               `success response sent as ${responseMediaType}`,
             ),
           ]),
-      ...(bodyParameterName === null
+      ...(bodyParameterName === null || !hasParamsFields
         ? []
         : [
             shape(
               UnwritableShapeKind.wholeBodyParameter,
-              `request body that is not an object, as parameter '${bodyParameterName}'`,
+              `request body that is not an object, as argument '${bodyParameterName}', beside params fields`,
             ),
           ]),
     ];
@@ -164,89 +201,104 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists the parameters the writer cannot place: a positional parameter outside the path, and
-   * params, or constants the SDK fills in, sent in a header or a cookie, which the parity
-   * adaptation keeps out until M2 (F10, F19).
+   * Lists the parameters the writer cannot place: params, or constants the SDK fills in, sent in a
+   * header or a cookie, which the parity adaptation keeps out until M2 (F10, F19). A positional
+   * header or cookie parameter is one of them.
    */
   private listParameterShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
     const { parameters } = method;
     const sentLocations = [
       ...this.typeDeclarationService.listParamsLocations(parameters, method.paramsComposedModels),
       ...parameters
-        .filter((parameter) => isParameterFilledBySdk(parameter))
+        .filter((parameter) => isParameterFilledBySdk(parameter) || parameter.isPositional)
         .map(({ location }) => location),
     ];
     const unplacedLocations = [...new Set(sentLocations)].filter(
       (location) => location !== ParameterLocation.path && !paramsArgumentByLocation.has(location),
     );
-    return [
-      ...parameters
-        .filter(({ isPositional, location }) => isPositional && location !== ParameterLocation.path)
-        .map(({ wireName, location, specPointer }) =>
+    return unplacedLocations.length === 0
+      ? []
+      : [
           shape(
-            UnwritableShapeKind.positionalOutsidePath,
-            `positional ${location} parameter ${wireName}`,
-            specPointer,
+            UnwritableShapeKind.paramsLocation,
+            `params sent in ${unplacedLocations.join(' and ')}`,
           ),
-        ),
-      ...(unplacedLocations.length === 0
-        ? []
-        : [
-            shape(
-              UnwritableShapeKind.paramsLocation,
-              `params sent in ${unplacedLocations.join(' and ')}`,
-            ),
-          ]),
-    ];
+        ];
   }
 
   /**
-   * Lists the params fields that would be a local the method cannot declare: a destructured `params`
-   * argument binds each path field, and each query field beside a body, to a local named like the
-   * path template names it, which must not be a reserved word, a name the method already uses
-   * (`params`, `options`, `body`, `query`), a positional parameter, or another field's local. Not
-   * renamed: how Stainless renames them is UNCONFIRMED (D38).
+   * Lists the parameters that would be a local the method cannot declare. Each positional argument,
+   * the whole body included, is a local, and a destructured `params` argument binds each path
+   * field, each query field beside a body, and each renamed field to one. A local must not be a
+   * reserved word, a name the method already uses (`options`, the params argument, and `body` and
+   * `query` beside a destructured one), or another parameter's local. Each is named like
+   * `IParameterModel.name`. Not renamed: how Stainless renames them is UNCONFIRMED (D38).
    */
   private listLocalNameShapes(
     method: IMethodModel,
     casing: ICasingModel,
     shape: MethodShapeFactory,
   ): IUnwritableShape[] {
-    const { parameters } = method;
-    const locations = this.typeDeclarationService.listParamsLocations(
-      parameters,
-      method.paramsComposedModels,
+    const positional = method.parameters.filter(
+      (parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter),
     );
-    if (!this.typeDeclarationService.isParamsDestructured(locations)) {
-      return [];
-    }
-    const hasBody = locations.includes(ParameterLocation.body);
-    const takenNames = new Set([
-      ...reservedLocalNames,
-      ...parameters
-        .filter((parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter))
-        .map(({ wireName }) => this.typeScriptNamingService.toCamelCase(wireName, casing)),
-    ]);
-    const locals = this.typeDeclarationService
-      .listParamsFields(parameters)
-      .filter(
-        ({ location }) =>
-          location === ParameterLocation.path || (hasBody && location === ParameterLocation.query),
-      );
+    const freeNames = this.listFreeArgumentNames(method);
+    const takenNames = new Set<string>();
     const shapes: IUnwritableShape[] = [];
-    for (const { wireName, specPointer } of locals) {
-      const name = this.typeScriptNamingService.toCamelCase(wireName, casing);
-      if (takenNames.has(name)) {
+    for (const { name, specPointer } of [...positional, ...this.listBoundFields(method)]) {
+      const local = this.typeScriptNamingService.toCamelCase(name, casing);
+      const isReserved = reservedLocalNames.has(local) && !freeNames.includes(local);
+      if (isReserved || takenNames.has(local)) {
         shapes.push(
           shape(
             UnwritableShapeKind.unsafeLocalName,
-            `parameter ${wireName} would be the local '${name}', which is reserved or already used in the method`,
+            `parameter ${name} would be the local '${local}', which is reserved or already used in the method`,
             specPointer,
           ),
         );
       }
-      takenNames.add(name);
+      takenNames.add(local);
     }
     return shapes;
+  }
+
+  /**
+   * Lists the params fields a destructured `params` argument binds to locals: each path field, each
+   * query field beside a body, and each renamed field. None when the argument is not destructured.
+   */
+  private listBoundFields(method: IMethodModel): IParameterModel[] {
+    const fields = this.typeDeclarationService.listParamsFields(method.parameters);
+    const locations = this.typeDeclarationService.listParamsLocations(
+      method.parameters,
+      method.paramsComposedModels,
+    );
+    if (!this.typeDeclarationService.isParamsDestructured(locations, fields)) {
+      return [];
+    }
+    const hasBody = locations.includes(ParameterLocation.body);
+    return fields.filter(
+      ({ location, name, wireName }) =>
+        location === ParameterLocation.path ||
+        (hasBody && location === ParameterLocation.query) ||
+        name !== wireName,
+    );
+  }
+
+  /**
+   * Lists the names a method's own code would use that this method leaves free: `params`, `body`
+   * and `query` when the params argument is neither of them and is not destructured.
+   */
+  private listFreeArgumentNames(method: IMethodModel): string[] {
+    const fields = this.typeDeclarationService.listParamsFields(method.parameters);
+    const locations = this.typeDeclarationService.listParamsLocations(
+      method.parameters,
+      method.paramsComposedModels,
+    );
+    if (this.typeDeclarationService.isParamsDestructured(locations, fields)) {
+      return [];
+    }
+    const [location] = locations;
+    const argument = location === undefined ? null : paramsArgumentByLocation.get(location);
+    return methodLocalNames.filter((name) => name !== argument && name !== 'options');
   }
 }

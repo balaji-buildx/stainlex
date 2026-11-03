@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode, SpecPointerService } from '@stainlex/openapi';
 
+import { HttpMethod } from '../enums/http-method.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
@@ -75,7 +76,9 @@ export class ResponseEnvelopeService {
    * @param endpoint - the endpoint it calls, whose success response is typed.
    * @param context - the build context, whose collector receives the envelope findings.
    * @returns the type the method resolves to, the property unwrapped and whether it is required. A
-   *   JSON success response with no schema is `unknown`; no JSON success response is no type.
+   *   JSON success response with no schema is `unknown`, but no type on a `DELETE` (erratum 40-R2,
+   *   Cloudflare's DELETEs; every other verb stays `unknown`, UNCONFIRMED); no JSON success response
+   *   is no type.
    */
   buildResponseType(
     source: IMethodBindingSource,
@@ -86,7 +89,8 @@ export class ResponseEnvelopeService {
     const schema = successResponse?.jsonSchema ?? null;
     if (successResponse === null || schema === null) {
       this.reportNotObject(source, context);
-      return successResponse?.isJson === true ? untypedJsonResponse : responseAsItIs;
+      const isTyped = successResponse?.isJson === true && endpoint.httpMethod !== HttpMethod.delete;
+      return isTyped ? untypedJsonResponse : responseAsItIs;
     }
     return this.buildSchemaResponseType(source, schema, successResponse.schemaLocation, context);
   }

@@ -190,7 +190,7 @@ export class EndpointTestFileService {
       .filter((parameter) => context.includesOptional || isParameterRequiredInSignature(parameter));
     const composedEntries = this.testValueService.renderComposedEntries(
       method.paramsComposedModels,
-      fields.map(({ wireName }) => wireName),
+      fields.map(({ name }) => name),
       context,
     );
     if (fields.length === 0 && composedEntries.length === 0) {
@@ -198,13 +198,13 @@ export class EndpointTestFileService {
     }
     const fieldEntries = fields.map(
       (parameter) =>
-        `${this.typeScriptNamingService.toPropertyKey(parameter.wireName)}: ${this.renderParameterValue(parameter, context)}`,
+        `${this.typeScriptNamingService.toPropertyKey(parameter.name)}: ${this.renderParameterValue(parameter, context)}`,
     );
     return [...positional, `{ ${[...composedEntries, ...fieldEntries].join(', ')} }`];
   }
 
   /**
-   * Writes a parameter's value, named after the parameter.
+   * Writes a parameter's value, named after the parameter's SDK name.
    */
   private renderParameterValue(parameter: IParameterModel, context: ITestValueContext): string {
     const { findings } = context;
@@ -220,8 +220,7 @@ export class EndpointTestFileService {
             },
           };
     return (
-      this.testValueService.renderValue(parameter.type, parameter.wireName, parameterContext) ??
-      '{}'
+      this.testValueService.renderValue(parameter.type, parameter.name, parameterContext) ?? '{}'
     );
   }
 }

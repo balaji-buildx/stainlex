@@ -52,9 +52,9 @@ export interface IMethodModel {
    */
   paramsComposedModels: readonly IModelTypeReference[];
   /**
-   * The name of the one parameter that holds a request body that is not an object, from
-   * `body_param_name`, else `body`; `null` when the body is an object (sent as one parameter per
-   * property) or there is no body.
+   * The name of the one positional parameter that holds a request body sent whole, from
+   * `body_param_name`, else `body`: a body that is not an object, a map, or an object with a part no
+   * object can merge. `null` when the body is sent as one parameter per property, or there is none.
    */
   bodyParameterName: string | null;
   /**
@@ -67,7 +67,8 @@ export interface IMethodModel {
    */
   requestMediaType: string | null;
   /**
-   * The JSON type the method resolves to, or `null` when the success response has no JSON body.
+   * The JSON type the method resolves to, or `null` when the success response has no JSON body, and
+   * for a `DELETE` whose JSON success response has no schema (erratum 40-R2).
    * When the response is unwrapped, this is the type of {@link responseEnvelopeProperty}, not of the
    * envelope.
    */
@@ -130,6 +131,12 @@ export interface IMethodModel {
    * `x-stainless-only` excludes; empty when there is no body. {@link requestMediaType} is one of them.
    */
   requestMediaTypes: readonly IMediaTypeModel[];
+  /**
+   * Every media type the success response may be sent as, in spec order, each with the targets its
+   * `x-stainless-only` excludes; empty when the success response has no body (F8).
+   * {@link responseMediaType} is one of them.
+   */
+  responseMediaTypes: readonly IMediaTypeModel[];
   /**
    * The page the method returns, or `null` when it is not paginated (F13). An alias carries its
    * target's. A paginated method resolves to a page of {@link IMethodPaginationModel.itemType}

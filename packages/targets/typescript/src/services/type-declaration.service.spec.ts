@@ -351,15 +351,15 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     ]);
   });
 
-  it('lists a request body with properties beside a oneOf rather than sending the fields alone', async () => {
+  it('sends a request body with properties beside a oneOf whole, as one body argument (F19)', async () => {
     const model = await buildShapesModel('body-union.stainless.yml');
+    const shapes = typeScriptWriter.findUnwritableShapes(model);
+    const files = await typeScriptWriter.write(model, context);
+    const payments = files.find(({ path }) => path === 'src/resources/payments.ts')?.content ?? '';
 
-    expect(typeScriptWriter.findUnwritableShapes(model)).toContainEqual(
-      expect.objectContaining({
-        kind: UnwritableShapeKind.jsonBodyWithoutFields,
-        specPointer: '/paths/~1payments/post/requestBody',
-      }),
-    );
+    expect(shapes.map(({ kind }) => kind)).not.toContain(UnwritableShapeKind.jsonBodyWithoutFields);
+    expect(payments).toMatch(/create\(\s*body\?: \{ amount\?: number \} & \(/);
+    expect(payments).toContain("'/payments', { body, ...options }");
   });
 
   it('writes an object with an unmerged part as { … } & (U), and lists nothing for it', () => {

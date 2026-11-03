@@ -12,6 +12,13 @@ export interface IParameterModel {
   /** The name exactly as it travels on the wire. A target writer applies its own casing. */
   wireName: string;
   /**
+   * The name the SDK gives it: the string `x-stainless-param` on the Parameter Object or on its own
+   * schema (erratum 40-R1: Anthropic's `anthropic-beta` is the argument `betas`), else
+   * {@link wireName}. A target writer names the argument or params field by it and sends the value
+   * as {@link wireName}. A body field is never renamed: the extension renames only a parameter.
+   */
+  name: string;
+  /**
    * The JSON pointer of the spec node it comes from, which locates findings about it: the parameter
    * (`/paths/~1items/get/parameters/0`, or `/components/parameters/Cursor` through a `$ref`), or for
    * a body field its property schema; for a body that is one parameter, the body's schema.
@@ -32,7 +39,9 @@ export interface IParameterModel {
   /**
    * Whether it is a positional argument rather than a field of the params object. By default only
    * the last parameter of the path template is; `positional_params` replaces that list, and
-   * `settings.positional_params: false` empties it (F6).
+   * `settings.positional_params: false` empties it (F6). The one parameter that holds a whole body
+   * (`IMethodModel.bodyParameterName`) is always positional, after the listed ones: it has no params
+   * object to be a field of (UNCONFIRMED, D38, ruling M48: no whole body was observed).
    */
   isPositional: boolean;
   /**

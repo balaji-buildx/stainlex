@@ -120,6 +120,7 @@ describe('SdkModelBuilderService', () => {
     expect(retrieve?.parameters).toEqual([
       {
         wireName: 'account_id',
+        name: 'account_id',
         specPointer: '/paths/~1accounts~1{account_id}/get/parameters/0',
         location: ParameterLocation.path,
         type: {

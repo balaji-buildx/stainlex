@@ -16,7 +16,9 @@ import type { IExtensionDefinition } from '../interfaces/i-extension-definition.
  * and the three `Terraform/XStainless…Invalid` codes. `x-stainless-examples` is a mapping or a
  * sequence of them, as the catalogue reference documents. `x-stainless-param` is `false` or a name
  * string, as the extensions reference documents ([X]); F8's table says "bool or string", and `true`
- * has no documented meaning, so it is refused with the other wrong kinds.
+ * has no documented meaning, so it is refused with the other wrong kinds. It is also placed on a
+ * parameter's own schema, where the reference Anthropic spec writes it 39 times, inside that schema's
+ * `x-stainless-override-schema` (erratum 40-R1; raw evidence 09, §11).
  */
 export const extensionCatalogue: readonly IExtensionDefinition[] = [
   {
@@ -53,7 +55,11 @@ export const extensionCatalogue: readonly IExtensionDefinition[] = [
   },
   {
     name: 'x-stainless-param',
-    placements: [ExtensionPlacement.requestBodySchema, ExtensionPlacement.parameter],
+    placements: [
+      ExtensionPlacement.requestBodySchema,
+      ExtensionPlacement.parameter,
+      ExtensionPlacement.parameterSchema,
+    ],
     owner: 'F7',
     shape: ExtensionShape.nameOrFalse,
   },

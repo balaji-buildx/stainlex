@@ -1,5 +1,11 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -33,6 +39,8 @@ export interface IStubServer {
   baseUrl: string;
   /** The requests received since the last `reset`. */
   received: IReceivedRequest[];
+  /** The headers of each received request, in the order of `received`. */
+  receivedHeaders: IncomingHttpHeaders[];
   /** Starts listening on `127.0.0.1`, on a free port. */
   start(): Promise<void>;
   /** Stops listening. */
@@ -62,11 +70,13 @@ export function createStubServer(): IStubServer {
   const stub: IStubServer = {
     baseUrl: '',
     received: [],
+    receivedHeaders: [],
     async start(): Promise<void> {
       server = createServer((request: IncomingMessage, response: ServerResponse) => {
         void readBody(request).then((body) => {
           const entry = { method: request.method ?? '', url: request.url ?? '', body };
           stub.received.push(entry);
+          stub.receivedHeaders.push(request.headers);
           const reply = handler(entry, stub.baseUrl);
           response.writeHead(reply.status ?? 200, {
             'content-type': 'application/json',
@@ -96,6 +106,7 @@ export function createStubServer(): IStubServer {
     reset(nextHandler: StubHandler): void {
       handler = nextHandler;
       stub.received = [];
+      stub.receivedHeaders = [];
     },
   };
   return stub;

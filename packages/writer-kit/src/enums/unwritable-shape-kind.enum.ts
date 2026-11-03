@@ -19,12 +19,12 @@ export enum UnwritableShapeKind {
   nonJsonResponse = 'nonJsonResponse',
   /** A request media type that `x-stainless-only` keeps from the target. */
   excludedMediaType = 'excludedMediaType',
+  /** A success response media type that `x-stainless-only` keeps from the target. */
+  excludedResponseMediaType = 'excludedResponseMediaType',
   /** An `x-stainless-naming` override for the target. */
   namingOverride = 'namingOverride',
-  /** A request body that is not an object, sent as one parameter. */
+  /** A request body sent whole, as one argument, beside fields of a params object. */
   wholeBodyParameter = 'wholeBodyParameter',
-  /** A positional parameter that is not in the path. */
-  positionalOutsidePath = 'positionalOutsidePath',
   /** Params sent in a header or a cookie. */
   paramsLocation = 'paramsLocation',
   /** A params field whose local name is a reserved word, a name the method already uses, or taken by another field. */

@@ -34,6 +34,11 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  *   `x-stainless-typescript-use-array-suffix` on any schema that is not a declared model's, where
  *   it names an inline array item (erratum 33-R2). On a declared model, whose name the config
  *   gives, its effect is UNCONFIRMED, so it stays not honoured there.
+ * - Task 40 (F6, F8) reads a string `x-stainless-param` on a parameter and on a parameter's own
+ *   schema as the parameter's SDK name (erratum 40-R1), and no longer on a request body's schema
+ *   typed other than an object, which no params type holds when the body is sent whole. Its
+ *   `false` form stays not honoured. It reads `x-stainless-only` on the media types of an
+ *   operation's success response too.
  */
 export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-any', scope: HonouredExtensionScope.anywhere },
@@ -47,7 +52,7 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-model-skip', scope: HonouredExtensionScope.targetInclusionPlacement },
   { name: 'x-stainless-model-only', scope: HonouredExtensionScope.targetInclusionPlacement },
   { name: 'x-stainless-deprecation-message', scope: HonouredExtensionScope.deprecationPlacement },
-  { name: 'x-stainless-param', scope: HonouredExtensionScope.paramsTypeName },
+  { name: 'x-stainless-param', scope: HonouredExtensionScope.paramName },
   { name: 'x-stainless-soft-required', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-method', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-override-schema', scope: HonouredExtensionScope.anywhere },
@@ -64,7 +69,7 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
     name: 'x-stainless-go-rename-response-model',
     scope: HonouredExtensionScope.declaredModelSchema,
   },
-  { name: 'x-stainless-only', scope: HonouredExtensionScope.requestMediaType },
+  { name: 'x-stainless-only', scope: HonouredExtensionScope.bodyMediaType },
   { name: 'x-stainless-snippets', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-examples', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-terraform-configurability', scope: HonouredExtensionScope.anywhere },

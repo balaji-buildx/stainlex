@@ -5,6 +5,7 @@ import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
+import { isJsonResponseIgnored } from '../constants/ignored-response.constant.js';
 import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceMethodService } from './resource-method.service.js';
@@ -71,6 +72,7 @@ export class ResourceFileService {
       imports: [
         this.importFrom(filePath, 'src/core/resource.ts', ['APIResource']),
         this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
+        ...this.buildHeaderImports(filePath, methods),
         this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
         ...this.buildPageImports(filePath, methods, model),
         ...children.map((child) =>
@@ -165,6 +167,7 @@ export class ResourceFileService {
     const methods = this.resourceLayoutService.listWrittenMethods(model.client.methods);
     const typeNames = this.resourceTypeDeclarationService.listMethodTypeNames(methods);
     return [
+      ...this.buildHeaderImports(clientFilePath, methods),
       ...this.buildPageImports(clientFilePath, methods, model),
       ...(typeNames.length === 0
         ? []
@@ -193,6 +196,19 @@ export class ResourceFileService {
           this.importFrom(fromPath, 'src/core/pagination.ts', ['PagePromise']),
           this.importFrom(fromPath, paginationFilePath, pageClassNames),
         ];
+  }
+
+  /**
+   * Imports `buildHeaders` from the runtime when a method of the file ignores its JSON response, and
+   * so merges an `Accept` of any media type into its headers (erratum 40-R2); none otherwise.
+   */
+  private buildHeaderImports(
+    fromPath: string,
+    methods: readonly IMethodModel[],
+  ): ITypeScriptImport[] {
+    return methods.some((method) => isJsonResponseIgnored(method))
+      ? [this.importFrom(fromPath, 'src/internal/headers.ts', ['buildHeaders'])]
+      : [];
   }
 
   /** Imports named bindings of one generated file into another. */

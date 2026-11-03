@@ -7,12 +7,11 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
+import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
-import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
@@ -261,23 +260,23 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
     expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
 
-  it('lists a body that is not an object, and a positional parameter outside the path (F19)', async () => {
-    const batchModel = await buildModel(['      batch: post /accounts/batch']);
-    const queryModel = await buildModel([
+  it('writes a body that is not an object, and a positional query parameter, as arguments (F6, F19)', async () => {
+    const model = await buildModel([
+      '      batch: post /accounts/batch',
       '      list: { endpoint: get /accounts, positional_params: [limit] }',
     ]);
+    const files = await typeScriptWriter.write(model, context);
+    const accounts = contentOf(files, 'src/resources/accounts.ts');
 
-    expect(
-      requireShape(
-        typeScriptWriter.findUnwritableShapes(batchModel),
-        UnwritableShapeKind.wholeBodyParameter,
-      ).description,
-    ).toMatch(/request body that is not an object/);
-    expect(typeScriptWriter.findUnwritableShapes(queryModel)).toContainEqual(
-      expect.objectContaining({
-        kind: UnwritableShapeKind.positionalOutsidePath,
-        description: 'method accounts.list: positional query parameter limit',
-      }),
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(accounts).toContain(
+      'batch(body: Array<string>, options?: RequestOptions): APIPromise<void> {',
     );
+    expect(accounts).toContain(
+      "return this._client.post('/accounts/batch', { body, ...options });",
+    );
+    expect(accounts).toContain('list(limit: number, options?: RequestOptions)');
+    expect(accounts).toContain("'/accounts', { query: { limit }, ...options }");
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
 });

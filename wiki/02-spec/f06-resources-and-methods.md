@@ -165,9 +165,17 @@ soft-required parameters and endpoint accounting, with all five acceptance crite
 after its resource's configured methods and counts as configured. Still to build:
 - `custom: true` handled as `keep_files`, with [F37](f37-custom-code-preservation.md).
 
-**M1b status** (2026-11-03, task 37). The TypeScript signature of a method with several path
+**M1b status** (2026-11-04, tasks 37 and 40). The TypeScript signature of a method with several path
 parameters is built: only the last path parameter is positional (as before) and the others are
 fields of the params object, as the reference SDK writes `versions.retrieve(version, params)`.
+Task 40 builds `positional_params` on a query or body parameter, which becomes an argument sent in
+the query or the body, and the body parameter: a body sent whole is always one positional argument,
+named by `body_param_name` or `body`, after the listed ones (UNCONFIRMED, D38, ruling M48; see
+[F19](f19-serialisation-and-presence.md)). A parameter renamed by `x-stainless-param` keeps its new
+name as its argument or params field ([F8](f08-openapi-extensions.md), erratum 40-R1). A `DELETE`
+whose JSON success response has no schema returns nothing (`APIPromise<void>`) and sends an `Accept`
+of any media type (erratum 40-R2, evidence CF); every other verb keeps `unknown` with
+`Schema/TypeMissing` (UNCONFIRMED).
 
 ---
 

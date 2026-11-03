@@ -2,7 +2,7 @@
  * The names a method's own code already uses for its locals: the argument names of the params
  * object, the options and the request pieces a params object is split into.
  */
-const methodLocalNames: readonly string[] = ['params', 'options', 'body', 'query'];
+export const methodLocalNames: readonly string[] = ['params', 'options', 'body', 'query'];
 
 /**
  * The names no local can take: the JavaScript and TypeScript reserved words, the strict-mode ones

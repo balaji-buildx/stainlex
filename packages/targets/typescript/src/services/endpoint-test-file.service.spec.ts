@@ -109,6 +109,7 @@ function buildParameter(
 ): IParameterModel {
   return {
     wireName,
+    name: wireName,
     specPointer: '',
     location,
     type,
@@ -154,6 +155,7 @@ function buildMethod(
     snippets: [],
     examples: [],
     requestMediaTypes: [],
+    responseMediaTypes: [],
     paramsComposedModels: [],
     pagination: null,
   };

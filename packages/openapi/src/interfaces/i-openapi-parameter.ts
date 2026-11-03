@@ -1,3 +1,5 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { IOpenApiMediaType } from './i-openapi-media-type.js';
 import type { IOpenApiSchema } from './i-openapi-schema.js';
 
@@ -33,4 +35,6 @@ export interface IOpenApiParameter {
   'x-stainless-useDefault'?: boolean;
   /** Marks the parameter's object schema as deliberately empty, not unknown (F8, F19). */
   'x-stainless-empty-object'?: boolean;
+  /** A name the SDK gives the parameter in place of `name`, or `false` (F8, erratum 40-R1). */
+  'x-stainless-param'?: JsonValue;
 }
