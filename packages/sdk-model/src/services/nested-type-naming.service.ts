@@ -7,6 +7,7 @@ import {
 import { writerGlobalTypeNames } from '../constants/writer-global-type-names.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
+import type { INestedNameSource } from '../interfaces/i-nested-name-source.js';
 import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
@@ -52,14 +53,16 @@ export class NestedTypeNamingService {
     return {
       parentNames: [rootName],
       casing,
-      reportCollision: (parentNames, name, fallback, clash): void => {
+      reportCollision: ({ parentNames, name, fallback, clash, isVariant }): void => {
         collector.add({
           code: 'Name/Collision',
           severity: DiagnosticSeverity.warning,
           message: `The nested type ${[...parentNames, name].join('.')} would have the name of ${clash}, so it is named ${fallback}.`,
           location,
           target: null,
-          fix: 'Rename one of the properties.',
+          fix: isVariant
+            ? 'Rename one of the union variants, for example with x-stainless-variantName.'
+            : 'Rename one of the properties.',
         });
       },
     };
@@ -103,7 +106,7 @@ export class NestedTypeNamingService {
     }
     return this.nameNestedObject(
       type,
-      this.modelNamingService.toPascalCase(wireName, scope.casing),
+      { name: this.modelNamingService.toPascalCase(wireName, scope.casing), isVariant: false },
       scope,
       takenNames,
     );
@@ -119,7 +122,12 @@ export class NestedTypeNamingService {
     takenNames: string[],
   ): TypeReference {
     if (variant.type.kind === TypeReferenceKind.object) {
-      return this.nameNestedObject(variant.type, variant.name, scope, takenNames);
+      return this.nameNestedObject(
+        variant.type,
+        { name: variant.name, isVariant: true },
+        scope,
+        takenNames,
+      );
     }
     return this.nameNestedType(variant.type, variant.name, scope, takenNames);
   }
@@ -130,7 +138,7 @@ export class NestedTypeNamingService {
    */
   private nameNestedObject(
     type: TypeReference,
-    name: string,
+    { name, isVariant }: INestedNameSource,
     scope: INestedNamingScope,
     takenNames: string[],
   ): TypeReference {
@@ -141,7 +149,13 @@ export class NestedTypeNamingService {
     const clash = this.describeNameClash(name, scope.parentNames, takenNames);
     const uniqueName = this.findFreeNestedName(name, scope.parentNames, takenNames);
     if (clash !== null) {
-      scope.reportCollision(scope.parentNames, name, uniqueName, clash);
+      scope.reportCollision({
+        parentNames: scope.parentNames,
+        name,
+        fallback: uniqueName,
+        clash,
+        isVariant,
+      });
     }
     takenNames.push(uniqueName);
     return {

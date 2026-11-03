@@ -1,4 +1,5 @@
 import type { ICasingModel } from './i-casing-model.js';
+import type { INestedNameCollision } from './i-nested-name-collision.js';
 
 /**
  * Where nested types are being named: the names down to the current owner, the casing, and what a
@@ -12,15 +13,7 @@ export interface INestedNamingScope {
   /**
    * Reports a nested name a sibling or an ancestor already has, and the fallback used instead.
    *
-   * @param parentNames - the names down to the nested type's owner.
-   * @param name - the name it would have had.
-   * @param fallback - the name it gets.
-   * @param clash - what it clashes with: `a sibling`, `an ancestor` or `a built-in type`.
+   * @param collision - the clashing name, its fallback and what it clashed with.
    */
-  reportCollision(
-    parentNames: readonly string[],
-    name: string,
-    fallback: string,
-    clash: string,
-  ): void;
+  reportCollision(collision: INestedNameCollision): void;
 }

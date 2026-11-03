@@ -8,7 +8,16 @@ import type { ICustomCasingModel } from '../interfaces/i-custom-casing-model.js'
 /** Splits a config name into words: snake_case, kebab-case or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
 
-/** A hump of a camelCase title: a run of capitals before a capitalised word, or one word. */
+/**
+ * A hump of a camelCase title: a run of capitals before a capitalised word, or one word.
+ *
+ * @remarks
+ * Not `ObjectModelService`'s `camelBoundaryPattern`, which splits a property name only where a
+ * lower-case letter or digit meets a capital, so `userID` stays two words and `URLPath` one. A title
+ * needs capital runs split too (`CustomerPOBox` is `Customer`, `PO`, `Box`), and a property name
+ * must keep the wire casing's own words, so the two rules differ on purpose and neither may replace
+ * the other.
+ */
 const humpPattern = /[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+/g;
 
 /** Endings that look plural but are already singular (`status`, `business`, `analysis`). */
@@ -130,6 +139,12 @@ export class ModelNamingService {
 
   /**
    * Names a type after a schema title, re-casing every hump of a camelCase title as a word.
+   *
+   * @remarks
+   * UNCONFIRMED (D38): the rule is inferred from the one editions example, `CustomerPOBox` to
+   * `CustomerPoBox`. A capital run before a lower-case letter splits as the example shows, so a
+   * plural initialism reads as `UR` + `Ls` (`URLs` gives `UrLs`, `iOS` gives `IOs`); no source shows
+   * Stainless's choice for those. A test pins the current output, so a change is deliberate.
    *
    * @param title - a schema's `title`, for example `card payment` or `CustomerPOBox`.
    * @param casing - the SDK's casing.

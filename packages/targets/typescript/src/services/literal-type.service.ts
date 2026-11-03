@@ -65,23 +65,27 @@ export class LiteralTypeService {
    * is never widened. Only the string primitive is widened: no source shows another (UNCONFIRMED,
    * D38).
    *
+   * A nullable variant is written without its own `| null`: the union takes one, at the very end,
+   * after `(string & {})` in the widened form.
+   *
    * @param reference - the union.
    * @param renderer - writes each variant's type.
-   * @returns the union without its own `| null`, for example `'a' | 'b' | (string & {})`.
+   * @returns the union without `| null` when the union is itself nullable (`renderType` adds it),
+   *   else with one when any variant is nullable; for example `'a' | 'b' | (string & {})`.
    */
   renderUnion(reference: IUnionTypeReference, renderer: ITypeRenderer): string {
     const types = reference.variants.map(({ type }) => type);
+    const nullSuffix =
+      !reference.isNullable && types.some((type) => type.isNullable) ? ' | null' : '';
+    const render = (list: readonly TypeReference[]): string[] =>
+      list.map((type) => renderer.renderType({ ...type, isNullable: false }));
     const literals = types.filter((type) => this.isStringLiteral(type));
     const openStrings = types.filter((type) => this.isOpenString(type));
     if (literals.length === 0 || openStrings.length === 0) {
-      return types.map((type) => renderer.renderType(type)).join(' | ');
+      return `${render(types).join(' | ')}${nullSuffix}`;
     }
     const others = types.filter((type) => !literals.includes(type) && !openStrings.includes(type));
-    const isOpenStringNullable = openStrings.some((type) => type.isNullable);
-    return [
-      ...[...literals, ...others].map((type) => renderer.renderType(type)),
-      isOpenStringNullable ? `${openStringType} | null` : openStringType,
-    ].join(' | ');
+    return `${[...render([...literals, ...others]), openStringType].join(' | ')}${nullSuffix}`;
   }
 
   /** Whether a type is an enum of strings or a string constant. */

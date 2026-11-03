@@ -30,6 +30,10 @@ components:
           type: string
         method:
           $ref: '#/components/schemas/PaymentMethod'
+        fallback:
+          oneOf:
+            - $ref: '#/components/schemas/CardMethod'
+            - $ref: '#/components/schemas/OptionalWalletMethod'
     PaymentMethod:
       description: How the payment is made.
       oneOf:
@@ -45,6 +49,11 @@ components:
       oneOf:
         - $ref: '#/components/schemas/ApplePayMethod'
         - $ref: '#/components/schemas/GooglePayMethod'
+    OptionalWalletMethod:
+      oneOf:
+        - $ref: '#/components/schemas/ApplePayMethod'
+        - $ref: '#/components/schemas/GooglePayMethod'
+        - type: 'null'
     CardMethod:
       type: object
       title: Card

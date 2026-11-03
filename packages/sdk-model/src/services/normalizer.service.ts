@@ -4,6 +4,7 @@ import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { normalizerDifferences } from '../constants/normalizer-differences.constant.js';
 import { NormalizerDifferenceKind } from '../enums/normalizer-difference-kind.enum.js';
+import type { IReferencedUnionVariant } from '../interfaces/i-referenced-union-variant.js';
 import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
 import type { INormalizerFindingWording } from '../interfaces/i-normalizer-finding-wording.js';
 import type { INormalizerParts } from '../interfaces/i-normalizer-parts.js';
@@ -146,9 +147,7 @@ export class NormalizerService {
     if (type.kind !== TypeReferenceKind.union || context.sharedTypes !== null) {
       return type;
     }
-    const isMerged = (variant: IUnionVariantModel): boolean =>
-      variant.reference !== null && variant.type.kind === TypeReferenceKind.union;
-    if (!type.variants.some(isMerged)) {
+    if (!type.variants.some((variant) => this.isReferencedUnion(variant))) {
       return type;
     }
     this.reportV1Difference(
@@ -161,14 +160,19 @@ export class NormalizerService {
       },
     );
     const variants = type.variants.flatMap((variant) =>
-      variant.type.kind === TypeReferenceKind.union && isMerged(variant)
+      this.isReferencedUnion(variant)
         ? this.mergeVariants(variant.type, type.discriminatorProperty)
         : [variant],
     );
     const isNullable =
       type.isNullable ||
-      type.variants.some((variant) => isMerged(variant) && variant.type.isNullable);
+      type.variants.some((variant) => this.isReferencedUnion(variant) && variant.type.isNullable);
     return { ...type, variants, isNullable };
+  }
+
+  /** Whether a variant `$ref`s a union, so V1 merges that union's variants into the enclosing one. */
+  private isReferencedUnion(variant: IUnionVariantModel): variant is IReferencedUnionVariant {
+    return variant.reference !== null && variant.type.kind === TypeReferenceKind.union;
   }
 
   /** The variants of a merged union, their discriminator values kept only for the same property. */

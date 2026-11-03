@@ -37,7 +37,7 @@ function scopeOf(rootName: string, collisions: string[]): INestedNamingScope {
   return {
     parentNames: [rootName],
     casing: defaultCasing,
-    reportCollision: (parentNames, name, fallback, clash): void => {
+    reportCollision: ({ parentNames, name, fallback, clash }): void => {
       collisions.push(`${[...parentNames, name].join('.')} -> ${fallback} (${clash})`);
     },
   };
@@ -93,6 +93,10 @@ describe('ModelNamingService', () => {
     );
     expect(modelNamingService.resolveTitleName('card payment', defaultCasing)).toBe('CardPayment');
     expect(modelNamingService.resolveTitleName('APIKeyAuth', defaultCasing)).toBe('APIKeyAuth');
+  });
+
+  it('resolveTitleName pins the UNCONFIRMED plural-initialism output: URLs is UrLs', () => {
+    expect(modelNamingService.resolveTitleName('URLs', defaultCasing)).toBe('UrLs');
   });
 
   it("resolveParamsTypeName('Account','create') is AccountCreateParams", () => {

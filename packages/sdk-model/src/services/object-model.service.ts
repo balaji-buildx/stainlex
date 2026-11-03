@@ -14,7 +14,13 @@ import type { NormalizerService } from './normalizer.service.js';
 import type { PropertyExtensionService } from './property-extension.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 
-/** A lower-case letter or digit followed by a capital: a camelCase word boundary. */
+/**
+ * A lower-case letter or digit followed by a capital: a camelCase word boundary.
+ *
+ * @remarks
+ * A property name splits only here, so a capital run stays one word. A union variant's title splits
+ * capital runs as well (`ModelNamingService`'s `humpPattern`); the two differ on purpose.
+ */
 const camelBoundaryPattern = /([a-z0-9])([A-Z])/g;
 
 /** Splits a property name into words. */

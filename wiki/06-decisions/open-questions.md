@@ -1,7 +1,7 @@
 ---
 title: Open questions
 count: 0
-status: Q11–Q29 closed by the Task 25 research, 2026-11-02
+status: Q11–Q29 closed by the Task 25 research, 2026-11-02; Q30 open (Task 27)
 ---
 
 # Open questions
@@ -114,6 +114,7 @@ is closed the same way.
 | Q27 | The benchmark spec's licence | **Confirmed.** `cloudflare/api-schemas` is BSD-3-Clause, so it is usable with its copyright notice kept | — | T47 uses Cloudflare's spec |
 | Q28 | `allOf` composition in TypeScript: `extends` or `&` | **Partly.** A model entry is composed with `extends` (the requirements page; openai-node `ResponseFunctionToolCallItem extends ResponseFunctionToolCall`). With no model entry, the parts are flattened into one object. No `&` was observed | the T28 fallback stands | none (28-R1 inactive) |
 | Q29 | `param_model` in TypeScript | **Partly.** Documented as generating conversion utilities from the response model to its param model. No TypeScript use was found, and the Anthropic SDK has no such helper | the T29 fallback stands | none (29-R1 inactive) |
+| Q30 | Plural initialisms in union variant titles | **Open.** The editions reference shows one example, the title `CustomerPOBox` written `CustomerPoBox`, so a capital run before a lower-case letter splits. No source shows a title with a plural initialism (`URLs`, `APIs`, `iOS`, `Card3DS`) | stainlex writes `UrLs`, `ApIs`, `IOs`, `Card3Ds` (`ModelNamingService.resolveTitleName`, pinned by a test; UNCONFIRMED, D38) | a variant member named differently from Stainless; fixable with `x-stainless-variantName` |
 
 **Recording the supersessions.** The superseded rulings, M14, M24, M30 in part, M55 and M76 in part,
 plus the task 23 and T39 fallbacks, are recorded here. The controller records them in the progress ledger,

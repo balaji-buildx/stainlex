@@ -19,15 +19,20 @@ async function buildUnionFixture(configName: string): Promise<IInlineBuild> {
   return buildInlineSdkModel(read('union-openapi.yml'), read(configName));
 }
 
-/** Finds the union the fixture's `Payment.method` property is typed as. */
-function findMethodUnion({ model }: IInlineBuild): IUnionTypeReference {
+/** Finds the union a `Payment` property of the fixture is typed as. */
+function findUnion({ model }: IInlineBuild, wireName: string): IUnionTypeReference {
   const type = model.models
     .find(({ name }) => name === 'Payment')
-    ?.properties.find(({ wireName }) => wireName === 'method')?.type;
+    ?.properties.find((property) => property.wireName === wireName)?.type;
   if (type?.kind !== TypeReferenceKind.union) {
-    throw new Error('Payment.method is not a union');
+    throw new Error(`Payment.${wireName} is not a union`);
   }
   return type;
+}
+
+/** Finds the union the fixture's `Payment.method` property is typed as. */
+function findMethodUnion(build: IInlineBuild): IUnionTypeReference {
+  return findUnion(build, 'method');
 }
 
 describe('normalizer v1 merges the variants of a $ref’d union (F7, D42)', () => {
@@ -36,7 +41,9 @@ describe('normalizer v1 merges the variants of a $ref’d union (F7, D42)', () =
 
     const union = findMethodUnion(build);
     const findings = build.diagnostics.filter(
-      ({ code }) => code === 'Schema/NormalizerV1Difference',
+      ({ code, location }) =>
+        code === 'Schema/NormalizerV1Difference' &&
+        location.spec?.jsonPointer === '/components/schemas/PaymentMethod',
     );
 
     expect(union.variants.map(({ name }) => name)).toEqual([
@@ -48,6 +55,16 @@ describe('normalizer v1 merges the variants of a $ref’d union (F7, D42)', () =
     expect(findings).toHaveLength(1);
     expect(findings[0]?.message).toContain('normalizer v1');
     expect(findings[0]?.fix).toContain('normalizer v2');
+  });
+
+  it('keeps the nullability of a merged union: the enclosing union becomes nullable', async () => {
+    const build = await buildUnionFixture('union-v1.stainless.yml');
+
+    const fallback = findUnion(build, 'fallback');
+
+    expect(fallback.variants.map(({ name }) => name)).toEqual(['Card', 'ApplePay', 'GooglePay']);
+    expect(fallback.isNullable).toBe(true);
+    expect(findUnion(build, 'method').isNullable).toBe(false);
   });
 
   it('v2 keeps the reference: the union is one variant of the enclosing union, its objects named, with no finding', async () => {

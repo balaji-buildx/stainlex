@@ -146,4 +146,28 @@ describe('LiteralTypeService', () => {
       'TextBlock | ToolUseBlock | null',
     );
   });
+
+  it('a nullable variant inside a nullable union writes | null once, at the end', () => {
+    const union = buildUnion(
+      { kind: TypeReferenceKind.model, name: 'TextBlock', isNullable: true },
+      { kind: TypeReferenceKind.model, name: 'ToolUseBlock', isNullable: false },
+    );
+
+    expect(renderer.renderType({ ...union, isNullable: true })).toBe(
+      'TextBlock | ToolUseBlock | null',
+    );
+    expect(renderer.renderType(union)).toBe('TextBlock | ToolUseBlock | null');
+  });
+
+  it('a widened union with a nullable literal writes | null after (string & {}), once', () => {
+    const union = buildUnion(primitive(PrimitiveKind.string), {
+      ...buildEnum(PrimitiveKind.string, ['a', 'b']),
+      isNullable: true,
+    });
+
+    expect(renderer.renderType(union)).toBe("'a' | 'b' | (string & {}) | null");
+    expect(renderer.renderType({ ...union, isNullable: true })).toBe(
+      "'a' | 'b' | (string & {}) | null",
+    );
+  });
 });
