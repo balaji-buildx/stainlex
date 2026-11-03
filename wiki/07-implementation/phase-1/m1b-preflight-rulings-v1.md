@@ -62,6 +62,7 @@ names the tasks it binds and says what it costs if it turns out wrong.
 | R30 | all | Evidence may come from any SDK recorded in [TypeScript output observed](../../03-stainless-reference/typescript-output-observed.md), cited with its evidence grade, not only `@anthropic-ai/sdk@0.85.0`. | A weakly graded observation is followed; the grade makes that visible. |
 | R31 | 28 | Task 27 gave `LiteralTypeService.renderUnion` a second parameter, an `ITypeRenderer`, because a union writes non-literal variants. Task 28's intersection `U` is rendered through `renderUnion(reference, renderer)`. | None. |
 | R32 | 34, 35 | Task 27 did not split out `union-variant.service.ts`; `union-model.service.ts` stayed under budget. Tasks 34 and 35 edit variant handling in `union-model.service.ts`. | None. |
+| R33 | 29, 30 | After Task 28: Task 29 adds the type position to `buildHeritage`, `renderComposedObject` and `renderComposed`. Task 30 retires both `propertiesWithAdditionalProperties` and the `composition` kind Task 28 keeps for an `allOf` beside `additionalProperties`. `type-declaration.service.ts` is near its budget: split it by responsibility when a task would push it over. | None. |
 
 ## Related
 
