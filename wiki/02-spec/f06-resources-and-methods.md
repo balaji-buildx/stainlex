@@ -47,9 +47,11 @@ Method *types* other than `http` are specified by their own features:
   - The alias exists so that a renamed method keeps its old name working.
   - An alias pointing at a non-HTTP method, or at a method in another resource, is
     `Method/AliasTargetInvalid` (Error).
-  - An alias's own `endpoint` can never apply and is `Config/KeyNotApplicable` (Error, D49). Its
-    `positional_params`, `unwrap_response` and `body_param_name` stay `Config/NotYetHonoured` (Error):
-    the alias calls its target as the target is configured.
+  - An alias's own `endpoint` can never apply, because an alias binds through `to`, so it is
+    `Config/KeyNotApplicable` (Error, D49). Its `positional_params`, `unwrap_response` and
+    `body_param_name` are not honoured on an alias yet (`Config/NotYetHonoured`, Error), so the alias
+    calls its target with the target's own. Whether Stainless lets an alias override them is
+    UNCONFIRMED (D38).
 - **Endpoint accounting.** Every spec operation ends in exactly one of three states:
   - **Configured.** It is bound to one method, either in config or through `x-stainless-method`
     ([F8](f08-openapi-extensions.md)).

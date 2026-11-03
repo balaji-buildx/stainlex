@@ -184,27 +184,33 @@ export class ResourceMappingService {
   }
 
   /**
-   * Reports the keys an alias cannot apply: it calls its target's endpoint with its target's
-   * parameters and response, so `endpoint`, `positional_params`, `unwrap_response` and
-   * `body_param_name` are its target's to set (Ruling M45). `endpoint` can never apply
-   * (`Config/KeyNotApplicable`, D49); the other three stay `Config/NotYetHonoured`.
+   * Reports the keys an alias does not apply. Its `endpoint` can never apply, because an alias
+   * binds through `to` (`Config/KeyNotApplicable`, D49, ruling T36-b). Its `positional_params`,
+   * `unwrap_response` and `body_param_name` are not honoured on an alias yet
+   * (`Config/NotYetHonoured`): the alias calls its target with the target's own, and whether
+   * Stainless lets an alias override them is UNCONFIRMED.
    */
   private reportIgnoredAliasKeys(
     methodTokens: readonly string[],
     declaration: IMethodConfig,
     context: ISdkModelBuildContext,
   ): void {
-    const setTargetKeys: ReadonlyArray<[string, boolean, string]> = [
-      ['endpoint', declaration.endpoint !== undefined, 'Config/KeyNotApplicable'],
-      ['positional_params', declaration.positional_params !== undefined, 'Config/NotYetHonoured'],
-      ['unwrap_response', declaration.unwrap_response !== undefined, 'Config/NotYetHonoured'],
-      ['body_param_name', declaration.body_param_name !== undefined, 'Config/NotYetHonoured'],
+    this.reportIgnoredKey(
+      [...methodTokens, 'endpoint'],
+      declaration.endpoint === undefined ? null : 'Config/KeyNotApplicable',
+      'an alias binds the endpoint of the method it points to, so endpoint does not apply',
+      context,
+    );
+    const overrideKeys: ReadonlyArray<[string, boolean]> = [
+      ['positional_params', declaration.positional_params !== undefined],
+      ['unwrap_response', declaration.unwrap_response !== undefined],
+      ['body_param_name', declaration.body_param_name !== undefined],
     ];
-    for (const [key, isSet, code] of setTargetKeys) {
+    for (const [key, isSet] of overrideKeys) {
       this.reportIgnoredKey(
         [...methodTokens, key],
-        isSet ? code : null,
-        `an alias calls the method it points to as that method is configured, so ${key} does not apply`,
+        isSet ? 'Config/NotYetHonoured' : null,
+        `${key} is not honoured on an alias yet, so the alias calls the method it points to with that method's own`,
         context,
       );
     }

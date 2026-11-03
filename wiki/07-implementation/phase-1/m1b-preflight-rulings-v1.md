@@ -32,7 +32,7 @@ names the tasks it binds and says what it costs if it turns out wrong.
 
 | # | Tasks | Ruling | Cost if wrong |
 |---|---|---|---|
-| R8 | 33, 36 | Erratum 33-R3(1) conflicts with Task 36. Task 36 wins: it honours `deduplicate` and supersedes M28. Task 33 matches models by `$ref` identity, and Task 36 keeps the fingerprint for the schemas it lists. | `deduplicate` stays a NotYetHonoured key a little longer. |
+| R8 | 33, 36 | Erratum 33-R3(1) conflicts with Task 36. Task 36 wins: it honours `deduplicate` and supersedes M28. Task 33 matches models by `$ref` identity, and Task 36 either uses the fingerprint for the schemas it lists or deletes it. **Note (2026-11-04):** Task 36 deleted `fingerprintSchema` and its cache; a listed schema is matched by its `$ref` and by its own pointer, never by shape. | `deduplicate` stays a NotYetHonoured key a little longer. |
 | R9 | 36 | Accept `deduplicate` entries as a JSON pointer or a bare model name, both labelled UNCONFIRMED. A query-form entry (JSONPath or JMESPath) raises `Config/NotYetHonoured`. | A real Stainless form stays unhonoured until research confirms it. |
 | R10 | 31 | Task 31 wins over Review Focus 4: no prefix, and a clash raises `Model/DuplicateName`. Reword Review Focus 4 to match. | None. |
 | R11 | 32 | Only nested names get a numbered fallback; a declared name such as `Record` keeps its name. Every file that declares or imports a name that clashes with a global writes `globalThis.<X>`. Task 32 does not depend on Task 31. | A wrong clash rule shows in snapshot tests. |

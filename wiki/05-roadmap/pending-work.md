@@ -29,7 +29,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 - [ ] Accept or overturn the M1a rulings. The ones that cost most if wrong:
   - M43: models under sub-resources are refused.
   - M39: a method under `$shared` is an Error.
-  - M45: a key that can never apply raises `Config/NotYetHonoured`.
   - M46/M74: the status rule.
   - M59/M63: the scope of the relative-path rewrite.
   - M66: `workspace status` prints its findings.

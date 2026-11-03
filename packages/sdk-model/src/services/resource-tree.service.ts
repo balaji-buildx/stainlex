@@ -213,16 +213,6 @@ export class ResourceTreeService {
     return true;
   }
 
-  /** Reports each method name of a resource that is not snake_case. */
-
-  /** Reports a resource or method name that is not snake_case (Note); it is kept as written. */
-
-  /** Reports every method under `$shared`, which holds models only (ruling M39). */
-
-  /** Refuses each key a reserved resource sets but cannot apply. */
-
-  /** Raises `Config/NotYetHonoured` (Error) for a key the SDK model reads but cannot build yet. */
-
   /**
    * Names a resource's type prefix from its own name and its ancestors' (F7).
    */
