@@ -125,12 +125,12 @@ describe('test values that respect the spec (F35, D41)', () => {
       description: `${description}, so no test value satisfies the spec`,
     });
     const patternReason =
-      'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property, or lengths that no value can meet';
+      'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach';
 
     expect(unwritableShapes).toEqual([
       refused(
         '/paths/~1items/get/parameters/0',
-        'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround, a back-reference, a Unicode property, or lengths that no value can meet',
+        'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach',
       ),
       refused(
         '/paths/~1items/get/parameters/1',
@@ -143,6 +143,10 @@ describe('test values that respect the spec (F35, D41)', () => {
       refused(
         '/paths/~1items/post/requestBody/content/application~1json/schema/properties/code',
         `parameter code of method items.create: code is ${patternReason}`,
+      ),
+      refused(
+        '/components/schemas/Node',
+        'model Node: children is a list of at least 1 items whose item has no finite value',
       ),
     ]);
     expect(files).toEqual([]);

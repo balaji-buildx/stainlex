@@ -10,7 +10,8 @@ const stickyGroupOpening = /\?(?::|<[A-Za-z_$][\w$]*>|[=!]|<[=!])?/uy;
  *
  * @remarks
  * The walk takes the first alternative, the first member of each class and each quantifier's
- * minimum, then raises the first unbounded quantifier until the minimum length holds. Whatever it
+ * minimum, then raises the first unbounded quantifier until the minimum length holds, and when the
+ * pattern has none, the bounded quantifiers toward their maximum, in order. Whatever it
  * writes is checked against the pattern itself, so a value is never wrong, only absent: a lookaround,
  * a back-reference, a Unicode property or lengths no raise can meet give `null`. Every method is
  * pure apart from advancing the cursor it is given.
@@ -35,15 +36,41 @@ export class PatternValueService {
       return null;
     }
     const required = minLength ?? 0;
+    const raises = [
+      (extra: number): string | null => this.walk(pattern, extra, 0),
+      (extra: number): string | null => this.walk(pattern, 0, extra),
+    ];
+    for (const raise of raises) {
+      const candidate = this.reachLength(raise, required);
+      if (candidate !== null) {
+        return this.isAccepted(candidate, matcher, maxLength) ? candidate : null;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Raises one kind of quantifier a repetition at a time until the string has the minimum length.
+   *
+   * @param raise - walks the pattern with that many extra repetitions.
+   * @param required - the minimum length.
+   * @returns the first string that is long enough, or `null` when the raise stops growing it.
+   */
+  private reachLength(raise: (extra: number) => string | null, required: number): string | null {
+    let previousLength = -1;
     for (let extra = 0; extra <= required; extra += 1) {
-      const candidate = this.walk(pattern, extra);
+      const candidate = raise(extra);
       if (candidate === null) {
         return null;
       }
       const length = this.measure(candidate);
       if (length >= required) {
-        return this.isAccepted(candidate, matcher, maxLength) ? candidate : null;
+        return candidate;
       }
+      if (length === previousLength) {
+        return null;
+      }
+      previousLength = length;
     }
     return null;
   }
@@ -74,15 +101,21 @@ export class PatternValueService {
   }
 
   /**
-   * Walks the whole pattern once, with the first unbounded quantifier raised by `extraRepetitions`.
+   * Walks the whole pattern once, with the first unbounded quantifier raised by `extraRepetitions`
+   * and the bounded ones by `extraBoundedRepetitions`, each up to its maximum.
    *
    * @returns the string, or `null` when the pattern holds a construct no value is written for.
    */
-  private walk(pattern: string, extraRepetitions: number): string | null {
+  private walk(
+    pattern: string,
+    extraRepetitions: number,
+    extraBoundedRepetitions: number,
+  ): string | null {
     const cursor: IPatternCursor = {
       source: pattern,
       index: 0,
       extraRepetitions,
+      extraBoundedRepetitions,
       isSupported: true,
     };
     const text = this.readAlternation(cursor);
@@ -98,9 +131,10 @@ export class PatternValueService {
     const first = this.readSequence(cursor);
     while (cursor.source[cursor.index] === '|') {
       cursor.index += 1;
-      const { extraRepetitions, isSupported } = cursor;
+      const { extraRepetitions, extraBoundedRepetitions, isSupported } = cursor;
       this.readSequence(cursor);
       cursor.extraRepetitions = extraRepetitions;
+      cursor.extraBoundedRepetitions = extraBoundedRepetitions;
       cursor.isSupported = isSupported;
     }
     return first;
@@ -122,7 +156,8 @@ export class PatternValueService {
 
   /**
    * Reads one atom and the quantifier after it, and writes the atom as many times as the quantifier
-   * asks, its minimum plus the raise when it is the first unbounded one.
+   * asks: its minimum, plus the raise when it is the first unbounded one, or plus what is left of the
+   * bounded raise, up to its maximum.
    */
   private readQuantified(cursor: IPatternCursor): string {
     const atom = this.readAtom(cursor);
@@ -130,12 +165,22 @@ export class PatternValueService {
     if (quantifier === null) {
       return atom;
     }
-    let count = quantifier.min;
+    return atom.repeat(quantifier.min + this.takeRaise(cursor, quantifier));
+  }
+
+  /**
+   * Takes the extra repetitions a quantifier gets: an unbounded one takes the whole raise, a bounded
+   * one what is left of the bounded raise up to its maximum.
+   */
+  private takeRaise(cursor: IPatternCursor, quantifier: IPatternQuantifier): number {
     if (quantifier.max === null) {
-      count += cursor.extraRepetitions;
+      const taken = cursor.extraRepetitions;
       cursor.extraRepetitions = 0;
+      return taken;
     }
-    return atom.repeat(count);
+    const taken = Math.min(cursor.extraBoundedRepetitions, quantifier.max - quantifier.min);
+    cursor.extraBoundedRepetitions -= taken;
+    return taken;
   }
 
   /**

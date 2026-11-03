@@ -11,6 +11,11 @@ export interface IPatternCursor {
    * length; `0` once it has been spent.
    */
   extraRepetitions: number;
+  /**
+   * How many extra repetitions the bounded quantifiers still take, in order, each up to its
+   * maximum, once no unbounded quantifier can reach the minimum length.
+   */
+  extraBoundedRepetitions: number;
   /** `false` once the walk meets a construct it cannot write a value for. */
   isSupported: boolean;
 }

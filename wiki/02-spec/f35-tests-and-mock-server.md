@@ -103,17 +103,24 @@ reaches the `generated` branch unnoticed.
     `00000000-0000-4000-8000-000000000000`, `2024-01-01` or `2024-01-01T00:00:00Z`; any other format falls
     back to the name. A `pattern` wins over a format: the generator takes the first alternative, the first
     member of each class (a negated class gives the first printable ASCII outside it) and each quantifier's
-    minimum, then raises the first unbounded quantifier until `minLength` holds, and keeps the value only if
-    the pattern itself accepts it.
+    minimum, then raises the first unbounded quantifier until `minLength` holds (when the pattern has none,
+    the bounded quantifiers toward their maximum, in order), and keeps the value only if the pattern itself
+    accepts it.
   - **Lists:** `max(minItems, 1)` copies of the item's value, cut to `maxItems`; `maxItems: 0` gives `[]`.
-  - **Compositions of scalars** take the strictest bounds and lengths of their parts, and a format.
-  - **Refused, never guessed:** a `pattern` with a lookaround, a back-reference or a Unicode property, a
-    pattern or lengths no value can meet, crossed bounds, and a composition of scalars with two formats or
-    two patterns are `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2), located at the
-    schema, so `lint` and `build` report them alike.
+  - **Compositions of scalars:** the primitive parts take the strictest bounds and lengths of them all, and
+    their format (an integer part makes the value an integer).
+  - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
+    located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
+    lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
+    bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
+    lengths; and a list that needs items whose item has no finite value (a required recursive list). A
+    composition of scalars with two formats or two patterns is refused as `scalarComposition` (also F35, M2).
   - **Not modelled:** `multipleOf`, `uniqueItems` and `examples`. A spec using the first two can make the
     mock reject a generated test, so `build` fails with `TestCommandError`, never silently. When examples
-    reach test values is UNCONFIRMED.
+    reach test values is UNCONFIRMED. A format outside the five above falls back to the name, and a
+    `uri` or `email` with lengths its value is outside is refused although a longer or shorter one exists.
+    Whether Prism validates formats such as `ipv4`, `hostname` or `time` on requests is UNCONFIRMED. An
+    enum or constant part of a composition ignores a sibling primitive's bounds and pattern.
 - **The build's own test step** runs Prism on an OS-assigned free port, so it never collides with a
   mock already running. The generated SDK's own scripts keep `127.0.0.1:4010` (G36).
 - **`scripts/mock` passes `--multiprocess=false`** to Prism, a deliberate divergence from Stainless's

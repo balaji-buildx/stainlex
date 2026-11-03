@@ -31,6 +31,7 @@ import { ScalarCompositionService } from './services/scalar-composition.service.
 import { ScalarValueService } from './services/scalar-value.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import { TestValueService } from './services/test-value.service.js';
+import { TestValueFindingService } from './services/test-value-finding.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
 import { TypePositionService } from './services/type-position.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
@@ -249,15 +250,16 @@ function createTypeServices(
     new EndpointTestFileService(
       typeScriptNamingService,
       typeDeclarationService,
-      new TestValueService(
+      new TestValueService({
         typeScriptNamingService,
-        new ScalarValueService(
+        scalarValueService: new ScalarValueService(
           literalTypeService,
           new PatternValueService(new PatternCharacterService()),
         ),
         typePositionService,
         composedTypeService,
-      ),
+        testValueFindingService: new TestValueFindingService(composedTypeService),
+      }),
       typePositionService,
     ),
     new TypeShapeService(

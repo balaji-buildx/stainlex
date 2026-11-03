@@ -144,6 +144,8 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   published body (task 19).
 - [ ] F34: an `api.md`/snippet writer that honours `IMethodModel.isDocumented` (M42).
 - [ ] F35 completed. Make generated test values type-derived from examples, enums and formats.
+- [ ] F35/F7: a required property that refers back to a model being filled (not a list) is left out of the
+  test value with no finding; refuse it as `testValue` like a required recursive list.
 - [ ] G47-I6, process control.
 - [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.

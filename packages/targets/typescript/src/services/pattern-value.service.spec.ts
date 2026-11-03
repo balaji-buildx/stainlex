@@ -19,6 +19,13 @@ describe('PatternValueService', () => {
     expect(service.generate('^id-\\d*$', 6, null)).toBe('id-000');
   });
 
+  it('raises a bounded quantifier toward its maximum when no unbounded one can reach the minimum length', () => {
+    expect(service.generate('^[a-z]{1,5}$', 3, null)).toBe('aaa');
+    expect(service.generate('^[a-z0-9_-]{1,16}$', 3, null)).toBe('aaa');
+    expect(service.generate('^[a-z]{1,5}$', 6, null)).toBeNull();
+    expect(service.generate('^a{1,2}b{1,2}$', 4, null)).toBe('aabb');
+  });
+
   it('takes the first alternative, and a group as its first alternative', () => {
     expect(service.generate('^(cat|dog)-(?:x|y)$', null, null)).toBe('cat-x');
   });

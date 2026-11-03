@@ -35,6 +35,7 @@ import { NestedTypeDeclarationService } from './nested-type-declaration.service.
 import { ResourceLayoutService } from './resource-layout.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TestValueService } from './test-value.service.js';
+import { TestValueFindingService } from './test-value-finding.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -227,15 +228,16 @@ describe('EndpointTestFileService', () => {
       indexSignatureService: new IndexSignatureService(),
       typePositionService,
     }),
-    new TestValueService(
+    new TestValueService({
       typeScriptNamingService,
-      new ScalarValueService(
+      scalarValueService: new ScalarValueService(
         new LiteralTypeService(),
         new PatternValueService(new PatternCharacterService()),
       ),
       typePositionService,
       composedTypeService,
-    ),
+      testValueFindingService: new TestValueFindingService(composedTypeService),
+    }),
     typePositionService,
   );
   const [accounts] = acme.resources;

@@ -139,6 +139,10 @@ The v1 text above is kept. These changes came out of building M0:
   written yet (the `api.md` surface, the compile check, multipart / binary / JSONL / SSE wire cases, raw
   responses, all 33 methods) are registered as **planned** cases that always fail, so the tally shows the
   roadmap.
+- **A third adaptation, `dropBoundsExcludingZero`**, removed at M2 with [F35](../../02-spec/f35-tests-and-mock-server.md):
+  generated test values ignore numeric bounds, so `models.list({ limit: 0 })` breaks `minimum: 1`. It drops
+  lower bounds that exclude 0 from the spec bundled for the build's own tests (6 parameters). The generated
+  `src/` is unchanged, and the wire comparison's Prism still serves the unadapted spec.
 - **Streaming is refused by its config, not guessed.** Stainless configures streaming with the `streaming`
   key; without it, Stainless also sends `stream` as a plain body field. So the M0 refuse case is "a method
   with a `streaming` block raises `Config/NotYetHonoured` (F14)". The manual run's `stream: true` finding
@@ -160,3 +164,9 @@ The v1 text above is kept. These changes came out of building M0:
   Note (F2's tiers judge by reach), and the M0 build needs no adaptation. When a later config reaches one,
   add a named adaptation here, removed by its honouring feature (F6, F7, F13).
 
+## 11. Amendments during M1b (2026-11-04)
+
+- **`dropBoundsExcludingZero` is removed** by M1b Task 44 (F35, D41). Generated test values now respect a
+  parameter's bounds, lengths, formats and pattern, so `models.list({ limit: 1 })` satisfies `minimum: 1` and the
+  build's own test step passes against the unadapted spec. The build case passes without it (40 passed,
+  2 skipped). The §10 bullet above records why it existed and is kept as history.

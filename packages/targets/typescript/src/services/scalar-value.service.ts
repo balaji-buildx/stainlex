@@ -1,5 +1,4 @@
 import {
-  type IConstantTypeReference,
   type IEnumTypeReference,
   type IPrimitiveTypeReference,
   type IValueConstraintsModel,
@@ -96,7 +95,7 @@ export class ScalarValueService {
     const pattern = type.constraints?.pattern ?? null;
     return pattern === null
       ? `a schema of type ${type.primitive}${type.format === null ? '' : ` and format ${type.format}`} whose bounds leave no value a test can send`
-      : `a string whose pattern ${pattern} holds a lookaround, a back-reference, a Unicode property, or lengths that no value can meet`;
+      : `a string whose pattern ${pattern} holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach`;
   }
 
   /**
@@ -105,7 +104,7 @@ export class ScalarValueService {
    * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never
    *   builds; a property is never silently left out.
    */
-  renderEnum(type: IEnumTypeReference): string {
+  renderEnumValue(type: IEnumTypeReference): string {
     const [firstMember] = type.members;
     if (firstMember === undefined) {
       throw new UnwritableSdkModelException(
@@ -118,14 +117,7 @@ export class ScalarValueService {
   }
 
   /**
-   * Writes a constant as its literal.
-   */
-  renderConstant(type: IConstantTypeReference): string {
-    return this.literalTypeService.renderConstant(type);
-  }
-
-  /**
-   * Writes a string or number value as its TypeScript literal, for a discriminator's value.
+   * Writes a value as its TypeScript literal: a constant's, or a discriminator's.
    */
   renderLiteral(value: string | number | boolean): string {
     return this.literalTypeService.renderLiteral(value);

@@ -186,7 +186,7 @@ describe('ScalarValueService', () => {
           primitive(PrimitiveKind.string, null, { pattern: '^(a)\\1$' }),
         ),
       ).toBe(
-        'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property, or lengths that no value can meet',
+        'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach',
       );
       expect(
         service.describeUnsatisfiable(primitive(PrimitiveKind.integer, null, { minimum: 5 })),

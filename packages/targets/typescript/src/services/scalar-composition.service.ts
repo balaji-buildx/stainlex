@@ -105,6 +105,9 @@ export class ScalarCompositionService {
     return {
       valueType: {
         ...first,
+        primitive: primitives.some(({ primitive }) => primitive === PrimitiveKind.integer)
+          ? PrimitiveKind.integer
+          : first.primitive,
         format: [...formats][0] ?? null,
         constraints:
           constraints.length === 0

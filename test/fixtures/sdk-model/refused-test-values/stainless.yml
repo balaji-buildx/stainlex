@@ -9,8 +9,10 @@ resources:
   items:
     models:
       widget: Widget
+      node: Node
     methods:
       list: get /items
       create: post /items
+      create_node: post /nodes
 targets:
   typescript: { package_name: refusedvalues }
