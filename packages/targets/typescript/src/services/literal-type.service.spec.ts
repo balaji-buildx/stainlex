@@ -9,7 +9,7 @@ import {
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
-import { responseTypeScope } from '../constants/response-type-scope.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
@@ -20,6 +20,7 @@ import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const service = new LiteralTypeService();
 const typePositionService = new TypePositionService();
+const responseTypeScope = typePositionService.buildScope(TypePosition.response, []);
 const renderer = new TypeDeclarationService({
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
@@ -156,7 +157,7 @@ describe('LiteralTypeService', () => {
     expect(service.renderUnion({ ...union, isNullable: true }, renderer, responseTypeScope)).toBe(
       'TextBlock | ToolUseBlock',
     );
-    expect(renderer.renderType({ ...union, isNullable: true })).toBe(
+    expect(renderer.renderType({ ...union, isNullable: true }, responseTypeScope)).toBe(
       'TextBlock | ToolUseBlock | null',
     );
   });
@@ -167,10 +168,10 @@ describe('LiteralTypeService', () => {
       { kind: TypeReferenceKind.model, name: 'ToolUseBlock', isNullable: false },
     );
 
-    expect(renderer.renderType({ ...union, isNullable: true })).toBe(
+    expect(renderer.renderType({ ...union, isNullable: true }, responseTypeScope)).toBe(
       'TextBlock | ToolUseBlock | null',
     );
-    expect(renderer.renderType(union)).toBe('TextBlock | ToolUseBlock | null');
+    expect(renderer.renderType(union, responseTypeScope)).toBe('TextBlock | ToolUseBlock | null');
   });
 
   it('a widened union with a nullable literal writes | null after (string & {}), once', () => {
@@ -179,8 +180,8 @@ describe('LiteralTypeService', () => {
       isNullable: true,
     });
 
-    expect(renderer.renderType(union)).toBe("'a' | 'b' | (string & {}) | null");
-    expect(renderer.renderType({ ...union, isNullable: true })).toBe(
+    expect(renderer.renderType(union, responseTypeScope)).toBe("'a' | 'b' | (string & {}) | null");
+    expect(renderer.renderType({ ...union, isNullable: true }, responseTypeScope)).toBe(
       "'a' | 'b' | (string & {}) | null",
     );
   });

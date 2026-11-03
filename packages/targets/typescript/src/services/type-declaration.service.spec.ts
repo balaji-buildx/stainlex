@@ -176,21 +176,27 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   });
 
   it('a pure map writes Record<string, T>', () => {
-    expect(typeDeclarationService.renderType({ ...emptyObject, additionalProperties: text })).toBe(
-      'Record<string, string>',
-    );
+    expect(
+      typeDeclarationService.renderType(
+        { ...emptyObject, additionalProperties: text },
+        noModelsScope,
+      ),
+    ).toBe('Record<string, string>');
   });
 
   it("an enum [end_turn, max_tokens] writes 'end_turn' | 'max_tokens'", () => {
     expect(
-      typeDeclarationService.renderType(buildStringEnum(['end_turn', 'max_tokens'], false)),
+      typeDeclarationService.renderType(
+        buildStringEnum(['end_turn', 'max_tokens'], false),
+        noModelsScope,
+      ),
     ).toBe("'end_turn' | 'max_tokens'");
   });
 
   it("an enum [a, b, null] writes 'a' | 'b' | null", () => {
-    expect(typeDeclarationService.renderType(buildStringEnum(['a', 'b'], true))).toBe(
-      "'a' | 'b' | null",
-    );
+    expect(
+      typeDeclarationService.renderType(buildStringEnum(['a', 'b'], true), noModelsScope),
+    ).toBe("'a' | 'b' | null");
   });
 
   it("a declared enum model writes export type StopReason = 'end_turn' | 'max_tokens'", () => {
@@ -409,7 +415,9 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       unmergedTypes: [union],
     };
 
-    expect(typeDeclarationService.renderType(composed)).toBe('{ id: string; } & (string | number)');
+    expect(typeDeclarationService.renderType(composed, noModelsScope)).toBe(
+      '{ id: string; } & (string | number)',
+    );
     expect(typeShapeService.listTypeShapes(composed, 'model Thing', null)).toEqual([]);
   });
 
@@ -441,7 +449,9 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     );
     const withExtras = { ...address, additionalProperties: text };
 
-    expect(typeDeclarationService.renderType(address)).toBe('ThingCreateParams.Address');
+    expect(typeDeclarationService.renderType(address, noModelsScope)).toBe(
+      'ThingCreateParams.Address',
+    );
     expect(namespace?.members.map(({ code }) => code)).toEqual([
       'export interface Address {\n/**\n * The street.\n */\nline1: string;\n}',
     ]);
@@ -498,7 +508,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     };
 
     expect(
-      typeDeclarationService.buildResponseDeclaration('ThingResponse', response),
+      typeDeclarationService.buildResponseDeclaration('ThingResponse', response, noModelsScope),
     ).toMatchObject({
       kind: TypeScriptDeclarationKind.typeAlias,
       initializer: 'Base & {\n/**\n * The id.\n */\nid: string;\n}',

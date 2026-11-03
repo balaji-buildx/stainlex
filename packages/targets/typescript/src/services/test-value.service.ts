@@ -260,7 +260,7 @@ export class TestValueService {
       composedModels,
       context.typeScope,
     )) {
-      const definition = context.model.models.find((candidate) => candidate.name === name);
+      const definition = context.typeScope.definitions.get(name);
       if (definition !== undefined && !context.modelsInProgress.includes(name)) {
         const insideModel = {
           ...context,
@@ -282,8 +282,9 @@ export class TestValueService {
 
   /**
    * Writes a declared model, or its params model in a request scope: an object literal of its
-   * properties, or the value of the enum, constant, primitive or array it is a type alias of. A model already being filled further out cannot be
-   * written again, so it is `null` (the value) when the reference allows that, else left out.
+   * properties, or the value of the enum, constant, primitive or array it is a type alias of. A model already being filled further out
+   * cannot be written again, so it is `null` (the value) when the reference allows that, else left
+   * out.
    *
    * @param reference - the reference to the model: its name, and whether it allows `null`.
    * @param valueName - the property or parameter the value is for, which a string takes as its text.
@@ -299,9 +300,7 @@ export class TestValueService {
     if (context.modelsInProgress.includes(name)) {
       return reference.isNullable ? 'null' : null;
     }
-    const definition: IModelDefinition | undefined = context.model.models.find(
-      (candidate) => candidate.name === name,
-    );
+    const definition: IModelDefinition | undefined = context.typeScope.definitions.get(name);
     const authored = {
       ...context,
       typeScope: this.typePositionService.changePosition(context.typeScope, TypePosition.response),

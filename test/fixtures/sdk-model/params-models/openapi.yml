@@ -120,6 +120,8 @@ components:
           description: The card token.
         label:
           type: string
+        holder:
+          $ref: '#/components/schemas/Person'
     Person:
       type: object
       required: [name]

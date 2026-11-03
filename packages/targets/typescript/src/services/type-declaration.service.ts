@@ -11,7 +11,6 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { responseTypeScope } from '../constants/response-type-scope.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
@@ -65,11 +64,10 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * Writes a type reference as a TypeScript type expression.
    *
    * @param reference - the type to write.
-   * @param scope - where the type is written, which says what a model is written as. A response by
-   *   default.
+   * @param scope - where the type is written, which says what a model is written as.
    * @returns the expression, for example `string`, `Account | null` or `Array<string>`.
    */
-  renderType(reference: TypeReference, scope: ITypeScope = responseTypeScope): string {
+  renderType(reference: TypeReference, scope: ITypeScope): string {
     const type = this.renderNonNullableType(reference, scope);
     return reference.isNullable ? `${type} | null` : type;
   }
@@ -149,26 +147,31 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    *
    * @param name - the inferred name, for example `AccountListResponse`.
    * @param type - the response type, which is not a model.
+   * @param scope - a response scope: a model is written as its own name.
    * @returns the declaration.
    */
-  buildResponseDeclaration(name: string, type: TypeReference): ITypeScriptDeclaration {
+  buildResponseDeclaration(
+    name: string,
+    type: TypeReference,
+    scope: ITypeScope,
+  ): ITypeScriptDeclaration {
     if (
       type.kind === TypeReferenceKind.object &&
       type.additionalProperties === null &&
       this.isComposed(type)
     ) {
       const nullable = type.isNullable ? ' | null' : '';
-      const composed = this.renderComposedObject(type, responseTypeScope);
+      const composed = this.renderComposedObject(type, scope);
       return this.buildTypeAlias(name, null, `${composed}${nullable}`);
     }
     if (this.isInterfaceResponse(type)) {
       return this.buildInterface(
         name,
         null,
-        type.properties.map((property) => this.buildPropertyMember(property, responseTypeScope)),
+        type.properties.map((property) => this.buildPropertyMember(property, scope)),
       );
     }
-    return this.buildTypeAlias(name, null, this.renderType(type));
+    return this.buildTypeAlias(name, null, this.renderType(type, scope));
   }
 
   /** Whether a type composes declared models or holds a part no object can merge. */
@@ -381,7 +384,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   /**
    * Writes a scalar as its TypeScript type. JSON has one number type, so integers are `number`.
    */
-  private renderPrimitive(primitive: PrimitiveKind): string {
+  renderPrimitive(primitive: PrimitiveKind): string {
     switch (primitive) {
       case PrimitiveKind.string:
         return 'string';

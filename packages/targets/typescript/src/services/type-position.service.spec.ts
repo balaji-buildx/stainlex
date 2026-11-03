@@ -11,7 +11,6 @@ import {
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
-import { responseTypeScope } from '../constants/response-type-scope.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
@@ -135,12 +134,9 @@ describe('TypePositionService and the types written in a position (F7, F21)', ()
     );
   });
 
-  it('writes Card unchanged in a response, and by default', () => {
+  it('writes Card unchanged in a response', () => {
     expect(typeDeclarationService.renderType(model('Card'), responseScope)).toBe('Card');
-    expect(typeDeclarationService.renderType(model('Card'))).toBe('Card');
-    expect(typeDeclarationService.renderType(inlineObject, responseTypeScope)).toBe(
-      '{ card: Card; }',
-    );
+    expect(typeDeclarationService.renderType(inlineObject, responseScope)).toBe('{ card: Card; }');
   });
 
   it('lists the model a request uses as its params model, and a response uses the model', () => {

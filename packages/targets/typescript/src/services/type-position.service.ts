@@ -23,21 +23,36 @@ import type { ITypeScope } from '../interfaces/i-type-scope.js';
  * its spec authors it, so a params model's own fields name the models its schema names, whatever
  * their params models are. UNCONFIRMED (D38): whether a params model's fields map their models too.
  *
- * Every method is pure: it reads what it is given and keeps no state.
+ * The one thing it keeps is a memo of the scopes it built, keyed by the SDK model's models array, so
+ * each scope is built once per SDK model however many methods and files ask for it. The scope is a
+ * pure function of the models, so the memo never changes an output.
+ *
+ * A property whose type is a `$ref` carries the referenced model's description (the SDK model's
+ * rule), so a swapped reference is documented with the original model's description. UNCONFIRMED
+ * (D38): whether Stainless documents it with the params model's description.
  */
 export class TypePositionService {
+  private readonly builtScopes = new WeakMap<
+    readonly IModelDefinition[],
+    Map<TypePosition, ITypeScope>
+  >();
+
   /**
-   * Builds the scope a type is written in.
+   * Builds the scope a type is written in, once per SDK model and position.
    *
    * @param position - where the type is written.
    * @param models - every declared model of the SDK model.
    * @returns the scope.
    */
   buildScope(position: TypePosition, models: readonly IModelDefinition[]): ITypeScope {
-    return {
+    const scopes = this.builtScopes.get(models) ?? new Map<TypePosition, ITypeScope>();
+    this.builtScopes.set(models, scopes);
+    const built = scopes.get(position) ?? {
       position,
       definitions: new Map(models.map((definition) => [definition.name, definition])),
     };
+    scopes.set(position, built);
+    return built;
   }
 
   /**

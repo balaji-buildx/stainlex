@@ -43,7 +43,7 @@ one carried a recommendation before it was answered.
   ([F43](../02-spec/f43-studio.md)).
 - **The public launch checklist.** It gains a trademark search before anything is published (D10).
 
-New questions go on this page as `Q30` onwards, each with a recommendation, and move to the decision log
+New questions go on this page as `Q32` onwards, each with a recommendation, and move to the decision log
 once they are answered.
 
 ---
@@ -115,6 +115,7 @@ is closed the same way.
 | Q28 | `allOf` composition in TypeScript: `extends` or `&` | **Partly.** A model entry is composed with `extends` (the requirements page; openai-node `ResponseFunctionToolCallItem extends ResponseFunctionToolCall`). With no model entry, the parts are flattened into one object. No `&` was observed | the T28 fallback stands | none (28-R1 inactive) |
 | Q29 | `param_model` in TypeScript | **Partly.** Documented as generating conversion utilities from the response model to its param model. No TypeScript use was found, and the Anthropic SDK has no such helper | the T29 fallback stands | none (29-R1 inactive) |
 | Q30 | Plural initialisms in union variant titles | **Open.** The editions reference shows one example, the title `CustomerPOBox` written `CustomerPoBox`, so a capital run before a lower-case letter splits. No source shows a title with a plural initialism (`URLs`, `APIs`, `iOS`, `Card3DS`) | stainlex writes `UrLs`, `ApIs`, `IOs`, `Card3Ds` (`ModelNamingService.resolveTitleName`, pinned by a test; UNCONFIRMED, D38) | a variant member named differently from Stainless; fixable with `x-stainless-variantName` |
+| Q31 | Do a params model's own fields map their models to params models? | **Open.** No source shows how Stainless writes the fields of a `param_model` target. A model-typed field of a params model (`CardParam.holder`) may name the model its schema names, or that model's own params model | stainlex writes a declared model as its spec authors it, in every position, so `CardParam.holder` is `Person` even when `Person` has a params model; only a reference a request position names is swapped (`TypePositionService`; UNCONFIRMED, D38; pinned by a test) | a request field typed by a params model's own field that Stainless writes differently; fixable by swapping inside params models |
 
 **Recording the supersessions.** The superseded rulings, M14, M24, M30 in part, M55 and M76 in part,
 plus the task 23 and T39 fallbacks, are recorded here. The controller records them in the progress ledger,

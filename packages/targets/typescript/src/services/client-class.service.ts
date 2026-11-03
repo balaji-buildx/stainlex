@@ -4,7 +4,6 @@ import {
   type IClientOptionModel,
   type ISdkModel,
   type ISecuritySchemeModel,
-  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
@@ -101,13 +100,7 @@ export class ClientClassService {
    * @returns the TypeScript type, for example `string`.
    */
   renderOptionType(option: IClientOptionModel): string {
-    return this.typeDeclarationService.renderType({
-      kind: TypeReferenceKind.primitive,
-      primitive: option.type,
-      format: null,
-      constraints: null,
-      isNullable: false,
-    });
+    return this.typeDeclarationService.renderPrimitive(option.type);
   }
 
   /**

@@ -118,7 +118,7 @@ export class ResourceFileService {
           this.resourceLayoutService
             .listWrittenModels(resourceName, model)
             .flatMap((definition) =>
-              this.resourceTypeDeclarationService.listDefinitionModelNames(definition),
+              this.resourceTypeDeclarationService.listDefinitionModelNames(definition, model),
             ),
           model,
         ),

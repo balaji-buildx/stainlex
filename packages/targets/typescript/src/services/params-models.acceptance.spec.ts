@@ -92,10 +92,13 @@ function readWritten(files: readonly IOutputFile[], path: string): string {
 }
 
 describe('param_model: a params model in every request position (F7, F21)', () => {
-  it('writes no unwritable shape for a model with a param_model', async () => {
-    const { unwritableShapes } = await buildParamsFixture();
+  it('lists nothing for a model with a param_model, and writes both models', async () => {
+    const { unwritableShapes, files } = await buildParamsFixture();
+    const cards = readWritten(files, 'src/resources/cards.ts');
 
     expect(unwritableShapes).toEqual([]);
+    expect(cards).toContain('export interface Card {');
+    expect(cards).toContain('export interface CardParam {');
   });
 
   it('takes CardParam in create and returns Card, with a nested request use CardParam too', async () => {
@@ -108,6 +111,8 @@ describe('param_model: a params model in every request position (F7, F21)', () =
     expect(cards).toContain(
       'export interface CardCreateParams {\n  card: CardParam;\n\n  cards?: Array<CardParam>;\n\n  extras?: CardCreateParams.Extras;\n}',
     );
+    // UNCONFIRMED (D38): a property typed by a `$ref` carries the referenced model's description, so
+    // the swapped `CardParam` is documented with Card's; whether Stainless does the same is unknown.
     expect(cards).toContain(
       'export namespace CardCreateParams {\n  export interface Extras {\n    /**\n     * A payment card, as a response returns it.\n     */\n    owner?: CardParam;\n  }\n}',
     );
@@ -125,6 +130,17 @@ describe('param_model: a params model in every request position (F7, F21)', () =
     );
     expect(cards).toContain('A payment card, as a request sends it.');
     expect(cards).toContain('/**\n   * The card token.\n   */\n  token: string;');
+  });
+
+  it('keeps the fields of a params model as the spec authors them: holder is Person, not PersonParam', async () => {
+    const { files } = await buildParamsFixture();
+    const cards = readWritten(files, 'src/resources/cards.ts');
+
+    // UNCONFIRMED (D38, Q31): whether Stainless maps a params model's own fields; pinned so a change
+    // of ruling shows as a diff.
+    expect(cards).toContain(
+      'export interface CardParam {\n  /**\n   * The card token.\n   */\n  token: string;\n\n  label?: string;\n\n  holder?: Person;\n}',
+    );
   });
 
   it('extends CardParam, not Card, for a body that composes Card, and requires its token', async () => {
@@ -153,6 +169,7 @@ describe('param_model: a params model in every request position (F7, F21)', () =
 
     expect(test).toContain("client.cards.create({ card: { token: 'token' } })");
     expect(test).toContain("client.cards.rename('card_id', { token: 'token' })");
+    expect(test).toContain("card: { token: 'token', label: 'label', holder: { name: 'name' } },");
     expect(test).toContain("client.cards.addTag('card_id')");
   });
 

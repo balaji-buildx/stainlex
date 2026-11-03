@@ -71,6 +71,7 @@ export class ResourceMethodService {
   ): ITypeScriptMember {
     const { casing } = model;
     const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
+    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
     const subject = `method ${ownerPath}.${method.name}`;
     const positional = method.parameters.filter((parameter) => parameter.isPositional);
     const paramsArgument = this.resolveParamsArgument(subject, method);
@@ -91,8 +92,8 @@ export class ResourceMethodService {
     return {
       docComment: this.buildDocComment(null, method.deprecation),
       code: [
-        `${methodName}(${signature.join(', ')}): APIPromise<${this.renderResponseType(method)}> {`,
-        `return ${this.renderRequestCall(clientReference, method, request)};`,
+        `${methodName}(${signature.join(', ')}): APIPromise<${this.renderResponseType(method, responseScope)}> {`,
+        `return ${this.renderRequestCall(clientReference, method, request, responseScope)};`,
         '}',
       ].join('\n'),
     };
@@ -111,6 +112,7 @@ export class ResourceMethodService {
     clientReference: string,
     method: IMethodModel,
     request: string,
+    responseScope: ITypeScope,
   ): string {
     const property = method.responseEnvelopeProperty;
     if (property === null) {
@@ -119,7 +121,7 @@ export class ResourceMethodService {
     const key = this.typeScriptNamingService.toPropertyKey(property);
     const access = key === property ? `obj.${property}` : `obj[${key}]`;
     const optionalMarker = method.isResponseEnvelopePropertyRequired ? '' : '?';
-    const envelopeType = `{ ${key}${optionalMarker}: ${this.renderUnwrappedType(method)} }`;
+    const envelopeType = `{ ${key}${optionalMarker}: ${this.renderUnwrappedType(method, responseScope)} }`;
     return `${clientReference}.${method.httpMethod}<${envelopeType}>(${request})._thenUnwrap((obj) => ${access})`;
   }
 
@@ -149,10 +151,10 @@ export class ResourceMethodService {
    * Writes the type the method resolves to: its response type, or `| undefined` beside it when the
    * response is unwrapped from a property the envelope does not require.
    */
-  private renderResponseType(method: IMethodModel): string {
+  private renderResponseType(method: IMethodModel, responseScope: ITypeScope): string {
     const isOptionalUnwrap =
       method.responseEnvelopeProperty !== null && !method.isResponseEnvelopePropertyRequired;
-    const type = this.renderUnwrappedType(method);
+    const type = this.renderUnwrappedType(method, responseScope);
     return isOptionalUnwrap ? `${type} | undefined` : type;
   }
 
@@ -160,11 +162,14 @@ export class ResourceMethodService {
    * Writes the response type: its inferred name, which the resource file declares, else the
    * response type itself (a model), else `void`.
    */
-  private renderUnwrappedType(method: IMethodModel): string {
+  private renderUnwrappedType(method: IMethodModel, responseScope: ITypeScope): string {
     if (method.responseType === null) {
       return 'void';
     }
-    return method.responseTypeName ?? this.typeDeclarationService.renderType(method.responseType);
+    return (
+      method.responseTypeName ??
+      this.typeDeclarationService.renderType(method.responseType, responseScope)
+    );
   }
 
   /**

@@ -226,22 +226,21 @@ describe('TestValueService', () => {
       if (template === undefined) {
         throw new Error('the acme M1 fixture declares no model');
       }
+      const models = [
+        {
+          ...template,
+          name: 'Base',
+          aliasOf: null,
+          nonObjectType: null,
+          composedModels: [],
+          unmergedTypes: [],
+          properties: [property('name', true), property('nickname', false)],
+        },
+      ];
       return {
         ...context,
-        model: {
-          ...context.model,
-          models: [
-            {
-              ...template,
-              name: 'Base',
-              aliasOf: null,
-              nonObjectType: null,
-              composedModels: [],
-              unmergedTypes: [],
-              properties: [property('name', true), property('nickname', false)],
-            },
-          ],
-        },
+        model: { ...context.model, models },
+        typeScope: typePositionService.buildScope(TypePosition.request, models),
       };
     };
     const composedObject = (overrides: Partial<IObjectTypeReference>): IObjectTypeReference => ({

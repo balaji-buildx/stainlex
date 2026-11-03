@@ -1,7 +1,6 @@
 import { type IMethodModel, type IModelDefinition, type ISdkModel } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
-import { responseTypeScope } from '../constants/response-type-scope.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
@@ -100,8 +99,11 @@ export class ResourceTypeDeclarationService {
   ): ITypeScriptDeclaration[] {
     const declaringMethods = this.listDeclaringMethods(methods);
     const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
+    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
     return [
-      ...declaringMethods.flatMap((method) => this.buildResponseDeclarations(method)),
+      ...declaringMethods.flatMap((method) =>
+        this.buildResponseDeclarations(method, responseScope),
+      ),
       ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method, requestScope)),
     ];
   }
@@ -121,16 +123,17 @@ export class ResourceTypeDeclarationService {
     model: ISdkModel,
   ): string[] {
     const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
+    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
     return [
       ...(ownModelsName === null
         ? []
         : this.resourceLayoutService
             .listWrittenModels(ownModelsName, model)
-            .flatMap((definition) => this.listDefinitionModelNames(definition))),
+            .flatMap((definition) => this.listDefinitionModelNames(definition, model))),
       ...methods.flatMap((method) => [
         ...(method.responseType === null
           ? []
-          : this.typePositionService.listModelNames(method.responseType, responseTypeScope)),
+          : this.typePositionService.listModelNames(method.responseType, responseScope)),
         ...this.typePositionService
           .resolveComposedModels(method.paramsComposedModels, requestScope)
           .map(({ name }) => name),
@@ -164,7 +167,7 @@ export class ResourceTypeDeclarationService {
     const usedNames = [
       ...model.models
         .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
-        .flatMap((definition) => this.listDefinitionModelNames(definition)),
+        .flatMap((definition) => this.listDefinitionModelNames(definition, model)),
       ...this.listUsedModelNames(null, methods, model),
     ];
     return model.models
@@ -187,21 +190,23 @@ export class ResourceTypeDeclarationService {
    * fields' types, or the type it is a type alias of.
    *
    * @param definition - the model.
+   * @param model - the SDK model; a declared model is written as its spec authors it.
    * @returns the model names, with repeats.
    */
-  listDefinitionModelNames(definition: IModelDefinition): string[] {
+  listDefinitionModelNames(definition: IModelDefinition, model: ISdkModel): string[] {
+    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
     return [
       ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
       ...definition.composedModels.map(({ name }) => name),
       ...definition.unmergedTypes.flatMap((type) =>
-        this.typePositionService.listModelNames(type, responseTypeScope),
+        this.typePositionService.listModelNames(type, responseScope),
       ),
       ...definition.properties.flatMap((property) =>
-        this.typePositionService.listModelNames(property.type, responseTypeScope),
+        this.typePositionService.listModelNames(property.type, responseScope),
       ),
       ...(definition.nonObjectType === null
         ? []
-        : this.typePositionService.listModelNames(definition.nonObjectType, responseTypeScope)),
+        : this.typePositionService.listModelNames(definition.nonObjectType, responseScope)),
     ];
   }
 
@@ -218,20 +223,24 @@ export class ResourceTypeDeclarationService {
     );
   }
 
-  /** Declares a method's response type when it has an inferred name. */
-  private buildResponseDeclarations({
-    responseTypeName,
-    responseType,
-  }: IMethodModel): ITypeScriptDeclaration[] {
+  /** Declares a method's response type when it has an inferred name, written in a response scope. */
+  private buildResponseDeclarations(
+    { responseTypeName, responseType }: IMethodModel,
+    responseScope: ITypeScope,
+  ): ITypeScriptDeclaration[] {
     if (responseTypeName === null || responseType === null) {
       return [];
     }
     return [
-      this.typeDeclarationService.buildResponseDeclaration(responseTypeName, responseType),
+      this.typeDeclarationService.buildResponseDeclaration(
+        responseTypeName,
+        responseType,
+        responseScope,
+      ),
       ...this.typeDeclarationService.buildNestedNamespaces(
         responseTypeName,
         this.typeDeclarationService.toResponseHolders(responseType, null),
-        responseTypeScope,
+        responseScope,
       ),
     ];
   }
