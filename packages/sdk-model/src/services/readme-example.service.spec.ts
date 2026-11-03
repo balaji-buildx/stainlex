@@ -197,3 +197,66 @@ describe('README examples in the SDK model (F34, G47-I3)', () => {
     });
   });
 });
+
+/** A spec whose `post /tokens` has a required `x-stainless-const` query parameter the SDK fills in. */
+const tokensSpec = [
+  'openapi: 3.0.3',
+  'info: { title: Acme, version: 1.0.0 }',
+  'paths:',
+  '  /tokens:',
+  '    post:',
+  '      parameters:',
+  '        - { name: api_version, in: query, required: true, schema: { type: string, enum: [v1], x-stainless-const: true } }',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, required: [name], properties: { name: { type: string } } }',
+  "      responses: { '200': { description: OK } }",
+  '',
+].join('\n');
+
+/** The config of `tokensSpec`, with the given README example. */
+function tokensConfig(example: string): string {
+  return [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    'resources:',
+    '  tokens:',
+    '    methods:',
+    '      create: post /tokens',
+    'readme:',
+    '  example_requests:',
+    `    default: ${example}`,
+    'targets:',
+    '  typescript: { package_name: acme }',
+    '',
+  ].join('\n');
+}
+
+describe('README examples and constants the SDK fills in (F34, F19)', () => {
+  it('keeps an example that leaves out a required filled constant, with no MissingParam', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      tokensSpec,
+      tokensConfig('{ endpoint: post /tokens, params: { name: Jane } }'),
+    );
+
+    expect(model.readmeExamples).toEqual([
+      { name: 'default', resourcePath: ['tokens'], methodName: 'create', params: { name: 'Jane' } },
+    ]);
+    expect(diagnostics.filter(({ code }) => code.startsWith('ReadmeExample/'))).toEqual([]);
+  });
+
+  it('leaves a filled constant the example sets out of the call and reports it', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      tokensSpec,
+      tokensConfig('{ endpoint: post /tokens, params: { name: Jane, api_version: v1 } }'),
+    );
+
+    expect(model.readmeExamples[0]?.params).toEqual({ name: 'Jane' });
+    expect(
+      diagnostics
+        .filter(({ code }) => code.startsWith('ReadmeExample/'))
+        .map(({ code, severity }) => [code, severity]),
+    ).toEqual([['ReadmeExample/UnknownProperty', DiagnosticSeverity.note]]);
+  });
+});

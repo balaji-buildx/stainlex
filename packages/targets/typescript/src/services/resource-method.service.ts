@@ -2,6 +2,7 @@ import {
   HttpMethod,
   type IMethodModel,
   isParameterFilledBySdk,
+  isParameterRequiredInSignature,
   type ISdkModel,
   ParameterLocation,
 } from '@stainlex/sdk-model';
@@ -265,7 +266,7 @@ export class ResourceMethodService {
       ) ||
       this.parts.typeDeclarationService
         .listParamsFields(method.parameters)
-        .some((parameter) => this.parts.typeDeclarationService.isRequiredInSignature(parameter))
+        .some((parameter) => isParameterRequiredInSignature(parameter))
     );
   }
 

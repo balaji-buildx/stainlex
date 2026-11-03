@@ -63,6 +63,11 @@ const specYaml = [
   '          application/json:',
   '            schema: { type: object, properties: { term: { type: string } } }',
   "      responses: { '204': { description: ok } }",
+  '  /nullable:',
+  '    get:',
+  '      parameters:',
+  '        - { name: limit, in: query, x-stainless-useDefault: true, schema: { type: [integer, "null"], default: 10 } }',
+  "      responses: { '204': { description: ok } }",
   '  /legacy:',
   '    get:',
   '      parameters:',
@@ -125,6 +130,7 @@ const specYaml = [
   '      type: object',
   '      properties:',
   '        theme: { type: string }',
+  '    Marker: { type: object, additionalProperties: false, x-stainless-empty-object: true }',
   '    Rule:',
   '      type: object',
   '      properties:',
@@ -143,6 +149,9 @@ const configLines = [
   '      list: get /cards',
   '      search: post /cards/search',
   '      retrieve: get /customers/{customer_id}/cards/{card_id}',
+  '  nullable:',
+  '    methods:',
+  '      list: get /nullable',
   '  legacy:',
   '    methods:',
   '      list: get /legacy',
@@ -157,7 +166,7 @@ const configLines = [
   '    methods:',
   '      update: post /settings',
   '  access:',
-  '    models: { rule: Rule }',
+  '    models: { rule: Rule, marker: Marker }',
   '    methods:',
   '      create: post /access',
   '',
@@ -170,6 +179,7 @@ type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
 interface IGeneratedClient {
   cards: { list: GeneratedMethod; search: GeneratedMethod; retrieve: GeneratedMethod };
   legacy: { list: GeneratedMethod };
+  nullable: { list: GeneratedMethod };
   tokens: { create: GeneratedMethod };
   files: { create: GeneratedMethod };
 }
@@ -273,6 +283,16 @@ describe('presence in TypeScript (F19, F8; M58)', () => {
       });
     });
 
+    it('writes a declared empty-object model as an empty interface of its own name', async () => {
+      const files = await writeSdk();
+
+      expect(contentOf(files, 'src/resources/access.ts')).toContain('export interface Marker {}');
+      expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+        status: 0,
+        output: '',
+      });
+    });
+
     it('writes an empty object as a named empty interface, Params.Everyone and Rule.Everyone, not Record<string, never>', async () => {
       const files = await writeSdk();
       const access = contentOf(files, 'src/resources/access.ts');
@@ -332,6 +352,20 @@ describe('presence in TypeScript (F19, F8; M58)', () => {
       ]);
     });
 
+    it('sends an explicit null instead of the default, and the default for undefined', async () => {
+      const client = await startClient();
+
+      await client.nullable.list({ limit: null });
+      await client.nullable.list({ limit: undefined });
+      await client.nullable.list();
+
+      expect(stubServer.received.map(({ url }) => url)).toEqual([
+        '/nullable?limit=',
+        '/nullable?limit=10',
+        '/nullable?limit=10',
+      ]);
+    });
+
     it("useDefault with default 'ten' on an integer is OAS/InvalidDefault and sends nothing", async () => {
       const { diagnostics } = await buildModel();
       const client = await startClient();
@@ -350,7 +384,10 @@ describe('presence in TypeScript (F19, F8; M58)', () => {
       const files = await writeSdk();
 
       expect(contentOf(files, 'src/resources/cards.ts')).toContain(
-        "query: { ...query, limit: query?.limit ?? 10, 'page-size': query?.['page-size'] ?? 5 },",
+        'limit: query?.limit === undefined ? 10 : query.limit,',
+      );
+      expect(contentOf(files, 'src/resources/cards.ts')).toContain(
+        "'page-size': query?.['page-size'] === undefined ? 5 : query['page-size'],",
       );
       expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
         status: 0,

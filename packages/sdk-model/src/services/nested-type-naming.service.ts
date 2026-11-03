@@ -89,8 +89,9 @@ export class NestedTypeNamingService {
    *   or hide the global, so the next free `<name><n>` from 2 is used, with `Name/Collision`. An
    *   inline object that is a union's variant is named after the variant (`Parent.Card`), as written
    *   (`x-stainless-variantName`, title, component name, `UnionVariant<n>`; UNCONFIRMED, D38). An
-   *   `x-stainless-empty-object` object is named like any other (`EveryoneRule.Everyone`, as
-   *   Cloudflare's, erratum 39-R1), so it is a named empty interface; a map and a name that cannot
+   *   `x-stainless-empty-object` object is named like any other (`EveryoneRule.Everyone`, erratum 39-R1;
+   *   evidence CF, `typescript-output-observed.md`: good evidence for the shape, compared with a
+   *   nearby public spec, `cloudflare/api-schemas` at 37e7a4ae; not for a name taken from a `title`), so it is a named empty interface; a map and a name that cannot
    *   start a type stay unnamed.
    */
   nameNestedType(

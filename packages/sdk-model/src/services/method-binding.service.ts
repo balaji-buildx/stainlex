@@ -1,3 +1,4 @@
+import { isParameterFilledBySdk } from '../constants/parameter-presence.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
@@ -56,7 +57,8 @@ export class MethodBindingService {
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
     const { parameters, bodyParameterName, composedModels } = methodParameters;
     const hasParamsObject =
-      composedModels.length > 0 || parameters.some((parameter) => !parameter.isPositional);
+      composedModels.length > 0 ||
+      parameters.some((parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter));
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
       responseEnvelopeService.buildResponseType(source, endpoint, context);
     const paramsTypeName = hasParamsObject

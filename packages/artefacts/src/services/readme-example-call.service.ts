@@ -1,9 +1,10 @@
 import type { JsonValue } from '@stainlex/config';
-import type {
-  IMethodModel,
-  IReadmeExampleModel,
-  IResourceModel,
-  ISdkModel,
+import {
+  type IMethodModel,
+  type IReadmeExampleModel,
+  type IResourceModel,
+  type ISdkModel,
+  isParameterFilledBySdk,
 } from '@stainlex/sdk-model';
 import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 
@@ -91,7 +92,7 @@ export class ReadmeExampleCallService {
    */
   private buildFields(method: IMethodModel, example: IReadmeExampleModel): string | null {
     const fields = method.parameters
-      .filter((parameter) => !parameter.isPositional)
+      .filter((parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter))
       .flatMap((parameter) => {
         const value = example.params[parameter.wireName];
         return value === undefined

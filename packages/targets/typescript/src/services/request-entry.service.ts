@@ -31,8 +31,9 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * - a required or soft-required `x-stainless-const` constant, written as its literal in the `query`,
  *   the `body` or the path it belongs to (`isParameterFilledBySdk`);
  * - the `default` of a query field marked `x-stainless-useDefault`, written as
- *   `key: <caller's value> ?? <default>`, so a value the caller omits, or passes as `undefined` or
- *   `null`, is replaced. How Stainless writes a sent default is UNCONFIRMED (D38).
+ *   `key: <caller's value> === undefined ? <default> : <caller's value>`. Only `undefined` is
+ *   omitted: an explicit `null` is sent as `null`, as the runtime encodes it. How Stainless writes a
+ *   sent default is UNCONFIRMED (D38).
  */
 export class RequestEntryService {
   /**
@@ -104,8 +105,8 @@ export class RequestEntryService {
     fields: readonly IParameterModel[],
     fills: IRequestFills,
   ): string[] {
-    const queryDefaults = this.renderDefaults(fields, ({ wireName }) =>
-      this.renderMember(queryArgument, wireName, true),
+    const queryDefaults = this.renderDefaults(fields, ({ wireName }, isNarrowed) =>
+      this.renderMember(queryArgument, wireName, !isNarrowed),
     );
     return [
       ...this.renderEntry(queryArgument, paramsArgument === queryArgument ? queryArgument : null, [
@@ -210,14 +211,15 @@ export class RequestEntryService {
 
   /**
    * Writes the defaults the SDK sends for query fields the caller left out, each as
-   * `key: <caller's value> ?? <default>`.
+   * `key: <value> === undefined ? <default> : <value>`.
    *
    * @param fields - the params fields.
-   * @param readValue - writes the expression that reads one field's value from the caller.
+   * @param readValue - writes the expression that reads one field's value from the caller; its
+   *   second argument says the read follows the `undefined` check, so a nullable object is narrowed.
    */
   private renderDefaults(
     fields: readonly IParameterModel[],
-    readValue: (parameter: IParameterModel) => string,
+    readValue: (parameter: IParameterModel, isNarrowed: boolean) => string,
   ): string[] {
     return fields
       .filter(
@@ -226,7 +228,7 @@ export class RequestEntryService {
       )
       .map(
         (parameter) =>
-          `${this.typeScriptNamingService.toPropertyKey(parameter.wireName)}: ${readValue(parameter)} ?? ${JSON.stringify(parameter.defaultValue)}`,
+          `${this.typeScriptNamingService.toPropertyKey(parameter.wireName)}: ${readValue(parameter, false)} === undefined ? ${JSON.stringify(parameter.defaultValue)} : ${readValue(parameter, true)}`,
       );
   }
 

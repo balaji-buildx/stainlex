@@ -98,7 +98,10 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - `readOnly`/`writeOnly` are left out of inline request and response types (ruling F-d), but not
     inside a declared model used in a request, nor consistently inside a normalizer-V2 shared type used
     on both sides of the wire (M1a fix wave, I4);
-  - non-path positionals and non-object bodies.
+  - non-path positionals and non-object bodies;
+  - sent defaults (`x-stainless-useDefault`) on declared-model and composed types are not checked against the
+    model (the `$ref`'d schema is held, but no typed model is built from it); an enum model's default is
+    sent unchecked.
 - [ ] F21 (M2): the SDK model carries no parameter descriptions, so a params field's doc comment is its
   `Path param:`, `Query param:` or `Body param:` prefix alone. The reference SDK writes the description
   after the prefix. Also owed: a rename rule for params fields whose local name is reserved or taken

@@ -237,6 +237,7 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
     expect(accounts).toContain('kinds(options?: RequestOptions): APIPromise<void> {');
+    expect(accounts).not.toContain('KindsParams');
     expect(accounts).toContain(
       "return this._client.get('/accounts/kinds', { query: { kind: 'checking' }, ...options });",
     );

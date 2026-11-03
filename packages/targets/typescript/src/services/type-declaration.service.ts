@@ -243,16 +243,6 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Whether the caller must pass a parameter (`isParameterRequiredInSignature`).
-   *
-   * @param parameter - the parameter.
-   * @returns whether the signature requires it.
-   */
-  isRequiredInSignature(parameter: IParameterModel): boolean {
-    return isParameterRequiredInSignature(parameter);
-  }
-
-  /**
    * Lists the parameters the caller passes in the params object: the non-positional ones the SDK
    * does not fill in. The one rule every params type, argument and generated test follows.
    *
@@ -329,7 +319,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
 
   /**
    * Reads a params type's fields as the properties of its interface: each required when the
-   * signature requires it (`isRequiredInSignature`), undocumented but for its deprecation, with no
+   * signature requires it (`isParameterRequiredInSignature`), undocumented but for its deprecation, with no
    * Terraform data.
    *
    * @param parameters - the non-positional parameters, in SDK model order.
@@ -342,7 +332,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       wireName: parameter.wireName,
       specPointer: parameter.specPointer,
       type: parameter.type,
-      isRequired: this.isRequiredInSignature(parameter),
+      isRequired: isParameterRequiredInSignature(parameter),
       description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
       paginationPurpose: parameter.paginationPurpose,
       deprecation: parameter.deprecation,

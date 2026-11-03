@@ -311,8 +311,9 @@ export class MethodParameterService {
    * `$ref` names (the first hop, when the reference is a chain).
    */
   private locateDefault(schema: IOpenApiSchema, schemaPointer: string): string {
+    const reference = schema.$ref ?? '';
     const owner =
-      schema.default === undefined ? (schema.$ref ?? '').slice('#'.length) : schemaPointer;
+      schema.default === undefined ? reference.slice(reference.indexOf('#') + 1) : schemaPointer;
     return `${owner}/default`;
   }
 

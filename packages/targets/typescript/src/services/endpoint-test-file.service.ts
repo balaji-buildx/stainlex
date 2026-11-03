@@ -3,6 +3,7 @@ import {
   type IParameterModel,
   type ISdkModel,
   isParameterFilledBySdk,
+  isParameterRequiredInSignature,
   mockServerBaseUrl,
   testBaseUrlVariable,
 } from '@stainlex/sdk-model';
@@ -186,10 +187,7 @@ export class EndpointTestFileService {
       .map((parameter) => this.renderParameterValue(parameter, context));
     const fields = this.typeDeclarationService
       .listParamsFields(method.parameters)
-      .filter(
-        (parameter) =>
-          context.includesOptional || this.typeDeclarationService.isRequiredInSignature(parameter),
-      );
+      .filter((parameter) => context.includesOptional || isParameterRequiredInSignature(parameter));
     const composedEntries = this.testValueService.renderComposedEntries(
       method.paramsComposedModels,
       fields.map(({ wireName }) => wireName),

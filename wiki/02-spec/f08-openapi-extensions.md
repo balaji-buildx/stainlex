@@ -155,8 +155,9 @@ F13 (M1b task 43) reads `x-stainless-pagination-property` in a pagination scheme
 - `x-stainless-empty-object` makes a schema without a `type` an object; on a schema of another
   type (a 3.1 type list naming `object` is an object) it is `OAS/ExtensionShapeInvalid`; on a
   parameter whose schema `$ref`s a declared model the parameter keeps the model, and the reference
-  sets `isEmptyObject` (M58, F19, M1b task 39); the TypeScript writer writes a named empty interface,
-  `<Parent>.<Property>`, as Cloudflare's SDK does (erratum 39-R1);
+  sets `isEmptyObject` (M58, F19, M1b task 39), carried data no writer reads yet: the TypeScript writer
+  writes the model by name. It writes a named empty interface, `<Parent>.<Property>`, for an inline
+  empty object (erratum 39-R1);
 - `x-stainless-useDefault` is honoured on a top-level query parameter (F19, M1b task 39): the default
   is checked against the parameter's type, and one that does not fit is `OAS/InvalidDefault` (Note)
   and ignored; `x-stainless-const` on a required or soft-required parameter is filled in by the SDK

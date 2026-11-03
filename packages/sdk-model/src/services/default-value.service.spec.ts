@@ -18,6 +18,7 @@ resources:
  * Writes a spec whose `get /things` has the query parameters given, each as a flow mapping line.
  *
  * @param parameters - the parameter lines, indented eight spaces by this function.
+ * @param schemas - extra component schema lines, indented four spaces; none gives a placeholder.
  * @returns the spec text.
  */
 function thingsSpec(parameters: readonly string[], schemas = ''): string {

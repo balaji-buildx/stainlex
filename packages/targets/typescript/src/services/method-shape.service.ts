@@ -24,7 +24,7 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * @remarks
  * Kept beside `ResourceMethodService`, which writes the method, and reads the same rules: the
  * client's HTTP helpers, the params argument names by location, and which parameters the signature
- * requires (`TypeDeclarationService.isRequiredInSignature`).
+ * requires (`isParameterRequiredInSignature`).
  */
 export class MethodShapeService {
   /**
