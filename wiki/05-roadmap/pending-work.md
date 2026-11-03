@@ -134,10 +134,9 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 
 - [ ] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
   `Config/NotYetHonoured` since M1b task 38; and a query parameter serialised with `content` instead of `style`,
-  refused as `contentSerialisedQuery`. Since M1b task 40: a JSON body with no schema, with properties or
-  composed models beside `additionalProperties` (ruling R34), with no property, or `x-stainless-empty-object`,
-  refused as `jsonBodyWithoutFields`; a body sent whole beside params fields, refused as `wholeBodyParameter`;
-  and the whole-body and positional forms themselves, which are UNCONFIRMED (ruling M48).
+  refused as `contentSerialisedQuery`. Since M1b task 40: a JSON body with no schema, or with properties or
+  composed models beside `additionalProperties` (ruling R34), refused as `jsonBodyWithoutFields`; and the
+  whole-body and positional forms themselves, which are UNCONFIRMED (ruling M48).
 - [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media
   type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`

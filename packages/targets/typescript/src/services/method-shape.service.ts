@@ -50,8 +50,8 @@ export class MethodShapeService {
   /**
    * Lists what about one method the writer cannot write: an HTTP verb the client has no helper for,
    * a part the SDK model could not describe (P1, D26), a carried F8 field that would change its
-   * output, a body that is not JSON, a body sent whole beside params fields, params sent in a header
-   * or a cookie, and a local name the method cannot declare.
+   * output, a body that is not JSON, params sent in a header or a cookie, a local name the method
+   * cannot declare, and two params fields of one name.
    *
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
    * @param method - the method.
@@ -82,6 +82,7 @@ export class MethodShapeService {
       ...this.listParameterShapes(method, shape),
       ...this.listContentQueryShapes(method, shape),
       ...this.listLocalNameShapes(method, casing, shape),
+      ...this.listDuplicateFieldShapes(method, shape),
     ];
   }
 
@@ -134,20 +135,14 @@ export class MethodShapeService {
 
   /**
    * Lists a request body or success response that is not JSON, the only body the writer sends and
-   * reads, and a body sent whole beside params fields: no form for the pair was observed, so it is
-   * not invented (UNCONFIRMED, D38, ruling M48; F19).
+   * reads.
    *
    * @remarks
    * Without these, a multipart upload would be written with no body parameter and a binary, JSONL
    * or event-stream response typed `void`: code that compiles and cannot work (P1).
    */
   private listBodyShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
-    const { requestMediaType, responseMediaType, bodyParameterName } = method;
-    const hasParamsFields =
-      this.typeDeclarationService.listParamsLocations(
-        method.parameters,
-        method.paramsComposedModels,
-      ).length > 0;
+    const { requestMediaType, responseMediaType } = method;
     return [
       ...(requestMediaType === null || isJsonMediaType(requestMediaType)
         ? []
@@ -163,14 +158,6 @@ export class MethodShapeService {
             shape(
               UnwritableShapeKind.nonJsonResponse,
               `success response sent as ${responseMediaType}`,
-            ),
-          ]),
-      ...(bodyParameterName === null || !hasParamsFields
-        ? []
-        : [
-            shape(
-              UnwritableShapeKind.wholeBodyParameter,
-              `request body that is not an object, as argument '${bodyParameterName}', beside params fields`,
             ),
           ]),
     ];
@@ -230,7 +217,7 @@ export class MethodShapeService {
    * the whole body included, is a local, and a destructured `params` argument binds each path
    * field, each query field beside a body, and each renamed field to one. A local must not be a
    * reserved word, a name the method already uses (`options`, the params argument, and `body` and
-   * `query` beside a destructured one), or another parameter's local. Each is named like
+   * `query` beside a destructured one, ruling T37-a), or another parameter's local. Each is named like
    * `IParameterModel.name`. Not renamed: how Stainless renames them is UNCONFIRMED (D38).
    */
   private listLocalNameShapes(
@@ -293,11 +280,35 @@ export class MethodShapeService {
       method.parameters,
       method.paramsComposedModels,
     );
+    const [location] = locations;
     if (this.typeDeclarationService.isParamsDestructured(locations, fields)) {
       return [];
     }
-    const [location] = locations;
     const argument = location === undefined ? null : paramsArgumentByLocation.get(location);
     return methodLocalNames.filter((name) => name !== argument && name !== 'options');
+  }
+
+  /**
+   * Lists the params fields that share a name with an earlier one, as a field renamed by
+   * `x-stainless-param` to another field's name would: the params type would hold one key twice
+   * (F21, UNCONFIRMED how Stainless resolves it).
+   */
+  private listDuplicateFieldShapes(
+    method: IMethodModel,
+    shape: MethodShapeFactory,
+  ): IUnwritableShape[] {
+    const fields = this.typeDeclarationService.listParamsFields(method.parameters);
+    return fields.flatMap(({ name, wireName, specPointer }, index) => {
+      const first = fields.find((other) => other.name === name);
+      return first === undefined || fields.indexOf(first) === index
+        ? []
+        : [
+            shape(
+              UnwritableShapeKind.unsafeLocalName,
+              `parameters ${first.wireName} and ${wireName} would both be the params field '${name}'`,
+              specPointer,
+            ),
+          ];
+    });
   }
 }

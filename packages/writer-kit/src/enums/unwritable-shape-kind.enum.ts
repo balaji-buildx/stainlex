@@ -21,11 +21,9 @@ export enum UnwritableShapeKind {
   excludedResponseMediaType = 'excludedResponseMediaType',
   /** An `x-stainless-naming` override for the target. */
   namingOverride = 'namingOverride',
-  /** A request body sent whole, as one argument, beside fields of a params object. */
-  wholeBodyParameter = 'wholeBodyParameter',
   /** Params sent in a header or a cookie. */
   paramsLocation = 'paramsLocation',
-  /** A params field whose local name is a reserved word, a name the method already uses, or taken by another field. */
+  /** A params field or argument whose local name is reserved, already used in the method or taken, or two params fields of one name. */
   unsafeLocalName = 'unsafeLocalName',
   /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',

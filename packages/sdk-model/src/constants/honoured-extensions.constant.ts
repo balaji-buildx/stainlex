@@ -52,7 +52,11 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-model-skip', scope: HonouredExtensionScope.targetInclusionPlacement },
   { name: 'x-stainless-model-only', scope: HonouredExtensionScope.targetInclusionPlacement },
   { name: 'x-stainless-deprecation-message', scope: HonouredExtensionScope.deprecationPlacement },
-  { name: 'x-stainless-param', scope: HonouredExtensionScope.paramName },
+  {
+    name: 'x-stainless-param',
+    scope: HonouredExtensionScope.paramName,
+    remainingOwner: 'F8 (M2)',
+  },
   { name: 'x-stainless-soft-required', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-method', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-override-schema', scope: HonouredExtensionScope.anywhere },

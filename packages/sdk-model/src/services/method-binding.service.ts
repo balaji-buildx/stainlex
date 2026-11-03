@@ -6,6 +6,7 @@ import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
@@ -56,14 +57,9 @@ export class MethodBindingService {
     this.methodParts.endpointShapeReportService.reportSpecShapes(endpoint, context);
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
     const { parameters, bodyParameterName, composedModels } = methodParameters;
-    const hasParamsObject =
-      composedModels.length > 0 ||
-      parameters.some((parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter));
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
       responseEnvelopeService.buildResponseType(source, endpoint, context);
-    const paramsTypeName = hasParamsObject
-      ? methodTypeNamingService.claimParamsTypeName(source, endpoint, context)
-      : this.reportUnusedParamsName(endpoint, context);
+    const paramsTypeName = this.claimParamsTypeName(source, endpoint, methodParameters, context);
     const responseTypeName = this.nameResponseType(responseType, source, context);
     return {
       name: methodTokens.at(-1) ?? '',
@@ -71,12 +67,7 @@ export class MethodBindingService {
       aliasOf: null,
       httpMethod: endpoint.httpMethod,
       path: endpoint.path,
-      parameters: methodTypeNamingService.nameNestedParams(
-        parameters,
-        paramsTypeName,
-        source,
-        context,
-      ),
+      parameters: this.nameParameters(source, methodParameters, paramsTypeName, context),
       paramsTypeName,
       paramsComposedModels: composedModels,
       bodyParameterName,
@@ -107,10 +98,8 @@ export class MethodBindingService {
   /**
    * Reports an `x-stainless-param` name on the request body's schema when no params type takes it:
    * the body is sent whole and nothing else is a params field (P1).
-   *
-   * @returns `null`, the params type name of a method with no params object.
    */
-  private reportUnusedParamsName(endpoint: IEndpoint, context: ISdkModelBuildContext): null {
+  private reportUnusedParamsName(endpoint: IEndpoint, context: ISdkModelBuildContext): void {
     const pointer = this.methodParts.methodTypeNamingService.locateParamsExtension(
       endpoint,
       context,
@@ -118,7 +107,80 @@ export class MethodBindingService {
     if (pointer !== null) {
       this.methodParts.endpointShapeReportService.reportUnusedParamsName(pointer, context);
     }
-    return null;
+  }
+
+  /**
+   * Claims the params type name of a method with a params object, or with an empty whole body,
+   * which the name names; for any other method, reports a params name nothing takes.
+   *
+   * @returns the name, or `null` when the method has neither.
+   */
+  private claimParamsTypeName(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+    methodParameters: IMethodParameters,
+    context: ISdkModelBuildContext,
+  ): string | null {
+    const isNamed =
+      this.hasParamsObject(methodParameters) ||
+      this.findEmptyWholeBody(methodParameters.parameters) !== undefined;
+    if (!isNamed) {
+      this.reportUnusedParamsName(endpoint, context);
+      return null;
+    }
+    return this.methodParts.methodTypeNamingService.claimParamsTypeName(source, endpoint, context);
+  }
+
+  /** Whether a method has a params object: a params field, or a composed model its body inherits. */
+  private hasParamsObject({ parameters, composedModels }: IMethodParameters): boolean {
+    return (
+      composedModels.length > 0 ||
+      parameters.some((parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter))
+    );
+  }
+
+  /**
+   * Finds the positional parameter holding a body sent whole that is an empty object
+   * (`x-stainless-empty-object`, or closed by `additionalProperties: false`).
+   */
+  private findEmptyWholeBody(parameters: readonly IParameterModel[]): IParameterModel | undefined {
+    return parameters.find(
+      ({ isPositional, location, type }) =>
+        isPositional &&
+        location === ParameterLocation.body &&
+        type.kind === TypeReferenceKind.object &&
+        type.isEmptyObject,
+    );
+  }
+
+  /**
+   * Names the inline objects of the params fields, and an empty whole body: with no params object,
+   * the params type name names its empty interface, as Task 39 names an empty object
+   * (`<Name> {}`, erratum 39-R1, ruling T40-b; the method form is UNCONFIRMED, D38). Beside a params
+   * object it stays unnamed, and is written inline.
+   */
+  private nameParameters(
+    source: IMethodBindingSource,
+    methodParameters: IMethodParameters,
+    paramsTypeName: string | null,
+    context: ISdkModelBuildContext,
+  ): IParameterModel[] {
+    const named = this.methodParts.methodTypeNamingService.nameNestedParams(
+      methodParameters.parameters,
+      paramsTypeName,
+      source,
+      context,
+    );
+    const emptyBody = this.findEmptyWholeBody(named);
+    if (paramsTypeName === null || this.hasParamsObject(methodParameters)) {
+      return named;
+    }
+    const nestedName = { parentNames: [], name: paramsTypeName };
+    return named.map((parameter) =>
+      parameter === emptyBody && parameter.type.kind === TypeReferenceKind.object
+        ? { ...parameter, type: { ...parameter.type, nestedName } }
+        : parameter,
+    );
   }
 
   /**

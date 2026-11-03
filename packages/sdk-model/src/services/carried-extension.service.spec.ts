@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
-import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
@@ -217,7 +216,7 @@ describe('carried property and parameter extensions (F8)', () => {
     expect(filter?.type).toMatchObject({ isEmptyObject: true });
   });
 
-  it('records an empty-object JSON body as unmodelled, so a writer refuses it', async () => {
+  it('sends an empty-object JSON body whole, typed as its named empty interface (T40-b)', async () => {
     const { model } = await buildInlineSdkModel(
       thingsSpec({
         body: '{ type: object, x-stainless-empty-object: true, properties: { name: { type: string } } }',
@@ -225,12 +224,17 @@ describe('carried property and parameter extensions (F8)', () => {
       thingsConfig,
     );
 
-    expect(findMethod(model, 'create').unmodelledShapes).toEqual([
-      {
-        kind: UnmodelledShapeKind.jsonBodyWithoutFields,
-        specPointer: '/paths/~1things/post/requestBody',
-      },
-    ]);
+    const create = findMethod(model, 'create');
+    expect(create).toMatchObject({
+      unmodelledShapes: [],
+      bodyParameterName: 'body',
+      paramsTypeName: 'ThingCreateParams',
+    });
+    expect(create.parameters[0]?.type).toMatchObject({
+      kind: TypeReferenceKind.object,
+      isEmptyObject: true,
+      nestedName: { parentNames: [], name: 'ThingCreateParams' },
+    });
   });
 
   it('reports Terraform extensions on an inline request-body property as not honoured', async () => {

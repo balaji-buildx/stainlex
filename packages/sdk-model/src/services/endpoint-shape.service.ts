@@ -11,7 +11,7 @@ import type {
 import {
   isJsonMediaType,
   jsonMediaType,
-  successStatusPattern,
+  findSuccessStatus,
 } from '../constants/openapi.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
@@ -164,10 +164,7 @@ export class EndpointShapeService {
     resolution: IEndpointResolution,
   ): IEndpointBody | null {
     const responses = operation.responses ?? {};
-    const status = Object.keys(responses)
-      .filter((candidate) => successStatusPattern.test(candidate))
-      .sort()
-      .at(0);
+    const status = findSuccessStatus(Object.keys(responses));
     const response = status === undefined ? undefined : responses[status];
     const resolved =
       status === undefined || response === undefined

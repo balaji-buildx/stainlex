@@ -105,7 +105,12 @@ export class ReadmeExampleCallService {
     if (fields.length > 0) {
       return `{ ${fields.join(', ')} }`;
     }
-    return method.paramsTypeName === null ? null : '{}';
+    const hasParamsObject =
+      method.paramsComposedModels.length > 0 ||
+      method.parameters.some(
+        (parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter),
+      );
+    return hasParamsObject ? '{}' : null;
   }
 
   /**

@@ -1,10 +1,20 @@
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 
+/** A success status key: a `2xx` code or the `2XX` range. */
+const successStatusPattern = /^2(?:\d\d|XX)$/;
+
 /**
- * A success status key: a `2xx` code or the `2XX` range. An operation's success response is the
- * first, in code-unit order, that it lists.
+ * Chooses an operation's success status: the first `2xx` code or `2XX` range in code-unit order.
+ * The one rule the SDK model and the extension scan choose the success response by.
+ *
+ * @param statuses - the keys of the operation's `responses`.
+ * @returns the status, or `undefined` when none is a success.
  */
-export const successStatusPattern = /^2(?:\d\d|XX)$/;
+export const findSuccessStatus = (statuses: readonly string[]): string | undefined =>
+  statuses
+    .filter((status) => successStatusPattern.test(status))
+    .sort()
+    .at(0);
 
 /** The JSON media type: the one a body is sent as when an operation offers it. */
 export const jsonMediaType = 'application/json';

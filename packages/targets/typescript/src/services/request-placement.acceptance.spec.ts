@@ -116,6 +116,38 @@ const specYaml = [
   '        - { name: since, in: query, schema: { type: string } }',
   '        - { name: topic, in: query, required: true, schema: { type: string } }',
   "      responses: { '204': { description: ok } }",
+  '  /items/open:',
+  '    post:',
+  '      requestBody:',
+  '        required: true',
+  '        content: { application/json: { schema: { type: object } } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/ping:',
+  '    post:',
+  '      requestBody:',
+  '        content: { application/json: { schema: { type: object, x-stainless-empty-object: true } } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/closed:',
+  '    post:',
+  '      requestBody:',
+  '        content: { application/json: { schema: { type: object, additionalProperties: false } } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/{item_id}/archive:',
+  '    post:',
+  '      parameters:',
+  '        - { name: item_id, in: path, required: true, x-stainless-param: id, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/trace:',
+  '    get:',
+  '      parameters:',
+  '        - { name: x-trace, in: header, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/clash:',
+  '    get:',
+  '      parameters:',
+  '        - { name: q, in: query, x-stainless-param: limit, schema: { type: string } }',
+  '        - { name: limit, in: query, schema: { type: integer } }',
+  "      responses: { '204': { description: ok } }",
   '  /cache/{key}:',
   '    delete:',
   '      parameters:',
@@ -150,6 +182,11 @@ const configLines = [
   '      search: get /items/search',
   '      tag: { endpoint: post /items/tags, positional_params: [name] }',
   '      delete: delete /items/{item_id}',
+  '      dry_batch: post /items/dry-batch',
+  '      open: post /items/open',
+  '      ping: post /items/ping',
+  '      close: post /items/closed',
+  '      archive: post /items/{item_id}/archive',
 ];
 
 const stubServer = createStubServer();
@@ -159,7 +196,7 @@ type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
 
 /** The generated client, as the wire tests reach its resources. */
 interface IGeneratedClient {
-  items: Record<'createBatch' | 'list' | 'search' | 'tag' | 'delete', GeneratedMethod>;
+  items: Record<'createBatch' | 'list' | 'search' | 'tag' | 'delete' | 'dryBatch', GeneratedMethod>;
 }
 
 /** The part of the generated `src/client.ts` the wire tests import. */
@@ -389,18 +426,77 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     });
   });
 
-  it('refuses a whole body beside params fields, owner F19 (M2)', async () => {
-    const model = await buildModel(['      dry_batch: post /items/dry-batch']);
+  it('writes a whole body beside a query params argument as dryBatch(body, query) and sends both (T40-c)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const client = await startClient();
+
+    await client.items.dryBatch(['a', 'b'], { dry_run: true });
+
+    expect(items).toMatch(
+      /dryBatch\(\s*body\?: Array<string>,\s*query: ItemDryBatchParams \| null \| undefined = \{\},\s*options\?: RequestOptions,\s*\): APIPromise<void> \{/,
+    );
+    expect(items).toContain("'/items/dry-batch', { query, body, ...options }");
+    expect(stubServer.received).toEqual([
+      { method: 'POST', url: '/items/dry-batch?dry_run=true', body: ['a', 'b'] },
+    ]);
+  });
+
+  it('writes a bare object body as a free-form map, and an empty or closed one as its named empty interface (T40-a, T40-b)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+
+    expect(items).toContain(
+      'open(body: Record<string, unknown>, options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(items).toContain(
+      'ping(body?: ItemPingParams, options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(items).toContain(
+      'close(body?: ItemCloseParams, options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(items).toContain('export interface ItemPingParams {}');
+    expect(items).toContain('export interface ItemCloseParams {}');
+    expect(items).toContain("return this._client.post('/items/ping', { body, ...options });");
+  });
+
+  it('names a renamed positional path parameter by its SDK name in the signature and the path (40-R1)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+
+    expect(items).toContain('archive(id: string, options?: RequestOptions): APIPromise<void> {');
+    expect(items).toMatch(/`\/items\/\$\{encodeURIComponent\(id\)\}\/archive`/);
+  });
+
+  it('still refuses a positional header parameter, as params sent in a header', async () => {
+    const model = await buildModel([
+      '      trace: { endpoint: get /items/trace, positional_params: [x-trace] }',
+    ]);
 
     expect(
       requireShape(
         typeScriptWriter.findUnwritableShapes(model),
-        UnwritableShapeKind.wholeBodyParameter,
+        UnwritableShapeKind.paramsLocation,
       ),
     ).toMatchObject({
-      owner: 'F19 (M2)',
+      owner: 'F10, F19 (M2)',
+      description: 'method items.trace: params sent in header',
+    });
+  });
+
+  it('refuses a field renamed to another field name, which the params type would hold twice', async () => {
+    const model = await buildModel(['      clash: get /items/clash']);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.unsafeLocalName,
+      ),
+    ).toMatchObject({
+      owner: 'F21 (M2)',
+      specPointer: '/paths/~1items~1clash/get/parameters/1',
       description:
-        "method items.dry_batch: request body that is not an object, as argument 'body', beside params fields",
+        "method items.clash: parameters q and limit would both be the params field 'limit'",
     });
   });
 

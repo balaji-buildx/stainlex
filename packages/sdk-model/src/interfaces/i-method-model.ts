@@ -40,9 +40,10 @@ export interface IMethodModel {
    */
   parameters: readonly IParameterModel[];
   /**
-   * The params type's name, for example `AccountCreateParams`. It is set exactly when at least one
-   * parameter is not positional, and is `null` when every parameter is positional, because then no
-   * params object exists.
+   * The params type's name, for example `AccountCreateParams`. It is set exactly when a params object
+   * exists (a parameter that is not positional, or a model the body composes), or when the body sent
+   * whole is an empty object, whose type it names (`<Name> {}`, ruling T40-b, UNCONFIRMED). It is
+   * `null` otherwise.
    */
   paramsTypeName: string | null;
   /**

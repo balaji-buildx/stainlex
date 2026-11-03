@@ -18,6 +18,13 @@ info: { title: Items, version: 1.0.0 }
 components:
   schemas:
     Item: { type: object, properties: { id: { type: string } } }
+  responses:
+    Report:
+      description: The report.
+      content:
+        application/json:
+          x-stainless-only: [python]
+          schema: { $ref: '#/components/schemas/Item' }
 paths:
   /items:
     get:
@@ -82,6 +89,23 @@ paths:
           application/json:
             schema: { type: object, properties: { id: { type: string } }, additionalProperties: true }
       responses: { '204': { description: ok } }
+  /items/open:
+    post:
+      requestBody: { content: { application/json: { schema: { type: object } } } }
+      responses: { '204': { description: ok } }
+  /items/ping:
+    post:
+      requestBody:
+        content: { application/json: { schema: { type: object, x-stainless-empty-object: true } } }
+      responses: { '204': { description: ok } }
+  /items/closed:
+    post:
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false } } }
+      responses: { '204': { description: ok } }
+  /items/report:
+    get:
+      responses: { '200': { $ref: '#/components/responses/Report' } }
 `;
 
 /** The config binding every operation of the spec to an `items` method. */
@@ -99,6 +123,10 @@ resources:
       create_union: post /items/union
       create_bare: post /items/bare
       create_extras: post /items/extras
+      open: post /items/open
+      ping: post /items/ping
+      close: post /items/closed
+      report: get /items/report
 `;
 
 /** The `items` method of this name. */
@@ -125,6 +153,52 @@ function findingsOf(
 }
 
 describe('request placement in the SDK model (F6, F8, F19)', () => {
+  it('names F8 (M2) as the owner of x-stainless-param: false (T40-d)', async () => {
+    const { diagnostics } = await buildInlineSdkModel(itemsSpec, itemsConfig);
+
+    const finding = diagnostics.find(
+      ({ location }) =>
+        location.spec?.jsonPointer === '/paths/~1items/get/parameters/2/x-stainless-param',
+    );
+    expect(finding?.code).toBe('Config/NotYetHonoured');
+    expect(finding?.message).toMatch(/^x-stainless-param is not honoured yet \(F8 \(M2\)\); /);
+  });
+
+  it('makes a bare object body a free-form map, and an empty or closed one its named empty interface (T40-a, T40-b)', async () => {
+    const { model } = await buildInlineSdkModel(itemsSpec, itemsConfig);
+
+    const open = findMethod(model, 'open');
+    expect(open).toMatchObject({ bodyParameterName: 'body', paramsTypeName: null });
+    expect(open.parameters[0]?.type).toMatchObject({
+      kind: TypeReferenceKind.object,
+      additionalProperties: { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.unknown },
+    });
+    for (const [name, typeName] of [
+      ['ping', 'ItemPingParams'],
+      ['close', 'ItemCloseParams'],
+    ]) {
+      const method = findMethod(model, name ?? '');
+      expect(method).toMatchObject({ paramsTypeName: typeName, unmodelledShapes: [] });
+      expect(method.parameters[0]).toMatchObject({ isPositional: true });
+      expect(method.parameters[0]?.type).toMatchObject({
+        kind: TypeReferenceKind.object,
+        isEmptyObject: true,
+        nestedName: { parentNames: [], name: typeName },
+      });
+    }
+  });
+
+  it('carries x-stainless-only on a success response reached through components.responses', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(itemsSpec, itemsConfig);
+
+    expect(findMethod(model, 'report').responseMediaTypes[0]?.excludedTargets).toContain(
+      'typescript',
+    );
+    expect(findingsOf(diagnostics, /./, /^\/components\/responses\/.*x-stainless-only$/)).toEqual(
+      [],
+    );
+  });
+
   it('renames a parameter by x-stainless-param on it or on its schema, and keeps false, and a name on a body sent whole, not honoured (40-R1)', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(itemsSpec, itemsConfig);
 

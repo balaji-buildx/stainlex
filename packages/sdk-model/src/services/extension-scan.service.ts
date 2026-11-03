@@ -3,7 +3,7 @@ import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnost
 import type { ISpecDocument } from '@stainlex/openapi';
 
 import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
-import { successStatusPattern } from '../constants/openapi.constant.js';
+import { findSuccessStatus } from '../constants/openapi.constant.js';
 import { specDataKeys, specNodeChildren } from '../constants/spec-node-children.constant.js';
 import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
 import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
@@ -205,10 +205,7 @@ export class ExtensionScanService {
     if (responses === undefined || !isJsonObject(responses)) {
       return;
     }
-    const status = Object.keys(responses)
-      .filter((key) => successStatusPattern.test(key))
-      .sort()
-      .at(0);
+    const status = findSuccessStatus(Object.keys(responses));
     if (status === undefined) {
       return;
     }
@@ -303,6 +300,12 @@ export class ExtensionScanService {
     return this.isHonoured(site, walk, context)
       ? null
       : this.buildNotYetHonouredFinding(definition, context, isWritten);
+  }
+
+  /** The owner a not-yet-honoured finding names: the honoured list's remaining owner, else the catalogue's. */
+  private resolveRemainingOwner(definition: IExtensionDefinition): string {
+    const honoured = this.honouredExtensions.find(({ name }) => name === definition.name);
+    return honoured?.remainingOwner ?? definition.owner;
   }
 
   /** Whether an extension is honoured where it sits: listed, and inside its scope. */
@@ -403,7 +406,7 @@ export class ExtensionScanService {
     return {
       code: 'Config/NotYetHonoured',
       severity: outcome.severity,
-      message: `${definition.name} is not honoured yet (${definition.owner}); ${outcome.reason}.`,
+      message: `${definition.name} is not honoured yet (${this.resolveRemainingOwner(definition)}); ${outcome.reason}.`,
       fix: null,
     };
   }
