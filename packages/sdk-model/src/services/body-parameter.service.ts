@@ -21,9 +21,10 @@ export const fallbackBodyParameterName = 'body';
  *   build the params type, and tests with only the required parameters, from parameters alone.
  * - A JSON body that is not an object (an array, a union, a scalar) becomes one parameter holding
  *   the whole body, named by `body_param_name`, else `body`.
- * - A JSON object body that composes a declared model through `allOf`, has a part no object can
- *   merge, has `additionalProperties`, or is an `x-stainless-empty-object` body yields no body
- *   parameter: its fields cannot all be named (F7, F19, D41). A body property's Terraform
+ * - A JSON object body that composes declared models through `allOf` yields its own properties as
+ *   parameters and the models as `composedModels`, which the params type inherits (F7). One that
+ *   has a part no object can merge, has `additionalProperties`, or is an `x-stainless-empty-object`
+ *   body yields no body parameter: its fields cannot all be named (F7, F19, D41). A body property's Terraform
  *   extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
  * - A body is typed as a request, so a `readOnly` property is left out at every depth (F19).
  */
@@ -57,17 +58,14 @@ export class BodyParameterService {
     const { requestBody } = endpoint;
     const bodySchema = requestBody?.jsonSchema ?? null;
     if (requestBody === null || bodySchema === null) {
-      return { parameters: [], bodyParameterName: null };
+      return { parameters: [], bodyParameterName: null, composedModels: [] };
     }
     const schema = this.typeReferenceService.resolveSchema(bodySchema, context);
     if (schema === null) {
-      return { parameters: [], bodyParameterName: null };
+      return { parameters: [], bodyParameterName: null, composedModels: [] };
     }
     if (this.typeReferenceService.isObjectSchema(schema)) {
-      return {
-        parameters: this.buildBodyFields(requestBody, schema, requestContext),
-        bodyParameterName: null,
-      };
+      return this.buildBodyFields(requestBody, schema, requestContext);
     }
     const bodyParameterName = configuredName ?? fallbackBodyParameterName;
     return {
@@ -75,6 +73,7 @@ export class BodyParameterService {
         this.buildWholeBodyParameter(requestBody, bodySchema, bodyParameterName, requestContext),
       ],
       bodyParameterName,
+      composedModels: [],
     };
   }
 
@@ -101,25 +100,27 @@ export class BodyParameterService {
   }
 
   /**
-   * Builds one body parameter per property of an object body, or none when its fields cannot all
-   * be named.
+   * Builds one body parameter per property of an object body, and records the declared models it
+   * composes, whose fields the params type inherits. A body with a part no object can merge, with
+   * `additionalProperties`, or that is an empty object yields no parameter, because its fields
+   * cannot all be named.
    */
   private buildBodyFields(
     requestBody: IEndpointBody,
     schema: IOpenApiSchema,
     context: ISchemaContext,
-  ): IParameterModel[] {
+  ): IMethodParameters {
     const body = this.typeReferenceService.buildObject(schema, context, requestBody.schemaLocation);
-    const hasUnnamedParts = body.composedModels.length > 0 || body.unmergedTypes.length > 0;
+    const hasUnnamedParts = body.unmergedTypes.length > 0;
     if (hasUnnamedParts || body.additionalProperties !== null || body.isEmptyObject) {
-      return [];
+      return { parameters: [], bodyParameterName: null, composedModels: [] };
     }
     this.propertyExtensionService.reportUncarriedTerraform(
       body.properties,
       this.specPointerService.format(requestBody.schemaLocation),
       context,
     );
-    return body.properties.map((property) => ({
+    const parameters = body.properties.map((property) => ({
       wireName: property.wireName,
       specPointer: property.specPointer,
       location: ParameterLocation.body,
@@ -131,5 +132,6 @@ export class BodyParameterService {
       isDefaultSent: false,
       paginationPurpose: property.paginationPurpose,
     }));
+    return { parameters, bodyParameterName: null, composedModels: body.composedModels };
   }
 }

@@ -1,0 +1,160 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { type IOutputFile, type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+import { compileStrictly } from './typescript-compile.spec-support.js';
+
+const fixtureRoot = fileURLToPath(
+  new URL('../../../../../test/fixtures/sdk-model/', import.meta.url),
+);
+const context = { generatorVersion: '0.0.0-test' };
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { typeScriptWriter } = createTypescriptModule();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-compositions-'));
+
+/** One build of the compositions fixture: what the writer cannot write, and what it wrote. */
+interface ICompositionBuild {
+  /** The shapes the writer listed as unwritable. */
+  unwritableShapes: readonly IUnwritableShape[];
+  /** The written files; none when a shape is unwritable, because core writes no such target. */
+  files: readonly IOutputFile[];
+}
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/**
+ * Builds the compositions fixture with one of its configs and writes its TypeScript SDK.
+ *
+ * @param configName - the config's file name.
+ * @returns the unwritable shapes and the written files.
+ */
+async function buildCompositionFixture(configName: string): Promise<ICompositionBuild> {
+  const directory = 'compositions';
+  const specName = 'openapi.yml';
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(
+    join(fixtureRoot, directory, configName),
+    collector,
+  );
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(fixtureRoot, directory, specName)],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error(`the ${directory} fixture did not load`);
+  }
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+    },
+    collector,
+  );
+  const unwritableShapes = typeScriptWriter.findUnwritableShapes(model);
+  return {
+    unwritableShapes,
+    files: unwritableShapes.length === 0 ? await typeScriptWriter.write(model, context) : [],
+  };
+}
+
+/** Reads one written file, failing the test when it is missing. */
+function readWritten(files: readonly IOutputFile[], path: string): string {
+  const found = files.find((file) => file.path === path);
+  if (found === undefined) {
+    throw new Error(`nothing was written at ${path}`);
+  }
+  return found.content;
+}
+
+describe('allOf compositions and intersections, written (F7, F21)', () => {
+  it('allOf [Base, { id }] declared as Account writes interface Account extends Base { id }', async () => {
+    const { unwritableShapes, files } = await buildCompositionFixture('stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
+
+    expect(unwritableShapes).toEqual([]);
+    expect(accounts).toContain('export interface Account extends Base {\n  id: string;\n}');
+    expect(accounts).toContain('export interface AuditedAccount extends Account, Audit {}');
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('an inline allOf of two models writes Base & Audit & { note?: string }', async () => {
+    const { files } = await buildCompositionFixture('stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
+
+    expect(accounts).toContain(
+      'export type AccountRetrieveResponse = Base & Audit & { note?: string };',
+    );
+  });
+
+  it('oneOf beside properties writes { kind: string } & (CardPayment | BankPayment)', async () => {
+    const { files } = await buildCompositionFixture('stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
+
+    expect(accounts).toContain(
+      'export type PaymentChoice = { kind: string } & (CardPayment | BankPayment);',
+    );
+  });
+
+  it('a model composing a model written as an alias falls back to the & form', async () => {
+    const { files } = await buildCompositionFixture('stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
+
+    expect(accounts).toContain('export type Receipt = PaymentChoice & { total?: number };');
+  });
+
+  it('a body composing Base extends Base in its params and sends Base fields in the test', async () => {
+    const { files } = await buildCompositionFixture('stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
+    const test = readWritten(files, 'tests/api-resources/accounts.test.ts');
+
+    expect(accounts).toContain(
+      'export interface AccountCreateParams extends Base {\n  nickname?: string;\n}',
+    );
+    expect(accounts).toContain(
+      'create(body: AccountCreateParams, options?: RequestOptions): APIPromise<Account> {',
+    );
+    expect(accounts).toContain("return this._client.post('/accounts', { body, ...options });");
+    expect(test).toContain("client.accounts.create({ name: 'name' })");
+    expect(test).toContain("client.accounts.create({ name: 'name', nickname: 'nickname' })");
+  });
+
+  it('a conflicting property stays refused, owner F21 (M2)', async () => {
+    const { unwritableShapes } = await buildCompositionFixture('conflict.stainless.yml');
+
+    expect(unwritableShapes).toEqual([
+      {
+        kind: UnwritableShapeKind.intersection,
+        specPointer: '/components/schemas/ConflictedAccount',
+        configKeyPath: null,
+        owner: 'F21 (M2)',
+        description:
+          'model ConflictedAccount: property name is declared with different types by Base, its own properties',
+      },
+    ]);
+  });
+});

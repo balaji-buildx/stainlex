@@ -1,4 +1,9 @@
-import type { ICasingModel, IDeprecationModel, IMethodModel } from '@stainlex/sdk-model';
+import {
+  type ICasingModel,
+  type IDeprecationModel,
+  type IMethodModel,
+  ParameterLocation,
+} from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { paramsArgumentByLocation } from '../constants/params-argument-names.constant.js';
@@ -157,11 +162,12 @@ export class ResourceMethodService {
    * Names the params argument after where its fields travel, or returns `null` when there is none.
    */
   private resolveParamsArgument(subject: string, method: IMethodModel): string | null {
-    const locations = new Set(
-      method.parameters
+    const locations = new Set([
+      ...method.parameters
         .filter((parameter) => !parameter.isPositional)
         .map((parameter) => parameter.location),
-    );
+      ...(method.paramsComposedModels.length > 0 ? [ParameterLocation.body] : []),
+    ]);
     if (locations.size === 0) {
       return null;
     }
@@ -179,7 +185,8 @@ export class ResourceMethodService {
 
   /**
    * Writes the params argument. It defaults to `{}` when none of its fields is required or
-   * soft-required.
+   * soft-required. A method whose body composes declared models always requires it, because their
+   * fields are not known to be optional here.
    *
    * @throws UnwritableSdkModelException when the method has params but the SDK model names no params
    *   type for them, because there is no type to declare the argument as.
@@ -197,10 +204,12 @@ export class ResourceMethodService {
         'non-positional parameters without a params type name',
       );
     }
-    const hasRequiredField = method.parameters.some(
-      (parameter) =>
-        !parameter.isPositional && this.typeDeclarationService.isRequiredInSignature(parameter),
-    );
+    const hasRequiredField =
+      method.paramsComposedModels.length > 0 ||
+      method.parameters.some(
+        (parameter) =>
+          !parameter.isPositional && this.typeDeclarationService.isRequiredInSignature(parameter),
+      );
     return hasRequiredField
       ? `${paramsArgument}: ${paramsTypeName}`
       : `${paramsArgument}: ${paramsTypeName} | null | undefined = {}`;

@@ -1,0 +1,23 @@
+# allOf compositions and intersections written (task 28).
+edition: 2026-05-06
+organization: { name: compositions }
+environments: { production: https://api.compositions.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: COMPOSITIONS_API_KEY }
+resources:
+  accounts:
+    models:
+      base: Base
+      audit: Audit
+      account: Account
+      audited_account: AuditedAccount
+      card_payment: CardPayment
+      bank_payment: BankPayment
+      payment_choice: PaymentChoice
+      receipt: Receipt
+    methods:
+      create: post /accounts
+      retrieve: get /accounts/{account_id}
+targets:
+  typescript: { package_name: compositions }

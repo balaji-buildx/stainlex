@@ -132,3 +132,57 @@ describe('readOnly and writeOnly properties (F19, ruling F-d)', () => {
     ).toEqual([]);
   });
 });
+
+/** A spec whose `POST /accounts` body composes the declared model `Base` beside its own `id`. */
+const composedSpecYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Composed API, version: 1.0.0 }',
+  'paths:',
+  '  /accounts:',
+  '    post:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              allOf:',
+  "                - $ref: '#/components/schemas/Base'",
+  '                - type: object',
+  '                  properties:',
+  '                    id: { type: string }',
+  "      responses: { '204': { description: ok } }",
+  'components:',
+  '  schemas:',
+  '    Base:',
+  '      type: object',
+  '      required: [name]',
+  '      properties:',
+  '        name: { type: string }',
+].join('\n');
+
+const composedConfig = [
+  'organization: { name: acme }',
+  'environments: { production: https://api.acme.example }',
+  'targets:',
+  '  typescript: { package_name: acme }',
+  'resources:',
+  '  accounts:',
+  '    models: { base: Base }',
+  '    methods:',
+  '      create: post /accounts',
+  '',
+].join('\n');
+
+describe('a request body composing declared models (F7)', () => {
+  it('yields its own properties as parameters and the composed models as paramsComposedModels', async () => {
+    const build = await buildInlineSdkModel(composedSpecYaml, composedConfig);
+    const create = findMethod(build, 'create');
+
+    expect(create.parameters.map(({ wireName }) => wireName)).toEqual(['id']);
+    expect(create.paramsComposedModels).toEqual([
+      { kind: TypeReferenceKind.model, name: 'Base', isNullable: false },
+    ]);
+    expect(create.paramsTypeName).toBe('AccountCreateParams');
+    expect(create.unmodelledShapes).toEqual([]);
+  });
+});

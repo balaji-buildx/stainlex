@@ -9,6 +9,7 @@ import {
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
+import { ComposedTypeService } from './composed-type.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -20,6 +21,7 @@ const renderer = new TypeDeclarationService(
   new TypeScriptNamingService(new ModelNamingService()),
   new NestedTypeDeclarationService(new SourceFileRendererService()),
   service,
+  new ComposedTypeService(),
 );
 const primitive = (kind: PrimitiveKind): IPrimitiveTypeReference => ({
   kind: TypeReferenceKind.primitive,

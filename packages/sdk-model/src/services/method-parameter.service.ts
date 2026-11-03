@@ -38,9 +38,10 @@ const missingParameterSchema: IOpenApiSchema = { type: 'string' };
  *   component it names (ruling S6). A parameter with no valid `in` or no `name` is left out, and one
  *   with no schema is typed `string`; `EndpointShapeReportService.reportSpecShapes` reports each
  *   (P12). A body is JSON when `isJsonMediaType` says so, parameters and case included.
- * - A JSON object body that composes a declared model through `allOf`, has a part no object can
- *   merge (a `oneOf` beside its `properties`, a union `allOf` entry), or has
- *   `additionalProperties`, yields no body parameter either: its fields cannot all be named, so the
+ * - A JSON object body that composes declared models through `allOf` gets its own properties as
+ *   parameters, and the models as the method's `paramsComposedModels` (F7). One that has a part no
+ *   object can merge (a `oneOf` beside its `properties`, a union `allOf` entry), or has
+ *   `additionalProperties`, yields no body parameter: its fields cannot all be named, so the
  *   method records it as unmodelled rather than dropping part of it (F7, D41). So does an
  *   `x-stainless-empty-object` body, which no writer can send as fields (F19). A body property's
  *   Terraform extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
@@ -80,6 +81,7 @@ export class MethodParameterService {
     return {
       parameters: this.applyPositionalNames(parameters, source, endpoint, context),
       bodyParameterName: body.bodyParameterName,
+      composedModels: body.composedModels,
     };
   }
 

@@ -1,4 +1,5 @@
 import {
+  type IModelDefinition,
   type IObjectTypeReference,
   type TypeReference,
   TypeReferenceKind,
@@ -9,6 +10,7 @@ import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
+import type { ComposedTypeService } from './composed-type.service.js';
 import type { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 
@@ -25,11 +27,60 @@ export class TypeShapeService implements ITypeShapeLister {
   /**
    * @param typeDeclarationService - lists the models a type uses, as the writer imports them.
    * @param nestedTypeDeclarationService - walks the nested types a namespace declares.
+   * @param composedTypeService - lists the properties a composition declares with different types.
    */
   constructor(
     private readonly typeDeclarationService: TypeDeclarationService,
     private readonly nestedTypeDeclarationService: NestedTypeDeclarationService,
+    private readonly composedTypeService: ComposedTypeService,
   ) {}
+
+  /**
+   * Lists the properties two parts of a composition declare with different types, in an object or
+   * model and in every inline object it holds.
+   *
+   * @param subject - what the object is, for example `model Account`.
+   * @param root - the composed object or model.
+   * @param definitions - every declared model by name.
+   * @param specPointer - the spec node that locates a finding, or `null`.
+   * @returns one shape per such property.
+   */
+  listConflictShapes(
+    subject: string,
+    root: Pick<IObjectTypeReference, 'properties' | 'composedModels' | 'unmergedTypes'>,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+    specPointer: string | null,
+  ): IUnwritableShape[] {
+    return this.composedTypeService.listConflictShapes(
+      subject,
+      root,
+      { definitions, renderer: this.typeDeclarationService },
+      specPointer,
+    );
+  }
+
+  /**
+   * Lists the same conflicts in the inline objects a type holds, through arrays and union variants.
+   *
+   * @param subject - what holds the type, for example `the response of method accounts.list`.
+   * @param type - the type to search.
+   * @param definitions - every declared model by name.
+   * @param specPointer - the spec node that locates a finding, or `null`.
+   * @returns one shape per such property.
+   */
+  listTypeConflictShapes(
+    subject: string,
+    type: TypeReference,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+    specPointer: string | null,
+  ): IUnwritableShape[] {
+    return this.composedTypeService.listTypeConflictShapes(
+      subject,
+      type,
+      { definitions, renderer: this.typeDeclarationService },
+      specPointer,
+    );
+  }
 
   /** {@inheritDoc ITypeShapeLister.listModelNames} */
   listModelNames(reference: TypeReference): string[] {
@@ -146,14 +197,11 @@ export class TypeShapeService implements ITypeShapeLister {
   /** {@inheritDoc ITypeShapeLister.listObjectShapes} */
   listObjectShapes(
     subject: string,
-    reference: Pick<
-      IObjectTypeReference,
-      'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties' | 'isEmptyObject'
-    >,
+    reference: Pick<IObjectTypeReference, 'additionalProperties' | 'properties' | 'isEmptyObject'>,
     isInterface: boolean,
     specPointer: string | null,
   ): IUnwritableShape[] {
-    const { composedModels, unmergedTypes, additionalProperties, properties } = reference;
+    const { additionalProperties, properties } = reference;
     const hasExtraProperties =
       additionalProperties !== null && (isInterface || properties.length > 0);
     const reasons: Array<[UnwritableShapeKind, boolean, string]> = [
@@ -161,16 +209,6 @@ export class TypeShapeService implements ITypeShapeLister {
         UnwritableShapeKind.emptyObject,
         reference.isEmptyObject,
         'an x-stainless-empty-object object',
-      ],
-      [
-        UnwritableShapeKind.intersection,
-        unmergedTypes.length > 0,
-        `an intersection with a ${unmergedTypes.map(({ kind }) => kind).join(', ')} (allOf, or oneOf/anyOf beside properties)`,
-      ],
-      [
-        UnwritableShapeKind.composition,
-        composedModels.length > 0,
-        `an allOf composition of ${composedModels.map(({ name }) => name).join(', ')}`,
       ],
       [
         UnwritableShapeKind.propertiesWithAdditionalProperties,

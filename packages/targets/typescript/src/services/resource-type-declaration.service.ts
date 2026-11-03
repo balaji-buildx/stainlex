@@ -55,14 +55,21 @@ export class ResourceTypeDeclarationService {
    * @returns the declarations, in the SDK model's order.
    */
   buildModelDeclarations(resourceName: string, model: ISdkModel): ITypeScriptDeclaration[] {
+    const interfaceModelNames = this.typeDeclarationService.listInterfaceModelNames(model.models);
     return this.resourceLayoutService
       .listWrittenModels(resourceName, model)
       .flatMap((definition) => [
-        this.typeDeclarationService.buildModelDeclaration(definition),
+        this.typeDeclarationService.buildModelDeclaration(definition, interfaceModelNames),
         ...this.typeDeclarationService.buildNestedNamespaces(
           definition.name,
           definition.nonObjectType === null
-            ? definition.properties
+            ? [
+                ...definition.properties,
+                ...definition.unmergedTypes.map((type) => ({
+                  type,
+                  specPointer: definition.specPointer,
+                })),
+              ]
             : [{ type: definition.nonObjectType, specPointer: definition.specPointer }],
         ),
       ]);
@@ -73,13 +80,20 @@ export class ResourceTypeDeclarationService {
    * type, each with its nested types.
    *
    * @param methods - the written methods of one resource or of the client.
+   * @param model - the SDK model, whose interface models a params type may extend.
    * @returns the declarations; one set per method and its aliases.
    */
-  buildMethodTypeDeclarations(methods: readonly IMethodModel[]): ITypeScriptDeclaration[] {
+  buildMethodTypeDeclarations(
+    methods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): ITypeScriptDeclaration[] {
     const declaringMethods = this.listDeclaringMethods(methods);
+    const interfaceModelNames = this.typeDeclarationService.listInterfaceModelNames(model.models);
     return [
       ...declaringMethods.flatMap((method) => this.buildResponseDeclarations(method)),
-      ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method)),
+      ...declaringMethods.flatMap((method) =>
+        this.buildParamsDeclarations(method, interfaceModelNames),
+      ),
     ];
   }
 
@@ -106,6 +120,7 @@ export class ResourceTypeDeclarationService {
         ...(method.responseType === null
           ? []
           : this.typeDeclarationService.listModelNames(method.responseType)),
+        ...method.paramsComposedModels.map(({ name }) => name),
         ...method.parameters.flatMap((parameter) =>
           this.typeDeclarationService.listModelNames(parameter.type),
         ),
@@ -165,6 +180,9 @@ export class ResourceTypeDeclarationService {
     return [
       ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
       ...definition.composedModels.map(({ name }) => name),
+      ...definition.unmergedTypes.flatMap((type) =>
+        this.typeDeclarationService.listModelNames(type),
+      ),
       ...definition.properties.flatMap((property) =>
         this.typeDeclarationService.listModelNames(property.type),
       ),
@@ -205,16 +223,21 @@ export class ResourceTypeDeclarationService {
   }
 
   /** Declares a method's params type when it has one. */
-  private buildParamsDeclarations({
-    paramsTypeName,
-    parameters,
-  }: IMethodModel): ITypeScriptDeclaration[] {
+  private buildParamsDeclarations(
+    { paramsTypeName, parameters, paramsComposedModels }: IMethodModel,
+    interfaceModelNames: ReadonlySet<string>,
+  ): ITypeScriptDeclaration[] {
     if (paramsTypeName === null) {
       return [];
     }
     const fields = parameters.filter((parameter) => !parameter.isPositional);
     return [
-      this.typeDeclarationService.buildParamsDeclaration(paramsTypeName, fields),
+      this.typeDeclarationService.buildParamsDeclaration(
+        paramsTypeName,
+        fields,
+        paramsComposedModels,
+        interfaceModelNames,
+      ),
       ...this.typeDeclarationService.buildNestedNamespaces(
         paramsTypeName,
         this.typeDeclarationService.toParamsProperties(fields),

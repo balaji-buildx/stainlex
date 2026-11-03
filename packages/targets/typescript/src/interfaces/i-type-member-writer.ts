@@ -1,10 +1,10 @@
-import type { IPropertyModel, TypeReference } from '@stainlex/sdk-model';
+import type { IObjectTypeReference, IPropertyModel, TypeReference } from '@stainlex/sdk-model';
 
 import type { ITypeScriptMember } from './i-typescript-member.js';
 
 /**
- * What declaring nested types needs from the type writer: writing a property and listing the
- * models a type uses.
+ * What declaring nested types needs from the type writer: writing a property or an object and
+ * listing the models a type uses.
  *
  * @remarks
  * Passed per call, so the nested-type service does not depend on the type writer that uses it.
@@ -17,6 +17,14 @@ export interface ITypeMemberWriter {
    * @returns the member.
    */
   buildPropertyMember(property: IPropertyModel): ITypeScriptMember;
+  /**
+   * Writes an object as a type expression: its properties, a map, or an intersection when it
+   * composes declared models or holds a part no object can merge.
+   *
+   * @param reference - the object.
+   * @returns the expression, for example `Base & { id: string; }`.
+   */
+  renderInlineObject(reference: IObjectTypeReference): string;
   /**
    * Lists the declared models a type uses.
    *

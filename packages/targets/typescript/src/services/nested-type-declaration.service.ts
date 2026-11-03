@@ -81,13 +81,28 @@ export class NestedTypeDeclarationService {
       return [
         {
           docComment: null,
-          code: `export interface ${name} {\n${this.renderMembers(object.properties, writer)}\n}`,
+          code: this.renderNestedDeclaration(name, object, writer),
         },
         ...(inner.length === 0
           ? []
           : [{ docComment: null, code: `export namespace ${name} {\n${innerCode}\n}` }]),
       ];
     });
+  }
+
+  /**
+   * Writes one nested type: an interface of its properties, or a type alias of the intersection
+   * when it composes declared models or holds a part no object can merge.
+   */
+  private renderNestedDeclaration(
+    name: string,
+    object: IObjectTypeReference,
+    writer: ITypeMemberWriter,
+  ): string {
+    if (object.composedModels.length > 0 || object.unmergedTypes.length > 0) {
+      return `export type ${name} = ${writer.renderInlineObject(object)};`;
+    }
+    return `export interface ${name} {\n${this.renderMembers(object.properties, writer)}\n}`;
   }
 
   /** Writes the properties of a nested interface, each after its doc comment. */
@@ -117,9 +132,7 @@ export class NestedTypeDeclarationService {
     lister: ITypeShapeLister,
   ): IUnwritableShape[] {
     const nestedTypes = this.listNestedTypes(rootName, holders);
-    const usedModelNames = nestedTypes.flatMap(({ object }) =>
-      object.properties.flatMap((property) => lister.listModelNames(property.type)),
-    );
+    const usedModelNames = nestedTypes.flatMap(({ object }) => lister.listModelNames(object));
     return nestedTypes.flatMap(({ path, object, specPointer }) => {
       const name = object.nestedName?.name ?? '';
       const subject = `nested type ${path}`;

@@ -3,7 +3,7 @@ import {
   type IEnumTypeReference,
   type IModelDefinition,
   type IModelTypeReference,
-  type IPropertyModel,
+  type IObjectTypeReference,
   type ISdkModel,
   type IUnionTypeReference,
   type IUnionVariantModel,
@@ -19,6 +19,12 @@ import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
+/** What a test value for an object is built from: its properties, composed models and unmerged parts. */
+type TestValueSource = Pick<
+  IObjectTypeReference,
+  'properties' | 'composedModels' | 'unmergedTypes'
+>;
+
 /**
  * Derives the values the generated endpoint tests send, from the type alone (F35).
  *
@@ -26,7 +32,8 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * The SDK model carries types, not the spec's examples: a string is its own parameter name, a
  * number is `0`, a boolean is `true`, an enum is its first member (D41), a constant is its own
  * value, an array holds one item, a union is its first variant that has a value, and a model or
- * object is filled from its properties. The same
+ * object is filled from its properties and, for a composition, the values of the models it composes
+ * and of the first union variant of a part no object can merge. The same
  * type always yields the same text (P3). A model that contains itself is cut at its second
  * appearance, because a finite value cannot hold it.
  */
@@ -57,7 +64,7 @@ export class TestValueService {
       case TypeReferenceKind.array:
         return this.renderArrayValue(type.items, name, context);
       case TypeReferenceKind.object:
-        return this.renderObject(type.properties, context, null);
+        return this.renderObject(type, context, null);
       case TypeReferenceKind.model:
         return this.renderModel(type, name, context, null);
       case TypeReferenceKind.enum:
@@ -80,6 +87,27 @@ export class TestValueService {
     return option.type === PrimitiveKind.string || option.type === PrimitiveKind.unknown
       ? `'My ${this.typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
       : this.renderPrimitive(option.type, option.name);
+  }
+
+  /**
+   * Writes the entries a params object sends for the declared models its body composes: each
+   * model's required fields, or every field when the test fills optional ones too.
+   *
+   * @param composedModels - the models, `IMethodModel.paramsComposedModels`.
+   * @param ownWireNames - the params object's own fields, which a composed model's field of the
+   *   same name yields to, so no key is written twice.
+   * @param context - whether optional fields are filled, the SDK model, and the models in progress.
+   * @returns one `key: value` entry per field, in composition order.
+   */
+  renderComposedEntries(
+    composedModels: readonly IModelTypeReference[],
+    ownWireNames: readonly string[],
+    context: ITestValueContext,
+  ): string[] {
+    const ownKeys = ownWireNames.map((name) => this.typeScriptNamingService.toPropertyKey(name));
+    return [...this.collectModelEntries(composedModels, context)]
+      .filter(([key]) => !ownKeys.includes(key))
+      .map(([, entry]) => entry);
   }
 
   /**
@@ -160,7 +188,7 @@ export class TestValueService {
         ? null
         : { propertyName: discriminatorProperty, value: discriminatorValue };
     if (type.kind === TypeReferenceKind.object) {
-      return this.renderObject(type.properties, context, discriminator);
+      return this.renderObject(type, context, discriminator);
     }
     if (type.kind === TypeReferenceKind.model) {
       return this.renderModel(type, name, context, discriminator);
@@ -169,27 +197,75 @@ export class TestValueService {
   }
 
   /**
-   * Writes an object literal of the properties that are required, or all of them, and the
-   * discriminator property when one is set.
+   * Writes an object literal of the properties that are required, or all of them, the values of
+   * the models it composes, and the discriminator property when one is set.
    */
   private renderObject(
-    properties: readonly IPropertyModel[],
+    source: TestValueSource,
     context: ITestValueContext,
     discriminator: IDiscriminatorSetting | null,
   ): string {
-    const entries = properties.flatMap((property) => {
-      const isDiscriminator = property.wireName === discriminator?.propertyName;
-      if (!context.includesOptional && !property.isRequired && !isDiscriminator) {
-        return [];
-      }
-      const value = isDiscriminator
-        ? this.literalTypeService.renderLiteral(discriminator.value)
-        : this.renderValue(property.type, property.wireName, context);
-      return value === null
-        ? []
-        : [`${this.typeScriptNamingService.toPropertyKey(property.wireName)}: ${value}`];
-    });
+    const entries = [...this.collectEntries(source, context, discriminator).values()];
     return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
+  }
+
+  /**
+   * Collects an object's entries by property key: the composed models' first, then a part no object
+   * can merge as the spread of its value, then the object's own properties, which replace a
+   * composed model's entry of the same key, so no key is written twice.
+   */
+  private collectEntries(
+    source: TestValueSource,
+    context: ITestValueContext,
+    discriminator: IDiscriminatorSetting | null,
+  ): Map<string, string> {
+    const entries = this.collectModelEntries(source.composedModels, context);
+    source.unmergedTypes.forEach((type, index) => {
+      const value = this.renderValue(type, 'unmerged', context);
+      if (value?.startsWith('{') === true) {
+        entries.set(`...${String(index)}`, `...${value}`);
+      }
+    });
+    for (const property of source.properties) {
+      const isDiscriminator =
+        discriminator !== null && property.wireName === discriminator.propertyName;
+      if (context.includesOptional || property.isRequired || isDiscriminator) {
+        const value = isDiscriminator
+          ? this.literalTypeService.renderLiteral(discriminator.value)
+          : this.renderValue(property.type, property.wireName, context);
+        const key = this.typeScriptNamingService.toPropertyKey(property.wireName);
+        if (value !== null) {
+          entries.set(key, `${key}: ${value}`);
+        }
+      }
+    }
+    return entries;
+  }
+
+  /**
+   * Collects the entries of composed declared models, flattened. A model already being filled
+   * further out, one that is not found and one that is not an object add none.
+   */
+  private collectModelEntries(
+    composedModels: readonly IModelTypeReference[],
+    context: ITestValueContext,
+  ): Map<string, string> {
+    const entries = new Map<string, string>();
+    for (const { name } of composedModels) {
+      const definition = context.model.models.find((candidate) => candidate.name === name);
+      if (definition !== undefined && !context.modelsInProgress.includes(name)) {
+        const insideModel = { ...context, modelsInProgress: [...context.modelsInProgress, name] };
+        const own =
+          definition.aliasOf === null
+            ? this.collectEntries(definition, insideModel, null)
+            : this.collectModelEntries(
+                [{ kind: TypeReferenceKind.model, name: definition.aliasOf, isNullable: false }],
+                insideModel,
+              );
+        own.forEach((entry, key) => entries.set(key, entry));
+      }
+    }
+    return entries;
   }
 
   /**
@@ -223,7 +299,7 @@ export class TestValueService {
     }
     const insideModel = { ...context, modelsInProgress: [...context.modelsInProgress, name] };
     return definition.nonObjectType === null
-      ? this.renderObject(definition.properties, insideModel, discriminator)
+      ? this.renderObject(definition, insideModel, discriminator)
       : this.renderValue(definition.nonObjectType, valueName, insideModel);
   }
 }

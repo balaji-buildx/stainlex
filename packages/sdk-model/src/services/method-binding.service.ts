@@ -7,6 +7,7 @@ import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.j
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
 
@@ -50,8 +51,9 @@ export class MethodBindingService {
     const { methodTokens } = source;
     this.methodParts.endpointShapeReportService.reportSpecShapes(endpoint, context);
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
-    const { parameters, bodyParameterName } = methodParameters;
-    const hasParamsObject = parameters.some((parameter) => !parameter.isPositional);
+    const { parameters, bodyParameterName, composedModels } = methodParameters;
+    const hasParamsObject =
+      composedModels.length > 0 || parameters.some((parameter) => !parameter.isPositional);
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
       responseEnvelopeService.buildResponseType(source, endpoint, context);
     const paramsTypeName = hasParamsObject
@@ -71,6 +73,7 @@ export class MethodBindingService {
         context,
       ),
       paramsTypeName,
+      paramsComposedModels: composedModels,
       bodyParameterName,
       requestMediaType: endpoint.requestBody?.mediaType ?? null,
       responseType: methodTypeNamingService.nameNestedResponse(
@@ -83,7 +86,7 @@ export class MethodBindingService {
       isResponseEnvelopePropertyRequired,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
-      unmodelledShapes: this.listUnmodelledShapes(endpoint, parameters),
+      unmodelledShapes: this.listUnmodelledShapes(endpoint, parameters, composedModels),
       excludedTargets: [],
       deprecation: null,
       isDocumented: true,
@@ -110,6 +113,7 @@ export class MethodBindingService {
    *
    * @param endpoint - the endpoint.
    * @param parameters - the parameters built for it.
+   * @param composedModels - the declared models its object body composes.
    * @returns each `$ref` the SDK model could not follow, then a JSON body that yields no body
    *   parameter (an object whose fields cannot all be named, or no schema): a writer must refuse
    *   each rather than drop it. A body that is not an object is one parameter, so it is not
@@ -118,11 +122,12 @@ export class MethodBindingService {
   private listUnmodelledShapes(
     endpoint: IEndpoint,
     parameters: readonly IParameterModel[],
+    composedModels: readonly IModelTypeReference[],
   ): IUnmodelledShape[] {
     const { requestBody } = endpoint;
-    const hasBodyFields = parameters.some(
-      (parameter) => parameter.location === ParameterLocation.body,
-    );
+    const hasBodyFields =
+      composedModels.length > 0 ||
+      parameters.some((parameter) => parameter.location === ParameterLocation.body);
     return [
       ...endpoint.unresolvedReferences.map((specPointer) => ({
         kind: UnmodelledShapeKind.unresolvedReference,

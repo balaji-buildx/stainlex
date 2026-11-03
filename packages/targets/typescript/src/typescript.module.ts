@@ -5,6 +5,7 @@ import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shap
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
+import { ComposedTypeService } from './services/composed-type.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
@@ -112,6 +113,7 @@ function createTypeValueServices(
       typeScriptNamingService,
       nestedTypeDeclarationService,
       literalTypeService,
+      new ComposedTypeService(),
     ),
     new TestValueService(typeScriptNamingService, literalTypeService),
   ];
@@ -138,6 +140,10 @@ function createUnwritableShapeFinderService(
     ...writers,
     clientShapeService: new ClientShapeService(typeScriptNamingService, resourceLayoutService),
     methodShapeService: new MethodShapeService(typeDeclarationService),
-    typeShapeService: new TypeShapeService(typeDeclarationService, nestedTypeDeclarationService),
+    typeShapeService: new TypeShapeService(
+      typeDeclarationService,
+      nestedTypeDeclarationService,
+      new ComposedTypeService(),
+    ),
   });
 }

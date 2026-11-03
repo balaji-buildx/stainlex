@@ -3,6 +3,7 @@ import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
 import type { IMethodExampleModel } from './i-method-example-model.js';
+import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { INamingOverrideModel } from './i-naming-override-model.js';
 import type { IParameterModel } from './i-parameter-model.js';
 import type { TypeReference } from './i-type-reference.js';
@@ -44,6 +45,12 @@ export interface IMethodModel {
    * params object exists.
    */
   paramsTypeName: string | null;
+  /**
+   * The declared models an object request body composes through `allOf`, in `allOf` order; empty
+   * for any other body. The params type inherits their fields, and the whole params object is sent
+   * as the body, so the fields of these models travel with {@link parameters} (F7).
+   */
+  paramsComposedModels: readonly IModelTypeReference[];
   /**
    * The name of the one parameter that holds a request body that is not an object, from
    * `body_param_name`, else `body`; `null` when the body is an object (sent as one parameter per

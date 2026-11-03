@@ -1,0 +1,16 @@
+# A composition whose parts declare one property with different types (task 28).
+edition: 2026-05-06
+organization: { name: compositions }
+environments: { production: https://api.compositions.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: COMPOSITIONS_API_KEY }
+resources:
+  accounts:
+    models:
+      base: Base
+      conflicted_account: ConflictedAccount
+    methods:
+      create: post /accounts
+targets:
+  typescript: { package_name: compositions }

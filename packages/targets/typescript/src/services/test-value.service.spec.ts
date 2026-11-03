@@ -8,7 +8,9 @@ import {
   createSdkModelModule,
   type IConstantTypeReference,
   type IEnumTypeReference,
+  type IObjectTypeReference,
   type IPrimitiveTypeReference,
+  type IPropertyModel,
   type IUnionTypeReference,
   type IUnionVariantModel,
   ModelNamingService,
@@ -200,6 +202,92 @@ describe('TestValueService', () => {
       "'node'",
     );
     expect(service.renderValue({ ...union, variants: [] }, 'node', context)).toBeNull();
+  });
+
+  describe('a composition', () => {
+    const property = (wireName: string, isRequired: boolean): IPropertyModel => ({
+      wireName,
+      type: text,
+      isRequired,
+      description: null,
+      ...carriedNone,
+    });
+    const base = (): ITestValueContext => {
+      const [template] = context.model.models;
+      if (template === undefined) {
+        throw new Error('the acme M1 fixture declares no model');
+      }
+      return {
+        ...context,
+        model: {
+          ...context.model,
+          models: [
+            {
+              ...template,
+              name: 'Base',
+              aliasOf: null,
+              nonObjectType: null,
+              composedModels: [],
+              unmergedTypes: [],
+              properties: [property('name', true), property('nickname', false)],
+            },
+          ],
+        },
+      };
+    };
+    const composedObject = (overrides: Partial<IObjectTypeReference>): IObjectTypeReference => ({
+      kind: TypeReferenceKind.object,
+      properties: [property('id', true)],
+      additionalProperties: null,
+      composedModels: [{ kind: TypeReferenceKind.model, name: 'Base', isNullable: false }],
+      unmergedTypes: [],
+      isEmptyObject: false,
+      nestedName: null,
+      isNullable: false,
+      ...overrides,
+    });
+
+    it("has every part's required fields, and the optional ones only when the test fills them", () => {
+      const composed = composedObject({});
+
+      expect(service.renderValue(composed, 'account', { ...base(), includesOptional: false })).toBe(
+        "{ name: 'name', id: 'id' }",
+      );
+      expect(service.renderValue(composed, 'account', { ...base(), includesOptional: true })).toBe(
+        "{ name: 'name', nickname: 'nickname', id: 'id' }",
+      );
+    });
+
+    it('writes a key once when the object and a composed model both declare it', () => {
+      const composed = composedObject({ properties: [property('name', true)] });
+
+      expect(service.renderValue(composed, 'account', { ...base(), includesOptional: false })).toBe(
+        "{ name: 'name' }",
+      );
+    });
+
+    it('spreads the first variant of a union no object can merge', () => {
+      const variant = composedObject({ properties: [property('body', true)], composedModels: [] });
+      const union: IUnionTypeReference = {
+        kind: TypeReferenceKind.union,
+        variants: [{ name: 'Body', type: variant, discriminatorValue: null, reference: null }],
+        discriminatorProperty: null,
+        isNullable: false,
+      };
+      const composed = composedObject({ composedModels: [], unmergedTypes: [union] });
+
+      expect(service.renderValue(composed, 'account', { ...base(), includesOptional: false })).toBe(
+        "{ ...{ body: 'body' }, id: 'id' }",
+      );
+    });
+
+    it("lists a params object's composed entries without the keys the object declares itself", () => {
+      const models = [{ kind: TypeReferenceKind.model, name: 'Base', isNullable: false } as const];
+
+      expect(
+        service.renderComposedEntries(models, ['name'], { ...base(), includesOptional: true }),
+      ).toEqual(["nickname: 'nickname'"]);
+    });
   });
 
   it('refuses an enum with no member rather than leaving its property out', () => {

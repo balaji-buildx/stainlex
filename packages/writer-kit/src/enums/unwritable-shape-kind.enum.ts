@@ -37,10 +37,8 @@ export enum UnwritableShapeKind {
   unnamedParams = 'unnamedParams',
   /** An `x-stainless-empty-object` object or model. */
   emptyObject = 'emptyObject',
-  /** An object merged with a type no object can merge (`allOf`, or `oneOf`/`anyOf` beside properties). */
+  /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',
-  /** An object composing declared models through `allOf`. */
-  composition = 'composition',
   /** An object with both properties and `additionalProperties`, or a model with `additionalProperties`. */
   propertiesWithAdditionalProperties = 'propertiesWithAdditionalProperties',
   /** A model linked to a params model (`param_model`). */

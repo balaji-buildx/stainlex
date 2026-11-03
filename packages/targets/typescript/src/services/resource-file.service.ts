@@ -67,7 +67,7 @@ export class ResourceFileService {
       ...(ownModelsName === null
         ? []
         : this.resourceTypeDeclarationService.buildModelDeclarations(ownModelsName, model)),
-      ...this.resourceTypeDeclarationService.buildMethodTypeDeclarations(methods),
+      ...this.resourceTypeDeclarationService.buildMethodTypeDeclarations(methods, model),
     ];
     return {
       path: filePath,
@@ -138,7 +138,10 @@ export class ResourceFileService {
    */
   buildTopLevelFile(model: ISdkModel): ITypeScriptSourceFile | null {
     const methods = this.resourceLayoutService.listWrittenMethods(model.client.methods);
-    const declarations = this.resourceTypeDeclarationService.buildMethodTypeDeclarations(methods);
+    const declarations = this.resourceTypeDeclarationService.buildMethodTypeDeclarations(
+      methods,
+      model,
+    );
     if (declarations.length === 0) {
       return null;
     }

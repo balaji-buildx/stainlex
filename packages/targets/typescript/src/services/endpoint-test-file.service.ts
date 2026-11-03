@@ -142,14 +142,19 @@ export class EndpointTestFileService {
         !parameter.isPositional &&
         (context.includesOptional || this.typeDeclarationService.isRequiredInSignature(parameter)),
     );
-    if (fields.length === 0) {
+    const composedEntries = this.testValueService.renderComposedEntries(
+      method.paramsComposedModels,
+      fields.map(({ wireName }) => wireName),
+      context,
+    );
+    if (fields.length === 0 && composedEntries.length === 0) {
       return positional;
     }
-    const entries = fields.map(
+    const fieldEntries = fields.map(
       (parameter) =>
         `${this.typeScriptNamingService.toPropertyKey(parameter.wireName)}: ${this.renderParameterValue(parameter, context)}`,
     );
-    return [...positional, `{ ${entries.join(', ')} }`];
+    return [...positional, `{ ${[...composedEntries, ...fieldEntries].join(', ')} }`];
   }
 
   /**

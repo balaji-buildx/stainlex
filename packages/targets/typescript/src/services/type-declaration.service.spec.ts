@@ -25,6 +25,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import { createTypescriptModule } from '../typescript.module.js';
+import { ComposedTypeService } from './composed-type.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { MethodShapeService } from './method-shape.service.js';
@@ -46,8 +47,15 @@ const typeDeclarationService = new TypeDeclarationService(
   typeScriptNamingService,
   nestedTypeDeclarationService,
   new LiteralTypeService(),
+  new ComposedTypeService(),
 );
-const typeShapeService = new TypeShapeService(typeDeclarationService, nestedTypeDeclarationService);
+const typeShapeService = new TypeShapeService(
+  typeDeclarationService,
+  nestedTypeDeclarationService,
+  new ComposedTypeService(),
+);
+/** The models written as interfaces, for a declaration that composes none. */
+const noInterfaceModels: ReadonlySet<string> = new Set();
 const text: IPrimitiveTypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.string,
@@ -183,6 +191,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   it("a declared enum model writes export type StopReason = 'end_turn' | 'max_tokens'", () => {
     const declaration = typeDeclarationService.buildModelDeclaration(
       buildModelOf('StopReason', buildStringEnum(['end_turn', 'max_tokens'], false)),
+      noInterfaceModels,
     );
 
     expect(declaration).toMatchObject({
@@ -203,6 +212,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         maxItems: null,
         isNullable: false,
       }),
+      noInterfaceModels,
     );
 
     expect(declaration).toMatchObject({
@@ -220,13 +230,16 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       isNominal: false,
     });
 
-    expect(typeDeclarationService.buildModelDeclaration(constantModel).initializer).toBe("'model'");
     expect(
-      typeDeclarationService.buildModelDeclaration(buildModelOf('Label', text)).initializer,
+      typeDeclarationService.buildModelDeclaration(constantModel, noInterfaceModels).initializer,
+    ).toBe("'model'");
+    expect(
+      typeDeclarationService.buildModelDeclaration(buildModelOf('Label', text), noInterfaceModels)
+        .initializer,
     ).toBe('string');
   });
 
-  it('lists properties beside additionalProperties, a composition of declared models and an empty object', () => {
+  it('lists properties beside additionalProperties and an empty object', () => {
     const property = {
       wireName: 'id',
       type: text,
@@ -234,8 +247,6 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       description: null,
       ...carriedNone,
     };
-    const model = { kind: TypeReferenceKind.model, name: 'Base', isNullable: false } as const;
-
     const listShapes = (reference: TypeReference): string[] =>
       typeShapeService
         .listTypeShapes(reference, 'model Thing', '/components/schemas/Thing')
@@ -245,9 +256,6 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       listShapes({ ...emptyObject, properties: [property], additionalProperties: text }),
     ).toEqual([
       'propertiesWithAdditionalProperties model Thing, an inline object: properties together with additionalProperties (D41)',
-    ]);
-    expect(listShapes({ ...emptyObject, composedModels: [model] })).toEqual([
-      'composition model Thing, an inline object: an allOf composition of Base',
     ]);
     expect(listShapes({ ...emptyObject, isEmptyObject: true })).toEqual([
       'emptyObject model Thing, an inline object: an x-stainless-empty-object object',
@@ -300,6 +308,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         examples: [],
         requestMediaTypes: [],
         namingOverrides: [],
+        paramsComposedModels: [],
       }),
     ).toEqual([
       {
@@ -333,8 +342,14 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       variants: [
         { name: 'Plain', type: text, discriminatorValue: null, reference: null },
         {
-          name: 'Merged',
-          type: { ...emptyObject, unmergedTypes: [text] },
+          name: 'Mixed',
+          type: {
+            ...emptyObject,
+            properties: [
+              { wireName: 'id', type: text, isRequired: true, description: null, ...carriedNone },
+            ],
+            additionalProperties: text,
+          },
           discriminatorValue: null,
           reference: null,
         },
@@ -349,8 +364,8 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         .map(({ kind, description }) => [kind, description]),
     ).toEqual([
       [
-        UnwritableShapeKind.intersection,
-        'model Thing, an inline object: an intersection with a primitive (allOf, or oneOf/anyOf beside properties)',
+        UnwritableShapeKind.propertiesWithAdditionalProperties,
+        'model Thing, an inline object: properties together with additionalProperties (D41)',
       ],
     ]);
   });
@@ -366,21 +381,31 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     );
   });
 
-  it('lists an object with an unmerged part, such as an allOf union entry', () => {
-    const union = {
+  it('writes an object with an unmerged part as { … } & (U), and lists nothing for it', () => {
+    const union: TypeReference = {
       kind: TypeReferenceKind.union,
-      variants: [],
+      variants: [
+        { name: 'Text', type: text, discriminatorValue: null, reference: null },
+        {
+          name: 'Count',
+          type: { ...text, primitive: PrimitiveKind.integer },
+          discriminatorValue: null,
+          reference: null,
+        },
+      ],
       discriminatorProperty: null,
       isNullable: false,
-    } as const;
+    };
+    const composed: TypeReference = {
+      ...emptyObject,
+      properties: [
+        { wireName: 'id', type: text, isRequired: true, description: null, ...carriedNone },
+      ],
+      unmergedTypes: [union],
+    };
 
-    expect(
-      typeShapeService
-        .listTypeShapes({ ...emptyObject, unmergedTypes: [union] }, 'model Thing', null)
-        .map(({ description }) => description),
-    ).toEqual([
-      'model Thing, an inline object: an intersection with a union (allOf, or oneOf/anyOf beside properties)',
-    ]);
+    expect(typeDeclarationService.renderType(composed)).toBe('{ id: string; } & (string | number)');
+    expect(typeShapeService.listTypeShapes(composed, 'model Thing', null)).toEqual([]);
   });
 
   it('declares nested types in a namespace, and lists a nested object an interface cannot hold', () => {
@@ -424,6 +449,24 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       ],
     ]);
   });
+  it('declares a nested object composing a model as a type alias of the intersection', () => {
+    const address: IObjectTypeReference = {
+      ...emptyObject,
+      properties: [
+        { wireName: 'line1', type: text, isRequired: true, description: null, ...carriedNone },
+      ],
+      composedModels: [{ kind: TypeReferenceKind.model, name: 'Place', isNullable: false }],
+      nestedName: { parentNames: ['ThingCreateParams'], name: 'Address' },
+    };
+    const [namespace] = typeDeclarationService.buildNestedNamespaces('ThingCreateParams', [
+      { type: address, specPointer: null },
+    ]);
+
+    expect(namespace?.members.map(({ code }) => code)).toEqual([
+      'export type Address = Place & { line1: string; };',
+    ]);
+  });
+
   it('lists a nested type named like a model a nested type uses, which it would hide', () => {
     const merchantModel: TypeReference = {
       kind: TypeReferenceKind.model,
