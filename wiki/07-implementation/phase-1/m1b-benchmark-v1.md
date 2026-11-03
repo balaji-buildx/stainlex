@@ -88,11 +88,12 @@ written). tsc rejects 7 generated test files, for example
 `tests/api-resources/token-validation-token-rules.test.ts(11,86): error TS2345: Argument of type '{}' is not assignable to parameter of type 'string'`;
 that file is the generated test of `get /zones/{zone_id}/token_validation/rules`.
 
-**Cause: UNCONFIRMED.** The review of this task suspects `TestValueService` (the generated-test value
-writer in the TypeScript target): the failing operation's query parameters use the schema
-`api-shield_uuid-2`, an `allOf` whose parts are all strings, and the writer treats a composition as an
-object and writes `{}`. Nobody has run a test to confirm it. It is tracked as a separate fix on the main
-line and is not part of this benchmark.
+**Cause: confirmed** by a unit test and an acceptance compile, and fixed in commit `23f0db6`.
+`TestValueService` treated an `allOf` as an object: the failing operation's query parameters use the schema
+`api-shield_uuid-2`, an `allOf` of a string and a `$ref` to a string model, which the type writer writes
+as the intersection `Uuid & string`. The writer kept only the object-literal values of the parts, so it
+wrote `{}`. The fix gives a composition that adds no entry the value of the scalar part that narrows the
+rest (an enum or constant, else the first scalar). The benchmark was not re-run for this fix.
 
 The benchmark records the failure (`buildFailedTargets` in `results.json`) instead of gating on it, so
 the build time above is the time to that failure, **not** the time of a build that passes its checks.
