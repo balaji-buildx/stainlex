@@ -7,7 +7,10 @@ client_settings:
     api_key: { type: string, read_env: PATHTYPES_API_KEY }
 resources:
   things:
+    models:
+      mode: Mode
     methods:
+      by_mode: get /modes/{mode}
       retrieve: get /things/{kind}
       fetch_item: get /things/{kind}/items/{ref}
       preview: get /previews/{ref}

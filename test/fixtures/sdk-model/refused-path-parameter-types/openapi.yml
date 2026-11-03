@@ -25,3 +25,28 @@ paths:
       responses:
         '204':
           description: Fetched.
+  /records/{record}:
+    get:
+      operationId: getByRecord
+      parameters:
+        - { name: record, in: path, required: true, schema: { $ref: '#/components/schemas/Record' } }
+      responses:
+        '204':
+          description: Fetched.
+  /record-lists/{records}:
+    get:
+      operationId: getByRecords
+      parameters:
+        - { name: records, in: path, required: true, schema: { $ref: '#/components/schemas/Records' } }
+      responses:
+        '204':
+          description: Fetched.
+components:
+  schemas:
+    Record:
+      type: object
+      properties:
+        name: { type: string }
+    Records:
+      type: array
+      items: { type: string }

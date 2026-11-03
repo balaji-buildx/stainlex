@@ -7,8 +7,13 @@ client_settings:
     api_key: { type: string, read_env: REFUSEDPATHS_API_KEY }
 resources:
   things:
+    models:
+      record: Record
+      records: Records
     methods:
       by_ids: get /things/{ids}
       by_filter: get /filters/{filter}
+      by_record: get /records/{record}
+      by_records: get /record-lists/{records}
 targets:
   typescript: { package_name: refusedpaths }

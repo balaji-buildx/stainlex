@@ -20,6 +20,14 @@ paths:
       responses:
         '204':
           description: Fetched.
+  /modes/{mode}:
+    get:
+      operationId: getByMode
+      parameters:
+        - { name: mode, in: path, required: true, schema: { $ref: '#/components/schemas/Mode' } }
+      responses:
+        '204':
+          description: Fetched.
   /previews/{ref}:
     get:
       operationId: getPreview
@@ -30,6 +38,9 @@ paths:
           description: Fetched.
 components:
   schemas:
+    Mode:
+      type: string
+      enum: [fast, slow]
     Kind:
       type: string
       enum: [alpha, beta]

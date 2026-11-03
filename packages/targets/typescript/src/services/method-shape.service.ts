@@ -2,10 +2,12 @@ import {
   type ICasingModel,
   type IMediaTypeModel,
   type IMethodModel,
+  type IModelDefinition,
   type IParameterModel,
   isJsonMediaType,
   isParameterFilledBySdk,
   ParameterLocation,
+  type TypeReference,
   TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
@@ -20,6 +22,7 @@ import {
   reservedLocalNames,
 } from '../constants/reserved-local-names.constant.js';
 import type { MethodShapeFactory } from '../interfaces/i-method-shape-factory.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -57,12 +60,14 @@ export class MethodShapeService {
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
    * @param method - the method.
    * @param casing - the SDK model's casing, for the local names of params fields.
+   * @param scope - every declared model, which a path parameter's type is followed through.
    * @returns the shapes, in that order. Its types are listed separately, by the type writer.
    */
   listMethodShapes(
     ownerPath: string,
     method: IMethodModel,
     casing: ICasingModel,
+    scope: ITypeScope,
   ): IUnwritableShape[] {
     const subject = `method ${ownerPath}.${method.name}`;
     const shape: MethodShapeFactory = (kind, reason, specPointer = method.specPointer) =>
@@ -82,7 +87,7 @@ export class MethodShapeService {
       ...this.listBodyShapes(method, shape),
       ...this.listParameterShapes(method, shape),
       ...this.listContentQueryShapes(method, shape),
-      ...this.listPathTypeShapes(method, shape),
+      ...this.listPathTypeShapes(method, shape, scope),
       ...this.listLocalNameShapes(method, casing, shape),
       ...this.listDuplicateFieldShapes(method, shape),
     ];
@@ -193,20 +198,77 @@ export class MethodShapeService {
    * Stainless source says how a list or an object is serialised into one, so the writer refuses it
    * rather than invent a serialisation (F19). A path parameter the SDK fills in is a constant.
    */
-  private listPathTypeShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
+  private listPathTypeShapes(
+    method: IMethodModel,
+    shape: MethodShapeFactory,
+    scope: ITypeScope,
+  ): IUnwritableShape[] {
     return method.parameters
       .filter(({ location }) => location === ParameterLocation.path)
-      .flatMap(({ wireName, type, specPointer }) =>
-        type.kind === TypeReferenceKind.array || type.kind === TypeReferenceKind.object
-          ? [
+      .flatMap(({ wireName, type, specPointer }) => {
+        const nonScalar = this.describeNonScalarType(type, scope.definitions, new Set());
+        return nonScalar === null
+          ? []
+          : [
               shape(
                 UnwritableShapeKind.pathParameterType,
-                `path parameter ${wireName} is ${type.kind === TypeReferenceKind.array ? 'a list' : 'an object'}, which no URL segment carries without a serialisation Stainless does not document`,
+                `path parameter ${wireName} is ${nonScalar}, which no URL segment carries without a serialisation Stainless does not document`,
                 specPointer,
               ),
-            ]
-          : [],
-      );
+            ];
+      });
+  }
+
+  /**
+   * Says whether a type is a list or an object, following a reference to a declared model and its
+   * aliases to what it is.
+   *
+   * @param type - the type.
+   * @param definitions - every declared model, by name.
+   * @param visited - the models already followed, which ends an alias cycle.
+   * @returns `a list`, `an object`, or `null` for a scalar, an enum, a model that is not found and
+   *   anything else a URL segment can hold.
+   */
+  private describeNonScalarType(
+    type: TypeReference,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+    visited: Set<string>,
+  ): string | null {
+    if (type.kind === TypeReferenceKind.array) {
+      return 'a list';
+    }
+    if (type.kind === TypeReferenceKind.object) {
+      return 'an object';
+    }
+    return type.kind === TypeReferenceKind.model
+      ? this.describeNonScalarModel(type.name, definitions, visited)
+      : null;
+  }
+
+  /**
+   * Says whether a declared model is a list or an object, following its alias to its target.
+   *
+   * @param name - the model's name.
+   * @param definitions - every declared model, by name.
+   * @param visited - the models already followed, which ends an alias cycle.
+   * @returns `a list`, `an object`, or `null` for a scalar, an enum or a model that is not found.
+   */
+  private describeNonScalarModel(
+    name: string,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+    visited: Set<string>,
+  ): string | null {
+    const definition = definitions.get(name);
+    if (definition === undefined || visited.has(name)) {
+      return null;
+    }
+    visited.add(name);
+    if (definition.aliasOf !== null) {
+      return this.describeNonScalarModel(definition.aliasOf, definitions, visited);
+    }
+    return definition.nonObjectType === null
+      ? 'an object'
+      : this.describeNonScalarType(definition.nonObjectType, definitions, visited);
   }
 
   /**
