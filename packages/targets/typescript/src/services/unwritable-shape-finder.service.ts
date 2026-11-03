@@ -21,8 +21,7 @@ import type { IUnwritableShapeFinderParts } from '../interfaces/i-unwritable-sha
  * every written method with its parameter and response types, every written model, the models
  * those types use, and the README examples. Each check lives beside the code that writes the
  * shape (`list…Shapes` on the client, layout, method and type writers), so writing and refusing
- * read one rule. An enum is not listed: it keeps M0's primitive output until F21's literal unions
- * (M1b), the one recorded exception to the writer rule.
+ * read one rule.
  */
 export class UnwritableShapeFinderService {
   /**
@@ -167,7 +166,9 @@ export class UnwritableShapeFinderService {
    * Lists what a written model cannot be written with: a params model link (F21), the legacy array
    * suffix (F21; UNCONFIRMED, D38: whether it renames a declared model is not documented, so any
    * written one is listed), a TypeScript naming override (F7), and, for a model that is no alias, a
-   * schema that is not an object, the parts an interface would drop, and its properties' types.
+   * schema that is a union, another model or an empty object, what a type alias of an enum,
+   * constant, primitive or array cannot hold, the parts an interface would drop, and its
+   * properties' types.
    */
   private listModelShapes(definition: IModelDefinition): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
@@ -199,7 +200,10 @@ export class UnwritableShapeFinderService {
     ];
   }
 
-  /** Lists what a model's interface cannot hold, or a model that is not an object at all. */
+  /**
+   * Lists what a model's interface cannot hold, what its type alias cannot hold when its schema is
+   * an enum, constant, primitive or array, or a model whose schema is neither.
+   */
   private listModelBodyShapes(
     definition: IModelDefinition,
     subject: string,
@@ -207,6 +211,15 @@ export class UnwritableShapeFinderService {
   ): IUnwritableShape[] {
     const { typeShapeService } = this.parts;
     const { nonObjectType } = definition;
+    if (
+      nonObjectType !== null &&
+      this.parts.typeDeclarationService.isTypeAliasType(nonObjectType)
+    ) {
+      return [
+        ...typeShapeService.listTypeShapes(nonObjectType, subject, specPointer),
+        ...typeShapeService.listNestingShapes(subject, [nonObjectType], specPointer),
+      ];
+    }
     if (nonObjectType !== null) {
       return [
         nonObjectType.kind === TypeReferenceKind.object
@@ -218,7 +231,7 @@ export class UnwritableShapeFinderService {
           : toUnwritableShape(
               UnwritableShapeKind.nonObjectModel,
               specPointer,
-              `${subject}: a declared model whose schema is a ${nonObjectType.kind}, not an object`,
+              `${subject}: a declared model whose schema is a ${nonObjectType.kind}, not an object or a type alias`,
             ),
       ];
     }

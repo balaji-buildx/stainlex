@@ -7,6 +7,7 @@ import { ClientFileService } from './services/client-file.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
+import { LiteralTypeService } from './services/literal-type.service.js';
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
 import { ResourceFileService } from './services/resource-file.service.js';
@@ -16,6 +17,7 @@ import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
+import { TestValueService } from './services/test-value.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import { TypeShapeService } from './services/type-shape.service.js';
@@ -39,6 +41,7 @@ export function createTypescriptModule(): ITypescriptModule {
   const typeDeclarationService = new TypeDeclarationService(
     typeScriptNamingService,
     nestedTypeDeclarationService,
+    new LiteralTypeService(),
   );
   const prettierFormatter = new PrettierFormatter();
   const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
@@ -71,6 +74,7 @@ export function createTypescriptModule(): ITypescriptModule {
     endpointTestFileService: new EndpointTestFileService(
       typeScriptNamingService,
       typeDeclarationService,
+      new TestValueService(typeScriptNamingService, new LiteralTypeService()),
     ),
     resourceFileService,
     resourceIndexFileService: new ResourceIndexFileService(

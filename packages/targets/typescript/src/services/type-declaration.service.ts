@@ -16,6 +16,7 @@ import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
+import type { LiteralTypeService } from './literal-type.service.js';
 import type { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -29,8 +30,10 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * as they are in the spec.
  *
  * F7's shapes, by the writer rule:
- * - an enum keeps M0's output, its primitive type, until F21's literal unions (M1b; a ruling);
- * - a constant is its literal type (`'model'`);
+ * - an enum is a union of its members' literals (`'end_turn' | 'max_tokens'`) and a constant is its
+ *   literal type (`'model'`), both written by `LiteralTypeService`;
+ * - a declared model that is an enum, a constant, a primitive or an array is a type alias
+ *   (`export type StopReason = …;`);
  * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`;
  * - a union, an `allOf` composing declared models, a part no object can merge (`unmergedTypes`) and
  *   properties beside `additionalProperties` (D41) are never widened to `unknown` or emptied:
@@ -45,10 +48,12 @@ export class TypeDeclarationService implements ITypeMemberWriter {
   /**
    * @param typeScriptNamingService - writes wire names as property keys.
    * @param nestedTypeDeclarationService - declares the namespaces of nested types.
+   * @param literalTypeService - writes the literal types of enums and constants.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly nestedTypeDeclarationService: NestedTypeDeclarationService,
+    private readonly literalTypeService: LiteralTypeService,
   ) {}
 
   /**
@@ -103,45 +108,52 @@ export class TypeDeclarationService implements ITypeMemberWriter {
   }
 
   /**
-   * Writes a constant's value as a TypeScript literal: a string single-quoted, as the formatter
-   * would write it.
-   *
-   * @param value - the constant's value.
-   * @returns the literal, for example `'model'`, `3` or `true`.
-   */
-  renderLiteral(value: string | number | boolean): string {
-    return typeof value === 'string' ? `'${value.replace(/[\\']/g, '\\$&')}'` : String(value);
-  }
-
-  /**
-   * Declares a model: an exported interface of its properties, or a type alias of the model an alias
-   * model re-exports. A deprecated model's doc comment carries `@deprecated` and its message.
+   * Declares a model: an exported interface of its properties, a type alias of the model an alias
+   * model re-exports, or a type alias of its enum, constant, primitive or array type. A deprecated
+   * model's doc comment carries `@deprecated` and its message.
    *
    * @param model - the declared model.
    * @returns the declaration, one member per property in spec order.
-   * @throws UnwritableSdkModelException for a model whose schema is not an object, which the
-   *   unwritable-shape finder lists first.
+   * @throws UnwritableSdkModelException for a model whose schema is a union, another model or an
+   *   empty object, which the unwritable-shape finder lists first.
    */
   buildModelDeclaration(model: IModelDefinition): ITypeScriptDeclaration {
     const docComment = this.buildModelDocComment(model);
-    if (model.aliasOf !== null) {
-      return {
-        ...this.buildInterface(model.name, docComment, []),
-        kind: TypeScriptDeclarationKind.typeAlias,
-        initializer: model.aliasOf,
-      };
+    const { aliasOf, nonObjectType } = model;
+    if (aliasOf !== null) {
+      return this.buildTypeAlias(model.name, docComment, aliasOf);
     }
-    if (model.nonObjectType !== null) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `model ${model.name}`,
-        `its schema is a ${model.nonObjectType.kind}, not an object`,
-      );
+    if (nonObjectType !== null) {
+      if (!this.isTypeAliasType(nonObjectType)) {
+        throw new UnwritableSdkModelException(
+          typescriptTarget,
+          `model ${model.name}`,
+          `its schema is a ${nonObjectType.kind}, not an object or a type alias`,
+        );
+      }
+      return this.buildTypeAlias(model.name, docComment, this.renderType(nonObjectType));
     }
     return this.buildInterface(
       model.name,
       docComment,
       model.properties.map((property) => this.buildPropertyMember(property)),
+    );
+  }
+
+  /**
+   * Whether a declared model whose schema is not an object is written as a type alias: an enum, a
+   * constant, a primitive or an array. A union, another model and an empty object are not, and the
+   * unwritable-shape finder lists them.
+   *
+   * @param type - the model's `nonObjectType`.
+   * @returns `true` for a type alias.
+   */
+  isTypeAliasType(type: TypeReference): boolean {
+    return (
+      type.kind === TypeReferenceKind.enum ||
+      type.kind === TypeReferenceKind.constant ||
+      type.kind === TypeReferenceKind.primitive ||
+      type.kind === TypeReferenceKind.array
     );
   }
 
@@ -249,9 +261,9 @@ export class TypeDeclarationService implements ITypeMemberWriter {
       case TypeReferenceKind.object:
         return this.renderObjectReference(reference);
       case TypeReferenceKind.enum:
-        return this.renderPrimitive(reference.primitive);
+        return this.literalTypeService.renderEnum(reference);
       case TypeReferenceKind.constant:
-        return this.renderLiteral(reference.value);
+        return this.literalTypeService.renderConstant(reference);
       case TypeReferenceKind.union:
         throw new UnwritableSdkModelException(
           typescriptTarget,
@@ -335,6 +347,21 @@ export class TypeDeclarationService implements ITypeMemberWriter {
     const deprecated =
       model.deprecation === '' ? '@deprecated' : `@deprecated ${model.deprecation}`;
     return model.description === null ? deprecated : `${model.description}\n\n${deprecated}`;
+  }
+
+  /**
+   * Builds an exported type alias declaration.
+   */
+  private buildTypeAlias(
+    name: string,
+    docComment: string | null,
+    initializer: string,
+  ): ITypeScriptDeclaration {
+    return {
+      ...this.buildInterface(name, docComment, []),
+      kind: TypeScriptDeclarationKind.typeAlias,
+      initializer,
+    };
   }
 
   /**

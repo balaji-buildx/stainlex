@@ -24,9 +24,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
+import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
+import { TestValueService } from './test-value.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -198,7 +200,9 @@ describe('EndpointTestFileService', () => {
     new TypeDeclarationService(
       typeScriptNamingService,
       new NestedTypeDeclarationService(new SourceFileRendererService()),
+      new LiteralTypeService(),
     ),
+    new TestValueService(typeScriptNamingService, new LiteralTypeService()),
   );
   const [accounts] = acme.resources;
   if (accounts === undefined) {

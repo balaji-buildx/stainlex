@@ -47,7 +47,7 @@ export enum UnwritableShapeKind {
   propertiesWithAdditionalProperties = 'propertiesWithAdditionalProperties',
   /** A model linked to a params model (`param_model`). */
   paramsModel = 'paramsModel',
-  /** A declared model whose schema is not an object. */
+  /** A declared model whose schema is a union or another model: not an object and not a type alias. */
   nonObjectModel = 'nonObjectModel',
   /** A model with the legacy array suffix (`x-stainless-typescript-use-array-suffix`). */
   arraySuffix = 'arraySuffix',

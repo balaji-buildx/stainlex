@@ -347,6 +347,17 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
+  it('writes an enum model as a union of literals that its users and its generated test share, and the SDK compiles', async () => {
+    const { files, shapes } = await buildFixture();
+    const cardsFile = contentOf(files, 'src/resources/cards.ts');
+
+    expect(shapes).toEqual([]);
+    expect(cardsFile).toContain("export type CardStatus = 'active' | 'frozen' | 'closed';");
+    expect(cardsFile).toContain('status?: CardStatus;');
+    expect(contentOf(files, 'tests/api-resources/cards.test.ts')).toContain("status: 'active'");
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
   it('the acme M1 models SDK compiles under strict tsc', async () => {
     const { files } = await buildFixture();
 

@@ -18,6 +18,7 @@ resources:
   cards:
     models:
       card: '#/components/schemas/Card'
+      card_status: '#/components/schemas/CardStatus'
       card_address: { type: alias, to: $shared.address }
     methods:
       issue: post /cards

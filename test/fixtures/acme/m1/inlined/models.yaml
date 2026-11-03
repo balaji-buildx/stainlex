@@ -121,6 +121,8 @@ paths:
                   type: string
                 billing_address:
                   $ref: '#/components/schemas/Address'
+                status:
+                  $ref: '#/components/schemas/CardStatus'
       responses:
         '200':
           description: The issued card.
@@ -215,6 +217,14 @@ components:
           $ref: '#/components/schemas/Merchant'
         billing_address:
           $ref: '#/components/schemas/Address'
+        status:
+          $ref: '#/components/schemas/CardStatus'
+    CardStatus:
+      type: string
+      enum:
+        - active
+        - frozen
+        - closed
     Merchant:
       x-stainless-model: cards.merchant
       type: object

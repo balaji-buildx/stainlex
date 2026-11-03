@@ -158,8 +158,8 @@ export class ResourceTypeDeclarationService {
   }
 
   /**
-   * Lists the models one model's declaration uses: the model it aliases, the models it composes, or
-   * its fields' types.
+   * Lists the models one model's declaration uses: the model it aliases, the models it composes, its
+   * fields' types, or the type it is a type alias of.
    *
    * @param definition - the model.
    * @returns the model names, with repeats.
@@ -171,6 +171,9 @@ export class ResourceTypeDeclarationService {
       ...definition.properties.flatMap((property) =>
         this.typeDeclarationService.listModelNames(property.type),
       ),
+      ...(definition.nonObjectType === null
+        ? []
+        : this.typeDeclarationService.listModelNames(definition.nonObjectType)),
     ];
   }
 

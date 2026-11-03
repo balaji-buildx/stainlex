@@ -8,6 +8,8 @@ import {
   createSdkModelModule,
   HttpMethod,
   ModelNamingService,
+  type IEnumTypeReference,
+  type IModelDefinition,
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
   type ISdkModel,
@@ -20,7 +22,9 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { UnwritableShapeKind } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import { createTypescriptModule } from '../typescript.module.js';
+import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { MethodShapeService } from './method-shape.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -40,6 +44,7 @@ const nestedTypeDeclarationService = new NestedTypeDeclarationService(
 const typeDeclarationService = new TypeDeclarationService(
   typeScriptNamingService,
   nestedTypeDeclarationService,
+  new LiteralTypeService(),
 );
 const typeShapeService = new TypeShapeService(typeDeclarationService, nestedTypeDeclarationService);
 const text: IPrimitiveTypeReference = {
@@ -51,6 +56,45 @@ const text: IPrimitiveTypeReference = {
 };
 /** A property's pointer and carried extensions, when neither matters to the test. */
 const carriedNone = { specPointer: '', paginationPurpose: null, terraform: null };
+
+/**
+ * Builds a string enum, in the given member order.
+ */
+function buildStringEnum(values: readonly string[], isNullable: boolean): IEnumTypeReference {
+  return {
+    kind: TypeReferenceKind.enum,
+    primitive: PrimitiveKind.string,
+    members: values.map((value) => ({ value, name: null, description: null, deprecation: null })),
+    isNullable,
+    isNominal: false,
+  };
+}
+
+/**
+ * Builds a declared model whose schema is the given non-object type.
+ */
+function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinition {
+  return {
+    name,
+    specPointer: '',
+    resourceName: 'things',
+    properties: [],
+    additionalProperties: null,
+    composedModels: [],
+    unmergedTypes: [],
+    nonObjectType,
+    description: null,
+    aliasOf: null,
+    deprecation: null,
+    paramsModelName: null,
+    excludedTargets: [],
+    isForced: false,
+    hasArraySuffix: false,
+    keepsGoParamsName: false,
+    namingOverrides: [],
+  };
+}
+
 const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
   isEmptyObject: false,
@@ -129,19 +173,68 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     expect(modelsFile).toContain('capabilities: ModelCapabilities | null;');
   });
 
-  it('a pure map writes Record<string, T>; an enum keeps its primitive type', () => {
+  it('a pure map writes Record<string, T>', () => {
     expect(typeDeclarationService.renderType({ ...emptyObject, additionalProperties: text })).toBe(
       'Record<string, string>',
     );
+  });
+
+  it("an enum [end_turn, max_tokens] writes 'end_turn' | 'max_tokens'", () => {
     expect(
-      typeDeclarationService.renderType({
-        kind: TypeReferenceKind.enum,
-        primitive: PrimitiveKind.string,
-        members: [{ value: 'a', name: null, description: null, deprecation: null }],
-        isNullable: true,
-        isNominal: false,
+      typeDeclarationService.renderType(buildStringEnum(['end_turn', 'max_tokens'], false)),
+    ).toBe("'end_turn' | 'max_tokens'");
+  });
+
+  it("an enum [a, b, null] writes 'a' | 'b' | null", () => {
+    expect(typeDeclarationService.renderType(buildStringEnum(['a', 'b'], true))).toBe(
+      "'a' | 'b' | null",
+    );
+  });
+
+  it("a declared enum model writes export type StopReason = 'end_turn' | 'max_tokens'", () => {
+    const declaration = typeDeclarationService.buildModelDeclaration(
+      buildModelOf('StopReason', buildStringEnum(['end_turn', 'max_tokens'], false)),
+    );
+
+    expect(declaration).toMatchObject({
+      kind: TypeScriptDeclarationKind.typeAlias,
+      name: 'StopReason',
+      isExported: true,
+      initializer: "'end_turn' | 'max_tokens'",
+      members: [],
+    });
+  });
+
+  it('a declared array model writes export type Tags = Array<string>', () => {
+    const declaration = typeDeclarationService.buildModelDeclaration(
+      buildModelOf('Tags', {
+        kind: TypeReferenceKind.array,
+        items: text,
+        minItems: null,
+        maxItems: null,
+        isNullable: false,
       }),
-    ).toBe('string | null');
+    );
+
+    expect(declaration).toMatchObject({
+      kind: TypeScriptDeclarationKind.typeAlias,
+      name: 'Tags',
+      initializer: 'Array<string>',
+    });
+  });
+
+  it('a declared constant and primitive model write type aliases of a literal and of the primitive', () => {
+    const constantModel = buildModelOf('ModelKind', {
+      kind: TypeReferenceKind.constant,
+      value: 'model',
+      isNullable: false,
+      isNominal: false,
+    });
+
+    expect(typeDeclarationService.buildModelDeclaration(constantModel).initializer).toBe("'model'");
+    expect(
+      typeDeclarationService.buildModelDeclaration(buildModelOf('Label', text)).initializer,
+    ).toBe('string');
   });
 
   it('lists properties beside additionalProperties, a composition of declared models and an empty object', () => {
