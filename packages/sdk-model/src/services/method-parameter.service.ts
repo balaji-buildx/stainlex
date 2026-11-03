@@ -282,12 +282,14 @@ export class MethodParameterService {
       schemaPointer,
       context,
     );
+    this.parts.parameterSerialisationService.reportStyle(entry, resolved, location, context);
     return [
       {
         wireName: parameter.name,
         specPointer,
         location,
         type,
+        contentMediaType,
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,

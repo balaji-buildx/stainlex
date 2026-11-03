@@ -21,6 +21,7 @@ import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
 import { BodyParameterService } from './body-parameter.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
+import { ParameterSerialisationService } from './parameter-serialisation.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
@@ -51,6 +52,10 @@ const methodParameterService = new MethodParameterService({
     typeReferenceService,
     propertyExtensionService,
     openapiModule.specPointerService,
+  ),
+  parameterSerialisationService: new ParameterSerialisationService(
+    schemaDiagnosticService,
+    typeReferenceService,
   ),
 });
 

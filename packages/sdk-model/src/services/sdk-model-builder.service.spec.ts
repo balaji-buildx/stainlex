@@ -129,6 +129,7 @@ describe('SdkModelBuilderService', () => {
           constraints: null,
           isNullable: false,
         },
+        contentMediaType: null,
         isRequired: true,
         isPositional: true,
         defaultValue: null,

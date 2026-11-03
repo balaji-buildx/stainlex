@@ -66,3 +66,49 @@ describe('makeRequest', () => {
     expect(await sent?.text()).toBe('{"name":"Jane"}');
   });
 });
+
+describe('query encoding of nested objects', () => {
+  /** Sends a GET with the query and returns the URL the client requested. */
+  async function requestWith(query: object): Promise<URL> {
+    let requested = '';
+    const fetch: Fetch = (url) => {
+      requested = String(url);
+      return Promise.resolve(Response.json({}));
+    };
+    await makeRequest({ method: 'get', path: '/items', query }, { ...defaults, fetch });
+    return new URL(requested);
+  }
+
+  it('encodes {a: {b: 1}} as a[b]=1', async () => {
+    const url = await requestWith({ a: { b: 1 } });
+
+    expect([...url.searchParams.entries()]).toEqual([['a[b]', '1']]);
+  });
+
+  it('writes a nested object depth first in key order, with arrays comma separated', async () => {
+    const url = await requestWith({
+      filter: { status: 'open', range: { from: 1, to: 2 }, tags: ['x', 'y'] },
+      page: 3,
+    });
+
+    expect([...url.searchParams.entries()]).toEqual([
+      ['filter[status]', 'open'],
+      ['filter[range][from]', '1'],
+      ['filter[range][to]', '2'],
+      ['filter[tags]', 'x,y'],
+      ['page', '3'],
+    ]);
+  });
+
+  it('leaves out an undefined member of a nested object and sends null empty', async () => {
+    const url = await requestWith({ a: { b: undefined, c: null } });
+
+    expect([...url.searchParams.entries()]).toEqual([['a[c]', '']]);
+  });
+
+  it('still refuses an object inside an array, which has no default encoding', async () => {
+    await expect(requestWith({ a: [{ b: 1 }] })).rejects.toThrow(
+      'Cannot encode the query parameter a: an object inside an array is not supported.',
+    );
+  });
+});

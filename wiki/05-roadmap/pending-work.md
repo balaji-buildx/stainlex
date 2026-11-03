@@ -98,7 +98,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - `readOnly`/`writeOnly` are left out of inline request and response types (ruling F-d), but not
     inside a declared model used in a request, nor consistently inside a normalizer-V2 shared type used
     on both sides of the wire (M1a fix wave, I4);
-  - deepObject query objects (D41);
   - non-path positionals and non-object bodies.
 - [ ] F21 (M2): the SDK model carries no parameter descriptions, so a params field's doc comment is its
   `Path param:`, `Query param:` or `Body param:` prefix alone. The reference SDK writes the description
@@ -134,6 +133,9 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 
 ## 2. Phase 1 · M2 — runtime contract and the TypeScript target
 
+- [ ] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
+  `Config/NotYetHonoured` since M1b task 38; and a query parameter serialised with `content` instead of `style`,
+  refused as `contentSerialisedQuery`.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`
   alias (R17) and enum output beyond M0's primitive.
 - [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the

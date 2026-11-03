@@ -2,6 +2,7 @@ import { type IConfigModule, KeyPathService } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
 
 import { honouredExtensions } from './constants/honoured-extensions.constant.js';
+import type { IModelBuilderParts } from './interfaces/i-model-builder-parts.js';
 import type { ISchemaReaderServices } from './interfaces/i-schema-reader-services.js';
 import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-parts.js';
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
@@ -28,6 +29,7 @@ import { NestedTypeNamingService } from './services/nested-type-naming.service.j
 import { NormalizerService } from './services/normalizer.service.js';
 import { ObjectModelService } from './services/object-model.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
+import { ParameterSerialisationService } from './services/parameter-serialisation.service.js';
 import { PaginationMatchService } from './services/pagination-match.service.js';
 import { PaginationPurposeCheckService } from './services/pagination-purpose-check.service.js';
 import { PaginationSchemeService } from './services/pagination-scheme.service.js';
@@ -82,10 +84,15 @@ export function createSdkModelModule(
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
     endpointAccountingService,
-    extensionScanService: createExtensionScanService(
-      openapiModule,
-      configModule,
-      specReachabilityService,
+    extensionScanService: new ExtensionScanService(
+      {
+        specPointerService,
+        keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
+        unhonouredKeyReportService: configModule.unhonouredKeyReportService,
+        specReachabilityService,
+        extensionValueService: new ExtensionValueService(openapiModule.referenceResolverService),
+      },
+      honouredExtensions,
     ),
     ...createModelParts(openapiModule, shared, specReachabilityService),
     modelNamingService,
@@ -101,6 +108,7 @@ export function createSdkModelModule(
       keyPathService,
     ),
     paginationService: new PaginationService(new PaginationMatchService(), keyPathService),
+    parameterSerialisationService: shared.parameterSerialisationService,
   });
   return { sdkModelBuilderService, modelNamingService };
 }
@@ -131,27 +139,28 @@ function createSharedServices(
     specPointerService,
     referenceResolverService,
   });
+  const typeReferenceService = new TypeReferenceService({
+    schemaDiagnosticService,
+    schemaExtensionService,
+    unionModelService,
+    normalizerService,
+    referenceResolverService,
+    specPointerService,
+    enumModelService: new EnumModelService(schemaDiagnosticService),
+    objectModelService: new ObjectModelService(
+      schemaDiagnosticService,
+      normalizerService,
+      propertyExtensionService,
+    ),
+    primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
+  });
   return {
     keyPathService: new KeyPathService(),
     specPointerService,
     modelNamingService,
     schemaDiagnosticService,
     normalizerService,
-    typeReferenceService: new TypeReferenceService({
-      schemaDiagnosticService,
-      schemaExtensionService,
-      unionModelService,
-      normalizerService,
-      referenceResolverService,
-      specPointerService,
-      enumModelService: new EnumModelService(schemaDiagnosticService),
-      objectModelService: new ObjectModelService(
-        schemaDiagnosticService,
-        normalizerService,
-        propertyExtensionService,
-      ),
-      primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
-    }),
+    typeReferenceService,
     targetAttributeService,
     propertyExtensionService,
     schemaExtensionService,
@@ -162,6 +171,10 @@ function createSharedServices(
       targetAttributeService,
     ),
     endpointShapeService: new EndpointShapeService(specPointerService),
+    parameterSerialisationService: new ParameterSerialisationService(
+      schemaDiagnosticService,
+      typeReferenceService,
+    ),
   };
 }
 
@@ -197,32 +210,6 @@ function createSchemaReaders(
 }
 
 /**
- * Wires the extension scan with the honoured-extension table.
- *
- * @param openapiModule - the openapi services; the pointer service locates each extension.
- * @param configModule - the key-ownership registry, which suggests a misspelt extension, and the
- *   unhonoured-key report, which decides F2's severity tier.
- * @param specReachabilityService - tells a written node from one no generated target writes.
- * @returns the extension-scan service.
- */
-function createExtensionScanService(
-  openapiModule: IOpenapiModule,
-  configModule: IConfigModule,
-  specReachabilityService: SpecReachabilityService,
-): ExtensionScanService {
-  return new ExtensionScanService(
-    {
-      specPointerService: openapiModule.specPointerService,
-      keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
-      unhonouredKeyReportService: configModule.unhonouredKeyReportService,
-      specReachabilityService,
-      extensionValueService: new ExtensionValueService(openapiModule.referenceResolverService),
-    },
-    honouredExtensions,
-  );
-}
-
-/**
  * Wires the resource tree, with the mapping, binding and method services it hands each resource and
  * method to.
  *
@@ -247,6 +234,7 @@ function createResourceTreeService(
         shared.propertyExtensionService,
         specPointerService,
       ),
+      parameterSerialisationService: shared.parameterSerialisationService,
     }),
     responseEnvelopeService: new ResponseEnvelopeService(
       typeReferenceService,
@@ -291,15 +279,8 @@ function createModelParts(
   openapiModule: IOpenapiModule,
   shared: ISdkModelSharedServices,
   specReachabilityService: SpecReachabilityService,
-): Pick<
-  ISdkModelBuilderParts,
-  'modelDeclarationService' | 'modelDefinitionService' | 'modelRecommendationService'
-> {
+): IModelBuilderParts {
   const { specPointerService, schemaDiagnosticService, targetAttributeService } = shared;
-  const modelAttributeService = new ModelAttributeService(
-    targetAttributeService,
-    shared.schemaExtensionService,
-  );
   return {
     modelDeclarationService: new ModelDeclarationService({
       modelReferenceService: new ModelReferenceService(
@@ -309,7 +290,10 @@ function createModelParts(
         shared.modelNamingService,
       ),
       typeReferenceService: shared.typeReferenceService,
-      modelAttributeService,
+      modelAttributeService: new ModelAttributeService(
+        targetAttributeService,
+        shared.schemaExtensionService,
+      ),
       modelExtensionService: new ModelExtensionService({
         specPointerService,
         schemaDiagnosticService,
@@ -349,18 +333,17 @@ function createSpecBindingParts(
   shared: ISdkModelSharedServices,
 ): Pick<ISdkModelBuilderParts, 'specBindingService' | 'clientModelService'> {
   const { schemaDiagnosticService, keyPathService, specPointerService } = shared;
-  const specBindingService = new SpecBindingService(
-    specPointerService,
-    keyPathService,
-    new MethodExtensionService(
-      schemaDiagnosticService,
-      configModule.keyOwnershipRegistryService,
-      shared.targetAttributeService,
-    ),
-    schemaDiagnosticService,
-  );
   return {
-    specBindingService,
+    specBindingService: new SpecBindingService(
+      specPointerService,
+      keyPathService,
+      new MethodExtensionService(
+        schemaDiagnosticService,
+        configModule.keyOwnershipRegistryService,
+        shared.targetAttributeService,
+      ),
+      schemaDiagnosticService,
+    ),
     clientModelService: new ClientModelService(
       shared.modelNamingService,
       keyPathService,

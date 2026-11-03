@@ -21,6 +21,12 @@ export interface IParameterModel {
   location: ParameterLocation;
   /** The parameter's type. */
   type: TypeReference;
+  /**
+   * The media type a parameter written with `content` instead of `style` is serialised in
+   * (`application/json`, usually), which sends the value as one string of that type; `null` for a
+   * parameter serialised by `style` and for a body field (F19).
+   */
+  contentMediaType: string | null;
   /** Whether the caller must supply it. A path parameter always must. */
   isRequired: boolean;
   /**

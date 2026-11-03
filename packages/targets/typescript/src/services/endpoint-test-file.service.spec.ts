@@ -112,6 +112,7 @@ function buildParameter(
     specPointer: '',
     location,
     type,
+    contentMediaType: null,
     isRequired,
     isPositional: false,
     isSoftRequired: false,

@@ -76,6 +76,7 @@ export class MethodShapeService {
       ...this.listCarriedFieldShapes(method, shape),
       ...this.listBodyShapes(method, shape),
       ...this.listParameterShapes(method, shape),
+      ...this.listContentQueryShapes(method, shape),
       ...this.listLocalNameShapes(method, casing, shape),
     ];
   }
@@ -137,6 +138,29 @@ export class MethodShapeService {
             ),
           ]),
     ];
+  }
+
+  /**
+   * Lists the query parameters written with `content` instead of `style`, which OpenAPI sends as one
+   * string of that media type; the runtime writes a query object as bracketed keys, so sending one
+   * would be a silent mis-encoding (P1, F19).
+   */
+  private listContentQueryShapes(
+    method: IMethodModel,
+    shape: MethodShapeFactory,
+  ): IUnwritableShape[] {
+    return method.parameters
+      .filter(
+        ({ location, contentMediaType }) =>
+          location === ParameterLocation.query && contentMediaType !== null,
+      )
+      .map(({ wireName, contentMediaType, specPointer }) =>
+        shape(
+          UnwritableShapeKind.contentSerialisedQuery,
+          `query parameter ${wireName} is serialised with content (${contentMediaType ?? ''}), not style`,
+          specPointer,
+        ),
+      );
   }
 
   /**

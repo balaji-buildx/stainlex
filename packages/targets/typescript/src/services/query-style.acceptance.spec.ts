@@ -1,0 +1,175 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { UnwritableShapeKind } from '@stainlex/writer-kit';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
+import { compileStrictly } from './typescript-compile.spec-support.js';
+
+const context = { generatorVersion: '0.0.0-test' };
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { typeScriptWriter } = createTypescriptModule();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-query-style-'));
+const stubServer = createStubServer();
+
+/** The package name the generated tests import, which the strict compile maps to the SDK's entry. */
+const packageName = 'acme';
+
+/** A listing with a deepObject `metadata` filter and a comma-separated `ids` array. */
+const specYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Query API, version: 1.0.0 }',
+  'paths:',
+  '  /items:',
+  '    get:',
+  '      parameters:',
+  '        - name: metadata',
+  '          in: query',
+  '          style: deepObject',
+  '          explode: true',
+  '          schema:',
+  '            type: object',
+  '            additionalProperties: { type: string }',
+  '        - name: ids',
+  '          in: query',
+  '          schema: { type: array, items: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+].join('\n');
+
+const configYaml = [
+  'organization: { name: acme }',
+  'environments: { production: https://api.acme.example }',
+  'targets:',
+  `  typescript: { package_name: ${packageName} }`,
+  'resources:',
+  '  items:',
+  '    methods:',
+  '      list: get /items',
+  '',
+].join('\n');
+
+/** A listing whose `filter` query parameter is serialised with `content`, not `style`. */
+const contentSpecYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Query API, version: 1.0.0 }',
+  'paths:',
+  '  /items:',
+  '    get:',
+  '      parameters:',
+  '        - name: filter',
+  '          in: query',
+  '          content:',
+  '            application/json:',
+  '              schema: { type: object, additionalProperties: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+].join('\n');
+
+/** The params the wire tests pass to `items.list`. */
+interface IListParams {
+  metadata?: Record<string, string>;
+  ids?: string[];
+}
+
+/** The part of the generated `src/client.ts` the wire tests import. */
+interface IGeneratedClientModule {
+  Acme: new (options: { baseURL: string; maxRetries: number }) => {
+    items: { list: (params: IListParams) => Promise<unknown> };
+  };
+}
+
+/** Builds the spec's SDK model through the real pipeline. */
+async function buildModel(specText = specYaml): Promise<ISdkModel> {
+  const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
+  const specPath = join(directory, 'openapi.yml');
+  const configPath = join(directory, 'stainless.yml');
+  writeFileSync(specPath, specText);
+  writeFileSync(configPath, configYaml);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [specPath],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the query style spec did not load');
+  }
+  return sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
+    },
+    collector,
+  );
+}
+
+beforeAll(async () => {
+  await stubServer.start();
+});
+
+afterAll(async () => {
+  await stubServer.stop();
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+describe('query style in TypeScript (F19, D41)', () => {
+  it('sends metadata[a]=1 for a deepObject parameter and ids=a,b for an array on the wire', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    stubServer.reset(() => ({ body: {} }));
+    const generated = await importGeneratedClient<IGeneratedClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+
+    await client.items.list({ metadata: { a: '1', b: '2' }, ids: ['a', 'b'] });
+
+    const [request] = stubServer.received;
+    const query = new URL(request?.url ?? '', stubServer.baseUrl).searchParams;
+    expect([...query.entries()]).toEqual([
+      ['metadata[a]', '1'],
+      ['metadata[b]', '2'],
+      ['ids', 'a,b'],
+    ]);
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('refuses a query parameter serialised with content rather than sending it as brackets', async () => {
+    const model = await buildModel(contentSpecYaml);
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
+      {
+        kind: UnwritableShapeKind.contentSerialisedQuery,
+        specPointer: '/paths/~1items/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method items.list: query parameter filter is serialised with content (application/json), not style',
+      },
+    ]);
+  });
+});
