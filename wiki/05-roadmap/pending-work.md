@@ -48,6 +48,7 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 - [ ] D51 hardening: a committed junction or symlink inside the repository that points at a UNC share is
   still realpath'd, so it reaches the network. Follow links one hop at a time with a lexical check per hop
   (M1a fix wave, residual concern 1). Not reachable by a spec edit alone.
+- [ ] `child-process.service.spec.ts` failed once under full-suite load during M1b Task 30 and passed alone and on rerun. Capture the cause if it recurs.
 - [ ] Regenerate `wiki/_exports/`. It has not been regenerated since before M1a.
 
 ### Deferred minors for the final review to triage
