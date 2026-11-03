@@ -63,6 +63,7 @@ names the tasks it binds and says what it costs if it turns out wrong.
 | R31 | 28 | Task 27 gave `LiteralTypeService.renderUnion` a second parameter, an `ITypeRenderer`, because a union writes non-literal variants. Task 28's intersection `U` is rendered through `renderUnion(reference, renderer)`. | None. |
 | R32 | 34, 35 | Task 27 did not split out `union-variant.service.ts`; `union-model.service.ts` stayed under budget. Tasks 34 and 35 edit variant handling in `union-model.service.ts`. | None. |
 | R33 | 29, 30 | After Task 28: Task 29 adds the type position to `buildHeritage`, `renderComposedObject` and `renderComposed`. Task 30 retires both `propertiesWithAdditionalProperties` and the `composition` kind Task 28 keeps for an `allOf` beside `additionalProperties`. `type-declaration.service.ts` is near its budget: split it by responsibility when a task would push it over. | None. |
+| R34 | 40 | After Task 30: a request body with `properties` beside `additionalProperties` is still reported as `jsonBodyWithoutFields` (F19), because `buildParamsDeclaration` has no extras. Task 40 writes it with Task 30's `IndexSignatureService`, or keeps it reported. Task 40 also tests a model-typed positional parameter in the request scope (deferred from Task 29). | None. |
 
 ## Related
 
