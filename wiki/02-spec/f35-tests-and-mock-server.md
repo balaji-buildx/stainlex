@@ -109,6 +109,9 @@ reaches the `generated` branch unnoticed.
   - **Lists:** `max(minItems, 1)` copies of the item's value, cut to `maxItems`; `maxItems: 0` gives `[]`.
   - **Compositions of scalars:** the primitive parts take the strictest bounds and lengths of them all, and
     their format (an integer part makes the value an integer).
+  - **Compositions of lists** (an `allOf` of arrays, written `A[] & B[]`): one list whose items are the
+    compositions of the parts' scalar items, with the largest `minItems` and the smallest `maxItems` of the
+    parts. Items that share no value, or that are not all scalars, are refused as `scalarComposition`.
   - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
     located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
     lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed

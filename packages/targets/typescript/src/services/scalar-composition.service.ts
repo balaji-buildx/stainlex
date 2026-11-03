@@ -1,4 +1,5 @@
 import {
+  type IArrayTypeReference,
   type IPrimitiveTypeReference,
   type IValueConstraintsModel,
   PrimitiveKind,
@@ -11,7 +12,7 @@ import type { IComposedPart } from '../interfaces/i-composed-part.js';
 import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 
 /**
- * Decides what a composition (`allOf`) with a scalar part is, so the type writer's intersection
+ * Decides what a composition (`allOf`) with a scalar part, or of lists only, is, so the type writer's intersection
  * `A & B`, the test value and the refusal of what no value satisfies read one rule.
  *
  * @remarks
@@ -30,14 +31,20 @@ export class ScalarCompositionService {
   resolveScalarComposition(parts: readonly IComposedPart[]): IScalarComposition | null {
     const valueTypes = parts.flatMap((part) => part.valueTypes);
     const scalars = valueTypes.filter((type) => this.isScalarType(type));
-    if (scalars.length === 0) {
-      return null;
-    }
     const hasMembers = parts.some(
       ({ properties, additionalProperties }) =>
         properties.length > 0 || additionalProperties !== null,
     );
     const constrainingTypes = valueTypes.filter((type) => !this.isEmptyObject(type));
+    if (scalars.length === 0) {
+      const lists = constrainingTypes.filter(
+        (type): type is IArrayTypeReference => type.kind === TypeReferenceKind.array,
+      );
+      const [first] = lists;
+      return hasMembers || first === undefined || lists.length < constrainingTypes.length
+        ? null
+        : this.narrowLists(first, lists);
+    }
     if (hasMembers || scalars.length < constrainingTypes.length) {
       return {
         valueType: null,
@@ -45,6 +52,40 @@ export class ScalarCompositionService {
       };
     }
     return this.narrowScalars(scalars);
+  }
+
+  /**
+   * Finds the one list of an intersection of lists (`A[] & B[]`): every part's items must be scalars
+   * that one item satisfies (`narrowScalars`), and the list has at least the largest `minItems` and
+   * at most the smallest `maxItems` of the parts, so a test value respects each part (F35, D41).
+   * Items that are not all scalars are not proved satisfiable together.
+   *
+   * @param first - the first array part, whose other fields the list keeps.
+   * @param lists - every array part of the composition, `first` included.
+   */
+  private narrowLists(
+    first: IArrayTypeReference,
+    lists: readonly IArrayTypeReference[],
+  ): IScalarComposition {
+    const items = lists.map((list) => list.items);
+    if (!items.every((type) => this.isScalarType(type))) {
+      return { valueType: null, refusal: 'its list parts have items that are not all scalars' };
+    }
+    const narrowed = this.narrowScalars(items);
+    if (narrowed.valueType === null) {
+      return { valueType: null, refusal: `its list parts' items conflict: ${narrowed.refusal}` };
+    }
+    const minimums = lists.flatMap(({ minItems }) => (minItems === null ? [] : [minItems]));
+    const maximums = lists.flatMap(({ maxItems }) => (maxItems === null ? [] : [maxItems]));
+    return {
+      valueType: {
+        ...first,
+        items: narrowed.valueType,
+        minItems: minimums.length === 0 ? null : Math.max(...minimums),
+        maxItems: maximums.length === 0 ? null : Math.min(...maximums),
+      },
+      refusal: null,
+    };
   }
 
   /**

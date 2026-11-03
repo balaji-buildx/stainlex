@@ -501,6 +501,56 @@ describe('TestValueService', () => {
       });
     });
 
+    describe('of lists only (an allOf of arrays)', () => {
+      const listOf = (
+        items: IPrimitiveTypeReference,
+        minItems: number | null,
+      ): IArrayTypeReference => ({
+        kind: TypeReferenceKind.array,
+        items,
+        minItems,
+        maxItems: null,
+        isNullable: false,
+        namingOverrides: [],
+      });
+      const listComposition = (...lists: TypeReference[]): IObjectTypeReference =>
+        composedObject({ properties: [], composedModels: [], unmergedTypes: lists });
+
+      it('is the one list every part agrees on, as the intersection of those lists', () => {
+        const composed = listComposition(listOf(text, null), listOf(text, 1));
+
+        expect(
+          service.renderValue(composed, 'hostnames', { ...base(), includesOptional: false }),
+        ).toBe("['hostnames']");
+      });
+
+      it('is refused, not written as {}, when the items of the parts share no value', () => {
+        const letters = (value: string): IEnumTypeReference => ({
+          ...roleEnum,
+          members: [{ value, name: null, description: null, deprecation: null }],
+        });
+        const composed = listComposition(
+          { ...listOf(text, null), items: letters('a') },
+          { ...listOf(text, null), items: letters('b') },
+        );
+        const shapes: IUnwritableShape[] = [];
+        const findings: ITestValueFindings = {
+          shapes,
+          subject: 'parameter tags of method rules.list',
+          specPointer: '/paths/x',
+        };
+
+        service.renderValue(composed, 'tags', { ...base(), findings });
+
+        expect(shapes).toHaveLength(1);
+        expect(shapes[0]?.kind).toBe(UnwritableShapeKind.scalarComposition);
+        expect(shapes[0]?.description).toContain('its enums and constants share no value');
+        expect(() => service.renderValue(composed, 'tags', base())).toThrow(
+          /its enums and constants share no value/,
+        );
+      });
+    });
+
     it("lists a params object's composed entries without the keys the object declares itself", () => {
       const models = [
         {

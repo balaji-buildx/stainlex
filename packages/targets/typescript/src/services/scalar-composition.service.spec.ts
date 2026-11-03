@@ -1,4 +1,5 @@
 import {
+  type IArrayTypeReference,
   type IConstantTypeReference,
   type IEnumTypeReference,
   type IObjectTypeReference,
@@ -89,7 +90,57 @@ const part = (
 describe('ScalarCompositionService', () => {
   it('has no outcome for a composition with no scalar part, which is an object as usual', () => {
     expect(service.resolveScalarComposition([part([])])).toBeNull();
-    expect(service.resolveScalarComposition([part([arrayOfString])])).toBeNull();
+    expect(service.resolveScalarComposition([part([arrayOfString], [idProperty])])).toBeNull();
+  });
+
+  describe('of lists only (an allOf of arrays)', () => {
+    const listOf = (
+      items: TypeReference,
+      minItems: number | null,
+      maxItems: number | null,
+    ): IArrayTypeReference => ({ ...arrayOfString, items, minItems, maxItems });
+
+    it('is the one list of the parts, with the largest minItems and the smallest maxItems', () => {
+      const string = primitive(PrimitiveKind.string);
+      const composed = service.resolveScalarComposition([
+        part([listOf(string, null, 10), listOf(string, 1, null), listOf(string, 2, 5)]),
+      ]);
+
+      expect(composed).toEqual({ valueType: listOf(string, 2, 5), refusal: null });
+    });
+
+    it('narrows the items of the parts to the one scalar they share', () => {
+      const composed = service.resolveScalarComposition([
+        part([listOf(enumOf('a', 'b'), null, null), listOf(enumOf('b', 'c'), null, null)]),
+      ]);
+
+      expect(composed?.valueType).toEqual(listOf(constantOf('b'), null, null));
+    });
+
+    it('refuses lists whose items share no value, or are not scalars', () => {
+      const disjoint = service.resolveScalarComposition([
+        part([listOf(enumOf('a'), null, null), listOf(enumOf('b'), null, null)]),
+      ]);
+      const nested = service.resolveScalarComposition([
+        part([arrayOfString, listOf(arrayOfString, null, null)]),
+      ]);
+
+      expect(disjoint).toEqual({
+        valueType: null,
+        refusal: "its list parts' items conflict: its enums and constants share no value",
+      });
+      expect(nested).toEqual({
+        valueType: null,
+        refusal: 'its list parts have items that are not all scalars',
+      });
+    });
+
+    it('is not decided when a list is composed with a part that is not a list', () => {
+      expect(
+        service.resolveScalarComposition([part([arrayOfString, emptyObject])])?.refusal,
+      ).toBeNull();
+      expect(service.resolveScalarComposition([part([arrayOfString], [idProperty])])).toBeNull();
+    });
   });
 
   it('is the primitive itself when every scalar part is the same primitive kind', () => {

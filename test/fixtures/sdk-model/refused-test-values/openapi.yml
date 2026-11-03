@@ -10,6 +10,13 @@ paths:
         - { name: lookahead, in: query, required: true, schema: { type: string, pattern: '^(?=.*\d)[a-z0-9]+$' } }
         - { name: crossed_lengths, in: query, required: true, schema: { type: string, minLength: 5, maxLength: 3 } }
         - { name: crossed_bounds, in: query, required: true, schema: { type: integer, minimum: 5, maximum: 2 } }
+        - name: disjoint_lists
+          in: query
+          required: true
+          schema:
+            allOf:
+              - { type: array, items: { type: string, enum: [a] } }
+              - { type: array, items: { type: string, enum: [b] } }
       responses:
         '204':
           description: Listed.

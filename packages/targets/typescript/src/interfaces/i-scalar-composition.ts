@@ -1,7 +1,7 @@
 import type { TypeReference } from '@stainlex/sdk-model';
 
 /**
- * What a composition with a scalar part is, as `ComposedTypeService.resolveScalarComposition`
+ * What a composition with a scalar part, or of lists only, is, as `ComposedTypeService.resolveScalarComposition`
  * decides it: a value that satisfies every part, or the reason none can be proved.
  */
 export interface IScalarComposition {
