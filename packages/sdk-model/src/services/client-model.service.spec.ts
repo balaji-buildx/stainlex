@@ -237,13 +237,32 @@ describe('ClientModelService', () => {
     const configPath = join(temporaryDirectory, 'schemes.yml');
     writeFileSync(configPath, configText);
 
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
     const client = await buildClient(
       configPath,
       await withSecuritySchemes({
         KeyAuth: { type: 'apiKey', name: 'X-Api-Key', in: 'header' },
         DigestAuth: { type: 'http', scheme: 'digest' },
       }),
+      findings,
     );
+
+    expect(
+      findings.list().map(({ code, severity, message }) => ({ code, severity, message })),
+    ).toEqual([
+      {
+        code: 'Security/SchemeNotFound',
+        severity: DiagnosticSeverity.error,
+        message:
+          "client_settings.opts.secret.auth.security_scheme names the security scheme Missing, which the spec's components.securitySchemes does not define.",
+      },
+      {
+        code: 'Security/DigestAuthNotSupported',
+        severity: DiagnosticSeverity.warning,
+        message:
+          'DigestAuth uses digest authentication, which is skipped: no credential is sent for it.',
+      },
+    ]);
 
     expect(client.securitySchemes).toEqual([
       {
@@ -341,12 +360,11 @@ describe('ClientModelService', () => {
     expect(findings.list()).toEqual([]);
   });
 
-  it('raises Security/InvalidSchemeRole when a basic scheme has no username option and a password given twice', async () => {
+  it('raises one Security/InvalidSchemeRole for a basic option without a role, and no count error beside it', async () => {
     const findings = new DiagnosticCollector(diagnosticCatalogue);
     const configPath = writeOptionsConfig([
       '    user: { type: string, auth: { security_scheme: BasicAuth } }',
       '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
-      '    pass_again: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
     ]);
 
     await buildClient(
@@ -364,19 +382,54 @@ describe('ClientModelService', () => {
         message:
           'client_settings.opts.user.auth.security_scheme: BasicAuth is a basic scheme, which takes the roles username and password; user supplies value.',
       },
-      {
-        code: 'Security/InvalidSchemeRole',
-        severity: DiagnosticSeverity.error,
-        message:
-          'client_settings.opts.user.auth.security_scheme: BasicAuth needs exactly one option with the role username; 0 supply it.',
-      },
-      {
-        code: 'Security/InvalidSchemeRole',
-        severity: DiagnosticSeverity.error,
-        message:
-          'client_settings.opts.user.auth.security_scheme: BasicAuth needs exactly one option with the role password; 2 supply it.',
-      },
     ]);
+  });
+
+  it.each([
+    {
+      label: 'a basic scheme with a password given twice, at the second option',
+      name: 'BasicAuth',
+      scheme: { type: 'http', scheme: 'basic' } as const,
+      options: [
+        '    user: { type: string, auth: { security_scheme: BasicAuth, role: username } }',
+        '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+        '    pass_again: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+      ],
+      message:
+        'client_settings.opts.pass_again.auth.role: BasicAuth needs exactly one option with the role password; 2 supply it.',
+    },
+    {
+      label: 'an OAuth2 scheme with no client secret, at its first option',
+      name: 'OAuth',
+      scheme: { type: 'oauth2' } as const,
+      options: ['    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }'],
+      message:
+        'client_settings.opts.id.auth.role: OAuth needs exactly one option with the role client_secret; 0 supply it.',
+    },
+  ])('raises Security/InvalidSchemeRole for $label', async ({ name, scheme, options, message }) => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+
+    await buildClient(
+      writeOptionsConfig(options),
+      await withSecuritySchemes({ [name]: scheme }),
+      findings,
+    );
+
+    expect(findings.list().map((finding) => [finding.code, finding.message])).toEqual([
+      ['Security/InvalidSchemeRole', message],
+    ]);
+  });
+
+  it('accepts two value options on one bearer scheme: F11 states no count for it', async () => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = writeOptionsConfig([
+      '    token: { type: string, auth: { security_scheme: BearerAuth } }',
+      '    other: { type: string, auth: { security_scheme: BearerAuth } }',
+    ]);
+
+    await buildClient(configPath, null, findings);
+
+    expect(findings.list()).toEqual([]);
   });
 
   it('raises Security/InvalidSchemeRole at auth.role when a bearer option says username', async () => {

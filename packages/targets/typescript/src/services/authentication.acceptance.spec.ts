@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
@@ -8,7 +9,7 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
@@ -141,6 +142,43 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
   return file.content;
 }
 
+/** The part of a generated client these tests call. */
+interface IGeneratedClient {
+  /** The credentials the client sends on every request. */
+  authHeaders(): Record<string, string | null | undefined>;
+}
+
+/** The part of a generated `src/client.ts` these tests import. */
+interface IGeneratedClientModule {
+  /** The client class, `Acme`. */
+  Acme: new (options: Record<string, string>) => IGeneratedClient;
+}
+
+/**
+ * Writes a generated SDK to a fresh directory, imports its client and builds the headers it would
+ * send for the options given, so a test sees what a request carries rather than the code that
+ * writes it.
+ *
+ * @param files - the writer's output.
+ * @param options - the client's constructor options.
+ * @returns the headers `authHeaders()` returns.
+ */
+async function sendHeaders(
+  files: readonly IOutputFile[],
+  options: Record<string, string>,
+): Promise<Record<string, string | null | undefined>> {
+  const directory = mkdtempSync(join(temporaryDirectory, 'run-'));
+  for (const file of files.filter(({ path }) => path.startsWith('src/'))) {
+    const target = join(directory, file.path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, file.content);
+  }
+  const generated = await vi.importActual<IGeneratedClientModule>(
+    pathToFileURL(join(directory, 'src/client.ts')).href,
+  );
+  return new generated.Acme(options).authHeaders();
+}
+
 /**
  * Asserts that a written SDK compiles as both kinds of consumer (R35).
  *
@@ -178,10 +216,11 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expect(contentOf(files, 'src/client.ts')).toContain(
       `return { Authorization: \`Token \${this.token}\` };`,
     );
+    expect(await sendHeaders(files, { token: 'abc' })).toEqual({ Authorization: 'Token abc' });
     expectCompiles(files);
   });
 
-  it('a bearer scheme without a keyword sends Authorization: Bearer <value>', async () => {
+  it('regression guard: a bearer scheme without a keyword sends Authorization: Bearer <value>', async () => {
     const { files } = await buildSdk({ schemes: bearerScheme, options: [tokenOption] });
 
     expect(contentOf(files, 'src/client.ts')).toContain(
@@ -200,6 +239,9 @@ describe('authentication in TypeScript (F11, F10)', () => {
       `return { Authorization: \`Basic \${this.username}:\${this.password}\` };`,
     );
     expect(client).not.toContain('toBase64');
+    expect(await sendHeaders(files, { username: 'u', password: 'p' })).toEqual({
+      Authorization: 'Basic u:p',
+    });
     expectCompiles(files);
   });
 
@@ -215,6 +257,9 @@ describe('authentication in TypeScript (F11, F10)', () => {
     );
     expect(client).toContain("import { toBase64 } from './internal/base64';");
     expect(contentOf(files, 'src/internal/base64.ts')).toContain('export const toBase64');
+    expect(await sendHeaders(files, { username: 'u', password: 'p' })).toEqual({
+      Authorization: 'Credentials dTpw',
+    });
     expectCompiles(files);
   });
 
@@ -270,7 +315,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expectCompiles(files);
   });
 
-  it('a required option that resolves to no value fails at construction naming its variable', async () => {
+  it('regression guard: a required option that resolves to no value fails at construction naming its variable', async () => {
     const { files } = await buildSdk({
       schemes: bearerScheme,
       options: [
@@ -285,19 +330,69 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
   it.each([
     [
+      'bearer and basic, which both write Authorization',
+      [...bearerScheme, ...basicScheme],
+      [tokenOption, ...basicOptions],
+    ],
+    [
+      'two apiKey headers that differ only by case',
+      [
+        ...apiKeyScheme,
+        '    OtherKey:',
+        '      type: apiKey',
+        '      in: header',
+        '      name: x-api-key',
+      ],
+      [apiKeyOption, '    other_key: { type: string, auth: { security_scheme: OtherKey } }'],
+    ],
+  ])('lists %s for F11 (M2), whatever the edition', async (_label, schemes, options) => {
+    const model = await buildModel({ schemes, options });
+
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.multipleSecuritySchemes,
+    );
+    expect(shape.owner).toBe('F11 (M2)');
+    expect(shape.description).toContain('same header');
+  });
+
+  it('skips a digest scheme: no refusal, no header, and the SDK compiles', async () => {
+    const { model, files } = await buildSdk({
+      schemes: [...bearerScheme, '    DigestAuth:', '      type: http', '      scheme: digest'],
+      options: [
+        tokenOption,
+        '    user: { type: string, auth: { security_scheme: DigestAuth, role: username } }',
+        '    pass: { type: string, auth: { security_scheme: DigestAuth, role: password } }',
+      ],
+    });
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(await sendHeaders(files, { token: 'abc', user: 'u', pass: 'p' })).toEqual({
+      Authorization: 'Bearer abc',
+    });
+    expectCompiles(files);
+  });
+
+  it('lists an apiKey scheme given a scheme_keyword rather than dropping the keyword', async () => {
+    const model = await buildModel({
+      schemes: [...apiKeyScheme, '      x-stainless-auth: { scheme_keyword: Token }'],
+      options: [apiKeyOption],
+    });
+
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.securityScheme,
+    );
+    expect(shape.description).toContain('x-stainless-auth');
+  });
+
+  it.each([
+    [
       'an oauth2 scheme',
       ['    OAuth:', '      type: oauth2', '      flows: {}'],
       [
         '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
         '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
-      ],
-    ],
-    [
-      'a digest scheme',
-      ['    DigestAuth:', '      type: http', '      scheme: digest'],
-      [
-        '    user: { type: string, auth: { security_scheme: DigestAuth, role: username } }',
-        '    pass: { type: string, auth: { security_scheme: DigestAuth, role: password } }',
       ],
     ],
     [

@@ -90,6 +90,7 @@ export class ClientModelService {
     const securitySchemes = this.buildSecuritySchemes(options, context);
     this.reportMissingSecuritySchemes(options, context);
     this.securitySchemeAuthService.reportInvalidRoles(options, securitySchemes, context);
+    this.securitySchemeAuthService.reportDigestSchemes(securitySchemes, context);
     this.securitySchemeAuthService.reportUnappliedConfigAuth(
       options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
       context,

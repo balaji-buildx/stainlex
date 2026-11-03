@@ -10,7 +10,10 @@ import type { SpecPointerService } from '@stainlex/openapi';
 import {
   configRoleByCredentialRole,
   credentialRolesBySchemeKind,
+  exactlyOnceSchemeKinds,
 } from '../constants/credential-roles.constant.js';
+import type { CredentialRole } from '../enums/credential-role.enum.js';
+import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
@@ -105,8 +108,8 @@ export class SecuritySchemeAuthService {
 
   /**
    * Reports `Security/InvalidSchemeRole` (Error) for each option whose `auth.role` its scheme does
-   * not take, and for each role its scheme needs that not exactly one option supplies, so no
-   * credential is sent twice, or not at all, silently (F11, P1).
+   * not take and, for basic and OAuth2 schemes, for each role that not exactly one option supplies
+   * (F11, P1). A digest scheme takes no role: no target writes it.
    *
    * @param options - the client options, in source order.
    * @param schemes - the schemes the options supply, each once.
@@ -118,46 +121,91 @@ export class SecuritySchemeAuthService {
     context: IModelDeclarationContext,
   ): void {
     for (const scheme of schemes) {
+      const roles = credentialRolesBySchemeKind[scheme.kind];
+      if (roles === undefined) {
+        continue;
+      }
       const suppliers = options.filter(
         ({ securitySchemeName }) => securitySchemeName === scheme.name,
       );
-      this.reportRolesNotTaken(scheme, suppliers, context);
-      this.reportRolesNotOnceSupplied(scheme, suppliers, context);
-    }
-  }
-
-  /** Reports each option of a scheme whose role the scheme's kind does not take. */
-  private reportRolesNotTaken(
-    scheme: ISecuritySchemeModel,
-    suppliers: readonly IClientOptionModel[],
-    context: IModelDeclarationContext,
-  ): void {
-    const roles = credentialRolesBySchemeKind[scheme.kind];
-    const roleNames = roles.map((role) => configRoleByCredentialRole[role]).join(' and ');
-    for (const option of suppliers) {
-      if (option.credentialRole !== null && !roles.includes(option.credentialRole)) {
-        this.reportRole(
-          option,
-          `${scheme.name} is a ${scheme.kind} scheme, which takes the roles ${roleNames}; ${option.name} supplies ${configRoleByCredentialRole[option.credentialRole]}.`,
-          context,
-        );
+      const hasRoleNotTaken = this.reportRolesNotTaken(scheme, roles, suppliers, context);
+      if (!hasRoleNotTaken && exactlyOnceSchemeKinds.includes(scheme.kind)) {
+        this.reportRolesNotOnceSupplied(scheme, roles, suppliers, context);
       }
     }
   }
 
-  /** Reports each role a scheme needs that not exactly one of its options supplies. */
+  /**
+   * Reports `Security/DigestAuthNotSupported` (Warning) for each digest scheme: no target writes
+   * it, so no credential is sent for it (F11 "Per-language surface"; stainlex v1 says so on every
+   * target).
+   *
+   * @param schemes - the schemes the options supply, each once.
+   * @param context - the spec's positions and the collector.
+   */
+  reportDigestSchemes(
+    schemes: readonly ISecuritySchemeModel[],
+    context: IModelDeclarationContext,
+  ): void {
+    for (const scheme of schemes.filter(({ kind }) => kind === SecuritySchemeKind.digest)) {
+      context.collector.add({
+        code: 'Security/DigestAuthNotSupported',
+        severity: DiagnosticSeverity.warning,
+        message: `${scheme.name} uses digest authentication, which is skipped: no credential is sent for it.`,
+        location: {
+          spec: this.specPointerService.locateNode(context.spec.positions, scheme.specPointer).spec,
+          config: null,
+        },
+        target: null,
+        fix: null,
+      });
+    }
+  }
+
+  /**
+   * Reports each option of a scheme whose role the scheme's kind does not take.
+   *
+   * @returns whether any option was reported.
+   */
+  private reportRolesNotTaken(
+    scheme: ISecuritySchemeModel,
+    roles: readonly CredentialRole[],
+    suppliers: readonly IClientOptionModel[],
+    context: IModelDeclarationContext,
+  ): boolean {
+    const roleNames = roles.map((role) => configRoleByCredentialRole[role]).join(' and ');
+    let hasRoleNotTaken = false;
+    for (const option of suppliers) {
+      const { credentialRole } = option;
+      if (credentialRole !== null && !roles.includes(credentialRole)) {
+        hasRoleNotTaken = true;
+        this.reportRole(
+          option,
+          `${scheme.name} is a ${scheme.kind} scheme, which takes the roles ${roleNames}; ${option.name} supplies ${configRoleByCredentialRole[credentialRole]}.`,
+          context,
+        );
+      }
+    }
+    return hasRoleNotTaken;
+  }
+
+  /**
+   * Reports each role a scheme needs that not exactly one option supplies, at the second option
+   * that supplies it, or at the scheme's first option when none does.
+   */
   private reportRolesNotOnceSupplied(
     scheme: ISecuritySchemeModel,
+    roles: readonly CredentialRole[],
     suppliers: readonly IClientOptionModel[],
     context: IModelDeclarationContext,
   ): void {
-    const [firstSupplier] = suppliers;
-    for (const role of credentialRolesBySchemeKind[scheme.kind]) {
-      const count = suppliers.filter(({ credentialRole }) => credentialRole === role).length;
-      if (count !== 1 && firstSupplier !== undefined) {
+    for (const role of roles) {
+      const supplying = suppliers.filter(({ credentialRole }) => credentialRole === role);
+      const target = supplying[1] ?? suppliers[0];
+      if (supplying.length !== 1 && target !== undefined) {
         this.reportRole(
-          firstSupplier,
-          `${scheme.name} needs exactly one option with the role ${configRoleByCredentialRole[role]}; ${count} supply it.`,
+          target,
+          `${scheme.name} needs exactly one option with the role ${configRoleByCredentialRole[role]}; ${supplying.length} supply it.`,
           context,
         );
       }

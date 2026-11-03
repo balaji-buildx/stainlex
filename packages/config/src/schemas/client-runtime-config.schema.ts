@@ -1,5 +1,6 @@
 import type { SchemaObject } from 'ajv';
 
+import { credentialRoleNames } from '../constants/credential-role-names.constant.js';
 import {
   anything,
   choice,
@@ -14,7 +15,6 @@ import {
   whole,
 } from '../constants/schema-fragments.constant.js';
 
-const credentialRoles = ['value', 'username', 'password', 'client_id', 'client_secret'];
 const arrayFormats = ['comma', 'repeat', 'indices', 'brackets'];
 
 /**
@@ -85,7 +85,10 @@ const clientOptionSchema: SchemaObject = group(
       'Marks the option as the credentials for a security scheme.',
       {
         security_scheme: text('The scheme this option supplies credentials for.'),
-        role: choice(credentialRoles, 'Which part of the credentials the option supplies.'),
+        role: choice(
+          [...credentialRoleNames],
+          'Which part of the credentials the option supplies.',
+        ),
       },
       ['security_scheme'],
     ),

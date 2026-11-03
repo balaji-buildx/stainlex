@@ -22,6 +22,15 @@ import type { ResourceMethodService } from './resource-method.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
+/**
+ * What the client says about basic credentials sent unencoded: the SDK writes `username:password` as
+ * given, and the `Headers` constructor rejects a character outside Latin-1 when the request is
+ * sent. Stainless's behaviour for such a credential is UNCONFIRMED (D38), so stainlex neither
+ * encodes nor checks it, and says so here.
+ */
+const unencodedBasicDocComment =
+  'The credentials the client sends. `disable_base64` sends the basic pair as `username:password`, unencoded: a character outside Latin-1 makes the request fail when it is sent.';
+
 /** The characters a template literal reads as code: a backslash, a backtick and `${`. */
 const templateSpecialPattern = /[\\`]|\$\{/g;
 
@@ -195,11 +204,14 @@ export class ClientClassService {
    * Writes `authHeaders()`: the credentials each security scheme sends (F11).
    */
   private buildAuthHeadersMember(client: IClientModel, casing: ICasingModel): ITypeScriptMember {
-    const entries = client.securitySchemes.map((scheme) =>
-      this.renderAuthHeader(client, scheme, casing),
+    const entries = client.securitySchemes
+      .filter(({ kind }) => kind !== SecuritySchemeKind.digest)
+      .map((scheme) => this.renderAuthHeader(client, scheme, casing));
+    const hasUnencodedBasic = client.securitySchemes.some(
+      ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && isBase64Disabled,
     );
     return {
-      docComment: null,
+      docComment: hasUnencodedBasic ? unencodedBasicDocComment : null,
       code: `protected authHeaders(): HeadersLike {\nreturn { ${entries.join(', ')} };\n}`,
     };
   }
@@ -253,7 +265,9 @@ export class ClientClassService {
 
   /**
    * Writes `Authorization: <keyword> base64(username:password)`, the keyword being `Basic` unless
-   * replaced, and the pair left unencoded under `disable_base64`.
+   * replaced, and the pair left unencoded under `disable_base64`. An unencoded pair with a
+   * character outside Latin-1 makes `Headers` throw when the request is sent; the generated
+   * `authHeaders()` documents that (UNCONFIRMED against Stainless, D38), and nothing here checks it.
    */
   private renderBasicHeader(
     client: IClientModel,

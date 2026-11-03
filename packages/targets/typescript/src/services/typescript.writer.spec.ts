@@ -10,6 +10,7 @@ import {
   createSdkModelModule,
   type IMethodModel,
   type ISdkModel,
+  type ISecuritySchemeModel,
   type TypeReference,
   ParameterLocation,
   SecuritySchemeKind,
@@ -35,6 +36,23 @@ const fixtureDirectory = fileURLToPath(
 const context = { generatorVersion: '0.0.0-test' };
 /** The 300-level fixture runs the whole spec stage on a large nested schema, which takes seconds. */
 const deepBuildTimeoutMs = 30_000;
+
+/**
+ * Describes a second scheme: an API key in the header `X-Admin-Key`, so it writes a header of its
+ * own beside a bearer scheme's `Authorization`.
+ *
+ * @param scheme - the scheme to copy the spec pointer from.
+ * @returns the API-key scheme `AdminAuth`.
+ */
+function toAdminKeyScheme(scheme: ISecuritySchemeModel): ISecuritySchemeModel {
+  return {
+    ...scheme,
+    name: 'AdminAuth',
+    kind: SecuritySchemeKind.apiKey,
+    apiKeyName: 'X-Admin-Key',
+    apiKeyLocation: ParameterLocation.header,
+  };
+}
 const deepFixtureDirectory = mkdtempSync(join(tmpdir(), 'stainlex-deep-nesting-'));
 
 afterAll(() => {
@@ -539,7 +557,7 @@ describe('TypeScriptWriter', () => {
           ...model.client.options,
           { ...option, name: 'admin_key', securitySchemeName: 'AdminAuth' },
         ],
-        securitySchemes: [scheme, { ...scheme, name: 'AdminAuth' }],
+        securitySchemes: [scheme, toAdminKeyScheme(scheme)],
         isPerEndpointSecurity: true,
       },
     };
