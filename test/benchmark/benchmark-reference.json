@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/cloudflare/api-schemas",
+  "commit": "37e7a4ae9c5123a2c58929a100c42cb4584edc57",
+  "specUrl": "https://raw.githubusercontent.com/cloudflare/api-schemas/37e7a4ae9c5123a2c58929a100c42cb4584edc57/openapi.json",
+  "specSha256": "c6c066c4360a21c4cb8d3e3dc9341e9a8538635e6f804ef6cc8d6700c1eee31a",
+  "specSizeBytes": 26672955,
+  "specCacheFile": "cloudflare-openapi.json",
+  "licence": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2022, Cloudflare",
+  "licenceUrl": "https://raw.githubusercontent.com/cloudflare/api-schemas/37e7a4ae9c5123a2c58929a100c42cb4584edc57/LICENSE",
+  "licenceSha256": "592676dfcb02d7f04827827bfcad212d797bbff401b3c9b5cdf726c6026765c9",
+  "licenceCacheFile": "cloudflare-LICENSE.txt"
+}

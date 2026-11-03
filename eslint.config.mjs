@@ -150,6 +150,9 @@ export default tseslint.config(
       // The parity check's scratch builds (generated SDKs) and its fetched spec, for the same reason.
       'test/parity/.tmp/**',
       'test/parity/.cache/**',
+      // The large-spec benchmark's scratch projects (generated SDKs) and its fetched spec.
+      'test/benchmark/.tmp/**',
+      'test/benchmark/.cache/**',
       // Prose and the wiki's Python scripts are not ESLint's.
       'wiki/**',
     ],
@@ -277,7 +280,11 @@ export default tseslint.config(
 
   // `pnpm parity:fetch` runs under plain Node, outside any reporter, and says where it stored the spec.
   {
-    files: ['test/parity/fetch-spec.ts'],
+    files: [
+      'test/parity/fetch-spec.ts',
+      'test/benchmark/fetch-benchmark-spec.ts',
+      'test/benchmark/run-benchmark.ts',
+    ],
     rules: { 'no-console': 'off' },
   },
 
