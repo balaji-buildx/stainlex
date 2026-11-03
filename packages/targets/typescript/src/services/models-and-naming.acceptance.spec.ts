@@ -250,7 +250,7 @@ describe('models and naming (F7)', () => {
       'inlined/models.yaml',
       configPath,
     );
-    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
 
     expect(shapes).toEqual([]);
     expect(
