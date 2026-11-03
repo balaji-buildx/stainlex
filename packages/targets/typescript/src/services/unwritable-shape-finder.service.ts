@@ -124,6 +124,7 @@ export class UnwritableShapeFinderService {
           )),
       ...this.listResponseShapes(method, subject, responseScope),
       ...this.listMethodConflictShapes(method, subject, requestScope),
+      ...this.listMethodScalarShapes(method, subject, requestScope),
       ...this.parts.namingOverrideShapeService.listMethodShapes(subject, method),
     ];
   }
@@ -168,6 +169,32 @@ export class UnwritableShapeFinderService {
             responseScope,
             specPointer,
           )),
+    ];
+  }
+
+  /**
+   * Lists the compositions of scalars no one value satisfies in what a generated test sends: each
+   * parameter's type and the models the body composes, through everything a test value is written
+   * for. A response-only or unused model is not listed.
+   */
+  private listMethodScalarShapes(
+    method: IMethodModel,
+    subject: string,
+    requestScope: ITypeScope,
+  ): IUnwritableShape[] {
+    const { typeShapeService } = this.parts;
+    return [
+      ...method.parameters.flatMap(({ type, wireName, specPointer }) =>
+        typeShapeService.listRequestScalarShapes(
+          `parameter ${wireName} of ${subject}`,
+          type,
+          specPointer,
+          requestScope,
+        ),
+      ),
+      ...method.paramsComposedModels.flatMap((model) =>
+        typeShapeService.listRequestScalarShapes(subject, model, method.specPointer, requestScope),
+      ),
     ];
   }
 

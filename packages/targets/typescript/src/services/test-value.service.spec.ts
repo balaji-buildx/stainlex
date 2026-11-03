@@ -326,6 +326,11 @@ describe('TestValueService', () => {
     });
 
     describe('of scalars only', () => {
+      const emptyObjectType = composedObject({
+        properties: [],
+        composedModels: [],
+        isEmptyObject: true,
+      });
       const scalarModels = (): ITestValueContext => {
         const { model, ...rest } = base();
         const [template] = model.models;
@@ -344,6 +349,7 @@ describe('TestValueService', () => {
         const models = [
           declared('Uuid', text),
           declared('Kind', roleEnum),
+          declared('Empty', emptyObjectType),
           { ...declared('Slug', null), unmergedTypes: [text] },
         ];
         return {
@@ -380,6 +386,12 @@ describe('TestValueService', () => {
 
         expect(service.renderValue(inlineEnum, 'role', scalarModels())).toBe("'user'");
         expect(service.renderValue(modelEnum, 'role', scalarModels())).toBe("'user'");
+      });
+
+      it('is the string for a string and a model that is a bare empty object', () => {
+        const composed = scalarComposition([modelRef('Empty')], [text]);
+
+        expect(service.renderValue(composed, 'zone', scalarModels())).toBe("'zone'");
       });
 
       it('is the one member two enums share, and refuses two enums that share none', () => {

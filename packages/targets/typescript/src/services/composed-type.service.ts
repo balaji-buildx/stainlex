@@ -213,7 +213,6 @@ export class ComposedTypeService {
       })),
     );
     const conflicts = [
-      ...this.listScalarShapes(subject, written, typeScope, specPointer),
       ...[...new Set(declarations.map(({ wireName }) => wireName))].flatMap((wireName) =>
         this.describeConflict(subject, wireName, declarations, specPointer),
       ),
@@ -261,9 +260,16 @@ export class ComposedTypeService {
 
   /**
    * Lists a composition of scalars that no one value is proved to satisfy, as it is written
-   * `A & B`: a generated test could not send a value that compiles.
+   * `A & B`: a generated test could not send a value that compiles. The caller asks only for a
+   * composition a test fills, so a composition the API only returns is written as it always was.
+   *
+   * @param subject - what the composition is, for example `model Rule`.
+   * @param source - the composed type.
+   * @param scope - where the type is written.
+   * @param specPointer - the spec node that locates a finding, or `null`.
+   * @returns one shape when the composition is refused, else none.
    */
-  private listScalarShapes(
+  listScalarShapes(
     subject: string,
     source: IComposedTypeSource,
     scope: ITypeScope,

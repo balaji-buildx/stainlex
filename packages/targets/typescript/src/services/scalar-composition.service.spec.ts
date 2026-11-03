@@ -1,0 +1,165 @@
+import {
+  type IConstantTypeReference,
+  type IEnumTypeReference,
+  type IObjectTypeReference,
+  type IPrimitiveTypeReference,
+  type IPropertyModel,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { describe, expect, it } from 'vitest';
+
+import { TypePosition } from '../enums/type-position.enum.js';
+import type { IComposedPart } from '../interfaces/i-composed-part.js';
+import { ScalarCompositionService } from './scalar-composition.service.js';
+
+const service = new ScalarCompositionService();
+
+const primitive = (kind: PrimitiveKind): IPrimitiveTypeReference => ({
+  kind: TypeReferenceKind.primitive,
+  primitive: kind,
+  format: null,
+  constraints: null,
+  isNullable: false,
+});
+const enumOf = (...values: string[]): IEnumTypeReference => ({
+  kind: TypeReferenceKind.enum,
+  primitive: PrimitiveKind.string,
+  members: values.map((value) => ({ value, name: null, description: null, deprecation: null })),
+  isNullable: false,
+  isNominal: false,
+  namingOverrides: [],
+});
+const constantOf = (value: string | number | boolean): IConstantTypeReference => ({
+  kind: TypeReferenceKind.constant,
+  value,
+  isNullable: false,
+  isNominal: false,
+});
+const emptyObject: IObjectTypeReference = {
+  kind: TypeReferenceKind.object,
+  properties: [],
+  additionalProperties: null,
+  composedModels: [],
+  unmergedTypes: [],
+  isEmptyObject: true,
+  nestedName: null,
+  isNullable: false,
+  namingOverrides: [],
+  hasArraySuffix: false,
+};
+const arrayOfString: TypeReference = {
+  kind: TypeReferenceKind.array,
+  items: primitive(PrimitiveKind.string),
+  minItems: null,
+  maxItems: null,
+  isNullable: false,
+  namingOverrides: [],
+};
+const idProperty: IPropertyModel = {
+  wireName: 'id',
+  type: primitive(PrimitiveKind.string),
+  isRequired: true,
+  description: null,
+  specPointer: '',
+  paginationPurpose: null,
+  terraform: null,
+};
+
+/** One part of a composition that is only the given non-object types, or has the given members. */
+const part = (
+  valueTypes: readonly TypeReference[],
+  properties: readonly IPropertyModel[] = [],
+): IComposedPart => ({
+  label: 'part',
+  properties,
+  additionalProperties: null,
+  valueTypes,
+  typeScope: {
+    position: TypePosition.request,
+    definitions: new Map(),
+    shadowedGlobalNames: new Set(),
+  },
+});
+
+describe('ScalarCompositionService', () => {
+  it('has no outcome for a composition with no scalar part, which is an object as usual', () => {
+    expect(service.resolveScalarComposition([part([])])).toBeNull();
+    expect(service.resolveScalarComposition([part([arrayOfString])])).toBeNull();
+  });
+
+  it('is the primitive itself when every scalar part is the same primitive kind', () => {
+    const string = primitive(PrimitiveKind.string);
+
+    expect(service.resolveScalarComposition([part([string, string])])).toEqual({
+      valueType: string,
+      refusal: null,
+    });
+  });
+
+  it('counts an integer and a number as one kind, since TypeScript writes both as number', () => {
+    const outcome = service.resolveScalarComposition([
+      part([primitive(PrimitiveKind.integer), primitive(PrimitiveKind.number)]),
+    ]);
+
+    expect(outcome?.refusal).toBeNull();
+  });
+
+  it('refuses scalar parts of different kinds: a string and an integer, a string and a boolean constant', () => {
+    const different = 'its scalar parts are of different types';
+
+    expect(
+      service.resolveScalarComposition([
+        part([primitive(PrimitiveKind.string), primitive(PrimitiveKind.integer)]),
+      ]),
+    ).toEqual({ valueType: null, refusal: different });
+    expect(
+      service.resolveScalarComposition([part([primitive(PrimitiveKind.string), constantOf(true)])]),
+    ).toEqual({ valueType: null, refusal: different });
+  });
+
+  it('is the first member the enums and constants share, as a constant', () => {
+    const shared = service.resolveScalarComposition([
+      part([primitive(PrimitiveKind.string), enumOf('a', 'b'), enumOf('b', 'c'), constantOf('b')]),
+    ]);
+
+    expect(shared).toEqual({ valueType: constantOf('b'), refusal: null });
+  });
+
+  it('refuses enums and constants that share no value', () => {
+    const none = 'its enums and constants share no value';
+
+    expect(service.resolveScalarComposition([part([enumOf('a'), enumOf('b')])])).toEqual({
+      valueType: null,
+      refusal: none,
+    });
+    expect(service.resolveScalarComposition([part([enumOf('a', 'b'), constantOf('z')])])).toEqual({
+      valueType: null,
+      refusal: none,
+    });
+  });
+
+  it('refuses a scalar composed with an array, a union or a part that has properties', () => {
+    const mixed = 'a scalar is composed with an object, array, union or model part';
+    const string = primitive(PrimitiveKind.string);
+
+    expect(service.resolveScalarComposition([part([string, arrayOfString])])).toEqual({
+      valueType: null,
+      refusal: mixed,
+    });
+    expect(service.resolveScalarComposition([part([string]), part([], [idProperty])])).toEqual({
+      valueType: null,
+      refusal: mixed,
+    });
+  });
+
+  it('takes a bare empty object as no constraint: string & {} is the string', () => {
+    const string = primitive(PrimitiveKind.string);
+
+    expect(service.resolveScalarComposition([part([string, emptyObject])])).toEqual({
+      valueType: string,
+      refusal: null,
+    });
+  });
+});

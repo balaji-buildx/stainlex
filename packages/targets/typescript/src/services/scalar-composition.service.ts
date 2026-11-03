@@ -30,7 +30,8 @@ export class ScalarCompositionService {
       ({ properties, additionalProperties }) =>
         properties.length > 0 || additionalProperties !== null,
     );
-    if (hasMembers || scalars.length < valueTypes.length) {
+    const constrainingTypes = valueTypes.filter((type) => !this.isEmptyObject(type));
+    if (hasMembers || scalars.length < constrainingTypes.length) {
       return {
         valueType: null,
         refusal: 'a scalar is composed with an object, array, union or model part',
@@ -83,6 +84,14 @@ export class ScalarCompositionService {
         ? type.primitive
         : typeof (type.kind === TypeReferenceKind.constant ? type.value : '');
     return kind === PrimitiveKind.integer ? PrimitiveKind.number : kind;
+  }
+
+  /**
+   * Whether a type is an `x-stainless-empty-object`, which says nothing about a value: `string & {}`
+   * is the string.
+   */
+  private isEmptyObject(type: TypeReference): boolean {
+    return type.kind === TypeReferenceKind.object && type.isEmptyObject;
   }
 
   /**

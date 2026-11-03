@@ -1,4 +1,5 @@
 import {
+  type IModelTypeReference,
   type IObjectTypeReference,
   type TypeReference,
   TypeReferenceKind,
@@ -7,7 +8,9 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
+import type { IRequestScalarWalk } from '../interfaces/i-request-scalar-walk.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
@@ -84,6 +87,111 @@ export class TypeShapeService implements ITypeShapeLister {
       { typeScope: scope, renderer: this.typeDeclarationService },
       specPointer,
     );
+  }
+
+  /**
+   * Lists the compositions of scalars no one value satisfies in a type a generated test fills: the
+   * type itself, and through its models, aliases, compositions and properties, what
+   * `TestValueService` writes a value for (an array's item, a union's first variant). A composition
+   * only a response or an unused model holds is not listed.
+   *
+   * @param subject - what holds the type, for example `parameter zone of method rules.list`.
+   * @param type - the type of a parameter, or a model the body composes.
+   * @param specPointer - the spec node that locates a finding, or `null`.
+   * @param scope - the request scope the type is sent in.
+   * @returns one shape per refused composition.
+   */
+  listRequestScalarShapes(
+    subject: string,
+    type: TypeReference,
+    specPointer: string | null,
+    scope: ITypeScope,
+  ): IUnwritableShape[] {
+    return this.walkRequestType(type, subject, specPointer, { scope, visitedModels: new Set() });
+  }
+
+  /** Walks one type a test fills, as `TestValueService.renderValue` does. */
+  private walkRequestType(
+    type: TypeReference,
+    subject: string,
+    specPointer: string | null,
+    walk: IRequestScalarWalk,
+  ): IUnwritableShape[] {
+    switch (type.kind) {
+      case TypeReferenceKind.array:
+        return this.walkRequestType(type.items, subject, specPointer, walk);
+      case TypeReferenceKind.union:
+        return type.variants
+          .slice(0, 1)
+          .flatMap((variant) => this.walkRequestType(variant.type, subject, specPointer, walk));
+      case TypeReferenceKind.object:
+        return [
+          ...this.composedTypeService.listScalarShapes(subject, type, walk.scope, specPointer),
+          ...this.walkRequestMembers(type, subject, specPointer, walk),
+        ];
+      case TypeReferenceKind.model:
+        return this.walkRequestModel(type, specPointer, walk);
+      case TypeReferenceKind.primitive:
+      case TypeReferenceKind.enum:
+      case TypeReferenceKind.constant:
+        return [];
+    }
+  }
+
+  /** Walks the properties, the composed models and the unmerged parts of an object or a model. */
+  private walkRequestMembers(
+    source: IComposedTypeSource,
+    subject: string,
+    specPointer: string | null,
+    walk: IRequestScalarWalk,
+  ): IUnwritableShape[] {
+    return [
+      ...source.properties.flatMap((property) =>
+        this.walkRequestType(
+          property.type,
+          subject,
+          property.specPointer === '' ? specPointer : property.specPointer,
+          walk,
+        ),
+      ),
+      ...[...source.composedModels, ...source.unmergedTypes].flatMap((type) =>
+        this.walkRequestType(type, subject, specPointer, walk),
+      ),
+    ];
+  }
+
+  /**
+   * Walks a declared model a test fills, from its params model in the request scope, then as its
+   * spec authors it (a response scope), as `TestValueService.renderModel` does.
+   */
+  private walkRequestModel(
+    reference: IModelTypeReference,
+    specPointer: string | null,
+    walk: IRequestScalarWalk,
+  ): IUnwritableShape[] {
+    const { scope, visitedModels } = walk;
+    const name = this.typePositionService.resolveModelName(reference.name, scope);
+    const definition = scope.definitions.get(name);
+    if (definition === undefined || visitedModels.has(name)) {
+      return [];
+    }
+    visitedModels.add(name);
+    const modelWalk = {
+      scope: this.typePositionService.changePosition(scope, TypePosition.response),
+      visitedModels,
+    };
+    const pointer = definition.specPointer === '' ? specPointer : definition.specPointer;
+    if (definition.aliasOf !== null) {
+      return this.walkRequestModel({ ...reference, name: definition.aliasOf }, pointer, modelWalk);
+    }
+    const subject = `model ${name}`;
+    return [
+      ...this.composedTypeService.listScalarShapes(subject, definition, modelWalk.scope, pointer),
+      ...(definition.nonObjectType === null
+        ? []
+        : this.walkRequestType(definition.nonObjectType, subject, pointer, modelWalk)),
+      ...this.walkRequestMembers(definition, subject, pointer, modelWalk),
+    ];
   }
 
   /** {@inheritDoc ITypeShapeLister.listModelNames} */

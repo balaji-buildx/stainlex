@@ -246,27 +246,46 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     });
   });
 
-  it('refuses an allOf of scalars that no one value satisfies, never writing a failing test value (P5)', async () => {
+  it('refuses, in what a test sends, an allOf of scalars that no one value satisfies (P5)', async () => {
     const { unwritableShapes, files } = await buildCompositionFixture(
       'stainless.yml',
       'refused-scalar-compositions',
     );
-    const refused = (model: string, reason: string): IUnwritableShape => ({
+    const refused = (subject: string, specPointer: string, reason: string): IUnwritableShape => ({
       kind: UnwritableShapeKind.scalarComposition,
-      specPointer: `/components/schemas/${model}`,
+      specPointer,
       configKeyPath: null,
       owner: 'F35 (M2)',
-      description: `model ${model}: ${reason}, so no test value satisfies every part`,
+      description: `${subject}: ${reason}, so no test value satisfies every part`,
     });
+    const model = (name: string, reason: string): IUnwritableShape =>
+      refused(`model ${name}`, `/components/schemas/${name}`, reason);
     const mixed = 'a scalar is composed with an object, array, union or model part';
 
     expect(unwritableShapes).toEqual([
-      refused('StringAndList', mixed),
-      refused('StringAndUnion', mixed),
-      refused('StringAndCount', 'its scalar parts are of different types'),
-      refused('DisjointKinds', 'its enums and constants share no value'),
-      refused('StringAndObject', mixed),
+      model('StringAndList', mixed),
+      model('StringAndUnion', mixed),
+      model('StringAndCount', 'its scalar parts are of different types'),
+      model('DisjointKinds', 'its enums and constants share no value'),
+      model('StringAndObject', mixed),
+      refused(
+        'parameter inline_count of method rules.list',
+        '/paths/~1rules/get/parameters/5',
+        'its scalar parts are of different types',
+      ),
     ]);
     expect(files).toEqual([]);
+  });
+
+  it('writes the same shapes with their types where only a response or no method holds them (P5)', async () => {
+    const { unwritableShapes, files } = await buildCompositionFixture(
+      'response-only.stainless.yml',
+      'refused-scalar-compositions',
+    );
+    const rules = readWritten(files, 'src/resources/rules.ts');
+
+    expect(unwritableShapes).toEqual([]);
+    expect(rules).toContain('export type ResponseOnly = string & number;');
+    expect(rules).toContain('export type Unused = string & Array<string>;');
   });
 });

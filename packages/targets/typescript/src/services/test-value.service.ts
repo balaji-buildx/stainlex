@@ -227,7 +227,7 @@ export class TestValueService {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         'a composition of scalars',
-        scalar.refusal ?? 'no value satisfies every part',
+        `${scalar.refusal ?? 'no value satisfies every part'}; the unwritable-shape finder refuses this before a test value is written, so reaching it is a bug`,
       );
     }
     return this.renderValue(scalar.valueType, name, context) ?? '{}';
