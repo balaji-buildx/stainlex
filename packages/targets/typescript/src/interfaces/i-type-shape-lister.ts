@@ -12,23 +12,17 @@ import type { ITypeScope } from './i-type-scope.js';
  */
 export interface ITypeShapeLister {
   /**
-   * Lists what an object's type would lose: extra properties beside named ones (always, for an
-   * interface), models it composes or parts no object can merge beside extra properties, and an
-   * `x-stainless-empty-object` object, none written before M1b.
+   * Lists what an object's type would lose: an `x-stainless-empty-object` object, none written
+   * before M1b.
    *
    * @param subject - what holds the object, for the descriptions, for example `nested type A.B`.
-   * @param reference - the object's parts.
-   * @param isInterface - whether it is declared as an interface, which cannot hold extra properties.
+   * @param reference - the object.
    * @param specPointer - the spec node that locates the findings, or `null`.
-   * @returns one shape per part it would lose, in that order.
+   * @returns one shape when the object is an empty object, else none.
    */
   listObjectShapes(
     subject: string,
-    reference: Pick<
-      IObjectTypeReference,
-      'additionalProperties' | 'properties' | 'isEmptyObject' | 'composedModels' | 'unmergedTypes'
-    >,
-    isInterface: boolean,
+    reference: Pick<IObjectTypeReference, 'isEmptyObject'>,
     specPointer: string | null,
   ): IUnwritableShape[];
   /**

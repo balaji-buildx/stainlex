@@ -1,4 +1,5 @@
 import type { ComposedTypeService } from '../services/composed-type.service.js';
+import type { IndexSignatureService } from '../services/index-signature.service.js';
 import type { LiteralTypeService } from '../services/literal-type.service.js';
 import type { NestedTypeDeclarationService } from '../services/nested-type-declaration.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
@@ -21,6 +22,8 @@ export interface ITypeDeclarationParts {
   literalTypeService: LiteralTypeService;
   /** Writes `allOf` compositions and intersections. */
   composedTypeService: ComposedTypeService;
+  /** Writes the index signature of an object with properties beside `additionalProperties`. */
+  indexSignatureService: IndexSignatureService;
   /** Names the model a reference is written as in a position. */
   typePositionService: TypePositionService;
 }

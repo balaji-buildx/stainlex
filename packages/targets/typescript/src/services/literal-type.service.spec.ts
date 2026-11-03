@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TypePosition } from '../enums/type-position.enum.js';
 import { ComposedTypeService } from './composed-type.service.js';
+import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -26,6 +27,7 @@ const renderer = new TypeDeclarationService({
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
   literalTypeService: service,
   composedTypeService: new ComposedTypeService(typePositionService),
+  indexSignatureService: new IndexSignatureService(),
   typePositionService,
 });
 const primitive = (kind: PrimitiveKind): IPrimitiveTypeReference => ({

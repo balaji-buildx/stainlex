@@ -1,0 +1,146 @@
+openapi: 3.1.0
+info:
+  title: Extras API
+  version: 1.0.0
+paths:
+  /things:
+    post:
+      operationId: createThing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                metadata:
+                  $ref: '#/components/schemas/Metadata'
+                settings:
+                  type: object
+                  description: Settings of the thing.
+                  required: [card]
+                  properties:
+                    card:
+                      $ref: '#/components/schemas/Card'
+                    retries:
+                      type: integer
+                      description: How many times to retry.
+                    note:
+                      type: [string, 'null']
+                  additionalProperties:
+                    type: string
+      responses:
+        '200':
+          description: The thing.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+                    description: The thing id.
+                  score:
+                    type: integer
+                  details:
+                    type: object
+                    required: [line]
+                    properties:
+                      line:
+                        type: string
+                    additionalProperties:
+                      type: number
+                additionalProperties:
+                  type: string
+  /things/{thing_id}:
+    get:
+      operationId: retrieveThing
+      parameters:
+        - name: thing_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metadata'
+  /extras:
+    get:
+      operationId: listExtras
+      responses:
+        '200':
+          description: The extras.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Base'
+                  - type: object
+                    additionalProperties:
+                      type: string
+  /tags:
+    get:
+      operationId: listTags
+      responses:
+        '200':
+          description: The tags.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tags'
+components:
+  schemas:
+    Metadata:
+      type: object
+      description: Free-form metadata.
+      properties:
+        source:
+          type: string
+          description: Where it came from.
+        revision:
+          type: integer
+        label:
+          type: [string, 'null']
+      required: [label]
+      additionalProperties:
+        type: string
+    Tags:
+      type: object
+      additionalProperties:
+        type: string
+    Base:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    Audited:
+      allOf:
+        - $ref: '#/components/schemas/Base'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: integer
+          additionalProperties:
+            type: string
+    Card:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    CardParam:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string

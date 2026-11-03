@@ -6,6 +6,7 @@ import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
 import { ComposedTypeService } from './services/composed-type.service.js';
+import { IndexSignatureService } from './services/index-signature.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
@@ -166,6 +167,7 @@ function createTypeServices(
     nestedTypeDeclarationService,
     literalTypeService,
     composedTypeService,
+    indexSignatureService: new IndexSignatureService(),
     typePositionService,
   });
   return [

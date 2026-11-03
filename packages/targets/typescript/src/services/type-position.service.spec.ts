@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TypePosition } from '../enums/type-position.enum.js';
 import { ComposedTypeService } from './composed-type.service.js';
+import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -26,6 +27,7 @@ const typeDeclarationService = new TypeDeclarationService({
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
   literalTypeService: new LiteralTypeService(),
   composedTypeService: new ComposedTypeService(typePositionService),
+  indexSignatureService: new IndexSignatureService(),
   typePositionService,
 });
 const text: IPrimitiveTypeReference = {
@@ -145,7 +147,12 @@ describe('TypePositionService and the types written in a position (F7, F21)', ()
   });
 
   it('writes a composed part as its params model, and extends it, in a request', () => {
-    const source = { properties: [], composedModels: [model('Card')], unmergedTypes: [] };
+    const source = {
+      properties: [],
+      additionalProperties: null,
+      composedModels: [model('Card')],
+      unmergedTypes: [],
+    };
 
     expect(typeDeclarationService.renderComposedObject(source, requestScope)).toBe('CardParam');
     expect(typeDeclarationService.renderComposedObject(source, responseScope)).toBe('Card');

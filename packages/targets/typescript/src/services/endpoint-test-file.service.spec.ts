@@ -25,6 +25,7 @@ import { describe, expect, it } from 'vitest';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
 import { ComposedTypeService } from './composed-type.service.js';
+import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
@@ -208,6 +209,7 @@ describe('EndpointTestFileService', () => {
       ),
       literalTypeService: new LiteralTypeService(),
       composedTypeService: new ComposedTypeService(typePositionService),
+      indexSignatureService: new IndexSignatureService(),
       typePositionService,
     }),
     new TestValueService(typeScriptNamingService, new LiteralTypeService(), typePositionService),

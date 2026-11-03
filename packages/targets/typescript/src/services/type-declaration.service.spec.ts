@@ -27,6 +27,7 @@ import { TypePosition } from '../enums/type-position.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { ComposedTypeService } from './composed-type.service.js';
+import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { MethodShapeService } from './method-shape.service.js';
@@ -51,6 +52,7 @@ const typeDeclarationService = new TypeDeclarationService({
   nestedTypeDeclarationService,
   literalTypeService: new LiteralTypeService(),
   composedTypeService: new ComposedTypeService(typePositionService),
+  indexSignatureService: new IndexSignatureService(),
   typePositionService,
 });
 const typeShapeService = new TypeShapeService(
@@ -250,7 +252,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     ).toBe('string');
   });
 
-  it('lists properties beside additionalProperties and an empty object', () => {
+  it('lists an empty object, and writes properties beside additionalProperties without listing them', () => {
     const property = {
       wireName: 'id',
       type: text,
@@ -265,9 +267,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
 
     expect(
       listShapes({ ...emptyObject, properties: [property], additionalProperties: text }),
-    ).toEqual([
-      'propertiesWithAdditionalProperties model Thing, an inline object: properties together with additionalProperties (D41)',
-    ]);
+    ).toEqual([]);
     expect(listShapes({ ...emptyObject, isEmptyObject: true })).toEqual([
       'emptyObject model Thing, an inline object: an x-stainless-empty-object object',
     ]);
@@ -348,19 +348,14 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   });
 
   it('lists what a union variant cannot hold, rather than listing the union', () => {
+    const emptyVariant: IObjectTypeReference = { ...emptyObject, isEmptyObject: true };
     const union: TypeReference = {
       kind: TypeReferenceKind.union,
       variants: [
         { name: 'Plain', type: text, discriminatorValue: null, reference: null },
         {
           name: 'Mixed',
-          type: {
-            ...emptyObject,
-            properties: [
-              { wireName: 'id', type: text, isRequired: true, description: null, ...carriedNone },
-            ],
-            additionalProperties: text,
-          },
+          type: emptyVariant,
           discriminatorValue: null,
           reference: null,
         },
@@ -375,8 +370,8 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         .map(({ kind, description }) => [kind, description]),
     ).toEqual([
       [
-        UnwritableShapeKind.propertiesWithAdditionalProperties,
-        'model Thing, an inline object: properties together with additionalProperties (D41)',
+        UnwritableShapeKind.emptyObject,
+        'model Thing, an inline object: an x-stainless-empty-object object',
       ],
     ]);
   });
@@ -448,6 +443,11 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       noModelsScope,
     );
     const withExtras = { ...address, additionalProperties: text };
+    const [extrasNamespace] = typeDeclarationService.buildNestedNamespaces(
+      'ThingCreateParams',
+      [{ ...property, type: withExtras }],
+      noModelsScope,
+    );
 
     expect(typeDeclarationService.renderType(address, noModelsScope)).toBe(
       'ThingCreateParams.Address',
@@ -459,11 +459,9 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       typeShapeService
         .listNestedShapes('ThingCreateParams', [{ ...property, type: withExtras }], noModelsScope)
         .map(({ kind, description }) => [kind, description]),
-    ).toEqual([
-      [
-        UnwritableShapeKind.propertiesWithAdditionalProperties,
-        'nested type ThingCreateParams.Address: properties together with additionalProperties (D41)',
-      ],
+    ).toEqual([]);
+    expect(extrasNamespace?.members.map(({ code }) => code)).toEqual([
+      'export interface Address {\n/**\n * The street.\n */\nline1: string;\n\n[k: string]: string;\n}',
     ]);
   });
   it('declares a nested object composing a model as a type alias of the intersection', () => {

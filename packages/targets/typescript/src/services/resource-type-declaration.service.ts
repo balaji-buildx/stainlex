@@ -204,6 +204,9 @@ export class ResourceTypeDeclarationService {
       ...definition.properties.flatMap((property) =>
         this.typePositionService.listModelNames(property.type, responseScope),
       ),
+      ...(definition.additionalProperties === null
+        ? []
+        : this.typePositionService.listModelNames(definition.additionalProperties, responseScope)),
       ...(definition.nonObjectType === null
         ? []
         : this.typePositionService.listModelNames(definition.nonObjectType, responseScope)),

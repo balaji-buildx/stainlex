@@ -138,11 +138,12 @@ export class TypeShapeService implements ITypeShapeLister {
   ): IUnwritableShape[] {
     const { additionalProperties, properties } = reference;
     return [
-      ...this.listObjectShapes(`${subject}, an inline object`, reference, false, specPointer),
+      ...this.listObjectShapes(`${subject}, an inline object`, reference, specPointer),
+      ...properties.flatMap((property) =>
+        this.listTypeShapes(property.type, subject, property.specPointer),
+      ),
       ...(additionalProperties === null
-        ? properties.flatMap((property) =>
-            this.listTypeShapes(property.type, subject, property.specPointer),
-          )
+        ? []
         : this.listTypeShapes(additionalProperties, subject, specPointer)),
     ];
   }
@@ -206,39 +207,17 @@ export class TypeShapeService implements ITypeShapeLister {
   /** {@inheritDoc ITypeShapeLister.listObjectShapes} */
   listObjectShapes(
     subject: string,
-    reference: Pick<
-      IObjectTypeReference,
-      'additionalProperties' | 'properties' | 'isEmptyObject' | 'composedModels' | 'unmergedTypes'
-    >,
-    isInterface: boolean,
+    reference: Pick<IObjectTypeReference, 'isEmptyObject'>,
     specPointer: string | null,
   ): IUnwritableShape[] {
-    const { additionalProperties, properties, composedModels, unmergedTypes } = reference;
-    const composedParts = [
-      ...composedModels.map(({ name }) => name),
-      ...unmergedTypes.map(({ kind }) => kind),
-    ];
-    const hasExtraProperties =
-      additionalProperties !== null && (isInterface || properties.length > 0);
-    const reasons: Array<[UnwritableShapeKind, boolean, string]> = [
-      [
-        UnwritableShapeKind.emptyObject,
-        reference.isEmptyObject,
-        'an x-stainless-empty-object object',
-      ],
-      [
-        UnwritableShapeKind.propertiesWithAdditionalProperties,
-        hasExtraProperties,
-        'properties together with additionalProperties (D41)',
-      ],
-      [
-        UnwritableShapeKind.composition,
-        additionalProperties !== null && composedParts.length > 0,
-        `an allOf composition of ${composedParts.join(', ')} beside additionalProperties`,
-      ],
-    ];
-    return reasons.flatMap(([kind, isPresent, reason]) =>
-      isPresent ? [toUnwritableShape(kind, specPointer, `${subject}: ${reason}`)] : [],
-    );
+    return reference.isEmptyObject
+      ? [
+          toUnwritableShape(
+            UnwritableShapeKind.emptyObject,
+            specPointer,
+            `${subject}: an x-stainless-empty-object object`,
+          ),
+        ]
+      : [];
   }
 }

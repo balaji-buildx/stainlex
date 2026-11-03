@@ -27,8 +27,6 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.unnamedParams]: 'F7 (M1b)',
   [UnwritableShapeKind.emptyObject]: 'F19 (M1b)',
   [UnwritableShapeKind.intersection]: 'F21 (M2)',
-  [UnwritableShapeKind.composition]: 'F21 (M1b)',
-  [UnwritableShapeKind.propertiesWithAdditionalProperties]: 'F7 (M1b)',
   [UnwritableShapeKind.nonObjectModel]: 'F21 (M1b)',
   [UnwritableShapeKind.arraySuffix]: 'F21 (M1b)',
   [UnwritableShapeKind.hiddenModel]: 'F21 (M2)',

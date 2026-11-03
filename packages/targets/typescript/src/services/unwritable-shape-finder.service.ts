@@ -141,6 +141,7 @@ export class UnwritableShapeFinderService {
     const fields = method.parameters.filter(({ isPositional }) => !isPositional);
     const paramsSource = {
       properties: typeDeclarationService.toParamsProperties(fields),
+      additionalProperties: null,
       composedModels: paramsComposedModels,
       unmergedTypes: [],
     };
@@ -204,10 +205,17 @@ export class UnwritableShapeFinderService {
     }
     const declared = `response type ${responseTypeName}`;
     return [
-      ...typeShapeService.listObjectShapes(declared, responseType, true, specPointer),
+      ...typeShapeService.listObjectShapes(declared, responseType, specPointer),
       ...responseType.properties.flatMap((property) =>
         typeShapeService.listTypeShapes(property.type, declared, property.specPointer),
       ),
+      ...(responseType.additionalProperties === null
+        ? []
+        : typeShapeService.listTypeShapes(
+            responseType.additionalProperties,
+            declared,
+            specPointer,
+          )),
       ...nestedShapes,
     ];
   }
@@ -303,7 +311,7 @@ export class UnwritableShapeFinderService {
 
   /**
    * Lists what an object model's interface, or its intersection when it composes models, cannot
-   * hold: extra properties, a property its parts declare with different types, its properties'
+   * hold: a property its parts declare with different types, its properties'
    * types, its nested types and how deep they nest.
    */
   private listObjectModelShapes(
@@ -315,16 +323,14 @@ export class UnwritableShapeFinderService {
     const { typeShapeService } = this.parts;
     return [
       // A model with an empty-object schema has it as its nonObjectType, listed above.
-      ...typeShapeService.listObjectShapes(
-        subject,
-        { ...definition, isEmptyObject: false },
-        true,
-        specPointer,
-      ),
+      ...typeShapeService.listObjectShapes(subject, { isEmptyObject: false }, specPointer),
       ...typeShapeService.listConflictShapes(subject, definition, scope, specPointer),
       ...definition.properties.flatMap((property) =>
         typeShapeService.listTypeShapes(property.type, subject, property.specPointer),
       ),
+      ...(definition.additionalProperties === null
+        ? []
+        : typeShapeService.listTypeShapes(definition.additionalProperties, subject, specPointer)),
       ...definition.unmergedTypes.flatMap((type) =>
         typeShapeService.listTypeShapes(type, subject, specPointer),
       ),

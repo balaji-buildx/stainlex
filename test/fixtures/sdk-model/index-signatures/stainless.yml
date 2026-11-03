@@ -1,0 +1,23 @@
+# Objects whose properties sit beside additionalProperties, written with an index signature (task 30).
+edition: 2026-05-06
+organization: { name: extras }
+environments: { production: https://api.extras.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: EXTRAS_API_KEY }
+resources:
+  things:
+    models:
+      metadata: Metadata
+      tags: Tags
+      base: Base
+      audited: Audited
+      card: { openapi_uri: '#/components/schemas/Card', param_model: things.card_param }
+      card_param: CardParam
+    methods:
+      create: post /things
+      retrieve: get /things/{thing_id}
+      list_extras: get /extras
+      list_tags: get /tags
+targets:
+  typescript: { package_name: extras }

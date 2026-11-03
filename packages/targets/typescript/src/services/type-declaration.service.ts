@@ -37,14 +37,14 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  *   literal type (`'model'`), both written by `LiteralTypeService`;
  * - a declared model that is an enum, a constant, a primitive or an array is a type alias
  *   (`export type StopReason = …;`);
- * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`;
+ * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`; a declared
+ *   map model is an interface of only the index signature;
+ * - properties beside `additionalProperties` (D41) are the properties and then an index signature
+ *   (`[k: string]: T`), written by `IndexSignatureService` and widened so it compiles under `strict`;
+ *   `additionalProperties: false` writes none;
  * - an `allOf` composing declared models, and a part no object can merge (`unmergedTypes`), are
  *   written by `ComposedTypeService`: `interface X extends A, B` for a model whose composed models
  *   are all interfaces, else `A & B & { … } & (U)`;
- * - properties beside `additionalProperties` (D41) are never widened to `unknown` or emptied:
- *   `TypeShapeService` lists them for `UnwritableShapeFinderService`, and a
- *   target with any is not written. The writing methods guard against them with
- *   `UnwritableSdkModelException` only where they could not go on.
  *
  * A model with a `param_model` is written as its params model in a request position (F7, F21), so
  * every writing method takes the scope that says where the type is written
@@ -118,8 +118,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     if (this.isComposed(source) && heritage === null) {
       return this.buildTypeAlias(name, docComment, this.renderComposedObject(source, scope));
     }
-    const members = source.properties.map((property) => this.buildPropertyMember(property, scope));
-    return { ...this.buildInterface(name, docComment, members), heritage };
+    return { ...this.buildInterface(name, docComment, this.buildMembers(source, scope)), heritage };
   }
 
   /**
@@ -155,21 +154,13 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     type: TypeReference,
     scope: ITypeScope,
   ): ITypeScriptDeclaration {
-    if (
-      type.kind === TypeReferenceKind.object &&
-      type.additionalProperties === null &&
-      this.isComposed(type)
-    ) {
+    if (type.kind === TypeReferenceKind.object && this.isComposed(type)) {
       const nullable = type.isNullable ? ' | null' : '';
       const composed = this.renderComposedObject(type, scope);
       return this.buildTypeAlias(name, null, `${composed}${nullable}`);
     }
     if (this.isInterfaceResponse(type)) {
-      return this.buildInterface(
-        name,
-        null,
-        type.properties.map((property) => this.buildPropertyMember(property, scope)),
-      );
+      return this.buildInterface(name, null, this.buildMembers(type, scope));
     }
     return this.buildTypeAlias(name, null, this.renderType(type, scope));
   }
@@ -272,6 +263,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   ): ITypeScriptDeclaration {
     const source = {
       properties: this.toParamsProperties(parameters),
+      additionalProperties: null,
       composedModels,
       unmergedTypes: [],
     };
@@ -332,17 +324,18 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Writes an inline object: its properties, a map when it has only `additionalProperties`, or the
-   * intersection when it composes declared models or holds a part no object can merge.
+   * Writes an inline object: its properties and their index signature, a map when it has only
+   * `additionalProperties`, or the intersection when it composes declared models or holds a part no
+   * object can merge.
    */
   private renderObject(reference: IObjectTypeReference, scope: ITypeScope): string {
-    const { properties, additionalProperties } = reference;
-    if (additionalProperties !== null) {
+    const { additionalProperties } = reference;
+    if (additionalProperties !== null && this.parts.indexSignatureService.isMap(reference)) {
       return `${writerGlobalTypeNames.map}<string, ${this.renderType(additionalProperties, scope)}>`;
     }
     return this.parts.composedTypeService.renderComposed(
       reference,
-      this.renderProperties(properties, scope),
+      this.renderProperties(reference, scope),
       this,
       scope,
     );
@@ -350,23 +343,21 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
 
   /** {@inheritDoc ITypeMemberWriter.renderComposedObject} */
   renderComposedObject(source: IComposedTypeSource, scope: ITypeScope): string {
-    const members = this.parts.nestedTypeDeclarationService.renderMembers(
-      source.properties,
-      scope,
-      this,
-    );
+    const members = this.parts.nestedTypeDeclarationService.renderMembers(source, scope, this);
     return this.parts.composedTypeService.renderComposed(source, `{\n${members}\n}`, this, scope);
   }
 
-  /** Writes properties as an object type: `{ id: string; name?: string; }`. */
-  private renderProperties(properties: readonly IPropertyModel[], scope: ITypeScope): string {
-    return `{ ${properties.map((property) => this.buildPropertyMember(property, scope).code).join(' ')} }`;
+  /** Writes properties as an object type: `{ id: string; name?: string; [k: string]: string; }`. */
+  private renderProperties(source: IComposedTypeSource, scope: ITypeScope): string {
+    return `{ ${this.buildMembers(source, scope)
+      .map(({ code }) => code)
+      .join(' ')} }`;
   }
 
   /**
    * Whether a response type is declared as an interface of its properties: a non-nullable object
-   * with no `additionalProperties`, composing no model and holding no part no object can merge; any
-   * other is a type alias.
+   * that is not a map, composing no model and holding no part no object can merge; any other is a
+   * type alias.
    *
    * @param type - the response type.
    * @returns `true` for an interface.
@@ -375,7 +366,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     return (
       type.kind === TypeReferenceKind.object &&
       !type.isNullable &&
-      type.additionalProperties === null &&
+      !this.parts.indexSignatureService.isMap(type) &&
       type.composedModels.length === 0 &&
       type.unmergedTypes.length === 0
     );
@@ -406,6 +397,15 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       docComment: property.description,
       code: `${key}${optionalMarker}: ${this.renderType(property.type, scope)};`,
     };
+  }
+
+  /** {@inheritDoc ITypeMemberWriter.buildMembers} */
+  buildMembers(source: IComposedTypeSource, scope: ITypeScope): ITypeScriptMember[] {
+    const signature = this.parts.indexSignatureService.buildIndexSignature(source, scope, this);
+    return [
+      ...source.properties.map((property) => this.buildPropertyMember(property, scope)),
+      ...(signature === null ? [] : [signature]),
+    ];
   }
 
   /**

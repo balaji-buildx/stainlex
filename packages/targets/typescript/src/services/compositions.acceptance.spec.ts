@@ -200,19 +200,15 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     ]);
   });
 
-  it('lists an allOf beside additionalProperties rather than writing a map that loses Base', async () => {
-    const { unwritableShapes } = await buildCompositionFixture('additional.stainless.yml');
+  it('writes an allOf beside additionalProperties as Base & { [k: string]: unknown }, and compiles', async () => {
+    const { unwritableShapes, files } = await buildCompositionFixture('additional.stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
 
-    expect(unwritableShapes).toEqual([
-      {
-        kind: UnwritableShapeKind.composition,
-        specPointer: '/paths/~1extras/get',
-        configKeyPath: null,
-        owner: 'F21 (M1b)',
-        description:
-          'the response of method accounts.list_extras, an inline object: an allOf composition of Base beside additionalProperties',
-      },
-    ]);
+    expect(unwritableShapes).toEqual([]);
+    expect(accounts).toContain(
+      'export type AccountListExtrasResponse = Base & {\n  [k: string]: unknown;\n};',
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
   it('a conflicting property stays refused, owner F21 (M2)', async () => {

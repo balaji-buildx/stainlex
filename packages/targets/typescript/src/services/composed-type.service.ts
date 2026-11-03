@@ -147,8 +147,8 @@ export class ComposedTypeService {
    * properties, then each part no object can merge in parentheses, as `A & B & { … } & (C | D)`.
    *
    * @param source - the composed type.
-   * @param body - the object of the type's own properties, for example `{ id: string; }`. Left out
-   *   when the type has no property of its own beside other parts.
+   * @param body - the object of the type's own members, for example `{ id: string; }`. Left out
+   *   when the type has no property or extra properties of its own beside other parts.
    * @param renderer - writes each part no object can merge; a union is written through
    *   `LiteralTypeService.renderUnion`, as every union is.
    * @param scope - where the type is written. In a request position a composed model is its params
@@ -161,11 +161,15 @@ export class ComposedTypeService {
     renderer: ITypeRenderer,
     scope: ITypeScope,
   ): string {
-    const { properties, composedModels, unmergedTypes } = this.resolveSource(source, scope);
+    const { properties, additionalProperties, composedModels, unmergedTypes } = this.resolveSource(
+      source,
+      scope,
+    );
     const hasOtherParts = composedModels.length > 0 || unmergedTypes.length > 0;
+    const hasOwnMembers = properties.length > 0 || additionalProperties !== null;
     return [
       ...composedModels.map(({ name }) => name),
-      ...(properties.length > 0 || !hasOtherParts ? [body] : []),
+      ...(hasOwnMembers || !hasOtherParts ? [body] : []),
       ...unmergedTypes.map((type) => `(${renderer.renderType(type, scope)})`),
     ].join(' & ');
   }

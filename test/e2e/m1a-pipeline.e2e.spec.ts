@@ -25,9 +25,9 @@ import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
  * cannot write yet fails only with `Unsupported/NotYetWritten` naming its M1b owner, and a config
  * over the same spec that avoids those shapes builds an SDK whose own tests pass.
  *
- * The fixture's `stainless.yml` binds two methods with three shapes TypeScript cannot write yet: two
- * path parameters, query and body together, and properties beside `additionalProperties`. Its union
- * response, `payment_sources.retrieve`, is written.
+ * The fixture's `stainless.yml` binds two methods with two shapes TypeScript cannot write yet: two
+ * path parameters, and query and body together. Properties beside `additionalProperties` are
+ * written, as an index signature (task 30). Its union response, `payment_sources.retrieve`, is written.
  * `stainless.buildable.yml` is the same config without them, so those endpoints are only
  * `Endpoint/NotConfigured` Notes.
  *
@@ -100,15 +100,10 @@ const buildableUnboundPointers = [
   '/paths/~1internal~1health/get',
 ];
 
-/** The three refusals of the main config's build, in report order, each with its M1b owner. */
+/** The two refusals of the main config's build, in report order, each with its M1b owner. */
 const expectedRefusals: readonly IExpectedRefusal[] = [
   { jsonPointer: '/paths/~1accounts~1{account_id}~1cards~1{card_id}/get', owner: 'F6, F21 (M1b)' },
   { jsonPointer: '/paths/~1cards~1{card_id}~1freeze/post', owner: 'F19 (M1b)' },
-  {
-    jsonPointer:
-      '/paths/~1cards~1{card_id}~1freeze/post/requestBody/content/application~1json/schema/properties/metadata',
-    owner: 'F7 (M1b)',
-  },
 ];
 
 /**

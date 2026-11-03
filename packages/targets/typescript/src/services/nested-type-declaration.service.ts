@@ -1,6 +1,5 @@
 import {
   type IObjectTypeReference,
-  type IPropertyModel,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -8,6 +7,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { INestedTypeDeclaration } from '../interfaces/i-nested-type-declaration.js';
 import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';
@@ -107,27 +107,25 @@ export class NestedTypeDeclarationService {
     if (object.composedModels.length > 0 || object.unmergedTypes.length > 0) {
       return `export type ${name} = ${writer.renderComposedObject(object, scope)};`;
     }
-    return `export interface ${name} {\n${this.renderMembers(object.properties, scope, writer)}\n}`;
+    return `export interface ${name} {\n${this.renderMembers(object, scope, writer)}\n}`;
   }
 
   /**
-   * Writes the properties of an interface or an object type, each after its doc comment.
+   * Writes the members of an interface or an object type, each after its doc comment: the
+   * properties, then the index signature of any extra properties.
    *
-   * @param properties - the properties.
-   * @param scope - where the properties are written.
-   * @param writer - writes each property.
+   * @param source - the object whose members are written.
+   * @param scope - where the members are written.
+   * @param writer - writes each member.
    * @returns the members, separated by a blank line.
    */
-  renderMembers(
-    properties: readonly IPropertyModel[],
-    scope: ITypeScope,
-    writer: ITypeMemberWriter,
-  ): string {
-    return properties
-      .map((property) => {
-        const member = writer.buildPropertyMember(property, scope);
-        return `${this.sourceFileRendererService.renderDocComment(member.docComment)}${member.code}`;
-      })
+  renderMembers(source: IComposedTypeSource, scope: ITypeScope, writer: ITypeMemberWriter): string {
+    return writer
+      .buildMembers(source, scope)
+      .map(
+        (member) =>
+          `${this.sourceFileRendererService.renderDocComment(member.docComment)}${member.code}`,
+      )
       .join('\n\n');
   }
 
@@ -166,10 +164,13 @@ export class NestedTypeDeclarationService {
               ),
             ]
           : []),
-        ...lister.listObjectShapes(subject, object, true, specPointer),
+        ...lister.listObjectShapes(subject, object, specPointer),
         ...object.properties.flatMap((property) =>
           lister.listTypeShapes(property.type, subject, property.specPointer),
         ),
+        ...(object.additionalProperties === null
+          ? []
+          : lister.listTypeShapes(object.additionalProperties, subject, specPointer)),
       ];
     });
   }

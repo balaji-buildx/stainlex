@@ -39,10 +39,6 @@ export enum UnwritableShapeKind {
   emptyObject = 'emptyObject',
   /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',
-  /** An `allOf` composition, or a part no object can merge, beside `additionalProperties`. */
-  composition = 'composition',
-  /** An object with both properties and `additionalProperties`, or a model with `additionalProperties`. */
-  propertiesWithAdditionalProperties = 'propertiesWithAdditionalProperties',
   /** A declared model whose schema is another model: not an object and not a type alias. */
   nonObjectModel = 'nonObjectModel',
   /** A model with the legacy array suffix (`x-stainless-typescript-use-array-suffix`). */

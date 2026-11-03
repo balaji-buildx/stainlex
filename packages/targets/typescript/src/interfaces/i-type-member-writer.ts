@@ -20,6 +20,15 @@ export interface ITypeMemberWriter {
    */
   buildPropertyMember(property: IPropertyModel, scope: ITypeScope): ITypeScriptMember;
   /**
+   * Writes the members of an interface or an object type: one per property in spec order, then the
+   * index signature when the object has extra properties.
+   *
+   * @param source - the object, its model, or its params type.
+   * @param scope - where the object is written.
+   * @returns the members.
+   */
+  buildMembers(source: IComposedTypeSource, scope: ITypeScope): ITypeScriptMember[];
+  /**
    * Writes a composition as the right-hand side of a type alias: the intersection of the composed
    * models, the object of its own properties over several lines with each one's doc comment, and
    * the parts no object can merge.
