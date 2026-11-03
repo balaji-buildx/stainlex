@@ -6,6 +6,13 @@ environments: { production: https://api.acme.example }
 client_settings:
   opts:
     api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+pagination:
+  - name: single_page
+    type: fake_page
+    response:
+      items:
+        type: array
+        x-stainless-pagination-property: { purpose: items, is_top_level_array: true }
 resources:
   $shared:
     models: { address: Address }

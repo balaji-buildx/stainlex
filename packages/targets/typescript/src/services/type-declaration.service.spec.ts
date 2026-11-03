@@ -323,6 +323,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         examples: [],
         requestMediaTypes: [],
         paramsComposedModels: [],
+        pagination: null,
       }),
     ).toEqual([
       {

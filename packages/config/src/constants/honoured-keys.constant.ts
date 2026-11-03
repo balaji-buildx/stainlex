@@ -43,6 +43,10 @@
  * `client_settings.opts.*.auth.role` and `client_settings.opts.*.nullable` are F11's and F10's (M1b task 42):
  * the part of the credentials an option supplies, and whether it may be left out.
  *
+ * The `pagination` keys and a method's `paginated` are F13's (M1b task 43): each scheme, single or in
+ * a list, is read into the SDK model's page schemes, and its `request` and `response` fragments
+ * with their `x-stainless-pagination-property` blocks are checked there.
+ *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
  * copies it under `transforms` when `transforms` is unset, so the same entries are applied
@@ -95,6 +99,22 @@ export const honouredKeys: readonly string[] = [
   'resources.*.methods.*.positional_params',
   'resources.*.methods.*.unwrap_response',
   'resources.*.methods.*.body_param_name',
+  'resources.*.methods.*.paginated',
+  'pagination',
+  'pagination[].name',
+  'pagination[].type',
+  'pagination[].description',
+  'pagination[].request',
+  'pagination[].response',
+  'pagination[].param_location',
+  'pagination[].continue_on_empty_items',
+  'pagination.name',
+  'pagination.type',
+  'pagination.description',
+  'pagination.request',
+  'pagination.response',
+  'pagination.param_location',
+  'pagination.continue_on_empty_items',
   'settings.positional_params',
   'settings.unwrap_response_fields',
   'settings.unwrap_multiproperty_response_fields',

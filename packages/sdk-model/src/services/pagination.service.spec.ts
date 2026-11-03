@@ -1,0 +1,406 @@
+import { paginationTypes } from '@stainlex/config';
+import type { IDiagnostic } from '@stainlex/diagnostics';
+import { describe, expect, it } from 'vitest';
+
+import { PaginationKind } from '../enums/pagination-kind.enum.js';
+import { ParameterLocation } from '../enums/parameter-location.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { ISdkModel } from '../interfaces/i-sdk-model.js';
+import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
+
+/** A cards API: a cursor-id list, a list with no page fields, and a retrieve. */
+const cardsSpec = [
+  'openapi: 3.0.3',
+  'info: { title: Cards, version: 1.0.0 }',
+  'paths:',
+  '  /cards:',
+  '    get:',
+  '      parameters:',
+  '        - { name: limit, in: query, schema: { type: integer } }',
+  '        - { name: starting_after, in: query, schema: { type: string } }',
+  '        - { name: after, in: query, schema: { type: string } }',
+  '      responses:',
+  '        "200":',
+  '          description: A page of cards.',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                type: object',
+  '                required: [data, has_more]',
+  '                properties:',
+  "                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }",
+  '                  has_more: { type: boolean }',
+  '                  next_cursor: { type: string, nullable: true }',
+  '  /cards/{card_id}:',
+  '    get:',
+  '      parameters:',
+  '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+  '      responses:',
+  '        "200":',
+  '          description: A card.',
+  '          content:',
+  '            application/json:',
+  "              schema: { $ref: '#/components/schemas/Card' }",
+  'components:',
+  '  schemas:',
+  '    Card: { type: object, required: [id], properties: { id: { type: string } } }',
+  '',
+].join('\n');
+
+/** A cursor-id scheme that fits `GET /cards`, indented as one item of `pagination`. */
+const cursorIdScheme = [
+  '  - name: cursor_id_page',
+  '    type: cursor_id',
+  '    request:',
+  '      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }',
+  '    response:',
+  '      data:',
+  '        type: array',
+  '        x-stainless-pagination-property: { purpose: items }',
+  '        items:',
+  '          type: object',
+  '          properties:',
+  '            id: { type: string, x-stainless-pagination-property: { purpose: cursor_item_id } }',
+  '      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }',
+];
+
+/** A cursor scheme that also fits `GET /cards`. */
+const cursorScheme = [
+  '  - name: cursor_page',
+  '    type: cursor',
+  '    request:',
+  '      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+  '    response:',
+  '      data: { type: array, x-stainless-pagination-property: { purpose: items } }',
+  '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }',
+];
+
+/**
+ * Builds the cards config.
+ *
+ * @param methods - the `cards` methods, each indented six spaces.
+ * @param pagination - the `pagination` block's lines, or none.
+ * @returns the config.
+ */
+function cardsConfig(methods: readonly string[], pagination: readonly string[]): string {
+  return [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    ...(pagination.length === 0 ? [] : ['pagination:', ...pagination]),
+    'resources:',
+    '  cards:',
+    '    models: { card: Card }',
+    '    methods:',
+    ...methods.map((method) => `      ${method}`),
+    'targets:',
+    '  typescript: { package_name: acme }',
+    '',
+  ].join('\n');
+}
+
+/**
+ * Finds one method of the `cards` resource.
+ *
+ * @param model - the SDK model.
+ * @param name - the method's config name.
+ * @returns the method.
+ */
+function methodOf(model: ISdkModel, name: string): IMethodModel {
+  const method = model.resources
+    .find((resource) => resource.name === 'cards')
+    ?.methods.find((candidate) => candidate.name === name);
+  if (method === undefined) {
+    throw new Error(`cards.${name} was not built`);
+  }
+  return method;
+}
+
+/**
+ * Lists the findings of one code family with where the config locates them.
+ *
+ * @param diagnostics - every finding.
+ * @param pattern - the codes to keep.
+ * @returns `[code, severity, config key path]` triples, in report order.
+ */
+function findingsOf(
+  diagnostics: readonly IDiagnostic[],
+  pattern: RegExp,
+): Array<[string, string, string | undefined]> {
+  return diagnostics
+    .filter(({ code }) => pattern.test(code))
+    .map(({ code, severity, location }) => [code, severity, location.config?.keyPath]);
+}
+
+const paginationFindings =
+  /^(?:Pagination\/|Method\/(?:Matched|Paginated|ExpectedMatch)|Config\/(?:NotYetHonoured|SchemaViolation|UndocumentedKey)|OAS\/Extension)/;
+
+describe('PaginationService: schemes (F13)', () => {
+  it('reads a scheme into the SDK model: kind, location, flag and every purposed property', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: get /cards'],
+        [...cursorIdScheme, '    continue_on_empty_items: true'],
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([]);
+    expect(model.paginationSchemes).toHaveLength(1);
+    const [scheme] = model.paginationSchemes;
+    expect(scheme).toMatchObject({
+      name: 'cursor_id_page',
+      kind: PaginationKind.cursorId,
+      description: null,
+      paramLocation: ParameterLocation.query,
+      continuesOnEmptyItems: true,
+    });
+    expect(
+      scheme?.requestProperties.map(({ path, paginationPurpose }) => [path, paginationPurpose]),
+    ).toEqual([[['starting_after'], 'next_cursor_id_param']]);
+    expect(
+      scheme?.responseProperties.map(({ path, paginationPurpose, isItemField }) => [
+        path,
+        paginationPurpose,
+        isItemField,
+      ]),
+    ).toEqual([
+      [['data'], 'items', false],
+      [['id'], 'cursor_item_id', true],
+      [['has_more'], 'has_next_page', false],
+    ]);
+  });
+
+  it('accepts the single-scheme form, and reads from_header, is_top_level_array, required and param_location', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: get /cards'],
+        [
+          '  name: link_page',
+          '  type: cursor_url',
+          '  param_location: body',
+          '  description: Pages linked by the Link header.',
+          '  request:',
+          '    limit: { type: integer, x-stainless-pagination-property: { purpose: max_per_page, required: true } }',
+          '  response:',
+          '    items: { type: array, x-stainless-pagination-property: { purpose: items, is_top_level_array: true } }',
+          '    next: { type: string, x-stainless-pagination-property: { purpose: cursor_url_field, from_header: Link } }',
+        ],
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([]);
+    const [scheme] = model.paginationSchemes;
+    expect(scheme).toMatchObject({
+      name: 'link_page',
+      kind: PaginationKind.cursorUrl,
+      description: 'Pages linked by the Link header.',
+      paramLocation: ParameterLocation.body,
+    });
+    expect(scheme?.requestProperties[0]).toMatchObject({ wireName: 'limit', isRequired: true });
+    expect(
+      scheme?.responseProperties.map(({ wireName, fromHeader, isTopLevelArray }) => [
+        wireName,
+        fromHeader,
+        isTopLevelArray,
+      ]),
+    ).toEqual([
+      ['items', null, true],
+      ['next', 'Link', false],
+    ]);
+  });
+
+  it('declares the six page kinds the config schema accepts, in the same order', () => {
+    expect(Object.values(PaginationKind)).toEqual(paginationTypes);
+  });
+
+  it('raises Pagination/UnusedPurposeConfig for a purpose the scheme kind does not use', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: get /cards'],
+        [
+          ...cursorScheme,
+          '      offset: { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }',
+        ],
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+      [
+        'Pagination/UnusedPurposeConfig',
+        'error',
+        'pagination[0].response.offset.x-stainless-pagination-property.purpose',
+      ],
+    ]);
+    expect(model.paginationSchemes).toEqual([]);
+  });
+
+  it('raises DuplicatePurpose, UnsupportedItemsSchemaType and ExpectedHasNextPageToBeBoolean at the property', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: get /cards'],
+        [
+          '  - name: broken_page',
+          '    type: cursor',
+          '    request:',
+          '      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+          '      before: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+          '    response:',
+          '      data: { type: object, x-stainless-pagination-property: { purpose: items } }',
+          '      more: { type: string, x-stainless-pagination-property: { purpose: has_next_page } }',
+          '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }',
+        ],
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+      [
+        'Pagination/DuplicatePurpose',
+        'error',
+        'pagination[0].request.before.x-stainless-pagination-property.purpose',
+      ],
+      ['Pagination/UnsupportedItemsSchemaType', 'error', 'pagination[0].response.data.type'],
+      ['Pagination/ExpectedHasNextPageToBeBoolean', 'error', 'pagination[0].response.more.type'],
+    ]);
+  });
+
+  it('raises Pagination/DuplicateName for a second scheme of one name, and keeps the first', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: get /cards'],
+        [
+          ...cursorIdScheme,
+          ...cursorScheme.map((line) => line.replace('cursor_page', 'cursor_id_page')),
+        ],
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+      ['Pagination/DuplicateName', 'warning', 'pagination[1].name'],
+    ]);
+    expect(model.paginationSchemes.map(({ kind }) => kind)).toEqual([PaginationKind.cursorId]);
+  });
+});
+
+describe('PaginationService: matching methods to schemes (F13)', () => {
+  it('paginates list_cards and plain list by the only fitting scheme, with the item type, and leaves retrieve alone', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: get /cards', 'list: get /cards', 'retrieve: get /cards/{card_id}'],
+        cursorIdScheme,
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([]);
+    for (const name of ['list_cards', 'list']) {
+      expect(methodOf(model, name).pagination).toEqual({
+        schemeName: 'cursor_id_page',
+        itemType: { kind: TypeReferenceKind.model, name: 'Card', isNullable: false },
+      });
+    }
+    expect(methodOf(model, 'retrieve').pagination).toBeNull();
+  });
+
+  it('honours paginated: true on another name, and paginated: false on a list method', async () => {
+    const { model } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        [
+          'browse: { endpoint: get /cards, paginated: true }',
+          'list_cards: { endpoint: get /cards, paginated: false }',
+        ],
+        cursorIdScheme,
+      ),
+    );
+
+    expect(methodOf(model, 'browse').pagination?.schemeName).toBe('cursor_id_page');
+    expect(methodOf(model, 'list_cards').pagination).toBeNull();
+  });
+
+  it('raises Method/MatchedMultiplePages when two schemes fit, and takes the first in config order', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(['list_cards: get /cards'], [...cursorScheme, ...cursorIdScheme]),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+      ['Method/MatchedMultiplePages', 'warning', 'resources.cards.methods.list_cards'],
+    ]);
+    expect(methodOf(model, 'list_cards').pagination?.schemeName).toBe('cursor_page');
+  });
+
+  it('pins a scheme with paginated: <name>, so two fitting schemes raise nothing', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: { endpoint: get /cards, paginated: cursor_id_page }'],
+        [...cursorScheme, ...cursorIdScheme],
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([]);
+    expect(methodOf(model, 'list_cards').pagination?.schemeName).toBe('cursor_id_page');
+  });
+
+  it('raises PaginatedWithoutMatchingScheme and ExpectedMatchPaginationScheme when nothing fits', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        [
+          'retrieve: { endpoint: "get /cards/{card_id}", paginated: true }',
+          'fetch: { endpoint: "get /cards/{card_id}", paginated: cursor_id_page }',
+        ],
+        cursorIdScheme,
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+      [
+        'Method/PaginatedWithoutMatchingScheme',
+        'warning',
+        'resources.cards.methods.retrieve.paginated',
+      ],
+      [
+        'Method/ExpectedMatchPaginationScheme',
+        'warning',
+        'resources.cards.methods.fetch.paginated',
+      ],
+    ]);
+    expect(methodOf(model, 'retrieve').pagination).toBeNull();
+  });
+
+  it('raises Pagination/NotConfigured once when a list method meets a config with no scheme', async () => {
+    const withList = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(['list_cards: get /cards', 'list: get /cards'], []),
+    );
+    const withoutList = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(['retrieve: get /cards/{card_id}'], []),
+    );
+
+    expect(findingsOf(withList.diagnostics, paginationFindings)).toEqual([
+      ['Pagination/NotConfigured', 'note', 'resources.cards.methods.list_cards'],
+    ]);
+    expect(withList.model.paginationSchemes).toEqual([]);
+    expect(findingsOf(withoutList.diagnostics, paginationFindings)).toEqual([]);
+  });
+
+  it('honours paginated in x-stainless-method rather than refusing it', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec.replace(
+        '  /cards:\n    get:\n',
+        '  /cards:\n    get:\n      x-stainless-method: { path: cards.browse, paginated: true }\n',
+      ),
+      cardsConfig(['retrieve: get /cards/{card_id}'], cursorIdScheme),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([]);
+    expect(methodOf(model, 'browse').pagination?.schemeName).toBe('cursor_id_page');
+  });
+});

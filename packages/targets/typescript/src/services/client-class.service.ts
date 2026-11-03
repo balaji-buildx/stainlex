@@ -61,12 +61,17 @@ export class ClientClassService {
    * Declares the client class.
    *
    * @param model - the SDK model.
+   * @param listMembers - the page-list helpers, `getAPIList` and `requestAPIList`, written after
+   *   `request()`; none when the SDK has no pagination scheme (F13).
    * @returns the exported class declaration: its options, defaults and machinery, then one
    *   property per written top-level resource, then the client's own written methods.
    * @throws UnwritableSdkModelException for a security scheme with no option to read its
    *   credential from, which `ClientShapeService.listClientShapes` lists first.
    */
-  buildClientClassDeclaration(model: ISdkModel): ITypeScriptDeclaration {
+  buildClientClassDeclaration(
+    model: ISdkModel,
+    listMembers: readonly ITypeScriptMember[],
+  ): ITypeScriptDeclaration {
     const { client } = model;
     return {
       kind: TypeScriptDeclarationKind.class,
@@ -84,6 +89,7 @@ export class ClientClassService {
         this.buildAuthHeadersMember(client, model.casing),
         ...clientHttpHelperMethods.map((verb) => this.buildHttpHelperMember(verb)),
         this.buildRequestMember(client),
+        ...listMembers,
         this.buildStaticsMember(client),
         ...this.resourceLayoutService
           .listWrittenResources(model)
@@ -348,22 +354,35 @@ export class ClientClassService {
    * Writes `request()`, which hands a request and the client's defaults to the runtime.
    */
   private buildRequestMember(client: IClientModel): ITypeScriptMember {
-    const { initialDelayMs, maxDelayMs } = client.retryPolicy;
     return {
       docComment: null,
       code: [
         'request<Rsp>(options: FinalRequestOptions): APIPromise<Rsp> {',
-        'return makeRequest<Rsp>(options, {',
-        'baseURL: this.baseURL,',
-        'headers: this.authHeaders(),',
-        'maxRetries: this.maxRetries,',
-        `initialRetryDelayMs: ${initialDelayMs},`,
-        `maxRetryDelayMs: ${maxDelayMs},`,
-        'timeout: this.timeout,',
-        '});',
+        `return makeRequest<Rsp>(options, ${this.renderRequestDefaults(client)});`,
         '}',
       ].join('\n'),
     };
+  }
+
+  /**
+   * Writes what the client adds to every request it sends: its base URL, authentication, retry
+   * policy and timeout.
+   *
+   * @param client - the client model, whose retry delays are baked in.
+   * @returns the object literal `request()` and `requestAPIList()` hand to the runtime.
+   */
+  renderRequestDefaults(client: IClientModel): string {
+    const { initialDelayMs, maxDelayMs } = client.retryPolicy;
+    return [
+      '{',
+      'baseURL: this.baseURL,',
+      'headers: this.authHeaders(),',
+      'maxRetries: this.maxRetries,',
+      `initialRetryDelayMs: ${initialDelayMs},`,
+      `maxRetryDelayMs: ${maxDelayMs},`,
+      'timeout: this.timeout,',
+      '}',
+    ].join('\n');
   }
 
   /**

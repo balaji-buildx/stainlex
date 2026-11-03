@@ -2,6 +2,7 @@ import type { ICasingModel } from './i-casing-model.js';
 import type { IClientModel } from './i-client-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
 import type { IPackageConstantModel } from './i-package-constant-model.js';
+import type { IPaginationSchemeModel } from './i-pagination-scheme-model.js';
 import type { IReadmeExampleModel } from './i-readme-example-model.js';
 import type { IResourceModel } from './i-resource-model.js';
 import type { ITargetPackageModel } from './i-target-package-model.js';
@@ -48,4 +49,9 @@ export interface ISdkModel {
   docsUrl: string | null;
   /** The README example requests that fit the SDK, resolved to their methods (F34). */
   readmeExamples: readonly IReadmeExampleModel[];
+  /**
+   * The pagination schemes, in config order: every scheme that passed its checks, whether or not a
+   * method returns it (F13). Empty when the config has no `pagination`.
+   */
+  paginationSchemes: readonly IPaginationSchemeModel[];
 }

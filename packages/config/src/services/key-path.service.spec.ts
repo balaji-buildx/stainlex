@@ -31,4 +31,11 @@ describe('KeyPathService', () => {
       ]),
     ).toBe(false);
   });
+
+  it('reads a single pagination scheme as the first item of the list form (F13)', () => {
+    expect(keyPathService.matches('pagination[].name', ['pagination', 'name'])).toBe(true);
+    expect(keyPathService.matches('pagination[].request', ['pagination', 'request'])).toBe(true);
+    expect(keyPathService.matches('pagination[].name', ['pagination', '[1]', 'name'])).toBe(true);
+    expect(keyPathService.matches('environments.*', ['environments', 'name'])).toBe(true);
+  });
 });

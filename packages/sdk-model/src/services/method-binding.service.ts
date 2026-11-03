@@ -40,6 +40,7 @@ export class MethodBindingService {
    * @param context - the build context, whose claimed type names its type names join.
    * @returns the method, with the attributes the config gives it at their neutral values: no alias,
    *   no excluded target, no deprecation, documented. The caller sets them from the method's config.
+   *   It is not paginated: which methods page is decided once the declared models exist (F13).
    */
   bindMethod(
     source: IMethodBindingSource,
@@ -90,6 +91,7 @@ export class MethodBindingService {
       excludedTargets: [],
       deprecation: null,
       isDocumented: true,
+      pagination: null,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
   }

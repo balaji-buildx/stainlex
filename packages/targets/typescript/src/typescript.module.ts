@@ -13,6 +13,9 @@ import { NamingOverrideService } from './services/naming-override.service.js';
 import { NamingOverrideShapeService } from './services/naming-override-shape.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
+import { PageFieldService } from './services/page-field.service.js';
+import { PageNavigationService } from './services/page-navigation.service.js';
+import { PaginationFileService } from './services/pagination-file.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceIndexFileService } from './services/resource-index-file.service.js';
@@ -71,6 +74,10 @@ export function createTypescriptModule(): ITypescriptModule {
       resourceFileService,
     ),
     endpointTestFileService,
+    paginationFileService: createPaginationFileService(
+      typeScriptNamingService,
+      sourceFileRendererService,
+    ),
     resourceFileService,
     resourceIndexFileService: new ResourceIndexFileService(
       resourceLayoutService,
@@ -94,6 +101,26 @@ export function createTypescriptModule(): ITypescriptModule {
     namingOverrideService,
   });
   return { typeScriptWriter, prettierFormatter };
+}
+
+/**
+ * Wires the services that write the page classes (F13) around one shared field-access writer.
+ *
+ * @param typeScriptNamingService - names the classes and writes property keys.
+ * @param sourceFileRendererService - describes the import statements.
+ * @returns the pagination file service.
+ */
+function createPaginationFileService(
+  typeScriptNamingService: TypeScriptNamingService,
+  sourceFileRendererService: SourceFileRendererService,
+): PaginationFileService {
+  const pageNavigationService = new PageNavigationService(typeScriptNamingService);
+  return new PaginationFileService(
+    typeScriptNamingService,
+    new PageFieldService(typeScriptNamingService, pageNavigationService),
+    pageNavigationService,
+    sourceFileRendererService,
+  );
 }
 
 /**

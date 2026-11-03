@@ -26,6 +26,10 @@ import { NestedTypeNamingService } from './services/nested-type-naming.service.j
 import { NormalizerService } from './services/normalizer.service.js';
 import { ObjectModelService } from './services/object-model.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
+import { PaginationMatchService } from './services/pagination-match.service.js';
+import { PaginationPurposeCheckService } from './services/pagination-purpose-check.service.js';
+import { PaginationSchemeService } from './services/pagination-scheme.service.js';
+import { PaginationService } from './services/pagination.service.js';
 import { PrimitiveModelService } from './services/primitive-model.service.js';
 import { PropertyExtensionService } from './services/property-extension.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
@@ -88,6 +92,12 @@ export function createSdkModelModule(
     readmeExampleService: new ReadmeExampleService(keyPathService),
     editionService: configModule.editionService,
     normalizerService: shared.normalizerService,
+    paginationSchemeService: new PaginationSchemeService(
+      shared.propertyExtensionService,
+      new PaginationPurposeCheckService(keyPathService),
+      keyPathService,
+    ),
+    paginationService: new PaginationService(new PaginationMatchService(), keyPathService),
   });
   return { sdkModelBuilderService, modelNamingService };
 }

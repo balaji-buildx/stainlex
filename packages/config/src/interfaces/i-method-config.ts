@@ -3,7 +3,8 @@
  *
  * @remarks
  * Only the keys the SDK model reads are typed here: the variant, the endpoint, the alias target, the
- * per-target inclusion, deprecation and docs keys, and the positional, envelope and body-name keys.
+ * per-target inclusion, deprecation and docs keys, the positional, envelope and body-name keys, and
+ * `paginated` (F13).
  * Every other key of the object form is still reported as not yet honoured by the unhonoured-key
  * report.
  */
@@ -31,4 +32,9 @@ export interface IMethodConfig {
   readonly unwrap_response?: string | boolean;
   /** The argument that holds a request body that is not an object. */
   readonly body_param_name?: string;
+  /**
+   * `true` paginates the method by whichever scheme fits it, a scheme name pins that scheme, and
+   * `false` never paginates it; unset, a `list` or `list_*` method is matched automatically (F13).
+   */
+  readonly paginated?: boolean | string;
 }

@@ -1,0 +1,46 @@
+import { PaginationKind } from '../enums/pagination-kind.enum.js';
+
+/** The purposes every page kind accepts (F13): the items, `has_next_page` and `max_per_page`. */
+export const commonPaginationPurposes: readonly string[] = [
+  'items',
+  'has_next_page',
+  'max_per_page',
+];
+
+/**
+ * The purposes each page kind accepts beyond the common ones, from the config reference's table
+ * (`wiki/03-stainless-reference/config-reference-client-and-runtime.md`). `fake_page` accepts only
+ * the common ones (UNCONFIRMED, D18).
+ */
+export const kindPaginationPurposes: ReadonlyMap<PaginationKind, readonly string[]> = new Map([
+  [
+    PaginationKind.offset,
+    ['offset_count_param', 'offset_total_count_field', 'offset_count_start_field'],
+  ],
+  [
+    PaginationKind.cursor,
+    ['next_cursor_param', 'next_cursor_field', 'previous_cursor_param', 'previous_cursor_field'],
+  ],
+  [PaginationKind.cursorId, ['cursor_item_id', 'next_cursor_id_param', 'previous_cursor_id_param']],
+  [PaginationKind.cursorUrl, ['cursor_url_field']],
+  [
+    PaginationKind.pageNumber,
+    ['page_number_param', 'current_page_number_field', 'total_page_count_field'],
+  ],
+  [PaginationKind.fakePage, []],
+]);
+
+/**
+ * The purposes each page kind cannot page without, the items aside: what fetches the next page.
+ * stainlex does not infer an untagged field's purpose (UNCONFIRMED, D38: Stainless's inference is
+ * not documented), so a scheme without one of these is refused.
+ */
+export const requiredKindPaginationPurposes: ReadonlyMap<PaginationKind, readonly string[]> =
+  new Map([
+    [PaginationKind.offset, ['offset_count_param']],
+    [PaginationKind.cursor, ['next_cursor_param', 'next_cursor_field']],
+    [PaginationKind.cursorId, ['next_cursor_id_param', 'cursor_item_id']],
+    [PaginationKind.cursorUrl, ['cursor_url_field']],
+    [PaginationKind.pageNumber, ['page_number_param']],
+    [PaginationKind.fakePage, []],
+  ]);

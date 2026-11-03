@@ -55,6 +55,14 @@ export type ClientRequestDefaults = RetryPolicy & {
 };
 
 /**
+ * What a sent request produced: its response, body unread, and the options it was sent with.
+ */
+export type APIResponseProps = {
+  response: Response;
+  options: FinalRequestOptions;
+};
+
+/**
  * Sends one logical request, with retries, and resolves to its parsed response body.
  */
 export const makeRequest = <Rsp>(
@@ -62,13 +70,18 @@ export const makeRequest = <Rsp>(
   defaults: ClientRequestDefaults,
 ): APIPromise<Rsp> =>
   new APIPromise<Rsp>((resolve, reject) => {
-    sendRequest<Rsp>(options, defaults).then(resolve, reject);
+    sendRequest(options, defaults)
+      .then((props) => defaultParseResponse<Rsp>(props))
+      .then(resolve, reject);
   });
 
-const sendRequest = async <Rsp>(
+/**
+ * Sends one logical request, with retries, and resolves to its response before the body is read.
+ */
+export const sendRequest = async (
   options: FinalRequestOptions,
   defaults: ClientRequestDefaults,
-): Promise<Rsp> => {
+): Promise<APIResponseProps> => {
   const response = await fetchWithRetries(
     buildURL(defaults.baseURL, options.path, options.query),
     buildRequestInit(options, defaults),
@@ -83,20 +96,32 @@ const sendRequest = async <Rsp>(
       signal: options.signal,
     },
   );
+  return { response, options };
+};
+
+/**
+ * Reads a sent request's response body: JSON when the response says so, else text.
+ */
+export const defaultParseResponse = async <Rsp>(props: APIResponseProps): Promise<Rsp> => {
   try {
-    return await parseResponse<Rsp>(response);
+    return await parseResponse<Rsp>(props.response);
   } catch (error) {
     // The caller's signal stays linked to the request while the body is read, so an abort there
     // surfaces as the abort rather than as a failed read.
-    if (options.signal?.aborted === true) {
+    if (props.options.signal?.aborted === true) {
       throw new APIUserAbortError();
     }
     throw error;
   }
 };
 
+const isAbsoluteURL = (path: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(path);
+
 const buildURL = (baseURL: string, path: string, query: object | undefined | null): string => {
-  const url = new URL(baseURL + (baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
+  const url =
+    isAbsoluteURL(path) ?
+      new URL(path)
+    : new URL(baseURL + (baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
   const entries: Array<[string, unknown]> = Object.entries(query ?? {});
   for (const [name, value] of entries) {
     const encoded = encodeQueryValue(name, value);

@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { paginationRuntimeFilePath } from '../constants/resource-file-paths.constant.js';
+
 /** `runtime/src/`, resolved the same way from `src/services/` and from `dist/services/`. */
 const defaultRuntimeSourceDirectory = fileURLToPath(new URL('../../runtime/src/', import.meta.url));
 
@@ -30,7 +32,9 @@ const errorPlaceholderPattern = /\bStainlexError\b/g;
  * The runtime files are hand-written SDK code shaped like lithic-node v0.143.0, so apart from the two
  * placeholder names they are copied byte for byte. `StainlexClient` becomes the client class
  * (`Acme`), which `core/resource.ts` types its client as; `StainlexError` becomes the root error
- * class (`AcmeError`, F16). The runtime's specs and its client stand-in are left behind.
+ * class (`AcmeError`, F16). The runtime's specs and its client stand-in are left behind, and so is
+ * `core/pagination.ts` in an SDK with no pagination scheme, whose client has no `requestAPIList`
+ * for it to call (F13).
  */
 export class RuntimeFilesService {
   /**
@@ -42,11 +46,14 @@ export class RuntimeFilesService {
    * Reads every runtime file that ships, renamed for one SDK.
    *
    * @param clientClassName - the SDK's client class, for example `Acme`.
+   * @param isPaginated - whether the SDK has a pagination scheme, so ships the page machinery.
    * @returns the files at `src/<path inside runtime/src>`, sorted by path so output order never
    *   depends on the file system (P3).
    */
-  async readRuntimeFiles(clientClassName: string): Promise<IOutputFile[]> {
-    const relativePaths = (await this.listShippedPaths()).sort();
+  async readRuntimeFiles(clientClassName: string, isPaginated: boolean): Promise<IOutputFile[]> {
+    const relativePaths = (await this.listShippedPaths())
+      .filter((path) => isPaginated || path !== paginationRuntimeFilePath)
+      .sort();
     return Promise.all(
       relativePaths.map(async (relativePath) => {
         const content = await readFile(join(this.runtimeSourceDirectory, relativePath), 'utf8');

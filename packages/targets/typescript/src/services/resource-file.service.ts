@@ -5,7 +5,7 @@ import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
-import { topLevelFilePath } from '../constants/resource-file-paths.constant.js';
+import { pagesFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceMethodService } from './resource-method.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -72,6 +72,7 @@ export class ResourceFileService {
         this.importFrom(filePath, 'src/core/resource.ts', ['APIResource']),
         this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
         this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
+        ...this.buildPageImports(filePath, methods, model),
         ...children.map((child) =>
           this.sourceFileRendererService.buildNamespaceImport(
             this.resourceLayoutService.toModuleSpecifier(filePath, child.filePath),
@@ -164,6 +165,7 @@ export class ResourceFileService {
     const methods = this.resourceLayoutService.listWrittenMethods(model.client.methods);
     const typeNames = this.resourceTypeDeclarationService.listMethodTypeNames(methods);
     return [
+      ...this.buildPageImports(clientFilePath, methods, model),
       ...(typeNames.length === 0
         ? []
         : [{ ...this.importFrom(clientFilePath, topLevelFilePath, typeNames), isTypeOnly: true }]),
@@ -173,6 +175,24 @@ export class ResourceFileService {
         model,
       ),
     ];
+  }
+
+  /**
+   * Imports what paginated methods return (F13): `PagePromise` from the runtime, and their page
+   * classes from `src/pages.ts`. None when no method of the file is paginated.
+   */
+  private buildPageImports(
+    fromPath: string,
+    methods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): ITypeScriptImport[] {
+    const pageClassNames = this.resourceMethodService.listPageClassNames(methods, model);
+    return pageClassNames.length === 0
+      ? []
+      : [
+          this.importFrom(fromPath, 'src/core/pagination.ts', ['PagePromise']),
+          this.importFrom(fromPath, pagesFilePath, pageClassNames),
+        ];
   }
 
   /** Imports named bindings of one generated file into another. */

@@ -1,0 +1,22 @@
+organization:
+  name: acme
+pagination:
+  name: page
+  type: cursor
+  param_location: query
+  continue_on_empty_items: true
+  request:
+    after:
+      type: string
+      x-stainless-pagination-property:
+        purpose: next_cursor_param
+  response:
+    next:
+      type: string
+      x-stainless-pagination-property:
+        purpose: next_cursor_field
+        from_header: Link
+  page_size: 10
+targets:
+  typescript:
+    package_name: acme-sdk
