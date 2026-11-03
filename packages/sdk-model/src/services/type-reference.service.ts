@@ -82,8 +82,9 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    * @returns its properties in spec order, its extra-properties type and its composed models.
    * @remarks
    * Only a request body's fields are read this way, so its type carries nothing. When the body is
-   * a `$ref` to a declared model, the model carries the schema's own `x-stainless-naming`; any
-   * other body's is reported as not honoured rather than dropped (P1).
+   * a declared model's schema (a `$ref` to it, possibly through bare `$ref`s), the model carries the
+   * schema's own `x-stainless-naming`; any other body's is reported as not honoured rather than
+   * dropped (P1).
    */
   buildObject(
     schema: IOpenApiSchema,
@@ -92,9 +93,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     written: IOpenApiSchema,
   ): IObjectTypeReference {
     const walk = this.startWalk(location);
-    const isModelSchema =
-      written.$ref !== undefined && context.modelNamesByReference.has(written.$ref);
-    if (!isModelSchema) {
+    if (!this.isDeclaredModelSchema(written, context)) {
       this.parts.schemaExtensionService.reportUncarriedNamingOverrides(
         schema,
         walk.jsonPointer,
@@ -102,6 +101,23 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       );
     }
     return this.parts.objectModelService.buildObject(schema, context, walk, this);
+  }
+
+  /**
+   * Whether a schema is a declared model's: a `$ref` to it, possibly through a chain of bare `$ref`s
+   * (found without reporting, as `findSchema` reads).
+   */
+  private isDeclaredModelSchema(schema: IOpenApiSchema, context: ISchemaContext): boolean {
+    const followedReferences: string[] = [];
+    let current: IOpenApiSchema | null = schema;
+    while (current?.$ref !== undefined && !followedReferences.includes(current.$ref)) {
+      if (context.modelNamesByReference.has(current.$ref)) {
+        return true;
+      }
+      followedReferences.push(current.$ref);
+      current = this.parts.referenceResolverService.lookUp(context.spec, current.$ref);
+    }
+    return false;
   }
 
   /**
@@ -320,6 +336,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (this.isPureUnion(schema)) {
       return this.parts.normalizerService.mergeReferencedUnion(
         this.parts.unionModelService.buildUnion(schema, context, walk, this),
+        schema,
         context,
         walk.jsonPointer,
       );

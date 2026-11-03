@@ -23,6 +23,9 @@ export interface INormalizerParts {
   schemaExtensionService: SchemaExtensionService;
   /** Cases a shared type's name. */
   modelNamingService: ModelNamingService;
-  /** Tells a union's `{type: 'null'}` entry, which makes a reference nullable. */
+  /**
+   * Tells a union's `{type: 'null'}` entry, which makes a reference nullable, and where each of a
+   * union's variants is written.
+   */
   unionModelService: UnionModelService;
 }

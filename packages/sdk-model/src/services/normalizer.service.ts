@@ -131,6 +131,7 @@ export class NormalizerService {
    * Merges the variants of each `$ref`'d union into the union that names it (`inconsistentSimplification`).
    *
    * @param type - the typed union; any other type is returned as it is.
+   * @param schema - the union's schema, whose entries locate the overrides a merge drops.
    * @param context - the schema context, whose `sharedTypes` is `null` under V1.
    * @param jsonPointer - the pointer of the union's schema, which locates the V1 finding.
    * @returns under V1, the union whose variants that `$ref` a union are replaced by that union's
@@ -141,6 +142,7 @@ export class NormalizerService {
    */
   mergeReferencedUnion(
     type: TypeReference,
+    schema: IOpenApiSchema,
     context: ISchemaContext,
     jsonPointer: string,
   ): TypeReference {
@@ -159,11 +161,12 @@ export class NormalizerService {
         fix: useV2Fix,
       },
     );
-    const variants = type.variants.flatMap((variant) => {
+    const variantPointers = this.parts.unionModelService.listVariantPointers(schema, jsonPointer);
+    const variants = type.variants.flatMap((variant, index) => {
       if (!this.isReferencedUnion(variant)) {
         return [variant];
       }
-      this.reportMergedNamingOverrides(variant, jsonPointer, context);
+      this.reportMergedNamingOverrides(variant, variantPointers[index] ?? jsonPointer, context);
       return this.mergeVariants(variant.type, type.discriminatorProperty);
     });
     const isNullable =
@@ -179,11 +182,12 @@ export class NormalizerService {
 
   /**
    * Reports the naming overrides a merge leaves with no carrier (P1): the referenced union's own, at
-   * its schema, and the variant's, at the enclosing union.
+   * its schema, and the variant's (beside its `$ref`), at its entry, so each finding keeps its own
+   * pointer and severity.
    */
   private reportMergedNamingOverrides(
     variant: IReferencedUnionVariant,
-    jsonPointer: string,
+    variantPointer: string,
     context: ISchemaContext,
   ): void {
     const { schemaExtensionService, schemaDiagnosticService } = this.parts;
@@ -192,7 +196,7 @@ export class NormalizerService {
       schemaDiagnosticService.toSchemaPointer(variant.reference),
       context,
     );
-    schemaExtensionService.reportUncarried(variant.namingOverrides, jsonPointer, context);
+    schemaExtensionService.reportUncarried(variant.namingOverrides, variantPointer, context);
   }
 
   /** The variants of a merged union, their discriminator values kept only for the same property. */

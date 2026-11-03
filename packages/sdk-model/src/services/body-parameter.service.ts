@@ -66,7 +66,7 @@ export class BodyParameterService {
       return { parameters: [], bodyParameterName: null, composedModels: [] };
     }
     if (this.typeReferenceService.isObjectSchema(schema)) {
-      return this.buildBodyFields(requestBody, schema, requestContext);
+      return this.buildBodyFields(requestBody, schema, bodySchema, requestContext);
     }
     const bodyParameterName = configuredName ?? fallbackBodyParameterName;
     return {
@@ -109,13 +109,14 @@ export class BodyParameterService {
   private buildBodyFields(
     requestBody: IEndpointBody,
     schema: IOpenApiSchema,
+    written: IOpenApiSchema,
     context: ISchemaContext,
   ): IMethodParameters {
     const body = this.typeReferenceService.buildObject(
       schema,
       context,
       requestBody.schemaLocation,
-      requestBody.jsonSchema ?? schema,
+      written,
     );
     const hasUnnamedParts = body.unmergedTypes.length > 0;
     if (hasUnnamedParts || body.additionalProperties !== null || body.isEmptyObject) {

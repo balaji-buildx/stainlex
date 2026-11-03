@@ -90,6 +90,21 @@ export class UnionModelService {
   }
 
   /**
+   * Lists where each variant of a schema's union is written: its non-null `oneOf`, or else `anyOf`,
+   * entries, in spec order, as `buildUnion` types them.
+   *
+   * @param schema - the union's schema.
+   * @param jsonPointer - the schema's pointer.
+   * @returns one pointer per variant, `<jsonPointer>/<oneOf|anyOf>/<index>`.
+   */
+  listVariantPointers(schema: IOpenApiSchema, jsonPointer: string): string[] {
+    const listKey = schema.oneOf === undefined ? 'anyOf' : 'oneOf';
+    return (schema[listKey] ?? []).flatMap((entry, index) =>
+      this.isNullSchema(entry) ? [] : [`${jsonPointer}/${listKey}/${String(index)}`],
+    );
+  }
+
+  /**
    * Types the non-null entries of a schema's `oneOf`, or else its `anyOf`, in spec order.
    */
   private buildVariantSources(
