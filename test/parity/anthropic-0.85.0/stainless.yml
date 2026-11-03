@@ -9,6 +9,7 @@ client_settings:
     api_key: { type: string, read_env: ANTHROPIC_API_KEY }
 custom_casings:
   pdf: { initialism: true }
+  json: { initialism: true }
 resources:
   messages:
     models:
@@ -25,6 +26,7 @@ resources:
       content_block_start_event: ContentBlockStartEvent
       content_block_stop_event: ContentBlockStopEvent
       direct_caller: DirectCaller
+      json_output_format: JsonOutputFormat
       message: Message
       message_delta_event: MessageDeltaEvent
       message_delta_usage: MessageDeltaUsage

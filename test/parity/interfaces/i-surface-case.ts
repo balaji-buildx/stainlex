@@ -1,6 +1,7 @@
 import type { ParityCaseKind } from '../enums/parity-case-kind.enum.js';
 import type { SurfaceCheck } from '../enums/surface-check.enum.js';
 import type { IParityCaseBase } from './i-parity-case-base.js';
+import type { ISurfaceExpectation } from './i-surface-expectation.js';
 
 /**
  * A check of the generated SDK's exported type names against the real SDK's `api.md`.
@@ -21,4 +22,6 @@ export interface ISurfaceCase extends IParityCaseBase {
    * matches `Beta > Messages > Batches`.
    */
   headings: readonly string[];
+  /** What the headings must yield, checked before the case's own check. */
+  expected: ISurfaceExpectation;
 }

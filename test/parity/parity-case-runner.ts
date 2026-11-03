@@ -1,4 +1,4 @@
-import { expect, type TestContext } from 'vitest';
+import { expect } from 'vitest';
 
 import { ParityCaseKind } from './enums/parity-case-kind.enum.js';
 import type { IBuildRun } from './interfaces/i-build-run.js';
@@ -49,25 +49,25 @@ export class ParityCaseRunner {
    * Runs one case.
    *
    * @param parityCase - the case.
-   * @param annotate - records what a case counts on its test, for the verbose report.
+   * @returns a note for the case's test to record (a surface case's counts), or `null`.
    * @throws an assertion error or an error saying why the case does not hold.
    */
-  async run(parityCase: ParityCase, annotate: TestContext['annotate']): Promise<void> {
+  async run(parityCase: ParityCase): Promise<string | null> {
     if ('plannedWork' in parityCase) {
       throw new Error(`Not built yet: ${parityCase.plannedWork}.`);
     }
     switch (parityCase.kind) {
       case ParityCaseKind.wire:
         await this.wireRunner.run(parityCase);
-        return;
+        return null;
       case ParityCaseKind.refuse:
         await this.runRefusal(parityCase);
-        return;
+        return null;
       case ParityCaseKind.surface:
-        await this.surfaceRunner.run(parityCase, annotate);
-        return;
+        return this.surfaceRunner.run(parityCase);
       case ParityCaseKind.build:
         this.assertAdaptedBuildPassed();
+        return null;
     }
   }
 

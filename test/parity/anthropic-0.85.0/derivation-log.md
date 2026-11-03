@@ -54,15 +54,20 @@ their full path (`Messages > Batches` is not `Beta > Messages > Batches`).
 
 | Heading | Methods kept | Types listed | Kept as models | Dropped (no component) |
 |---|---|---|---|---|
-| `Messages` | `create: post /v1/messages`, `count_tokens: post /v1/messages/count_tokens` | 167 (164 distinct) | 46 | 118 |
+| `Messages` | `create: post /v1/messages`, `count_tokens: post /v1/messages/count_tokens` | 167 (164 distinct) | 47 | 117 |
 | `Messages > Batches` | `retrieve: get /v1/messages/batches/{message_batch_id}` | 9 | 2 | 7 |
 | `Models` | unchanged from M0 | 7 | 7 | 0 |
 
 - **Methods.** Only the methods the M1 wire cases call are kept. `stream` has no endpoint and is a
   hand-written helper. The other five `batches` methods (`create`, `list`, `delete`, `cancel`, `results`)
   wait for later milestones: `results` answers JSONL (F14) and `list` is paginated (F13).
-- **Models.** A name is kept when the unadapted spec has a component of that exact name. Its value is that
-  component's name, and its key is the snake_case of the name. Models are listed in `api.md` order.
+- **Models.** A name is kept when the unadapted spec has a component that names it: one of the same name,
+  or one that differs from it only in the case of letters inside the `api.md` name's runs of capitals,
+  since that difference is the initialism a casing declares (D53). The value is the component's name, and
+  the key is the snake_case of the `api.md` name. Models are listed in `api.md` order. One name is kept by
+  the case rule: `JSONOutputFormat`, whose component is `JsonOutputFormat` (`json_output_format:
+  JsonOutputFormat`). `ToolSearchToolBm25_20251119` is not: its component is
+  `ToolSearchToolBM25_20251119`, and `api.md` shows no run of capitals where the two differ.
 - **A name listed twice is kept once.** `Messages` lists `MessageDeltaEvent`, `ContentBlockStartEvent`
   and `ContentBlockStopEvent` twice (once among the types, once among the stream-event aliases at the end).
 - **snake_case keys.** A name is split into words at each capitalised word (`Base64ImageSource` is
@@ -74,16 +79,17 @@ their full path (`Messages > Batches` is not `Beta > Messages > Batches`).
 
 ### Casings (D53)
 
-Each run of capitals in a kept model's name is checked against Stainless's default initialism set
-(Stainless config reference, `custom_casings`; Q26). A run not in the set is declared as
-`custom_casings.<term>: { initialism: true }`.
+Each run of capitals in an in-scope `api.md` name, whether or not the name is kept as a model, is checked
+against Stainless's default initialism set (Stainless config reference, `custom_casings`; Q26). A run
+not in the set is declared as `custom_casings.<term>: { initialism: true }`.
 
 | Run | Names that show it | In the default set? | Declared |
 |---|---|---|---|
 | `PDF` | `Base64PDFSource`, `URLPDFSource` | no (Q26) | `pdf: { initialism: true }` |
 | `URL` | `URLImageSource`, `URLPDFSource` | yes | nothing |
+| `JSON` | `InputJSONDelta`, `JSONOutputFormat` | no: the set has `jsonl`, not `json` | `json: { initialism: true }` |
 
-`JSON` (`InputJSONDelta`, `JSONOutputFormat`) and `MCP` (only under `Beta`) show runs too, but only on
-names with no spec component, which the derived config never declares, so they are not declared.
-Without the `pdf` entry, stainlex writes `Base64PdfSource` and `URLPdfSource`; the surface case
-`surface.acronym-casing` fails on exactly those spellings.
+`MCP` shows a run only under `Beta`, outside the M1 headings, so it is not declared. Without the `pdf`
+entry, stainlex writes `Base64PdfSource` and `URLPdfSource`. Without the `json` entry and the
+`json_output_format` model, `JSONOutputFormat` is not exported. `surface.acronym-casing` fails on
+exactly these.

@@ -87,17 +87,30 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
   }
 
   /**
-   * Runs a case that is not due yet, and fails only if it holds.
+   * Runs a case that is due, and records the note it returns on its test, where the verbose report
+   * prints it.
    *
    * @param parityCase - the case.
-   * @param annotate - the test's annotate function, passed to the case.
+   * @param annotate - the test's annotate function.
    */
-  async function runAsExpectedFailure(
+  async function runDueCase(
     parityCase: ParityCase,
     annotate: TestContext['annotate'],
   ): Promise<void> {
+    const note = await requireCaseRunner().run(parityCase);
+    if (note !== null) {
+      await annotate(note);
+    }
+  }
+
+  /**
+   * Runs a case that is not due yet, and fails only if it holds.
+   *
+   * @param parityCase - the case.
+   */
+  async function runAsExpectedFailure(parityCase: ParityCase): Promise<void> {
     const hasPassed = await requireCaseRunner()
-      .run(parityCase, annotate)
+      .run(parityCase)
       .then(
         () => true,
         () => false,
@@ -154,15 +167,11 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
         if (parityCase.needsRealConfig) {
           it.skip(`${parityCase.id} (needs the real Stainless config)`, () => undefined);
         } else if (isReachedBy(milestone)) {
-          it(
-            parityCase.id,
-            ({ annotate }) => requireCaseRunner().run(parityCase, annotate),
-            caseTimeoutMs,
-          );
+          it(parityCase.id, ({ annotate }) => runDueCase(parityCase, annotate), caseTimeoutMs);
         } else {
           it(
             `${parityCase.id} (expected failure)`,
-            ({ annotate }) => runAsExpectedFailure(parityCase, annotate),
+            () => runAsExpectedFailure(parityCase),
             caseTimeoutMs,
           );
         }

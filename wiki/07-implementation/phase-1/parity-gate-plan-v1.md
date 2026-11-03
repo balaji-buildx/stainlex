@@ -198,3 +198,25 @@ The v1 text above is kept. These changes came out of building M0:
   as `needsRealConfig`. Vitest counts 40 passed and 2 skipped. No owning-package fix was needed: the four
   M1 wire cases and the build passed at the first run of the widened config, and the only failures were
   the two surface cases, which failed on the casing until `pdf` was declared.
+- **Task 45 fix round 1 (2026-11-04).**
+  - D53 covers every run of capitals in an in-scope `api.md` name. So `json` is declared as well
+    (`custom_casings: { pdf: …, json: { initialism: true } }`): the default set has `jsonl` but not `json`,
+    and `InputJSONDelta` and `JSONOutputFormat` show the run.
+  - The derivation keeps a name whose component differs from it only in the case of letters inside its
+    runs of capitals. That adds `json_output_format: JsonOutputFormat`, which the real SDK exports as
+    `JSONOutputFormat`.
+  - The surface cases now check 56 names and exclude 124, and they assert both counts. They also assert
+    the four checked names with a run of capitals: `Base64PDFSource`, `JSONOutputFormat`,
+    `URLImageSource` and `URLPDFSource`.
+  - A unit spec beside the runner, `parity-workspace.spec.ts`, pins both `api.md` refusals and the
+    `pnpm parity:fetch` text. `pnpm test:parity` now counts 42 passed and 2 skipped. The parity cases are
+    unchanged: 23 M0 and 6 M1 pass.
+- **The R17 erratum expectations** (proof plan errata, Task 45) are re-derived only as far as `api.md`
+  reaches. The surface cases check top-level names only, so they do not exercise three rules:
+  - nested array items named for the singular of their property;
+  - array-response items named `<Response>Item`;
+  - inline union variants declared as namespace members.
+
+  No in-scope `api.md` name is one of these. The generated M1 surface does write union variants as
+  namespace members (`export namespace ContentBlock`). The acme `exported-type-names.json` that pins all
+  three rules stays Task 33's (R17).

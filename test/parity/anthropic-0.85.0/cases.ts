@@ -13,6 +13,7 @@ import type { IMessageCreateBody } from '../interfaces/i-message-create-body.js'
 import type { IPlannedCase } from '../interfaces/i-planned-case.js';
 import type { IRefuseCase } from '../interfaces/i-refuse-case.js';
 import type { ISurfaceCase } from '../interfaces/i-surface-case.js';
+import type { ISurfaceExpectation } from '../interfaces/i-surface-expectation.js';
 import type { IWireCase } from '../interfaces/i-wire-case.js';
 import type { ParityCase } from '../parity-case.js';
 import { perRequestHeaderName } from '../wire-comparison.js';
@@ -407,6 +408,16 @@ const laterWireCases: readonly IWireCase[] = [
 const m1ApiMdHeadings: readonly string[] = ['Messages', 'Messages > Batches', 'Models'];
 
 /**
+ * What the M1 headings yield from the pinned `api.md` and spec (derivation log, M1 row): 56 names a
+ * spec component names, 124 that none does, and the four checked names with a run of capitals.
+ */
+const m1SurfaceExpectation: ISurfaceExpectation = {
+  checkedNameCount: 56,
+  excludedNameCount: 124,
+  initialismNames: ['Base64PDFSource', 'JSONOutputFormat', 'URLImageSource', 'URLPDFSource'],
+};
+
+/**
  * M1 surface cases: the generated SDK exports the `api.md` type names of the resources the derived
  * config builds, with Stainless's casing (parity gate plan §5, M1; proof plan Review Focus 1 and 2).
  */
@@ -418,6 +429,7 @@ const m1SurfaceCases: readonly ISurfaceCase[] = [
     needsRealConfig: false,
     check: SurfaceCheck.apiMdTypeNames,
     headings: m1ApiMdHeadings,
+    expected: m1SurfaceExpectation,
   },
   {
     id: 'surface.acronym-casing',
@@ -426,6 +438,7 @@ const m1SurfaceCases: readonly ISurfaceCase[] = [
     needsRealConfig: false,
     check: SurfaceCheck.acronymCasing,
     headings: m1ApiMdHeadings,
+    expected: m1SurfaceExpectation,
   },
 ];
 
