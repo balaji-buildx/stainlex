@@ -2,6 +2,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
+import { SchemaDirection } from '../enums/schema-direction.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
@@ -201,25 +202,41 @@ export class ObjectModelService {
     builder: ISchemaTypeBuilder,
   ): IPropertyModel[] {
     const required = schema.required ?? [];
-    return Object.entries(schema.properties ?? {}).map(([wireName, node]) => {
-      const propertyWalk = builder.enterChild(walk, 'properties', wireName);
-      return {
-        wireName,
-        specPointer: propertyWalk.jsonPointer,
-        type: builder.buildType(node, context, propertyWalk),
-        isRequired: required.includes(wireName),
-        description: this.normalizerService.resolvePropertyDescription(
-          node,
-          context,
-          propertyWalk.jsonPointer,
-        ),
-        ...this.propertyExtensionService.readPropertyExtensions(
-          node,
-          propertyWalk.jsonPointer,
-          context,
-        ),
-      };
-    });
+    const entries = Object.entries(schema.properties ?? {});
+    return entries
+      .filter(([, node]) => !this.isOmitted(node, context.direction))
+      .map(([wireName, node]) => {
+        const propertyWalk = builder.enterChild(walk, 'properties', wireName);
+        return {
+          wireName,
+          specPointer: propertyWalk.jsonPointer,
+          type: builder.buildType(node, context, propertyWalk),
+          isRequired: required.includes(wireName),
+          description: this.normalizerService.resolvePropertyDescription(
+            node,
+            context,
+            propertyWalk.jsonPointer,
+          ),
+          ...this.propertyExtensionService.readPropertyExtensions(
+            node,
+            propertyWalk.jsonPointer,
+            context,
+          ),
+        };
+      });
+  }
+
+  /**
+   * Whether a property is left out on this side of the wire: a `readOnly` one from a request, a
+   * `writeOnly` one from a response (F19). The marker is read where the property is written.
+   */
+  private isOmitted(node: OpenApiSchemaNode, direction: SchemaDirection | null): boolean {
+    if (typeof node === 'boolean') {
+      return false;
+    }
+    const isReadOnlyInRequest = direction === SchemaDirection.request && node.readOnly === true;
+    const isWriteOnlyInResponse = direction === SchemaDirection.response && node.writeOnly === true;
+    return isReadOnlyInRequest || isWriteOnlyInResponse;
   }
 
   /**

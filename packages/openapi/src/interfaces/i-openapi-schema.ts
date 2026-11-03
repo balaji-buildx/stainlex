@@ -29,6 +29,11 @@ export type OpenApiSchemaNode = IOpenApiSchema | boolean;
  * A typed subset: keys stainlex does not read are still present at runtime (the document is a
  * spread copy of the parsed spec) but are not typed. Children are `IOpenApiSchema` themselves, so
  * a cycle is a graph edge, never an expansion: a `$ref` stays a string until the caller resolves it.
+ *
+ * The OpenAPI keys are checked by the document schema, so a value of the wrong type is
+ * `OAS/NotValid`. The extension values are typed as plain JSON instead: the extension scan reports
+ * one of the wrong JSON kind (`OAS/ExtensionShapeInvalid`, or the owner's own code), and each read
+ * site narrows the value and ignores it otherwise (ruling F-c).
  */
 export interface IOpenApiSchema {
   /** A reference such as `#/components/schemas/Account`. Never followed on read. */
@@ -70,16 +75,23 @@ export interface IOpenApiSchema {
   pattern?: string;
   minItems?: number;
   maxItems?: number;
-  /** Names the schema when it is a union variant (F8). */
-  'x-stainless-variantName'?: string;
-  /** Gives enum members names: each key is a member's name, its value the member (F8). */
-  'x-stainless-renameMap'?: Record<string, OpenApiEnumMember>;
-  /** Parallel to `enum`: `false`, or `true` or a message to deprecate that member (F8). */
-  'x-stainless-enum-deprecations'?: Array<boolean | string>;
+  /** `true` marks a property the server sets: it is left out of request params types (F19). */
+  readOnly?: boolean;
+  /** `true` marks a property the server never returns: it is left out of response types (F19). */
+  writeOnly?: boolean;
+  /** Names the schema when it is a union variant (F8). Plain JSON: a string where read. */
+  'x-stainless-variantName'?: JsonValue;
+  /**
+   * Gives enum members names: each key is a member's name, its value the member (F8). Plain JSON:
+   * read only when it is an object.
+   */
+  'x-stainless-renameMap'?: JsonValue;
+  /** Parallel to `enum`: `false`, or `true` or a message to deprecate that member (F8). Plain JSON. */
+  'x-stainless-enum-deprecations'?: JsonValue;
   /** `true` promises a one-member enum never grows (F8). */
-  'x-stainless-const'?: boolean;
+  'x-stainless-const'?: JsonValue;
   /** `true` confirms an untyped schema means any JSON value (F8). */
-  'x-stainless-any'?: boolean;
+  'x-stainless-any'?: JsonValue;
   /** Marks the schema deprecated; on a declared model, so is the model (F7). */
   deprecated?: boolean;
   /**
@@ -89,17 +101,17 @@ export interface IOpenApiSchema {
    */
   'x-stainless-model'?: JsonValue;
   /** Leaves the schema out of every SDK (`true`), or out of the listed languages (F8). */
-  'x-stainless-skip'?: boolean | string[];
+  'x-stainless-skip'?: JsonValue;
   /** Keeps the schema from becoming a named model, in every language or the listed ones (F8). */
-  'x-stainless-model-skip'?: boolean | string[];
+  'x-stainless-model-skip'?: JsonValue;
   /** Makes the schema a named model only in the listed languages (F8). */
-  'x-stainless-model-only'?: string[];
+  'x-stainless-model-only'?: JsonValue;
   /** The deprecation message of a deprecated schema (F8). */
-  'x-stainless-deprecation-message'?: string;
+  'x-stainless-deprecation-message'?: JsonValue;
   /** On a request body's schema: a name for its params type, or `false` for none (F8). */
-  'x-stainless-param'?: string | boolean;
+  'x-stainless-param'?: JsonValue;
   /** Parallel to `enum`: each member's description (S11). */
-  'x-enum-descriptions'?: string[];
+  'x-enum-descriptions'?: JsonValue;
   /**
    * The value used when the caller gives none. Plain JSON: the spec stage does not check it against
    * the schema.
@@ -113,9 +125,9 @@ export interface IOpenApiSchema {
    */
   'x-stainless-override-schema'?: JsonValue;
   /** `true` marks an object without properties as deliberately empty, not unknown (F8, F19). */
-  'x-stainless-empty-object'?: boolean;
+  'x-stainless-empty-object'?: JsonValue;
   /** `true` makes an enum a distinct type rather than an alias; Go only (F8, F23). */
-  'x-stainless-nominal'?: boolean;
+  'x-stainless-nominal'?: JsonValue;
   /**
    * Gives the property its role in a pagination scheme: `{purpose, from_header?, is_top_level_array?,
    * required?}` (F8, F13). Plain JSON, because its shape is checked where it is read.
@@ -124,9 +136,9 @@ export interface IOpenApiSchema {
   /** Per-language name overrides: language, then name category, then name (F8, F7). Plain JSON. */
   'x-stainless-naming'?: JsonValue;
   /** `true` gives a type used as an array element the legacy `Item` suffix (F8, F21). */
-  'x-stainless-typescript-use-array-suffix'?: boolean;
+  'x-stainless-typescript-use-array-suffix'?: JsonValue;
   /** `true` keeps a params model's earlier Go name once it appears in responses (F8, F23). */
-  'x-stainless-go-rename-response-model'?: boolean;
+  'x-stainless-go-rename-response-model'?: JsonValue;
   /** The Terraform attribute's configurability (F8, F29). Plain JSON: its value is checked on read. */
   'x-stainless-terraform-configurability'?: JsonValue;
   /** The Terraform collection kind of an array property, `list` or `set` (F8, F29). Plain JSON. */

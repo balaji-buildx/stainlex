@@ -1,3 +1,4 @@
+import type { SchemaDirection } from '../enums/schema-direction.enum.js';
 import type { ICasingModel } from './i-casing-model.js';
 import type { ISharedTypeRegistry } from './i-shared-type-registry.js';
 import type { ISpecContext } from './i-spec-context.js';
@@ -32,6 +33,12 @@ export interface ISchemaContext extends ISpecContext {
    * model definition: the schema there is the model itself, never a use of a model of its shape.
    */
   ownModelPointer: string | null;
+  /**
+   * Which side of the wire the schema is typed for: a request body leaves out its `readOnly`
+   * properties, a response its `writeOnly` ones, at every depth (F19, ruling F-d); `null` for a
+   * declared model, which serves both and keeps every property.
+   */
+  direction: SchemaDirection | null;
   /** The SDK's casing, which every type name the walk infers is cased with (F7). */
   casing: ICasingModel;
   /**

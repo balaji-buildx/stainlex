@@ -6,6 +6,7 @@ import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEnvelopePart } from '../interfaces/i-envelope-part.js';
+import { SchemaDirection } from '../enums/schema-direction.enum.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IResponseEnvelopeOutcome } from '../interfaces/i-response-envelope-outcome.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -104,19 +105,24 @@ export class ResponseEnvelopeService {
     location: readonly string[],
     context: ISdkModelBuildContext,
   ): IResponseEnvelopeOutcome {
+    const responseContext = { ...context, direction: SchemaDirection.response };
     const parts = this.listEnvelopeParts(schema, location, context);
     const property = this.selectEnvelopeProperty(source, parts, context);
     const owner = property === null ? undefined : this.findPropertyOwner(parts, property);
     if (property === null || owner === undefined) {
       return {
         ...responseAsItIs,
-        responseType: this.typeReferenceService.buildTypeReference(schema, context, location),
+        responseType: this.typeReferenceService.buildTypeReference(
+          schema,
+          responseContext,
+          location,
+        ),
       };
     }
     return {
       responseType: this.typeReferenceService.buildTypeReference(
         owner.schema.properties?.[property],
-        context,
+        responseContext,
         [...owner.location, 'properties', property],
       ),
       responseEnvelopeProperty: property,

@@ -100,6 +100,7 @@ async function loadContext(
     sharedTypes: null,
     modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
+    direction: null,
     casing: defaultCasing,
   };
 }

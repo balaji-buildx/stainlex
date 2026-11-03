@@ -125,6 +125,7 @@ async function buildClient(
       sharedTypes: null,
       modelNamesByShape: new Map<string, string>(),
       ownModelPointer: null,
+      direction: null,
       casing: defaultCasing,
       declaredModelNames: new Set<string>(),
       claimedTypeNames: new Set<string>(),

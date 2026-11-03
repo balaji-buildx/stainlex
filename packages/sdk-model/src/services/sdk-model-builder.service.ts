@@ -168,6 +168,7 @@ export class SdkModelBuilderService {
           ]),
       ),
       ownModelPointer: null,
+      direction: null,
       isVariantTitleFirst: this.parts.editionService.isSwitchOn(
         EditionSwitch.unionVariantNameFromTitle,
         source.editions,

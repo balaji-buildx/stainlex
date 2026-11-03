@@ -63,6 +63,7 @@ async function typeSchema(schema: IOpenApiSchema): Promise<ITypedSchema> {
     sharedTypes: null,
     modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
+    direction: null,
     casing: defaultCasing,
   };
   const type = typeReferenceService.buildTypeReference(schema, context, [
@@ -97,6 +98,24 @@ describe('EnumModelService', () => {
       members: [
         { value: 1, name: 'one', description: 'The first.', deprecation: null },
         { value: 2, name: 'two', description: 'The second.', deprecation: 'Use 1.' },
+      ],
+    });
+  });
+
+  it('ignores an x-stainless-renameMap, x-enum-descriptions or x-stainless-enum-deprecations of the wrong JSON kind, which the extension scan reports', async () => {
+    const { type } = await typeSchema({
+      type: 'string',
+      enum: ['a', 'b'],
+      'x-stainless-renameMap': 'abc',
+      'x-enum-descriptions': 'ab',
+      'x-stainless-enum-deprecations': 'ab',
+    });
+
+    expect(type).toMatchObject({
+      kind: TypeReferenceKind.enum,
+      members: [
+        { value: 'a', name: null, description: null, deprecation: null },
+        { value: 'b', name: null, description: null, deprecation: null },
       ],
     });
   });

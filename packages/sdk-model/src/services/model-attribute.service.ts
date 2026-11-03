@@ -1,4 +1,4 @@
-import { languageNames, type IModelConfig } from '@stainlex/config';
+import { type IModelConfig, isJsonArray, type JsonValue, languageNames } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
@@ -174,7 +174,10 @@ export class ModelAttributeService {
   }
 
   /** Whether an extension value, read from an untrusted spec, really is a list of known languages. */
-  private isLanguageList(value: boolean | readonly string[]): value is readonly string[] {
-    return Array.isArray(value) && value.every((item) => languageNames.includes(String(item)));
+  private isLanguageList(value: JsonValue): value is readonly string[] {
+    return (
+      isJsonArray(value) &&
+      value.every((item) => typeof item === 'string' && languageNames.includes(item))
+    );
   }
 }

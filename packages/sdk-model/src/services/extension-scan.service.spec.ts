@@ -315,6 +315,19 @@ describe('ExtensionScanService', () => {
     ]);
   });
 
+  it('a non-object x-stainless-renameMap on an enum is OAS/ExtensionShapeInvalid (ruling F-c)', async () => {
+    const diagnostics = await scan([
+      'paths: {}',
+      'components:',
+      '  schemas:',
+      '    Kind: { type: string, enum: [a, b], x-stainless-renameMap: abc }',
+    ]);
+
+    expect(diagnostics.map(({ code, message }) => [code, message])).toEqual([
+      ['OAS/ExtensionShapeInvalid', 'x-stainless-renameMap must be a mapping, so it is ignored.'],
+    ]);
+  });
+
   it('does not read x-stainless keys inside an example or a property that is named like one', async () => {
     const diagnostics = await scan([
       'paths: {}',

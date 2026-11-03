@@ -129,6 +129,7 @@ async function resolveModels(
     sharedTypes: null,
     modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
+    direction: null,
   });
   return { declaredModels, definitions, diagnostics: collector.list() };
 }

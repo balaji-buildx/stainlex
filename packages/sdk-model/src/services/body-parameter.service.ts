@@ -1,6 +1,7 @@
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
+import { SchemaDirection } from '../enums/schema-direction.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
@@ -24,6 +25,7 @@ export const fallbackBodyParameterName = 'body';
  *   merge, has `additionalProperties`, or is an `x-stainless-empty-object` body yields no body
  *   parameter: its fields cannot all be named (F7, F19, D41). A body property's Terraform
  *   extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
+ * - A body is typed as a request, so a `readOnly` property is left out at every depth (F19).
  */
 export class BodyParameterService {
   /**
@@ -51,6 +53,7 @@ export class BodyParameterService {
     context: ISchemaContext,
     configuredName: string | undefined,
   ): IMethodParameters {
+    const requestContext = { ...context, direction: SchemaDirection.request };
     const { requestBody } = endpoint;
     const bodySchema = requestBody?.jsonSchema ?? null;
     if (requestBody === null || bodySchema === null) {
@@ -62,14 +65,14 @@ export class BodyParameterService {
     }
     if (this.typeReferenceService.isObjectSchema(schema)) {
       return {
-        parameters: this.buildBodyFields(requestBody, schema, context),
+        parameters: this.buildBodyFields(requestBody, schema, requestContext),
         bodyParameterName: null,
       };
     }
     const bodyParameterName = configuredName ?? fallbackBodyParameterName;
     return {
       parameters: [
-        this.buildWholeBodyParameter(requestBody, bodySchema, bodyParameterName, context),
+        this.buildWholeBodyParameter(requestBody, bodySchema, bodyParameterName, requestContext),
       ],
       bodyParameterName,
     };

@@ -68,6 +68,7 @@ async function typeUnion(
     sharedTypes: null,
     modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
+    direction: null,
     casing: defaultCasing,
   };
   const type = typeReferenceService.buildTypeReference(schema, context, [
