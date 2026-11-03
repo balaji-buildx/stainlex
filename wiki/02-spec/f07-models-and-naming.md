@@ -187,9 +187,9 @@ source settles it.
    same `Account` type in every target.
 2. A declared model covers only `$ref`s to its schema: inlining `Account` in the spec, with no config
    change, gives each inline copy its inferred name (`AccountRetrieveResponse`, and
-   `AccountListResponse.AccountListResponseItem` for the list's item). Listing the copies in
-   `deduplicate` restores the output of the `$ref`'d spec (M1b task 36). This replaces "byte-identical
-   output", which rested on ruling M14 (erratum 33-R3(1)).
+   `AccountListResponse.AccountListResponseItem` for the list's item). Listing a copy in the model's
+   `deduplicate` renders it as `Account`; that half waits on M1b task 36. This replaces
+   "byte-identical output", which rested on ruling M14 (erratum 33-R3(1)).
 3. `custom_casings: {acme: {pascal: ACME}}` renders `AcmeClient` as `ACMEClient`.
 4. A union whose variants carry `title: Card` and `title: Bank` gets variants named `Card` and `Bank`
    under edition `2026-02-23`, and the ref names under `prefer_title_over_refnames: false`.
@@ -203,15 +203,21 @@ source settles it.
 **M1a status** (2026-11-02, `in-progress`). M1a tasks 15–17 built the type references (primitives,
 objects, arrays, unions, enums and constants), declared, shared, alias and `x-stainless-model` models,
 inferred and nested names, `custom_casings`, title versus ref naming, and normalizers V1 and V2.
-Acceptance 1–4 pass as tests named `f7-acceptance-N`, and so does acceptance 5's synthetic half. The
+Acceptance 1, 3 and 4 pass as tests named `f7-acceptance-N`, and so does acceptance 5's synthetic
+half. Acceptance 2's first half passes as `f7-acceptance-2` (M1b task 33); its `deduplicate` half
+waits on M1b task 36. The
 synthetic fixture builds with its `stainless.buildable.yml`; its `stainless.yml` also binds shapes
 TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
 - acceptance 5's parity half, Anthropic's `api.md` names (`surface.api-md-type-names`, M1b);
 - in TypeScript, unions and enums ([F21](f21-typescript.md)) and properties beside
   `additionalProperties` (D41), M1b; until then the writer refuses each with
   `Unsupported/NotYetWritten`. M1b task 33 honours a declared model's `x-stainless-naming`
-  `typescript` `type_name`, which renames the model at every use (cased with `custom_casings`,
-  UNCONFIRMED, M76); any other TypeScript override is refused until M2;
+  `typescript` `type_name`, which renames the model at every use; any other TypeScript override is
+  refused until M2. A one-word `type_name` is used as written, and a snake_case or kebab-case one is
+  PascalCased with `custom_casings` (UNCONFIRMED, M76 as applied by task 33);
+- M1b task 36 must call `TypeReferenceService.fingerprintSchema`, for the schemas `deduplicate`
+  lists, or delete it together with its `fingerprints` cache: since task 33 (ruling R8) nothing
+  calls it;
 - models declared under a subresource are read (M1b task 31, superseding rulings M41 and M43), at any
   depth, named by their config key with no ancestor prefix. Only `<resource>.<model>` is cited for an
   alias `to`, a `param_model` and an `x-stainless-model` path; the nested spelling
