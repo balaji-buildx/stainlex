@@ -29,6 +29,7 @@ import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
 import { defaultCasing } from './type-reference.spec-support.js';
+import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -246,7 +247,7 @@ describe('ClientModelService', () => {
 
   it('raises Security/SchemeNotFound at the key when auth.security_scheme names an undefined scheme', async () => {
     const diagnostics = await reportClientFindings((text) =>
-      text.replace('BearerAuth', 'BearerAuht'),
+      replaceOnce(text, 'BearerAuth', 'BearerAuht'),
     );
 
     expect(diagnostics).toEqual([

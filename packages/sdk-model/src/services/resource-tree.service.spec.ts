@@ -270,7 +270,10 @@ describe('ResourceTreeService', () => {
     expect(findResource(model.resources, 'accounts').methods.map(({ name }) => name)).toEqual([
       'retrieve',
       'get',
-    ]);
+    ]); // An alias of an alias names a method that exists, so the message says why it is refused (#28).
+    expect(diagnostics[0]?.message).toBe(
+      "The alias resources.accounts.methods.fetch points to 'get', which is itself an alias; an alias must point to an http method of the same resource.",
+    );
   });
 
   it('a malformed endpoint is Endpoint/NotHttp, a path without / is Method/PathNotValid, websocket is Config/NotYetHonoured', async () => {

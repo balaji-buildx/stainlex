@@ -362,4 +362,19 @@ describe('generate-diagnostic-catalogue', () => {
     expect(staleRun.status).toBe(1);
     expect(staleRun.stdout).toContain('stainless-diagnostics.constant.ts: stale');
   });
+
+  it('refuses a wrapped table row instead of dropping it silently', async () => {
+    const wrappedTable = stainlessTable.replace(
+      '| `Endpoint/NotFound` | E | A configured endpoint does not exist. |',
+      ['| `Endpoint/NotFound` | E | A configured endpoint', 'does not exist. |'].join('\n'),
+    );
+    const root = await createRepositoryWith(stainlessPath, wrappedTable);
+    await mkdir(dirname(join(root, ...stainlexPath.split('/'))), { recursive: true });
+    await writeFile(join(root, ...stainlexPath.split('/')), stainlexTable);
+
+    const run = runChecker('generate-diagnostic-catalogue.mjs', root, '--check');
+
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain('does not exist. |');
+  });
 });

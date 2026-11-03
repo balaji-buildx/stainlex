@@ -63,7 +63,8 @@ describe('ChildProcessService', () => {
   let counter = 0;
 
   afterAll(() => {
-    rmSync(temporaryRoot, { recursive: true, force: true });
+    // A killed child can hold its directory for a moment on Windows (EPERM, EBUSY): retry briefly.
+    rmSync(temporaryRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
   /** A request to run a Node script with one argument. */

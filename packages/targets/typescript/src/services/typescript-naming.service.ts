@@ -1,4 +1,4 @@
-import type { ICasingModel, ModelNamingService } from '@stainlex/sdk-model';
+import type { ICasingModel, IClientOptionModel, ModelNamingService } from '@stainlex/sdk-model';
 
 /** Splits a config or wire name into words: snake_case, kebab-case, dots or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
@@ -31,6 +31,17 @@ export class TypeScriptNamingService {
    */
   toCamelCase(name: string, casing: ICasingModel): string {
     return this.modelNamingService.toCamelCase(name, casing);
+  }
+
+  /**
+   * Cases a client option's name, for the options object and the client property.
+   *
+   * @param option - the client option.
+   * @param casing - the SDK model's casing.
+   * @returns the camelCase name: `apiKey` for `api_key`.
+   */
+  toOptionName(option: IClientOptionModel, casing: ICasingModel): string {
+    return this.toCamelCase(option.name, casing);
   }
 
   /**

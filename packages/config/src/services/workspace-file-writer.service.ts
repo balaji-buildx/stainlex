@@ -190,7 +190,7 @@ export class WorkspaceFileWriterService {
       writeFileSync(temporaryPath, text, { flag: 'wx' });
       this.linkOrWriteDirectly(temporaryPath, path, text);
     } catch (error) {
-      rmSync(temporaryPath, { force: true });
+      this.removeQuietly(temporaryPath);
       this.removeCreatedDirectory(createdDirectory);
       if (this.readErrorCode(error) === 'EEXIST') {
         throw new WorkspaceFileExistsException(toPosixPath(path));
@@ -213,7 +213,35 @@ export class WorkspaceFileWriterService {
       if (code === null || !noHardLinkCodes.includes(code)) {
         throw error;
       }
+      this.writeDirectly(path, text);
+    }
+  }
+
+  /**
+   * Writes the file directly, never over an existing one. A write that fails after creating the
+   * file would leave it truncated, blocking the next `init`, so the file it created is removed;
+   * a file that was already there (`EEXIST`) is someone else's and is kept.
+   */
+  private writeDirectly(path: string, text: string): void {
+    try {
       writeFileSync(path, text, { flag: 'wx' });
+    } catch (error) {
+      if (this.readErrorCode(error) !== 'EEXIST') {
+        this.removeQuietly(path);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Removes a file this run wrote, best effort: on Windows an antivirus lock can refuse it, and the
+   * failure being reported matters more than the cleanup.
+   */
+  private removeQuietly(path: string): void {
+    try {
+      rmSync(path, { force: true });
+    } catch {
+      // Locked or already gone: the file is left as it is.
     }
   }
 

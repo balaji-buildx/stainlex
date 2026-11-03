@@ -18,11 +18,14 @@ export class MockServerStartException extends DomainException {
   /**
    * @param port - the port the mock server was asked to listen on.
    * @param reason - why it did not start, already resolved, for example Prism's own error text.
+   * @param reasonPaths - the absolute paths `reason` may name, such as the spec file, so the CLI
+   *   reports them relative to the workspace root (M59/M63).
    */
   constructor(
     readonly port: number,
     reason: string,
+    reasonPaths: readonly string[] = [],
   ) {
-    super(`The mock server could not start on ${mockServerHost}:${port}: ${reason}`);
+    super(`The mock server could not start on ${mockServerHost}:${port}: ${reason}`, reasonPaths);
   }
 }

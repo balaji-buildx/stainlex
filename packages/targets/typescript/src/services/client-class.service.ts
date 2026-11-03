@@ -62,7 +62,7 @@ export class ClientClassService {
       members: [
         ...client.options.map((option) => ({
           docComment: null,
-          code: `${this.toOptionName(option, model.casing)}: ${this.renderOptionType(option)}${option.isRequired ? '' : ' | null'};`,
+          code: `${this.typeScriptNamingService.toOptionName(option, model.casing)}: ${this.renderOptionType(option)}${option.isRequired ? '' : ' | null'};`,
         })),
         { docComment: null, code: 'baseURL: string;\nmaxRetries: number;\ntimeout: number;' },
         this.buildConstructorMember(client, model.casing),
@@ -120,7 +120,7 @@ export class ClientClassService {
     const parameterDocs = [
       ...client.options.map(
         (option) =>
-          `@param {${this.renderOptionType(option)} | undefined} [opts.${this.toOptionName(option, casing)}${option.environmentVariable === null ? '' : `=process.env['${option.environmentVariable}'] ?? undefined`}]`,
+          `@param {${this.renderOptionType(option)} | undefined} [opts.${this.typeScriptNamingService.toOptionName(option, casing)}${option.environmentVariable === null ? '' : `=process.env['${option.environmentVariable}'] ?? undefined`}]`,
       ),
       `@param {Environment} [opts.environment=${defaultEnvironment}] - The named environment to send requests to.`,
       `@param {string} [opts.baseURL=process.env['${prefix}_BASE_URL'] ?? ${client.environments[0]?.baseUrl ?? ''}] - A base URL to use instead of the environment's.`,
@@ -145,7 +145,7 @@ export class ClientClassService {
       `this.maxRetries = opts.maxRetries ?? ${client.retryPolicy.maxRetries};`,
       ...client.options.map(
         (option) =>
-          `this.${this.toOptionName(option, casing)} = ${this.toOptionName(option, casing)};`,
+          `this.${this.typeScriptNamingService.toOptionName(option, casing)} = ${this.typeScriptNamingService.toOptionName(option, casing)};`,
       ),
       '}',
     ];
@@ -159,7 +159,7 @@ export class ClientClassService {
    * Writes an option's destructuring binding, with its environment variable as the default.
    */
   private renderOptionBinding(option: IClientOptionModel, casing: ICasingModel): string {
-    const name = this.toOptionName(option, casing);
+    const name = this.typeScriptNamingService.toOptionName(option, casing);
     if (option.environmentVariable === null) {
       return option.isRequired ? name : `${name} = null`;
     }
@@ -178,7 +178,7 @@ export class ClientClassService {
     if (!option.isRequired) {
       return [];
     }
-    const name = this.toOptionName(option, casing);
+    const name = this.typeScriptNamingService.toOptionName(option, casing);
     const example = `new ${client.className}({ ${name}: 'My ${client.className} ${this.typeScriptNamingService.toTitleWords(option.name, casing)}' })`;
     const message =
       option.environmentVariable === null
@@ -220,7 +220,7 @@ export class ClientClassService {
         'no option supplies its credential',
       );
     }
-    const field = `this.${this.toOptionName(option, casing)}`;
+    const field = `this.${this.typeScriptNamingService.toOptionName(option, casing)}`;
     const bearer = `\`Bearer \${${field}}\``;
     return option.isRequired
       ? `Authorization: ${bearer}`
@@ -282,12 +282,5 @@ export class ClientClassService {
    */
   private buildClassDocComment(client: IClientModel): string {
     return `The ${client.className} API client. Each resource of the API is a property of the client.`;
-  }
-
-  /**
-   * Cases an option's name for the options object and the client property.
-   */
-  private toOptionName(option: IClientOptionModel, casing: ICasingModel): string {
-    return this.typeScriptNamingService.toCamelCase(option.name, casing);
   }
 }

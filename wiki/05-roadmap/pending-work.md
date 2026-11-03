@@ -45,41 +45,30 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - the POSIX process-group kill;
   - the real `NodeFileWatcher` on Linux and macOS;
   - the no-hard-link fallback of `workspace init` on a real FAT/exFAT volume.
-- [ ] The Prism 10 s start limit flakes under load in `pnpm check` and `pnpm test:parity`, seen in tasks 10,
-  15, 17, 21 and 24. Decide between a retry and a larger limit.
-- [ ] A Windows `EPERM` flake in the `child-process` spec's `afterAll` cleanup.
 - [ ] Regenerate `wiki/_exports/`. It has not been regenerated since before M1a.
 
 ### Deferred minors for the final review to triage
 
 **Config and CLI**
 - Multi-owner diagnostic categories take their first owner, so `Transform/*` is filed under F2 instead of F5.
-- The catalogue generator would drop a wrapped table row silently. It should throw instead.
 - A JSON parse error with no V8 position falls back to 1:1.
-- `reportResolvedEditions` and `reportGeneratorVersionMismatch` lack `@remarks`, and the global JSDoc batch
-  fix is still to do.
 - One misspelt `deprecated`-map key under a method gives up to four `Config/SchemaViolation` findings.
 - A repeated `unspecified_endpoints` entry for a configured endpoint warns once per entry.
 - Workspace and watch:
-  - the `wx` fallback write can leave a truncated `workspace.json` behind;
-  - an unguarded `rmSync` runs in the init `catch`;
+  - the remaining `workspace init` faults: `ENOSPC`, `EISDIR`, `ENAMETOOLONG` and `EBUSY` still exit 3,
+    and the `rmSync` after a successful write is unguarded (review M3);
   - a `.stainless/` directory created after `lint --watch` starts is not watched (M69);
   - a workspace file's `stainless_config` outside the start directory goes unwatched when discovery refuses.
 - Relative paths:
-  - mixed-separator and drive-letter-case Windows roots are not matched;
-  - six DomainExceptions do not set `reportedPaths`.
+  - mixed-separator and drive-letter-case Windows roots are not matched.
 - The CLI reporter could name the actual cause of a failed target instead of hedging.
-- The e2e suite never exercises the "check-command codes aside" exclusion.
-- `stainless.buildable.yml` has no drift test against `stainless.yml`.
 
 **Spec pipeline**
 - Placed components are dropped when the root `components` section is not an object.
 - Odd component file names are not checked.
 - The mapping-reference heuristic is UNCONFIRMED.
-- Type guards are borrowed through whole-service injection.
 - Swagger roots lose YAML source key order.
 - The remote-fetch timeout test covers only a stall before the response headers arrive.
-- Reachability does not percent-decode `$ref` fragments.
 - The `$ref` scan descends into example and default data.
 - `Config/NotYetHonoured` is raised once per occurrence. One finding per extension, with a count, would be
   less noisy.
@@ -89,19 +78,14 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 
 **SDK model and TypeScript writer**
 - A top-level model named `Record` or `Array` shadows the writer's global.
-- An alias of an alias gives a misleading message.
 - `ICustomCasingModel.snake` is unused by `toFileName`.
 - The 3.1 `type: [object, 'null']` plus `x-stainless-empty-object`: confirm the reader sets `isEmptyObject`.
 - An empty-object parameter `$ref` that reaches a declared model through an undeclared alias loses its model
   name.
 - `$client` methods are ignored for `Model/Recommended`.
-- Stateless services are built twice in `sdk-model.module`.
 - `listWrittenResources` does an O(n²) path-claim scan.
-- `client-shape` duplicates `toOptionName`.
 - The unmodelled-kind mapper is a two-way ternary.
-- A dangling or looping `$ref` going to `unresolvedReference` is untested.
 - `compileStrictly` patches the runtime tsconfig by string replace.
-- Files at their line cap: `endpoint-shape.service.ts` (~299/300) and `build.service.ts` (~280/300).
 
 ---
 
@@ -110,6 +94,9 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 **Pulled-forward TypeScript owners** (M1 design §3B):
 - [ ] F6/F21: methods with two or more path parameters, where only the last one is positional.
 - [ ] F19:
+  - `readOnly`/`writeOnly` are left out of inline request and response types (ruling F-d), but not
+    inside a declared model used in a request, nor consistently inside a normalizer-V2 shared type used
+    on both sides of the wire (M1a fix wave, I4);
   - query and body in one method;
   - deepObject query objects (D41);
   - `x-stainless-empty-object`, including on a `$ref`'d declared model (M58), and `x-stainless-useDefault`;
@@ -156,7 +143,9 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 - [ ] G47-I6, process control.
 - [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
-- [ ] Split the files near the 300-line cap before F11 and F21 land in them.
+- [ ] Watch the line caps. The M1a fix wave left every production file at or below 266 of 300 counted
+  lines; the closest are `targets-config.schema.ts` (266), `type-reference.service.ts` (279) and
+  `edition.service.ts` (277), which the wave did not touch.
 
 ---
 

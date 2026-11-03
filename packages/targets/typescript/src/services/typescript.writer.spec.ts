@@ -429,6 +429,29 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
+  it('lists a dangling or looping $ref at the $ref rather than writing the method without it (triage #37)', () => {
+    const unresolvedModel = withMethods((method) => ({
+      ...method,
+      unmodelledShapes:
+        method.name === 'retrieve'
+          ? [
+              {
+                kind: UnmodelledShapeKind.unresolvedReference,
+                specPointer: '/paths/~1accounts~1{account_id}/get/parameters/1',
+              },
+            ]
+          : [],
+    }));
+
+    expect(findShapes(unresolvedModel)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.unresolvedReference,
+        specPointer: '/paths/~1accounts~1{account_id}/get/parameters/1',
+        owner: 'F1 (M1b)',
+      }),
+    ]);
+  });
+
   it('refuses to write a model with an unwritable shape: an internal guard that exits 1', async () => {
     const basicModel: ISdkModel = {
       ...model,

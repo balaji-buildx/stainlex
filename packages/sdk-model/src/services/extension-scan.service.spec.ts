@@ -371,6 +371,29 @@ describe('ExtensionScanService', () => {
     ]);
   });
 
+  it('follows a percent-encoded $ref fragment to the schema it names when judging reachability (triage #22)', async () => {
+    const lines = [
+      'paths:',
+      '  /accounts:',
+      '    get:',
+      '      responses:',
+      '        "200":',
+      '          description: ok',
+      '          content:',
+      '            application/json:',
+      '              schema: { $ref: "#/components/schemas/Used%20Account" }',
+      'components:',
+      '  schemas:',
+      '    Used Account: { type: object, x-stainless-skip: true }',
+    ];
+
+    const diagnostics = await scan(lines, { writtenModels: [] });
+
+    expect(
+      diagnostics.map(({ severity, location }) => [severity, location.spec?.jsonPointer]),
+    ).toEqual([[DiagnosticSeverity.error, '/components/schemas/Used Account/x-stainless-skip']]);
+  });
+
   it('an extension on an operation no method binds is a Note; a declared model makes its schema written', async () => {
     const lines = [
       'paths:',

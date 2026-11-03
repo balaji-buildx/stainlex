@@ -113,6 +113,46 @@ const expectedRefusals: readonly IExpectedRefusal[] = [
   { jsonPointer: '/paths/~1payment_sources~1{source_id}/get', owner: 'F21 (M1b)' },
 ];
 
+/**
+ * The lines `stainless.buildable.yml` leaves out of `stainless.yml`: the three methods TypeScript
+ * cannot write yet, and the keys that only hold them.
+ */
+const buildableOmittedLines = [
+  '    subresources:',
+  '      cards:',
+  '        methods:',
+  '          retrieve: get /accounts/{account_id}/cards/{card_id}',
+  '      freeze: post /cards/{card_id}/freeze',
+  '  payment_sources:',
+  '    methods:',
+  '      retrieve: get /payment_sources/{source_id}',
+];
+
+/** Reads a config's lines without its comments, which differ between the two on purpose. */
+function readConfigLines(fileName: string): string[] {
+  return readFileSync(join(fixtureDirectory, fileName), 'utf8')
+    .split('\n')
+    .filter((line) => !line.startsWith('#'));
+}
+
+describe('the acme M1 buildable config (triage #15)', () => {
+  it('is stainless.yml without exactly the three unwritable methods, so the two cannot drift', () => {
+    const buildableLines = readConfigLines(buildableConfigPath);
+    const omittedLines: string[] = [];
+    let matched = 0;
+    for (const line of readConfigLines('stainless.yml')) {
+      if (line === buildableLines[matched]) {
+        matched += 1;
+      } else {
+        omittedLines.push(line);
+      }
+    }
+
+    expect(matched).toBe(buildableLines.length);
+    expect(omittedLines).toEqual(buildableOmittedLines);
+  });
+});
+
 describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
   let mainDirectory = '';
   let buildableDirectory = '';
@@ -143,6 +183,27 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
     expect(withoutCheckCommandFindings(mainBuild.result)).toEqual(mainLint.result.diagnostics);
     expect(withoutCheckCommandFindings(buildableBuild.result)).toEqual(
       buildableLint.result.diagnostics,
+    );
+  });
+
+  it('the check-command exclusion drops only the check-command codes, and hides nothing in these runs', () => {
+    const [anyFinding] = mainLint.result.diagnostics;
+    if (anyFinding === undefined) {
+      throw new Error('the main lint reported nothing to compare');
+    }
+    const withCheckFailures: IJsonReport = {
+      ...mainBuild.result,
+      diagnostics: [
+        ...mainBuild.result.diagnostics,
+        ...checkCommandCodes.map((code) => ({ ...anyFinding, code })),
+      ],
+    };
+
+    expect(withoutCheckCommandFindings(withCheckFailures)).toEqual(mainBuild.result.diagnostics);
+    // Neither build ran a failing check command, so the exclusion removed nothing above.
+    expect(withoutCheckCommandFindings(mainBuild.result)).toEqual(mainBuild.result.diagnostics);
+    expect(withoutCheckCommandFindings(buildableBuild.result)).toEqual(
+      buildableBuild.result.diagnostics,
     );
   });
 

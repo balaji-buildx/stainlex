@@ -101,9 +101,7 @@ export class ClientShapeService {
     const { client, casing } = model;
     const takenNames = [
       ...clientMemberNames,
-      ...client.options.map((option) =>
-        this.typeScriptNamingService.toCamelCase(option.name, casing),
-      ),
+      ...client.options.map((option) => this.typeScriptNamingService.toOptionName(option, casing)),
       ...this.resourceLayoutService
         .listWrittenResources(model)
         .flatMap(({ propertyPath }) => (propertyPath.length === 1 ? propertyPath : [])),

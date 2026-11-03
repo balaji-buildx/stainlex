@@ -12,6 +12,7 @@ import { ExitCode } from '../enums/exit-code.enum.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
+import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -19,7 +20,7 @@ const fixtureDirectory = fileURLToPath(
 
 /** A config edit that leaves the acme config with exactly one Warning, `Config/UndocumentedKey`. */
 const misspellClientSettings = (text: string): string =>
-  text.replace('client_settings:', 'client_setings:');
+  replaceOnce(text, 'client_settings:', 'client_setings:');
 
 /** A transform that removes `Account.nickname` from the acme spec. */
 const removeNicknameTransform = [
@@ -32,7 +33,7 @@ const removeNicknameTransform = [
 
 /** An invalid config: `package_name` must be a string. */
 const invalidPackageName = (text: string): string =>
-  text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }');
+  replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }');
 
 /** A component schema that is a remote `$ref`. The `http:` URL is refused before any request. */
 const remoteCardSchema = "    Card:\n      $ref: 'http://example.invalid/card.yaml'\n";
@@ -218,7 +219,7 @@ describe('stainlex CLI acceptance', () => {
   it('--allow-remote-refs reaches the loader: the remote document is fetched, not refused', async () => {
     const directory = prepareFixture((text) => text);
     editFile(directory, 'openapi.yml', (text) =>
-      text.replace('  securitySchemes:', `${remoteCardSchema}  securitySchemes:`),
+      replaceOnce(text, '  securitySchemes:', `${remoteCardSchema}  securitySchemes:`),
     );
 
     const refused = await runCli(directory, ['lint', '--format', 'json']);
@@ -268,7 +269,7 @@ describe('stainlex CLI acceptance', () => {
   it('outputPathOverlap names the output path and what it overlaps relative to the workspace root', async () => {
     const directory = prepareFixture((text) => text);
     editFile(directory, '.stainless/workspace.json', (text) =>
-      text.replace('"../out/typescript"', '"../"'),
+      replaceOnce(text, '"../out/typescript"', '"../"'),
     );
 
     const run = await runCli(directory, ['lint', '--format', 'json']);

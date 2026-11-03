@@ -82,7 +82,9 @@ export class PrismMockServer implements IMockServer {
    */
   async start(specPath: string, port: number): Promise<IMockServerHandle> {
     if (!existsSync(specPath)) {
-      throw new MockServerStartException(port, `the spec file ${specPath} does not exist`);
+      throw new MockServerStartException(port, `the spec file ${specPath} does not exist`, [
+        specPath,
+      ]);
     }
     const baseUrl = `http://${mockServerHost}:${port}`;
     let failure = '';
@@ -101,6 +103,7 @@ export class PrismMockServer implements IMockServer {
     throw new MockServerStartException(
       port,
       `Prism did not start after ${String(startAttempts)} attempts. ${failure}`,
+      [specPath],
     );
   }
 

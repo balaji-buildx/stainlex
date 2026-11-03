@@ -172,7 +172,7 @@ export class ResourceMappingService {
       };
     }
     if (!this.isHttpMethod(scope, target)) {
-      this.reportInvalidAliasTarget(target, location, context);
+      this.reportInvalidAliasTarget(scope, target, location, context);
     }
     return null;
   }
@@ -204,21 +204,34 @@ export class ResourceMappingService {
   }
 
   /**
-   * Reports an alias whose `to` is missing or names no `http` method of the same resource.
+   * Reports an alias whose `to` is missing or names no `http` method of the same resource. An
+   * alias of another alias names a method that exists, so its message says why it is refused.
    */
   private reportInvalidAliasTarget(
+    scope: IResourceScope,
     target: string | null,
     location: IDiagnosticLocation,
     context: ISdkModelBuildContext,
   ): void {
+    const alias = location.config?.keyPath ?? 'method';
     context.collector.add({
       code: 'Method/AliasTargetInvalid',
       severity: DiagnosticSeverity.error,
-      message: `The alias ${location.config?.keyPath ?? 'method'} must point to an http method of the same resource, but its to is ${target === null ? 'missing' : `'${target}'`}.`,
+      message: this.isAliasMethod(scope, target)
+        ? `The alias ${alias} points to '${target}', which is itself an alias; an alias must point to an http method of the same resource.`
+        : `The alias ${alias} must point to an http method of the same resource, but its to is ${target === null ? 'missing' : `'${target}'`}.`,
       location,
       target: null,
       fix: 'Set to to the name of an http method in this resource.',
     });
+  }
+
+  /** Whether a resource declares an `alias` method of this name. */
+  private isAliasMethod(scope: IResourceScope, methodName: string | null): boolean {
+    if (methodName === null || !Object.hasOwn(scope.config?.methods ?? {}, methodName)) {
+      return false;
+    }
+    return this.readDeclaration(scope, methodName).type === aliasMethodType;
   }
 
   /**

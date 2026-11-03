@@ -23,6 +23,7 @@ export default defineConfig({
           name: 'unit',
           include: [
             'tools/**/*.spec.ts',
+            'test/support/**/*.spec.ts',
             'packages/**/src/**/*.spec.ts',
             'apps/**/src/**/*.spec.ts',
           ],

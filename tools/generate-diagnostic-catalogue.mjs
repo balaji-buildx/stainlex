@@ -52,17 +52,28 @@ function readTableRows(source, heading) {
     throw new Error(`Heading "${heading}" not found.`);
   }
 
-  return source
+  const lines = source
     .slice(start + heading.length)
     .split(/^(?:#|\*\*)/m)[0]
-    .split('\n')
-    .filter((line) => line.startsWith('| `'))
-    .map((line) =>
-      line
-        .split('|')
-        .slice(1, -1)
-        .map((cell) => cell.trim()),
+    .split('\n');
+  // A row wrapped onto a second line would otherwise be dropped without a word (P1): every line
+  // after the table's first row must be a row of its own, or end the table with a blank line.
+  const firstRow = lines.findIndex((line) => line.startsWith('| `'));
+  const tableEnd = lines.findIndex((line, index) => index > firstRow && line.trim() === '');
+  const tableLines =
+    firstRow === -1 ? [] : lines.slice(firstRow, tableEnd === -1 ? undefined : tableEnd);
+  const strayLine = tableLines.find((line) => !line.startsWith('| `'));
+  if (strayLine !== undefined) {
+    throw new Error(
+      `A row of the table under "${heading}" is wrapped or malformed: "${strayLine}".`,
     );
+  }
+  return tableLines.map((line) =>
+    line
+      .split('|')
+      .slice(1, -1)
+      .map((cell) => cell.trim()),
+  );
 }
 
 /**

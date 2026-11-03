@@ -191,6 +191,10 @@ export class EditionService {
    * @param collector - receives a `Config/GeneratorVersionMismatch` error on a difference.
    * @returns `true` when the workspace pins another version, so the caller stops the build. A
    *   workspace with no pin matches any version.
+   * @remarks
+   * The versions are compared as written, with no semver range: a pin names the one generator the
+   * workspace was built with. The error sits at the pin in the workspace file, and the remaining
+   * stages still report their findings before the run stops.
    */
   reportGeneratorVersionMismatch(
     workspace: IWorkspace,

@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from '../core.module.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -58,7 +59,8 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
   it('lint and build report the same Unsupported/NotYetWritten for a two-path-parameter method, located at its operation', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace(
+      replaceOnce(
+        text,
         '      create: post /accounts\n',
         '      create: post /accounts\n      card: get /accounts/{account_id}/cards/{card_id}\n',
       ),
@@ -75,7 +77,8 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     ].join('\n');
     writeFileSync(
       specPath,
-      readFileSync(specPath, 'utf8').replace(
+      replaceOnce(
+        readFileSync(specPath, 'utf8'),
         '  /internal/health:\n',
         `${cardPath}  /internal/health:\n`,
       ),
@@ -111,7 +114,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
   it('an unknown README example param is ReadmeExample/UnknownProperty at lint', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace('params: { name: Jane }', 'params: { name: Jane, nick: J }'),
+      replaceOnce(text, 'params: { name: Jane }', 'params: { name: Jane, nick: J }'),
     );
 
     const outcome = await core.lint(request);
@@ -127,15 +130,15 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
   it('asks only generated targets: a skipped typescript raises no Unsupported/NotYetWritten', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text
-        .replace(
+      replaceOnce(
+        replaceOnce(
+          text,
           '      create: post /accounts\n',
           '      create: post /accounts\n      card: get /x/{a}/{b}\n',
-        )
-        .replace(
-          'typescript: { package_name: acme }',
-          'typescript: { package_name: acme, skip: true }',
         ),
+        'typescript: { package_name: acme }',
+        'typescript: { package_name: acme, skip: true }',
+      ),
     );
     const specPath = join(request.startDirectory, 'openapi.yml');
     const twoPathParameters = [
@@ -149,7 +152,8 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     ].join('\n');
     writeFileSync(
       specPath,
-      readFileSync(specPath, 'utf8').replace(
+      replaceOnce(
+        readFileSync(specPath, 'utf8'),
         '  /internal/health:\n',
         `${twoPathParameters}  /internal/health:\n`,
       ),
@@ -162,7 +166,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
   it('locates a shape only the config makes at the key that makes it (m2)', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace('  accounts:\n', '  accounts:\n    custom: true\n'),
+      replaceOnce(text, '  accounts:\n', '  accounts:\n    custom: true\n'),
     );
 
     const outcome = await core.lint(request);

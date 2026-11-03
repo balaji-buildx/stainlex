@@ -90,10 +90,19 @@ export class SpecReachabilityService {
     return false;
   }
 
+  /**
+   * The JSON pointer a local `$ref` names: its fragment, percent-decoded as a URI fragment is. A
+   * fragment that does not decode (`#/a/100%`) is kept as written, so it names what it spells.
+   */
   private toPointer(reference: string): string {
-    return reference.startsWith(localReferencePrefix)
+    const fragment = reference.startsWith(localReferencePrefix)
       ? reference.slice(localReferencePrefix.length)
       : reference;
+    try {
+      return decodeURIComponent(fragment);
+    } catch {
+      return fragment;
+    }
   }
 
   /** Follows a pointer into the document; `undefined` when nothing is there. */

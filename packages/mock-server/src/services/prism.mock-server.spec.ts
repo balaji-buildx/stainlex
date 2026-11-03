@@ -188,6 +188,10 @@ describe('PrismMockServer', () => {
 
       await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
       await expect(outcome).rejects.toThrow(/missing/);
+      // The path is absolute; the CLI rewrites it relative to the workspace root (M59/M63).
+      await expect(outcome).rejects.toMatchObject({
+        reportedPaths: [`${fixtureSpecPath}.missing`],
+      });
     },
   );
 
@@ -203,6 +207,7 @@ describe('PrismMockServer', () => {
 
         await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
         await expect(outcome).rejects.toThrow(/after 2 attempts/);
+        await expect(outcome).rejects.toMatchObject({ reportedPaths: [brokenSpecPath] });
       } finally {
         rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       }

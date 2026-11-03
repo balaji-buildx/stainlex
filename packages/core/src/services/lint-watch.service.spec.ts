@@ -15,6 +15,7 @@ import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
 import type { IStainlexCore } from '../interfaces/i-stainlex-core.js';
 import type { IFileWatcher } from '../ports/file-watcher.port.js';
 import { LintWatchService } from './lint-watch.service.js';
+import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 
 /**
  * A watcher that touches no file system: it records what it was asked to watch and lets a spec
@@ -95,11 +96,11 @@ const fixtureDirectory = fileURLToPath(
 
 /** An invalid config: `package_name` must be a string. */
 const invalidPackageName = (text: string): string =>
-  text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }');
+  replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }');
 
 /** A config edit that leaves one more Warning, `Config/UndocumentedKey`. */
 const misspellClientSettings = (text: string): string =>
-  text.replace('client_settings:', 'client_setings:');
+  replaceOnce(text, 'client_settings:', 'client_setings:');
 
 /** The fixture's config unchanged. */
 const keepConfig = (text: string): string => text;
@@ -299,7 +300,7 @@ describe('watchLint through the composition root', () => {
     const extraSchemaReference = ['  schemas:', '    Extra:', "      $ref: './extra.yaml'", ''];
     writeFileSync(
       specPath,
-      readFileSync(specPath, 'utf8').replace('  schemas:\n', extraSchemaReference.join('\n')),
+      replaceOnce(readFileSync(specPath, 'utf8'), '  schemas:\n', extraSchemaReference.join('\n')),
     );
     writeFileSync(join(request.startDirectory, 'extra.yaml'), 'type: [object\n');
     const { recorder, controller, watching } = startCoreWatch(
