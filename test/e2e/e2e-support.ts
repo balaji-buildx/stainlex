@@ -13,6 +13,11 @@ import {
 } from '@stainlex/core';
 import { createMockServerModule } from '@stainlex/mock-server';
 
+import {
+  compileStrictly,
+  type ICompileOutcome,
+} from '../../packages/targets/typescript/src/services/typescript-compile.spec-support.js';
+
 /**
  * What the end-to-end suites share: running the built CLI and the toolchain as child processes,
  * copying a fixture into a scratch directory, hashing an output tree and running a generated SDK's
@@ -172,6 +177,28 @@ export function listFiles(root: string): string[] {
     .filter((entry) => entry.isFile())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
     .sort();
+}
+
+/**
+ * Type-checks a built SDK, as it sits on disk, under both kinds of consumer's flags (R35): the
+ * SDK's own, then a tsconfig that sets only `strict`, with `skipLibCheck` off. Its `src/` and
+ * generated `tests/` are checked, the tests against the SDK's own entry point.
+ *
+ * @param outputPath - the directory the build wrote the SDK to.
+ * @param scratchDirectory - an existing directory to compile in, kept apart from the build.
+ * @param packageName - the SDK's package name, which its generated tests import.
+ * @returns tsc's exit status and its output, which is empty on success.
+ */
+export function compileBuiltSdk(
+  outputPath: string,
+  scratchDirectory: string,
+  packageName: string,
+): ICompileOutcome {
+  const files = listFiles(outputPath).map((path) => ({
+    path,
+    content: readFileSync(join(outputPath, path), 'utf8'),
+  }));
+  return compileStrictly(files, scratchDirectory, packageName);
 }
 
 /**

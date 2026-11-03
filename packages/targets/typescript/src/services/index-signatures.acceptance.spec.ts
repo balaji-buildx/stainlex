@@ -299,20 +299,12 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
     );
   });
 
-  it('compiles strictly, with its generated tests and a caller using the extras', async () => {
+  it('compiles strictly and as a plain-strict consumer, with its generated tests and a caller using the extras', async () => {
     const { files } = await buildIndexSignatureFixture();
 
     expect(compileStrictly([...files, buildUsageFile()], temporaryDirectory, 'extras')).toEqual({
       status: 0,
       output: '',
     });
-  }, 30_000);
-
-  it('compiles for a consumer whose tsconfig sets only strict, declarations checked', async () => {
-    const { files } = await buildIndexSignatureFixture();
-
-    expect(
-      compileStrictly([...files, buildUsageFile()], temporaryDirectory, 'extras', true),
-    ).toEqual({ status: 0, output: '' });
   }, 30_000);
 });

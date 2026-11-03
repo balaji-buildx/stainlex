@@ -15,6 +15,7 @@ import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  compileBuiltSdk,
   copyFixture as copyFixtureTo,
   hashTree,
   listFiles,
@@ -164,6 +165,20 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
       const run = await runBin('typescript/bin/tsc', ['--noEmit', '-p', outputPath], mainDirectory);
       expect(run.stdout).toBe('');
       expect(run.exitCode).toBe(0);
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    '2b. the SDK compiles under its own flags and as a plain-strict consumer, tests included',
+    () => {
+      const scratchDirectory = join(mainDirectory, 'consumer-check');
+      mkdirSync(scratchDirectory, { recursive: true });
+
+      expect(compileBuiltSdk(outputPath, scratchDirectory, 'acme')).toEqual({
+        status: 0,
+        output: '',
+      });
     },
     testTimeoutMs,
   );

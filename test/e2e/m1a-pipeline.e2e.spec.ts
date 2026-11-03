@@ -6,6 +6,7 @@ import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  compileBuiltSdk,
   copyFixture,
   hashTree,
   listFiles,
@@ -236,7 +237,7 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
   });
 
   it(
-    'the buildable config builds, and its generated tests pass against Prism',
+    'the buildable config builds, compiles under both consumer flag sets, and its generated tests pass against Prism',
     async () => {
       const { outcome, result } = buildableBuild;
       const outputPath = join(buildableDirectory, outputRelativePath);
@@ -268,6 +269,12 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
           jsonPointer,
         })),
       );
+      const scratchDirectory = join(buildableDirectory, 'consumer-check');
+      mkdirSync(scratchDirectory, { recursive: true });
+      expect(compileBuiltSdk(outputPath, scratchDirectory, 'acme')).toEqual({
+        status: 0,
+        output: '',
+      });
       const { run, report } = await runGeneratedTests(
         outputPath,
         join(buildableDirectory, 'jest-result.json'),

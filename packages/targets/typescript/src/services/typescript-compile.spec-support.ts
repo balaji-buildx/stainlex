@@ -49,6 +49,9 @@ interface ITsconfig {
   include?: string[];
 }
 
+/** Starts the output of a failed plain-`strict` compile, to tell it from a failed SDK-flags one. */
+export const plainStrictOutputPrefix = '[plain strict consumer]';
+
 /** The outcome of one compile of a generated SDK. */
 export interface ICompileOutcome {
   /** tsc's exit status: `0` when the SDK compiles. */
@@ -90,23 +93,16 @@ function buildTsconfig(testedPackageName: string | null, isPlainStrict: boolean)
 }
 
 /**
- * Writes a generated SDK's `src/` to a fresh directory and type-checks it with `tsc` under the
- * flags a Stainless-shaped SDK uses: the runtime's own (`strict`, `exactOptionalPropertyTypes`,
- * `noUncheckedIndexedAccess`, ...), or, with `isPlainStrict`, as a consumer whose tsconfig sets only
- * `strict`: none of those extra flags, and `skipLibCheck` off.
- *
- * @param files - the writer's output.
- * @param parentDirectory - the directory to create the SDK's directory in.
- * @param testedPackageName - the SDK's package name, which its generated tests import: when given,
- *   `tests/` is type-checked too, with the package name resolved to the SDK's `src/index.ts`.
- * @param isPlainStrict - check as a plain-`strict` consumer instead of under the SDK's own flags.
- * @returns tsc's exit status and its output, which is empty on success.
+ * Writes a generated SDK's `src/` to a fresh directory and type-checks it with `tsc` under one set
+ * of flags: the runtime's own (`strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`,
+ * ...), or, with `isPlainStrict`, a consumer's whose tsconfig sets only `strict`: none of those
+ * extra flags, and `skipLibCheck` off.
  */
-export function compileStrictly(
+function compileUnderFlags(
   files: readonly IOutputFile[],
   parentDirectory: string,
-  testedPackageName: string | null = null,
-  isPlainStrict = false,
+  testedPackageName: string | null,
+  isPlainStrict: boolean,
 ): ICompileOutcome {
   const directory = mkdtempSync(join(parentDirectory, 'sdk-'));
   const writtenRoots = testedPackageName === null ? ['src/'] : ['src/', 'tests/'];
@@ -131,4 +127,37 @@ export function compileStrictly(
     { encoding: 'utf8' },
   );
   return { status: run.status, output: `${run.stdout}${run.stderr}` };
+}
+
+/**
+ * Type-checks a generated SDK with `tsc` as both kinds of consumer it must serve (R35): first under
+ * the flags a Stainless-shaped SDK uses (the runtime's own: `exactOptionalPropertyTypes`,
+ * `noUncheckedIndexedAccess`, ...), then as a consumer whose tsconfig sets only `strict`, with
+ * `skipLibCheck` off so the SDK's declarations are checked too.
+ *
+ * @param files - the writer's output.
+ * @param parentDirectory - the directory to create the SDK's directories in.
+ * @param testedPackageName - the SDK's package name, which its generated tests import: when given,
+ *   `tests/` is type-checked too, with the package name resolved to the SDK's `src/index.ts`.
+ * @returns the first compile that fails, or, when both succeed, the clean outcome. A plain-`strict`
+ *   failure's output starts with {@link plainStrictOutputPrefix}, so a reader can tell which
+ *   compile failed.
+ */
+export function compileStrictly(
+  files: readonly IOutputFile[],
+  parentDirectory: string,
+  testedPackageName: string | null = null,
+): ICompileOutcome {
+  const sdkFlagsOutcome = compileUnderFlags(files, parentDirectory, testedPackageName, false);
+  if (sdkFlagsOutcome.status !== 0) {
+    return sdkFlagsOutcome;
+  }
+  const plainOutcome = compileUnderFlags(files, parentDirectory, testedPackageName, true);
+  return plainOutcome.status === 0
+    ? plainOutcome
+    : {
+        ...plainOutcome,
+        output: `${plainStrictOutputPrefix}
+${plainOutcome.output}`,
+      };
 }
