@@ -3,7 +3,6 @@ import {
   type IEnumTypeReference,
   type IModelDefinition,
   type IModelTypeReference,
-  type IObjectTypeReference,
   type ISdkModel,
   type IUnionTypeReference,
   type IUnionVariantModel,
@@ -14,16 +13,11 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
-
-/** What a test value for an object is built from: its properties, composed models and unmerged parts. */
-type TestValueSource = Pick<
-  IObjectTypeReference,
-  'properties' | 'composedModels' | 'unmergedTypes'
->;
 
 /**
  * Derives the values the generated endpoint tests send, from the type alone (F35).
@@ -201,7 +195,7 @@ export class TestValueService {
    * the models it composes, and the discriminator property when one is set.
    */
   private renderObject(
-    source: TestValueSource,
+    source: IComposedTypeSource,
     context: ITestValueContext,
     discriminator: IDiscriminatorSetting | null,
   ): string {
@@ -215,7 +209,7 @@ export class TestValueService {
    * composed model's entry of the same key, so no key is written twice.
    */
   private collectEntries(
-    source: TestValueSource,
+    source: IComposedTypeSource,
     context: ITestValueContext,
     discriminator: IDiscriminatorSetting | null,
   ): Map<string, string> {

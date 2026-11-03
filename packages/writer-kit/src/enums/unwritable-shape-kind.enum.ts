@@ -39,6 +39,8 @@ export enum UnwritableShapeKind {
   emptyObject = 'emptyObject',
   /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',
+  /** An `allOf` composition, or a part no object can merge, beside `additionalProperties`. */
+  composition = 'composition',
   /** An object with both properties and `additionalProperties`, or a model with `additionalProperties`. */
   propertiesWithAdditionalProperties = 'propertiesWithAdditionalProperties',
   /** A model linked to a params model (`param_model`). */

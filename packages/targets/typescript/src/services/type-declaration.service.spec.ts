@@ -54,8 +54,8 @@ const typeShapeService = new TypeShapeService(
   nestedTypeDeclarationService,
   new ComposedTypeService(),
 );
-/** The models written as interfaces, for a declaration that composes none. */
-const noInterfaceModels: ReadonlySet<string> = new Set();
+/** The declared models, for a declaration that composes none. */
+const noModels: readonly IModelDefinition[] = [];
 const text: IPrimitiveTypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.string,
@@ -191,7 +191,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   it("a declared enum model writes export type StopReason = 'end_turn' | 'max_tokens'", () => {
     const declaration = typeDeclarationService.buildModelDeclaration(
       buildModelOf('StopReason', buildStringEnum(['end_turn', 'max_tokens'], false)),
-      noInterfaceModels,
+      noModels,
     );
 
     expect(declaration).toMatchObject({
@@ -212,7 +212,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         maxItems: null,
         isNullable: false,
       }),
-      noInterfaceModels,
+      noModels,
     );
 
     expect(declaration).toMatchObject({
@@ -230,11 +230,11 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       isNominal: false,
     });
 
+    expect(typeDeclarationService.buildModelDeclaration(constantModel, noModels).initializer).toBe(
+      "'model'",
+    );
     expect(
-      typeDeclarationService.buildModelDeclaration(constantModel, noInterfaceModels).initializer,
-    ).toBe("'model'");
-    expect(
-      typeDeclarationService.buildModelDeclaration(buildModelOf('Label', text), noInterfaceModels)
+      typeDeclarationService.buildModelDeclaration(buildModelOf('Label', text), noModels)
         .initializer,
     ).toBe('string');
   });
@@ -453,7 +453,13 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     const address: IObjectTypeReference = {
       ...emptyObject,
       properties: [
-        { wireName: 'line1', type: text, isRequired: true, description: null, ...carriedNone },
+        {
+          wireName: 'line1',
+          type: text,
+          isRequired: true,
+          description: 'The street.',
+          ...carriedNone,
+        },
       ],
       composedModels: [{ kind: TypeReferenceKind.model, name: 'Place', isNullable: false }],
       nestedName: { parentNames: ['ThingCreateParams'], name: 'Address' },
@@ -463,8 +469,31 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     ]);
 
     expect(namespace?.members.map(({ code }) => code)).toEqual([
-      'export type Address = Place & { line1: string; };',
+      'export type Address = Place & {\n/**\n * The street.\n */\nline1: string;\n};',
     ]);
+  });
+
+  it('declares a composed response as a type alias that keeps its properties descriptions', () => {
+    const response: TypeReference = {
+      ...emptyObject,
+      properties: [
+        {
+          wireName: 'id',
+          type: text,
+          isRequired: true,
+          description: 'The id.',
+          ...carriedNone,
+        },
+      ],
+      composedModels: [{ kind: TypeReferenceKind.model, name: 'Base', isNullable: false }],
+    };
+
+    expect(
+      typeDeclarationService.buildResponseDeclaration('ThingResponse', response),
+    ).toMatchObject({
+      kind: TypeScriptDeclarationKind.typeAlias,
+      initializer: 'Base & {\n/**\n * The id.\n */\nid: string;\n}',
+    });
   });
 
   it('lists a nested type named like a model a nested type uses, which it would hide', () => {

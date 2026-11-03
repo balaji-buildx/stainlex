@@ -1,79 +1,126 @@
-import {
-  type IModelDefinition,
-  type IObjectTypeReference,
-  type TypeReference,
-  TypeReferenceKind,
-} from '@stainlex/sdk-model';
+import { type IModelDefinition, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { IComposedConflictScope } from '../interfaces/i-composed-conflict-scope.js';
 import type { IComposedPart } from '../interfaces/i-composed-part.js';
 import type { IComposedPropertyDeclaration } from '../interfaces/i-composed-property-declaration.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
-
-/** The part of an object type or a declared model that composition is read from. */
-type ComposedSource = Pick<IObjectTypeReference, 'properties' | 'composedModels' | 'unmergedTypes'>;
 
 /**
  * Writes `allOf` compositions and intersections as TypeScript (F7, F21), and lists the one
  * composition it cannot write: a property two parts declare with different types.
  *
  * @remarks
- * A declared model whose composed models are all declared as interfaces writes
- * `export interface Account extends Base { id: string }`. UNCONFIRMED (D38): this is the `extends`
- * form the plan pins for an interface model; where it does not apply, the `&` form is the fallback
- * this writer uses. A composed alias or union model, an inline object, a response type and a nested
- * type write `Base & Audit & { … }`. A part no object can merge (`unmergedTypes`) joins as
+ * A declared model whose composed models are all declared as interfaces, and whose parts agree on
+ * every property's optionality, writes `export interface Account extends Base { id: string }`: TypeScript
+ * rejects an `extends` whose property is optional where a base requires it. Everything else writes
+ * the intersection `Base & Audit & { … }`, which is what `allOf` means: a composed alias or union
+ * model, parts that disagree on optionality, an inline object, a response type and a nested type.
+ * UNCONFIRMED (D38): the `&` fallback is this writer's choice; the observed Stainless SDKs show
+ * `extends` for an interface model only. A part no object can merge (`unmergedTypes`) joins as
  * `& (U)`.
  *
  * Every method is pure: it reads what it is given and keeps no state.
  */
 export class ComposedTypeService {
   /**
-   * Lists the declared models that are written as interfaces, which an interface can extend: no
-   * alias, no non-object schema, no part no object can merge, and every model they compose is one
-   * too.
+   * Names what an interface extends when a composition can be written as `interface X extends A, B`:
+   * it composes models, every one of them is declared as an interface, no part is one no object can
+   * merge, and the parts agree on the optionality of every property.
    *
+   * @param source - the composed type.
    * @param models - every declared model of the SDK model.
-   * @returns the names of the interface-declared models.
+   * @returns the models, comma separated, or `null` when the type is written as an intersection.
    */
-  listInterfaceModelNames(models: readonly IModelDefinition[]): ReadonlySet<string> {
+  buildHeritage(source: IComposedTypeSource, models: readonly IModelDefinition[]): string | null {
+    if (source.composedModels.length === 0) {
+      return null;
+    }
     const definitions = new Map(models.map((definition) => [definition.name, definition]));
-    const isInterface = (name: string, visiting: ReadonlySet<string>): boolean => {
-      const definition = definitions.get(name);
-      return (
-        definition !== undefined &&
-        !visiting.has(name) &&
-        definition.aliasOf === null &&
-        definition.nonObjectType === null &&
-        definition.unmergedTypes.length === 0 &&
-        definition.composedModels.every((composed) =>
-          isInterface(composed.name, new Set([...visiting, name])),
-        )
-      );
-    };
-    return new Set(models.map(({ name }) => name).filter((name) => isInterface(name, new Set())));
+    return this.canExtend(source, definitions, new Set())
+      ? source.composedModels.map(({ name }) => name).join(', ')
+      : null;
   }
 
   /**
-   * Names what an interface extends when a composition can be written as `interface X extends A, B`.
+   * Whether any property of the declared models a type composes is required, so a params object
+   * that composes them cannot be left out.
    *
-   * @param source - the composed type.
-   * @param interfaceModelNames - the models written as interfaces, from `listInterfaceModelNames`.
-   * @returns the models, comma separated, or `null` when the type composes none or any part cannot
-   *   be extended (a part no object can merge, a composed alias or union model).
+   * @param source - the composed type, whose own properties are not read.
+   * @param models - every declared model of the SDK model.
+   * @returns `true` when some composed model, or a model it composes, requires a property.
    */
-  buildHeritage(
-    source: Pick<ComposedSource, 'composedModels' | 'unmergedTypes'>,
-    interfaceModelNames: ReadonlySet<string>,
-  ): string | null {
+  hasRequiredProperty(
+    source: Pick<IComposedTypeSource, 'composedModels'>,
+    models: readonly IModelDefinition[],
+  ): boolean {
+    if (source.composedModels.length === 0) {
+      return false;
+    }
+    const definitions = new Map(models.map((definition) => [definition.name, definition]));
+    return source.composedModels
+      .flatMap(({ name }) => this.listModelParts(name, definitions, new Set()))
+      .some(({ properties }) => properties.some(({ isRequired }) => isRequired));
+  }
+
+  /**
+   * Whether a composition can be written as `interface X extends …`, as `buildHeritage` decides it.
+   */
+  private canExtend(
+    source: IComposedTypeSource,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+    visiting: ReadonlySet<string>,
+  ): boolean {
     const { composedModels, unmergedTypes } = source;
-    const isExtendable =
+    return (
       composedModels.length > 0 &&
       unmergedTypes.length === 0 &&
-      composedModels.every(({ name }) => interfaceModelNames.has(name));
-    return isExtendable ? composedModels.map(({ name }) => name).join(', ') : null;
+      composedModels.every(({ name }) => this.isInterfaceModel(name, definitions, visiting)) &&
+      !this.hasOptionalityMismatch(source, definitions)
+    );
+  }
+
+  /**
+   * Whether a declared model is written as an interface, which an interface can extend: no alias, no
+   * non-object schema, no part no object can merge, and, when it composes, an `extends` of its own.
+   */
+  private isInterfaceModel(
+    name: string,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+    visiting: ReadonlySet<string>,
+  ): boolean {
+    const definition = definitions.get(name);
+    if (definition === undefined || visiting.has(name)) {
+      return false;
+    }
+    const isPlain =
+      definition.aliasOf === null &&
+      definition.nonObjectType === null &&
+      definition.unmergedTypes.length === 0;
+    return (
+      isPlain &&
+      (definition.composedModels.length === 0 ||
+        this.canExtend(definition, definitions, new Set([...visiting, name])))
+    );
+  }
+
+  /**
+   * Whether two parts of a composition, own properties included, disagree on whether a property is
+   * required: an interface cannot extend a base that requires what it declares optional (TS2430), nor
+   * two bases that disagree (TS2320).
+   */
+  private hasOptionalityMismatch(
+    source: IComposedTypeSource,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+  ): boolean {
+    const properties = this.listParts(source, definitions).flatMap((part) => part.properties);
+    return properties.some((property) =>
+      properties.some(
+        (other) => other.wireName === property.wireName && other.isRequired !== property.isRequired,
+      ),
+    );
   }
 
   /**
@@ -87,7 +134,7 @@ export class ComposedTypeService {
    *   `LiteralTypeService.renderUnion`, as every union is.
    * @returns the type expression; `body` alone when nothing is composed.
    */
-  renderComposed(source: ComposedSource, body: string, renderer: ITypeRenderer): string {
+  renderComposed(source: IComposedTypeSource, body: string, renderer: ITypeRenderer): string {
     const { properties, composedModels, unmergedTypes } = source;
     const hasOtherParts = composedModels.length > 0 || unmergedTypes.length > 0;
     return [
@@ -110,42 +157,71 @@ export class ComposedTypeService {
    */
   listConflictShapes(
     subject: string,
-    root: ComposedSource,
+    root: IComposedTypeSource,
     scope: IComposedConflictScope,
     specPointer: string | null,
   ): IUnwritableShape[] {
     const { definitions, renderer } = scope;
-    const declarations = [
-      ...root.composedModels.flatMap(({ name }) =>
-        this.listModelParts(name, definitions, new Set()),
-      ),
-      { label: 'its own properties', properties: root.properties },
-    ].flatMap(({ label, properties }) =>
+    const declarations = this.listParts(root, definitions).flatMap(({ label, properties }) =>
       properties.map((property): IComposedPropertyDeclaration => ({
         wireName: property.wireName,
         label,
         typeText: renderer.renderType(property.type),
+        isInlineObject: property.type.kind === TypeReferenceKind.object,
       })),
     );
     const conflicts = [...new Set(declarations.map(({ wireName }) => wireName))].flatMap(
-      (wireName) => {
-        const declared = declarations.filter((declaration) => declaration.wireName === wireName);
-        const labels = [...new Set(declared.map(({ label }) => label))];
-        return new Set(declared.map(({ typeText }) => typeText)).size > 1
-          ? [
-              toUnwritableShape(
-                UnwritableShapeKind.intersection,
-                specPointer,
-                `${subject}: property ${wireName} is declared with different types by ${labels.join(', ')}`,
-              ),
-            ]
-          : [];
-      },
+      (wireName) => this.describeConflict(subject, wireName, declarations, specPointer),
     );
     const inner = [...root.properties.map(({ type }) => type), ...root.unmergedTypes].flatMap(
       (type) => this.listTypeConflictShapes(subject, type, scope, specPointer),
     );
     return [...conflicts, ...inner];
+  }
+
+  /**
+   * Lists the parts of a composition: the parts of each model it composes, then its own properties.
+   */
+  private listParts(
+    source: IComposedTypeSource,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+  ): IComposedPart[] {
+    return [
+      ...source.composedModels.flatMap(({ name }) =>
+        this.listModelParts(name, definitions, new Set()),
+      ),
+      { label: 'its own properties', properties: source.properties },
+    ];
+  }
+
+  /**
+   * Describes a property the parts of a composition declare with different types, naming each part
+   * and its type. Two inline objects are different types even when they have the same shape, because
+   * each is written under the name of the type that holds it.
+   *
+   * @returns one shape, or none when every part gives the property the same type.
+   */
+  private describeConflict(
+    subject: string,
+    wireName: string,
+    declarations: readonly IComposedPropertyDeclaration[],
+    specPointer: string | null,
+  ): IUnwritableShape[] {
+    const declared = declarations.filter((declaration) => declaration.wireName === wireName);
+    if (new Set(declared.map(({ typeText }) => typeText)).size < 2) {
+      return [];
+    }
+    const parts = [...new Set(declared.map(({ label, typeText }) => `${label} (${typeText})`))];
+    const separateTypes = declared.every(({ isInlineObject }) => isInlineObject)
+      ? '; each part declares its own inline type, so they are separate types'
+      : '';
+    return [
+      toUnwritableShape(
+        UnwritableShapeKind.intersection,
+        specPointer,
+        `${subject}: property ${wireName} is declared with different types by ${parts.join(', ')}${separateTypes}`,
+      ),
+    ];
   }
 
   /**

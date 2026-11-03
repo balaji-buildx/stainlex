@@ -2,6 +2,7 @@ import {
   type ICasingModel,
   type IDeprecationModel,
   type IMethodModel,
+  type ISdkModel,
   ParameterLocation,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -46,7 +47,8 @@ export class ResourceMethodService {
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method, for error
    *   messages.
    * @param method - the method.
-   * @param casing - the SDK model's casing, for the method and argument names.
+   * @param model - the SDK model, whose casing words the method and argument names and whose models
+   *   say whether a composed body requires a field.
    * @param clientReference - how the method reaches the client's HTTP helpers: `this._client` in a
    *   resource class, `this` in the client class itself.
    * @returns the member. Its doc comment is the `@deprecated` tag, or none: the SDK model carries
@@ -59,9 +61,10 @@ export class ResourceMethodService {
   buildMethodMember(
     ownerPath: string,
     method: IMethodModel,
-    casing: ICasingModel,
+    model: ISdkModel,
     clientReference: string,
   ): ITypeScriptMember {
+    const { casing } = model;
     const subject = `method ${ownerPath}.${method.name}`;
     const positional = method.parameters.filter((parameter) => parameter.isPositional);
     const paramsArgument = this.resolveParamsArgument(subject, method);
@@ -72,7 +75,7 @@ export class ResourceMethodService {
       ),
       ...(paramsArgument === null
         ? []
-        : [this.renderParamsArgument(subject, method, paramsArgument)]),
+        : [this.renderParamsArgument(subject, method, paramsArgument, model)]),
       'options?: RequestOptions',
     ];
     const requestOptions =
@@ -185,8 +188,7 @@ export class ResourceMethodService {
 
   /**
    * Writes the params argument. It defaults to `{}` when none of its fields is required or
-   * soft-required. A method whose body composes declared models always requires it, because their
-   * fields are not known to be optional here.
+   * soft-required, whether the method's own or one of the declared models its body composes.
    *
    * @throws UnwritableSdkModelException when the method has params but the SDK model names no params
    *   type for them, because there is no type to declare the argument as.
@@ -195,6 +197,7 @@ export class ResourceMethodService {
     subject: string,
     method: IMethodModel,
     paramsArgument: string,
+    model: ISdkModel,
   ): string {
     const { paramsTypeName } = method;
     if (paramsTypeName === null) {
@@ -205,7 +208,10 @@ export class ResourceMethodService {
       );
     }
     const hasRequiredField =
-      method.paramsComposedModels.length > 0 ||
+      this.typeDeclarationService.hasRequiredComposedProperty(
+        method.paramsComposedModels,
+        model.models,
+      ) ||
       method.parameters.some(
         (parameter) =>
           !parameter.isPositional && this.typeDeclarationService.isRequiredInSignature(parameter),

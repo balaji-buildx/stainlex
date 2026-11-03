@@ -156,9 +156,11 @@ export class MethodShapeService {
     const { parameters } = method;
     const fields = parameters.filter(({ isPositional }) => !isPositional);
     const pathFields = fields.filter(({ location }) => location === ParameterLocation.path);
-    const locations = [...new Set(fields.map(({ location }) => location))].filter(
-      (location) => location !== ParameterLocation.path,
-    );
+    const composedLocations =
+      method.paramsComposedModels.length > 0 ? [ParameterLocation.body] : [];
+    const locations = [
+      ...new Set([...fields.map(({ location }) => location), ...composedLocations]),
+    ].filter((location) => location !== ParameterLocation.path);
     const isPlaced =
       locations.length <= 1 &&
       locations.every((location) => paramsArgumentByLocation.has(location));

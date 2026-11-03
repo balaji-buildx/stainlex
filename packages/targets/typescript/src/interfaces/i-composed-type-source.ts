@@ -1,0 +1,11 @@
+import type { IObjectTypeReference } from '@stainlex/sdk-model';
+
+/**
+ * What a composed type is made of: its own properties, the declared models it composes through
+ * `allOf`, and the parts no object can merge. An object type reference, a declared model and a
+ * params type all have these, so the composition writers take this one shape.
+ */
+export type IComposedTypeSource = Pick<
+  IObjectTypeReference,
+  'properties' | 'composedModels' | 'unmergedTypes'
+>;

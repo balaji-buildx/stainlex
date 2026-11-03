@@ -8,6 +8,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
 import type { ComposedTypeService } from './composed-type.service.js';
@@ -47,7 +48,7 @@ export class TypeShapeService implements ITypeShapeLister {
    */
   listConflictShapes(
     subject: string,
-    root: Pick<IObjectTypeReference, 'properties' | 'composedModels' | 'unmergedTypes'>,
+    root: IComposedTypeSource,
     definitions: ReadonlyMap<string, IModelDefinition>,
     specPointer: string | null,
   ): IUnwritableShape[] {
@@ -197,11 +198,18 @@ export class TypeShapeService implements ITypeShapeLister {
   /** {@inheritDoc ITypeShapeLister.listObjectShapes} */
   listObjectShapes(
     subject: string,
-    reference: Pick<IObjectTypeReference, 'additionalProperties' | 'properties' | 'isEmptyObject'>,
+    reference: Pick<
+      IObjectTypeReference,
+      'additionalProperties' | 'properties' | 'isEmptyObject' | 'composedModels' | 'unmergedTypes'
+    >,
     isInterface: boolean,
     specPointer: string | null,
   ): IUnwritableShape[] {
-    const { additionalProperties, properties } = reference;
+    const { additionalProperties, properties, composedModels, unmergedTypes } = reference;
+    const composedParts = [
+      ...composedModels.map(({ name }) => name),
+      ...unmergedTypes.map(({ kind }) => kind),
+    ];
     const hasExtraProperties =
       additionalProperties !== null && (isInterface || properties.length > 0);
     const reasons: Array<[UnwritableShapeKind, boolean, string]> = [
@@ -214,6 +222,11 @@ export class TypeShapeService implements ITypeShapeLister {
         UnwritableShapeKind.propertiesWithAdditionalProperties,
         hasExtraProperties,
         'properties together with additionalProperties (D41)',
+      ],
+      [
+        UnwritableShapeKind.composition,
+        additionalProperties !== null && composedParts.length > 0,
+        `an allOf composition of ${composedParts.join(', ')} beside additionalProperties`,
       ],
     ];
     return reasons.flatMap(([kind, isPresent, reason]) =>

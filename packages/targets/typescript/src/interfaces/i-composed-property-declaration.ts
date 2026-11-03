@@ -9,4 +9,6 @@ export interface IComposedPropertyDeclaration {
   label: string;
   /** The type the part gives it, as the TypeScript writer writes it. */
   typeText: string;
+  /** Whether the type is an inline object, which is a type of its own under each part. */
+  isInlineObject: boolean;
 }

@@ -24,6 +24,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Account'
+  /options:
+    post:
+      operationId: createOptions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Opt'
+                - type: object
+                  properties:
+                    extra:
+                      type: string
+      responses:
+        '204':
+          description: Created.
+  /lookups:
+    post:
+      operationId: lookup
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Opt'
+                - description: Nothing of its own.
+      responses:
+        '204':
+          description: Found.
+  /extras:
+    get:
+      operationId: listExtras
+      responses:
+        '200':
+          description: The extras.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Base'
+                  - type: object
+                    additionalProperties:
+                      type: string
   /accounts/{account_id}:
     get:
       operationId: retrieveAccount
@@ -108,6 +156,25 @@ components:
           properties:
             total:
               type: integer
+              description: The total.
+    Opt:
+      type: object
+      properties:
+        name:
+          type: string
+    Child:
+      allOf:
+        - $ref: '#/components/schemas/Base'
+        - type: object
+          properties:
+            name:
+              type: string
+            tag:
+              type: string
+    Both:
+      allOf:
+        - $ref: '#/components/schemas/Base'
+        - $ref: '#/components/schemas/Opt'
     ConflictedAccount:
       allOf:
         - $ref: '#/components/schemas/Base'

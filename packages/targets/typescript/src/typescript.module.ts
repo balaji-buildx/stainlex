@@ -39,7 +39,7 @@ export function createTypescriptModule(): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
   const sourceFileRendererService = new SourceFileRendererService();
   const nestedTypeDeclarationService = new NestedTypeDeclarationService(sourceFileRendererService);
-  const [typeDeclarationService, testValueService] = createTypeValueServices(
+  const [typeDeclarationService, testValueService, typeShapeService] = createTypeServices(
     typeScriptNamingService,
     nestedTypeDeclarationService,
   );
@@ -89,33 +89,38 @@ export function createTypescriptModule(): ITypescriptModule {
     unwritableShapeFinderService: createUnwritableShapeFinderService(
       { resourceLayoutService, resourceTypeDeclarationService, typeDeclarationService },
       typeScriptNamingService,
-      nestedTypeDeclarationService,
+      typeShapeService,
     ),
   });
   return { typeScriptWriter, prettierFormatter };
 }
 
 /**
- * Wires the type writer and the test value writer around one shared literal writer, so enums and
- * constants are written as the same literals in a declaration and in a generated test.
+ * Wires the type writer, the test value writer and the type shape lister around one shared literal
+ * writer and one shared composed type writer, so enums and constants are written as the same literals
+ * in a declaration and in a generated test, and a composition is written and refused by one rule.
  *
  * @param typeScriptNamingService - cases property names and option labels.
  * @param nestedTypeDeclarationService - declares the namespaces of nested types.
- * @returns the type declaration service and the test value service, in that order.
+ * @returns the type declaration service, the test value service and the type shape service, in that
+ *   order.
  */
-function createTypeValueServices(
+function createTypeServices(
   typeScriptNamingService: TypeScriptNamingService,
   nestedTypeDeclarationService: NestedTypeDeclarationService,
-): [TypeDeclarationService, TestValueService] {
+): [TypeDeclarationService, TestValueService, TypeShapeService] {
   const literalTypeService = new LiteralTypeService();
+  const composedTypeService = new ComposedTypeService();
+  const typeDeclarationService = new TypeDeclarationService(
+    typeScriptNamingService,
+    nestedTypeDeclarationService,
+    literalTypeService,
+    composedTypeService,
+  );
   return [
-    new TypeDeclarationService(
-      typeScriptNamingService,
-      nestedTypeDeclarationService,
-      literalTypeService,
-      new ComposedTypeService(),
-    ),
+    typeDeclarationService,
     new TestValueService(typeScriptNamingService, literalTypeService),
+    new TypeShapeService(typeDeclarationService, nestedTypeDeclarationService, composedTypeService),
   ];
 }
 
@@ -124,7 +129,7 @@ function createTypeValueServices(
  *
  * @param writers - the layout, the resource type declarations and the type writer.
  * @param typeScriptNamingService - cases option and method names as the client class does.
- * @param nestedTypeDeclarationService - walks the nested types a namespace declares.
+ * @param typeShapeService - lists what a type, an object or a namespace of nested types cannot hold.
  * @returns the finder.
  */
 function createUnwritableShapeFinderService(
@@ -133,17 +138,13 @@ function createUnwritableShapeFinderService(
     'resourceLayoutService' | 'resourceTypeDeclarationService' | 'typeDeclarationService'
   >,
   typeScriptNamingService: TypeScriptNamingService,
-  nestedTypeDeclarationService: NestedTypeDeclarationService,
+  typeShapeService: TypeShapeService,
 ): UnwritableShapeFinderService {
   const { resourceLayoutService, typeDeclarationService } = writers;
   return new UnwritableShapeFinderService({
     ...writers,
     clientShapeService: new ClientShapeService(typeScriptNamingService, resourceLayoutService),
     methodShapeService: new MethodShapeService(typeDeclarationService),
-    typeShapeService: new TypeShapeService(
-      typeDeclarationService,
-      nestedTypeDeclarationService,
-      new ComposedTypeService(),
-    ),
+    typeShapeService,
   });
 }

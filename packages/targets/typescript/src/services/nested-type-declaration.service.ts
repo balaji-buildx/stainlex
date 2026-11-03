@@ -100,13 +100,19 @@ export class NestedTypeDeclarationService {
     writer: ITypeMemberWriter,
   ): string {
     if (object.composedModels.length > 0 || object.unmergedTypes.length > 0) {
-      return `export type ${name} = ${writer.renderInlineObject(object)};`;
+      return `export type ${name} = ${writer.renderComposedObject(object)};`;
     }
     return `export interface ${name} {\n${this.renderMembers(object.properties, writer)}\n}`;
   }
 
-  /** Writes the properties of a nested interface, each after its doc comment. */
-  private renderMembers(properties: readonly IPropertyModel[], writer: ITypeMemberWriter): string {
+  /**
+   * Writes the properties of an interface or an object type, each after its doc comment.
+   *
+   * @param properties - the properties.
+   * @param writer - writes each property.
+   * @returns the members, separated by a blank line.
+   */
+  renderMembers(properties: readonly IPropertyModel[], writer: ITypeMemberWriter): string {
     return properties
       .map((property) => {
         const member = writer.buildPropertyMember(property);

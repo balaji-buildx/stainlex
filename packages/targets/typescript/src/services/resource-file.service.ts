@@ -245,7 +245,7 @@ export class ResourceFileService {
           this.resourceMethodService.buildMethodMember(
             location.names.join('.'),
             method,
-            model.casing,
+            model,
             'this._client',
           ),
         ),

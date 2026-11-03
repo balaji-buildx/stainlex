@@ -1,9 +1,10 @@
-import type { IObjectTypeReference, IPropertyModel, TypeReference } from '@stainlex/sdk-model';
+import type { IPropertyModel, TypeReference } from '@stainlex/sdk-model';
 
+import type { IComposedTypeSource } from './i-composed-type-source.js';
 import type { ITypeScriptMember } from './i-typescript-member.js';
 
 /**
- * What declaring nested types needs from the type writer: writing a property or an object and
+ * What declaring nested types needs from the type writer: writing a property or a composition and
  * listing the models a type uses.
  *
  * @remarks
@@ -18,13 +19,14 @@ export interface ITypeMemberWriter {
    */
   buildPropertyMember(property: IPropertyModel): ITypeScriptMember;
   /**
-   * Writes an object as a type expression: its properties, a map, or an intersection when it
-   * composes declared models or holds a part no object can merge.
+   * Writes a composition as the right-hand side of a type alias: the intersection of the composed
+   * models, the object of its own properties over several lines with each one's doc comment, and
+   * the parts no object can merge.
    *
-   * @param reference - the object.
-   * @returns the expression, for example `Base & { id: string; }`.
+   * @param source - the composed type.
+   * @returns the type expression, for example `Base & {\n  id: string;\n}`.
    */
-  renderInlineObject(reference: IObjectTypeReference): string;
+  renderComposedObject(source: IComposedTypeSource): string;
   /**
    * Lists the declared models a type uses.
    *

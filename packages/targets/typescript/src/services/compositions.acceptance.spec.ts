@@ -107,7 +107,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     const accounts = readWritten(files, 'src/resources/accounts.ts');
 
     expect(accounts).toContain(
-      'export type AccountRetrieveResponse = Base & Audit & { note?: string };',
+      'export type AccountRetrieveResponse = Base &\n  Audit & {\n    note?: string;\n  };',
     );
   });
 
@@ -116,7 +116,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     const accounts = readWritten(files, 'src/resources/accounts.ts');
 
     expect(accounts).toContain(
-      'export type PaymentChoice = { kind: string } & (CardPayment | BankPayment);',
+      'export type PaymentChoice = {\n  kind: string;\n} & (CardPayment | BankPayment);',
     );
   });
 
@@ -124,7 +124,9 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     const { files } = await buildCompositionFixture('stainless.yml');
     const accounts = readWritten(files, 'src/resources/accounts.ts');
 
-    expect(accounts).toContain('export type Receipt = PaymentChoice & { total?: number };');
+    expect(accounts).toContain(
+      'export type Receipt = PaymentChoice & {\n  /**\n   * The total.\n   */\n  total?: number;\n};',
+    );
   });
 
   it('a body composing Base extends Base in its params and sends Base fields in the test', async () => {
@@ -143,6 +145,76 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     expect(test).toContain("client.accounts.create({ name: 'name', nickname: 'nickname' })");
   });
 
+  it('writes the & form, never extends, when parts disagree on a property being required, and compiles', async () => {
+    const { files } = await buildCompositionFixture('stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
+
+    expect(accounts).toContain(
+      'export type Child = Base & {\n  name?: string;\n\n  tag?: string;\n};',
+    );
+    expect(accounts).toContain('export type Both = Base & Opt;');
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('requires the params argument only when a field is required, so create() compiles', async () => {
+    const { files } = await buildCompositionFixture('stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
+    const test = readWritten(files, 'tests/api-resources/accounts.test.ts');
+    const usage = {
+      path: 'src/usage.ts',
+      content:
+        "import Compositions from './index';\n\nconst client = new Compositions({ apiKey: 'key' });\nvoid client.accounts.createOptions();\nvoid client.accounts.createOptions({ extra: 'extra' });\n",
+    };
+
+    expect(accounts).toContain('body: AccountCreateOptionsParams | null | undefined = {},');
+    expect(accounts).toContain(
+      'create(body: AccountCreateParams, options?: RequestOptions): APIPromise<Account> {',
+    );
+    expect(test).toContain('await client.accounts.createOptions();');
+    expect(compileStrictly([...files, usage], temporaryDirectory)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('keeps the descriptions of the properties of an intersection', async () => {
+    const { files } = await buildCompositionFixture('stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
+
+    expect(accounts).toContain(
+      'export type Receipt = PaymentChoice & {\n  /**\n   * The total.\n   */\n  total?: number;\n};',
+    );
+  });
+
+  it('lists a query parameter beside a body that only composes models, rather than throwing', async () => {
+    const { unwritableShapes } = await buildCompositionFixture('query.stainless.yml');
+
+    expect(unwritableShapes).toEqual([
+      {
+        kind: UnwritableShapeKind.paramsLocation,
+        specPointer: '/paths/~1lookups/post',
+        configKeyPath: null,
+        owner: 'F19 (M1b)',
+        description: 'method accounts.lookup: params sent in query and body',
+      },
+    ]);
+  });
+
+  it('lists an allOf beside additionalProperties rather than writing a map that loses Base', async () => {
+    const { unwritableShapes } = await buildCompositionFixture('additional.stainless.yml');
+
+    expect(unwritableShapes).toEqual([
+      {
+        kind: UnwritableShapeKind.composition,
+        specPointer: '/paths/~1extras/get',
+        configKeyPath: null,
+        owner: 'F21 (M1b)',
+        description:
+          'the response of method accounts.list_extras, an inline object: an allOf composition of Base beside additionalProperties',
+      },
+    ]);
+  });
+
   it('a conflicting property stays refused, owner F21 (M2)', async () => {
     const { unwritableShapes } = await buildCompositionFixture('conflict.stainless.yml');
 
@@ -153,7 +225,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
         configKeyPath: null,
         owner: 'F21 (M2)',
         description:
-          'model ConflictedAccount: property name is declared with different types by Base, its own properties',
+          'model ConflictedAccount: property name is declared with different types by Base (string), its own properties (number)',
       },
     ]);
   });

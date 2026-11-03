@@ -11,7 +11,8 @@ import type { IUnwritableShape } from '@stainlex/writer-kit';
 export interface ITypeShapeLister {
   /**
    * Lists what an object's type would lose: extra properties beside named ones (always, for an
-   * interface), and an `x-stainless-empty-object` object, none written before M1b.
+   * interface), models it composes or parts no object can merge beside extra properties, and an
+   * `x-stainless-empty-object` object, none written before M1b.
    *
    * @param subject - what holds the object, for the descriptions, for example `nested type A.B`.
    * @param reference - the object's parts.
@@ -21,7 +22,10 @@ export interface ITypeShapeLister {
    */
   listObjectShapes(
     subject: string,
-    reference: Pick<IObjectTypeReference, 'additionalProperties' | 'properties' | 'isEmptyObject'>,
+    reference: Pick<
+      IObjectTypeReference,
+      'additionalProperties' | 'properties' | 'isEmptyObject' | 'composedModels' | 'unmergedTypes'
+    >,
     isInterface: boolean,
     specPointer: string | null,
   ): IUnwritableShape[];

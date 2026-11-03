@@ -16,8 +16,12 @@ resources:
       bank_payment: BankPayment
       payment_choice: PaymentChoice
       receipt: Receipt
+      opt: Opt
+      child: Child
+      both: Both
     methods:
       create: post /accounts
+      create_options: post /options
       retrieve: get /accounts/{account_id}
 targets:
   typescript: { package_name: compositions }

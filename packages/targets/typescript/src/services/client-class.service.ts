@@ -90,7 +90,7 @@ export class ClientClassService {
     return this.resourceLayoutService
       .listWrittenMethods(model.client.methods)
       .map((method) =>
-        this.resourceMethodService.buildMethodMember('client', method, model.casing, 'this'),
+        this.resourceMethodService.buildMethodMember('client', method, model, 'this'),
       );
   }
 

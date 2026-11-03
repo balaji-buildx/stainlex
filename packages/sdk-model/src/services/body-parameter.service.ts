@@ -24,8 +24,9 @@ export const fallbackBodyParameterName = 'body';
  * - A JSON object body that composes declared models through `allOf` yields its own properties as
  *   parameters and the models as `composedModels`, which the params type inherits (F7). One that
  *   has a part no object can merge, has `additionalProperties`, or is an `x-stainless-empty-object`
- *   body yields no body parameter: its fields cannot all be named (F7, F19, D41). A body property's Terraform
- *   extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
+ *   body yields no body parameter: its fields cannot all be named (F7, F19, D41). A body
+ *   property's Terraform extensions have no parameter field to land in: `Config/NotYetHonoured`
+ *   (ruling M52).
  * - A body is typed as a request, so a `readOnly` property is left out at every depth (F19).
  */
 export class BodyParameterService {

@@ -14,6 +14,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';
@@ -121,14 +122,14 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * extends them when they are all interfaces, else it is a type alias of the intersection.
    *
    * @param model - the declared model.
-   * @param interfaceModelNames - the models written as interfaces, which an interface can extend.
+   * @param models - every declared model of the SDK model, which says what an interface can extend.
    * @returns the declaration, one member per property in spec order.
    * @throws UnwritableSdkModelException for a model whose schema is another model or an empty
    *   object, which the unwritable-shape finder lists first.
    */
   buildModelDeclaration(
     model: IModelDefinition,
-    interfaceModelNames: ReadonlySet<string>,
+    models: readonly IModelDefinition[],
   ): ITypeScriptDeclaration {
     const docComment = this.buildModelDocComment(model);
     const { aliasOf, nonObjectType } = model;
@@ -145,7 +146,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       }
       return this.buildTypeAlias(model.name, docComment, this.renderType(nonObjectType));
     }
-    return this.buildObjectDeclaration(model.name, docComment, model, interfaceModelNames);
+    return this.buildObjectDeclaration(model.name, docComment, model, models);
   }
 
   /**
@@ -155,21 +156,12 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   private buildObjectDeclaration(
     name: string,
     docComment: string | null,
-    source: Pick<IObjectTypeReference, 'properties' | 'composedModels' | 'unmergedTypes'>,
-    interfaceModelNames: ReadonlySet<string>,
+    source: IComposedTypeSource,
+    models: readonly IModelDefinition[],
   ): ITypeScriptDeclaration {
-    const heritage = this.composedTypeService.buildHeritage(source, interfaceModelNames);
-    const isComposed = source.composedModels.length > 0 || source.unmergedTypes.length > 0;
-    if (isComposed && heritage === null) {
-      return this.buildTypeAlias(
-        name,
-        docComment,
-        this.composedTypeService.renderComposed(
-          source,
-          this.renderProperties(source.properties),
-          this,
-        ),
-      );
+    const heritage = this.composedTypeService.buildHeritage(source, models);
+    if (this.isComposed(source) && heritage === null) {
+      return this.buildTypeAlias(name, docComment, this.renderComposedObject(source));
     }
     const members = source.properties.map((property) => this.buildPropertyMember(property));
     return { ...this.buildInterface(name, docComment, members), heritage };
@@ -203,6 +195,14 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * @returns the declaration.
    */
   buildResponseDeclaration(name: string, type: TypeReference): ITypeScriptDeclaration {
+    if (
+      type.kind === TypeReferenceKind.object &&
+      type.additionalProperties === null &&
+      this.isComposed(type)
+    ) {
+      const nullable = type.isNullable ? ' | null' : '';
+      return this.buildTypeAlias(name, null, `${this.renderComposedObject(type)}${nullable}`);
+    }
     if (this.isInterfaceResponse(type)) {
       return this.buildInterface(
         name,
@@ -210,11 +210,14 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
         type.properties.map((property) => this.buildPropertyMember(property)),
       );
     }
-    return {
-      ...this.buildInterface(name, null, []),
-      kind: TypeScriptDeclarationKind.typeAlias,
-      initializer: this.renderType(type),
-    };
+    return this.buildTypeAlias(name, null, this.renderType(type));
+  }
+
+  /** Whether a type composes declared models or holds a part no object can merge. */
+  private isComposed(
+    source: Pick<IComposedTypeSource, 'composedModels' | 'unmergedTypes'>,
+  ): boolean {
+    return source.composedModels.length > 0 || source.unmergedTypes.length > 0;
   }
 
   /**
@@ -255,13 +258,18 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Lists the declared models an interface can extend: those written as interfaces.
+   * Whether a method whose body composes declared models has a required field among theirs, so its
+   * params argument cannot be left out.
    *
+   * @param composedModels - the models, `IMethodModel.paramsComposedModels`.
    * @param models - every declared model of the SDK model.
-   * @returns the names of the interface-declared models.
+   * @returns `true` when one of their fields is required.
    */
-  listInterfaceModelNames(models: readonly IModelDefinition[]): ReadonlySet<string> {
-    return this.composedTypeService.listInterfaceModelNames(models);
+  hasRequiredComposedProperty(
+    composedModels: readonly IModelTypeReference[],
+    models: readonly IModelDefinition[],
+  ): boolean {
+    return this.composedTypeService.hasRequiredProperty({ composedModels }, models);
   }
 
   /**
@@ -284,21 +292,21 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * @param parameters - the parameters it holds: every non-positional one, in SDK model order. A
    *   soft-required one is a required field (F6).
    * @param composedModels - the models the body composes, `IMethodModel.paramsComposedModels`.
-   * @param interfaceModelNames - the models written as interfaces, which an interface can extend.
+   * @param models - every declared model of the SDK model, which says what an interface can extend.
    * @returns the declaration.
    */
   buildParamsDeclaration(
     name: string,
     parameters: readonly IParameterModel[],
     composedModels: readonly IModelTypeReference[],
-    interfaceModelNames: ReadonlySet<string>,
+    models: readonly IModelDefinition[],
   ): ITypeScriptDeclaration {
     const source = {
       properties: this.toParamsProperties(parameters),
       composedModels,
       unmergedTypes: [],
     };
-    return this.buildObjectDeclaration(name, null, source, interfaceModelNames);
+    return this.buildObjectDeclaration(name, null, source, models);
   }
 
   /**
@@ -349,12 +357,15 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   private renderObjectReference(reference: IObjectTypeReference): string {
     const { nestedName } = reference;
     return nestedName === null
-      ? this.renderInlineObject(reference)
+      ? this.renderObject(reference)
       : [...nestedName.parentNames, nestedName.name].join('.');
   }
 
-  /** {@inheritDoc ITypeMemberWriter.renderInlineObject} */
-  renderInlineObject(reference: IObjectTypeReference): string {
+  /**
+   * Writes an inline object: its properties, a map when it has only `additionalProperties`, or the
+   * intersection when it composes declared models or holds a part no object can merge.
+   */
+  private renderObject(reference: IObjectTypeReference): string {
     const { properties, additionalProperties } = reference;
     if (additionalProperties !== null) {
       return `${writerGlobalTypeNames.map}<string, ${this.renderType(additionalProperties)}>`;
@@ -364,6 +375,12 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       this.renderProperties(properties),
       this,
     );
+  }
+
+  /** {@inheritDoc ITypeMemberWriter.renderComposedObject} */
+  renderComposedObject(source: IComposedTypeSource): string {
+    const members = this.nestedTypeDeclarationService.renderMembers(source.properties, this);
+    return this.composedTypeService.renderComposed(source, `{\n${members}\n}`, this);
   }
 
   /** Writes properties as an object type: `{ id: string; name?: string; }`. */

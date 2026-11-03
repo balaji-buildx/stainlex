@@ -55,11 +55,10 @@ export class ResourceTypeDeclarationService {
    * @returns the declarations, in the SDK model's order.
    */
   buildModelDeclarations(resourceName: string, model: ISdkModel): ITypeScriptDeclaration[] {
-    const interfaceModelNames = this.typeDeclarationService.listInterfaceModelNames(model.models);
     return this.resourceLayoutService
       .listWrittenModels(resourceName, model)
       .flatMap((definition) => [
-        this.typeDeclarationService.buildModelDeclaration(definition, interfaceModelNames),
+        this.typeDeclarationService.buildModelDeclaration(definition, model.models),
         ...this.typeDeclarationService.buildNestedNamespaces(
           definition.name,
           definition.nonObjectType === null
@@ -88,12 +87,9 @@ export class ResourceTypeDeclarationService {
     model: ISdkModel,
   ): ITypeScriptDeclaration[] {
     const declaringMethods = this.listDeclaringMethods(methods);
-    const interfaceModelNames = this.typeDeclarationService.listInterfaceModelNames(model.models);
     return [
       ...declaringMethods.flatMap((method) => this.buildResponseDeclarations(method)),
-      ...declaringMethods.flatMap((method) =>
-        this.buildParamsDeclarations(method, interfaceModelNames),
-      ),
+      ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method, model.models)),
     ];
   }
 
@@ -225,7 +221,7 @@ export class ResourceTypeDeclarationService {
   /** Declares a method's params type when it has one. */
   private buildParamsDeclarations(
     { paramsTypeName, parameters, paramsComposedModels }: IMethodModel,
-    interfaceModelNames: ReadonlySet<string>,
+    models: readonly IModelDefinition[],
   ): ITypeScriptDeclaration[] {
     if (paramsTypeName === null) {
       return [];
@@ -236,7 +232,7 @@ export class ResourceTypeDeclarationService {
         paramsTypeName,
         fields,
         paramsComposedModels,
-        interfaceModelNames,
+        models,
       ),
       ...this.typeDeclarationService.buildNestedNamespaces(
         paramsTypeName,
