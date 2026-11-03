@@ -1,5 +1,3 @@
-import { isMap, isScalar, type Pair, type YAMLMap } from 'yaml';
-
 import { Milestone } from '../enums/milestone.enum.js';
 import type { IAdaptableOperation } from '../interfaces/i-adaptable-operation.js';
 import type { IAdaptationTarget } from '../interfaces/i-adaptation-target.js';
@@ -31,66 +29,6 @@ function listParameterSites(target: IAdaptationTarget): IParameterSite[] {
 }
 
 /**
- * Reads a config key as text.
- *
- * @param key - a YAML map key.
- * @returns its text.
- */
-function toKeyName(key: unknown): string {
-  return isScalar(key) ? String(key.value) : String(key);
-}
-
-/**
- * Moves one resource's nested resources to the top level of `resources`, as `<parent>_<child>`.
- *
- * @param resources - the config's `resources` map, which receives the hoisted resources.
- * @param pair - one resource's entry in it.
- * @returns one line per hoisted resource.
- */
-function hoistSubresources(resources: YAMLMap, pair: Pair): string[] {
-  const resource = pair.value;
-  const subresources = isMap(resource) ? resource.get('subresources') : undefined;
-  if (!isMap(resource) || !isMap(subresources)) {
-    return [];
-  }
-  const parentName = toKeyName(pair.key);
-  const changes = subresources.items.map((child) => {
-    const childName = toKeyName(child.key);
-    resources.set(`${parentName}_${childName}`, child.value);
-    return `resources.${parentName}.subresources.${childName} -> resources.${parentName}_${childName}`;
-  });
-  resource.delete('subresources');
-  return changes;
-}
-
-/**
- * Turns every nested resource of the config into a top-level resource named `<parent>_<child>`.
- *
- * @remarks
- * Nested resources are not honoured in M0 (`subresources` raises `Config/NotYetHonoured`). The M0
- * config builds `models` alone, which has none, so this changes nothing today. It stays registered
- * because the plan lists it, and it would act if the config widened before F6 lands.
- */
-const flattenSubresources: ISpecAdaptation = {
-  name: 'flattenSubresources',
-  removedAt: Milestone.m1,
-  removedBy: 'F6',
-  apply(target: IAdaptationTarget): string[] {
-    const resources = target.config.get('resources');
-    if (!isMap(resources)) {
-      return [];
-    }
-    const changes: string[] = [];
-    // An array iterator also visits items appended while it runs, so a hoisted resource has its own
-    // nested resources hoisted in turn, and deeper nesting needs no second pass.
-    for (const pair of resources.items) {
-      changes.push(...hoistSubresources(resources, pair));
-    }
-    return changes;
-  },
-};
-
-/**
  * Removes every header parameter from the spec.
  *
  * @remarks
@@ -120,4 +58,4 @@ const stripHeaderParameters: ISpecAdaptation = {
  * @remarks
  * `addInfoVersion` is not here: since D28 a spec without `info.version` is a Warning, so it builds.
  */
-export const adaptations: readonly ISpecAdaptation[] = [flattenSubresources, stripHeaderParameters];
+export const adaptations: readonly ISpecAdaptation[] = [stripHeaderParameters];

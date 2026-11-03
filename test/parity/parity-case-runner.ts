@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, type TestContext } from 'vitest';
 
 import { ParityCaseKind } from './enums/parity-case-kind.enum.js';
 import type { IBuildRun } from './interfaces/i-build-run.js';
@@ -6,6 +6,7 @@ import type { ICliBuildReport } from './interfaces/i-cli-build-report.js';
 import type { IRefuseCase } from './interfaces/i-refuse-case.js';
 import type { ParityCase } from './parity-case.js';
 import type { ParityWorkspace } from './parity-workspace.js';
+import type { SurfaceRunner } from './surface-runner.js';
 import type { WireRunner } from './wire-runner.js';
 
 /** How much of a CLI's output a failure message quotes, from the end. */
@@ -33,11 +34,13 @@ function requireReport(run: IBuildRun): ICliBuildReport {
 export class ParityCaseRunner {
   /**
    * @param wireRunner - runs wire cases.
+   * @param surfaceRunner - runs surface cases.
    * @param workspace - builds the refusal projects.
    * @param adaptedBuild - how the adapted build ended.
    */
   constructor(
     private readonly wireRunner: WireRunner,
+    private readonly surfaceRunner: SurfaceRunner,
     private readonly workspace: ParityWorkspace,
     private readonly adaptedBuild: IBuildRun,
   ) {}
@@ -46,9 +49,10 @@ export class ParityCaseRunner {
    * Runs one case.
    *
    * @param parityCase - the case.
+   * @param annotate - records what a case counts on its test, for the verbose report.
    * @throws an assertion error or an error saying why the case does not hold.
    */
-  async run(parityCase: ParityCase): Promise<void> {
+  async run(parityCase: ParityCase, annotate: TestContext['annotate']): Promise<void> {
     if ('plannedWork' in parityCase) {
       throw new Error(`Not built yet: ${parityCase.plannedWork}.`);
     }
@@ -58,6 +62,9 @@ export class ParityCaseRunner {
         return;
       case ParityCaseKind.refuse:
         await this.runRefusal(parityCase);
+        return;
+      case ParityCaseKind.surface:
+        await this.surfaceRunner.run(parityCase, annotate);
         return;
       case ParityCaseKind.build:
         this.assertAdaptedBuildPassed();
