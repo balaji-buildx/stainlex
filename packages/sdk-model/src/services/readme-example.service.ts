@@ -214,16 +214,18 @@ export class ReadmeExampleService {
     finding: Pick<IDiagnostic, 'severity' | 'message' | 'fix' | 'target'>,
   ): void {
     const slotTokens = [...exampleSlotTokens, defaultSlotName];
-    const { positions } = context.configDocument;
+    const { configDocument } = context;
+    const keyLocation = this.keyPathService.locateConfigKey(configDocument, [
+      ...slotTokens,
+      ...keyNames,
+    ]);
     context.collector.add({
       ...finding,
       code,
-      location: {
-        spec: null,
-        config:
-          positions.positionOf(this.keyPathService.format([...slotTokens, ...keyNames])) ??
-          positions.positionOf(this.keyPathService.format(slotTokens)),
-      },
+      location:
+        keyLocation.config === null
+          ? this.keyPathService.locateConfigKey(configDocument, slotTokens)
+          : keyLocation,
     });
   }
 }
