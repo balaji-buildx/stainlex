@@ -131,7 +131,7 @@ any schema and carried by the type, union variant or model built from it (M1b ta
 override is refused, owner F7 (M2). An override nothing can carry, such as one on a string
 property, is `Config/NotYetHonoured`: an Error for a `typescript` entry, else a Note. On an
 operation it is `OAS/ExtensionMisplaced`, because no source places it there (erratum 33-R1,
-ruling R14). That `custom_casings` wins over the override's spelling is UNCONFIRMED (M76).
+ruling R14). A one-word `type_name` is used as written; a snake_case one is cased with `custom_casings` (UNCONFIRMED, M76).
 A pagination purpose has no effect until F13 paginates a method. Decided under D38 (UNCONFIRMED):
 - `x-stainless-method` must name a resource the config has (else `Method/XStainlessInvalid`, as for
   a model); its object form may not set `endpoint`, `to` or a `type` other than `http`;

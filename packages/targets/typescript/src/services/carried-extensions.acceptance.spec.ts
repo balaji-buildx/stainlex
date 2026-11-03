@@ -253,6 +253,25 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
+  it.each([
+    ['iOSWidget', 'iOSWidget'],
+    ['api_widget', 'APIWidget'],
+  ])(
+    'a typescript type_name %s names the model %s: one word verbatim, snake_case cased with the SDK casing',
+    async (typeName, expected) => {
+      const model = await buildModel(
+        widgetSpec({
+          widget: `      x-stainless-naming: { typescript: { type_name: ${typeName} } }\n`,
+        }),
+      );
+      const files = await typeScriptWriter.write(model, context);
+
+      expect(files.find(({ path }) => path === 'src/resources/widgets.ts')?.content).toContain(
+        `export interface ${expected} {`,
+      );
+    },
+  );
+
   it('lists nothing on a model TypeScript does not write', async () => {
     const plain = await writeWidgets({});
     const excluded = await writeWidgets({

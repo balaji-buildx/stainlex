@@ -10,6 +10,7 @@ import { IndexSignatureService } from './services/index-signature.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { NamingOverrideService } from './services/naming-override.service.js';
+import { NamingOverrideShapeService } from './services/naming-override-shape.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
@@ -89,7 +90,6 @@ export function createTypescriptModule(): ITypescriptModule {
       },
       typeScriptNamingService,
       typeShapeService,
-      namingOverrideService,
     ),
     namingOverrideService,
   });
@@ -195,7 +195,6 @@ function createTypeServices(
  *   service.
  * @param typeScriptNamingService - cases option and method names as the client class does.
  * @param typeShapeService - lists what a type, an object or a namespace of nested types cannot hold.
- * @param namingOverrideService - lists the TypeScript naming overrides TypeScript refuses.
  * @returns the finder.
  */
 function createUnwritableShapeFinderService(
@@ -208,7 +207,6 @@ function createUnwritableShapeFinderService(
   >,
   typeScriptNamingService: TypeScriptNamingService,
   typeShapeService: TypeShapeService,
-  namingOverrideService: NamingOverrideService,
 ): UnwritableShapeFinderService {
   const { resourceLayoutService, typeDeclarationService } = writers;
   return new UnwritableShapeFinderService({
@@ -216,6 +214,6 @@ function createUnwritableShapeFinderService(
     clientShapeService: new ClientShapeService(typeScriptNamingService, resourceLayoutService),
     methodShapeService: new MethodShapeService(typeDeclarationService),
     typeShapeService,
-    namingOverrideService,
+    namingOverrideShapeService: new NamingOverrideShapeService(),
   });
 }

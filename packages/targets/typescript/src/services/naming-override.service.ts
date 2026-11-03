@@ -12,33 +12,27 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
-
+import { typeNameCategory } from '../constants/type-name-category.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
-/** The `x-stainless-naming` category that renames a type: the one TypeScript honours on a model. */
-const typeNameCategory = 'type_name';
-
-/** The kind of shape every naming override TypeScript cannot honour is refused as. */
-const refusedKind = UnwritableShapeKind.namingOverride;
+/** What separates the words of a snake_case or kebab-case `type_name`, which is then cased. */
+const wordSeparatorPattern = /[^A-Za-z0-9]/;
 
 /**
- * Acts on the `typescript` entries of `x-stainless-naming` (F7, F8): renames a declared model whose
- * schema gives a `type_name`, and lists every other TypeScript override, which the writer refuses.
+ * Honours the `typescript` `type_name` of `x-stainless-naming` on a declared model (F7, F8): the
+ * writer writes a copy of the SDK model with each such model renamed. `NamingOverrideShapeService`
+ * lists every other TypeScript override, which the writer refuses.
  *
  * @remarks
  * - A declared model's `typescript` `type_name` is its TypeScript name. The rename reaches every use
  *   (model references, aliases, `param_model` links, compositions, union variants named for the
  *   model, and the namespace its nested types live in), because the writer writes a renamed copy
  *   of the SDK model. Other targets' entries are carried and change nothing here (D31).
- * - The name is cased with the SDK's casing, so a `custom_casings` term in it wins over its spelling
- *   in the override (ruling M76, UNCONFIRMED: no source states the precedence).
- * - Refused as `namingOverride`, owner F7 (M2): a `typescript` override on a schema TypeScript
- *   writes inline (a type or a union variant), one of another category on a model, and a rename to
- *   a name another written model or an inferred type already has. No source shows their effect
- *   (erratum 33-R1).
+ * - A `type_name` that is one word (`PostalAddress`, `iOSDevice`) is used as written. One with word
+ *   separators (`postal_address`) is PascalCased with the SDK's casing, so a `custom_casings` term
+ *   in it wins over its spelling there (ruling M76 as applied by task 33, UNCONFIRMED: no source
+ *   states the precedence, and a one-word name cannot be split into terms reliably).
  * - It keeps one memo of the renamed copies, keyed by the SDK model, so `findUnwritableShapes` and
  *   `write` rename one model once. The copy is a pure function of the model.
  */
@@ -84,86 +78,9 @@ export class NamingOverrideService {
   }
 
   /**
-   * Lists a written model's TypeScript overrides that are refused: one of a category other than
-   * `type_name`, and any on the types it writes inline.
-   *
-   * @param definition - the model, as renamed.
-   * @returns one shape per refused override.
+   * The TypeScript name a model's overrides give it: one word as written, else PascalCased with
+   * the SDK's casing; `null` when they give none.
    */
-  listModelShapes(definition: IModelDefinition): IUnwritableShape[] {
-    const subject = `model ${definition.name}`;
-    const specPointer = definition.specPointer === '' ? null : definition.specPointer;
-    const otherCategories = definition.namingOverrides.filter(
-      ({ target, category }) => target === typescriptTarget && category !== typeNameCategory,
-    );
-    return [
-      ...otherCategories.map(({ category }) =>
-        toUnwritableShape(
-          refusedKind,
-          specPointer,
-          `${subject}: an x-stainless-naming ${category} override for typescript`,
-        ),
-      ),
-      ...definition.properties.flatMap(({ type, specPointer: propertyPointer }) =>
-        this.listTypeShapes(type, subject, propertyPointer),
-      ),
-      ...[definition.additionalProperties, definition.nonObjectType, ...definition.unmergedTypes]
-        .filter((type) => type !== null)
-        .flatMap((type) => this.listTypeShapes(type, subject, specPointer)),
-    ];
-  }
-
-  /**
-   * Lists the TypeScript overrides on the types a written method writes inline: its parameters'
-   * and its response's.
-   *
-   * @param subject - the method, for example `method accounts.create`.
-   * @param method - the method.
-   * @returns one shape per override.
-   */
-  listMethodShapes(subject: string, method: IMethodModel): IUnwritableShape[] {
-    return [
-      ...method.parameters.flatMap(({ type, specPointer }) =>
-        this.listTypeShapes(type, subject, specPointer),
-      ),
-      ...(method.responseType === null
-        ? []
-        : this.listTypeShapes(method.responseType, subject, method.specPointer)),
-    ];
-  }
-
-  /**
-   * Lists each renamed written model whose TypeScript name another written model, or a params or
-   * response type, already has: both would be exported under one name.
-   *
-   * @param model - the SDK model, as renamed.
-   * @param writtenModels - the models TypeScript writes.
-   * @returns one shape per clashing rename.
-   */
-  listClashShapes(
-    model: ISdkModel,
-    writtenModels: readonly IModelDefinition[],
-  ): IUnwritableShape[] {
-    const modelNames = writtenModels.map(({ name }) => name);
-    const takenNames = new Set([
-      ...modelNames.filter((name, index) => modelNames.indexOf(name) !== index),
-      ...this.listInferredNames(model.resources, model.client.methods),
-    ]);
-    return writtenModels.flatMap((definition) =>
-      this.resolveTypeName(definition.namingOverrides, model.casing) !== null &&
-      takenNames.has(definition.name)
-        ? [
-            toUnwritableShape(
-              refusedKind,
-              definition.specPointer === '' ? null : definition.specPointer,
-              `model ${definition.name}: its x-stainless-naming typescript type_name is a name another type already has`,
-            ),
-          ]
-        : [],
-    );
-  }
-
-  /** The TypeScript name a model's overrides give it, cased with the SDK's casing, or `null`. */
   private resolveTypeName(
     namingOverrides: readonly INamingOverrideModel[],
     casing: ICasingModel,
@@ -171,82 +88,13 @@ export class NamingOverrideService {
     const override = namingOverrides.find(
       ({ target, category }) => target === typescriptTarget && category === typeNameCategory,
     );
-    return override === undefined
-      ? null
-      : this.typeScriptNamingService.toPascalCase(override.name, casing);
-  }
-
-  /** Lists the params and response type names of methods, at every depth of the resource tree. */
-  private listInferredNames(
-    resources: readonly IResourceModel[],
-    methods: readonly IMethodModel[],
-  ): string[] {
-    return [
-      ...methods.flatMap(({ paramsTypeName, responseTypeName }) =>
-        [paramsTypeName, responseTypeName].filter((name) => name !== null),
-      ),
-      ...resources.flatMap((resource) =>
-        this.listInferredNames(resource.subresources, resource.methods),
-      ),
-    ];
-  }
-
-  /** Lists the TypeScript overrides on a type and every type it holds, union variants included. */
-  private listTypeShapes(
-    type: TypeReference,
-    subject: string,
-    specPointer: string | null,
-  ): IUnwritableShape[] {
-    const carried: Array<[readonly INamingOverrideModel[], string]> = [
-      ['namingOverrides' in type ? type.namingOverrides : [], `an inline ${type.kind}`],
-      ...(type.kind === TypeReferenceKind.union
-        ? type.variants.map(
-            ({ name, namingOverrides }): [readonly INamingOverrideModel[], string] => [
-              namingOverrides,
-              `the union variant ${name}`,
-            ],
-          )
-        : []),
-    ];
-    return [
-      ...carried
-        .filter(([overrides]) => overrides.some(({ target }) => target === typescriptTarget))
-        .map(([, what]) =>
-          toUnwritableShape(
-            refusedKind,
-            specPointer,
-            `${subject}: an x-stainless-naming override for typescript on ${what}, which TypeScript writes inline`,
-          ),
-        ),
-      ...this.listHeldTypes(type).flatMap(([held, pointer]) =>
-        this.listTypeShapes(held, subject, pointer ?? specPointer),
-      ),
-    ];
-  }
-
-  /** The types a type holds, each with the pointer of the property holding it when there is one. */
-  private listHeldTypes(type: TypeReference): Array<[TypeReference, string | null]> {
-    switch (type.kind) {
-      case TypeReferenceKind.array:
-        return [[type.items, null]];
-      case TypeReferenceKind.union:
-        return type.variants.map(({ type: variantType }) => [variantType, null]);
-      case TypeReferenceKind.object:
-        return [
-          ...type.properties.map(({ type: propertyType, specPointer }): [TypeReference, string] => [
-            propertyType,
-            specPointer,
-          ]),
-          ...[type.additionalProperties, ...type.unmergedTypes]
-            .filter((held) => held !== null)
-            .map((held): [TypeReference, null] => [held, null]),
-        ];
-      case TypeReferenceKind.enum:
-      case TypeReferenceKind.model:
-      case TypeReferenceKind.primitive:
-      case TypeReferenceKind.constant:
-        return [];
+    if (override === undefined) {
+      return null;
     }
+    const isOneWord = !wordSeparatorPattern.test(override.name);
+    return isOneWord
+      ? override.name
+      : this.typeScriptNamingService.toPascalCase(override.name, casing);
   }
 
   /** Renames a model, the models it names, and the models its types name. */

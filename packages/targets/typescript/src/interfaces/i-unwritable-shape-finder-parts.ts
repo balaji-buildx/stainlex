@@ -1,6 +1,6 @@
 import type { ClientShapeService } from '../services/client-shape.service.js';
 import type { MethodShapeService } from '../services/method-shape.service.js';
-import type { NamingOverrideService } from '../services/naming-override.service.js';
+import type { NamingOverrideShapeService } from '../services/naming-override-shape.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
 import type { TypeDeclarationService } from '../services/type-declaration.service.js';
@@ -31,5 +31,5 @@ export interface IUnwritableShapeFinderParts {
   /** Builds the scope each type is written in, which says what a model is written as. */
   typePositionService: TypePositionService;
   /** Lists the TypeScript naming overrides TypeScript refuses (F7). */
-  namingOverrideService: NamingOverrideService;
+  namingOverrideShapeService: NamingOverrideShapeService;
 }

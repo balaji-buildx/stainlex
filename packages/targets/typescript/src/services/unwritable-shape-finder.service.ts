@@ -65,7 +65,7 @@ export class UnwritableShapeFinderService {
       ...resourceLayoutService.listLayoutShapes(locations, model),
       ...methodShapes,
       ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
-      ...this.parts.namingOverrideService.listClashShapes(model, writtenModels),
+      ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
       ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(locations, model),
     ];
     const seen = new Set<string>();
@@ -124,7 +124,7 @@ export class UnwritableShapeFinderService {
           )),
       ...this.listResponseShapes(method, subject, responseScope),
       ...this.listMethodConflictShapes(method, subject, requestScope),
-      ...this.parts.namingOverrideService.listMethodShapes(subject, method),
+      ...this.parts.namingOverrideShapeService.listMethodShapes(subject, method),
     ];
   }
 
@@ -238,7 +238,7 @@ export class UnwritableShapeFinderService {
     const subject = `model ${definition.name}`;
     const specPointer = definition.specPointer === '' ? null : definition.specPointer;
     return [
-      ...this.parts.namingOverrideService.listModelShapes(definition),
+      ...this.parts.namingOverrideShapeService.listModelShapes(definition),
       ...(definition.aliasOf === null
         ? this.listModelBodyShapes(definition, subject, specPointer, scope)
         : []),
