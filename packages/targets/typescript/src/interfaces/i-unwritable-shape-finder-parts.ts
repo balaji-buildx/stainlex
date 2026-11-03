@@ -1,4 +1,5 @@
 import type { ClientShapeService } from '../services/client-shape.service.js';
+import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
 import type { MethodShapeService } from '../services/method-shape.service.js';
 import type { NamingOverrideShapeService } from '../services/naming-override-shape.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
@@ -20,6 +21,8 @@ export interface IUnwritableShapeFinderParts {
   clientShapeService: ClientShapeService;
   /** Lists the written resources and what the layout cannot write. */
   resourceLayoutService: ResourceLayoutService;
+  /** Writes the tests, and lists the test values it cannot derive by running the same render. */
+  endpointTestFileService: EndpointTestFileService;
   /** Lists what a method cannot be written with. */
   methodShapeService: MethodShapeService;
   /** Lists the models a written type uses that TypeScript leaves out. */

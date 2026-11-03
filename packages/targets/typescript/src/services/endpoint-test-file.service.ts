@@ -5,7 +5,11 @@ import {
   mockServerBaseUrl,
   testBaseUrlVariable,
 } from '@stainlex/sdk-model';
-import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type IOutputFile,
+  type IUnwritableShape,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
@@ -64,6 +68,7 @@ export class EndpointTestFileService {
       model,
       typeScope: this.typePositionService.buildScope(TypePosition.request, model.models),
       modelsInProgress: [],
+      findings: null,
     };
     const tests = scope.methods.flatMap((method) =>
       testVariants.map((variant) => this.buildTest(scope.receiver, method, variant, baseContext)),
@@ -91,6 +96,35 @@ export class EndpointTestFileService {
         '',
       ].join('\n'),
     };
+  }
+
+  /**
+   * Lists what the test values of a method cannot be derived for, by running the render that
+   * writes them over both test variants, so the refusal and the written value come from one
+   * traversal. Nothing is written.
+   *
+   * @param ownerPath - the dotted resource path the method is on, or `client`.
+   * @param method - the method.
+   * @param model - the SDK model.
+   * @returns the shapes the render recorded, in parameter order, possibly repeated.
+   */
+  listTestShapes(ownerPath: string, method: IMethodModel, model: ISdkModel): IUnwritableShape[] {
+    const shapes: IUnwritableShape[] = [];
+    const typeScope = this.typePositionService.buildScope(TypePosition.request, model.models);
+    for (const { includesOptional } of testVariants) {
+      this.buildArguments(method, {
+        includesOptional,
+        model,
+        typeScope,
+        modelsInProgress: [],
+        findings: {
+          shapes,
+          subject: `method ${ownerPath}.${method.name}`,
+          specPointer: method.specPointer,
+        },
+      });
+    }
+    return shapes;
   }
 
   /**
@@ -173,6 +207,21 @@ export class EndpointTestFileService {
    * Writes a parameter's value, named after the parameter.
    */
   private renderParameterValue(parameter: IParameterModel, context: ITestValueContext): string {
-    return this.testValueService.renderValue(parameter.type, parameter.wireName, context) ?? '{}';
+    const { findings } = context;
+    const parameterContext: ITestValueContext =
+      findings === null
+        ? context
+        : {
+            ...context,
+            findings: {
+              ...findings,
+              subject: `parameter ${parameter.wireName} of ${findings.subject}`,
+              specPointer: parameter.specPointer,
+            },
+          };
+    return (
+      this.testValueService.renderValue(parameter.type, parameter.wireName, parameterContext) ??
+      '{}'
+    );
   }
 }

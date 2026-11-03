@@ -1,5 +1,6 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
+import type { ITestValueFindings } from './i-test-value-findings.js';
 import type { ITypeScope } from './i-type-scope.js';
 
 /**
@@ -19,4 +20,9 @@ export interface ITestValueContext {
   typeScope: ITypeScope;
   /** The models being filled, outermost first, which ends a model that contains itself. */
   modelsInProgress: readonly string[];
+  /**
+   * Where a shape no value can be given is recorded, for the finder; `null` when a test is written,
+   * which throws for such a shape because the finder refused it first.
+   */
+  findings: ITestValueFindings | null;
 }

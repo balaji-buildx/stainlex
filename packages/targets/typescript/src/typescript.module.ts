@@ -84,6 +84,7 @@ export function createTypescriptModule(): ITypescriptModule {
     formatter: prettierFormatter,
     unwritableShapeFinderService: createUnwritableShapeFinderService(
       {
+        endpointTestFileService,
         resourceLayoutService,
         resourceTypeDeclarationService,
         typeDeclarationService,
@@ -210,6 +211,7 @@ function createTypeServices(
 function createUnwritableShapeFinderService(
   writers: Pick<
     IUnwritableShapeFinderParts,
+    | 'endpointTestFileService'
     | 'resourceLayoutService'
     | 'resourceTypeDeclarationService'
     | 'typeDeclarationService'

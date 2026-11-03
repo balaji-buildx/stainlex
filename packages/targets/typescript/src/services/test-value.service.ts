@@ -17,6 +17,7 @@ import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ComposedTypeService } from './composed-type.service.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { TypePositionService } from './type-position.service.js';
@@ -205,9 +206,6 @@ export class TestValueService {
    * the models it composes, and the discriminator property when one is set. A composition that adds
    * no entry and whose parts are scalars is written as the type is, the intersection of those
    * scalars, so it takes the one value `ComposedTypeService.resolveScalarComposition` proves.
-   *
-   * @throws UnwritableSdkModelException for scalars no one value satisfies, which the finder refuses
-   *   before anything is written.
    */
   private renderObject(
     source: IComposedTypeSource,
@@ -224,13 +222,58 @@ export class TestValueService {
       return '{}';
     }
     if (scalar.valueType === null) {
+      return this.recordScalarRefusal(source, scalar.refusal, context);
+    }
+    return this.renderValue(scalar.valueType, name, context) ?? '{}';
+  }
+
+  /**
+   * Records a composition of scalars no one value satisfies as a finding when the finder runs this
+   * render, and writes `{}`, which no test uses. A test being written throws instead: the finder
+   * refuses the shape first, so reaching it there is a bug.
+   *
+   * @throws UnwritableSdkModelException when no finding is being collected.
+   */
+  private recordScalarRefusal(
+    source: IComposedTypeSource,
+    refusal: string | null,
+    context: ITestValueContext,
+  ): string {
+    const { findings } = context;
+    if (findings === null) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         'a composition of scalars',
-        `${scalar.refusal ?? 'no value satisfies every part'}; the unwritable-shape finder refuses this before a test value is written, so reaching it is a bug`,
+        `${refusal ?? 'no value satisfies every part'}; the unwritable-shape finder refuses this before a test is written, so reaching it is a bug`,
       );
     }
-    return this.renderValue(scalar.valueType, name, context) ?? '{}';
+    findings.shapes.push(
+      ...this.composedTypeService.listScalarShapes(
+        findings.subject,
+        source,
+        context.typeScope,
+        findings.specPointer,
+      ),
+    );
+    return '{}';
+  }
+
+  /**
+   * Moves the findings' subject and spec pointer to a declared model being filled, so a refusal
+   * inside it names the model.
+   */
+  private locateFindings(
+    findings: ITestValueFindings | null,
+    definition: IModelDefinition,
+  ): ITestValueFindings | null {
+    return findings === null
+      ? null
+      : {
+          ...findings,
+          subject: `model ${definition.name}`,
+          specPointer:
+            definition.specPointer === '' ? findings.specPointer : definition.specPointer,
+        };
   }
 
   /**
@@ -289,6 +332,7 @@ export class TestValueService {
           ...context,
           typeScope: authoredScope,
           modelsInProgress: [...context.modelsInProgress, name],
+          findings: this.locateFindings(context.findings, definition),
         };
         const own =
           definition.aliasOf === null
@@ -335,7 +379,11 @@ export class TestValueService {
     if (definition === undefined) {
       return '{}';
     }
-    const insideModel = { ...authored, modelsInProgress: [...context.modelsInProgress, name] };
+    const insideModel = {
+      ...authored,
+      modelsInProgress: [...context.modelsInProgress, name],
+      findings: this.locateFindings(context.findings, definition),
+    };
     return definition.nonObjectType === null
       ? this.renderObject(definition, valueName, insideModel, discriminator)
       : this.renderValue(definition.nonObjectType, valueName, insideModel);

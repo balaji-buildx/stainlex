@@ -21,10 +21,12 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { type IUnwritableShape } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
@@ -92,6 +94,7 @@ async function buildContext(): Promise<ITestValueContext> {
     model,
     typeScope: typePositionService.buildScope(TypePosition.request, model.models),
     modelsInProgress: [],
+    findings: null,
   };
 }
 
@@ -392,6 +395,48 @@ describe('TestValueService', () => {
         const composed = scalarComposition([modelRef('Empty')], [text]);
 
         expect(service.renderValue(composed, 'zone', scalarModels())).toBe("'zone'");
+      });
+
+      it('inspects only the union variant the test value uses: a later refused variant is not recorded', () => {
+        const refused = scalarComposition(
+          [],
+          [text, { ...text, primitive: PrimitiveKind.integer }],
+        );
+        const variant = (type: TypeReference): IUnionVariantModel => ({
+          name: 'Variant',
+          type,
+          discriminatorValue: null,
+          reference: null,
+          namingOverrides: [],
+        });
+        const union = (variants: IUnionVariantModel[]): IUnionTypeReference => ({
+          kind: TypeReferenceKind.union,
+          variants,
+          discriminatorProperty: null,
+          isNullable: false,
+          namingOverrides: [],
+        });
+        const findings = (shapes: IUnwritableShape[]): ITestValueFindings => ({
+          shapes,
+          subject: 'parameter id of method rules.get',
+          specPointer: '/paths/x',
+        });
+        const later: IUnwritableShape[] = [];
+        const first: IUnwritableShape[] = [];
+
+        expect(
+          service.renderValue(union([variant(text), variant(refused)]), 'id', {
+            ...scalarModels(),
+            findings: findings(later),
+          }),
+        ).toBe("'id'");
+        service.renderValue(union([variant(refused), variant(text)]), 'id', {
+          ...scalarModels(),
+          findings: findings(first),
+        });
+
+        expect(later).toEqual([]);
+        expect(first).toHaveLength(1);
       });
 
       it('is the one member two enums share, and refuses two enums that share none', () => {

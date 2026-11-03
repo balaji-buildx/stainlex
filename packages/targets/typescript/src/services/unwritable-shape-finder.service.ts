@@ -50,11 +50,13 @@ export class UnwritableShapeFinderService {
       ...locations.flatMap(({ names, resource }) =>
         resourceLayoutService
           .listWrittenMethods(resource.methods)
-          .flatMap((method) => this.listMethodShapes(names.join('.'), method, responseScope)),
+          .flatMap((method) =>
+            this.listMethodShapes(names.join('.'), method, model, responseScope),
+          ),
       ),
       ...resourceLayoutService
         .listWrittenMethods(model.client.methods)
-        .flatMap((method) => this.listMethodShapes('client', method, responseScope)),
+        .flatMap((method) => this.listMethodShapes('client', method, model, responseScope)),
     ];
     const writtenModels = model.models.filter(
       ({ excludedTargets }) => !excludedTargets.includes(typescriptTarget),
@@ -98,6 +100,7 @@ export class UnwritableShapeFinderService {
   private listMethodShapes(
     ownerPath: string,
     method: IMethodModel,
+    model: ISdkModel,
     responseScope: ITypeScope,
   ): IUnwritableShape[] {
     const { methodShapeService, typeShapeService, typeDeclarationService, typePositionService } =
@@ -124,7 +127,7 @@ export class UnwritableShapeFinderService {
           )),
       ...this.listResponseShapes(method, subject, responseScope),
       ...this.listMethodConflictShapes(method, subject, requestScope),
-      ...this.listMethodScalarShapes(method, subject, requestScope),
+      ...this.parts.endpointTestFileService.listTestShapes(ownerPath, method, model),
       ...this.parts.namingOverrideShapeService.listMethodShapes(subject, method),
     ];
   }
@@ -169,32 +172,6 @@ export class UnwritableShapeFinderService {
             responseScope,
             specPointer,
           )),
-    ];
-  }
-
-  /**
-   * Lists the compositions of scalars no one value satisfies in what a generated test sends: each
-   * parameter's type and the models the body composes, through everything a test value is written
-   * for. A response-only or unused model is not listed.
-   */
-  private listMethodScalarShapes(
-    method: IMethodModel,
-    subject: string,
-    requestScope: ITypeScope,
-  ): IUnwritableShape[] {
-    const { typeShapeService } = this.parts;
-    return [
-      ...method.parameters.flatMap(({ type, wireName, specPointer }) =>
-        typeShapeService.listRequestScalarShapes(
-          `parameter ${wireName} of ${subject}`,
-          type,
-          specPointer,
-          requestScope,
-        ),
-      ),
-      ...method.paramsComposedModels.flatMap((model) =>
-        typeShapeService.listRequestScalarShapes(subject, model, method.specPointer, requestScope),
-      ),
     ];
   }
 
