@@ -12,9 +12,14 @@ import type { IReferenceBoundary } from '../interfaces/i-reference-boundary.js';
  * runner's credentials and inline it into the SDK. A local `$ref` is followed only inside the
  * repository that holds the root spec (its nearest ancestor with a `.git`, a directory or, in a
  * worktree or submodule, a file), or inside the root spec's own directory when no repository holds
- * it. Containment is judged on real paths, so neither `..`, an absolute path nor a symbolic link
- * leads out, and a target that does not exist is judged by its nearest existing ancestor, so the
- * finding never says whether a file outside exists.
+ * it.
+ *
+ * A target is judged twice. First lexically, with no file system call at all: a path that `..`
+ * climbs out of the boundary, an absolute path elsewhere, another drive, and a UNC (`//host/share`)
+ * or `\\?\` path are refused before anything touches them, so a refusal never opens an SMB
+ * connection to a host the spec chose. Only a target that is lexically inside is then judged on its
+ * real path, which catches a symbolic link leading out; a target that does not exist is judged by
+ * its nearest existing ancestor, so the finding never says whether a file outside exists.
  */
 export class ReferenceBoundaryService {
   /**
@@ -24,33 +29,37 @@ export class ReferenceBoundaryService {
    * @returns the repository that holds it, else its own directory.
    */
   findBoundary(rootPath: string): IReferenceBoundary {
-    const specDirectory = realpathSync.native(dirname(resolve(rootPath)));
+    const lexicalSpecDirectory = dirname(resolve(rootPath));
+    const specDirectory = realpathSync.native(lexicalSpecDirectory);
     let directory = specDirectory;
+    let lexicalDirectory = lexicalSpecDirectory;
     while (!existsSync(join(directory, '.git'))) {
       const parent = dirname(directory);
       if (parent === directory) {
-        return { directory: this.toComparablePath(specDirectory), isRepository: false };
+        return this.toBoundary(specDirectory, lexicalSpecDirectory, false);
       }
       directory = parent;
+      lexicalDirectory = dirname(lexicalDirectory);
     }
-    return { directory: this.toComparablePath(directory), isRepository: true };
+    return this.toBoundary(directory, lexicalDirectory, true);
   }
 
   /**
-   * Whether a local file lies inside a boundary, judged on its real path.
+   * Whether a local file lies inside a boundary: lexically first, with no file system call, then,
+   * only for a target lexically inside, on its real path.
    *
    * @param boundary - the root spec's boundary.
    * @param path - the file, which need not exist.
    * @returns `true` for the boundary itself or anything below it.
    */
   contains(boundary: IReferenceBoundary, path: string): boolean {
-    const fromBoundary = relative(
-      boundary.directory,
-      this.toComparablePath(this.resolveRealPath(resolve(path))),
+    const target = this.toComparablePath(resolve(path));
+    const isLexicallyInside =
+      this.isWithin(boundary.lexicalDirectory, target) || this.isWithin(boundary.directory, target);
+    return (
+      isLexicallyInside &&
+      this.isWithin(boundary.directory, this.toComparablePath(this.resolveRealPath(resolve(path))))
     );
-    const isAbove = fromBoundary === '..' || fromBoundary.startsWith(`..${sep}`);
-    // `relative` gives an absolute path for another drive on Windows.
-    return !isAbove && !isAbsolute(fromBoundary);
   }
 
   /**
@@ -73,6 +82,28 @@ export class ReferenceBoundaryService {
     }
     const parent = dirname(path);
     return parent === path ? path : join(this.resolveRealPath(parent), basename(path));
+  }
+
+  /**
+   * Whether a path is a directory or below it, by their spelling alone: `relative` climbs with `..`
+   * out of the directory, and gives an absolute path for another root (a drive, a UNC share).
+   */
+  private isWithin(directory: string, path: string): boolean {
+    const fromDirectory = relative(directory, path);
+    const isAbove = fromDirectory === '..' || fromDirectory.startsWith(`..${sep}`);
+    return !isAbove && !isAbsolute(fromDirectory);
+  }
+
+  private toBoundary(
+    directory: string,
+    lexicalDirectory: string,
+    isRepository: boolean,
+  ): IReferenceBoundary {
+    return {
+      directory: this.toComparablePath(directory),
+      lexicalDirectory: this.toComparablePath(lexicalDirectory),
+      isRepository,
+    };
   }
 
   /** Lower-cases a path on Windows, whose file system ignores case. */
