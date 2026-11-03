@@ -12,6 +12,7 @@ import { ObjectModelService } from './object-model.service.js';
 import { PrimitiveModelService } from './primitive-model.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SchemaExtensionService } from './schema-extension.service.js';
 import { TypeReferenceService } from './type-reference.service.js';
 import { UnionModelService } from './union-model.service.js';
 
@@ -25,7 +26,12 @@ import { UnionModelService } from './union-model.service.js';
 export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeReferenceService {
   const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
   const modelNamingService = new ModelNamingService();
-  const unionModelService = new UnionModelService(modelNamingService, schemaDiagnosticService);
+  const schemaExtensionService = new SchemaExtensionService(schemaDiagnosticService);
+  const unionModelService = new UnionModelService(
+    modelNamingService,
+    schemaDiagnosticService,
+    schemaExtensionService,
+  );
   const normalizerService = new NormalizerService({
     editionService: createConfigModule(createSourcePositionsModule().yamlSourceService)
       .editionService,
@@ -39,6 +45,7 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     referenceResolverService: openapiModule.referenceResolverService,
     specPointerService: openapiModule.specPointerService,
     schemaDiagnosticService,
+    schemaExtensionService,
     enumModelService: new EnumModelService(schemaDiagnosticService),
     unionModelService,
     objectModelService: new ObjectModelService(

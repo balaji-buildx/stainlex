@@ -8,7 +8,9 @@ import type { IExtensionDefinition } from '../interfaces/i-extension-definition.
  *
  * @remarks
  * The 29 rows are F8's table as written (S1, retrieved 2026-10-28), in its order. `x-stainless-naming`
- * on a schema and an operation is UNCONFIRMED (D38): S1 names no placement. `x-enum-descriptions` is
+ * is placed on schemas only: the extensions reference documents it on schemas and property schemas,
+ * the Anthropic spec uses it on inline variants and array `items`, and no source places it on an
+ * operation (erratum 33-R1, ruling R14). `x-enum-descriptions` is
  * not Stainless-prefixed but is catalogued (S11). A row's `shape` is `null` when its owner has a code
  * of its own for a malformed value: `Method/XStainlessInvalidSyntax`, `Model/XStainlessInvalidSyntax`
  * and the three `Terraform/XStainless…Invalid` codes. `x-stainless-examples` is a mapping or a
@@ -69,7 +71,7 @@ export const extensionCatalogue: readonly IExtensionDefinition[] = [
   },
   {
     name: 'x-stainless-naming',
-    placements: [ExtensionPlacement.schema, ExtensionPlacement.operation],
+    placements: [ExtensionPlacement.schema],
     owner: 'F7',
     shape: ExtensionShape.object,
   },

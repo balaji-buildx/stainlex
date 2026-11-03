@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
@@ -312,6 +312,51 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(contentOf(files, 'src/resources/cards.ts')).toContain('export interface Card {');
   });
 
+  it('a typescript type_name on a declared model renames its interface and every use: other files, its nested types and an alias; the SDK compiles', async () => {
+    const specPath = join(temporaryDirectory, 'renamed-address.yaml');
+    const spec = readFileSync(join(fixtureDirectory, 'openapi/models.yaml'), 'utf8')
+      .replace(
+        "      $ref: './schemas/account.yaml#/Account'\n",
+        '      type: object\n      properties: { id: { type: string } }\n',
+      )
+      .replace(
+        '    Address:\n      type: object\n',
+        [
+          '    Address:',
+          '      type: object',
+          '      x-stainless-naming: { typescript: { type_name: PostalAddress }, go: { type_name: GoAddress } }',
+          '',
+        ].join('\n'),
+      )
+      .replace(
+        '        city:\n          type: string\n',
+        [
+          '        city:',
+          '          type: string',
+          '        geo:',
+          '          type: object',
+          '          properties: { lat: { type: number } }',
+          '',
+        ].join('\n'),
+      );
+    writeFileSync(specPath, spec);
+    const { files, shapes, model } = await buildFixture(relative(fixtureDirectory, specPath));
+    const sharedFile = contentOf(files, 'src/resources/shared.ts');
+    const cardsFile = contentOf(files, 'src/resources/cards.ts');
+
+    expect(model.models.map(({ name }) => name)).toContain('Address');
+    expect(shapes).toEqual([]);
+    expect(sharedFile).toContain('export interface PostalAddress {');
+    expect(sharedFile).toContain('geo?: PostalAddress.Geo;');
+    expect(sharedFile).toMatch(/export namespace PostalAddress \{\s+export interface Geo \{/);
+    expect(sharedFile).not.toMatch(/\bAddress\b/);
+    expect(cardsFile).toContain("import type { PostalAddress } from './shared';");
+    expect(cardsFile).toContain('billing_address?: PostalAddress;');
+    expect(cardsFile).toContain('export type CardAddress = PostalAddress;');
+    expect(cardsFile).not.toMatch(/\bAddress\b/);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
   it('writes nested inline objects as <Parent>.<Property> types in a namespace under their parent', async () => {
     const { files } = await buildFixture();
     const accountsFile = contentOf(files, 'src/resources/accounts.ts');
@@ -387,6 +432,7 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
       minItems: null,
       maxItems: null,
       isNullable: false,
+      namingOverrides: [],
     });
     const extra = { ...card, name: 'Extra', resourcePath: ['accounts'], properties: [] };
     const extraList = {

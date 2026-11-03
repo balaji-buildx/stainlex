@@ -36,6 +36,7 @@ const emptyObject: IObjectTypeReference = {
   isNullable: false,
   nestedName: null,
   isEmptyObject: false,
+  namingOverrides: [],
 };
 
 /**
@@ -127,6 +128,7 @@ export class ObjectModelService {
       isNullable: schema.nullable === true,
       nestedName: null,
       isEmptyObject: schema['x-stainless-empty-object'] === true,
+      namingOverrides: [],
     };
   }
 

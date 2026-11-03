@@ -13,7 +13,6 @@ import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
-import { CarriedExtensionService } from './carried-extension.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelAttributeService } from './model-attribute.service.js';
 import { ModelDeclarationService } from './model-declaration.service.js';
@@ -22,6 +21,7 @@ import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { NestedTypeNamingService } from './nested-type-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SchemaExtensionService } from './schema-extension.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
@@ -63,11 +63,7 @@ const modelDefinitionService = new ModelDefinitionService({
   specPointerService: openapiModule.specPointerService,
   typeReferenceService,
   nestedTypeNamingService: new NestedTypeNamingService(new ModelNamingService()),
-  carriedExtensionService: new CarriedExtensionService(
-    openapiModule.specPointerService,
-    schemaDiagnosticService,
-    new TargetAttributeService(),
-  ),
+  schemaExtensionService: new SchemaExtensionService(schemaDiagnosticService),
   modelNamingService,
 });
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));

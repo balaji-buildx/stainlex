@@ -99,6 +99,7 @@ describe('EnumModelService', () => {
         { value: 1, name: 'one', description: 'The first.', deprecation: null },
         { value: 2, name: 'two', description: 'The second.', deprecation: 'Use 1.' },
       ],
+      namingOverrides: [],
     });
   });
 

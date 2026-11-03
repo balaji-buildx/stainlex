@@ -139,6 +139,7 @@ export class EnumModelService {
       members: this.buildMembers(schema, values),
       isNullable,
       isNominal: schema['x-stainless-nominal'] === true,
+      namingOverrides: [],
     };
   }
 

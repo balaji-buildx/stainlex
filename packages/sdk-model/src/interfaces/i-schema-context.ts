@@ -21,7 +21,8 @@ export interface ISchemaContext extends ISpecContext {
   isVariantTitleFirst: boolean;
   /**
    * The JSON pointer of the declared model whose definition is being built, or `null` outside a
-   * model definition: the schema there is the model itself, never a use of a model of its shape.
+   * model definition: the schema there is the model itself, whose `x-stainless-naming` the model
+   * carries rather than its type.
    */
   ownModelPointer: string | null;
   /**

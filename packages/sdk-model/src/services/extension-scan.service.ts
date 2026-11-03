@@ -289,8 +289,6 @@ export class ExtensionScanService {
         return this.isParamsTypeName(site, placements);
       case HonouredExtensionScope.requestMediaType:
         return site.kind === SpecNodeKind.requestBodyMediaType;
-      case HonouredExtensionScope.declaredModelSchemaOrOperation:
-        return isDeclaredModelSchema || placements.includes(ExtensionPlacement.operation);
     }
   }
 

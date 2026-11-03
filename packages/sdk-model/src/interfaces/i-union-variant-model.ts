@@ -1,3 +1,4 @@
+import type { INamingOverrideModel } from './i-naming-override-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
 /**
@@ -19,4 +20,10 @@ export interface IUnionVariantModel {
    * a declared model.
    */
   reference: string | null;
+  /**
+   * The `x-stainless-naming` overrides of the variant's own schema when its type cannot carry them:
+   * a variant that is a `$ref` (Anthropic's Go `variant_constructor`), a constant or a scalar.
+   * Empty when its type, an object, union, enum or array, carries them (F7, F8; erratum 33-R1).
+   */
+  namingOverrides: readonly INamingOverrideModel[];
 }

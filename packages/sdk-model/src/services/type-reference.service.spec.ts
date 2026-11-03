@@ -141,6 +141,7 @@ describe('TypeReferenceService', () => {
           ...carriedNone,
         },
       ],
+      namingOverrides: [],
     });
   });
 
@@ -159,6 +160,7 @@ describe('TypeReferenceService', () => {
       minItems: null,
       maxItems: null,
       items: { ...stringType, primitive: PrimitiveKind.integer },
+      namingOverrides: [],
     });
   });
 
@@ -196,6 +198,7 @@ describe('TypeReferenceService', () => {
           ...carriedNone,
         },
       ],
+      namingOverrides: [],
     });
     expect(context.collector.list().map(({ code, severity }) => [code, severity])).toEqual([
       ['Schema/RecursiveMustBeModel', DiagnosticSeverity.error],

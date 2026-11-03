@@ -99,6 +99,7 @@ const inlineObject: IObjectTypeReference = {
   unmergedTypes: [],
   isNullable: false,
   nestedName: null,
+  namingOverrides: [],
 };
 
 describe('TypePositionService and the types written in a position (F7, F21)', () => {
@@ -112,11 +113,24 @@ describe('TypePositionService and the types written in a position (F7, F21)', ()
     const union = {
       kind: TypeReferenceKind.union as const,
       variants: [
-        { name: 'card', type: model('Card'), discriminatorValue: null, reference: null },
-        { name: 'text', type: text, discriminatorValue: null, reference: null },
+        {
+          name: 'card',
+          type: model('Card'),
+          discriminatorValue: null,
+          reference: null,
+          namingOverrides: [],
+        },
+        {
+          name: 'text',
+          type: text,
+          discriminatorValue: null,
+          reference: null,
+          namingOverrides: [],
+        },
       ],
       discriminatorProperty: null,
       isNullable: false,
+      namingOverrides: [],
     };
     const array = {
       kind: TypeReferenceKind.array as const,
@@ -124,6 +138,7 @@ describe('TypePositionService and the types written in a position (F7, F21)', ()
       minItems: null,
       maxItems: null,
       isNullable: false,
+      namingOverrides: [],
     };
     const map = { ...inlineObject, properties: [], additionalProperties: model('Card') };
 

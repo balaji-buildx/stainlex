@@ -1,6 +1,7 @@
 import type { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import type { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEnumMemberModel } from './i-enum-member-model.js';
+import type { INamingOverrideModel } from './i-naming-override-model.js';
 
 /**
  * A scalar limited to the members an `enum` lists (F7).
@@ -20,4 +21,10 @@ export interface IEnumTypeReference {
   isNullable: boolean;
   /** `x-stainless-nominal`: a distinct type rather than an alias; Go only today (F23). */
   isNominal: boolean;
+  /**
+   * The `x-stainless-naming` overrides of the schema it is typed from, in the order the spec writes
+   * them (F7, F8; erratum 33-R1). Every target's entries are carried (D31); each writer acts on its
+   * own, or refuses them. Empty for the root of a declared model's type, whose model carries them.
+   */
+  namingOverrides: readonly INamingOverrideModel[];
 }

@@ -166,6 +166,7 @@ describe('enums, unions, composition and value constraints (F7)', () => {
         { value: 'active', name: null, description: null, deprecation: null },
         { value: 'closed', name: null, description: null, deprecation: null },
       ],
+      namingOverrides: [],
     });
   });
 

@@ -43,6 +43,8 @@ interface ISpecExtensions {
   widgetKind?: string;
   /** Lines added to the `Widget.tags` array property, indented ten spaces. */
   widgetTags?: string;
+  /** Lines added to the `Widget.shape` union property, indented ten spaces. */
+  widgetShape?: string;
   /** Lines added to the `Gadget` schema, a declared model no method uses, indented six spaces. */
   gadget?: string;
 }
@@ -77,7 +79,9 @@ ${extensions.widgetId ?? ''}        kind:
 ${extensions.widgetKind ?? ''}        tags:
           type: array
           items: { type: string }
-${extensions.widgetTags ?? ''}    Gadget:
+${extensions.widgetTags ?? ''}        shape:
+          anyOf: [{ type: string }, { type: integer }]
+${extensions.widgetShape ?? ''}    Gadget:
       type: object
 ${extensions.gadget ?? ''}      properties:
         id: { type: string }
@@ -190,7 +194,6 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
       listOperation: [
         '      x-stainless-snippets: { python: client.widgets.list() }',
         '      x-stainless-examples: { title: List, request: { python: client.widgets.list() } }',
-        '      x-stainless-naming: { go: { method_name: All } }',
         '',
       ].join('\n'),
       pageSize: '          x-stainless-useDefault: true\n',
@@ -200,6 +203,23 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
     });
 
     expect(carrying).toEqual(plain);
+  });
+
+  it('x-stainless-naming go on an inline union is carried and changes no TypeScript', async () => {
+    const plain = await writeWidgets({});
+    const model = await buildModel(
+      widgetSpec({ widgetShape: '          x-stainless-naming: { go: { type_name: GoShape } }\n' }),
+    );
+    const shape = model.models
+      .find(({ name }) => name === 'Widget')
+      ?.properties.find(({ wireName }) => wireName === 'shape');
+
+    expect(shape?.type).toMatchObject({
+      kind: 'union',
+      namingOverrides: [{ target: 'go', category: 'type_name', name: 'GoShape' }],
+    });
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(await typeScriptWriter.write(model, context)).toEqual(plain);
   });
 
   it('lists nothing on a model TypeScript does not write', async () => {
@@ -251,10 +271,22 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
       'F8 (M1b)',
     ],
     [
-      'a TypeScript naming override',
+      'a TypeScript naming override on an inline schema',
+      { widgetKind: '          x-stainless-naming: { typescript: { type_name: Kind } }\n' },
+      UnwritableShapeKind.namingOverride,
+      'F7 (M2)',
+    ],
+    [
+      "a TypeScript type_name that renames a model to another model's name",
       { widget: '      x-stainless-naming: { node: { type_name: Gadget } }\n' },
       UnwritableShapeKind.namingOverride,
-      'F7 (M1b)',
+      'F7 (M2)',
+    ],
+    [
+      'a TypeScript naming override of a model in another category',
+      { widget: '      x-stainless-naming: { typescript: { property_name: Thing } }\n' },
+      UnwritableShapeKind.namingOverride,
+      'F7 (M2)',
     ],
   ])('lists %s until its owner lands', async (_label, extensions: ISpecExtensions, kind, owner) => {
     const model = await buildModel(widgetSpec(extensions));

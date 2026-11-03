@@ -13,6 +13,4 @@ export enum HonouredExtensionScope {
   paramsTypeName = 'paramsTypeName',
   /** On a media type of a request body, which a method's request media types carry. */
   requestMediaType = 'requestMediaType',
-  /** On the schema of a declared model, or on an operation, which a model or method carries. */
-  declaredModelSchemaOrOperation = 'declaredModelSchemaOrOperation',
 }

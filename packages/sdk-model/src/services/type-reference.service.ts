@@ -61,7 +61,13 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   ): TypeReference {
     const walk = this.startWalk(location);
     if (node !== undefined && typeof node !== 'boolean' && node.$ref !== undefined) {
-      return this.buildFromReference(node, context, walk, false);
+      const type = this.buildFromReference(node, context, walk, false);
+      return this.parts.schemaExtensionService.applyNamingOverrides(
+        type,
+        node,
+        walk.jsonPointer,
+        context,
+      );
     }
     return this.buildType(node, context, walk);
   }
@@ -73,18 +79,22 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    * @param context - the spec, the collector, the declared models and the variant-naming order.
    * @param location - the JSON pointer segments of where the schema sits.
    * @returns its properties in spec order, its extra-properties type and its composed models.
+   * @remarks
+   * Only a request body's fields are read this way, so nothing carries the schema's own
+   * `x-stainless-naming`: it is reported as not honoured rather than dropped (P1).
    */
   buildObject(
     schema: IOpenApiSchema,
     context: ISchemaContext,
     location: readonly string[],
   ): IObjectTypeReference {
-    return this.parts.objectModelService.buildObject(
+    const walk = this.startWalk(location);
+    this.parts.schemaExtensionService.reportUncarriedNamingOverrides(
       schema,
+      walk.jsonPointer,
       context,
-      this.startWalk(location),
-      this,
     );
+    return this.parts.objectModelService.buildObject(schema, context, walk, this);
   }
 
   /**
@@ -201,10 +211,16 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (node === undefined || typeof node === 'boolean') {
       return this.parts.primitiveModelService.toUnknown(false);
     }
-    if (node.$ref !== undefined) {
-      return this.buildFromReference(node, context, walk, true);
-    }
-    return this.buildFromSchema(node, context, walk);
+    const type =
+      node.$ref === undefined
+        ? this.buildFromSchema(node, context, walk)
+        : this.buildFromReference(node, context, walk, true);
+    return this.parts.schemaExtensionService.applyNamingOverrides(
+      type,
+      node,
+      walk.jsonPointer,
+      context,
+    );
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.followUndeclared} */
@@ -380,6 +396,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       minItems: schema.minItems ?? null,
       maxItems: schema.maxItems ?? null,
       isNullable: schema.nullable === true,
+      namingOverrides: [],
     };
   }
 

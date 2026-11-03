@@ -207,9 +207,11 @@ Acceptance 1–4 pass as tests named `f7-acceptance-N`, and so does acceptance 5
 synthetic fixture builds with its `stainless.buildable.yml`; its `stainless.yml` also binds shapes
 TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
 - acceptance 5's parity half, Anthropic's `api.md` names (`surface.api-md-type-names`, M1b);
-- in TypeScript, unions and enums ([F21](f21-typescript.md)), properties beside
-  `additionalProperties` (D41) and the `x-stainless-naming` override, all M1b; until then the writer
-  refuses each with `Unsupported/NotYetWritten`;
+- in TypeScript, unions and enums ([F21](f21-typescript.md)) and properties beside
+  `additionalProperties` (D41), M1b; until then the writer refuses each with
+  `Unsupported/NotYetWritten`. M1b task 33 honours a declared model's `x-stainless-naming`
+  `typescript` `type_name`, which renames the model at every use (cased with `custom_casings`,
+  UNCONFIRMED, M76); any other TypeScript override is refused until M2;
 - models declared under a subresource are read (M1b task 31, superseding rulings M41 and M43), at any
   depth, named by their config key with no ancestor prefix. Only `<resource>.<model>` is cited for an
   alias `to`, a `param_model` and an `x-stainless-model` path; the nested spelling

@@ -125,6 +125,26 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
   return file.content;
 }
 
+/**
+ * Builds a map whose values have a type.
+ *
+ * @param valueType - the values' type.
+ * @returns the map: an object with no properties and that type for its extra properties.
+ */
+function mapOf(valueType: TypeReference): TypeReference {
+  return {
+    kind: TypeReferenceKind.object,
+    properties: [],
+    additionalProperties: valueType,
+    composedModels: [],
+    unmergedTypes: [],
+    isNullable: false,
+    isEmptyObject: false,
+    nestedName: null,
+    namingOverrides: [],
+  };
+}
+
 describe('TypeScriptWriter', () => {
   const { typeScriptWriter } = createTypescriptModule();
   let model: ISdkModel;
@@ -316,16 +336,7 @@ describe('TypeScriptWriter', () => {
       throw new Error('the acme Account model has no property');
     }
     const mapResponse = Array.from({ length: 300 }).reduce<TypeReference>(
-      (valueType) => ({
-        kind: TypeReferenceKind.object,
-        properties: [],
-        additionalProperties: valueType,
-        composedModels: [],
-        unmergedTypes: [],
-        isNullable: false,
-        isEmptyObject: false,
-        nestedName: null,
-      }),
+      (valueType) => mapOf(valueType),
       leafType,
     );
     const mapModel = withMethods((method) =>

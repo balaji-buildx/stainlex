@@ -8,23 +8,18 @@ import {
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiMediaType, SpecPointerService } from '@stainlex/openapi';
 
-import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import type { ICodeSnippetModel } from '../interfaces/i-code-snippet-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMediaTypeModel } from '../interfaces/i-media-type-model.js';
 import type { IMethodExampleModel } from '../interfaces/i-method-example-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
-import type { INamingOverrideModel } from '../interfaces/i-naming-override-model.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
 
-/** A name category of `x-stainless-naming`, such as `type_name`: a snake_case word, never a number. */
-const nameCategoryPattern = /^[a-z][a-z0-9_]*$/;
-
 /**
- * Reads the extensions an operation, or a declared model's schema, hands to the SDK model for a
- * later feature to act on (F8, D31): snippets, examples, request media types and naming overrides.
+ * Reads the extensions an operation hands to the SDK model for a later feature to act on (F8, D31):
+ * snippets, examples and request media types.
  *
  * @remarks
  * - `x-stainless-snippets` maps a language to code. A key that is not a language, or a value that is
@@ -36,10 +31,7 @@ const nameCategoryPattern = /^[a-z][a-z0-9_]*$/;
  *   misshapen part, is `OAS/ExtensionShapeInvalid` and that part is skipped.
  * - Each request body media type is listed, with the targets its `x-stainless-only` leaves out.
  *   Media type keys begin with a letter, so the content mapping keeps the spec's order.
- * - `x-stainless-naming` maps a language to a mapping of name category to name. A key that is not a
- *   language, a category that is not a snake_case name (the categories are UNCONFIRMED, D38), or a
- *   name that is not a string, is `OAS/ExtensionShapeInvalid` and skipped; so no key is
- *   integer-like and the order is the spec's (P3). `node` is read as `typescript`.
+ * - `x-stainless-naming` is read on schemas only, by `SchemaExtensionService` (erratum 33-R1).
  */
 export class CarriedExtensionService {
   /**
@@ -58,12 +50,12 @@ export class CarriedExtensionService {
    *
    * @param endpoint - the endpoint a method is bound to.
    * @param context - the spec and the collector.
-   * @returns the method's snippets, examples, request media types and naming overrides.
+   * @returns the method's snippets, examples and request media types.
    */
   readOperationExtensions(
     endpoint: IEndpoint,
     context: ISpecContext,
-  ): Pick<IMethodModel, 'snippets' | 'examples' | 'requestMediaTypes' | 'namingOverrides'> {
+  ): Pick<IMethodModel, 'snippets' | 'examples' | 'requestMediaTypes'> {
     const { operation } = endpoint;
     const pointerOf = (name: string): string =>
       this.specPointerService.format(['paths', endpoint.path, endpoint.httpMethod, name]);
@@ -79,47 +71,7 @@ export class CarriedExtensionService {
         context,
       ),
       requestMediaTypes: this.listRequestMediaTypes(endpoint.requestBody?.content ?? null),
-      namingOverrides: this.readNamingOverrides(
-        operation['x-stainless-naming'],
-        pointerOf('x-stainless-naming'),
-        context,
-      ),
     };
-  }
-
-  /**
-   * Reads an `x-stainless-naming` value.
-   *
-   * @param value - the value, untrusted, if there is one.
-   * @param jsonPointer - the extension's pointer, where its findings are located.
-   * @param context - the spec and the collector.
-   * @returns one override per language and category, in the order the spec writes them.
-   */
-  readNamingOverrides(
-    value: JsonValue | undefined,
-    jsonPointer: string,
-    context: ISpecContext,
-  ): INamingOverrideModel[] {
-    if (value === undefined || !isJsonObject(value)) {
-      return [];
-    }
-    return Object.entries(value).flatMap(([language, names]) => {
-      if (!languageNames.includes(language) || !isJsonObject(names)) {
-        this.reportShape(
-          `${jsonPointer}/${language}`,
-          'a mapping of name category to name, under a known language',
-          context,
-        );
-        return [];
-      }
-      return Object.entries(names).flatMap(([category, name]) => {
-        if (typeof name !== 'string' || !nameCategoryPattern.test(category)) {
-          this.reportShape(`${jsonPointer}/${language}/${category}`, 'a string', context);
-          return [];
-        }
-        return [{ target: nodeTargetSynonyms[language] ?? language, category, name }];
-      });
-    });
   }
 
   /** Reads a mapping of language to code: `x-stainless-snippets`, or an example's `request`. */

@@ -50,6 +50,7 @@ const emptyObject: IObjectTypeReference = {
   unmergedTypes: [],
   isNullable: false,
   nestedName: null,
+  namingOverrides: [],
 };
 
 /** Builds a property of the given type, required unless `isRequired` is `false`. */

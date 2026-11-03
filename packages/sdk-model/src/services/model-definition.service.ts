@@ -150,11 +150,11 @@ export class ModelDefinitionService {
       hasArraySuffix: schema?.['x-stainless-typescript-use-array-suffix'] === true,
       keepsGoParamsName: schema?.['x-stainless-go-rename-response-model'] === true,
       namingOverrides:
-        reference === null
+        reference === null || schema === null
           ? []
-          : this.parts.carriedExtensionService.readNamingOverrides(
-              schema?.['x-stainless-naming'],
-              `${reference.slice('#'.length)}/x-stainless-naming`,
+          : this.parts.schemaExtensionService.readNamingOverrides(
+              schema,
+              reference.slice('#'.length),
               context,
             ),
     };

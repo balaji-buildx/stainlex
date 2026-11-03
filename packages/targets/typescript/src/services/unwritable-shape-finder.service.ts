@@ -56,14 +56,16 @@ export class UnwritableShapeFinderService {
         .listWrittenMethods(model.client.methods)
         .flatMap((method) => this.listMethodShapes('client', method, responseScope)),
     ];
+    const writtenModels = model.models.filter(
+      ({ excludedTargets }) => !excludedTargets.includes(typescriptTarget),
+    );
     const shapes = [
       ...this.listPackageShapes(model),
       ...clientShapeService.listClientShapes(model),
       ...resourceLayoutService.listLayoutShapes(locations, model),
       ...methodShapes,
-      ...model.models
-        .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
-        .flatMap((definition) => this.listModelShapes(definition, responseScope)),
+      ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
+      ...this.parts.namingOverrideService.listClashShapes(model, writtenModels),
       ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(locations, model),
     ];
     const seen = new Set<string>();
@@ -122,6 +124,7 @@ export class UnwritableShapeFinderService {
           )),
       ...this.listResponseShapes(method, subject, responseScope),
       ...this.listMethodConflictShapes(method, subject, requestScope),
+      ...this.parts.namingOverrideService.listMethodShapes(subject, method),
     ];
   }
 
@@ -228,10 +231,10 @@ export class UnwritableShapeFinderService {
   /**
    * Lists what a written model cannot be written with: the legacy array
    * suffix (F21; UNCONFIRMED, D38: whether it renames a declared model is not documented, so any
-   * written one is listed), a TypeScript naming override (F7), and, for a model that is no alias, a
-   * schema that is another model or an empty object, what a type alias of an enum, constant,
-   * primitive, array or union cannot hold, the parts an interface would drop, and its properties'
-   * types.
+   * written one is listed), the TypeScript naming overrides TypeScript refuses (F7), and, for a
+   * model that is no alias, a schema that is another model or an empty object, what a type alias of
+   * an enum, constant, primitive, array or union cannot hold, the parts an interface would drop,
+   * and its properties' types.
    */
   private listModelShapes(definition: IModelDefinition, scope: ITypeScope): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
@@ -242,16 +245,12 @@ export class UnwritableShapeFinderService {
         definition.hasArraySuffix,
         'x-stainless-typescript-use-array-suffix',
       ],
-      [
-        UnwritableShapeKind.namingOverride,
-        definition.namingOverrides.some(({ target }) => target === typescriptTarget),
-        'an x-stainless-naming override for typescript',
-      ],
     ];
     return [
       ...carried.flatMap(([kind, isPresent, reason]) =>
         isPresent ? [toUnwritableShape(kind, specPointer, `${subject}: ${reason}`)] : [],
       ),
+      ...this.parts.namingOverrideService.listModelShapes(definition),
       ...(definition.aliasOf === null
         ? this.listModelBodyShapes(definition, subject, specPointer, scope)
         : []),

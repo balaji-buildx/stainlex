@@ -149,7 +149,6 @@ function buildMethod(
     snippets: [],
     examples: [],
     requestMediaTypes: [],
-    namingOverrides: [],
     paramsComposedModels: [],
   };
 }
@@ -336,6 +335,7 @@ describe('EndpointTestFileService', () => {
       isNullable: true,
       nestedName: null,
       isEmptyObject: false,
+      namingOverrides: [],
     };
     const { model, resource } = buildThingsModel([
       buildMethod('make', [
@@ -354,6 +354,7 @@ describe('EndpointTestFileService', () => {
             minItems: null,
             maxItems: null,
             isNullable: false,
+            namingOverrides: [],
           },
           true,
         ),

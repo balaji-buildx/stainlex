@@ -47,9 +47,11 @@ function buildUnion(...types: readonly TypeReference[]): IUnionTypeReference {
       type,
       discriminatorValue: null,
       reference: null,
+      namingOverrides: [],
     })),
     discriminatorProperty: null,
     isNullable: false,
+    namingOverrides: [],
   };
 }
 
@@ -72,6 +74,7 @@ function buildEnum(
     })),
     isNullable: true,
     isNominal: false,
+    namingOverrides: [],
   };
 }
 

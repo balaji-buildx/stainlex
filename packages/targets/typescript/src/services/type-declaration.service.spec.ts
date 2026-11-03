@@ -83,6 +83,7 @@ function buildStringEnum(values: readonly string[], isNullable: boolean): IEnumT
     members: values.map((value) => ({ value, name: null, description: null, deprecation: null })),
     isNullable,
     isNominal: false,
+    namingOverrides: [],
   };
 }
 
@@ -120,6 +121,7 @@ const emptyObject: IObjectTypeReference = {
   unmergedTypes: [],
   isNullable: false,
   nestedName: null,
+  namingOverrides: [],
 };
 
 /**
@@ -225,6 +227,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         minItems: null,
         maxItems: null,
         isNullable: false,
+        namingOverrides: [],
       }),
       noModelsScope,
     );
@@ -319,7 +322,6 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         snippets: [],
         examples: [],
         requestMediaTypes: [],
-        namingOverrides: [],
         paramsComposedModels: [],
       }),
     ).toEqual([
@@ -353,16 +355,24 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     const union: TypeReference = {
       kind: TypeReferenceKind.union,
       variants: [
-        { name: 'Plain', type: text, discriminatorValue: null, reference: null },
+        {
+          name: 'Plain',
+          type: text,
+          discriminatorValue: null,
+          reference: null,
+          namingOverrides: [],
+        },
         {
           name: 'Mixed',
           type: emptyVariant,
           discriminatorValue: null,
           reference: null,
+          namingOverrides: [],
         },
       ],
       discriminatorProperty: null,
       isNullable: false,
+      namingOverrides: [],
     };
 
     expect(
@@ -392,16 +402,24 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     const union: TypeReference = {
       kind: TypeReferenceKind.union,
       variants: [
-        { name: 'Text', type: text, discriminatorValue: null, reference: null },
+        {
+          name: 'Text',
+          type: text,
+          discriminatorValue: null,
+          reference: null,
+          namingOverrides: [],
+        },
         {
           name: 'Count',
           type: { ...text, primitive: PrimitiveKind.integer },
           discriminatorValue: null,
           reference: null,
+          namingOverrides: [],
         },
       ],
       discriminatorProperty: null,
       isNullable: false,
+      namingOverrides: [],
     };
     const composed: TypeReference = {
       ...emptyObject,

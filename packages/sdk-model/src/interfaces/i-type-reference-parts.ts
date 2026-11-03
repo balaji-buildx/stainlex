@@ -5,6 +5,7 @@ import type { NormalizerService } from '../services/normalizer.service.js';
 import type { ObjectModelService } from '../services/object-model.service.js';
 import type { PrimitiveModelService } from '../services/primitive-model.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
+import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { UnionModelService } from '../services/union-model.service.js';
 
 /**
@@ -17,6 +18,8 @@ export interface ITypeReferenceParts {
   specPointerService: SpecPointerService;
   /** Raises the schema findings once per schema. */
   schemaDiagnosticService: SchemaDiagnosticService;
+  /** Hands each schema's naming overrides to the type built from it. */
+  schemaExtensionService: SchemaExtensionService;
   /** Types a `const` or an `enum`. */
   enumModelService: EnumModelService;
   /** Types a `oneOf` or `anyOf`: names and discriminates its entries. */

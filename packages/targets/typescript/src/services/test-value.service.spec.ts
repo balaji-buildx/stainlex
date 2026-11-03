@@ -105,6 +105,7 @@ const roleEnum: IEnumTypeReference = {
   })),
   isNullable: true,
   isNominal: false,
+  namingOverrides: [],
 };
 
 describe('TestValueService', () => {
@@ -178,13 +179,16 @@ describe('TestValueService', () => {
         isEmptyObject: false,
         nestedName: null,
         isNullable: false,
+        namingOverrides: [],
       },
+      namingOverrides: [],
     });
     const union: IUnionTypeReference = {
       kind: TypeReferenceKind.union,
       variants: [variant('Image', 'image'), variant('Text', 'text')],
       discriminatorProperty: 'kind',
       isNullable: false,
+      namingOverrides: [],
     };
 
     expect(service.renderValue(union, 'block', { ...context, includesOptional: false })).toBe(
@@ -201,11 +205,19 @@ describe('TestValueService', () => {
           type: { kind: TypeReferenceKind.model, name: 'Node', isNullable: false },
           discriminatorValue: null,
           reference: null,
+          namingOverrides: [],
         },
-        { name: 'Text', type: text, discriminatorValue: null, reference: null },
+        {
+          name: 'Text',
+          type: text,
+          discriminatorValue: null,
+          reference: null,
+          namingOverrides: [],
+        },
       ],
       discriminatorProperty: null,
       isNullable: false,
+      namingOverrides: [],
     };
 
     expect(service.renderValue(union, 'node', { ...context, modelsInProgress: ['Node'] })).toBe(
@@ -253,6 +265,7 @@ describe('TestValueService', () => {
       isEmptyObject: false,
       nestedName: null,
       isNullable: false,
+      namingOverrides: [],
       ...overrides,
     });
 
@@ -279,9 +292,18 @@ describe('TestValueService', () => {
       const variant = composedObject({ properties: [property('body', true)], composedModels: [] });
       const union: IUnionTypeReference = {
         kind: TypeReferenceKind.union,
-        variants: [{ name: 'Body', type: variant, discriminatorValue: null, reference: null }],
+        variants: [
+          {
+            name: 'Body',
+            type: variant,
+            discriminatorValue: null,
+            reference: null,
+            namingOverrides: [],
+          },
+        ],
         discriminatorProperty: null,
         isNullable: false,
+        namingOverrides: [],
       };
       const composed = composedObject({ composedModels: [], unmergedTypes: [union] });
 

@@ -18,7 +18,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.nonJsonResponse]: 'F14, F15 (M2)',
   [UnwritableShapeKind.sentDefault]: 'F19 (M1b)',
   [UnwritableShapeKind.excludedMediaType]: 'F8 (M1b)',
-  [UnwritableShapeKind.namingOverride]: 'F7 (M1b)',
+  [UnwritableShapeKind.namingOverride]: 'F7 (M2)',
   [UnwritableShapeKind.wholeBodyParameter]: 'F19 (M1b)',
   [UnwritableShapeKind.requiredConstant]: 'F19 (M1b)',
   [UnwritableShapeKind.positionalOutsidePath]: 'F6, F21 (M1b)',

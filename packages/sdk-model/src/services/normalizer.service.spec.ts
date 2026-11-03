@@ -17,6 +17,7 @@ import type { TypeReference } from '../interfaces/i-type-reference.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { NormalizerService } from './normalizer.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SchemaExtensionService } from './schema-extension.service.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 import { UnionModelService } from './union-model.service.js';
 
@@ -35,7 +36,11 @@ const normalizerService = new NormalizerService({
   referenceResolverService: openapiModule.referenceResolverService,
   schemaDiagnosticService,
   modelNamingService,
-  unionModelService: new UnionModelService(modelNamingService, schemaDiagnosticService),
+  unionModelService: new UnionModelService(
+    modelNamingService,
+    schemaDiagnosticService,
+    new SchemaExtensionService(schemaDiagnosticService),
+  ),
 });
 const organization = { name: 'normalizer' };
 

@@ -64,6 +64,7 @@ const carriedNone: Pick<IPropertyModel, 'specPointer' | 'paginationPurpose' | 't
  */
 function buildObject(properties: readonly IPropertyModel[]): IObjectTypeReference {
   return {
+    namingOverrides: [],
     kind: TypeReferenceKind.object,
     properties,
     additionalProperties: null,
@@ -235,6 +236,7 @@ describe('ModelNamingService', () => {
       { wireName: 'geo', type: geo, isRequired: false, description: null, ...carriedNone },
     ]);
     const scopes: IArrayTypeReference = {
+      namingOverrides: [],
       kind: TypeReferenceKind.array,
       items: address,
       minItems: null,
@@ -279,6 +281,7 @@ describe('ModelNamingService', () => {
       { wireName: 'name', type: text, isRequired: true, description: null, ...carriedNone },
     ]);
     const scopes: IArrayTypeReference = {
+      namingOverrides: [],
       kind: TypeReferenceKind.array,
       items: scope,
       minItems: null,

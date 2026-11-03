@@ -36,6 +36,7 @@ import { ResponseEnvelopeService } from './services/response-envelope.service.js
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
+import { SchemaExtensionService } from './services/schema-extension.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
 import { SpecBindingService } from './services/spec-binding.service.js';
@@ -105,7 +106,12 @@ function createSharedServices(
   const { specPointerService, referenceResolverService } = openapiModule;
   const modelNamingService = new ModelNamingService();
   const schemaDiagnosticService = new SchemaDiagnosticService(specPointerService);
-  const unionModelService = new UnionModelService(modelNamingService, schemaDiagnosticService);
+  const schemaExtensionService = new SchemaExtensionService(schemaDiagnosticService);
+  const unionModelService = new UnionModelService(
+    modelNamingService,
+    schemaDiagnosticService,
+    schemaExtensionService,
+  );
   const propertyExtensionService = new PropertyExtensionService(schemaDiagnosticService);
   const targetAttributeService = new TargetAttributeService();
   const normalizerService = new NormalizerService({
@@ -124,6 +130,7 @@ function createSharedServices(
     normalizerService,
     typeReferenceService: new TypeReferenceService({
       schemaDiagnosticService,
+      schemaExtensionService,
       unionModelService,
       normalizerService,
       referenceResolverService,
@@ -138,6 +145,7 @@ function createSharedServices(
     }),
     targetAttributeService,
     propertyExtensionService,
+    schemaExtensionService,
     nestedTypeNamingService: new NestedTypeNamingService(modelNamingService),
     carriedExtensionService: new CarriedExtensionService(
       specPointerService,
@@ -272,7 +280,7 @@ function createModelParts(
       specPointerService,
       typeReferenceService: shared.typeReferenceService,
       nestedTypeNamingService: shared.nestedTypeNamingService,
-      carriedExtensionService: shared.carriedExtensionService,
+      schemaExtensionService: shared.schemaExtensionService,
       modelNamingService: shared.modelNamingService,
     }),
     modelRecommendationService: new ModelRecommendationService(

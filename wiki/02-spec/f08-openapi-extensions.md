@@ -53,7 +53,7 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
 | `x-stainless-param` | Request-body schema, Parameter | `false` or a name string | `false`: no named params type; string: names it | F7 |
 | `x-stainless-empty-object` | Schema, Parameter | bool | An empty object, not an unknown type | [F19](f19-serialisation-and-presence.md) |
 | `x-stainless-any` | Schema | `true` | Accepts any JSON; silences the bare-`{}` note | F7 |
-| `x-stainless-naming` | Schema / operation (placement UNCONFIRMED) | language → category (e.g. `type_name`) → name | Per-language name override | F7 |
+| `x-stainless-naming` | Schema (any, inline variants and array `items` included; erratum 33-R1) | language → category (e.g. `type_name`) → name | Per-language name override | F7 |
 | `x-stainless-variantName` | `oneOf`/`anyOf` variant | string | Names a variant without making it a model | F7 |
 | `x-stainless-renameMap` | Enum schema | new name → original value | Renames enum members, including non-identifier values | F7 |
 | `x-stainless-const` | Single-value enum | bool | The value never widens; the SDK sets it automatically | F7 |
@@ -121,8 +121,14 @@ an SDK-model field, the config winning where both set one (`OAS/ExtensionOverrid
 `x-stainless-auth`, `Model/DuplicateDefinition` for a model, `Method/XStainlessAlreadyConfigured`
 for a method). The Go, Terraform, snippet and example fields are carried only ([D31](../06-decisions/decision-log-phase-1.md)).
 A field that would change TypeScript output before its owner lands is refused by the TypeScript
-writer: the auth keyword (F11), an empty object and a sent default (F19), the array suffix (F21), a
-TypeScript naming override (F7), and a request media type `x-stainless-only` keeps from TypeScript.
+writer: the auth keyword (F11), an empty object and a sent default (F19), the array suffix (F21),
+and a request media type `x-stainless-only` keeps from TypeScript. `x-stainless-naming` is read on
+any schema and carried by the type, union variant or model built from it (M1b task 33). A
+`typescript` `type_name` on a declared model renames it in TypeScript; every other TypeScript
+override is refused, owner F7 (M2). An override nothing can carry, such as one on a string
+property, is `Config/NotYetHonoured`: an Error for a `typescript` entry, else a Note. On an
+operation it is `OAS/ExtensionMisplaced`, because no source places it there (erratum 33-R1,
+ruling R14). That `custom_casings` wins over the override's spelling is UNCONFIRMED (M76).
 A pagination purpose has no effect until F13 paginates a method. Decided under D38 (UNCONFIRMED):
 - `x-stainless-method` must name a resource the config has (else `Method/XStainlessInvalid`, as for
   a model); its object form may not set `endpoint`, `to` or a `type` other than `http`;
@@ -149,9 +155,9 @@ A pagination purpose has no effect until F13 paginates a method. Decided under D
 Still to build:
 - acceptance 4, which needs the Go target ([F23](f23-go.md));
 - the behaviour each carried field triggers, on its owner's page (F11, F13, F19, F21, F23, F29, F36,
-  F45), and the TypeScript naming override (F7);
-- `x-stainless-only` on a response media type, `x-stainless-naming` on a schema that is not a
-  declared model, and the array suffix and Go rename on such a schema;
+  F45), and the TypeScript naming overrides other than a model's `type_name` (F7, M2);
+- `x-stainless-only` on a response media type, and the array suffix and Go rename on a schema that
+  is not a declared model;
 - the operation placement of `x-stainless-deprecation-message`, the model extensions on a schema
   that is not a declared model, and `x-stainless-param` as `false` or on a parameter;
 - the `x-stainless-pagination-property` keys other than `purpose`, and request-body Terraform

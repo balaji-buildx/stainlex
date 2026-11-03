@@ -1,0 +1,199 @@
+import type { IDiagnostic } from '@stainlex/diagnostics';
+import { describe, expect, it } from 'vitest';
+
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { ISdkModel } from '../interfaces/i-sdk-model.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
+import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
+
+/**
+ * A spec with `x-stainless-naming` at every placement the Anthropic spec uses: a declared model, an
+ * undeclared component union, an inline `anyOf` variant that is a `$ref`, one that is a `const` and
+ * one that is an array, and an array's `items`.
+ */
+const anthropicPlacementsSpec = `openapi: 3.0.3
+info: { title: Naming, version: 1.0.0 }
+paths:
+  /blocks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Block' }
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StreamEvent' }
+components:
+  schemas:
+    Block:
+      type: object
+      properties:
+        keep:
+          anyOf:
+            - $ref: '#/components/schemas/Turns'
+            - { type: string, const: all, x-stainless-naming: { csharp: { type_name: All } } }
+        content:
+          anyOf:
+            - $ref: '#/components/schemas/Failure'
+              x-stainless-naming: { go: { variant_constructor: NewFailure } }
+            - type: array
+              items: { type: string }
+              x-stainless-naming: { python: { type_name: Content }, ruby: { type_name: Content } }
+        usage:
+          type: array
+          items:
+            oneOf: [{ type: string }, { type: integer }]
+            x-stainless-naming: { java: { type_name: UsageItems } }
+    Turns: { type: object, properties: { value: { type: integer } } }
+    Failure: { type: object, properties: { code: { type: string } } }
+    StartEvent:
+      type: object
+      x-stainless-naming: { go: { model_name: StartEvent } }
+      properties: { type: { type: string } }
+    StopEvent: { type: object, properties: { reason: { type: string } } }
+    StreamEvent:
+      oneOf:
+        - $ref: '#/components/schemas/StartEvent'
+        - $ref: '#/components/schemas/StopEvent'
+      x-stainless-naming: { go: { model_name: StreamEvent } }
+`;
+
+/** The config: `blocks.create`, with `StartEvent` declared and every other schema inline. */
+const blocksConfig = `organization: { name: acme }
+environments: { production: https://x.example }
+readme: {}
+resources:
+  blocks:
+    models: { start_event: StartEvent }
+    methods:
+      create: post /blocks
+`;
+
+/**
+ * Finds the one method of the `blocks` resource.
+ *
+ * @param model - the SDK model.
+ * @returns `blocks.create`.
+ */
+function findCreate(model: ISdkModel): IMethodModel {
+  const method = model.resources[0]?.methods[0];
+  if (method === undefined) {
+    throw new Error('blocks.create was not built');
+  }
+  return method;
+}
+
+/**
+ * Finds a body parameter's type.
+ *
+ * @param model - the SDK model.
+ * @param wireName - the parameter.
+ * @returns its type.
+ */
+function typeOf(model: ISdkModel, wireName: string): TypeReference | undefined {
+  return findCreate(model).parameters.find((parameter) => parameter.wireName === wireName)?.type;
+}
+
+/**
+ * Lists the findings about `x-stainless-naming`.
+ *
+ * @param diagnostics - every finding.
+ * @returns each one's code, severity and pointer.
+ */
+function namingFindings(diagnostics: readonly IDiagnostic[]): Array<[string, string, string]> {
+  return diagnostics
+    .filter(({ location }) => location.spec?.jsonPointer.includes('x-stainless-naming') === true)
+    .map(({ code, severity, location }) => [code, severity, location.spec?.jsonPointer ?? '']);
+}
+
+describe('SchemaExtensionService: x-stainless-naming on schemas (F7, F8; erratum 33-R1)', () => {
+  it("the Anthropic spec's naming entries raise no Config/NotYetHonoured, each carried by its type, its union variant or its model", async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(anthropicPlacementsSpec, blocksConfig);
+
+    expect(namingFindings(diagnostics)).toEqual([]);
+    expect(typeOf(model, 'keep')).toMatchObject({
+      kind: TypeReferenceKind.union,
+      namingOverrides: [],
+      variants: [
+        { namingOverrides: [] },
+        { namingOverrides: [{ target: 'csharp', category: 'type_name', name: 'All' }] },
+      ],
+    });
+    expect(typeOf(model, 'content')).toMatchObject({
+      variants: [
+        {
+          namingOverrides: [{ target: 'go', category: 'variant_constructor', name: 'NewFailure' }],
+        },
+        {
+          namingOverrides: [],
+          type: {
+            kind: TypeReferenceKind.array,
+            namingOverrides: [
+              { target: 'python', category: 'type_name', name: 'Content' },
+              { target: 'ruby', category: 'type_name', name: 'Content' },
+            ],
+          },
+        },
+      ],
+    });
+    expect(typeOf(model, 'usage')).toMatchObject({
+      kind: TypeReferenceKind.array,
+      namingOverrides: [],
+      items: {
+        kind: TypeReferenceKind.union,
+        namingOverrides: [{ target: 'java', category: 'type_name', name: 'UsageItems' }],
+      },
+    });
+    expect(findCreate(model).responseType).toMatchObject({
+      kind: TypeReferenceKind.union,
+      namingOverrides: [{ target: 'go', category: 'model_name', name: 'StreamEvent' }],
+    });
+    expect(model.models.find(({ name }) => name === 'StartEvent')?.namingOverrides).toEqual([
+      { target: 'go', category: 'model_name', name: 'StartEvent' },
+    ]);
+  });
+
+  it('x-stainless-naming on an operation is OAS/ExtensionMisplaced', async () => {
+    const spec = anthropicPlacementsSpec.replace(
+      '    post:\n',
+      '    post:\n      x-stainless-naming: { go: { method_name: Make } }\n',
+    );
+    const { diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(namingFindings(diagnostics)).toEqual([
+      ['OAS/ExtensionMisplaced', 'warning', '/paths/~1blocks/post/x-stainless-naming'],
+    ]);
+  });
+
+  it('reports an override that no type or union variant carries: a Note, or an Error when it names typescript', async () => {
+    const spec = anthropicPlacementsSpec.replace(
+      '    Turns: { type: object, properties: { value: { type: integer } } }\n',
+      [
+        '    Turns:',
+        '      type: object',
+        '      properties:',
+        '        label: { type: string, x-stainless-naming: { go: { type_name: Label } } }',
+        '        code: { type: string, x-stainless-naming: { node: { type_name: Code } } }',
+        '',
+      ].join('\n'),
+    );
+    const { diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(namingFindings(diagnostics)).toEqual([
+      [
+        'Config/NotYetHonoured',
+        'error',
+        '/components/schemas/Turns/properties/code/x-stainless-naming',
+      ],
+      [
+        'Config/NotYetHonoured',
+        'note',
+        '/components/schemas/Turns/properties/label/x-stainless-naming',
+      ],
+    ]);
+  });
+});

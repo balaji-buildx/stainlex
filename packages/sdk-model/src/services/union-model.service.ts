@@ -12,6 +12,7 @@ import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js'
 import type { IUnionVariantSource } from '../interfaces/i-union-variant-source.js';
 import type { ModelNamingService } from './model-naming.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { SchemaExtensionService } from './schema-extension.service.js';
 
 /** A reference to a component schema, whose last segment is the variant's ref name. */
 const componentSchemaReferencePattern = /^#\/components\/schemas\/([^/]+)$/;
@@ -41,10 +42,12 @@ export class UnionModelService {
   /**
    * @param modelNamingService - PascalCases a title or ref name.
    * @param schemaDiagnosticService - raises the union findings once per entry.
+   * @param schemaExtensionService - reads the naming overrides a variant carries itself.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly schemaExtensionService: SchemaExtensionService,
   ) {}
 
   /**
@@ -114,6 +117,7 @@ export class UnionModelService {
       ),
       discriminatorProperty,
       isNullable,
+      namingOverrides: [],
     };
   }
 
@@ -201,6 +205,12 @@ export class UnionModelService {
           ? null
           : this.resolveDiscriminatorValue(schema, variant, discriminatorProperty),
       reference: variant.modelName === null ? (this.readReference(variant) ?? null) : null,
+      namingOverrides: this.schemaExtensionService.readVariantNamingOverrides(
+        variant.type,
+        variant.written,
+        variant.jsonPointer,
+        context,
+      ),
     };
   }
 

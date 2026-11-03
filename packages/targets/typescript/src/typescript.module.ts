@@ -9,6 +9,7 @@ import { ComposedTypeService } from './services/composed-type.service.js';
 import { IndexSignatureService } from './services/index-signature.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
+import { NamingOverrideService } from './services/naming-override.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
@@ -39,9 +40,10 @@ import { UnwritableShapeFinderService } from './services/unwritable-shape-finder
  */
 export function createTypescriptModule(): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
+  const namingOverrideService = new NamingOverrideService(typeScriptNamingService);
   const sourceFileRendererService = new SourceFileRendererService();
   const nestedTypeDeclarationService = new NestedTypeDeclarationService(sourceFileRendererService);
-  const [typeDeclarationService, testValueService, typeShapeService, typePositionService] =
+  const [typeDeclarationService, endpointTestFileService, typeShapeService, typePositionService] =
     createTypeServices(typeScriptNamingService, nestedTypeDeclarationService);
   const prettierFormatter = new PrettierFormatter();
   const [
@@ -67,12 +69,7 @@ export function createTypescriptModule(): ITypescriptModule {
       sourceFileRendererService,
       resourceFileService,
     ),
-    endpointTestFileService: new EndpointTestFileService(
-      typeScriptNamingService,
-      typeDeclarationService,
-      testValueService,
-      typePositionService,
-    ),
+    endpointTestFileService,
     resourceFileService,
     resourceIndexFileService: new ResourceIndexFileService(
       resourceLayoutService,
@@ -92,7 +89,9 @@ export function createTypescriptModule(): ITypescriptModule {
       },
       typeScriptNamingService,
       typeShapeService,
+      namingOverrideService,
     ),
+    namingOverrideService,
   });
   return { typeScriptWriter, prettierFormatter };
 }
@@ -144,21 +143,21 @@ function createResourceServices(
 }
 
 /**
- * Wires the type writer, the test value writer and the type shape lister around one shared literal
- * writer, one shared composed type writer and one shared type position service, so enums and
- * constants are written as the same literals in a declaration and in a generated test, a composition
- * is written and refused by one rule, and a model is written as its params model in every request
- * position by one rule.
+ * Wires the type writer, the endpoint test writer (through its test value writer) and the type
+ * shape lister around one shared literal writer, one shared composed type writer and one shared
+ * type position service, so enums and constants are written as the same literals in a declaration
+ * and in a generated test, a composition is written and refused by one rule, and a model is written
+ * as its params model in every request position by one rule.
  *
  * @param typeScriptNamingService - cases property names and option labels.
  * @param nestedTypeDeclarationService - declares the namespaces of nested types.
- * @returns the type declaration service, the test value service, the type shape service and the
- *   type position service, in that order.
+ * @returns the type declaration service, the endpoint test file service, the type shape service and
+ *   the type position service, in that order.
  */
 function createTypeServices(
   typeScriptNamingService: TypeScriptNamingService,
   nestedTypeDeclarationService: NestedTypeDeclarationService,
-): [TypeDeclarationService, TestValueService, TypeShapeService, TypePositionService] {
+): [TypeDeclarationService, EndpointTestFileService, TypeShapeService, TypePositionService] {
   const literalTypeService = new LiteralTypeService();
   const typePositionService = new TypePositionService();
   const indexSignatureService = new IndexSignatureService();
@@ -173,7 +172,12 @@ function createTypeServices(
   });
   return [
     typeDeclarationService,
-    new TestValueService(typeScriptNamingService, literalTypeService, typePositionService),
+    new EndpointTestFileService(
+      typeScriptNamingService,
+      typeDeclarationService,
+      new TestValueService(typeScriptNamingService, literalTypeService, typePositionService),
+      typePositionService,
+    ),
     new TypeShapeService(
       typeDeclarationService,
       nestedTypeDeclarationService,
@@ -191,6 +195,7 @@ function createTypeServices(
  *   service.
  * @param typeScriptNamingService - cases option and method names as the client class does.
  * @param typeShapeService - lists what a type, an object or a namespace of nested types cannot hold.
+ * @param namingOverrideService - lists the TypeScript naming overrides TypeScript refuses.
  * @returns the finder.
  */
 function createUnwritableShapeFinderService(
@@ -203,6 +208,7 @@ function createUnwritableShapeFinderService(
   >,
   typeScriptNamingService: TypeScriptNamingService,
   typeShapeService: TypeShapeService,
+  namingOverrideService: NamingOverrideService,
 ): UnwritableShapeFinderService {
   const { resourceLayoutService, typeDeclarationService } = writers;
   return new UnwritableShapeFinderService({
@@ -210,5 +216,6 @@ function createUnwritableShapeFinderService(
     clientShapeService: new ClientShapeService(typeScriptNamingService, resourceLayoutService),
     methodShapeService: new MethodShapeService(typeDeclarationService),
     typeShapeService,
+    namingOverrideService,
   });
 }

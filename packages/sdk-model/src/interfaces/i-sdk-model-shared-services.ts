@@ -7,6 +7,7 @@ import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NestedTypeNamingService } from '../services/nested-type-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
 import type { PropertyExtensionService } from '../services/property-extension.service.js';
+import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
 import type { TargetAttributeService } from '../services/target-attribute.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
@@ -34,6 +35,8 @@ export interface ISdkModelSharedServices {
   targetAttributeService: TargetAttributeService;
   /** Reads a property's extensions. */
   propertyExtensionService: PropertyExtensionService;
+  /** Reads the extensions any schema carries: its naming overrides. */
+  schemaExtensionService: SchemaExtensionService;
   /** Names the nested types of a named type. */
   nestedTypeNamingService: NestedTypeNamingService;
   /** Reads the extensions the SDK model carries for other targets. */

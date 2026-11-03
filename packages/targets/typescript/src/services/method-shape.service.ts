@@ -69,8 +69,7 @@ export class MethodShapeService {
   /**
    * Lists the carried F8 fields of a method that would change its TypeScript output before their
    * owner lands: a parameter whose `default` is sent (F19), a request media type `x-stainless-only`
-   * keeps from TypeScript (F8), and a TypeScript naming override (F7). Snippets and examples change
-   * nothing here.
+   * keeps from TypeScript (F8). Snippets and examples change nothing here.
    */
   private listCarriedFieldShapes(
     method: IMethodModel,
@@ -97,14 +96,6 @@ export class MethodShapeService {
           `x-stainless-only leaves TypeScript out of ${mediaType}, and choosing another media type is not written yet`,
         ),
       ),
-      ...(method.namingOverrides.some(({ target }) => target === typescriptTarget)
-        ? [
-            shape(
-              UnwritableShapeKind.namingOverride,
-              'an x-stainless-naming override for typescript',
-            ),
-          ]
-        : []),
     ];
   }
 
