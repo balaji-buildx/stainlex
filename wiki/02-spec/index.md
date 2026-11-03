@@ -35,7 +35,7 @@ A feature is `built` when every acceptance criterion and every Must-do the page 
 assigns to another feature or milestone do not hold it back (ruling M74, M1a model plan ledger).
 The `in-progress` features are the ones the M0 walking skeleton built in part
 ([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)), whose scope table says how much of
-each, and F8, which M1a started. M1a built F1, F2 and F5 (`built`). F2, F3, F4, F6, F7 and F8 end with
+each, F8, which M1a started, and F19, which M1b task 37 started. M1a built F1, F2 and F5 (`built`). F2, F3, F4, F6, F7 and F8 end with
 an **M1a status** note on what M1a built and what is left, and F42's status note covers M1a too.
 F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where it
 departs from the page; F37's note gives the M0 limit that stands in for it.
@@ -68,7 +68,7 @@ documented key at exactly one owning feature.
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | specified |
 | **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | specified |
-| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | specified |
+| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | in-progress |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | specified |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
 | **F22** | [Python target](f22-python.md) | target | 2 | specified |

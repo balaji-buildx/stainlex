@@ -29,12 +29,10 @@ export enum UnwritableShapeKind {
   requiredConstant = 'requiredConstant',
   /** A positional parameter that is not in the path. */
   positionalOutsidePath = 'positionalOutsidePath',
-  /** A path parameter in the params object, as in a method with two path parameters. */
-  nonPositionalPathParameter = 'nonPositionalPathParameter',
-  /** Params sent in a header or a cookie, or in more than one place. */
+  /** Params sent in a header or a cookie. */
   paramsLocation = 'paramsLocation',
-  /** Non-positional parameters with no params type name. */
-  unnamedParams = 'unnamedParams',
+  /** A params field whose local name is a reserved word, a name the method already uses, or taken by another field. */
+  unsafeLocalName = 'unsafeLocalName',
   /** An `x-stainless-empty-object` object or model. */
   emptyObject = 'emptyObject',
   /** An `allOf` composition whose parts declare one property with different types. */

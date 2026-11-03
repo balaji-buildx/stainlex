@@ -295,55 +295,62 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   });
 
   it('lists a required constant request parameter, which Stainless fills in, at the parameter', () => {
-    const methodShapeService = new MethodShapeService(typeDeclarationService);
+    const methodShapeService = new MethodShapeService(
+      typeDeclarationService,
+      typeScriptNamingService,
+    );
 
     expect(
-      methodShapeService.listMethodShapes('things', {
-        name: 'create',
-        specPointer: '/paths/~1things/post',
-        httpMethod: HttpMethod.post,
-        path: '/things',
-        parameters: [
-          {
-            wireName: 'type',
-            specPointer:
-              '/paths/~1things/post/requestBody/content/application~1json/schema/properties/type',
-            location: ParameterLocation.body,
-            type: {
-              kind: TypeReferenceKind.constant,
-              value: 'thing',
-              isNullable: false,
-              isNominal: false,
+      methodShapeService.listMethodShapes(
+        'things',
+        {
+          name: 'create',
+          specPointer: '/paths/~1things/post',
+          httpMethod: HttpMethod.post,
+          path: '/things',
+          parameters: [
+            {
+              wireName: 'type',
+              specPointer:
+                '/paths/~1things/post/requestBody/content/application~1json/schema/properties/type',
+              location: ParameterLocation.body,
+              type: {
+                kind: TypeReferenceKind.constant,
+                value: 'thing',
+                isNullable: false,
+                isNominal: false,
+              },
+              isRequired: true,
+              isPositional: false,
+              isSoftRequired: false,
+              defaultValue: null,
+              isDefaultSent: false,
+              paginationPurpose: null,
+              deprecation: null,
+              excludedTargets: [],
             },
-            isRequired: true,
-            isPositional: false,
-            isSoftRequired: false,
-            defaultValue: null,
-            isDefaultSent: false,
-            paginationPurpose: null,
-            deprecation: null,
-            excludedTargets: [],
-          },
-        ],
-        paramsTypeName: 'ThingCreateParams',
-        bodyParameterName: null,
-        requestMediaType: 'application/json',
-        responseType: null,
-        responseEnvelopeProperty: null,
-        isResponseEnvelopePropertyRequired: false,
-        responseTypeName: null,
-        responseMediaType: null,
-        unmodelledShapes: [],
-        aliasOf: null,
-        excludedTargets: [],
-        deprecation: null,
-        isDocumented: true,
-        snippets: [],
-        examples: [],
-        requestMediaTypes: [],
-        paramsComposedModels: [],
-        pagination: null,
-      }),
+          ],
+          paramsTypeName: 'ThingCreateParams',
+          bodyParameterName: null,
+          requestMediaType: 'application/json',
+          responseType: null,
+          responseEnvelopeProperty: null,
+          isResponseEnvelopePropertyRequired: false,
+          responseTypeName: null,
+          responseMediaType: null,
+          unmodelledShapes: [],
+          aliasOf: null,
+          excludedTargets: [],
+          deprecation: null,
+          isDocumented: true,
+          snippets: [],
+          examples: [],
+          requestMediaTypes: [],
+          paramsComposedModels: [],
+          pagination: null,
+        },
+        { initialisms: [], overrides: [] },
+      ),
     ).toEqual([
       {
         kind: UnwritableShapeKind.requiredConstant,

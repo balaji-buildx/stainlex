@@ -145,6 +145,23 @@ implementation of the [target contract](f20-target-contract.md).
   `// File generated from our OpenAPI spec by stainlex <version>.`, has no cited source and awaits the
   user's confirmation of its wording.
 
+**M1b status** (2026-11-03, task 37, parameters from several locations). A params argument is named
+`body` or `query` when every field travels there, as before, and `params` when its fields travel in
+more than one place or any of them builds the path. A `params` argument is destructured in the
+method (`const { customer_id: customerID, dry_run: dryRun, ...body } = params;`): path fields build
+the path, query fields go in `query: { … }` and the rest is the `body`; with no body the rest is the
+`query`; a params argument none of whose fields is required is read as `params ?? {}`. The
+destructured key is the wire name and its local is the camelCased name the path template uses.
+Each field's doc comment starts with `Path param:`, `Query param:` or `Body param:` when the object
+mixes locations, followed by the description in the reference SDK
+([observed](../03-stainless-reference/typescript-output-observed.md), AN). The SDK model carries no
+parameter description yet, so the comment is the prefix alone: that bare form is not observed,
+UNCONFIRMED (D38). A params field that would be a reserved word or a name the method already uses
+(`params`, `options`, `body`, `query`, a positional parameter, another field's local) as its
+destructured local is refused (`Unsupported/NotYetWritten`, owner F21 (M2)), not renamed: how Stainless
+renames it is UNCONFIRMED (D38). A header or cookie parameter is still refused
+(`Unsupported/NotYetWritten`, owner F10, F19 (M2)).
+
 **M1b status** (2026-11-03, task 43, pagination). Departures from the reference SDK's public
 surface (`@anthropic-ai/sdk@0.85.0`), each forced by stainlex's own runtime:
 - `<pkg>/core/pagination` holds `AbstractPage`, `PagePromise` and `PageRequestOptions` but not the

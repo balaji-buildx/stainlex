@@ -287,7 +287,7 @@ function createUnwritableShapeFinderService(
   return new UnwritableShapeFinderService({
     ...writers,
     clientShapeService: new ClientShapeService(typeScriptNamingService, resourceLayoutService),
-    methodShapeService: new MethodShapeService(typeDeclarationService),
+    methodShapeService: new MethodShapeService(typeDeclarationService, typeScriptNamingService),
     typeShapeService,
     namingOverrideShapeService: new NamingOverrideShapeService(),
   });

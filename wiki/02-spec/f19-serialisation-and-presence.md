@@ -1,7 +1,7 @@
 ---
 id: F19
 title: Serialisation and field presence (query, multipart, nullable vs omitted)
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F1, F7, F8, F16]
@@ -147,6 +147,8 @@ array-format vocabulary ([key mapping](../04-migration/key-mapping-config.md)).
    target.
 5. A response missing a required field parses leniently by default. In strict mode it raises the
    response-validation error.
+
+**M1b status** (2026-11-03, task 37, `in-progress`). Built in TypeScript: a query beside a body, and a path, query and body together, in one method; each field says where it travels when the params object mixes locations. Not built: the rest of this page, in particular `array_format` and `nested_format`, `deepObject` queries, `x-stainless-useDefault`, `x-stainless-empty-object`, non-path positionals, non-object bodies and header and cookie parameters (owner F10, F19 (M2)).
 
 ---
 

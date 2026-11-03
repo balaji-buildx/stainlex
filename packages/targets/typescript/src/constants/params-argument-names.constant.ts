@@ -1,7 +1,28 @@
 import { ParameterLocation } from '@stainlex/sdk-model';
 
-/** The params argument's name, by where its fields travel, as Stainless SDKs name it. */
+/**
+ * The params argument's name when all its fields travel in one place, by that place, as Stainless
+ * SDKs name it. A location with no entry here (a header or a cookie) is not written yet.
+ */
 export const paramsArgumentByLocation: ReadonlyMap<ParameterLocation, string> = new Map([
   [ParameterLocation.body, 'body'],
   [ParameterLocation.query, 'query'],
+]);
+
+/**
+ * The params argument's name when its fields travel in more than one place, or any of them builds
+ * the path (reference SDK: `versions.retrieve(version, params)`).
+ */
+export const mixedParamsArgument = 'params';
+
+/**
+ * What a params field's doc comment starts with, by where the field travels, when the params
+ * object mixes locations (reference SDK, AN, `typescript-output-observed.md`). The reference
+ * follows the prefix with the description; the SDK model carries none yet, so only the prefix is
+ * written.
+ */
+export const paramDocPrefixByLocation: ReadonlyMap<ParameterLocation, string> = new Map([
+  [ParameterLocation.path, 'Path param:'],
+  [ParameterLocation.query, 'Query param:'],
+  [ParameterLocation.body, 'Body param:'],
 ]);

@@ -95,15 +95,17 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 ## 1. Phase 1 · M1b — real APIs build
 
 **Pulled-forward TypeScript owners** (M1 design §3B):
-- [ ] F6/F21: methods with two or more path parameters, where only the last one is positional.
 - [ ] F19:
   - `readOnly`/`writeOnly` are left out of inline request and response types (ruling F-d), but not
     inside a declared model used in a request, nor consistently inside a normalizer-V2 shared type used
     on both sides of the wire (M1a fix wave, I4);
-  - query and body in one method;
   - deepObject query objects (D41);
   - `x-stainless-empty-object`, including on a `$ref`'d declared model (M58), and `x-stainless-useDefault`;
   - non-path positionals and non-object bodies.
+- [ ] F21 (M2): the SDK model carries no parameter descriptions, so a params field's doc comment is its
+  `Path param:`, `Query param:` or `Body param:` prefix alone. The reference SDK writes the description
+  after the prefix. Also owed: a rename rule for params fields whose local name is reserved or taken
+  (refused today, kind `unsafeLocalName`).
 - [ ] F11: `x-stainless-auth`, the `client_settings` forms and API-key header auth. Writing the auth keyword
   is refused today.
 - [ ] F6: a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema, is not read

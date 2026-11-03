@@ -199,7 +199,7 @@ describe('models and naming (F7)', () => {
     const responseOf = (methodName: string): unknown =>
       accounts?.methods.find((method) => method.name === methodName)?.responseType;
     const accountReference = { kind: TypeReferenceKind.model, name: 'Account', isNullable: false };
-    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
 
     expect(responseOf('retrieve')).toEqual(accountReference);
     expect(responseOf('create')).toEqual(accountReference);
@@ -216,7 +216,7 @@ describe('models and naming (F7)', () => {
 
   it('f7-acceptance-2: a declared model covers only $refs to its schema, so inline copies of Account get inferred names, and the SDK compiles', async () => {
     const { files, shapes } = await buildFixture('inlined/models.yaml');
-    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
 
     expect(shapes).toEqual([]);
     expect(accountsFile).toMatch(
@@ -419,7 +419,7 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
 
   it('writes nested inline objects as <Parent>.<Property> types in a namespace under their parent', async () => {
     const { files } = await buildFixture();
-    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
 
     expect(accountsFile).toContain('address?: AccountCreateParams.Address;');
     expect(accountsFile).toMatch(
@@ -519,7 +519,7 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     });
 
     expect(contentOf(written, 'src/resources/cards.ts')).toContain(
-      "import type { Extra } from './accounts';",
+      "import type { Extra } from './accounts/accounts';",
     );
     expect(contentOf(written, 'src/resources/cards.ts')).toContain(
       'export type ExtraList = Array<Extra>;',

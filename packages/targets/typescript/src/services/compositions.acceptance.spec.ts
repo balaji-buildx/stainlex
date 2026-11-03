@@ -190,18 +190,18 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     );
   });
 
-  it('lists a query parameter beside a body that only composes models, rather than throwing', async () => {
-    const { unwritableShapes } = await buildCompositionFixture('query.stainless.yml');
+  it('writes a query parameter beside a body that only composes models, as the query and the rest', async () => {
+    const { unwritableShapes, files } = await buildCompositionFixture('query.stainless.yml');
+    const accounts = readWritten(files, 'src/resources/accounts.ts');
 
-    expect(unwritableShapes).toEqual([
-      {
-        kind: UnwritableShapeKind.paramsLocation,
-        specPointer: '/paths/~1lookups/post',
-        configKeyPath: null,
-        owner: 'F19 (M1b)',
-        description: 'method accounts.lookup: params sent in query and body',
-      },
-    ]);
+    expect(unwritableShapes).toEqual([]);
+    expect(accounts).toContain('const { limit, ...body } = params ?? {};');
+    expect(accounts).toContain("'/lookups', { query: { limit }, body, ...options }");
+    expect(accounts).toContain('/**\n   * Query param:\n   */\n  limit?: number;');
+    expect(compileStrictly(files, temporaryDirectory, 'compositions')).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('writes an allOf beside additionalProperties as Base & { [k: string]: string }, and compiles', async () => {

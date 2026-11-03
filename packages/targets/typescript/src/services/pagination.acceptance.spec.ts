@@ -1,9 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
 import {
@@ -16,9 +13,15 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IOutputFile } from '@stainlex/writer-kit';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import {
+  createStubServer,
+  importGeneratedClient,
+  type IReceivedRequest,
+  type StubHandler,
+} from './stub-server.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -191,31 +194,11 @@ interface IBuiltSdk {
   files: readonly IOutputFile[];
 }
 
-/** One request the stub server received. */
-interface IReceivedRequest {
-  method: string;
-  /** The path and query, for example `/cards?limit=10`. */
-  url: string;
-  /** The JSON body, or `null` when none was sent. */
-  body: unknown;
-}
-
 /** The JSON body a search request sends. */
 interface ISearchBody {
   name?: string;
   cursor?: string;
 }
-
-/** What the stub answers one request with. */
-interface IStubReply {
-  body: unknown;
-  headers?: Record<string, string>;
-  /** The status, `200` when unset. */
-  status?: number;
-}
-
-/** The stub's handler for one test. */
-type StubHandler = (request: IReceivedRequest, baseUrl: string) => IStubReply;
 
 /** One card, as the stub sends it. */
 interface ICard {
@@ -247,46 +230,14 @@ interface IGeneratedClientModule {
   Acme: new (options: Record<string, unknown>) => IGeneratedClient;
 }
 
-let server: Server;
-let baseUrl = '';
-let handler: StubHandler = () => ({ body: {} });
-let received: IReceivedRequest[] = [];
-
-/** Reads a request's JSON body, or `null` when it has none. */
-async function readBody(request: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) {
-    chunks.push(Buffer.from(chunk as Uint8Array));
-  }
-  const text = Buffer.concat(chunks).toString('utf8');
-  return text === '' ? null : (JSON.parse(text) as unknown);
-}
+const stubServer = createStubServer();
 
 beforeAll(async () => {
-  server = createServer((request: IncomingMessage, response: ServerResponse) => {
-    void readBody(request).then((body) => {
-      const entry = { method: request.method ?? '', url: request.url ?? '', body };
-      received.push(entry);
-      const reply = handler(entry, baseUrl);
-      response.writeHead(reply.status ?? 200, {
-        'content-type': 'application/json',
-        ...reply.headers,
-      });
-      response.end(JSON.stringify(reply.body));
-    });
-  });
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  await stubServer.start();
 });
 
 afterAll(async () => {
-  await new Promise<void>((resolve) => {
-    server.close(() => {
-      resolve();
-    });
-  });
+  await stubServer.stop();
   rmSync(temporaryDirectory, { recursive: true, force: true });
 });
 
@@ -366,27 +317,18 @@ async function buildSdk(
  * @returns the client.
  */
 async function loadClient(files: readonly IOutputFile[]): Promise<IGeneratedClient> {
-  const directory = mkdtempSync(join(temporaryDirectory, 'run-'));
-  for (const file of files.filter(({ path }) => path.startsWith('src/'))) {
-    const target = join(directory, file.path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, file.content);
-  }
-  const generated = await vi.importActual<IGeneratedClientModule>(
-    pathToFileURL(join(directory, 'src/client.ts')).href,
-  );
-  return new generated.Acme({ baseURL: baseUrl, maxRetries: 0 });
+  const generated = await importGeneratedClient<IGeneratedClientModule>(files, temporaryDirectory);
+  return new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
 }
 
 /** Builds an SDK, loads its client and resets the stub to answer with `stub`. */
 async function startSdk(
   pagination: readonly string[],
   methods: readonly string[],
-  stub: StubHandler,
+  stubHandler: StubHandler,
 ): Promise<IGeneratedClient> {
   const { files } = await buildSdk(pagination, methods);
-  handler = stub;
-  received = [];
+  stubServer.reset(stubHandler);
   return loadClient(files);
 }
 
@@ -455,12 +397,16 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     const ids = await collect(callList(client, 'listCards', { limit: 10 }));
 
     expect(ids).toEqual(cards(1, 25).map(({ id }) => id));
-    expect(received.map((request) => queryOf(request, 'starting_after'))).toEqual([
+    expect(stubServer.received.map((request) => queryOf(request, 'starting_after'))).toEqual([
       null,
       'card_10',
       'card_20',
     ]);
-    expect(received.map((request) => queryOf(request, 'limit'))).toEqual(['10', '10', '10']);
+    expect(stubServer.received.map((request) => queryOf(request, 'limit'))).toEqual([
+      '10',
+      '10',
+      '10',
+    ]);
   });
 
   it('f13-acceptance-2: a cursor page with has_more: false and 10 items stops after one request', async () => {
@@ -471,7 +417,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     const ids = await collect(callList(client, 'listCards'));
 
     expect(ids).toHaveLength(10);
-    expect(received).toHaveLength(1);
+    expect(stubServer.received).toHaveLength(1);
   });
 
   it('f13-acceptance-3: a cursor_url scheme with from_header: Link follows the header URL, and stops when it is absent', async () => {
@@ -487,7 +433,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     const ids = await collect(callList(client, 'listCards', { limit: 2 }));
 
     expect(ids).toEqual(['card_1', 'card_2', 'card_3', 'card_4']);
-    expect(received.map(({ url }) => url)).toEqual(['/cards?limit=2', '/cards?page=2']);
+    expect(stubServer.received.map(({ url }) => url)).toEqual(['/cards?limit=2', '/cards?page=2']);
   });
 
   it('f13-acceptance-4: an empty first page stops at once, and continue_on_empty_items fetches the next', async () => {
@@ -498,7 +444,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     const stopping = await startSdk(cursorScheme(), ['list_cards: get /cards'], stub);
 
     expect(await collect(callList(stopping, 'listCards'))).toEqual([]);
-    expect(received).toHaveLength(1);
+    expect(stubServer.received).toHaveLength(1);
 
     const continuing = await startSdk(
       cursorScheme(['    continue_on_empty_items: true']),
@@ -507,7 +453,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     );
 
     expect(await collect(callList(continuing, 'listCards'))).toEqual(['card_1']);
-    expect(received.map((request) => queryOf(request, 'after'))).toEqual([null, 'c2']);
+    expect(stubServer.received.map((request) => queryOf(request, 'after'))).toEqual([null, 'c2']);
   });
 
   it("f13-acceptance-5: list_cards and plain list, with no paginated key, return the only scheme's page; retrieve does not", async () => {
@@ -543,7 +489,7 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
 
     expect(page.getPaginatedItems().map(({ id }) => id)).toEqual(['card_1', 'card_2', 'card_3']);
     expect(page.hasNextPage()).toBe(false);
-    expect(received).toHaveLength(1);
+    expect(stubServer.received).toHaveLength(1);
   });
 
   it('a purpose on the wrong kind is Pagination/UnusedPurposeConfig, and nothing is written', async () => {
@@ -572,7 +518,11 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     });
 
     expect(await collect(callList(client, 'listCards'))).toHaveLength(10);
-    expect(received.map((request) => queryOf(request, 'offset'))).toEqual([null, '4', '8']);
+    expect(stubServer.received.map((request) => queryOf(request, 'offset'))).toEqual([
+      null,
+      '4',
+      '8',
+    ]);
   });
 
   it('offset with continue_on_empty_items steps past an empty page by the page size, and stops when it has none (T43-c)', async () => {
@@ -587,19 +537,19 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     const stub: StubHandler = (request) => {
       const offset = Number(queryOf(request, 'offset') ?? '0');
       const page = offset === 0 ? [] : cards(offset + 1, offset + 2);
-      return received.length > 6
+      return stubServer.received.length > 6
         ? { body: { message: 'looping' }, status: 500 }
         : { body: { data: page, total: 4 } };
     };
     const sized = await startSdk(continuingOffset, ['list_cards: get /cards'], stub);
 
     expect(await collect(callList(sized, 'listCards', { limit: 2 }))).toEqual(['card_3', 'card_4']);
-    expect(received.map((request) => queryOf(request, 'offset'))).toEqual([null, '2']);
+    expect(stubServer.received.map((request) => queryOf(request, 'offset'))).toEqual([null, '2']);
 
     const unsized = await startSdk(continuingOffset, ['list_cards: get /cards'], stub);
 
     expect(await collect(callList(unsized, 'listCards'))).toEqual([]);
-    expect(received.map((request) => queryOf(request, 'offset'))).toEqual([null]);
+    expect(stubServer.received.map((request) => queryOf(request, 'offset'))).toEqual([null]);
   });
 
   it('page_number pages count up from the request page and stop at the page count', async () => {
@@ -609,7 +559,7 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     });
 
     expect(await collect(callList(client, 'listCards', { page: 1 }))).toHaveLength(6);
-    expect(received.map((request) => queryOf(request, 'page'))).toEqual(['1', '2', '3']);
+    expect(stubServer.received.map((request) => queryOf(request, 'page'))).toEqual(['1', '2', '3']);
   });
 
   it('param_location: body writes the next cursor into the JSON body', async () => {
@@ -623,7 +573,7 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     );
 
     expect(await collect(callList(client, 'search', { name: 'x' }))).toEqual(['card_1', 'card_2']);
-    expect(received.map(({ method, url, body }) => [method, url, body])).toEqual([
+    expect(stubServer.received.map(({ method, url, body }) => [method, url, body])).toEqual([
       ['POST', '/cards/search', { name: 'x' }],
       ['POST', '/cards/search', { name: 'x', cursor: 'c2' }],
     ]);
@@ -644,7 +594,7 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     expect(second.getPaginatedItems().map(({ id }) => id)).toEqual(['card_3', 'card_4']);
     expect(second.hasNextPage()).toBe(false);
     await expect(second.getNextPage()).rejects.toThrow('No next page expected');
-    expect(received.map((request) => queryOf(request, 'ending_before'))).toEqual([
+    expect(stubServer.received.map((request) => queryOf(request, 'ending_before'))).toEqual([
       'card_7',
       'card_5',
     ]);

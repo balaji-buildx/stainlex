@@ -1,0 +1,379 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
+import { compileStrictly } from './typescript-compile.spec-support.js';
+import { requireShape } from './unwritable-shape.spec-support.js';
+
+const context = { generatorVersion: '0.0.0-test' };
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { typeScriptWriter } = createTypescriptModule();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-parameter-locations-'));
+
+/** The package name the generated tests import, which the strict compile maps to the SDK's entry. */
+const packageName = 'acme';
+
+/**
+ * A spec whose methods take parameters from several places: a card under a customer (two path
+ * parameters), a limit that takes a path, a query and a body parameter, a search with a query and a
+ * body, a list with a path and a query parameter, and a lookup with a header parameter.
+ */
+const specYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Locations API, version: 1.0.0 }',
+  'paths:',
+  '  /customers/{customer_id}/cards/{card_id}:',
+  '    get:',
+  '      parameters:',
+  '        - { name: customer_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+  '      responses:',
+  "        '200':",
+  '          description: The card.',
+  '          content:',
+  '            application/json:',
+  "              schema: { $ref: '#/components/schemas/Card' }",
+  '  /customers/{customer_id}/cards/{card_id}/limit:',
+  '    post:',
+  '      parameters:',
+  '        - { name: customer_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: dry_run, in: query, schema: { type: boolean } }',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              type: object',
+  '              required: [amount]',
+  '              properties:',
+  '                amount: { type: integer }',
+  '                note: { type: string }',
+  "      responses: { '204': { description: ok } }",
+  '  /cards/search:',
+  '    post:',
+  '      parameters:',
+  '        - { name: page, in: query, schema: { type: integer } }',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              type: object',
+  '              properties:',
+  '                term: { type: string }',
+  "      responses: { '204': { description: ok } }",
+  '  /customers/{customer_id}/cards/{card_id}/events:',
+  '    get:',
+  '      parameters:',
+  '        - { name: customer_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: status, in: query, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /drafts:',
+  '    post:',
+  '      parameters:',
+  '        - { name: default, in: query, schema: { type: string } }',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, properties: { title: { type: string } } }',
+  "      responses: { '204': { description: ok } }",
+  '  /boxes/{body}/items/{item_id}:',
+  '    get:',
+  '      parameters:',
+  '        - { name: body, in: path, required: true, schema: { type: string } }',
+  '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /lookups:',
+  '    get:',
+  '      parameters:',
+  '        - { name: x-trace, in: header, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  'components:',
+  '  schemas:',
+  '    Card:',
+  '      type: object',
+  '      properties:',
+  '        id: { type: string }',
+].join('\n');
+
+/** The config binding every method of the spec. */
+const configLines = [
+  'organization: { name: acme }',
+  'environments: { production: https://api.acme.example }',
+  'targets:',
+  `  typescript: { package_name: ${packageName} }`,
+  'resources:',
+  '  customers:',
+  '    subresources:',
+  '      cards:',
+  '        models: { card: Card }',
+  '        methods:',
+  '          retrieve: get /customers/{customer_id}/cards/{card_id}',
+  '          set_limit: post /customers/{customer_id}/cards/{card_id}/limit',
+  '          list_events: get /customers/{customer_id}/cards/{card_id}/events',
+  '  cards:',
+  '    methods:',
+  '      search: post /cards/search',
+  '',
+];
+
+const stubServer = createStubServer();
+
+/** The params the wire tests pass, as the generated methods take them. */
+type WireParams = Record<string, unknown>;
+
+/** A method of the generated client that takes positional arguments and a params object. */
+type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
+
+/** The generated client, as the wire tests reach its resources. */
+interface IGeneratedClient {
+  cards: { search: GeneratedMethod };
+  customers: { cards: { retrieve: GeneratedMethod; setLimit: GeneratedMethod } };
+}
+
+/** The part of the generated `src/client.ts` the wire tests import. */
+interface IGeneratedClientModule {
+  Acme: new (options: { baseURL: string; maxRetries: number }) => IGeneratedClient;
+}
+
+beforeAll(async () => {
+  await stubServer.start();
+});
+
+afterAll(async () => {
+  await stubServer.stop();
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/**
+ * Builds the SDK from the spec and the config, writes it, and returns a client pointed at the stub
+ * server, which answers every request with a card.
+ */
+async function startClient(): Promise<IGeneratedClient> {
+  const files = await typeScriptWriter.write(await buildModel(), context);
+  stubServer.reset(() => ({ body: { id: 'k1' } }));
+  const generated = await importGeneratedClient<IGeneratedClientModule>(files, temporaryDirectory);
+  return new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+}
+
+/**
+ * Builds the spec's SDK model through the real pipeline.
+ *
+ * @param extraConfigLines - lines added under `resources:`, indented two spaces.
+ * @returns the SDK model.
+ */
+async function buildModel(extraConfigLines: readonly string[] = []): Promise<ISdkModel> {
+  const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
+  const specPath = join(directory, 'openapi.yml');
+  const configPath = join(directory, 'stainless.yml');
+  writeFileSync(specPath, specYaml);
+  writeFileSync(configPath, [...configLines, ...extraConfigLines].join('\n'));
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [specPath],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the locations spec did not load');
+  }
+  return sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
+    },
+    collector,
+  );
+}
+
+/** Finds one output file's content by path. */
+function contentOf(files: readonly IOutputFile[], path: string): string {
+  const file = files.find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(
+      `${path} was not written: ${files.map(({ path: written }) => written).join(', ')}`,
+    );
+  }
+  return file.content;
+}
+
+describe('parameters from several locations in TypeScript (F6, F19, F21)', () => {
+  it('writes retrieve(cardID, { customer_id }) and requests the path from both', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/customers/cards.ts');
+
+    expect(cards).toContain(
+      'retrieve(cardID: string, params: CardRetrieveParams, options?: RequestOptions): APIPromise<Card> {',
+    );
+    expect(cards).toContain('const { customer_id: customerID } = params;');
+    expect(cards).toMatch(
+      /`\/customers\/\$\{encodeURIComponent\(customerID\)\}\/cards\/\$\{encodeURIComponent\(cardID\)\}`/,
+    );
+    expect(cards).toMatch(/export interface CardRetrieveParams \{\n {2}customer_id: string;\n\}/);
+    expect(contentOf(files, 'tests/api-resources/customers/cards.test.ts')).toContain(
+      "client.customers.cards.retrieve('card_id', { customer_id: 'customer_id' })",
+    );
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('sends a query beside a body as ?page and the body fields only', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/cards.ts');
+
+    expect(cards).toContain(
+      'search(params: CardSearchParams | null | undefined = {}, options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(cards).toContain('const { page, ...body } = params ?? {};');
+    expect(cards).toContain("'/cards/search', { query: { page }, body, ...options }");
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('sends a query beside a path field as the rest of the params', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/customers/cards.ts');
+
+    expect(cards).toContain('const { customer_id: customerID, ...query } = params;');
+    expect(cards).toContain('{ query, ...options }');
+  });
+
+  it('carries Path param:, Query param: and Body param: prefixes when the fields mix locations', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/customers/cards.ts');
+    const topLevelCards = contentOf(files, 'src/resources/cards.ts');
+
+    expect(cards).toContain(
+      'const { customer_id: customerID, dry_run: dryRun, ...body } = params;',
+    );
+    expect(cards).toContain('{ query: { dry_run: dryRun }, body, ...options }');
+    expect(cards).toContain('/**\n   * Path param:\n   */\n  customer_id: string;');
+    expect(cards).toContain('/**\n   * Query param:\n   */\n  dry_run?: boolean;');
+    expect(cards).toContain('/**\n   * Body param:\n   */\n  amount: number;');
+    expect(topLevelCards).toContain('/**\n   * Query param:\n   */\n  page?: number;');
+  });
+
+  it('sends ?page=2 and the body fields only on the wire', async () => {
+    const client = await startClient();
+    const params: WireParams = { page: 2, term: 'visa' };
+
+    await client.cards.search(params);
+
+    expect(stubServer.received).toEqual([
+      { method: 'POST', url: '/cards/search?page=2', body: { term: 'visa' } },
+    ]);
+  });
+
+  it('requests /customers/c1/cards/k1 from both path parameters', async () => {
+    const client = await startClient();
+
+    await client.customers.cards.retrieve('k1', { customer_id: 'c1' });
+
+    expect(stubServer.received).toEqual([
+      { method: 'GET', url: '/customers/c1/cards/k1', body: null },
+    ]);
+  });
+
+  it('sends the path, the query and the body of one params object each to its own place', async () => {
+    const client = await startClient();
+
+    await client.customers.cards.setLimit('k1', {
+      customer_id: 'c1',
+      dry_run: true,
+      amount: 5,
+      note: 'raise',
+    });
+
+    expect(stubServer.received).toEqual([
+      {
+        method: 'POST',
+        url: '/customers/c1/cards/k1/limit?dry_run=true',
+        body: { amount: 5, note: 'raise' },
+      },
+    ]);
+  });
+
+  it('a header param is still refused, owner F10, F19 (M2)', async () => {
+    const model = await buildModel(['  $client:', '    methods:', '      lookup: get /lookups']);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.paramsLocation,
+      ),
+    ).toMatchObject({
+      owner: 'F10, F19 (M2)',
+      description: 'method client.lookup: params sent in header',
+    });
+  });
+
+  it('refuses a query field named default beside a body, which is no local name', async () => {
+    const model = await buildModel(['  drafts:', '    methods:', '      create: post /drafts']);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.unsafeLocalName,
+      ),
+    ).toMatchObject({
+      owner: 'F21 (M2)',
+      specPointer: '/paths/~1drafts/post/parameters/0',
+      description:
+        "method drafts.create: parameter default would be the local 'default', which is reserved or already used in the method",
+    });
+  });
+
+  it('refuses a path field named body, which would shadow the request body', async () => {
+    const model = await buildModel([
+      '  boxes:',
+      '    methods:',
+      '      retrieve_item: get /boxes/{body}/items/{item_id}',
+    ]);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.unsafeLocalName,
+      ),
+    ).toMatchObject({
+      owner: 'F21 (M2)',
+      description:
+        "method boxes.retrieve_item: parameter body would be the local 'body', which is reserved or already used in the method",
+    });
+  });
+
+  it('refuses nothing for the path, query and body params of the other methods', async () => {
+    const model = await buildModel();
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+  });
+});

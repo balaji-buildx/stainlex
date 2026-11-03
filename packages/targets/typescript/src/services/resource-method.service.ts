@@ -2,12 +2,16 @@ import {
   HttpMethod,
   type ICasingModel,
   type IMethodModel,
+  type IParameterModel,
   type ISdkModel,
   ParameterLocation,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { paramsArgumentByLocation } from '../constants/params-argument-names.constant.js';
+import {
+  mixedParamsArgument,
+  paramsArgumentByLocation,
+} from '../constants/params-argument-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
@@ -28,12 +32,17 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * Positional parameters come first, camelCased, then the params object, then the per-call
  * `RequestOptions` (F21, idioms). Path parameters are percent-encoded into the path.
  *
- * M0 writes the shapes the SDK model produces by default: positional path parameters, a params
- * object whose fields all travel in the body or all in the query, and JSON request and response
- * bodies. A soft-required parameter is required in the signature, and an unwrapped response is
- * unwrapped from its envelope (F6). Anything else, a positional parameter outside the path and a
- * body that is not an object among them (F19), is listed by `MethodShapeService.listMethodShapes` rather than written
- * approximately, and a target with any is not written.
+ * The params argument is named `body` or `query` when all its fields travel there, and `params`
+ * when they travel in more than one place or any of them builds the path (a method with two path
+ * parameters has only the last one positional, F6). A `params` argument is destructured first:
+ * path fields build the path, query fields go in `query` and the rest is the `body`, as the
+ * reference SDK writes it (`const { include, ...body } = params`).
+ *
+ * A soft-required parameter is required in the signature, and an unwrapped response is unwrapped
+ * from its envelope (F6). Anything else, a positional parameter outside the path, a header or cookie
+ * parameter and a body that is not an object among them (F19), is listed by
+ * `MethodShapeService.listMethodShapes` rather than written approximately, and a target with any is
+ * not written.
  */
 export class ResourceMethodService {
   /**
@@ -78,6 +87,12 @@ export class ResourceMethodService {
     const subject = `method ${ownerPath}.${method.name}`;
     const positional = method.parameters.filter((parameter) => parameter.isPositional);
     const paramsArgument = this.resolveParamsArgument(subject, method);
+    const [statements, entries] = this.renderRequestEntries(
+      method,
+      paramsArgument,
+      casing,
+      requestScope,
+    );
     const signature = [
       ...positional.map(
         (parameter) =>
@@ -89,14 +104,14 @@ export class ResourceMethodService {
       'options?: RequestOptions',
     ];
     const requestOptions =
-      paramsArgument === null ? 'options' : `{ ${paramsArgument}, ...options }`;
+      entries.length === 0 ? 'options' : `{ ${[...entries, '...options'].join(', ')} }`;
     const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
     const path = this.renderPath(method.path, casing);
     const request = `${path}, ${requestOptions}`;
     const [returnType, listCall] =
       method.pagination === null
         ? [`APIPromise<${this.renderResponseType(method, responseScope)}>`, null]
-        : this.renderListCall(method, path, paramsArgument, model);
+        : this.renderListCall(method, path, entries, model);
     const call =
       listCall === null
         ? this.renderRequestCall(clientReference, method, request, responseScope)
@@ -105,6 +120,7 @@ export class ResourceMethodService {
       docComment: this.sourceFileRendererService.buildDocComment(null, method.deprecation),
       code: [
         `${methodName}(${signature.join(', ')}): ${returnType} {`,
+        ...statements,
         `return ${call};`,
         '}',
       ].join('\n'),
@@ -135,14 +151,14 @@ export class ResourceMethodService {
    *
    * @param method - a paginated method.
    * @param path - the written path.
-   * @param paramsArgument - the params argument's name, or `null` when there is none.
+   * @param entries - the request options the params add, from `renderRequestEntries`.
    * @param model - the SDK model, whose casing names the page class.
    * @returns the return type, then the call, which the caller sends through the client.
    */
   private renderListCall(
     method: IMethodModel,
     path: string,
-    paramsArgument: string | null,
+    entries: readonly string[],
     model: ISdkModel,
   ): [string, string] {
     const { pagination } = method;
@@ -153,11 +169,10 @@ export class ResourceMethodService {
         : this.typeDeclarationService.renderType(pagination.itemType, responseScope);
     const [pageClass] = this.listPageClassNames([method], model);
     const page = `${pageClass ?? ''}<${itemType}>`;
-    const fields = paramsArgument === null ? [] : [paramsArgument];
     const call =
       method.httpMethod === HttpMethod.get
-        ? `getAPIList(${path}, ${page}, ${fields.length === 0 ? 'options' : `{ ${fields.join(', ')}, ...options }`})`
-        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...fields, '...options'].join(', ')} })`;
+        ? `getAPIList(${path}, ${page}, ${entries.length === 0 ? 'options' : `{ ${[...entries, '...options'].join(', ')} }`})`
+        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...entries, '...options'].join(', ')} })`;
     return [`PagePromise<${page}, ${itemType}>`, call];
   }
 
@@ -213,36 +228,120 @@ export class ResourceMethodService {
   }
 
   /**
-   * Names the params argument after where its fields travel, or returns `null` when there is none.
+   * Names the params argument, or returns `null` when there is none: `body` or `query` when every
+   * field travels there, else `params`, which the request destructures.
    */
   private resolveParamsArgument(subject: string, method: IMethodModel): string | null {
-    const locations = new Set([
-      ...method.parameters
-        .filter((parameter) => !parameter.isPositional)
-        .map((parameter) => parameter.location),
-      ...(method.paramsComposedModels.length > 0 ? [ParameterLocation.body] : []),
-    ]);
-    if (locations.size === 0) {
+    const locations = this.typeDeclarationService.listParamsLocations(
+      method.parameters,
+      method.paramsComposedModels,
+    );
+    const [location] = locations;
+    if (location === undefined) {
       return null;
     }
-    const [location] = locations;
-    const argument = location === undefined ? undefined : paramsArgumentByLocation.get(location);
-    if (locations.size > 1 || argument === undefined) {
+    const unplaced = locations.filter(
+      (candidate) =>
+        candidate !== ParameterLocation.path && !paramsArgumentByLocation.has(candidate),
+    );
+    const argument = this.typeDeclarationService.isParamsDestructured(locations)
+      ? mixedParamsArgument
+      : paramsArgumentByLocation.get(location);
+    if (unplaced.length > 0 || argument === undefined) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         subject,
-        `params sent in ${[...locations].join(' and ')}`,
+        `params sent in ${locations.join(' and ')}`,
       );
     }
     return argument;
   }
 
   /**
+   * Writes how the params argument reaches the request: the statements that destructure a `params`
+   * argument, and the request options it adds. Path fields build the path, so they are only
+   * destructured; with a body the query fields go in `query` and the rest is the `body`; without
+   * one the rest is the `query`.
+   *
+   * @param method - the method.
+   * @param paramsArgument - the params argument's name, or `null` when there is none.
+   * @param casing - the casing of the local names the path uses.
+   * @param requestScope - the scope that says whether the params argument is required.
+   * @returns the statements, then the options, in order, without `...options`.
+   */
+  private renderRequestEntries(
+    method: IMethodModel,
+    paramsArgument: string | null,
+    casing: ICasingModel,
+    requestScope: ITypeScope,
+  ): [string[], string[]] {
+    if (paramsArgument !== mixedParamsArgument) {
+      return [[], paramsArgument === null ? [] : [paramsArgument]];
+    }
+    const fields = method.parameters.filter((parameter) => !parameter.isPositional);
+    const pathBindings = this.renderBindings(fields, ParameterLocation.path, casing);
+    const queryBindings = this.renderBindings(fields, ParameterLocation.query, casing);
+    const hasBody =
+      method.paramsComposedModels.length > 0 ||
+      fields.some(({ location }) => location === ParameterLocation.body);
+    const source = this.hasRequiredParams(method, requestScope) ? 'params' : 'params ?? {}';
+    const destructure = (names: readonly string[]): string[] => [
+      `const { ${names.join(', ')} } = ${source};`,
+    ];
+    if (hasBody) {
+      const queryEntries =
+        queryBindings.length === 0 ? [] : [`query: { ${queryBindings.join(', ')} }`];
+      return [
+        destructure([...pathBindings, ...queryBindings, '...body']),
+        [...queryEntries, 'body'],
+      ];
+    }
+    return queryBindings.length === 0
+      ? [destructure(pathBindings), []]
+      : [destructure([...pathBindings, '...query']), ['query']];
+  }
+
+  /**
+   * Writes the destructuring bindings of the fields that travel in one place: the property key,
+   * renamed to the camelCased local the path uses when the two differ (`account_id: accountID`).
+   */
+  private renderBindings(
+    fields: readonly IParameterModel[],
+    location: ParameterLocation,
+    casing: ICasingModel,
+  ): string[] {
+    return fields
+      .filter((parameter) => parameter.location === location)
+      .map(({ wireName }) => {
+        const key = this.typeScriptNamingService.toPropertyKey(wireName);
+        const name = this.typeScriptNamingService.toCamelCase(wireName, casing);
+        return key === name ? key : `${key}: ${name}`;
+      });
+  }
+
+  /**
+   * Whether the caller must pass the params argument: one of its fields is required or
+   * soft-required, whether the method's own or one of the declared models its body composes.
+   */
+  private hasRequiredParams(method: IMethodModel, requestScope: ITypeScope): boolean {
+    return (
+      this.typeDeclarationService.hasRequiredComposedProperty(
+        method.paramsComposedModels,
+        requestScope,
+      ) ||
+      method.parameters.some(
+        (parameter) =>
+          !parameter.isPositional && this.typeDeclarationService.isRequiredInSignature(parameter),
+      )
+    );
+  }
+
+  /**
    * Writes the params argument. It defaults to `{}` when none of its fields is required or
    * soft-required, whether the method's own or one of the declared models its body composes.
    *
-   * @throws UnwritableSdkModelException when the method has params but the SDK model names no params
-   *   type for them, because there is no type to declare the argument as.
+   * @throws UnwritableSdkModelException as a narrowing guard only: a method with params always has a
+   *   params type name (`MethodTypeNamingService.claimParamsTypeName`), so no finding lists it.
    */
   private renderParamsArgument(
     subject: string,
@@ -258,16 +357,7 @@ export class ResourceMethodService {
         'non-positional parameters without a params type name',
       );
     }
-    const hasRequiredField =
-      this.typeDeclarationService.hasRequiredComposedProperty(
-        method.paramsComposedModels,
-        requestScope,
-      ) ||
-      method.parameters.some(
-        (parameter) =>
-          !parameter.isPositional && this.typeDeclarationService.isRequiredInSignature(parameter),
-      );
-    return hasRequiredField
+    return this.hasRequiredParams(method, requestScope)
       ? `${paramsArgument}: ${paramsTypeName}`
       : `${paramsArgument}: ${paramsTypeName} | null | undefined = {}`;
   }

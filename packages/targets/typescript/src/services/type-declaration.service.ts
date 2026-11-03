@@ -4,12 +4,14 @@ import {
   type IObjectTypeReference,
   type IParameterModel,
   type IPropertyModel,
+  ParameterLocation,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
 import { arrayTypeName, mapTypeName } from '../constants/reserved-type-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
@@ -251,6 +253,38 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
+   * Lists where a params object's fields travel: the places of its non-positional parameters, and
+   * the body when it composes models. The one place every writer rule about the params argument
+   * reads them from.
+   *
+   * @param parameters - the method's parameters; positional ones are not params fields.
+   * @param composedModels - the models the body composes, `IMethodModel.paramsComposedModels`.
+   * @returns each location once, in first-seen order; empty when there is no params object.
+   */
+  listParamsLocations(
+    parameters: readonly IParameterModel[],
+    composedModels: readonly IModelTypeReference[],
+  ): ParameterLocation[] {
+    return [
+      ...new Set([
+        ...parameters.filter(({ isPositional }) => !isPositional).map(({ location }) => location),
+        ...(composedModels.length > 0 ? [ParameterLocation.body] : []),
+      ]),
+    ];
+  }
+
+  /**
+   * Whether the params argument is destructured in the method: its fields travel in more than one
+   * place, or one of them builds the path.
+   *
+   * @param locations - `listParamsLocations`.
+   * @returns `true` for a destructured `params` argument; `false` for `body` or `query`.
+   */
+  isParamsDestructured(locations: readonly ParameterLocation[]): boolean {
+    return locations.length > 1 || locations.includes(ParameterLocation.path);
+  }
+
+  /**
    * Declares a method's params type as an exported interface, extending the models its body
    * composes, or as a type alias of the intersection when an interface cannot extend them.
    *
@@ -269,7 +303,10 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     scope: ITypeScope,
   ): ITypeScriptDeclaration {
     const source = {
-      properties: this.toParamsProperties(parameters),
+      properties: this.toParamsProperties(
+        parameters,
+        this.listParamsLocations(parameters, composedModels).length > 1,
+      ),
       additionalProperties: null,
       composedModels,
       unmergedTypes: [],
@@ -283,15 +320,17 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * Terraform data.
    *
    * @param parameters - the non-positional parameters, in SDK model order.
+   * @param isMixed - whether the params object mixes locations (`listParamsLocations`), so each
+   *   field's doc comment says where it travels.
    * @returns one property per parameter, in the same order.
    */
-  toParamsProperties(parameters: readonly IParameterModel[]): IPropertyModel[] {
+  toParamsProperties(parameters: readonly IParameterModel[], isMixed = false): IPropertyModel[] {
     return parameters.map((parameter) => ({
       wireName: parameter.wireName,
       specPointer: parameter.specPointer,
       type: parameter.type,
       isRequired: this.isRequiredInSignature(parameter),
-      description: null,
+      description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
       paginationPurpose: parameter.paginationPurpose,
       deprecation: parameter.deprecation,
       excludedTargets: parameter.excludedTargets,
