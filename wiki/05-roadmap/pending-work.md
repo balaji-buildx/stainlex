@@ -95,12 +95,10 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 ## 1. Phase 1 · M1b — real APIs build
 
 **Pulled-forward TypeScript owners** (M1 design §3B):
-- [ ] F6/F21: methods with two or more path parameters, where only the last one is positional.
 - [ ] F19:
   - `readOnly`/`writeOnly` are left out of inline request and response types (ruling F-d), but not
     inside a declared model used in a request, nor consistently inside a normalizer-V2 shared type used
     on both sides of the wire (M1a fix wave, I4);
-  - query and body in one method;
   - deepObject query objects (D41);
   - `x-stainless-empty-object`, including on a `$ref`'d declared model (M58), and `x-stainless-useDefault`;
   - non-path positionals and non-object bodies.

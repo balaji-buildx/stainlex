@@ -57,22 +57,21 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     return join(request.startDirectory, 'out/typescript');
   }
 
-  it('lint and build report the same Unsupported/NotYetWritten for a two-path-parameter method, located at its operation', async () => {
+  it('lint and build report the same Unsupported/NotYetWritten for a header-parameter method, located at its operation', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       replaceOnce(
         text,
         '      create: post /accounts\n',
-        '      create: post /accounts\n      card: get /accounts/{account_id}/cards/{card_id}\n',
+        '      create: post /accounts\n      audit: get /accounts/audit\n',
       ),
     );
     const specPath = join(request.startDirectory, 'openapi.yml');
-    const cardPath = [
-      '  /accounts/{account_id}/cards/{card_id}:',
+    const auditPath = [
+      '  /accounts/audit:',
       '    get:',
       '      parameters:',
-      '        - { name: account_id, in: path, required: true, schema: { type: string } }',
-      '        - { name: card_id, in: path, required: true, schema: { type: string } }',
-      "      responses: { '200': { description: The card. } }",
+      '        - { name: x-trace, in: header, schema: { type: string } }',
+      "      responses: { '204': { description: Audited. } }",
       '',
     ].join('\n');
     writeFileSync(
@@ -80,7 +79,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       replaceOnce(
         readFileSync(specPath, 'utf8'),
         '  /internal/health:\n',
-        `${cardPath}  /internal/health:\n`,
+        `${auditPath}  /internal/health:\n`,
       ),
     );
 
@@ -94,11 +93,9 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(lintGaps[0]).toMatchObject({
       severity: 'error',
       target: 'typescript',
-      location: {
-        spec: { jsonPointer: '/paths/~1accounts~1{account_id}~1cards~1{card_id}/get' },
-      },
+      location: { spec: { jsonPointer: '/paths/~1accounts~1audit/get' } },
     });
-    expect(lintGaps[0]?.message).toContain('method accounts.card');
+    expect(lintGaps[0]?.message).toContain('method accounts.audit');
     expect(
       buildOutcome.diagnostics.filter(({ code }) => code === 'Unsupported/NotYetWritten'),
     ).toEqual(lintGaps);

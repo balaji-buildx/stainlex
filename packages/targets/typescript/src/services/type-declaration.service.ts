@@ -4,12 +4,14 @@ import {
   type IObjectTypeReference,
   type IParameterModel,
   type IPropertyModel,
+  ParameterLocation,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
 import { arrayTypeName, mapTypeName } from '../constants/reserved-type-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
@@ -251,6 +253,25 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
+   * Whether a params object has fields that travel in more than one place: the models a composed
+   * body names count as body fields.
+   *
+   * @param parameters - the non-positional parameters.
+   * @param composedModels - the models the body composes, `IMethodModel.paramsComposedModels`.
+   * @returns `true` when its fields do not all travel in one place.
+   */
+  mixesParameterLocations(
+    parameters: readonly IParameterModel[],
+    composedModels: readonly IModelTypeReference[],
+  ): boolean {
+    const locations = new Set([
+      ...parameters.map(({ location }) => location),
+      ...(composedModels.length > 0 ? [ParameterLocation.body] : []),
+    ]);
+    return locations.size > 1;
+  }
+
+  /**
    * Declares a method's params type as an exported interface, extending the models its body
    * composes, or as a type alias of the intersection when an interface cannot extend them.
    *
@@ -269,7 +290,10 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     scope: ITypeScope,
   ): ITypeScriptDeclaration {
     const source = {
-      properties: this.toParamsProperties(parameters),
+      properties: this.toParamsProperties(
+        parameters,
+        this.mixesParameterLocations(parameters, composedModels),
+      ),
       additionalProperties: null,
       composedModels,
       unmergedTypes: [],
@@ -283,15 +307,17 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * Terraform data.
    *
    * @param parameters - the non-positional parameters, in SDK model order.
+   * @param isMixed - whether the params object mixes locations (`mixesParameterLocations`), so
+   *   each field's doc comment says where it travels.
    * @returns one property per parameter, in the same order.
    */
-  toParamsProperties(parameters: readonly IParameterModel[]): IPropertyModel[] {
+  toParamsProperties(parameters: readonly IParameterModel[], isMixed = false): IPropertyModel[] {
     return parameters.map((parameter) => ({
       wireName: parameter.wireName,
       specPointer: parameter.specPointer,
       type: parameter.type,
       isRequired: this.isRequiredInSignature(parameter),
-      description: null,
+      description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
       paginationPurpose: parameter.paginationPurpose,
       deprecation: parameter.deprecation,
       excludedTargets: parameter.excludedTargets,

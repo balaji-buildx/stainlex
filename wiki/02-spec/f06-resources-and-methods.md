@@ -152,8 +152,11 @@ aliases, per-language inclusion, positional parameters, envelope unwrapping, bod
 soft-required parameters and endpoint accounting, with all five acceptance criteria. Task 20 built
 `x-stainless-method` binding with [F8](f08-openapi-extensions.md): an annotated operation is bound
 after its resource's configured methods and counts as configured. Still to build:
-- `custom: true` handled as `keep_files`, with [F37](f37-custom-code-preservation.md);
-- the TypeScript signature of a method with several path parameters, in M1b (the writer refuses it).
+- `custom: true` handled as `keep_files`, with [F37](f37-custom-code-preservation.md).
+
+**M1b status** (2026-11-03, task 37). The TypeScript signature of a method with several path
+parameters is built: only the last path parameter is positional (as before) and the others are
+fields of the params object, as the reference SDK writes `versions.retrieve(version, params)`.
 
 ---
 

@@ -241,18 +241,21 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
     ).toMatch(/required constant parameter 'kind'/);
   });
 
-  it('lists a path parameter in the params object under settings.positional_params false', async () => {
+  it('writes a path parameter in the params object under settings.positional_params false', async () => {
     const model = await buildModel(
       ['      retrieve: get /accounts/{id}'],
       ['  positional_params: false'],
     );
+    const files = await typeScriptWriter.write(model, context);
+    const accounts = contentOf(files, 'src/resources/accounts.ts');
 
-    expect(typeScriptWriter.findUnwritableShapes(model)).toContainEqual(
-      expect.objectContaining({
-        kind: UnwritableShapeKind.nonPositionalPathParameter,
-        description: 'method accounts.retrieve: path parameter id in the params object',
-      }),
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(accounts).toContain(
+      'retrieve(params: AccountRetrieveParams, options?: RequestOptions): APIPromise<Account> {',
     );
+    expect(accounts).toContain('const { id } = params;');
+    expect(accounts).toMatch(/`\/accounts\/\$\{encodeURIComponent\(id\)\}`/);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
   it('lists a body that is not an object, and a positional parameter outside the path (F19)', async () => {

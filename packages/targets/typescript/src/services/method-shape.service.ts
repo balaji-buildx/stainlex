@@ -33,7 +33,7 @@ export class MethodShapeService {
    * Lists what about one method M0 cannot write: an HTTP verb the client has no helper for, a part
    * the SDK model could not describe (P1, D26), a carried F8 field that would change its output, a
    * body that is not JSON, a body that is not an object, a required constant, a positional
-   * parameter outside the path, and params with no argument or type to send them as.
+   * parameter outside the path, and params sent in a header or a cookie.
    *
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
    * @param method - the method.
@@ -138,23 +138,23 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists the parameters M0 cannot place: a required or soft-required constant, which Stainless
-   * fills in for the caller (F7, F19); a positional parameter outside the path; a path parameter
-   * in the params object, as a method with two path parameters has (F6); params sent in a header,
-   * a cookie or in more than one place; and params with no params type name.
+   * Lists the parameters the writer cannot place: a required or soft-required constant, which
+   * Stainless fills in for the caller (F7, F19); a positional parameter outside the path; and params
+   * sent in a header or a cookie, which the parity adaptation keeps out until M2 (F10, F19).
    */
   private listParameterShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
     const { parameters } = method;
-    const fields = parameters.filter(({ isPositional }) => !isPositional);
-    const pathFields = fields.filter(({ location }) => location === ParameterLocation.path);
-    const composedLocations =
-      method.paramsComposedModels.length > 0 ? [ParameterLocation.body] : [];
-    const locations = [
-      ...new Set([...fields.map(({ location }) => location), ...composedLocations]),
-    ].filter((location) => location !== ParameterLocation.path);
-    const isPlaced =
-      locations.length <= 1 &&
-      locations.every((location) => paramsArgumentByLocation.has(location));
+    const unplacedLocations = [
+      ...new Set(
+        parameters
+          .filter(({ isPositional }) => !isPositional)
+          .map(({ location }) => location)
+          .filter(
+            (location) =>
+              location !== ParameterLocation.path && !paramsArgumentByLocation.has(location),
+          ),
+      ),
+    ];
     return [
       ...parameters
         .filter(
@@ -178,23 +178,12 @@ export class MethodShapeService {
             specPointer,
           ),
         ),
-      ...(pathFields.length === 0
+      ...(unplacedLocations.length === 0
         ? []
         : [
             shape(
-              UnwritableShapeKind.nonPositionalPathParameter,
-              `path parameter ${pathFields.map(({ wireName }) => wireName).join(', ')} in the params object`,
-            ),
-          ]),
-      ...(isPlaced
-        ? []
-        : [shape(UnwritableShapeKind.paramsLocation, `params sent in ${locations.join(' and ')}`)]),
-      ...(fields.length === 0 || method.paramsTypeName !== null
-        ? []
-        : [
-            shape(
-              UnwritableShapeKind.unnamedParams,
-              'non-positional parameters without a params type name',
+              UnwritableShapeKind.paramsLocation,
+              `params sent in ${unplacedLocations.join(' and ')}`,
             ),
           ]),
     ];

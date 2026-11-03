@@ -411,7 +411,7 @@ describe('TypeScriptWriter', () => {
         kind: UnwritableShapeKind.paramsLocation,
         specPointer: '/paths/~1accounts/post',
         configKeyPath: null,
-        owner: 'F19 (M1b)',
+        owner: 'F10, F19 (M2)',
         description: 'method accounts.create: params sent in header',
       },
     ]);
@@ -568,17 +568,6 @@ describe('TypeScriptWriter', () => {
         owner: 'F11 (M2)',
         description:
           'client Acme: 2 security schemes under per-endpoint security, which sends each operation only the credentials its own security lists',
-      }),
-    ]);
-  });
-
-  it('lists params that have no params type name rather than typing them never', () => {
-    const unnamedParamsModel = withMethods((method) => ({ ...method, paramsTypeName: null }));
-
-    expect(findShapes(unnamedParamsModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.unnamedParams,
-        description: 'method accounts.create: non-positional parameters without a params type name',
       }),
     ]);
   });

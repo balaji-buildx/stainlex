@@ -22,15 +22,14 @@ import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
 
 /**
  * The M1a pipeline, end to end (model plan task 24, design §3C): on the acme M1 fixture, `lint`
- * and `build` agree on every finding, every finding is located, a build the TypeScript writer
- * cannot write yet fails only with `Unsupported/NotYetWritten` naming its M1b owner, and a config
- * over the same spec that avoids those shapes builds an SDK whose own tests pass.
+ * and `build` agree on every finding, every finding is located, and both configs build an SDK whose
+ * own tests pass.
  *
- * The fixture's `stainless.yml` binds two methods with two shapes TypeScript cannot write yet: two
- * path parameters, and query and body together. Properties beside `additionalProperties` are
- * written, as an index signature (task 30). Its union response, `payment_sources.retrieve`, is written.
- * `stainless.buildable.yml` is the same config without them, so those endpoints are only
- * `Endpoint/NotConfigured` Notes.
+ * The fixture's `stainless.yml` binds two methods whose shapes TypeScript could not write until
+ * M1b task 37: two path parameters, and a path, a query and a body parameter together. That was
+ * the last end-to-end refusal, so `stainless.yml` now builds and `stainless.buildable.yml` equals
+ * it (task 48 removes the duplicate). Properties beside `additionalProperties` are written, as an
+ * index signature (task 30). Its union response, `payment_sources.retrieve`, is written.
  *
  * Each scenario copies the fixture into `test/e2e/.tmp/m1a/<scenario>`. How the CLI and the
  * toolchain run is in `e2e-support.ts`.
@@ -48,14 +47,6 @@ const checkCommandCodes = ['LinterCommandError', 'TestCommandError'];
 interface ICliRun {
   outcome: IChildProcessOutcome;
   result: IJsonReport;
-}
-
-/** One `Unsupported/NotYetWritten` finding the main config must raise. */
-interface IExpectedRefusal {
-  /** The JSON pointer of the spec node it is located at. */
-  jsonPointer: string;
-  /** The owner its message names. */
-  owner: string;
 }
 
 const ajv = new Ajv({ allErrors: true });
@@ -91,33 +82,13 @@ function withoutCheckCommandFindings(result: IJsonReport): IJsonReport['diagnost
 }
 
 /**
- * The endpoints `stainless.buildable.yml` leaves unbound, each an `Endpoint/NotConfigured` Note: the
- * two methods TypeScript cannot write yet, and `get /internal/health`, which the fixture leaves
- * unbound on purpose, as the M0 fixture does.
+ * The endpoints both configs leave unbound, each an `Endpoint/NotConfigured` Note: `get
+ * /internal/health`, which the fixture leaves unbound on purpose, as the M0 fixture does.
  */
-const buildableUnboundPointers = [
-  '/paths/~1accounts~1{account_id}~1cards~1{card_id}/get',
-  '/paths/~1cards~1{card_id}~1freeze/post',
-  '/paths/~1internal~1health/get',
-];
+const unboundPointers = ['/paths/~1internal~1health/get'];
 
-/** The two refusals of the main config's build, in report order, each with its M1b owner. */
-const expectedRefusals: readonly IExpectedRefusal[] = [
-  { jsonPointer: '/paths/~1accounts~1{account_id}~1cards~1{card_id}/get', owner: 'F6, F21 (M1b)' },
-  { jsonPointer: '/paths/~1cards~1{card_id}~1freeze/post', owner: 'F19 (M1b)' },
-];
-
-/**
- * The lines `stainless.buildable.yml` leaves out of `stainless.yml`: the two methods TypeScript
- * cannot write yet, and the keys that only hold them.
- */
-const buildableOmittedLines = [
-  '    subresources:',
-  '      cards:',
-  '        methods:',
-  '          retrieve: get /accounts/{account_id}/cards/{card_id}',
-  '      freeze: post /cards/{card_id}/freeze',
-];
+/** The lines `stainless.buildable.yml` leaves out of `stainless.yml`: none since task 37. */
+const buildableOmittedLines: string[] = [];
 
 /** Reads a config's lines without its comments, which differ between the two on purpose. */
 function readConfigLines(fileName: string): string[] {
@@ -127,7 +98,7 @@ function readConfigLines(fileName: string): string[] {
 }
 
 describe('the acme M1 buildable config (triage #15)', () => {
-  it('is stainless.yml without exactly the two unwritable methods, so the two cannot drift', () => {
+  it('is stainless.yml, comments aside, so the two cannot drift', () => {
     const buildableLines = readConfigLines(buildableConfigPath);
     const omittedLines: string[] = [];
     let matched = 0;
@@ -208,32 +179,30 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
     ).toEqual([]);
   });
 
-  it('build fails only with Unsupported/NotYetWritten, each naming an M1b owner, and writes nothing', () => {
+  it('the main config builds too: no finding above a note, and the build writes the SDK', () => {
     const { outcome, result } = mainBuild;
     const failures = result.diagnostics.filter(
       ({ severity }) => severity !== DiagnosticSeverity.note,
     );
 
-    expect(outcome.exitCode).toBe(1);
-    expect(mainLint.outcome.exitCode).toBe(1);
+    expect(failures).toEqual([]);
+    expect(outcome.exitCode).toBe(0);
+    expect(mainLint.outcome.exitCode).toBe(0);
     expect(result).toMatchObject({
-      isFailing: true,
-      writtenTargets: [],
-      failedTargets: ['typescript'],
+      isFailing: false,
+      writtenTargets: [{ target: 'typescript', outputPath: outputRelativePath }],
+      failedTargets: [],
       error: null,
     });
-    expect(failures.map(({ location }) => location.spec?.jsonPointer)).toEqual(
-      expectedRefusals.map(({ jsonPointer }) => jsonPointer),
+    expect(
+      result.diagnostics.map(({ code, location }) => ({
+        code,
+        jsonPointer: location.spec?.jsonPointer,
+      })),
+    ).toEqual(
+      unboundPointers.map((jsonPointer) => ({ code: 'Endpoint/NotConfigured', jsonPointer })),
     );
-    failures.forEach((failure, index) => {
-      expect(failure).toMatchObject({
-        code: 'Unsupported/NotYetWritten',
-        severity: 'error',
-        target: 'typescript',
-      });
-      expect(failure.message).toContain(`yet (${expectedRefusals[index]?.owner ?? ''}), so`);
-    });
-    expect(existsSync(join(mainDirectory, outputRelativePath))).toBe(false);
+    expect(existsSync(join(mainDirectory, outputRelativePath))).toBe(true);
   });
 
   it(
@@ -263,7 +232,7 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
           jsonPointer: location.spec?.jsonPointer,
         })),
       ).toEqual(
-        buildableUnboundPointers.map((jsonPointer) => ({
+        unboundPointers.map((jsonPointer) => ({
           code: 'Endpoint/NotConfigured',
           severity: 'note',
           jsonPointer,
@@ -273,8 +242,15 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
       expect(readFileSync(join(outputPath, 'src/pagination.ts'), 'utf8')).toContain(
         'export class SinglePage<Item> extends AbstractPage<Item>',
       );
-      expect(readFileSync(join(outputPath, 'src/resources/accounts.ts'), 'utf8')).toContain(
-        'PagePromise<SinglePage<Account>, Account>',
+      expect(
+        readFileSync(join(outputPath, 'src/resources/accounts/accounts.ts'), 'utf8'),
+      ).toContain('PagePromise<SinglePage<Account>, Account>');
+      // Parameters from several places (task 37): the path field, the query and the body are split.
+      expect(readFileSync(join(outputPath, 'src/resources/accounts/cards.ts'), 'utf8')).toContain(
+        'const { account_id: accountID } = params;',
+      );
+      expect(readFileSync(join(outputPath, 'src/resources/cards.ts'), 'utf8')).toContain(
+        'const { notify, ...body } = params;',
       );
       const scratchDirectory = join(buildableDirectory, 'consumer-check');
       mkdirSync(scratchDirectory, { recursive: true });
@@ -289,8 +265,8 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
       expect(run.exitCode).toBe(0);
       expect(report).toMatchObject({
         success: true,
-        numTotalTests: 14,
-        numPassedTests: 14,
+        numTotalTests: 18,
+        numPassedTests: 18,
         numFailedTests: 0,
       });
     },
