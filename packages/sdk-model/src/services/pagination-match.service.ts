@@ -38,8 +38,9 @@ const unknownFamily: string = PrimitiveKind.unknown;
  * - each item field it tags (`cursor_item_id`) is a field of the item type.
  *
  * A method whose response is unwrapped from an envelope never fits, because a page needs the
- * envelope's other fields; {@link fitsBesideUnwrap} tells when that unwrap alone stops it. Types are compared by family (string, number, boolean, array, object),
- * and a fragment with no `type` fits any; the precise rule Stainless uses is UNCONFIRMED (D38).
+ * envelope's other fields; {@link fitsBesideUnwrap} tells when that unwrap alone stops it. Types
+ * are compared by family (string, number, boolean, array, object), and a fragment with no `type`
+ * fits any; the precise rule Stainless uses is UNCONFIRMED (D38).
  */
 export class PaginationMatchService {
   /**
@@ -83,8 +84,9 @@ export class PaginationMatchService {
   /**
    * Tells whether a scheme would fit a method but for the method's unwrapped response (F13,
    * ruling T43-a): the next-page parameters fit, and the unwrapped value is the scheme's items
-   * array, either because the scheme's `items` field is the property unwrapped or because the
-   * scheme reads the body as the items.
+   * array, because the scheme's `items` field is the property unwrapped. A scheme that reads the
+   * body as the items (`is_top_level_array`) never counts: the wire body is the object envelope,
+   * which such a scheme does not fit before the unwrap either.
    *
    * @param method - a method whose response is unwrapped from an envelope.
    * @param scheme - the scheme.
@@ -103,7 +105,8 @@ export class PaginationMatchService {
     );
     const isItemsUnwrapped =
       items !== undefined &&
-      (items.isTopLevelArray || items.path.join('.') === responseEnvelopeProperty);
+      !items.isTopLevelArray &&
+      items.path.join('.') === responseEnvelopeProperty;
     return (
       responseEnvelopeProperty !== null &&
       responseType?.kind === TypeReferenceKind.array &&

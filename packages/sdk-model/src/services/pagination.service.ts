@@ -31,8 +31,8 @@ const clientResourceTokens: readonly string[] = ['resources', '$client'];
  *   (Warning). Plain `list` is matched: real configs opt it out with `paginated: false`.
  * - A scheme that would page a method but for its unwrapped response is `Config/NotYetHonoured`
  *   (Error, F13) at the method (ruling T43-a).
- * - With no `pagination` at all (an empty list counts as none), a method that would be matched raises `Pagination/NotConfigured`
- *   (Note) once per build, and one with `paginated` set raises
+ * - With no `pagination` at all (an empty list counts as none), a method that would be matched
+ *   raises `Pagination/NotConfigured` (Note) once per build, and one with `paginated` set raises
  *   `Method/PaginatedWithoutMatchingScheme`. When the Note fires is UNCONFIRMED (D38): its
  *   catalogue entry says only that no pagination is configured.
  * - `paginated` comes from the method's config entry, else from its operation's

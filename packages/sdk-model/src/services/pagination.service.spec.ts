@@ -479,3 +479,27 @@ describe('PaginationService: fix round 1 (F13)', () => {
     );
   });
 });
+
+describe('PaginationService: fix round 2 (F13)', () => {
+  it('raises nothing for a top-level-array scheme beside a list method whose object envelope is unwrapped (N1)', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: { endpoint: get /cards, unwrap_response: data }'],
+        [
+          '  - name: single_page',
+          '    type: fake_page',
+          '    response:',
+          '      items: { type: array, x-stainless-pagination-property: { purpose: items, is_top_level_array: true } }',
+        ],
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([]);
+    expect(methodOf(model, 'list_cards')).toMatchObject({
+      pagination: null,
+      responseEnvelopeProperty: 'data',
+    });
+    expect(model.paginationSchemes.map(({ name }) => name)).toEqual(['single_page']);
+  });
+});
