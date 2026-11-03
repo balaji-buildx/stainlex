@@ -49,6 +49,7 @@ const nestedTypeDeclarationService = new NestedTypeDeclarationService(
 );
 const typePositionService = new TypePositionService();
 const typeDeclarationService = new TypeDeclarationService({
+  sourceFileRendererService: new SourceFileRendererService(),
   typeScriptNamingService,
   nestedTypeDeclarationService,
   literalTypeService: new LiteralTypeService(),

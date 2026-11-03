@@ -106,6 +106,9 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - non-path positionals and non-object bodies.
 - [ ] F11: `x-stainless-auth`, the `client_settings` forms and API-key header auth. Writing the auth keyword
   is refused today.
+- [ ] F6: a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema, is not read
+  (the SDK model's `IParameterModel.deprecation` is `null` for path, query and header parameters). The
+  TypeScript form is F21's; how Stainless marks a deprecated query or header parameter is UNCONFIRMED.
 - [ ] F13: pagination where `x-stainless-pagination-property` changes output, including the keys other than
   `purpose` (M56).
 - [ ] F21:

@@ -65,6 +65,31 @@ describe('SpecBindingService: x-stainless-method (F6, F8)', () => {
     ]);
   });
 
+  it("the x-stainless-method deprecated beats the operation's own deprecation, which is read when the mapping sets none", async () => {
+    const operation =
+      '      deprecated: true\n      x-stainless-deprecation-message: Use search.\n';
+    const mapped = await buildInlineSdkModel(
+      accountsSpec(
+        '',
+        `${operation}      x-stainless-method: { path: accounts.create, deprecated: Use find. }\n`,
+      ),
+      accountsConfig(['retrieve: get /accounts/{id}']),
+    );
+    const unmapped = await buildInlineSdkModel(
+      accountsSpec('', `${operation}      x-stainless-method: accounts.create\n`),
+      accountsConfig(['retrieve: get /accounts/{id}']),
+    );
+
+    expect(mapped.model.resources[0]?.methods[1]?.deprecation).toEqual({
+      defaultMessage: 'Use find.',
+      byTarget: [],
+    });
+    expect(unmapped.model.resources[0]?.methods[1]?.deprecation).toEqual({
+      defaultMessage: 'Use search.',
+      byTarget: [],
+    });
+  });
+
   it('binds an operation from the spec side after the configured methods, and counts it as configured', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
       accountsSpec('', '      x-stainless-method: { path: accounts.create, deprecated: Old }\n'),

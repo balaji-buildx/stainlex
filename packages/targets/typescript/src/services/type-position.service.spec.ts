@@ -24,6 +24,7 @@ import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const typePositionService = new TypePositionService();
 const typeDeclarationService = new TypeDeclarationService({
+  sourceFileRendererService: new SourceFileRendererService(),
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
   literalTypeService: new LiteralTypeService(),

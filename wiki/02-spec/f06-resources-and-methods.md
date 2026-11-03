@@ -85,6 +85,8 @@ Method *types* other than `http` are specified by their own features:
   - `deprecated` is a message string, or a per-language map with a `default`. Each target writer marks the
     method or resource deprecated in its idiom. A method is also deprecated by its operation's
     `deprecated: true`, with `x-stainless-deprecation-message`; the config wins (M1b task 34, F8).
+    The `@deprecated` form TypeScript writes on a method is UNCONFIRMED: only a property's is observed
+    ([TypeScript output observed](../03-stainless-reference/typescript-output-observed.md)).
   - `document: false` suppresses the method's snippet docs.
 - **`custom: true` on a resource** hands that resource to custom code. The generator emits no
   implementation for it. Stainless's exact semantics are UNCONFIRMED, so stainlex treats the resource's

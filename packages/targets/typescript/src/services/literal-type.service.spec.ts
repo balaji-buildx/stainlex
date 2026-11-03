@@ -24,6 +24,7 @@ const service = new LiteralTypeService();
 const typePositionService = new TypePositionService();
 const responseTypeScope = typePositionService.buildScope(TypePosition.response, []);
 const renderer = new TypeDeclarationService({
+  sourceFileRendererService: new SourceFileRendererService(),
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
   literalTypeService: service,

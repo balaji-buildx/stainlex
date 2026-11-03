@@ -2,6 +2,7 @@ import type { ComposedTypeService } from '../services/composed-type.service.js';
 import type { IndexSignatureService } from '../services/index-signature.service.js';
 import type { LiteralTypeService } from '../services/literal-type.service.js';
 import type { NestedTypeDeclarationService } from '../services/nested-type-declaration.service.js';
+import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
 import type { TypeScriptNamingService } from '../services/typescript-naming.service.js';
 
@@ -26,4 +27,6 @@ export interface ITypeDeclarationParts {
   indexSignatureService: IndexSignatureService;
   /** Names the model a reference is written as in a position. */
   typePositionService: TypePositionService;
+  /** Writes the doc comment of a model and of a property. */
+  sourceFileRendererService: SourceFileRendererService;
 }

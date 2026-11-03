@@ -33,8 +33,11 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
     language it does not list, and a map with no `default` deprecates only the languages it lists
     (UNCONFIRMED, D38). The config wins over the schema's `deprecated: true` and its
     `x-stainless-deprecation-message`. The same schema keys deprecate a property and a union
-    variant. TypeScript writes `@deprecated <message>` on a deprecated model and property, with the
-    `typescript` entry's message, else the default; a union variant writes nothing (M1b task 34).
+    variant. TypeScript writes `@deprecated <message>` on a deprecated property and a union variant
+    writes nothing, both observed in Anthropic's SDK ([TypeScript output observed](../03-stainless-reference/typescript-output-observed.md)).
+    The `@deprecated` form on a model is UNCONFIRMED: no model is observed deprecated, so stainlex
+    follows the property's form, with the `typescript` entry's message, else the default. Writing the
+    description before the tag on a model property is UNCONFIRMED too (M1b task 34).
   - `$shared` models are for types used across resources ([F6](f06-resources-and-methods.md)).
   - A declared model covers only the `$ref`s to its schema. An inline copy of the schema is an inline
     type with its inferred name, unless the model's `deduplicate` lists it (erratum 33-R3(1), ruling

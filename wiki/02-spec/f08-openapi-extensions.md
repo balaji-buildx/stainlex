@@ -138,7 +138,10 @@ a union variant (M1b task 34, ruling R24); on an array item or a parameter's sch
 `Config/NotYetHonoured`. At each placement a message beside no `deprecated: true` is
 `Schema/DeprecationMessageWithoutDeprecation` (Warning) and ignored. On an operation the method's
 `deprecated` config wins over the spec; an alias keeps only its own config's deprecation, because how
-Stainless treats an alias of a deprecated operation is UNCONFIRMED.
+Stainless treats an alias of a deprecated operation is UNCONFIRMED. The placement is honoured on every
+operation and property node, including an operation no method binds and a property nothing reaches;
+those are never read, so a message without `deprecated: true` there raises no warning, and no output
+depends on them.
 A pagination purpose has no effect until F13 paginates a method. Decided under D38 (UNCONFIRMED):
 - `x-stainless-method` must name a resource the config has (else `Method/XStainlessInvalid`, as for
   a model); its object form may not set `endpoint`, `to` or a `type` other than `http`;

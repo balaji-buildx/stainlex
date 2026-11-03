@@ -228,14 +228,14 @@ export class ResourceFileService {
       kind: TypeScriptDeclarationKind.class,
       name: location.className,
       isExported: true,
-      docComment: this.resourceMethodService.buildDocComment(
+      docComment: this.sourceFileRendererService.buildDocComment(
         resource.description,
         resource.deprecation,
       ),
       heritage: 'APIResource',
       members: [
         ...children.map(({ className, propertyPath, resource: child }) => ({
-          docComment: this.resourceMethodService.buildDocComment(null, child.deprecation),
+          docComment: this.sourceFileRendererService.buildDocComment(null, child.deprecation),
           code: `${propertyPath.at(-1) ?? ''}: ${className}API.${className} = new ${className}API.${className}(this._client);`,
         })),
         ...methods.map((method) =>

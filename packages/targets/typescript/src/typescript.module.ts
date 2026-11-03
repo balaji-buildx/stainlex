@@ -44,9 +44,12 @@ export function createTypescriptModule(): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
   const namingOverrideService = new NamingOverrideService(typeScriptNamingService);
   const sourceFileRendererService = new SourceFileRendererService();
-  const nestedTypeDeclarationService = new NestedTypeDeclarationService(sourceFileRendererService);
   const [typeDeclarationService, endpointTestFileService, typeShapeService, typePositionService] =
-    createTypeServices(typeScriptNamingService, nestedTypeDeclarationService);
+    createTypeServices(
+      typeScriptNamingService,
+      new NestedTypeDeclarationService(sourceFileRendererService),
+      sourceFileRendererService,
+    );
   const prettierFormatter = new PrettierFormatter();
   const [
     resourceLayoutService,
@@ -125,6 +128,7 @@ function createResourceServices(
     typeScriptNamingService,
     typeDeclarationService,
     typePositionService,
+    sourceFileRendererService,
   );
   const resourceTypeDeclarationService = new ResourceTypeDeclarationService(
     resourceLayoutService,
@@ -153,12 +157,14 @@ function createResourceServices(
  *
  * @param typeScriptNamingService - cases property names and option labels.
  * @param nestedTypeDeclarationService - declares the namespaces of nested types.
+ * @param sourceFileRendererService - writes the doc comments of models and properties.
  * @returns the type declaration service, the endpoint test file service, the type shape service and
  *   the type position service, in that order.
  */
 function createTypeServices(
   typeScriptNamingService: TypeScriptNamingService,
   nestedTypeDeclarationService: NestedTypeDeclarationService,
+  sourceFileRendererService: SourceFileRendererService,
 ): [TypeDeclarationService, EndpointTestFileService, TypeShapeService, TypePositionService] {
   const literalTypeService = new LiteralTypeService();
   const typePositionService = new TypePositionService();
@@ -175,6 +181,7 @@ function createTypeServices(
     composedTypeService,
     indexSignatureService,
     typePositionService,
+    sourceFileRendererService,
   });
   return [
     typeDeclarationService,

@@ -1,5 +1,4 @@
 import {
-  type IDeprecationModel,
   type IModelDefinition,
   type IModelTypeReference,
   type IObjectTypeReference,
@@ -87,7 +86,10 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    *   object, which the unwritable-shape finder lists first.
    */
   buildModelDeclaration(model: IModelDefinition, scope: ITypeScope): ITypeScriptDeclaration {
-    const docComment = this.buildDocComment(model.description, model.deprecation);
+    const docComment = this.parts.sourceFileRendererService.buildDocComment(
+      model.description,
+      model.deprecation,
+    );
     const { aliasOf, nonObjectType } = model;
     if (aliasOf !== null) {
       return this.buildTypeAlias(model.name, docComment, aliasOf);
@@ -401,7 +403,10 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
     const optionalMarker = property.isRequired ? '' : '?';
     return {
-      docComment: this.buildDocComment(property.description, property.deprecation),
+      docComment: this.parts.sourceFileRendererService.buildDocComment(
+        property.description,
+        property.deprecation,
+      ),
       code: `${key}${optionalMarker}: ${this.renderType(property.type, scope)};`,
     };
   }
@@ -423,30 +428,6 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
             ),
           ]),
     ];
-  }
-
-  /**
-   * Writes the doc comment of a model, a property, a method or a resource: its description, then
-   * `@deprecated` with the message for TypeScript.
-   *
-   * @param description - the docstring, or `null`.
-   * @param deprecation - the deprecation, or `null`.
-   * @returns the comment text, or `null` when there is nothing to say. The message is the
-   *   `typescript` entry, else the default; a deprecation with neither does not reach TypeScript
-   *   (F6, F7, F8). A union variant and an enum member write no comment, as the reference SDK
-   *   writes none.
-   */
-  buildDocComment(
-    description: string | null,
-    deprecation: IDeprecationModel | null,
-  ): string | null {
-    const message =
-      deprecation?.byTarget.find(({ target }) => target === typescriptTarget)?.message ??
-      deprecation?.defaultMessage ??
-      null;
-    const deprecatedTag = message === null ? null : `@deprecated ${message}`.trimEnd();
-    const parts = [description, deprecatedTag].filter((part) => part !== null);
-    return parts.length === 0 ? null : parts.join('\n\n');
   }
 
   /**

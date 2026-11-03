@@ -210,6 +210,7 @@ describe('EndpointTestFileService', () => {
   const service = new EndpointTestFileService(
     typeScriptNamingService,
     new TypeDeclarationService({
+      sourceFileRendererService: new SourceFileRendererService(),
       typeScriptNamingService,
       nestedTypeDeclarationService: new NestedTypeDeclarationService(
         new SourceFileRendererService(),

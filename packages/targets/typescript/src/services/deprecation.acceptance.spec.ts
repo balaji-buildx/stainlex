@@ -23,6 +23,10 @@ const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-deprecation-'));
 
 /** The deprecations each part of the spec carries; every part is plain in the plain spec. */
 interface ISpecDeprecations {
+  /** Lines added to the `Widget` schema, indented six spaces. */
+  widget?: string;
+  /** Lines added to the `Gadget` schema, which `Widget.gadget` references, indented six spaces. */
+  gadget?: string;
   /** Lines added to the `Widget.temperature` property, indented ten spaces. */
   temperature?: string;
   /** Lines added to the `Widget.shape` retired union variant, indented twelve spaces. */
@@ -66,9 +70,11 @@ components:
   schemas:
     Widget:
       type: object
-      properties:
+${deprecations.widget ?? ''}      properties:
         id:
           type: string
+        gadget:
+          $ref: '#/components/schemas/Gadget'
         temperature:
           type: number
 ${deprecations.temperature ?? ''}        shape:
@@ -76,7 +82,12 @@ ${deprecations.temperature ?? ''}        shape:
             - { type: string }
             - type: string
               enum: [retired]
-${deprecations.retiredVariant ?? ''}paths:
+${deprecations.retiredVariant ?? ''}    Gadget:
+      type: object
+${deprecations.gadget ?? ''}      properties:
+        id:
+          type: string
+paths:
   /widgets:
     get:
 ${deprecations.listOperation ?? ''}      responses:
@@ -122,7 +133,7 @@ async function buildWidgets(deprecations: ISpecDeprecations = {}): Promise<IBuil
       '  typescript: { package_name: acme }',
       'resources:',
       '  widgets:',
-      `    models: { widget: ${deprecations.widgetEntry ?? 'Widget'} }`,
+      `    models: { widget: ${deprecations.widgetEntry ?? 'Widget'}, gadget: Gadget }`,
       '    methods:',
       `      list: ${deprecations.listMethod ?? 'get /widgets'}`,
       '      create: post /widgets',
@@ -275,6 +286,42 @@ describe('deprecation on every placement (F6, F7, F8)', () => {
       '  /**\n   * @deprecated Use find instead.\n   */\n  list(',
     );
     expect(contentOf(configured.files, widgetsPath)).not.toContain('Use search instead.');
+  });
+
+  it('a model whose config deprecated wins still reports a message without deprecated: true on its schema', async () => {
+    const { files, diagnostics } = await buildWidgets({
+      widget: '      x-stainless-deprecation-message: Use Gadget.\n',
+      widgetEntry: "{ openapi_uri: '#/components/schemas/Widget', deprecated: Use Gizmo. }",
+    });
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Schema/DeprecationMessageWithoutDeprecation')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual(['/components/schemas/Widget/x-stainless-deprecation-message']);
+    expect(contentOf(files, widgetsPath)).toContain('@deprecated Use Gizmo.');
+    expect(contentOf(files, widgetsPath)).not.toContain('Use Gadget.');
+  });
+
+  it('a $ref property is not deprecated by the deprecated model it names', async () => {
+    const { files, model } = await buildWidgets({
+      gadget: '      deprecated: true\n      x-stainless-deprecation-message: Use Widget.\n',
+    });
+
+    expect(
+      model.models
+        .find(({ name }) => name === 'Widget')
+        ?.properties.find(({ wireName }) => wireName === 'gadget')?.deprecation,
+    ).toBeNull();
+    expect(model.models.find(({ name }) => name === 'Gadget')?.deprecation).toEqual({
+      defaultMessage: 'Use Widget.',
+      byTarget: [],
+    });
+    expect(contentOf(files, widgetsPath)).toContain(
+      '@deprecated Use Widget.\n */\nexport interface Gadget {',
+    );
+    expect(contentOf(files, widgetsPath)).toContain('  gadget?: Gadget;');
+    expect(contentOf(files, widgetsPath)).not.toMatch(/@deprecated[^/]*\*\/\s+gadget\?/);
   });
 
   it.each([

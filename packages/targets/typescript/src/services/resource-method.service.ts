@@ -1,6 +1,5 @@
 import {
   type ICasingModel,
-  type IDeprecationModel,
   type IMethodModel,
   type ISdkModel,
   ParameterLocation,
@@ -12,6 +11,7 @@ import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
+import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypePositionService } from './type-position.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -39,11 +39,13 @@ export class ResourceMethodService {
    * @param typeScriptNamingService - cases argument and method names.
    * @param typeDeclarationService - writes argument and response types.
    * @param typePositionService - builds the request scope the arguments are written in.
+   * @param sourceFileRendererService - writes the method's doc comment.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly typeDeclarationService: TypeDeclarationService,
     private readonly typePositionService: TypePositionService,
+    private readonly sourceFileRendererService: SourceFileRendererService,
   ) {}
 
   /**
@@ -90,7 +92,7 @@ export class ResourceMethodService {
     const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
     const request = `${this.renderPath(method.path, casing)}, ${requestOptions}`;
     return {
-      docComment: this.buildDocComment(null, method.deprecation),
+      docComment: this.sourceFileRendererService.buildDocComment(null, method.deprecation),
       code: [
         `${methodName}(${signature.join(', ')}): APIPromise<${this.renderResponseType(method, responseScope)}> {`,
         `return ${this.renderRequestCall(clientReference, method, request, responseScope)};`,
@@ -123,21 +125,6 @@ export class ResourceMethodService {
     const optionalMarker = method.isResponseEnvelopePropertyRequired ? '' : '?';
     const envelopeType = `{ ${key}${optionalMarker}: ${this.renderUnwrappedType(method, responseScope)} }`;
     return `${clientReference}.${method.httpMethod}<${envelopeType}>(${request})._thenUnwrap((obj) => ${access})`;
-  }
-
-  /**
-   * Writes the doc comment of a resource class or a method: its description, then `@deprecated`.
-   *
-   * @param description - the docstring, or `null`.
-   * @param deprecation - the deprecation, or `null`.
-   * @returns the comment text, or `null` when there is nothing to say; see
-   *   {@link TypeDeclarationService.buildDocComment}.
-   */
-  buildDocComment(
-    description: string | null,
-    deprecation: IDeprecationModel | null,
-  ): string | null {
-    return this.typeDeclarationService.buildDocComment(description, deprecation);
   }
 
   /**

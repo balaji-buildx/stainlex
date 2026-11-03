@@ -26,6 +26,7 @@ const indexSignatureService = new IndexSignatureService();
 const typePositionService = new TypePositionService();
 const scope = typePositionService.buildScope(TypePosition.response, []);
 const renderer = new TypeDeclarationService({
+  sourceFileRendererService: new SourceFileRendererService(),
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
   literalTypeService: new LiteralTypeService(),
