@@ -2,7 +2,6 @@ import { isMap, isScalar, type Pair, type YAMLMap } from 'yaml';
 
 import { Milestone } from '../enums/milestone.enum.js';
 import type { IAdaptableOperation } from '../interfaces/i-adaptable-operation.js';
-import type { IAdaptableParameter } from '../interfaces/i-adaptable-parameter.js';
 import type { IAdaptationTarget } from '../interfaces/i-adaptation-target.js';
 import type { IParameterSite } from '../interfaces/i-parameter-site.js';
 import type { ISpecAdaptation } from '../interfaces/i-spec-adaptation.js';
@@ -29,21 +28,6 @@ function listParameterSites(target: IAdaptationTarget): IParameterSite[] {
       owner?.parameters === undefined ? [] : [{ label, owner }],
     );
   });
-}
-
-/**
- * Says whether a lower bound excludes `0`, the value M0's generated tests give every number.
- *
- * @param parameter - the parameter whose schema is read.
- * @returns `true` when `0` is below the bound.
- */
-function isZeroExcluded(parameter: IAdaptableParameter): boolean {
-  const { minimum, exclusiveMinimum } = parameter.schema ?? {};
-  const isMinimumAboveZero = minimum !== undefined && minimum > 0;
-  const isExclusiveFromZero =
-    (typeof exclusiveMinimum === 'number' && exclusiveMinimum >= 0) ||
-    (exclusiveMinimum === true && minimum !== undefined && minimum >= 0);
-  return isMinimumAboveZero || isExclusiveFromZero;
 }
 
 /**
@@ -131,42 +115,9 @@ const stripHeaderParameters: ISpecAdaptation = {
 };
 
 /**
- * Removes a parameter's lower bound when it excludes `0`.
- *
- * @remarks
- * M0's generated tests take values from types alone (F35's M0 status), so every number is `0`.
- * `models.list` has `limit` with `minimum: 1`, so the build's own test step gets 422 from Prism and the
- * build exits 1, keeping no output. This is a workaround added by the parity gate's implementer, not
- * one the approved plan lists. Its name is to be confirmed, and so is its removal milestone: F35 says
- * examples, enums and formats reach test values in M2 and names no milestone for bounds
- * (UNCONFIRMED). It cannot change
- * what is compared: the SDK model carries no bounds, so the generated `src/` is the same with or without
- * it, and only the build's bundled mock spec differs. Prism for the wire comparison serves the
- * unadapted spec.
- */
-const dropBoundsExcludingZero: ISpecAdaptation = {
-  name: 'dropBoundsExcludingZero',
-  removedAt: Milestone.m2,
-  removedBy: 'F35',
-  apply(target: IAdaptationTarget): string[] {
-    return listParameterSites(target).flatMap(({ label, owner }) =>
-      (owner.parameters ?? []).filter(isZeroExcluded).map((parameter) => {
-        delete parameter.schema?.minimum;
-        delete parameter.schema?.exclusiveMinimum;
-        return `${label}: lower bound of ${parameter.in} parameter ${parameter.name}`;
-      }),
-    );
-  },
-};
-
-/**
  * Every adaptation, in the order it is applied (parity gate plan §4).
  *
  * @remarks
  * `addInfoVersion` is not here: since D28 a spec without `info.version` is a Warning, so it builds.
  */
-export const adaptations: readonly ISpecAdaptation[] = [
-  flattenSubresources,
-  stripHeaderParameters,
-  dropBoundsExcludingZero,
-];
+export const adaptations: readonly ISpecAdaptation[] = [flattenSubresources, stripHeaderParameters];

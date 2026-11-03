@@ -118,7 +118,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - enums and unions written as TypeScript unions;
   - v1 merging a referenced model's union variants (task 17);
   - TypeScript naming overrides.
-- [ ] F35 test values (D41): enums, formats, bounds, lengths, `pattern`, `minItems`/`maxItems`.
 
 **The rest of M1b:**
 - [ ] The M1 parity cases against Anthropic 0.85.0.

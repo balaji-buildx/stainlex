@@ -1,0 +1,196 @@
+import {
+  type IPrimitiveTypeReference,
+  type IValueConstraintsModel,
+  PrimitiveKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { describe, expect, it } from 'vitest';
+
+import { noValueConstraints } from '../constants/no-value-constraints.constant.js';
+import { LiteralTypeService } from './literal-type.service.js';
+import { PatternCharacterService } from './pattern-character.service.js';
+import { PatternValueService } from './pattern-value.service.js';
+import { ScalarValueService } from './scalar-value.service.js';
+
+const service = new ScalarValueService(
+  new LiteralTypeService(),
+  new PatternValueService(new PatternCharacterService()),
+);
+
+/** Builds a primitive with a format and constraints. */
+function primitive(
+  kind: PrimitiveKind,
+  format: string | null,
+  constraints: Partial<IValueConstraintsModel> | null,
+): IPrimitiveTypeReference {
+  return {
+    kind: TypeReferenceKind.primitive,
+    primitive: kind,
+    format,
+    constraints: constraints === null ? null : { ...noValueConstraints, ...constraints },
+    isNullable: false,
+  };
+}
+
+describe('ScalarValueService', () => {
+  describe('numbers', () => {
+    it('gives 0 when it is in bounds and when nothing bounds it', () => {
+      expect(service.renderPrimitive(primitive(PrimitiveKind.integer, null, null), 'n')).toBe('0');
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.integer, null, { minimum: -5, maximum: 5 }),
+          'n',
+        ),
+      ).toBe('0');
+    });
+
+    it('gives the inclusive bound when 0 is out of bounds: a limit with minimum 1 gets 1', () => {
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.integer, null, { minimum: 1, maximum: 100 }),
+          'limit',
+        ),
+      ).toBe('1');
+      expect(
+        service.renderPrimitive(primitive(PrimitiveKind.integer, null, { maximum: -3 }), 'n'),
+      ).toBe('-3');
+    });
+
+    it('gives an integer an exclusive bound plus one', () => {
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.integer, null, { minimum: 0, isMinimumExclusive: true }),
+          'n',
+        ),
+      ).toBe('1');
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.integer, null, { maximum: 0, isMaximumExclusive: true }),
+          'n',
+        ),
+      ).toBe('-1');
+    });
+
+    it('gives a number the midpoint between exclusive bounds, and the bound plus one with only one', () => {
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.number, null, {
+            minimum: 0,
+            maximum: 1,
+            isMinimumExclusive: true,
+            isMaximumExclusive: true,
+          }),
+          'ratio',
+        ),
+      ).toBe('0.5');
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.number, null, { minimum: 0, isMinimumExclusive: true }),
+          'ratio',
+        ),
+      ).toBe('1');
+    });
+
+    it('gives an integer the next whole number inside fractional bounds', () => {
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.integer, null, { minimum: 0.5, maximum: 3.5 }),
+          'n',
+        ),
+      ).toBe('1');
+    });
+
+    it('gives null when the bounds cross, or leave no integer', () => {
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.integer, null, { minimum: 5, maximum: 2 }),
+          'n',
+        ),
+      ).toBeNull();
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.integer, null, { minimum: 0.2, maximum: 0.8 }),
+          'n',
+        ),
+      ).toBeNull();
+    });
+  });
+
+  describe('strings', () => {
+    it.each([
+      ['uri', "'https://example.com'"],
+      ['email', "'user@example.com'"],
+      ['uuid', "'00000000-0000-4000-8000-000000000000'"],
+      ['date', "'2024-01-01'"],
+      ['date-time', "'2024-01-01T00:00:00Z'"],
+    ])('gives a %s format its value', (format, expected) => {
+      expect(service.renderPrimitive(primitive(PrimitiveKind.string, format, null), 'any')).toBe(
+        expected,
+      );
+    });
+
+    it('gives the name for a format it has no value for', () => {
+      expect(service.renderPrimitive(primitive(PrimitiveKind.string, 'binary', null), 'file')).toBe(
+        "'file'",
+      );
+    });
+
+    it('pads the name with x to the minimum length and cuts it to the maximum', () => {
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, null, { minLength: 6, maxLength: 8 }),
+          'label',
+        ),
+      ).toBe("'labelx'");
+      expect(
+        service.renderPrimitive(primitive(PrimitiveKind.string, null, { maxLength: 3 }), 'label'),
+      ).toBe("'lab'");
+    });
+
+    it('lets a pattern win over a format, and holds it to the lengths', () => {
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, 'email', { pattern: '^[A-Z]{3}-\\d{4}$' }),
+          'code',
+        ),
+      ).toBe("'AAA-0000'");
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, null, { pattern: '^[a-z]+$', minLength: 8 }),
+          'slug',
+        ),
+      ).toBe("'aaaaaaaa'");
+    });
+
+    it('gives null for a pattern with no value, crossed lengths, or a format outside the lengths', () => {
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, null, { pattern: '^(a)\\1$' }),
+          'code',
+        ),
+      ).toBeNull();
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, null, { minLength: 5, maxLength: 3 }),
+          'x',
+        ),
+      ).toBeNull();
+      expect(
+        service.renderPrimitive(primitive(PrimitiveKind.string, 'date', { maxLength: 4 }), 'x'),
+      ).toBeNull();
+    });
+
+    it('names why no value satisfies a pattern, and why none satisfies bounds', () => {
+      expect(
+        service.describeUnsatisfiable(
+          primitive(PrimitiveKind.string, null, { pattern: '^(a)\\1$' }),
+        ),
+      ).toBe(
+        'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property, or lengths that no value can meet',
+      );
+      expect(
+        service.describeUnsatisfiable(primitive(PrimitiveKind.integer, null, { minimum: 5 })),
+      ).toBe('a schema of type integer whose bounds leave no value a test can send');
+    });
+  });
+});

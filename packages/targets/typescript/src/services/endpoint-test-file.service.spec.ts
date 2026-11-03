@@ -28,6 +28,9 @@ import { ComposedTypeService } from './composed-type.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
+import { PatternCharacterService } from './pattern-character.service.js';
+import { PatternValueService } from './pattern-value.service.js';
+import { ScalarValueService } from './scalar-value.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -226,7 +229,10 @@ describe('EndpointTestFileService', () => {
     }),
     new TestValueService(
       typeScriptNamingService,
-      new LiteralTypeService(),
+      new ScalarValueService(
+        new LiteralTypeService(),
+        new PatternValueService(new PatternCharacterService()),
+      ),
       typePositionService,
       composedTypeService,
     ),

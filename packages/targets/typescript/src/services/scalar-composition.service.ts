@@ -1,5 +1,12 @@
-import { PrimitiveKind, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
+import {
+  type IPrimitiveTypeReference,
+  type IValueConstraintsModel,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 
+import { noValueConstraints } from '../constants/no-value-constraints.constant.js';
 import type { IComposedPart } from '../interfaces/i-composed-part.js';
 import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 
@@ -57,7 +64,9 @@ export class ScalarCompositionService {
     });
     const [firstSet] = literalSets;
     if (firstSet === undefined) {
-      return { valueType: scalars[0] ?? null, refusal: null };
+      return this.mergePrimitives(
+        scalars.filter((type) => type.kind === TypeReferenceKind.primitive),
+      );
     }
     const [value] = firstSet.filter((candidate) =>
       literalSets.every((set) => set.includes(candidate)),
@@ -74,6 +83,97 @@ export class ScalarCompositionService {
           },
           refusal: null,
         };
+  }
+
+  /**
+   * Merges the primitives of an intersection into the one primitive every part is satisfied by: the
+   * strictest bounds and lengths of them all, so a test value respects each part (F35, D41). Two
+   * different formats or patterns are not proved satisfiable together.
+   */
+  private mergePrimitives(primitives: readonly IPrimitiveTypeReference[]): IScalarComposition {
+    const [first] = primitives;
+    const formats = new Set(primitives.flatMap(({ format }) => (format === null ? [] : [format])));
+    const constraints = primitives.flatMap((type) =>
+      type.constraints === null ? [] : [type.constraints],
+    );
+    const patterns = new Set(
+      constraints.flatMap(({ pattern }) => (pattern === null ? [] : [pattern])),
+    );
+    if (first === undefined || formats.size > 1 || patterns.size > 1) {
+      return { valueType: null, refusal: 'its scalar parts have different formats or patterns' };
+    }
+    return {
+      valueType: {
+        ...first,
+        format: [...formats][0] ?? null,
+        constraints:
+          constraints.length === 0
+            ? null
+            : this.mergeConstraints(constraints, [...patterns][0] ?? null),
+      },
+      refusal: null,
+    };
+  }
+
+  /**
+   * Takes the strictest of each bound and length of the parts' constraints.
+   */
+  private mergeConstraints(
+    constraints: readonly IValueConstraintsModel[],
+    pattern: string | null,
+  ): IValueConstraintsModel {
+    const lower = constraints
+      .filter(({ minimum }) => minimum !== null)
+      .toSorted((a, b) => this.compareMinimums(a, b))[0];
+    const upper = constraints
+      .filter(({ maximum }) => maximum !== null)
+      .toSorted((a, b) => this.compareMaximums(a, b))[0];
+    return {
+      minimum: (lower ?? noValueConstraints).minimum,
+      isMinimumExclusive: (lower ?? noValueConstraints).isMinimumExclusive,
+      maximum: (upper ?? noValueConstraints).maximum,
+      isMaximumExclusive: (upper ?? noValueConstraints).isMaximumExclusive,
+      minLength: this.pickLength(constraints, 'minLength', Math.max),
+      maxLength: this.pickLength(constraints, 'maxLength', Math.min),
+      pattern,
+    };
+  }
+
+  /**
+   * Orders two constraints with the stricter lower bound first: the larger minimum, and at a tie
+   * the exclusive one.
+   */
+  private compareMinimums(first: IValueConstraintsModel, second: IValueConstraintsModel): number {
+    const difference = (second.minimum ?? 0) - (first.minimum ?? 0);
+    return difference === 0
+      ? Number(second.isMinimumExclusive) - Number(first.isMinimumExclusive)
+      : difference;
+  }
+
+  /**
+   * Orders two constraints with the stricter upper bound first: the smaller maximum, and at a tie
+   * the exclusive one.
+   */
+  private compareMaximums(first: IValueConstraintsModel, second: IValueConstraintsModel): number {
+    const difference = (first.maximum ?? 0) - (second.maximum ?? 0);
+    return difference === 0
+      ? Number(second.isMaximumExclusive) - Number(first.isMaximumExclusive)
+      : difference;
+  }
+
+  /**
+   * Picks one length of the parts' constraints with `pick`, or `null` when none states it.
+   */
+  private pickLength(
+    constraints: readonly IValueConstraintsModel[],
+    key: 'minLength' | 'maxLength',
+    pick: (...lengths: number[]) => number,
+  ): number | null {
+    const lengths = constraints.flatMap((part) => {
+      const length = part[key];
+      return length === null ? [] : [length];
+    });
+    return lengths.length === 0 ? null : pick(...lengths);
   }
 
   /**

@@ -25,7 +25,10 @@ import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
+import { PatternCharacterService } from './services/pattern-character.service.js';
+import { PatternValueService } from './services/pattern-value.service.js';
 import { ScalarCompositionService } from './services/scalar-composition.service.js';
+import { ScalarValueService } from './services/scalar-value.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import { TestValueService } from './services/test-value.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
@@ -248,7 +251,10 @@ function createTypeServices(
       typeDeclarationService,
       new TestValueService(
         typeScriptNamingService,
-        literalTypeService,
+        new ScalarValueService(
+          literalTypeService,
+          new PatternValueService(new PatternCharacterService()),
+        ),
         typePositionService,
         composedTypeService,
       ),

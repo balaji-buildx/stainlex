@@ -1,8 +1,9 @@
 import {
+  type IArrayTypeReference,
   type IClientOptionModel,
-  type IEnumTypeReference,
   type IModelDefinition,
   type IModelTypeReference,
+  type IPrimitiveTypeReference,
   type ISdkModel,
   type IUnionTypeReference,
   type IUnionVariantModel,
@@ -10,16 +11,17 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ComposedTypeService } from './composed-type.service.js';
-import type { LiteralTypeService } from './literal-type.service.js';
+import type { ScalarValueService } from './scalar-value.service.js';
 import type { TypePositionService } from './type-position.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -41,13 +43,13 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
 export class TestValueService {
   /**
    * @param typeScriptNamingService - cases the property keys and the option labels.
-   * @param literalTypeService - writes an enum member's or a constant's literal.
+   * @param scalarValueService - derives the value of a primitive, an enum member or a constant.
    * @param typePositionService - names the model a reference is filled from.
    * @param composedTypeService - decides the value a composition of scalars takes.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly literalTypeService: LiteralTypeService,
+    private readonly scalarValueService: ScalarValueService,
     private readonly typePositionService: TypePositionService,
     private readonly composedTypeService: ComposedTypeService,
   ) {}
@@ -65,17 +67,17 @@ export class TestValueService {
   renderValue(type: TypeReference, name: string, context: ITestValueContext): string | null {
     switch (type.kind) {
       case TypeReferenceKind.primitive:
-        return this.renderPrimitive(type.primitive, name);
+        return this.renderPrimitiveValue(type, name, context);
       case TypeReferenceKind.array:
-        return this.renderArrayValue(type.items, name, context);
+        return this.renderArrayValue(type, name, context);
       case TypeReferenceKind.object:
         return this.renderObject(type, name, context, null);
       case TypeReferenceKind.model:
         return this.renderModel(type, name, context, null);
       case TypeReferenceKind.enum:
-        return this.renderEnumValue(type);
+        return this.scalarValueService.renderEnum(type);
       case TypeReferenceKind.constant:
-        return this.literalTypeService.renderConstant(type);
+        return this.scalarValueService.renderConstant(type);
       case TypeReferenceKind.union:
         return this.renderUnionValue(type, name, context);
     }
@@ -91,7 +93,7 @@ export class TestValueService {
   renderOptionValue(option: IClientOptionModel, model: ISdkModel): string {
     return option.type === PrimitiveKind.string || option.type === PrimitiveKind.unknown
       ? `'My ${this.typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
-      : this.renderPrimitive(option.type, option.name);
+      : this.scalarValueService.renderUnconstrained(option.type, option.name);
   }
 
   /**
@@ -116,45 +118,60 @@ export class TestValueService {
   }
 
   /**
-   * Writes an enum's first member, which is never `null`, as its literal.
+   * Writes a list of `max(minItems, 1)` elements, cut to `maxItems`, each the element's value. The
+   * list is empty when `maxItems` is `0`, and when the element cannot hold a finite value and the
+   * list may be empty.
    *
-   * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never
-   *   builds; a property is never silently left out.
+   * @returns the list, or `null` when the schema asks for elements and the element has no value.
    */
-  private renderEnumValue(type: IEnumTypeReference): string {
-    const [firstMember] = type.members;
-    if (firstMember === undefined) {
+  private renderArrayValue(
+    type: IArrayTypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): string | null {
+    const count = Math.min(Math.max(type.minItems ?? 0, 1), type.maxItems ?? Infinity);
+    if (count === 0) {
+      return '[]';
+    }
+    const item = this.renderValue(type.items, name, context);
+    if (item === null) {
+      return type.minItems === null || type.minItems === 0 ? '[]' : null;
+    }
+    return `[${Array<string>(count).fill(item).join(', ')}]`;
+  }
+
+  /**
+   * Writes a primitive's value (`ScalarValueService`). When no value satisfies the schema, a
+   * finding is recorded for the finder, which runs this same render, and the value is `null`.
+   *
+   * @throws UnwritableSdkModelException when no finding is being collected.
+   */
+  private renderPrimitiveValue(
+    type: IPrimitiveTypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): string | null {
+    const value = this.scalarValueService.renderPrimitive(type, name);
+    if (value !== null) {
+      return value;
+    }
+    const reason = this.scalarValueService.describeUnsatisfiable(type);
+    const { findings } = context;
+    if (findings === null) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
-        `an enum of ${type.primitive}`,
-        'it has no member to use as a test value',
+        `a test value for ${name}`,
+        `${reason}; the unwritable-shape finder refuses this before a test is written, so reaching it is a bug`,
       );
     }
-    return this.literalTypeService.renderLiteral(firstMember.value);
-  }
-
-  /**
-   * Writes a list of one element, or an empty list when the element cannot hold a finite value.
-   */
-  private renderArrayValue(items: TypeReference, name: string, context: ITestValueContext): string {
-    const item = this.renderValue(items, name, context);
-    return item === null ? '[]' : `[${item}]`;
-  }
-
-  /**
-   * Writes a primitive's value. A string is its own name, so two fields never share a value.
-   */
-  private renderPrimitive(primitive: PrimitiveKind, name: string): string {
-    switch (primitive) {
-      case PrimitiveKind.integer:
-      case PrimitiveKind.number:
-        return '0';
-      case PrimitiveKind.boolean:
-        return 'true';
-      case PrimitiveKind.string:
-      case PrimitiveKind.unknown:
-        return this.literalTypeService.renderLiteral(name);
-    }
+    findings.shapes.push(
+      toUnwritableShape(
+        UnwritableShapeKind.testValue,
+        findings.specPointer,
+        `${findings.subject}: ${name} is ${reason}, so no test value satisfies the spec`,
+      ),
+    );
+    return null;
   }
 
   /**
@@ -297,7 +314,7 @@ export class TestValueService {
         discriminator !== null && property.wireName === discriminator.propertyName;
       if (context.includesOptional || property.isRequired || isDiscriminator) {
         const value = isDiscriminator
-          ? this.literalTypeService.renderLiteral(discriminator.value)
+          ? this.scalarValueService.renderLiteral(discriminator.value)
           : this.renderValue(property.type, property.wireName, context);
         const key = this.typeScriptNamingService.toPropertyKey(property.wireName);
         if (value !== null) {

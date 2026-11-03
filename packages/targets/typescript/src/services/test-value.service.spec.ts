@@ -31,6 +31,9 @@ import { ComposedTypeService } from './composed-type.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
+import { PatternCharacterService } from './pattern-character.service.js';
+import { PatternValueService } from './pattern-value.service.js';
+import { ScalarValueService } from './scalar-value.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -41,7 +44,10 @@ const fixtureDirectory = fileURLToPath(
 const typePositionService = new TypePositionService();
 const service = new TestValueService(
   new TypeScriptNamingService(new ModelNamingService()),
-  new LiteralTypeService(),
+  new ScalarValueService(
+    new LiteralTypeService(),
+    new PatternValueService(new PatternCharacterService()),
+  ),
   typePositionService,
   new ComposedTypeService(
     typePositionService,

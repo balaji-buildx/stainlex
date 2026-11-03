@@ -1,0 +1,16 @@
+# Parameters and a model property that no test value satisfies, which the TypeScript writer refuses (F35).
+edition: 2026-05-06
+organization: { name: refusedvalues }
+environments: { production: https://api.refusedvalues.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: REFUSEDVALUES_API_KEY }
+resources:
+  items:
+    models:
+      widget: Widget
+    methods:
+      list: get /items
+      create: post /items
+targets:
+  typescript: { package_name: refusedvalues }

@@ -1,0 +1,234 @@
+import {
+  type IConstantTypeReference,
+  type IEnumTypeReference,
+  type IPrimitiveTypeReference,
+  type IValueConstraintsModel,
+  PrimitiveKind,
+} from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { noValueConstraints } from '../constants/no-value-constraints.constant.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import type { LiteralTypeService } from './literal-type.service.js';
+import type { PatternValueService } from './pattern-value.service.js';
+
+/**
+ * The values the generated tests send for a string with a format, which are stainlex's own: a test
+ * literal is not public surface (D15).
+ */
+const formatValues: ReadonlyMap<string, string> = new Map([
+  ['uri', 'https://example.com'],
+  ['email', 'user@example.com'],
+  ['uuid', '00000000-0000-4000-8000-000000000000'],
+  ['date', '2024-01-01'],
+  ['date-time', '2024-01-01T00:00:00Z'],
+]);
+
+/**
+ * Derives the test value of a scalar: a primitive that respects its format, bounds, lengths and
+ * pattern (F35, D41), an enum's first member, or a constant.
+ *
+ * @remarks
+ * A string without a format or pattern is its own parameter name, so two fields never share a value,
+ * padded with `x` to its minimum length and cut to its maximum. A number is `0` when the bounds allow
+ * it, else the nearest bound that holds. A value the schema would reject is never written: a primitive
+ * with no value that satisfies it gives `null`, and the caller records it. Every method is pure.
+ */
+export class ScalarValueService {
+  /**
+   * @param literalTypeService - writes a value as a TypeScript literal.
+   * @param patternValueService - derives a string that matches a pattern.
+   */
+  constructor(
+    private readonly literalTypeService: LiteralTypeService,
+    private readonly patternValueService: PatternValueService,
+  ) {}
+
+  /**
+   * Derives the value of a primitive, honouring its format and constraints.
+   *
+   * @param type - the primitive.
+   * @param name - the property or parameter the value is for, which a string takes as its text.
+   * @returns the value as TypeScript, or `null` when no value satisfies the schema.
+   */
+  renderPrimitive(type: IPrimitiveTypeReference, name: string): string | null {
+    const { primitive } = type;
+    if (primitive === PrimitiveKind.integer || primitive === PrimitiveKind.number) {
+      return this.renderNumber(
+        primitive === PrimitiveKind.integer,
+        type.constraints ?? noValueConstraints,
+      );
+    }
+    if (primitive === PrimitiveKind.string) {
+      const text = this.deriveString(type, name);
+      return text === null ? null : this.literalTypeService.renderLiteral(text);
+    }
+    return this.renderUnconstrained(primitive, name);
+  }
+
+  /**
+   * Writes a primitive's value when nothing constrains it.
+   *
+   * @param primitive - the primitive kind.
+   * @param name - the property, parameter or option the value is for, which a string takes as its text.
+   * @returns the value as TypeScript.
+   */
+  renderUnconstrained(primitive: PrimitiveKind, name: string): string {
+    switch (primitive) {
+      case PrimitiveKind.integer:
+      case PrimitiveKind.number:
+        return '0';
+      case PrimitiveKind.boolean:
+        return 'true';
+      case PrimitiveKind.string:
+      case PrimitiveKind.unknown:
+        return this.literalTypeService.renderLiteral(name);
+    }
+  }
+
+  /**
+   * Says why no value satisfies a primitive, for a finding.
+   *
+   * @param type - the primitive `renderPrimitive` gave `null` for.
+   * @returns the reason, naming the pattern when there is one.
+   */
+  describeUnsatisfiable(type: IPrimitiveTypeReference): string {
+    const pattern = type.constraints?.pattern ?? null;
+    return pattern === null
+      ? `a schema of type ${type.primitive}${type.format === null ? '' : ` and format ${type.format}`} whose bounds leave no value a test can send`
+      : `a string whose pattern ${pattern} holds a lookaround, a back-reference, a Unicode property, or lengths that no value can meet`;
+  }
+
+  /**
+   * Writes an enum's first member, which is never `null`, as its literal.
+   *
+   * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never
+   *   builds; a property is never silently left out.
+   */
+  renderEnum(type: IEnumTypeReference): string {
+    const [firstMember] = type.members;
+    if (firstMember === undefined) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        `an enum of ${type.primitive}`,
+        'it has no member to use as a test value',
+      );
+    }
+    return this.literalTypeService.renderLiteral(firstMember.value);
+  }
+
+  /**
+   * Writes a constant as its literal.
+   */
+  renderConstant(type: IConstantTypeReference): string {
+    return this.literalTypeService.renderConstant(type);
+  }
+
+  /**
+   * Writes a string or number value as its TypeScript literal, for a discriminator's value.
+   */
+  renderLiteral(value: string | number | boolean): string {
+    return this.literalTypeService.renderLiteral(value);
+  }
+
+  /**
+   * Derives a string: the pattern's match, which wins over a format, else the format's value, else
+   * the name, each held to the schema's lengths.
+   */
+  private deriveString(type: IPrimitiveTypeReference, name: string): string | null {
+    const { pattern, minLength, maxLength } = type.constraints ?? noValueConstraints;
+    if (pattern !== null) {
+      return this.patternValueService.generate(pattern, minLength, maxLength);
+    }
+    const formatValue = formatValues.get(type.format ?? '');
+    return formatValue === undefined
+      ? this.fitName(name, minLength, maxLength)
+      : this.fitFormatValue(formatValue, minLength, maxLength);
+  }
+
+  /**
+   * Pads a name with `x` to the schema's minimum length and cuts it to its maximum.
+   *
+   * @returns the text, or `null` when the minimum is above the maximum.
+   */
+  private fitName(name: string, minLength: number | null, maxLength: number | null): string | null {
+    if (minLength !== null && maxLength !== null && minLength > maxLength) {
+      return null;
+    }
+    return name.padEnd(minLength ?? 0, 'x').slice(0, maxLength ?? undefined);
+  }
+
+  /**
+   * Holds a format's value to the schema's lengths, which it cannot be padded or cut to.
+   *
+   * @returns the value, or `null` when its length is outside them.
+   */
+  private fitFormatValue(
+    formatValue: string,
+    minLength: number | null,
+    maxLength: number | null,
+  ): string | null {
+    const isLongEnough = formatValue.length >= (minLength ?? 0);
+    const isShortEnough = maxLength === null || formatValue.length <= maxLength;
+    return isLongEnough && isShortEnough ? formatValue : null;
+  }
+
+  /**
+   * Writes `0` when the bounds allow it, else the nearest value that satisfies them: an inclusive
+   * bound itself, an exclusive bound plus one for an integer, or for a number the midpoint of both
+   * bounds (the bound plus one when only one is set).
+   *
+   * @returns the number, or `null` when the bounds leave none.
+   */
+  private renderNumber(isInteger: boolean, constraints: IValueConstraintsModel): string | null {
+    const { minimum, maximum } = constraints;
+    const candidates: number[] = [];
+    if (minimum !== null) {
+      candidates.push(minimum, this.nudgeInside(minimum, 1, isInteger, maximum));
+    }
+    if (maximum !== null) {
+      candidates.push(maximum, this.nudgeInside(maximum, -1, isInteger, minimum));
+    }
+    const nearestFirst = candidates.toSorted((a, b) => Math.abs(a) - Math.abs(b));
+    const value = [0, ...nearestFirst].find((candidate) =>
+      this.isInBounds(candidate, isInteger, constraints),
+    );
+    return value === undefined ? null : String(value);
+  }
+
+  /**
+   * Moves a bound one step inside the range: the next integer, or the midpoint of the two bounds.
+   *
+   * @param bound - the bound to move.
+   * @param direction - `1` for a lower bound, `-1` for an upper one.
+   * @param isInteger - whether the value is an integer.
+   * @param otherBound - the opposite bound, or `null`.
+   */
+  private nudgeInside(
+    bound: number,
+    direction: 1 | -1,
+    isInteger: boolean,
+    otherBound: number | null,
+  ): number {
+    if (isInteger) {
+      return direction === 1 ? Math.floor(bound) + 1 : Math.ceil(bound) - 1;
+    }
+    return otherBound === null ? bound + direction : (bound + otherBound) / 2;
+  }
+
+  /**
+   * Whether a number is one the bounds and the type allow.
+   */
+  private isInBounds(
+    value: number,
+    isInteger: boolean,
+    constraints: IValueConstraintsModel,
+  ): boolean {
+    const { minimum, maximum, isMinimumExclusive, isMaximumExclusive } = constraints;
+    const isAboveMinimum =
+      minimum === null || (isMinimumExclusive ? value > minimum : value >= minimum);
+    const isBelowMaximum =
+      maximum === null || (isMaximumExclusive ? value < maximum : value <= maximum);
+    return isAboveMinimum && isBelowMaximum && (!isInteger || Number.isInteger(value));
+  }
+}
