@@ -4,6 +4,13 @@ import { defaultInitialisms } from '../constants/default-initialisms.constant.js
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { ICustomCasingModel } from '../interfaces/i-custom-casing-model.js';
+import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
+
+/**
+ * A model link: one or more resource names, then the model's config name, joined by dots. Names are
+ * non-empty and hold no dot or white space.
+ */
+const modelLinkPattern = /^[^.\s]+(?:\.[^.\s]+)+$/;
 
 /** Splits a config name into words: snake_case, kebab-case or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
@@ -73,6 +80,42 @@ export class ModelNamingService {
         return value === undefined ? [] : this.toOverrides(this.toTermWord(term), value);
       }),
     };
+  }
+
+  /**
+   * Writes the dotted link to a declared model: its resource's names from the top, then its config
+   * name, for example `$shared.address` or `accounts.cards.card`.
+   *
+   * @param resourcePath - the declaring resource's snake_case names from the top.
+   * @param configName - the model's snake_case config name.
+   * @returns the link, as an alias's `to`, a `param_model` and an `x-stainless-model` path spell
+   *   it.
+   * @remarks
+   * Only the one-resource form `<resource>.<model>` is cited (openapi-extensions.md, and
+   * `$resource.$model` in config-reference-resources.md). The form through sub-resources,
+   * `<resource>.<subresource>.<model>`, extends it in the order of dotted method paths and is
+   * UNCONFIRMED (D38, ruling T31-a).
+   */
+  formatModelLink(resourcePath: readonly string[], configName: string): string {
+    return [...resourcePath, configName].join('.');
+  }
+
+  /**
+   * Splits a dotted model link into its resource path and model name; the inverse of
+   * {@link formatModelLink}, with the same UNCONFIRMED nested form.
+   *
+   * @param link - the link as written.
+   * @returns the resource path and config name, or `null` when it is not a dotted link of at least
+   *   a resource and a model.
+   */
+  parseModelLink(
+    link: string,
+  ): Pick<IModelDeclarationSource, 'resourcePath' | 'configName'> | null {
+    if (!modelLinkPattern.test(link)) {
+      return null;
+    }
+    const names = link.split('.');
+    return { resourcePath: names.slice(0, -1), configName: names.at(-1) ?? '' };
   }
 
   /**

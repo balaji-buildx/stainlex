@@ -5,6 +5,7 @@ import type { IOpenApiSchema } from '@stainlex/openapi';
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
+import type { ModelNamingService } from './model-naming.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
 
@@ -30,6 +31,7 @@ export class ModelAttributeService {
   constructor(
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly targetAttributeService: TargetAttributeService,
+    private readonly modelNamingService: ModelNamingService,
   ) {}
 
   /**
@@ -52,7 +54,7 @@ export class ModelAttributeService {
       context.collector.add({
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.error,
-        message: `The deprecated map of model ${[...source.resourcePath, source.configName].join('.')} is not honoured yet (F7); only a message string is.`,
+        message: `The deprecated map of model ${this.modelNamingService.formatModelLink(source.resourcePath, source.configName)} is not honoured yet (F7); only a message string is.`,
         location: source.location,
         target: null,
         fix: 'Write one deprecation message for every language.',

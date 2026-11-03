@@ -237,7 +237,13 @@ export class ResourceLayoutService {
    * @returns the relative, extensionless specifier, for example `../../core/resource`.
    */
   toModuleSpecifier(fromPath: string, toPath: string): string {
-    const relative = posix.relative(posix.dirname(fromPath), toPath.replace(/\.ts$/, ''));
+    const target = toPath.replace(/\.ts$/, '');
+    // Relative to the target's directory, then its name: a file beside a directory of its own name
+    // (`shelves.ts` and `shelves/bins.ts`) would otherwise give the empty path `./`.
+    const relative = posix.join(
+      posix.relative(posix.dirname(fromPath), posix.dirname(target)),
+      posix.basename(target),
+    );
     return relative.startsWith('.') ? relative : `./${relative}`;
   }
 

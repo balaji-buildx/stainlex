@@ -19,9 +19,12 @@ export interface IDeclaredModel {
   reference: string | null;
   /** The schema at the end of the reference's chain, never a bare `$ref`; `null` for an alias. */
   schema: IOpenApiSchema | null;
-  /** An alias's target, as written: `<resource>.<model>`; `null` for a model. */
+  /**
+   * An alias's target, as written: `<resource>.<model>`, or through sub-resources
+   * `<resource>.<subresource>.<model>` (UNCONFIRMED, T31-a); `null` for a model.
+   */
   aliasTarget: string | null;
-  /** The `param_model` as written, `<resource>.<model>`, or `null`. */
+  /** The `param_model` as written, spelled as `aliasTarget` is, or `null`. */
   paramsModelTarget: string | null;
   /** As `IModelDefinition.deprecation`. */
   deprecation: string | null;

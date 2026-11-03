@@ -15,8 +15,9 @@ const componentSchemasSegments = ['components', 'schemas'];
 const jsonPathRoot = '$';
 
 /**
- * Reads the declared models: every `resources.<r>.models` entry, at any depth of `subresources`, then every `x-stainless-model`
- * (F7, F8), with the schema each one names and the attributes its declaration gives.
+ * Reads the declared models: every `resources.<r>.models` entry, at any depth of `subresources`,
+ * then every `x-stainless-model` (F7, F8), with the schema each one names and the attributes its
+ * declaration gives.
  *
  * @remarks
  * A model value is a reference (`#/components/schemas/Account`), a bare schema name (`Account`), a
@@ -61,7 +62,7 @@ export class ModelDeclarationService {
     return keyOrder
       .listChildNames(['resources'])
       .flatMap((name) =>
-        this.listResourceSources(['resources', name], config.resources?.[name], context),
+        this.listResourceSources(['resources', name], [name], config.resources?.[name], context),
       );
   }
 
@@ -70,16 +71,17 @@ export class ModelDeclarationService {
    * named with the reserved `$` prefix is refused by the resource tree, so its models are not read.
    *
    * @param keyTokens - the resource's config key tokens, for example `['resources', 'accounts']`.
+   * @param resourcePath - the resource's names from the top, for example `['accounts']`.
    * @param resourceConfig - the resource's config, or `undefined` when its value is empty.
    * @param context - the declaration context.
    */
   private listResourceSources(
     keyTokens: readonly string[],
+    resourcePath: readonly string[],
     resourceConfig: IResourceConfig | undefined,
     context: IModelDeclarationContext,
   ): IModelDeclarationSource[] {
     const { keyOrder } = context;
-    const resourcePath = keyTokens.filter((_token, index) => index % 2 === 1);
     const ownSources = keyOrder.listChildNames([...keyTokens, 'models']).flatMap((configName) => {
       const value = resourceConfig?.models?.[configName];
       if (value === undefined) {
@@ -101,6 +103,7 @@ export class ModelDeclarationService {
       .flatMap((name) =>
         this.listResourceSources(
           [...subresourceTokens, name],
+          [...resourcePath, name],
           resourceConfig?.subresources?.[name],
           context,
         ),
@@ -233,7 +236,7 @@ export class ModelDeclarationService {
         context.collector.add({
           code: 'Model/DuplicateName',
           severity: DiagnosticSeverity.error,
-          message: `The model ${[...model.resourcePath, model.configName].join('.')} is named ${model.name}, as ${[...sameName.resourcePath, sameName.configName].join('.')} already is, so it is left out.`,
+          message: `The model ${this.parts.modelNamingService.formatModelLink(model.resourcePath, model.configName)} is named ${model.name}, as ${this.parts.modelNamingService.formatModelLink(sameName.resourcePath, sameName.configName)} already is, so it is left out.`,
           location: model.location,
           target: null,
           fix: 'Give one of the two models another name.',
@@ -278,7 +281,7 @@ export class ModelDeclarationService {
     context.collector.add({
       code: 'Model/NotFound',
       severity: DiagnosticSeverity.error,
-      message: `The model ${[...source.resourcePath, source.configName].join('.')} ${problem}, so it is left out.`,
+      message: `The model ${this.parts.modelNamingService.formatModelLink(source.resourcePath, source.configName)} ${problem}, so it is left out.`,
       location: source.location,
       target: null,
       fix: 'Name exactly one schema: a #/components/schemas reference, a bare schema name or a JSONPath.',

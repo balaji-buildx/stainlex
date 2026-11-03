@@ -37,35 +37,39 @@ const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocum
 const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
+const modelNamingService = new ModelNamingService();
 const modelAttributeService = new ModelAttributeService(
   schemaDiagnosticService,
   new TargetAttributeService(),
+  modelNamingService,
 );
 const modelDeclarationService = new ModelDeclarationService({
   specPointerService: openapiModule.specPointerService,
   transformTargetService: openapiModule.transformTargetService,
   typeReferenceService,
-  modelNamingService: new ModelNamingService(),
+  modelNamingService,
   modelAttributeService,
-  modelExtensionService: new ModelExtensionService(
-    openapiModule.specPointerService,
+  modelExtensionService: new ModelExtensionService({
+    specPointerService: openapiModule.specPointerService,
     schemaDiagnosticService,
     modelAttributeService,
-    new TargetAttributeService(),
-  ),
+    targetAttributeService: new TargetAttributeService(),
+    modelNamingService,
+  }),
   schemaDiagnosticService,
   keyPathService: new KeyPathService(),
 });
-const modelDefinitionService = new ModelDefinitionService(
-  openapiModule.specPointerService,
+const modelDefinitionService = new ModelDefinitionService({
+  specPointerService: openapiModule.specPointerService,
   typeReferenceService,
-  new NestedTypeNamingService(new ModelNamingService()),
-  new CarriedExtensionService(
+  nestedTypeNamingService: new NestedTypeNamingService(new ModelNamingService()),
+  carriedExtensionService: new CarriedExtensionService(
     openapiModule.specPointerService,
     schemaDiagnosticService,
     new TargetAttributeService(),
   ),
-);
+  modelNamingService,
+});
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
 
 interface IResolveOutcome {
@@ -412,6 +416,45 @@ describe('ModelDefinitionService', () => {
       [
         'Model/NotFound',
         'The model accounts.primary is an alias that gives no to, so it is left out.',
+      ],
+    ]);
+  });
+
+  it('reads a nested x-stainless-model path, and reports one through a sub-resource the config lacks', async () => {
+    const specPath = join(temporaryDirectory, 'x-stainless-model-nested.yaml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: Model API, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Card:',
+        '      x-stainless-model: accounts.ledgers.card',
+        '      type: object',
+        '      properties: { id: { type: string } }',
+        '    Lost:',
+        '      x-stainless-model: accounts.nowhere.lost',
+        '      type: object',
+        '      properties: { id: { type: boolean } }',
+        '',
+      ].join('\n'),
+    );
+
+    const { definitions, diagnostics } = await resolveModels(
+      '      {}\n',
+      specPath,
+      '    subresources:\n      ledgers:\n        models: {}\n',
+    );
+
+    expect(definitions.map(({ name, resourcePath }) => [name, resourcePath])).toEqual([
+      ['Card', ['accounts', 'ledgers']],
+    ]);
+    expect(diagnostics.map(({ code, message }) => [code, message])).toEqual([
+      [
+        'Model/XStainlessInvalid',
+        'x-stainless-model names the resource accounts.nowhere, which the config does not have.',
       ],
     ]);
   });

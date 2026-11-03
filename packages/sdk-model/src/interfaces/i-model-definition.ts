@@ -4,8 +4,8 @@ import type { IPropertyModel } from './i-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
 /**
- * A model declared under `resources.<r>.models`, or under a sub-resource's `models` (F7): one named type that every method using its
- * schema shares.
+ * A model declared under `resources.<r>.models`, or under a sub-resource's `models` (F7): one named
+ * type that every method using its schema shares.
  */
 export interface IModelDefinition {
   /** The type name, PascalCase: `account` in the config becomes `Account`. */

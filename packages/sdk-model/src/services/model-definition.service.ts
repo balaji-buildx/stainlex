@@ -1,14 +1,11 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { SpecPointerService } from '@stainlex/openapi';
 
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
+import type { IModelDefinitionParts } from '../interfaces/i-model-definition-parts.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
-import type { CarriedExtensionService } from './carried-extension.service.js';
-import type { NestedTypeNamingService } from './nested-type-naming.service.js';
-import type { TypeReferenceService } from './type-reference.service.js';
 
 /** The object fields of a declared model whose schema is not an object, or an alias: none. */
 const noObjectFields: Pick<
@@ -29,17 +26,10 @@ const noObjectFields: Pick<
  */
 export class ModelDefinitionService {
   /**
-   * @param specPointerService - reads each model's reference as the location of its findings.
-   * @param typeReferenceService - builds each model's type.
-   * @param nestedTypeNamingService - names the inline objects nested in each model's properties.
-   * @param carriedExtensionService - reads each model schema's naming overrides.
+   * @param parts - the services that defining a model uses: the pointer, type-reference, nested-naming,
+   *   carried-extension and model-naming services.
    */
-  constructor(
-    private readonly specPointerService: SpecPointerService,
-    private readonly typeReferenceService: TypeReferenceService,
-    private readonly nestedTypeNamingService: NestedTypeNamingService,
-    private readonly carriedExtensionService: CarriedExtensionService,
-  ) {}
+  constructor(private readonly parts: IModelDefinitionParts) {}
 
   /**
    * Builds the definition of each declared model.
@@ -117,19 +107,19 @@ export class ModelDefinitionService {
       return { ...noObjectFields, nonObjectType: null };
     }
     const ownModelPointer = declaredModel.reference.slice('#'.length);
-    const type = this.typeReferenceService.buildTypeReference(
+    const type = this.parts.typeReferenceService.buildTypeReference(
       declaredModel.schema,
       { ...context, ownModelPointer },
-      this.specPointerService.parse(ownModelPointer) ?? [],
+      this.parts.specPointerService.parse(ownModelPointer) ?? [],
     );
-    const scope = this.nestedTypeNamingService.createNestedScope(
+    const scope = this.parts.nestedTypeNamingService.createNestedScope(
       declaredModel.name,
       context.casing,
       declaredModel.location,
       context.collector,
     );
     if (type.kind === TypeReferenceKind.union) {
-      const nonObjectType = this.nestedTypeNamingService.nameNestedType(
+      const nonObjectType = this.parts.nestedTypeNamingService.nameNestedType(
         type,
         declaredModel.name,
         scope,
@@ -141,7 +131,10 @@ export class ModelDefinitionService {
       return { ...noObjectFields, nonObjectType: type };
     }
     const { additionalProperties, composedModels, unmergedTypes } = type;
-    const properties = this.nestedTypeNamingService.nameNestedProperties(type.properties, scope);
+    const properties = this.parts.nestedTypeNamingService.nameNestedProperties(
+      type.properties,
+      scope,
+    );
     return { properties, additionalProperties, composedModels, unmergedTypes, nonObjectType: null };
   }
 
@@ -160,7 +153,7 @@ export class ModelDefinitionService {
       namingOverrides:
         reference === null
           ? []
-          : this.carriedExtensionService.readNamingOverrides(
+          : this.parts.carriedExtensionService.readNamingOverrides(
               schema?.['x-stainless-naming'],
               `${reference.slice('#'.length)}/x-stainless-naming`,
               context,
@@ -169,7 +162,12 @@ export class ModelDefinitionService {
   }
 
   /**
-   * Resolves a `<resource>.<model>` link to the declared model's type name.
+   * Resolves a dotted model link (`ModelNamingService.formatModelLink`) to the declared model's
+   * type name.
+   *
+   * @remarks
+   * `<resource>.<model>` is cited; the form through sub-resources,
+   * `<resource>.<subresource>.<model>`, is UNCONFIRMED (D38, ruling T31-a).
    *
    * @returns the name, or `null` when there is no link or it names no declared model
    *   (`Model/NotFound`).
@@ -185,16 +183,17 @@ export class ModelDefinitionService {
     }
     const linked = declaredModels.find(
       ({ resourcePath, configName, aliasTarget }) =>
-        aliasTarget === null && [...resourcePath, configName].join('.') === target,
+        aliasTarget === null &&
+        this.parts.modelNamingService.formatModelLink(resourcePath, configName) === target,
     );
     if (linked === undefined) {
       context.collector.add({
         code: 'Model/NotFound',
         severity: DiagnosticSeverity.error,
-        message: `The model ${[...declaredModel.resourcePath, declaredModel.configName].join('.')} links to ${target}, which is not a declared model.`,
+        message: `The model ${this.parts.modelNamingService.formatModelLink(declaredModel.resourcePath, declaredModel.configName)} links to ${target}, which is not a declared model.`,
         location: declaredModel.location,
         target: null,
-        fix: 'Name a declared model as <resource>.<model>.',
+        fix: 'Name a declared model as <resource>.<model>, or <resource>.<subresource>.<model>.',
       });
       return null;
     }

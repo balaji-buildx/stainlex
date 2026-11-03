@@ -197,8 +197,11 @@ TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
 - in TypeScript, unions and enums ([F21](f21-typescript.md)), properties beside
   `additionalProperties` (D41) and the `x-stainless-naming` override, all M1b; until then the writer
   refuses each with `Unsupported/NotYetWritten`;
-- models declared under a subresource, refused with `Config/NotYetHonoured` (rulings M41 and M43:
-  11 of the 17 real configs declare them, so M1b must read them);
+- models declared under a subresource are read (M1b task 31, superseding rulings M41 and M43), at any
+  depth, named by their config key with no ancestor prefix. Only `<resource>.<model>` is cited for an
+  alias `to`, a `param_model` and an `x-stainless-model` path; the nested spelling
+  `<resource>.<subresource>.<model>` that stainlex accepts for all three is UNCONFIRMED (D38, ruling
+  T31-a/b);
 - the four V1/V2 differences that no source pins yet (task 17's rulings above).
 
 ---

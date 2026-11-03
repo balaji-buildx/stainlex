@@ -197,6 +197,10 @@ the raw notes are in [raw evidence 09](../99-method/raw/09-m1b-research.md), and
   output was not found in any public SDK, so it is UNCONFIRMED.
   - Paired `X` and `XParam` types are common in TypeScript SDKs, but the key that produces them is
     unknown.
+- **Links to a model declared under a sub-resource.** The cited forms are `<resource>.<model>` and
+  `$resource.$model`. Spelling a link to a sub-resource model as `<resource>.<subresource>.<model>`,
+  in an alias's `to`, a `param_model` or an `x-stainless-model` path, is UNCONFIRMED (stainlex
+  accepts it, M1b task 31).
 - **`custom: true`.** The resource's generated code is replaced by hand-written code supplied through the
   `customer_code` key.
 - **`skip` and `only`.** One rule is documented: when both are set, `skip` is respected, and

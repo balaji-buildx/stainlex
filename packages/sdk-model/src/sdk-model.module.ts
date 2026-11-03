@@ -250,6 +250,7 @@ function createModelParts(
   const modelAttributeService = new ModelAttributeService(
     schemaDiagnosticService,
     targetAttributeService,
+    shared.modelNamingService,
   );
   return {
     modelDeclarationService: new ModelDeclarationService({
@@ -257,22 +258,24 @@ function createModelParts(
       transformTargetService: openapiModule.transformTargetService,
       typeReferenceService: shared.typeReferenceService,
       modelAttributeService,
-      modelExtensionService: new ModelExtensionService(
+      modelExtensionService: new ModelExtensionService({
         specPointerService,
         schemaDiagnosticService,
         modelAttributeService,
         targetAttributeService,
-      ),
+        modelNamingService: shared.modelNamingService,
+      }),
       modelNamingService: shared.modelNamingService,
       schemaDiagnosticService,
       keyPathService: shared.keyPathService,
     }),
-    modelDefinitionService: new ModelDefinitionService(
+    modelDefinitionService: new ModelDefinitionService({
       specPointerService,
-      shared.typeReferenceService,
-      shared.nestedTypeNamingService,
-      shared.carriedExtensionService,
-    ),
+      typeReferenceService: shared.typeReferenceService,
+      nestedTypeNamingService: shared.nestedTypeNamingService,
+      carriedExtensionService: shared.carriedExtensionService,
+      modelNamingService: shared.modelNamingService,
+    }),
     modelRecommendationService: new ModelRecommendationService(
       specReachabilityService,
       specPointerService,

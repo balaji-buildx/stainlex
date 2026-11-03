@@ -161,11 +161,11 @@ describe('models declared under sub-resources (F7, M1b task 31)', () => {
     expect(contentOf(files, 'src/resources/shared.ts')).toMatch(/export interface Address \{/);
   });
 
-  it('raises Model/DuplicateName for one name under two sub-resources, with no ancestor prefix', async () => {
+  it('raises Model/DuplicateName for one name under two sibling sub-resources, with no ancestor prefix', async () => {
     const { diagnostics } = await buildFixture(
       fixtureConfig.replace(
-        "          entries:\n            models: { card: '#/components/schemas/Card' }",
-        "          entries:\n            models: { account: '#/components/schemas/Card' }",
+        '        subresources:\n          entries:',
+        "      journals:\n        models: { account: '#/components/schemas/Card' }\n        subresources:\n          entries:",
       ),
     );
 
@@ -176,10 +176,43 @@ describe('models declared under sub-resources (F7, M1b task 31)', () => {
     ).toEqual([
       [
         'error',
-        'The model accounts.ledgers.entries.account is named Account, as accounts.ledgers.account already is, so it is left out.',
+        'The model accounts.journals.account is named Account, as accounts.ledgers.account already is, so it is left out.',
       ],
     ]);
   });
+
+  it.each([
+    [
+      'a depth-3 resource excluded from typescript',
+      (config: string): string =>
+        config.replace('          entries:\n', '          entries:\n            only: [python]\n'),
+    ],
+    [
+      'a sub-resource excluded from typescript, with its own sub-resource',
+      (config: string): string =>
+        config.replace('      ledgers:\n', '      ledgers:\n        only: [python]\n'),
+    ],
+    [
+      'a sub-resource dropped as Resource/HasConflict',
+      (config: string): string =>
+        config.replace('      list: get /accounts\n', '      ledgers: get /accounts\n'),
+    ],
+  ])(
+    'writes the models of %s to a models-only file that imports its parent, and compiles',
+    async (_title, vary) => {
+      const { files } = await buildFixture(
+        vary(fixtureConfig).replace(
+          "models: { card: '#/components/schemas/Card' }",
+          "models: { card: '#/components/schemas/Card', card_account: { type: alias, to: accounts.ledgers.account } }",
+        ),
+      );
+      const entries = contentOf(files, 'src/resources/accounts/ledgers/entries.ts');
+
+      expect(entries).toContain("import type { Account } from '../ledgers';");
+      expect(entries).toContain('export type CardAccount = Account;');
+      expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+    },
+  );
 
   it('compiles for a plain strict consumer and under the SDK flags', async () => {
     const { files } = await buildFixture();
