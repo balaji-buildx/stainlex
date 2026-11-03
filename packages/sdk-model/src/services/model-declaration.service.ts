@@ -183,7 +183,7 @@ export class ModelDeclarationService {
       paramsModelTarget: modelConfig.param_model ?? null,
       deprecation: modelAttributeService.resolveDeprecation(source, schema, schemaPointer, context),
       excludedTargets: modelAttributeService.resolveExcludedTargets(
-        modelConfig,
+        source,
         schema,
         schemaPointer,
         context,

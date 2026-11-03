@@ -2,6 +2,7 @@ import { type IConfigModule, KeyPathService } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
 
 import { honouredExtensions } from './constants/honoured-extensions.constant.js';
+import type { ISchemaReaderServices } from './interfaces/i-schema-reader-services.js';
 import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-parts.js';
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-services.js';
@@ -106,17 +107,9 @@ function createSharedServices(
   const { specPointerService, referenceResolverService } = openapiModule;
   const modelNamingService = new ModelNamingService();
   const schemaDiagnosticService = new SchemaDiagnosticService(specPointerService);
-  const schemaExtensionService = new SchemaExtensionService(schemaDiagnosticService);
-  const unionModelService = new UnionModelService(
-    modelNamingService,
-    schemaDiagnosticService,
-    schemaExtensionService,
-  );
-  const propertyExtensionService = new PropertyExtensionService(
-    schemaDiagnosticService,
-    schemaExtensionService,
-  );
   const targetAttributeService = new TargetAttributeService();
+  const { schemaExtensionService, unionModelService, propertyExtensionService } =
+    createSchemaReaders(schemaDiagnosticService, targetAttributeService, modelNamingService);
   const normalizerService = new NormalizerService({
     schemaDiagnosticService,
     schemaExtensionService,
@@ -157,6 +150,37 @@ function createSharedServices(
       targetAttributeService,
     ),
     endpointShapeService: new EndpointShapeService(specPointerService),
+  };
+}
+
+/**
+ * Builds the services that read a schema's extensions.
+ *
+ * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
+ * @param targetAttributeService - resolves the targets a schema is excluded from.
+ * @param modelNamingService - names union variants.
+ * @returns the schema, union and property readers.
+ */
+function createSchemaReaders(
+  schemaDiagnosticService: SchemaDiagnosticService,
+  targetAttributeService: TargetAttributeService,
+  modelNamingService: ModelNamingService,
+): ISchemaReaderServices {
+  const schemaExtensionService = new SchemaExtensionService(
+    schemaDiagnosticService,
+    targetAttributeService,
+  );
+  return {
+    schemaExtensionService,
+    unionModelService: new UnionModelService(
+      modelNamingService,
+      schemaDiagnosticService,
+      schemaExtensionService,
+    ),
+    propertyExtensionService: new PropertyExtensionService(
+      schemaDiagnosticService,
+      schemaExtensionService,
+    ),
   };
 }
 
@@ -260,7 +284,6 @@ function createModelParts(
 > {
   const { specPointerService, schemaDiagnosticService, targetAttributeService } = shared;
   const modelAttributeService = new ModelAttributeService(
-    schemaDiagnosticService,
     targetAttributeService,
     shared.schemaExtensionService,
   );
@@ -273,7 +296,7 @@ function createModelParts(
       modelExtensionService: new ModelExtensionService({
         specPointerService,
         schemaDiagnosticService,
-        modelAttributeService,
+        schemaExtensionService: shared.schemaExtensionService,
         targetAttributeService,
         modelNamingService: shared.modelNamingService,
       }),

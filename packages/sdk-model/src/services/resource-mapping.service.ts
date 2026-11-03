@@ -337,8 +337,9 @@ export class ResourceMappingService {
       excludedTargets: this.targetAttributeService.resolveExcludedTargets(
         declaration,
         scope.excludedTargets,
-        location,
-        context.collector,
+        () => {
+          this.targetAttributeService.reportSkipAndOnly(location, context.collector);
+        },
       ),
       deprecation: this.targetAttributeService.resolveDeprecation(declaration.deprecated),
       isDocumented: declaration.document !== false,

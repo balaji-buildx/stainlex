@@ -175,7 +175,7 @@ export class ModelExtensionService {
     context: IModelDeclarationContext,
   ): IOpenApiModelExtension | null {
     if (!isJsonObject(extension)) {
-      this.parts.modelAttributeService.reportInvalidSyntax(
+      this.parts.schemaExtensionService.reportInvalidSyntax(
         jsonPointer,
         'x-stainless-model must be a string or a mapping',
         context,
@@ -188,7 +188,7 @@ export class ModelExtensionService {
       return rule === undefined || rule.isSatisfiedBy(value) ? [] : [{ key, rule }];
     });
     if (misshapen !== undefined) {
-      this.parts.modelAttributeService.reportInvalidSyntax(
+      this.parts.schemaExtensionService.reportInvalidSyntax(
         `${jsonPointer}/${misshapen.key}`,
         `x-stainless-model.${misshapen.key} must be ${misshapen.rule.description}`,
         context,
@@ -253,7 +253,7 @@ export class ModelExtensionService {
     const modelPath =
       path === undefined ? null : this.parts.modelNamingService.parseModelLink(path);
     if (modelPath === null) {
-      this.parts.modelAttributeService.reportInvalidSyntax(
+      this.parts.schemaExtensionService.reportInvalidSyntax(
         jsonPointer,
         'x-stainless-model must be "<resource>.<model>", or an object with that path',
         context,

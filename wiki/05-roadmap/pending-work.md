@@ -128,8 +128,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 - [ ] Follow loader-resolved `$ref`s that are not `#/components/<section>/<name>` instead of refusing them
   (M72, owner F1).
 - [ ] The model object keys `deduplicate` and `force_params_generation` (M28, M29).
-- [ ] Align the `excludedTargets` semantics. Models take the union of skip and only; resources and methods
-  use skip-wins (task 18, review §2.4).
 - [ ] Research open questions [Q11–Q15](../06-decisions/open-questions.md) and replace each UNCONFIRMED
   fallback (M75, M76, D38).
 

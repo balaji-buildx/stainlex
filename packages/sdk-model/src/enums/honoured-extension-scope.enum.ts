@@ -14,6 +14,11 @@ export enum HonouredExtensionScope {
    * deprecation.
    */
   deprecationPlacement = 'deprecationPlacement',
+  /**
+   * On a declared model's schema, a property or a union variant, which are excluded from the targets
+   * the extension names.
+   */
+  targetInclusionPlacement = 'targetInclusionPlacement',
   /** On a request body's schema, as a string naming its params type. */
   paramsTypeName = 'paramsTypeName',
   /** On a media type of a request body, which a method's request media types carry. */

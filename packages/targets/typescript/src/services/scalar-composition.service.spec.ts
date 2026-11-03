@@ -64,6 +64,7 @@ const idProperty: IPropertyModel = {
   description: null,
   specPointer: '',
   paginationPurpose: null,
+  excludedTargets: [],
   deprecation: null,
   terraform: null,
 };

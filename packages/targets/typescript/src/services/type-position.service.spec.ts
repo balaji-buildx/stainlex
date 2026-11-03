@@ -59,6 +59,7 @@ const property = (wireName: string, type: TypeReference, isRequired: boolean): I
   description: null,
   specPointer: '',
   paginationPurpose: null,
+  excludedTargets: [],
   deprecation: null,
   terraform: null,
 });
@@ -126,6 +127,7 @@ describe('TypePositionService and the types written in a position (F7, F21)', ()
           discriminatorValue: null,
           deprecation: null,
           reference: null,
+          excludedTargets: [],
           namingOverrides: [],
         },
         {
@@ -134,6 +136,7 @@ describe('TypePositionService and the types written in a position (F7, F21)', ()
           discriminatorValue: null,
           deprecation: null,
           reference: null,
+          excludedTargets: [],
           namingOverrides: [],
         },
       ],

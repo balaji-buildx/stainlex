@@ -54,4 +54,9 @@ export interface IParameterModel {
    * parameter: a parameter's own `deprecated` is not read yet.
    */
   deprecation: IDeprecationModel | null;
+  /**
+   * A body field's excluded targets, as {@link IPropertyModel.excludedTargets}. Empty for every other
+   * parameter: a parameter's own `x-stainless-skip` is not read.
+   */
+  excludedTargets: readonly string[];
 }

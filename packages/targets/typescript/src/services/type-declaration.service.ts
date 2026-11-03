@@ -294,6 +294,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       description: null,
       paginationPurpose: parameter.paginationPurpose,
       deprecation: parameter.deprecation,
+      excludedTargets: parameter.excludedTargets,
       terraform: null,
     }));
   }

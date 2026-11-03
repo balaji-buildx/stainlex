@@ -27,6 +27,12 @@ export interface IUnionVariantModel {
    */
   deprecation: string | null;
   /**
+   * The targets the variant is excluded from, by its schema's `x-stainless-skip`,
+   * `x-stainless-model-skip` and `x-stainless-model-only`, as a property's; empty when it is written
+   * for every target. A writer omits it from the union.
+   */
+  excludedTargets: readonly string[];
+  /**
    * The `x-stainless-naming` overrides of the variant's own schema when its type cannot carry them:
    * a variant that is a `$ref` (Anthropic's Go `variant_constructor`), a constant or a scalar.
    * Empty when its type, an object, union, enum or array, carries them (F7, F8; erratum 33-R1).

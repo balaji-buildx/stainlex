@@ -1,8 +1,8 @@
 import type { SpecPointerService } from '@stainlex/openapi';
 
-import type { ModelAttributeService } from '../services/model-attribute.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
+import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { TargetAttributeService } from '../services/target-attribute.service.js';
 
 /**
@@ -17,7 +17,7 @@ export interface IModelExtensionParts {
   /** Raises the findings located in the spec, once per pointer. */
   schemaDiagnosticService: SchemaDiagnosticService;
   /** Reports an extension of the wrong shape. */
-  modelAttributeService: ModelAttributeService;
+  schemaExtensionService: SchemaExtensionService;
   /** Reads the extension's text, list and deprecation values. */
   targetAttributeService: TargetAttributeService;
   /** Writes and splits the dotted link to a model. */

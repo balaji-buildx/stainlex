@@ -80,7 +80,11 @@ Method *types* other than `http` are specified by their own features:
     methods.
   - Language values are `node`, `typescript`, `python`, `go`, `java`, `kotlin`, `ruby`, `terraform`,
     `cli`, `php`, `csharp`, `sql`, `http` and `openapi`.
-  - If both are set, `skip` wins and `Unsupported/SkipAndOnly` (Warning) is raised.
+  - If both are set, `skip` wins and `Unsupported/SkipAndOnly` (Warning) is raised. The documented rule
+    names no scope, so stainlex applies this one rule to every placement: resources, methods, models, and
+    the properties and union variants a schema's `x-stainless-skip`, `x-stainless-model-skip` and
+    `x-stainless-model-only` exclude ([F7](f07-models-and-naming.md); D47, M1b task 35). A resource's
+    exclusions pass down to its methods and sub-resources.
 - **Deprecation and docs.**
   - `deprecated` is a message string, or a per-language map with a `default`. Each target writer marks the
     method or resource deprecated in its idiom. A method is also deprecated by its operation's

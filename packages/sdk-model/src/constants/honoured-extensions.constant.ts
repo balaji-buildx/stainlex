@@ -26,6 +26,9 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  * - Task 34 (F6, F7, F8) reads `x-stainless-deprecation-message` on an operation, a declared model's
  *   schema, a property and a union variant. On any other schema (an array item, a parameter's
  *   schema) it stays not honoured.
+ * - Task 35 (F6, F7) reads `x-stainless-skip`, `x-stainless-model-skip` and `x-stainless-model-only` on a
+ *   declared model's schema, a property and a union variant (D47), where Task 16 read them on a
+ *   declared model's schema only. On any other schema they stay not honoured.
  * - Task 33 (F7) reads `x-stainless-naming` on any schema, where a type, a union variant or a model
  *   carries it (erratum 33-R1); the catalogue places it on schemas only. It reads
  *   `x-stainless-typescript-use-array-suffix` on any schema that is not a declared model's, where
@@ -40,9 +43,9 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-enum-deprecations', scope: HonouredExtensionScope.anywhere },
   { name: 'x-enum-descriptions', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-model', scope: HonouredExtensionScope.componentSchema },
-  { name: 'x-stainless-skip', scope: HonouredExtensionScope.declaredModelSchema },
-  { name: 'x-stainless-model-skip', scope: HonouredExtensionScope.declaredModelSchema },
-  { name: 'x-stainless-model-only', scope: HonouredExtensionScope.declaredModelSchema },
+  { name: 'x-stainless-skip', scope: HonouredExtensionScope.targetInclusionPlacement },
+  { name: 'x-stainless-model-skip', scope: HonouredExtensionScope.targetInclusionPlacement },
+  { name: 'x-stainless-model-only', scope: HonouredExtensionScope.targetInclusionPlacement },
   { name: 'x-stainless-deprecation-message', scope: HonouredExtensionScope.deprecationPlacement },
   { name: 'x-stainless-param', scope: HonouredExtensionScope.paramsTypeName },
   { name: 'x-stainless-soft-required', scope: HonouredExtensionScope.anywhere },

@@ -38,9 +38,11 @@ const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const modelNamingService = new ModelNamingService();
-const schemaExtensionService = new SchemaExtensionService(schemaDiagnosticService);
-const modelAttributeService = new ModelAttributeService(
+const schemaExtensionService = new SchemaExtensionService(
   schemaDiagnosticService,
+  new TargetAttributeService(),
+);
+const modelAttributeService = new ModelAttributeService(
   new TargetAttributeService(),
   schemaExtensionService,
 );
@@ -53,7 +55,7 @@ const modelDeclarationService = new ModelDeclarationService({
   modelExtensionService: new ModelExtensionService({
     specPointerService: openapiModule.specPointerService,
     schemaDiagnosticService,
-    modelAttributeService,
+    schemaExtensionService,
     targetAttributeService: new TargetAttributeService(),
     modelNamingService,
   }),
@@ -395,6 +397,7 @@ describe('ModelDefinitionService', () => {
             isRequired: true,
             description: null,
             paginationPurpose: null,
+            excludedTargets: [],
             deprecation: null,
             terraform: null,
           },

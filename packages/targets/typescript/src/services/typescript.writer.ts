@@ -51,7 +51,15 @@ export class TypeScriptWriter implements ITargetWriter {
 
   /** {@inheritDoc ITargetWriter.findUnwritableShapes} */
   findUnwritableShapes(model: ISdkModel): readonly IUnwritableShape[] {
-    return this.parts.unwritableShapeFinderService.findUnwritableShapes(
+    return this.parts.unwritableShapeFinderService.findUnwritableShapes(this.toWrittenModel(model));
+  }
+
+  /**
+   * Turns the SDK model into the one the writer writes: the declared models a TypeScript `type_name`
+   * renames renamed, then the members excluded from TypeScript omitted.
+   */
+  private toWrittenModel(model: ISdkModel): ISdkModel {
+    return this.parts.memberExclusionService.omitExcludedMembers(
       this.parts.namingOverrideService.applyTypeNameOverrides(model),
     );
   }
@@ -60,7 +68,8 @@ export class TypeScriptWriter implements ITargetWriter {
    * Writes the SDK's source files.
    *
    * @param sdkModel - the SDK model, with no shape `findUnwritableShapes` lists; the writer writes
-   *   it with the declared models a TypeScript `type_name` renames renamed.
+   *   it with the declared models a TypeScript `type_name` renames renamed and the members excluded
+   *   from TypeScript omitted.
    * @param context - the generator version, stamped into every file's header.
    * @returns the generated and runtime files, formatted.
    * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape
@@ -69,7 +78,7 @@ export class TypeScriptWriter implements ITargetWriter {
    */
   async write(sdkModel: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
     const [unwritableShape] = this.findUnwritableShapes(sdkModel);
-    const model = this.parts.namingOverrideService.applyTypeNameOverrides(sdkModel);
+    const model = this.toWrittenModel(sdkModel);
     if (unwritableShape !== undefined) {
       throw new UnwritableSdkModelException(
         typescriptTarget,

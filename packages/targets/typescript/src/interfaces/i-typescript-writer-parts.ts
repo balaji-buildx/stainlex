@@ -2,6 +2,7 @@ import type { IFormatter } from '@stainlex/writer-kit';
 
 import type { ClientFileService } from '../services/client-file.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
+import type { MemberExclusionService } from '../services/member-exclusion.service.js';
 import type { NamingOverrideService } from '../services/naming-override.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { ResourceIndexFileService } from '../services/resource-index-file.service.js';
@@ -39,4 +40,6 @@ export interface ITypeScriptWriterParts {
   unwritableShapeFinderService: UnwritableShapeFinderService;
   /** Renames the declared models a TypeScript `type_name` renames, before anything is written. */
   namingOverrideService: NamingOverrideService;
+  /** Omits the properties, body fields and union variants excluded from TypeScript. */
+  memberExclusionService: MemberExclusionService;
 }

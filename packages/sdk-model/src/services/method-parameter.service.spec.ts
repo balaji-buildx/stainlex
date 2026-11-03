@@ -23,6 +23,7 @@ import { MethodParameterService } from './method-parameter.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
@@ -37,7 +38,7 @@ const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const propertyExtensionService = new PropertyExtensionService(
   schemaDiagnosticService,
-  new SchemaExtensionService(schemaDiagnosticService),
+  new SchemaExtensionService(schemaDiagnosticService, new TargetAttributeService()),
 );
 const methodParameterService = new MethodParameterService({
   typeReferenceService,

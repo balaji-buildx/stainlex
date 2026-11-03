@@ -118,10 +118,10 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
     },
   },
   {
+    // The fixture's schema also sets both skips, so `skip` wins and the only list is ignored (D47).
     name: 'x-stainless-model-only',
     assertField: (model): void => {
-      expect(findWidget(model).excludedTargets).toContain('java');
-      expect(findWidget(model).excludedTargets).not.toContain('typescript');
+      expect(findWidget(model).excludedTargets).toEqual(['python', 'go']);
     },
   },
   {

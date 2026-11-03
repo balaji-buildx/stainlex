@@ -233,6 +233,11 @@ export class UnionModelService {
         variant.jsonPointer,
         context,
       ),
+      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
+        variant.written,
+        variant.jsonPointer,
+        context,
+      ),
       namingOverrides: this.schemaExtensionService.readVariantNamingOverrides(
         variant.type,
         variant.written,

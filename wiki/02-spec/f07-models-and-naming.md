@@ -29,6 +29,15 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
   - Alternatively, the value is a model object with `openapi_uri` (required), `deduplicate`,
     `force_generation` (default false), `force_params_generation`, `param_model`, `skip`, `only` and
     `deprecated`.
+  - `skip` and `only` resolve as a resource's and a method's do (F6, D47): `skip` wins over `only`, and
+    `Unsupported/SkipAndOnly` (Warning) is raised where both are set. The model's schema carries them too,
+    as `x-stainless-skip`, `x-stainless-model-skip` and `x-stainless-model-only`; the config's and the
+    schema's together give one inclusion, so a model whose config sets `only` and whose schema sets a
+    skip is excluded by the skip alone. The same three extensions on a property or a union variant
+    exclude it from the listed targets. TypeScript omits an excluded property, body field or variant
+    from its types, params types and test values, and keeps one that only other targets skip (for
+    example Anthropic's `anyOf` variants skipped for `go` and `cli`). A union all of whose variants
+    TypeScript omits is UNCONFIRMED.
   - `deprecated` is a message or a per-language map; the map's `default` is the message of every
     language it does not list, and a map with no `default` deprecates only the languages it lists
     (UNCONFIRMED, D38). The config wins over the schema's `deprecated: true` and its

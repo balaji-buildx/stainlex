@@ -1,0 +1,342 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import type { IOutputFile } from '@stainlex/writer-kit';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+import { compileStrictly } from './typescript-compile.spec-support.js';
+
+const context = { generatorVersion: '0.0.0-test' };
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { typeScriptWriter } = createTypescriptModule();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-target-inclusion-'));
+
+/** The target-inclusion extensions each part of the spec carries; every part is plain in the plain spec. */
+interface ISpecInclusions {
+  /** Lines added to the `Widget` schema, indented six spaces. */
+  widget?: string;
+  /** Lines added to the `Widget.internal_code` property, indented ten spaces. */
+  internalCode?: string;
+  /** Lines added to the `Gadget.hidden` property, indented ten spaces. */
+  hidden?: string;
+  /** Lines added to the request body's `secret` property, indented sixteen spaces. */
+  secret?: string;
+  /** Lines added to the `Widget.shape` first object variant, indented twelve spaces. */
+  firstVariant?: string;
+  /** Lines added to the `Widget.shape` second object variant, indented twelve spaces. */
+  secondVariant?: string;
+  /** The `widget` model entry of the config; the bare schema name by default. */
+  widgetEntry?: string;
+  /** The `list` method entry of the config; its shorthand by default. */
+  listMethod?: string;
+}
+
+/** One build: the SDK model, what the writer wrote and every finding. */
+interface IBuild {
+  model: ISdkModel;
+  files: readonly IOutputFile[];
+  diagnostics: readonly IDiagnostic[];
+}
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/**
+ * Writes the spec: a widget with an internal property and a union of two object variants, a gadget
+ * with a hidden property, a list method and a create method whose body has a secret field.
+ *
+ * @param inclusions - the extensions each part carries.
+ * @returns the spec text.
+ */
+function widgetSpec(inclusions: ISpecInclusions): string {
+  return `openapi: 3.0.3
+info: { title: Widgets, version: 1.0.0 }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Widget:
+      type: object
+${inclusions.widget ?? ''}      properties:
+        id:
+          type: string
+        internal_code:
+          type: string
+${inclusions.internalCode ?? ''}        shape:
+          anyOf:
+            - type: object
+              properties:
+                radius: { type: number }
+${inclusions.firstVariant ?? ''}            - type: object
+              properties:
+                side: { type: number }
+${inclusions.secondVariant ?? ''}    Gadget:
+      type: object
+      required: [id, hidden]
+      properties:
+        id:
+          type: string
+        hidden:
+          type: string
+${inclusions.hidden ?? ''}paths:
+  /widgets:
+    get:
+      responses:
+        '200':
+          description: The widget.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Widget' } } }
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, secret, gadget]
+              properties:
+                name:
+                  type: string
+                secret:
+                  type: string
+${inclusions.secret ?? ''}                gadget:
+                  $ref: '#/components/schemas/Gadget'
+      responses:
+        '200':
+          description: The widget.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Widget' } } }
+`;
+}
+
+/**
+ * Builds a spec through the real pipeline and writes its TypeScript SDK.
+ *
+ * @param inclusions - the extensions and config entries the build carries.
+ * @returns the SDK model, the files written and every finding.
+ */
+async function buildWidgets(inclusions: ISpecInclusions = {}): Promise<IBuild> {
+  const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
+  const specPath = join(directory, 'openapi.yml');
+  const configPath = join(directory, 'stainless.yml');
+  writeFileSync(specPath, widgetSpec(inclusions));
+  writeFileSync(
+    configPath,
+    [
+      'organization: { name: acme }',
+      'environments: { production: https://api.acme.example }',
+      'client_settings:',
+      '  opts:',
+      '    token: { type: string, auth: { security_scheme: BearerAuth } }',
+      'targets:',
+      '  typescript: { package_name: acme }',
+      'resources:',
+      '  widgets:',
+      `    models: { widget: ${inclusions.widgetEntry ?? 'Widget'}, gadget: Gadget }`,
+      '    methods:',
+      `      list: ${inclusions.listMethod ?? 'get /widgets'}`,
+      '      create: post /widgets',
+      '',
+    ].join('\n'),
+  );
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [specPath],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the widget spec did not load');
+  }
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
+    },
+    collector,
+  );
+  return {
+    model,
+    files: await typeScriptWriter.write(model, context),
+    diagnostics: collector.list(),
+  };
+}
+
+/** Reads one written file. */
+function contentOf(files: readonly IOutputFile[], path: string): string {
+  return files.find((file) => file.path === path)?.content ?? '';
+}
+
+/** Lists the codes of the findings. */
+function codesOf(diagnostics: readonly IDiagnostic[]): string[] {
+  return diagnostics.map(({ code }) => code);
+}
+
+/** Lists where the findings of one code are located in the spec. */
+function pointersOf(diagnostics: readonly IDiagnostic[], code: string): Array<string | undefined> {
+  return diagnostics
+    .filter((diagnostic) => diagnostic.code === code)
+    .map(({ location }) => location.spec?.jsonPointer);
+}
+
+const widgetsPath = 'src/resources/widgets.ts';
+const widgetsTestPath = 'tests/api-resources/widgets.test.ts';
+
+describe('one target-inclusion rule on every placement (D47, F6, F7)', () => {
+  it('a model with skip [go] and only [go, typescript] excludes go only, as a method with the same keys does', async () => {
+    const { model, files, diagnostics } = await buildWidgets({
+      widgetEntry:
+        "{ openapi_uri: '#/components/schemas/Widget', skip: [go], only: [go, typescript] }",
+      listMethod: '{ endpoint: get /widgets, skip: [go], only: [go, typescript] }',
+    });
+    const widgets = model.resources.find(({ name }) => name === 'widgets');
+
+    expect(model.models.find(({ name }) => name === 'Widget')?.excludedTargets).toEqual(['go']);
+    expect(widgets?.methods.find(({ name }) => name === 'list')?.excludedTargets).toEqual(['go']);
+    expect(codesOf(diagnostics).filter((code) => code === 'Unsupported/SkipAndOnly')).toEqual([
+      'Unsupported/SkipAndOnly',
+      'Unsupported/SkipAndOnly',
+    ]);
+    expect(contentOf(files, widgetsPath)).toContain('export interface Widget {');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it('a model whose schema says skip [go] and only [go, typescript] excludes go only, with one Unsupported/SkipAndOnly', async () => {
+    const { model, diagnostics } = await buildWidgets({
+      widget: '      x-stainless-skip: [go]\n      x-stainless-model-only: [go, typescript]\n',
+    });
+
+    expect(model.models.find(({ name }) => name === 'Widget')?.excludedTargets).toEqual(['go']);
+    expect(codesOf(diagnostics).filter((code) => code === 'Unsupported/SkipAndOnly')).toEqual([
+      'Unsupported/SkipAndOnly',
+    ]);
+  });
+
+  it('a model whose config sets only and whose schema sets skip is excluded by skip alone', async () => {
+    const { model, diagnostics } = await buildWidgets({
+      widget: '      x-stainless-model-skip: [python]\n',
+      widgetEntry: "{ openapi_uri: '#/components/schemas/Widget', only: [typescript] }",
+    });
+
+    expect(model.models.find(({ name }) => name === 'Widget')?.excludedTargets).toEqual(['python']);
+    expect(codesOf(diagnostics).filter((code) => code === 'Unsupported/SkipAndOnly')).toEqual([
+      'Unsupported/SkipAndOnly',
+    ]);
+  });
+
+  it('x-stainless-skip [typescript] on a property omits it from the interface, the params type and the test value', async () => {
+    const { files, model, diagnostics } = await buildWidgets({
+      internalCode: '          x-stainless-skip: [typescript]\n',
+      hidden: '          x-stainless-skip: [node]\n',
+      secret: '                  x-stainless-skip: [typescript]\n',
+    });
+    const widgets = contentOf(files, widgetsPath);
+
+    expect(
+      model.models
+        .find(({ name }) => name === 'Widget')
+        ?.properties.find(({ wireName }) => wireName === 'internal_code')?.excludedTargets,
+    ).toEqual(['typescript']);
+    expect(widgets).toContain('export interface Widget {\n  id?: string;\n');
+    expect(widgets).not.toContain('internal_code');
+    expect(widgets).toContain('export interface Gadget {\n  id: string;\n}');
+    expect(widgets).toContain(
+      'export interface WidgetCreateParams {\n  name: string;\n\n  gadget: Gadget;\n}',
+    );
+    expect(widgets).not.toContain('secret');
+    expect(contentOf(files, widgetsTestPath)).toContain(
+      "await client.widgets.create({ name: 'name', gadget: { id: 'id' } });",
+    );
+    expect(contentOf(files, widgetsTestPath)).not.toContain('hidden');
+    expect(contentOf(files, widgetsTestPath)).not.toContain('secret');
+    expect(codesOf(diagnostics)).not.toContain('Config/NotYetHonoured');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it('x-stainless-skip [go, cli] on a union variant keeps it in TypeScript', async () => {
+    const plain = await buildWidgets();
+    const { files, model, diagnostics } = await buildWidgets({
+      firstVariant: '              x-stainless-skip: [go, cli]\n',
+    });
+    const shape = model.models
+      .find(({ name }) => name === 'Widget')
+      ?.properties.find(({ wireName }) => wireName === 'shape')?.type;
+
+    expect(shape).toMatchObject({
+      kind: 'union',
+      variants: [{ excludedTargets: ['go', 'cli'] }, { excludedTargets: [] }],
+    });
+    expect(files).toEqual(plain.files);
+    expect(codesOf(diagnostics)).not.toContain('Config/NotYetHonoured');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it('x-stainless-skip [typescript] on a union variant omits it from the union', async () => {
+    const plain = await buildWidgets();
+    const { files, diagnostics } = await buildWidgets({
+      firstVariant: '              x-stainless-skip: [typescript]\n',
+    });
+
+    expect(contentOf(plain.files, widgetsPath)).toContain(
+      'shape?: Widget.UnionVariant0 | Widget.UnionVariant1;',
+    );
+    expect(contentOf(plain.files, widgetsPath)).toContain('radius?: number;');
+    expect(contentOf(files, widgetsPath)).toContain('shape?: Widget.UnionVariant1;');
+    expect(contentOf(files, widgetsPath)).toContain('side?: number;');
+    expect(contentOf(files, widgetsPath)).not.toContain('radius');
+    expect(codesOf(diagnostics)).not.toContain('Config/NotYetHonoured');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it('a schema that sets skip and only is excluded by skip, with one Unsupported/SkipAndOnly where it is written', async () => {
+    const { model, diagnostics } = await buildWidgets({
+      internalCode:
+        '          x-stainless-skip: [go]\n          x-stainless-model-only: [typescript]\n',
+    });
+
+    expect(
+      model.models
+        .find(({ name }) => name === 'Widget')
+        ?.properties.find(({ wireName }) => wireName === 'internal_code')?.excludedTargets,
+    ).toEqual(['go']);
+    expect(pointersOf(diagnostics, 'Unsupported/SkipAndOnly')).toEqual([
+      '/components/schemas/Widget/properties/internal_code',
+    ]);
+  });
+
+  it('a malformed x-stainless-skip on a property is Model/XStainlessInvalidSyntax and excludes nothing', async () => {
+    const { model, diagnostics } = await buildWidgets({
+      internalCode: '          x-stainless-skip: [klingon]\n',
+    });
+
+    expect(
+      model.models
+        .find(({ name }) => name === 'Widget')
+        ?.properties.find(({ wireName }) => wireName === 'internal_code')?.excludedTargets,
+    ).toEqual([]);
+    expect(pointersOf(diagnostics, 'Model/XStainlessInvalidSyntax')).toEqual([
+      '/components/schemas/Widget/properties/internal_code/x-stainless-skip',
+    ]);
+  });
+});

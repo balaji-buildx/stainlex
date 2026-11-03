@@ -30,7 +30,7 @@ const computedConfigurabilities: readonly string[] = ['computed', 'computed_opti
 /**
  * Reads the extensions a property's (or a parameter's) schema hands to the SDK model for a later
  * feature to act on (F8, D31): its pagination purpose (F13) and its Terraform attribute (F29); and a
- * property's deprecation.
+ * property's deprecation and excluded targets.
  *
  * @remarks
  * - A property's deprecation is read from the schema as written, so a `$ref` property is not
@@ -61,17 +61,22 @@ export class PropertyExtensionService {
    * @param node - the property's schema.
    * @param jsonPointer - the schema's pointer, where its findings are located.
    * @param context - the spec and the collector.
-   * @returns its pagination purpose, deprecation and Terraform attribute.
+   * @returns its pagination purpose, deprecation, excluded targets and Terraform attribute.
    */
   readPropertyExtensions(
     node: OpenApiSchemaNode,
     jsonPointer: string,
     context: ISpecContext,
-  ): Pick<IPropertyModel, 'paginationPurpose' | 'deprecation' | 'terraform'> {
+  ): Pick<IPropertyModel, 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'> {
     return {
       paginationPurpose: this.readPaginationPurpose(node, jsonPointer, context),
       deprecation: this.schemaExtensionService.readDeprecation(
         typeof node === 'boolean' ? undefined : node,
+        jsonPointer,
+        context,
+      ),
+      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
+        node,
         jsonPointer,
         context,
       ),

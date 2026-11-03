@@ -52,10 +52,11 @@ function scopeOf(
 /** A property's pointer and carried extensions, when neither matters to the test. */
 const carriedNone: Pick<
   IPropertyModel,
-  'specPointer' | 'paginationPurpose' | 'deprecation' | 'terraform'
+  'specPointer' | 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'
 > = {
   specPointer: '',
   paginationPurpose: null,
+  excludedTargets: [],
   deprecation: null,
   terraform: null,
 };

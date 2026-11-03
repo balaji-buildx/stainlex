@@ -98,6 +98,7 @@ export class BodyParameterService {
       isDefaultSent: false,
       paginationPurpose: null,
       deprecation: null,
+      excludedTargets: [],
     };
   }
 
@@ -140,6 +141,7 @@ export class BodyParameterService {
       isDefaultSent: false,
       paginationPurpose: property.paginationPurpose,
       deprecation: property.deprecation,
+      excludedTargets: property.excludedTargets,
     }));
     return { parameters, bodyParameterName: null, composedModels: body.composedModels };
   }

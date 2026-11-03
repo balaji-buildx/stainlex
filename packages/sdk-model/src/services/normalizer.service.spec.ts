@@ -18,6 +18,7 @@ import { ModelNamingService } from './model-naming.service.js';
 import { NormalizerService } from './normalizer.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 import { UnionModelService } from './union-model.service.js';
 
@@ -30,7 +31,10 @@ const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const modelNamingService = new ModelNamingService();
-const schemaExtensionService = new SchemaExtensionService(schemaDiagnosticService);
+const schemaExtensionService = new SchemaExtensionService(
+  schemaDiagnosticService,
+  new TargetAttributeService(),
+);
 const normalizerService = new NormalizerService({
   editionService: configModule.editionService,
   specPointerService: openapiModule.specPointerService,

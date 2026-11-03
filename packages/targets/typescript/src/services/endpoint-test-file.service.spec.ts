@@ -118,6 +118,7 @@ function buildParameter(
     isDefaultSent: false,
     paginationPurpose: null,
     deprecation: null,
+    excludedTargets: [],
   };
 }
 
@@ -327,6 +328,7 @@ describe('EndpointTestFileService', () => {
           isRequired: true,
           description: null,
           paginationPurpose: null,
+          excludedTargets: [],
           deprecation: null,
           terraform: null,
         },
@@ -337,6 +339,7 @@ describe('EndpointTestFileService', () => {
           isRequired: false,
           description: null,
           paginationPurpose: null,
+          excludedTargets: [],
           deprecation: null,
           terraform: null,
         },
@@ -409,6 +412,7 @@ describe('EndpointTestFileService', () => {
           isRequired: true,
           description: null,
           paginationPurpose: null,
+          excludedTargets: [],
           deprecation: null,
           terraform: null,
         },
@@ -419,6 +423,7 @@ describe('EndpointTestFileService', () => {
           isRequired: false,
           description: null,
           paginationPurpose: null,
+          excludedTargets: [],
           deprecation: null,
           terraform: null,
         },

@@ -1,4 +1,10 @@
-import { isJsonObject, type ITargetsConfig, languageNames } from '@stainlex/config';
+import {
+  isJsonArray,
+  isJsonObject,
+  type ITargetsConfig,
+  type JsonValue,
+  languageNames,
+} from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { OpenApiSchemaNode } from '@stainlex/openapi';
 
@@ -12,9 +18,11 @@ import type { INamingOverrideModel } from '../interfaces/i-naming-override-model
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
+import type { ITargetInclusion } from '../interfaces/i-target-inclusion.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { TargetAttributeService } from './target-attribute.service.js';
 
 /** A name category of `x-stainless-naming`, such as `type_name`: a snake_case word, never a number. */
 const nameCategoryPattern = /^[a-z][a-z0-9_]*$/;
@@ -22,13 +30,16 @@ const nameCategoryPattern = /^[a-z][a-z0-9_]*$/;
 /** The pointer of a `oneOf` or `anyOf` entry: a union variant, which carries what its type cannot. */
 const unionVariantPointerPattern = /\/(?:oneOf|anyOf)\/\d+$/;
 
+/** The extensions that skip a schema's placement, each `true` or a language list. */
+const skipExtensionNames = ['x-stainless-skip', 'x-stainless-model-skip'] as const;
+
 /** The target whose overrides would change generated output in phase 1: the one with a writer. */
 const writtenTarget: keyof ITargetsConfig = 'typescript';
 
 /**
  * Reads the extensions any schema carries, wherever it sits (F7, F8, F21): `x-stainless-naming`, the
- * per-language name overrides, `x-stainless-typescript-use-array-suffix` and the deprecation of a
- * schema or an operation.
+ * per-language name overrides, `x-stainless-typescript-use-array-suffix`, the deprecation of a
+ * schema or an operation, and the targets a schema is excluded from.
  *
  * @remarks
  * - A deprecation is `deprecated: true`, with its `x-stainless-deprecation-message` or `''`. A
@@ -52,12 +63,97 @@ const writtenTarget: keyof ITargetsConfig = 'typescript';
  *   erratum 33-R2, ruling R15). On another kind of schema nothing is named, so it changes nothing.
  *   On a declared model's schema its effect is UNCONFIRMED, and the extension scan reports it as
  *   not honoured there.
+ * - The targets a schema is excluded from: `x-stainless-skip` and `x-stainless-model-skip` (`true` or
+ *   a language list) and `x-stainless-model-only` (a language list), read on a declared model's
+ *   schema, a property's and a union variant's. They resolve as a resource's `skip` and `only` do,
+ *   in the config reference's language order with `node` read as `typescript`: `skip` wins over
+ *   `only` (D47). A malformed extension is `Model/XStainlessInvalidSyntax` and ignored.
  */
 export class SchemaExtensionService {
   /**
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
+   * @param targetAttributeService - resolves the targets a schema is excluded from.
    */
-  constructor(private readonly schemaDiagnosticService: SchemaDiagnosticService) {}
+  constructor(
+    private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly targetAttributeService: TargetAttributeService,
+  ) {}
+
+  /**
+   * Reads the target inclusion a schema's extensions give it.
+   *
+   * @param node - the schema as written, if there is one.
+   * @param jsonPointer - where it is written; a malformed extension is reported under it.
+   * @param context - the spec and the collector.
+   * @returns its `skip`, from `x-stainless-skip` and `x-stainless-model-skip`, and its `only`, from
+   *   `x-stainless-model-only`; a key the schema does not set stays unset.
+   */
+  readInclusion(
+    node: OpenApiSchemaNode | undefined,
+    jsonPointer: string,
+    context: ISpecContext,
+  ): ITargetInclusion {
+    const schema = typeof node === 'object' ? node : undefined;
+    const skips = skipExtensionNames.map((name) => {
+      const skip = this.readSkipExtension(schema?.[name], `${jsonPointer}/${name}`, context);
+      return skip === undefined ? {} : { skip };
+    });
+    const only = this.readOnlyExtension(
+      schema?.['x-stainless-model-only'],
+      `${jsonPointer}/x-stainless-model-only`,
+      context,
+    );
+    return this.targetAttributeService.mergeInclusions(
+      ...skips,
+      only === undefined ? {} : { only },
+    );
+  }
+
+  /**
+   * Resolves the targets a property or union variant is excluded from by its schema's extensions.
+   *
+   * @param node - the property's or variant's schema as written.
+   * @param jsonPointer - where it is written, which locates the findings.
+   * @param context - the spec and the collector.
+   * @returns the targets, in the config reference's order; `Unsupported/SkipAndOnly` (Warning) is
+   *   raised once when the schema sets both.
+   */
+  resolveExcludedTargets(
+    node: OpenApiSchemaNode | undefined,
+    jsonPointer: string,
+    context: ISpecContext,
+  ): string[] {
+    return this.targetAttributeService.resolveExcludedTargets(
+      this.readInclusion(node, jsonPointer, context),
+      [],
+      () => {
+        this.schemaDiagnosticService.report(context, {
+          code: 'Unsupported/SkipAndOnly',
+          severity: DiagnosticSeverity.warning,
+          message: 'This schema sets both skip and only, so only skip applies.',
+          jsonPointer,
+          fix: 'Remove only, or remove skip.',
+        });
+      },
+    );
+  }
+
+  /**
+   * Reports a malformed `x-stainless-*` model extension, which is ignored.
+   *
+   * @param jsonPointer - the extension's pointer.
+   * @param problem - what is wrong, as a sentence opening.
+   * @param context - the spec and the collector.
+   */
+  reportInvalidSyntax(jsonPointer: string, problem: string, context: ISpecContext): void {
+    this.schemaDiagnosticService.report(context, {
+      code: 'Model/XStainlessInvalidSyntax',
+      severity: DiagnosticSeverity.warning,
+      message: `${problem}, so it is ignored.`,
+      jsonPointer,
+      fix: null,
+    });
+  }
 
   /**
    * Reads a schema's `x-stainless-naming`.
@@ -308,7 +404,56 @@ export class SchemaExtensionService {
     });
   }
 
+  /** Reads a `true`-or-language-list skip extension; `false` and an absent value are unset. */
+  private readSkipExtension(
+    value: JsonValue | undefined,
+    jsonPointer: string,
+    context: ISpecContext,
+  ): boolean | readonly string[] | undefined {
+    if (value === undefined || value === false) {
+      return undefined;
+    }
+    if (value === true || this.isLanguageList(value)) {
+      return value;
+    }
+    this.reportInvalidSyntax(
+      jsonPointer,
+      `${jsonPointer.split('/').at(-1) ?? ''} must be true or a list of languages`,
+      context,
+    );
+    return undefined;
+  }
+
+  /** Reads a language-list `only` extension. */
+  private readOnlyExtension(
+    value: JsonValue | undefined,
+    jsonPointer: string,
+    context: ISpecContext,
+  ): readonly string[] | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+    if (this.isLanguageList(value)) {
+      return value;
+    }
+    this.reportInvalidSyntax(
+      jsonPointer,
+      'x-stainless-model-only must be a list of languages',
+      context,
+    );
+    return undefined;
+  }
+
+  /** Whether an extension value, read from an untrusted spec, really is a list of known languages. */
+  private isLanguageList(value: JsonValue): value is readonly string[] {
+    return (
+      isJsonArray(value) &&
+      value.every((item) => typeof item === 'string' && languageNames.includes(item))
+    );
+  }
+
   /** Reports a misshapen part of the extension, which is skipped. */
+
   private reportShape(jsonPointer: string, expected: string, context: ISpecContext): void {
     this.schemaDiagnosticService.report(context, {
       code: 'OAS/ExtensionShapeInvalid',

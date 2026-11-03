@@ -84,6 +84,7 @@ const text: IPrimitiveTypeReference = {
 const carriedNone = {
   specPointer: '',
   paginationPurpose: null,
+  excludedTargets: [],
   deprecation: null,
   terraform: null,
 };
@@ -320,6 +321,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
             isDefaultSent: false,
             paginationPurpose: null,
             deprecation: null,
+            excludedTargets: [],
           },
         ],
         paramsTypeName: 'ThingCreateParams',
@@ -377,6 +379,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           discriminatorValue: null,
           deprecation: null,
           reference: null,
+          excludedTargets: [],
           namingOverrides: [],
         },
         {
@@ -385,6 +388,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           discriminatorValue: null,
           deprecation: null,
           reference: null,
+          excludedTargets: [],
           namingOverrides: [],
         },
       ],
@@ -426,6 +430,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           discriminatorValue: null,
           deprecation: null,
           reference: null,
+          excludedTargets: [],
           namingOverrides: [],
         },
         {
@@ -434,6 +439,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           discriminatorValue: null,
           deprecation: null,
           reference: null,
+          excludedTargets: [],
           namingOverrides: [],
         },
       ],

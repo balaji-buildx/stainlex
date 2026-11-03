@@ -54,6 +54,7 @@ function buildUnion(...types: readonly TypeReference[]): IUnionTypeReference {
       discriminatorValue: null,
       deprecation: null,
       reference: null,
+      excludedTargets: [],
       namingOverrides: [],
     })),
     discriminatorProperty: null,

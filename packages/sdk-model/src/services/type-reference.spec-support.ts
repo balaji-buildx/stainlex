@@ -13,6 +13,7 @@ import { PrimitiveModelService } from './primitive-model.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
 import { TypeReferenceService } from './type-reference.service.js';
 import { UnionModelService } from './union-model.service.js';
 
@@ -26,7 +27,10 @@ import { UnionModelService } from './union-model.service.js';
 export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeReferenceService {
   const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
   const modelNamingService = new ModelNamingService();
-  const schemaExtensionService = new SchemaExtensionService(schemaDiagnosticService);
+  const schemaExtensionService = new SchemaExtensionService(
+    schemaDiagnosticService,
+    new TargetAttributeService(),
+  );
   const unionModelService = new UnionModelService(
     modelNamingService,
     schemaDiagnosticService,

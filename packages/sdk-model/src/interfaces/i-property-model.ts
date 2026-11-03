@@ -30,6 +30,12 @@ export interface IPropertyModel {
    * names (F8).
    */
   deprecation: IDeprecationModel | null;
+  /**
+   * The targets it is excluded from, by its schema's `x-stainless-skip`, `x-stainless-model-skip` and
+   * `x-stainless-model-only`, in the config reference's order with `node` read as `typescript`;
+   * empty when it is written for every target. A writer omits it from its types and test values.
+   */
+  excludedTargets: readonly string[];
   /** What its Terraform extensions say, or `null` when it has none (D31: carried only). */
   terraform: ITerraformPropertyModel | null;
 }

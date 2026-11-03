@@ -288,6 +288,7 @@ export class MethodParameterService {
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
         deprecation: null,
+        excludedTargets: [],
         ...propertyExtensionService.readParameterExtensions(
           parameter,
           resolved,

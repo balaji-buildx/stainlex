@@ -8,6 +8,7 @@ import { ClientShapeService } from './services/client-shape.service.js';
 import { ComposedTypeService } from './services/composed-type.service.js';
 import { IndexSignatureService } from './services/index-signature.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
+import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { NamingOverrideService } from './services/naming-override.service.js';
 import { NamingOverrideShapeService } from './services/naming-override-shape.service.js';
@@ -42,7 +43,6 @@ import { UnwritableShapeFinderService } from './services/unwritable-shape-finder
  */
 export function createTypescriptModule(): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
-  const namingOverrideService = new NamingOverrideService(typeScriptNamingService);
   const sourceFileRendererService = new SourceFileRendererService();
   const [typeDeclarationService, endpointTestFileService, typeShapeService, typePositionService] =
     createTypeServices(
@@ -96,7 +96,8 @@ export function createTypescriptModule(): ITypescriptModule {
       typeScriptNamingService,
       typeShapeService,
     ),
-    namingOverrideService,
+    namingOverrideService: new NamingOverrideService(typeScriptNamingService),
+    memberExclusionService: new MemberExclusionService(),
   });
   return { typeScriptWriter, prettierFormatter };
 }

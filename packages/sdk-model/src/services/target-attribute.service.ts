@@ -1,10 +1,4 @@
-import {
-  type IMethodConfig,
-  type IResourceConfig,
-  isJsonObject,
-  type JsonValue,
-  languageNames,
-} from '@stainlex/config';
+import { isJsonObject, type JsonValue, languageNames } from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
@@ -13,19 +7,21 @@ import {
 
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import type { IDeprecationModel } from '../interfaces/i-deprecation-model.js';
+import type { ITargetInclusion } from '../interfaces/i-target-inclusion.js';
 
 /** The key of a `deprecated` map that holds the message for every language it does not list. */
 const defaultMessageKey = 'default';
 
 /**
- * Reads the per-target attributes the config gives a model, resource or method: the targets it is
- * excluded from (`skip`, `only`) and its deprecation (`deprecated`) (F6, F7).
+ * Reads the per-target attributes the config gives a model, resource or method, and a schema gives a
+ * property or union variant: the targets it is excluded from (`skip`, `only`) and its deprecation
+ * (`deprecated`) (F6, F7).
  *
  * @remarks
  * Targets are the config reference's language names, in its order, with `node` folded into
  * `typescript`, so `excludedTargets` reads the same whoever built it and a writer compares one
- * spelling. The model reader (`ModelAttributeService`) uses the `skip` and `only` readers here too, so
- * models, resources and methods read a language list the same way. The extension readers
+ * spelling. `resolveExcludedTargets` is the one resolver of `skip` and `only`, whoever carries them
+ * (D47): `skip` wins over `only` for models, resources, methods, properties and union variants. The extension readers
  * (`ModelExtensionService`, `MethodExtensionService`) read the same keys from untrusted JSON with
  * `readText`, `readTextList` and `readDeprecated` (ruling M53).
  */
@@ -68,40 +64,78 @@ export class TargetAttributeService {
   }
 
   /**
-   * Resolves the targets a resource or method is excluded from.
+   * Resolves the targets a placement is excluded from: the one rule for models, resources, methods,
+   * properties and union variants (D47).
    *
-   * @param config - the resource's or method's config, with its `skip` and `only`.
-   * @param inheritedTargets - the targets its parent resource is excluded from.
-   * @param location - where a `Unsupported/SkipAndOnly` finding is located: the entry's key.
-   * @param collector - receives `Unsupported/SkipAndOnly` (Warning) when both are set.
+   * @param inclusion - the placement's `skip` and `only`.
+   * @param inheritedTargets - the targets its parent is excluded from.
+   * @param reportConflict - raises the `Unsupported/SkipAndOnly` finding where the placement is
+   *   located; called when both `skip` and `only` are set.
    * @returns its own excluded targets and the inherited ones, in the config reference's order.
    * @remarks
    * When both `skip` and `only` are set, `skip` wins and `only` is ignored, as F6 specifies, and the
-   * Warning says so.
+   * Warning says so. The docs state no scope for the rule, so every placement follows it.
    */
   resolveExcludedTargets(
-    config: IResourceConfig | IMethodConfig,
+    inclusion: ITargetInclusion,
     inheritedTargets: readonly string[],
-    location: IDiagnosticLocation,
-    collector: DiagnosticCollector,
+    reportConflict: () => void,
   ): string[] {
-    const hasSkip = config.skip !== undefined;
-    if (hasSkip && config.only !== undefined) {
-      collector.add({
-        code: 'Unsupported/SkipAndOnly',
-        severity: DiagnosticSeverity.warning,
-        message: `${location.config?.keyPath ?? 'This entry'} sets both skip and only, so only skip applies.`,
-        location,
-        target: null,
-        fix: 'Remove only, or remove skip.',
-      });
+    const hasSkip = inclusion.skip !== undefined;
+    if (hasSkip && inclusion.only !== undefined) {
+      reportConflict();
     }
     const excluded = [
       ...inheritedTargets,
-      ...this.readSkip(config.skip),
-      ...(hasSkip ? [] : this.readOnly(config.only)),
+      ...this.readSkip(inclusion.skip),
+      ...(hasSkip ? [] : this.readOnly(inclusion.only)),
     ].map((language) => nodeTargetSynonyms[language] ?? language);
     return this.listTargets().filter((target) => excluded.includes(target));
+  }
+
+  /**
+   * Raises `Unsupported/SkipAndOnly` for a config entry that sets both.
+   *
+   * @param location - the entry's location: its key.
+   * @param collector - receives the Warning.
+   */
+  reportSkipAndOnly(location: IDiagnosticLocation, collector: DiagnosticCollector): void {
+    collector.add({
+      code: 'Unsupported/SkipAndOnly',
+      severity: DiagnosticSeverity.warning,
+      message: `${location.config?.keyPath ?? 'This entry'} sets both skip and only, so only skip applies.`,
+      location,
+      target: null,
+      fix: 'Remove only, or remove skip.',
+    });
+  }
+
+  /**
+   * Merges the inclusions two or more carriers give one placement, such as a model's config and its
+   * schema's extensions.
+   *
+   * @param inclusions - the carriers' inclusions.
+   * @returns the one inclusion that excludes every target any carrier excludes: skips add up (`true`
+   *   wins), and the languages every `only` names are kept. A key no carrier sets stays unset.
+   */
+  mergeInclusions(...inclusions: readonly ITargetInclusion[]): ITargetInclusion {
+    const skips = inclusions.flatMap(({ skip }) => (skip === undefined ? [] : [skip]));
+    const onlys = inclusions.flatMap(({ only }) => (only === undefined ? [] : [only]));
+    const keptByOnly = onlys.map((only) =>
+      only.map((language) => nodeTargetSynonyms[language] ?? language),
+    );
+    return {
+      ...(skips.length === 0
+        ? {}
+        : { skip: skips.includes(true) ? true : skips.flatMap((skip) => this.readSkip(skip)) }),
+      ...(onlys.length === 0
+        ? {}
+        : {
+            only: this.listTargets().filter((target) =>
+              keptByOnly.every((kept) => kept.includes(target)),
+            ),
+          }),
+    };
   }
 
   /**

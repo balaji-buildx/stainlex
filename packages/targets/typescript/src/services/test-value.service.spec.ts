@@ -109,6 +109,7 @@ const text: IPrimitiveTypeReference = {
 const carriedNone = {
   specPointer: '',
   paginationPurpose: null,
+  excludedTargets: [],
   deprecation: null,
   terraform: null,
 };
@@ -181,6 +182,7 @@ describe('TestValueService', () => {
       discriminatorValue,
       reference: null,
       deprecation: null,
+      excludedTargets: [],
       type: {
         kind: TypeReferenceKind.object,
         properties: [
@@ -227,6 +229,7 @@ describe('TestValueService', () => {
           discriminatorValue: null,
           deprecation: null,
           reference: null,
+          excludedTargets: [],
           namingOverrides: [],
         },
         {
@@ -235,6 +238,7 @@ describe('TestValueService', () => {
           discriminatorValue: null,
           deprecation: null,
           reference: null,
+          excludedTargets: [],
           namingOverrides: [],
         },
       ],
@@ -323,6 +327,7 @@ describe('TestValueService', () => {
             discriminatorValue: null,
             deprecation: null,
             reference: null,
+            excludedTargets: [],
             namingOverrides: [],
           },
         ],
@@ -417,6 +422,7 @@ describe('TestValueService', () => {
           discriminatorValue: null,
           deprecation: null,
           reference: null,
+          excludedTargets: [],
           namingOverrides: [],
         });
         const union = (variants: IUnionVariantModel[]): IUnionTypeReference => ({

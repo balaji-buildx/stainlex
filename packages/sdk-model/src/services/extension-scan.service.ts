@@ -23,6 +23,12 @@ const stainlessExtensionPrefix = 'x-stainless-';
 /** A component schema's pointer: `/components/schemas/<name>`, and nothing beneath it. */
 const componentSchemaPointerPattern = /^\/components\/schemas\/[^/]+$/;
 
+/** The nodes, beside a declared model's schema, that `x-stainless-skip` and its siblings exclude (D47). */
+const targetInclusionSiteKinds: readonly SpecNodeKind[] = [
+  SpecNodeKind.property,
+  SpecNodeKind.unionVariant,
+];
+
 /** The nodes, beside a declared model's schema, whose deprecation the SDK model reads (F6, F8). */
 const deprecationSiteKinds: readonly SpecNodeKind[] = [
   SpecNodeKind.operation,
@@ -285,22 +291,21 @@ export class ExtensionScanService {
   ): boolean {
     const schemaPointer = this.parts.extensionValueService.toReplacedPointer(site.nodePointer);
     const isDeclaredModelSchema = context.writtenModelReferences.includes(`#${schemaPointer}`);
-    switch (scope) {
-      case HonouredExtensionScope.anywhere:
-        return true;
-      case HonouredExtensionScope.componentSchema:
-        return componentSchemaPointerPattern.test(schemaPointer);
-      case HonouredExtensionScope.declaredModelSchema:
-        return isDeclaredModelSchema;
-      case HonouredExtensionScope.deprecationPlacement:
-        return this.isDeprecationSite(site, isDeclaredModelSchema);
-      case HonouredExtensionScope.paramsTypeName:
-        return this.isParamsTypeName(site, placements);
-      case HonouredExtensionScope.requestMediaType:
-        return site.kind === SpecNodeKind.requestBodyMediaType;
-      case HonouredExtensionScope.undeclaredSchema:
-        return !isDeclaredModelSchema;
-    }
+    const isWithinScopeByScope: Readonly<Record<HonouredExtensionScope, boolean>> = {
+      [HonouredExtensionScope.anywhere]: true,
+      [HonouredExtensionScope.componentSchema]: componentSchemaPointerPattern.test(schemaPointer),
+      [HonouredExtensionScope.declaredModelSchema]: isDeclaredModelSchema,
+      [HonouredExtensionScope.deprecationPlacement]: this.isDeprecationSite(
+        site,
+        isDeclaredModelSchema,
+      ),
+      [HonouredExtensionScope.targetInclusionPlacement]:
+        isDeclaredModelSchema || targetInclusionSiteKinds.includes(site.kind),
+      [HonouredExtensionScope.paramsTypeName]: this.isParamsTypeName(site, placements),
+      [HonouredExtensionScope.requestMediaType]: site.kind === SpecNodeKind.requestBodyMediaType,
+      [HonouredExtensionScope.undeclaredSchema]: !isDeclaredModelSchema,
+    };
+    return isWithinScopeByScope[scope];
   }
 
   /** Whether a node reads a deprecation: a declared model's schema, an operation, a property or a variant. */

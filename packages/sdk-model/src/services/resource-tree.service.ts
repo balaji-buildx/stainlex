@@ -99,8 +99,9 @@ export class ResourceTreeService {
     const excludedTargets = this.targetAttributeService.resolveExcludedTargets(
       config ?? {},
       inheritedTargets,
-      location,
-      context.collector,
+      () => {
+        this.targetAttributeService.reportSkipAndOnly(location, context.collector);
+      },
     );
     const subresourceTokens = [...keyTokens, 'subresources'];
     const conflictingNames = this.resourceTreeReportService.reportConflicts(
@@ -156,8 +157,12 @@ export class ResourceTreeService {
         excludedTargets: this.targetAttributeService.resolveExcludedTargets(
           config ?? {},
           [],
-          this.resourceTreeReportService.locate(keyTokens, context),
-          context.collector,
+          () => {
+            this.targetAttributeService.reportSkipAndOnly(
+              this.resourceTreeReportService.locate(keyTokens, context),
+              context.collector,
+            );
+          },
         ),
       },
       context,
