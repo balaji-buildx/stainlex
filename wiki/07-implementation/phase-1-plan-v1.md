@@ -311,3 +311,19 @@ APIs building. These corrections are its §9 fixes to this plan.
   each milestone ([D26](../06-decisions/decision-log-phase-1.md)). Read "lithic-node" as that reference.
 - **§8 verification, M1a.** The M1a pipeline is proven end to end by
   `test/e2e/m1a-pipeline.e2e.spec.ts`, beside each feature's named acceptance tests.
+
+## Errata (M1b execution, 2026-11-04)
+
+M1b, real APIs building, closed with [proof plan](phase-1/m1b-proof-plan-v1.md) task 48. These
+corrections record where M1 ended against this plan.
+
+- **§1 and §4, "F1–F8 to their full acceptance criteria".** M1 ends with F1, F2 and F5 `built` and F3,
+  F4, F6, F7 and F8 `in-progress`. What holds each one is owned by M2, M3 or a later phase, and is named
+  on its page (ruling M74; [pending work](../05-roadmap/pending-work.md) §2 and §3).
+- **§5, M2 scope.** M1 pulled parts of the TypeScript halves of F11, F13, F19, F21 and F35 forward from
+  M2 (D29, D30, D41). Their **M1b status** notes say what M2 still owns.
+- **§8 verification, M1b.** M1b is proven end to end by `test/e2e/m1b-real-apis.e2e.spec.ts`: the acme
+  M1 fixture's `stainless.yml` builds with no Error, its SDK compiles, its generated tests pass against
+  Prism, `lint` and `build` agree, and two builds are byte-identical. The Anthropic 0.85.0 parity cases
+  (task 45), the Atoa check outside the repository (task 46) and the
+  [benchmark](phase-1/m1b-benchmark-v1.md) (task 47, numbers provisional) stand beside it.

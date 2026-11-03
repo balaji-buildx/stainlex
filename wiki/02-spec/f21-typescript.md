@@ -177,6 +177,20 @@ surface (`@anthropic-ai/sdk@0.85.0`), each forced by stainlex's own runtime:
   `Symbol.species` to `Promise`, because the runtime's `APIPromise` is executor-based; `has_next_page`
   is checked in `nextPageRequestOptions()`, so `getNextPage()` raises on the last page (F13 contract 4).
 
+**M1b status** (2026-11-04, task 48). M1b wrote in TypeScript the shapes its plans name (tasks 26–44), bar those its rulings moved to M2:
+enums, unions, compositions, params models, index signatures, sub-resource models, naming overrides,
+the array suffix, deprecation, target inclusion, parameters from several places, query styles,
+presence extensions, whole bodies, authentication, pagination and spec-respecting test values. The
+acme M1 fixture's `stainless.yml` builds with no Error, compiles under the SDK's flags and as a
+plain-`strict` consumer (ruling R35), and its generated tests pass against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). The
+Anthropic 0.85.0 parity cases pass (40 passed, 2 skipped; task 45). No unwritable-shape kind is owned
+by M1b any more, checked for every kind by `unwritable-shape-owners.constant.spec.ts` (ruling R29).
+Task 48 wrote the last one, a declared model whose schema is another model, as a type alias
+(UNCONFIRMED, D38, [Q33](../06-decisions/open-questions.md)), and removed the `nonObjectModel` kind. Left for M2: none of acceptance 1–6
+is claimed yet; the shapes refused with owner F21 (M2) (`httpMethod`, `unsafeLocalName`,
+`intersection`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`,
+`nestingDepth`); and parameter descriptions after the `Path param:` prefix ([pending work](../05-roadmap/pending-work.md) §2).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

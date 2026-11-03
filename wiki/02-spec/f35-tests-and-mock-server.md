@@ -130,6 +130,14 @@ reaches the `generated` branch unnoticed.
   `stainlex build` refuses to replace. In M0, build into a directory you do not work in; see the M0
   contract on [F42](f42-stainlex-cli.md).
 
+**M1b status** (2026-11-04, task 48). Test values respect the spec (task 44, above), and the acme M1
+SDK's 18 generated tests pass against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). No `f35-acceptance-N` test exists yet. Left,
+owner F35: the shapes refused as `scalarComposition` and `testValue` (M2); test values from examples
+(M2); a required property that refers back to a model being filled, which is left out of the test
+value with no finding (M2); a scalar composition that only a request body composes (M2); and the
+array test value the pruned benchmark build writes as `{}`, whose fix is in progress (ruling P9;
+[pending work](../05-roadmap/pending-work.md) §1).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),

@@ -172,6 +172,14 @@ the user can iterate item by item across every page, or step through by hand.
 Still to build: Python and Go; the per-item `<Items>Page` type alias the reference declares beside
 each list method; `max_per_page` in docs.
 
+**M1b status** (2026-11-04, task 48). Acceptance 1–5 pass in TypeScript as `f13-acceptance-N`
+(task 43). Acceptance 5 says "in every target", so Python and Go hold it open
+([F22](f22-python.md), [F23](f23-go.md), phase 2). Left for M2, owner F13 ([pending work](../05-roadmap/pending-work.md) §2): the per-item
+`<Items>Page` alias and `max_per_page` in docs; a method a scheme would page but whose response is
+unwrapped (ruling T43-a); the `x-stainless-pagination-property` keys other than `purpose` on a spec
+schema; and an `offset` or `page_number` scheme with `continue_on_empty_items` and no stop field,
+which keeps requesting after the last item.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),

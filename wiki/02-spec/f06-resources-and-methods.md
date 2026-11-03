@@ -179,6 +179,14 @@ whose JSON success response has no schema returns nothing (`APIPromise<void>`) a
 of any media type (erratum 40-R2, evidence CF); every other verb keeps `unknown` with
 `Schema/TypeMissing` (UNCONFIRMED).
 
+**M1b status** (2026-11-04, task 48, `in-progress`, ruling M74). All five acceptance criteria pass as
+`f6-acceptance-N` tests, and every method the acme M1 fixture's `stainless.yml` binds is written in
+TypeScript (`test/e2e/m1b-real-apis.e2e.spec.ts`). What holds F6 at `in-progress`, with its owner:
+- `custom: true` handled as `keep_files`: [F37](f37-custom-code-preservation.md), phase 2. The
+  TypeScript writer refuses a custom resource until then (`customResource`, owner F37 (phase 2));
+- a parameter's own OpenAPI `deprecated` is not read: F6, M2 ([pending work](../05-roadmap/pending-work.md) §2);
+- the response-kind check for a followed `$ref` is a heuristic (task 41): F6, M2 ([pending work](../05-roadmap/pending-work.md) §2).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F4](f04-diagnostics.md),

@@ -33,3 +33,9 @@ M0 has been executed. Each plan above keeps its v1 text and ends with an **Errat
 [foundations errata](m0-foundations-plan-v1.md#errata-m0-execution-2026-10-29),
 [generation errata](m0-generation-plan-v1.md#errata-m0-execution-2026-10-29) and the
 [phase 1 plan errata](../phase-1-plan-v1.md#errata-m0-execution-2026-10-29).
+
+M1a and M1b have been executed on `m1-pipeline`; M1b closed with proof plan task 48 on 2026-11-04,
+before its whole-branch final review. The plans keep their v1 text. The pre-flight rulings above
+override them, and the phase 1 plan records what M1 changed in its
+[M1a errata](../phase-1-plan-v1.md#errata-m1a-execution-2026-11-02) and
+[M1b errata](../phase-1-plan-v1.md#errata-m1b-execution-2026-11-04).

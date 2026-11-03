@@ -259,6 +259,25 @@ TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
   T31-a/b);
 - the four V1/V2 differences that no source pins yet (task 17's rulings above).
 
+**M1b status** (2026-11-04, task 48, `in-progress`, ruling M74). All five acceptance criteria pass, acceptance 5 the two
+ways M1 checks it (phase 1 plan errata): its parity half passes as the parity case `surface.api-md-type-names` (task 45), and the
+synthetic fixture now builds from its own `stainless.yml`: task 48 removed `stainless.buildable.yml`
+(ruling R28). M1b wrote in TypeScript what the M1a note left: enums and unions (tasks 26 and 27),
+properties beside `additionalProperties` (task 30), models under sub-resources (task 31), a declared
+model's `type_name` (task 33), deprecation and target inclusion (tasks 34 and 35), and `deduplicate`
+(task 36). A declared model whose schema collapses to another declared model (a lone `allOf` part, or
+an `anyOf` of the model and `null`) is written as a type alias of it, `export type OnlyCard = Card`
+(task 48; UNCONFIRMED, D38, [Q33](../06-decisions/open-questions.md)). What holds F7 at `in-progress`, each owned by F7 for M2
+([pending work](../05-roadmap/pending-work.md) §2):
+- the TypeScript naming overrides other than a declared model's `type_name` (`namingOverride`);
+- a union all of whose variants TypeScript omits (`emptyUnion`);
+- `param_model`'s conversion helpers: TypeScript swaps in the params model at request positions
+  (task 29) but writes no helper, and no TypeScript form is observed
+  ([Q29](../06-decisions/open-questions.md));
+- a params form for `force_params_generation`, which is read and writes nothing (36-R1).
+
+The four V1/V2 differences no source pins stay as task 17 ruled (Q11, M75).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F3](f03-editions.md), [F5](f05-openapi-transforms.md)

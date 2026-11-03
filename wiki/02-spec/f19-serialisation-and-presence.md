@@ -163,6 +163,15 @@ Task 40 adds whole bodies and non-path positionals:
 
 Not built: `repeat`, `indices` and `dots`, the refused bodies above, and header and cookie parameters (owner F10, F19 (M2)).
 
+**M1b status** (2026-11-04, task 48). The acme M1 fixture's mixed-location, query and body methods
+build and pass their generated tests against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). Left for M2, owner F19 unless named
+([pending work](../05-roadmap/pending-work.md) §2): the `query_settings` formats `repeat`, `indices` and `dots`; `contentSerialisedQuery`,
+and a path parameter serialised with `content`, which is neither reported nor refused; the
+`jsonBodyWithoutFields` bodies; header and cookie parameters (owner F10, F19 (M2));
+`readOnly`/`writeOnly` inside a declared model used in a request and inside a normalizer-V2 shared
+type; and sent defaults on declared-model and composed types, which are not checked against the
+model.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F7](f07-models-and-naming.md), [F8](f08-openapi-extensions.md),

@@ -135,6 +135,16 @@ scheme.
 5. A token endpoint returning 503 twice and then 200 succeeds, after two retries spaced by the F12
    backoff.
 
+**M1b status** (2026-11-04, tasks 42 and 48, `in-progress`). M1b task 42 built TypeScript
+authentication for a bearer scheme, a basic scheme and an API key in a header. It reads
+`scheme_keyword` and `disable_base64` from `x-stainless-auth` (the config's wins) and
+`client_settings.opts.*.auth.role` and `nullable`. Acceptance 1 passes as `f11-acceptance-1`. Several
+schemes without per-endpoint security send every supplied credential, in option order. Two supplied
+schemes that write the same header name are refused as `multipleSecuritySchemes` (ruling T42-b). A
+digest scheme raises `Security/DigestAuthNotSupported` (Warning) and is skipped for TypeScript
+(ruling T42-a). Left, owner F11 (M2): OAuth2, an API key outside a header and per-endpoint security,
+each refused as `securityScheme` or `multipleSecuritySchemes`, and acceptance 2–5 ([pending work](../05-roadmap/pending-work.md) §2).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)

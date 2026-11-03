@@ -1,7 +1,7 @@
 ---
 title: Open questions
 count: 0
-status: Q11–Q29 closed by the Task 25 research, 2026-11-02; Q30 open (Task 27); Q31 open (Task 29); Q32 open (Task 30)
+status: Q11–Q29 closed by the Task 25 research, 2026-11-02; Q30 open (Task 27); Q31 open (Task 29); Q32 open (Task 30); Q33 open (Task 48); reviewed at the M1b close, 2026-11-04
 ---
 
 # Open questions
@@ -117,7 +117,13 @@ is closed the same way.
 | Q30 | Plural initialisms in union variant titles | **Open.** The editions reference shows one example, the title `CustomerPOBox` written `CustomerPoBox`, so a capital run before a lower-case letter splits. No source shows a title with a plural initialism (`URLs`, `APIs`, `iOS`, `Card3DS`) | stainlex writes `UrLs`, `ApIs`, `IOs`, `Card3Ds` (`ModelNamingService.resolveTitleName`, pinned by a test; UNCONFIRMED, D38) | a variant member named differently from Stainless; fixable with `x-stainless-variantName` |
 | Q31 | Do a params model's own fields map their models to params models? | **Open.** No source shows how Stainless writes the fields of a `param_model` target. A model-typed field of a params model (`CardParam.holder`) may name the model its schema names, or that model's own params model | stainlex writes a declared model as its spec authors it, in every position, so `CardParam.holder` is `Person` even when `Person` has a params model; only a reference a request position names is swapped (`TypePositionService`; UNCONFIRMED, D38; pinned by a test) | a request field typed by a params model's own field that Stainless writes differently; fixable by swapping inside params models |
 | Q32 | How does Stainless write an index signature that a property or a composed base's index breaks? | **Open.** `additionalProperties: true` beside properties gives `[k: string]: unknown` (Q19, confirmed). No source shows a typed index that a property, an inherited property or a composed model's own index does not fit | stainlex widens the signature to `T` plus each uncovered property type of the object and of the models it composes, plus `null` for a nullable member and `undefined` for an optional one, so the declarations compile for a plain-`strict` consumer too; a property or extras no widening fits under a composed model's index (an optional child property under a base index without `undefined`, an integer beside string extras) is listed as `intersection`, owner F21 (M2), and so is extras beside a `oneOf` part (`IndexSignatureService`; UNCONFIRMED, D38; pinned by tests). N1 for M2: member types compare as written, so an enum literal against a `string` index is over-refused | an index signature Stainless writes narrower, wider or differently; fixable by changing the widening or the refusal |
+| Q33 | How does Stainless write a declared model whose schema is another declared model? | **Open.** A lone `allOf` part or an `anyOf` of a declared model and `null` collapses to that model. No source shows Stainless's output for such a model. The published Anthropic SDK writes a config alias model as a type alias (`export type MessageStreamEvent = RawMessageStreamEvent`) | stainlex writes `export type OnlyCard = Card` and `export type PrimaryCard = Card \| null` (`TypeDeclarationService.isTypeAliasType`; UNCONFIRMED, D38; pinned by a test). Until M1b task 48 it was refused as `nonObjectModel` | a model Stainless writes as an interface that `extends` the model, or inlines; fixable in `TypeDeclarationService` |
 
 **Recording the supersessions.** The superseded rulings, M14, M24, M30 in part, M55 and M76 in part,
 plus the task 23 and T39 fallbacks, are recorded here. The controller records them in the progress ledger,
 which this research did not edit.
+
+**At the M1b close (2026-11-04, task 48).** M1b closed no further question. The follow-ups Q11–Q29
+named ran in their owning tasks: 27-R2 (task 27), 33-R1, 33-R2 and 33-R3 (task 33), 36-R2 (task 36),
+39-R1 (task 39), 40-R1 and 40-R2 (task 40). Q30–Q32 stay open: no M1b task found a source for them.
+Task 48 added Q33.

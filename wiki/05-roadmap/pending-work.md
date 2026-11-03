@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-02 (end of M1a)
+status: living list, updated 2026-11-04 (M1b close, task 48)
 ---
 
 # Pending work by phase
@@ -34,6 +34,9 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - M66: `workspace status` prints its findings.
   - M75/M76: the shipped fallbacks.
 - [ ] Decide whether to push or merge `m1-pipeline`. It is local only.
+- [ ] At the M1b stop: the items the M1b ledgers flag for the user, among them the rewrite of F7
+  acceptance 2 (task 33), ruling T38-a (the plan's `queryEncoding` field removed) and each task's names
+  to confirm.
 
 ### Engineering
 - [ ] The M1a final whole-branch review on the most capable model, then one fix wave and a scoped
@@ -86,51 +89,59 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 - `$client` methods are ignored for `Model/Recommended`.
 - `listWrittenResources` does an O(n²) path-claim scan.
 - The unmodelled-kind mapper is a two-way ternary.
-- `compileStrictly` patches the runtime tsconfig by string replace.
+- A request body that `$ref`s a component that is not a model is reported at a pointer that does not
+  exist (Task 33 review).
+- A `deduplicate` entry is percent-decoded twice, so one holding `%25` gives an unhelpful
+  `Model/NotFound` (Task 36 re-review, N1).
 
 ---
 
 ## 1. Phase 1 · M1b — real APIs build
 
-**Pulled-forward TypeScript owners** (M1 design §3B):
-- [ ] F19:
-  - `readOnly`/`writeOnly` are left out of inline request and response types (ruling F-d), but not
-    inside a declared model used in a request, nor consistently inside a normalizer-V2 shared type used
-    on both sides of the wire (M1a fix wave, I4);
-  - sent defaults (`x-stainless-useDefault`) on declared-model and composed types are not checked against the
-    model (the `$ref`'d schema is held, but no typed model is built from it); an enum model's default is
-    sent unchecked.
-- [ ] F21 (M2): the SDK model carries no parameter descriptions, so a params field's doc comment is its
-  `Path param:`, `Query param:` or `Body param:` prefix alone. The reference SDK writes the description
-  after the prefix. Also owed: a rename rule for params fields whose local name is reserved or taken
-  (refused today, kind `unsafeLocalName`).
-- [ ] F11: `x-stainless-auth`, the `client_settings` forms and API-key header auth. Writing the auth keyword
-  is refused today.
-- [ ] F6: a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema, is not read
-  (the SDK model's `IParameterModel.deprecation` is `null` for path, query and header parameters). The
-  TypeScript form is F21's; how Stainless marks a deprecated query or header parameter is UNCONFIRMED.
-- [ ] F13: pagination where `x-stainless-pagination-property` changes output, including the keys other than
-  `purpose` (M56).
-- [ ] F21:
-  - `x-stainless-typescript-use-array-suffix` (M55 refuses it today);
-  - enums and unions written as TypeScript unions;
-  - v1 merging a referenced model's union variants (task 17);
-  - TypeScript naming overrides.
+M1b's items landed in tasks 25–48 on `m1-pipeline` (2026-11-02 to 2026-11-04); the M1b close commit
+records where each one went. Its whole-branch final review is still to run (§0). What M1b left for
+later is in §2 and on each feature page's **M1b status** note.
 
-**The rest of M1b:**
-- [ ] The M1 parity cases against Anthropic 0.85.0.
-- [ ] The Atoa check: 41/41 operations with no workarounds, kept outside stainlex in `C:\AtoaWorkspace\atoa-sdk`.
-- [ ] The large-spec benchmark (lint and build time and memory; no hard gate).
-
-**Musts found during M1a:**
-- [ ] Read models declared under sub-resources. 11 of the 17 real corpus configs use them (M41, M43).
-- [ ] Research open questions [Q11–Q15](../06-decisions/open-questions.md) and replace each UNCONFIRMED
-  fallback (M75, M76, D38).
+- [ ] The large-spec benchmark's final numbers. The harness is built (task 47) and its numbers are
+  provisional ([benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md)). The pruned build
+  still fails at the TypeScript lint step on array test values written as `{}`; that test-value fix
+  (ruling P9, F35) is in progress, and the numbers are re-run once it lands.
 
 ---
 
 ## 2. Phase 1 · M2 — runtime contract and the TypeScript target
 
+- [ ] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
+  (ruling F-d), but not inside a declared model used in a request, nor consistently inside a
+  normalizer-V2 shared type used on both sides of the wire (M1a fix wave, I4); and sent defaults
+  (`x-stainless-useDefault`) on declared-model and composed types are not checked against the model,
+  so an enum model's default is sent unchecked.
+- [ ] F19: a path parameter serialised with `content` is neither reported nor refused; the
+  `contentSerialisedQuery` refusal covers query parameters only (Task 38 re-review).
+- [ ] F21 (moved from M1b): the SDK model carries no parameter descriptions, so a params field's doc
+  comment is its `Path param:`, `Query param:` or `Body param:` prefix alone, where the reference SDK
+  writes the description after it; and a rename rule for params fields whose local name is reserved
+  or taken (refused as `unsafeLocalName`).
+- [ ] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2, an API key
+  outside a header, and per-endpoint security, refused as `securityScheme` or
+  `multipleSecuritySchemes`; F11 acceptance 2–5.
+- [ ] F6 (moved from M1b): a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema,
+  is not read (`IParameterModel.deprecation` is `null` for path, query and header parameters). The
+  TypeScript form is F21's; how Stainless marks a deprecated query or header parameter is UNCONFIRMED.
+- [ ] F6: the response-kind check for a followed `$ref` is a heuristic, so a schema holding only
+  `description` with `enum`, `format`, `additionalProperties` or `not` passes as a response (Task 41
+  re-review).
+- [ ] F13 (moved from M1b; task 43 paginates TypeScript): `x-stainless-pagination-property` keys other
+  than `purpose` on a spec schema (`Config/NotYetHonoured`, Note); a method a scheme would page but
+  whose response is unwrapped (`Config/NotYetHonoured`, ruling T43-a); the per-item `<Items>Page`
+  alias; and an `offset` or `page_number` scheme with `continue_on_empty_items` and no stop field,
+  which keeps requesting after the last item (Task 43).
+- [ ] F7 (moved from M1b): the TypeScript naming overrides other than a declared model's `type_name`
+  (`namingOverride`); a union all of whose variants TypeScript omits (`emptyUnion`); `param_model`'s
+  conversion helpers ([Q29](../06-decisions/open-questions.md)); and a params form for
+  `force_params_generation`, which is read but writes nothing (36-R1).
+- [ ] F35: a scalar composition that only a request body composes is not recorded by the test-value
+  render (P5 fix, round 3).
 - [ ] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
   `Config/NotYetHonoured` since M1b task 38; and a query parameter serialised with `content` instead of `style`,
   refused as `contentSerialisedQuery`. Since M1b task 40: a JSON body with no schema, or with properties or
@@ -151,7 +162,9 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
 - [ ] Watch the line caps. The M1a fix wave left every production file at or below 266 of 300 counted
   lines; the closest are `targets-config.schema.ts` (266), `type-reference.service.ts` (279) and
-  `edition.service.ts` (277), which the wave did not touch.
+  `edition.service.ts` (277), which the wave did not touch. At the M1b close, `type-declaration.service.ts`
+  and `sdk-model.module.ts` sit at or near the cap, so the next task that adds a counted line to either
+  splits it first (ruling R33).
 
 ---
 

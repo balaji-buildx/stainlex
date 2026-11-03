@@ -39,6 +39,9 @@ each, F8, which M1a started, and F19, which M1b task 37 started. M1a built F1, F
 an **M1a status** note on what M1a built and what is left, and F42's status note covers M1a too.
 F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where it
 departs from the page; F37's note gives the M0 limit that stands in for it.
+At the M1b close (2026-11-04), F6, F7, F8, F11, F13, F19, F21 and F35 end with an **M1b status** note on
+what M1b built and what holds the page at `in-progress`, with its owner. No status changed: under
+ruling M74 each of them still owns an item for M2 or a later phase.
 
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
