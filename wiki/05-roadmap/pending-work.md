@@ -81,7 +81,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - `x-stainless-naming` categories that are well-formed but unknown are carried unvalidated.
 
 **SDK model and TypeScript writer**
-- A top-level model named `Record` or `Array` shadows the writer's global.
 - `ICustomCasingModel.snake` is unused by `toFileName`.
 - The 3.1 `type: [object, 'null']` plus `x-stainless-empty-object`: confirm the reader sets `isEmptyObject`.
 - An empty-object parameter `$ref` that reaches a declared model through an undeclared alias loses its model
@@ -123,8 +122,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 
 **Musts found during M1a:**
 - [ ] Read models declared under sub-resources. 11 of the 17 real corpus configs use them (M41, M43).
-- [ ] A per-target naming hook. `writerGlobalTypeNames` puts TypeScript knowledge in the neutral model
-  (review §2.1).
 - [ ] Follow loader-resolved `$ref`s that are not `#/components/<section>/<name>` instead of refusing them
   (M72, owner F1).
 - [ ] A per-language `deprecated` map (M20).
