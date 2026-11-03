@@ -2,6 +2,7 @@ import {
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
+  isParameterFilledBySdk,
   mockServerBaseUrl,
   testBaseUrlVariable,
 } from '@stainlex/sdk-model';
@@ -181,13 +182,14 @@ export class EndpointTestFileService {
    */
   private buildArguments(method: IMethodModel, context: ITestValueContext): string[] {
     const positional = method.parameters
-      .filter((parameter) => parameter.isPositional)
+      .filter((parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter))
       .map((parameter) => this.renderParameterValue(parameter, context));
-    const fields = method.parameters.filter(
-      (parameter) =>
-        !parameter.isPositional &&
-        (context.includesOptional || this.typeDeclarationService.isRequiredInSignature(parameter)),
-    );
+    const fields = this.typeDeclarationService
+      .listParamsFields(method.parameters)
+      .filter(
+        (parameter) =>
+          context.includesOptional || this.typeDeclarationService.isRequiredInSignature(parameter),
+      );
     const composedEntries = this.testValueService.renderComposedEntries(
       method.paramsComposedModels,
       fields.map(({ wireName }) => wireName),

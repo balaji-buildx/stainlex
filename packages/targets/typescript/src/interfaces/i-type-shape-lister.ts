@@ -1,4 +1,4 @@
-import type { IObjectTypeReference, TypeReference } from '@stainlex/sdk-model';
+import type { TypeReference } from '@stainlex/sdk-model';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 
 import type { IComposedTypeSource } from './i-composed-type-source.js';
@@ -12,20 +12,6 @@ import type { ITypeScope } from './i-type-scope.js';
  * Passed per call, so the nested-type service does not depend on the lister that uses it.
  */
 export interface ITypeShapeLister {
-  /**
-   * Lists what an object's type would lose: an `x-stainless-empty-object` object, none written
-   * before M1b.
-   *
-   * @param subject - what holds the object, for the descriptions, for example `nested type A.B`.
-   * @param reference - the object.
-   * @param specPointer - the spec node that locates the findings, or `null`.
-   * @returns one shape when the object is an empty object, else none.
-   */
-  listObjectShapes(
-    subject: string,
-    reference: Pick<IObjectTypeReference, 'isEmptyObject'>,
-    specPointer: string | null,
-  ): IUnwritableShape[];
   /**
    * Lists what the types of an object's members cannot hold: its properties' types, then its extra
    * properties' type.

@@ -137,6 +137,7 @@ describe('EnumModelService', () => {
         value: 'only',
         isNullable: false,
         isNominal: false,
+        isAutoFilled: true,
       },
       findings: [],
     });
@@ -200,7 +201,13 @@ describe('EnumModelService', () => {
     const agreeing = await typeSchema({ type: 'string', const: 'a', enum: ['a'] });
 
     expect(mismatch).toEqual({
-      type: { kind: TypeReferenceKind.constant, value: 'a', isNullable: false, isNominal: false },
+      type: {
+        kind: TypeReferenceKind.constant,
+        value: 'a',
+        isNullable: false,
+        isNominal: false,
+        isAutoFilled: false,
+      },
       findings: [['Schema/ConstAndEnumMismatch', DiagnosticSeverity.warning]],
     });
     expect(agreeing.findings).toEqual([]);

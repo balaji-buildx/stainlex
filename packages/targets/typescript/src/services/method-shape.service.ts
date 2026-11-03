@@ -2,8 +2,8 @@ import {
   type ICasingModel,
   type IMethodModel,
   isJsonMediaType,
+  isParameterFilledBySdk,
   ParameterLocation,
-  TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -82,35 +82,23 @@ export class MethodShapeService {
 
   /**
    * Lists the carried F8 fields of a method that would change its TypeScript output before their
-   * owner lands: a parameter whose `default` is sent (F19), a request media type `x-stainless-only`
-   * keeps from TypeScript (F8). Snippets and examples change nothing here.
+   * owner lands: a request media type `x-stainless-only` keeps from TypeScript (F8). Snippets and
+   * examples change nothing here.
    */
   private listCarriedFieldShapes(
     method: IMethodModel,
     shape: MethodShapeFactory,
   ): IUnwritableShape[] {
-    const sentDefaults = method.parameters.filter(
-      ({ isDefaultSent, defaultValue }) => isDefaultSent && defaultValue !== null,
-    );
     const excludedMediaTypes = method.requestMediaTypes.filter(
       ({ mediaType, excludedTargets }) =>
         mediaType === method.requestMediaType && excludedTargets.includes(typescriptTarget),
     );
-    return [
-      ...sentDefaults.map(({ wireName, specPointer }) =>
-        shape(
-          UnwritableShapeKind.sentDefault,
-          `sending the default of ${wireName} (x-stainless-useDefault)`,
-          specPointer,
-        ),
+    return excludedMediaTypes.map(({ mediaType }) =>
+      shape(
+        UnwritableShapeKind.excludedMediaType,
+        `x-stainless-only leaves TypeScript out of ${mediaType}, and choosing another media type is not written yet`,
       ),
-      ...excludedMediaTypes.map(({ mediaType }) =>
-        shape(
-          UnwritableShapeKind.excludedMediaType,
-          `x-stainless-only leaves TypeScript out of ${mediaType}, and choosing another media type is not written yet`,
-        ),
-      ),
-    ];
+    );
   }
 
   /**
@@ -152,32 +140,22 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists the parameters the writer cannot place: a required or soft-required constant, which
-   * Stainless fills in for the caller (F7, F19); a positional parameter outside the path; and params
-   * sent in a header or a cookie, which the parity adaptation keeps out until M2 (F10, F19).
+   * Lists the parameters the writer cannot place: a positional parameter outside the path, and
+   * params, or constants the SDK fills in, sent in a header or a cookie, which the parity
+   * adaptation keeps out until M2 (F10, F19).
    */
   private listParameterShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
     const { parameters } = method;
-    const unplacedLocations = this.typeDeclarationService
-      .listParamsLocations(parameters, method.paramsComposedModels)
-      .filter(
-        (location) =>
-          location !== ParameterLocation.path && !paramsArgumentByLocation.has(location),
-      );
-    return [
+    const sentLocations = [
+      ...this.typeDeclarationService.listParamsLocations(parameters, method.paramsComposedModels),
       ...parameters
-        .filter(
-          (parameter) =>
-            this.typeDeclarationService.isRequiredInSignature(parameter) &&
-            parameter.type.kind === TypeReferenceKind.constant,
-        )
-        .map(({ wireName, specPointer }) =>
-          shape(
-            UnwritableShapeKind.requiredConstant,
-            `required constant parameter '${wireName}'`,
-            specPointer,
-          ),
-        ),
+        .filter((parameter) => isParameterFilledBySdk(parameter))
+        .map(({ location }) => location),
+    ];
+    const unplacedLocations = [...new Set(sentLocations)].filter(
+      (location) => location !== ParameterLocation.path && !paramsArgumentByLocation.has(location),
+    );
+    return [
       ...parameters
         .filter(({ isPositional, location }) => isPositional && location !== ParameterLocation.path)
         .map(({ wireName, location, specPointer }) =>
@@ -222,14 +200,15 @@ export class MethodShapeService {
     const takenNames = new Set([
       ...reservedLocalNames,
       ...parameters
-        .filter(({ isPositional }) => isPositional)
+        .filter((parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter))
         .map(({ wireName }) => this.typeScriptNamingService.toCamelCase(wireName, casing)),
     ]);
-    const locals = parameters.filter(
-      ({ location, isPositional }) =>
-        !isPositional &&
-        (location === ParameterLocation.path || (hasBody && location === ParameterLocation.query)),
-    );
+    const locals = this.typeDeclarationService
+      .listParamsFields(parameters)
+      .filter(
+        ({ location }) =>
+          location === ParameterLocation.path || (hasBody && location === ParameterLocation.query),
+      );
     const shapes: IUnwritableShape[] = [];
     for (const { wireName, specPointer } of locals) {
       const name = this.typeScriptNamingService.toCamelCase(wireName, casing);

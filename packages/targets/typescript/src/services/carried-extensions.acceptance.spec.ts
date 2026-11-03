@@ -295,18 +295,6 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
 
   it.each([
     [
-      'an empty-object model',
-      { widget: '      x-stainless-empty-object: true\n' },
-      UnwritableShapeKind.emptyObject,
-      'F19 (M1b)',
-    ],
-    [
-      'a default the SDK sends',
-      { pageSize: '          x-stainless-useDefault: true\n', pageSizeSchema: ', default: 20' },
-      UnwritableShapeKind.sentDefault,
-      'F19 (M1b)',
-    ],
-    [
       'a media type kept from TypeScript',
       { jsonMediaType: '            x-stainless-only: [python]\n' },
       UnwritableShapeKind.excludedMediaType,

@@ -300,7 +300,12 @@ describe('PaginationService: matching methods to schemes (F13)', () => {
     for (const name of ['list_cards', 'list']) {
       expect(methodOf(model, name).pagination).toEqual({
         schemeName: 'cursor_id_page',
-        itemType: { kind: TypeReferenceKind.model, name: 'Card', isNullable: false },
+        itemType: {
+          kind: TypeReferenceKind.model,
+          name: 'Card',
+          isNullable: false,
+          isEmptyObject: false,
+        },
       });
     }
     expect(methodOf(model, 'retrieve').pagination).toBeNull();

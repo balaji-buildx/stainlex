@@ -1,8 +1,7 @@
 import {
   HttpMethod,
-  type ICasingModel,
   type IMethodModel,
-  type IParameterModel,
+  isParameterFilledBySdk,
   type ISdkModel,
   ParameterLocation,
 } from '@stainlex/sdk-model';
@@ -14,15 +13,9 @@ import {
 } from '../constants/params-argument-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
-import type { SourceFileRendererService } from './source-file-renderer.service.js';
-import type { TypeDeclarationService } from './type-declaration.service.js';
-import type { TypePositionService } from './type-position.service.js';
-import type { TypeScriptNamingService } from './typescript-naming.service.js';
-
-/** A `{name}` segment of a path template. */
-const pathParameterPattern = /\{([^}]+)\}/g;
 
 /**
  * Writes one SDK method as a method of its resource class:
@@ -46,17 +39,10 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  */
 export class ResourceMethodService {
   /**
-   * @param typeScriptNamingService - cases argument and method names.
-   * @param typeDeclarationService - writes argument and response types.
-   * @param typePositionService - builds the request scope the arguments are written in.
-   * @param sourceFileRendererService - writes the method's doc comment.
+   * @param parts - the services that case names, write types, build the request scope, write the
+   *   doc comment, and write how the params reach the request.
    */
-  constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly typeDeclarationService: TypeDeclarationService,
-    private readonly typePositionService: TypePositionService,
-    private readonly sourceFileRendererService: SourceFileRendererService,
-  ) {}
+  constructor(private readonly parts: IResourceMethodParts) {}
 
   /**
    * Builds the class member for one method.
@@ -82,21 +68,28 @@ export class ResourceMethodService {
     clientReference: string,
   ): ITypeScriptMember {
     const { casing } = model;
-    const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
-    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    const requestScope = this.parts.typePositionService.buildScope(
+      TypePosition.request,
+      model.models,
+    );
+    const responseScope = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
+    );
     const subject = `method ${ownerPath}.${method.name}`;
-    const positional = method.parameters.filter((parameter) => parameter.isPositional);
+    const positional = method.parameters.filter(
+      (parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter),
+    );
     const paramsArgument = this.resolveParamsArgument(subject, method);
-    const [statements, entries] = this.renderRequestEntries(
+    const [statements, entries] = this.parts.requestEntryService.renderRequestEntries(
       method,
       paramsArgument,
-      casing,
-      requestScope,
+      { casing, requestScope, isParamsRequired: this.hasRequiredParams(method, requestScope) },
     );
     const signature = [
       ...positional.map(
         (parameter) =>
-          `${this.typeScriptNamingService.toCamelCase(parameter.wireName, casing)}: ${this.typeDeclarationService.renderType(parameter.type, requestScope)}`,
+          `${this.parts.typeScriptNamingService.toCamelCase(parameter.wireName, casing)}: ${this.parts.typeDeclarationService.renderType(parameter.type, requestScope)}`,
       ),
       ...(paramsArgument === null
         ? []
@@ -105,8 +98,8 @@ export class ResourceMethodService {
     ];
     const requestOptions =
       entries.length === 0 ? 'options' : `{ ${[...entries, '...options'].join(', ')} }`;
-    const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
-    const path = this.renderPath(method.path, casing);
+    const methodName = this.parts.typeScriptNamingService.toCamelCase(method.name, casing);
+    const path = this.parts.requestEntryService.renderPath(method, casing, requestScope);
     const request = `${path}, ${requestOptions}`;
     const [returnType, listCall] =
       method.pagination === null
@@ -117,7 +110,7 @@ export class ResourceMethodService {
         ? this.renderRequestCall(clientReference, method, request, responseScope)
         : `${clientReference}.${listCall}`;
     return {
-      docComment: this.sourceFileRendererService.buildDocComment(null, method.deprecation),
+      docComment: this.parts.sourceFileRendererService.buildDocComment(null, method.deprecation),
       code: [
         `${methodName}(${signature.join(', ')}): ${returnType} {`,
         ...statements,
@@ -138,7 +131,7 @@ export class ResourceMethodService {
     const names = methods.flatMap(({ pagination }) =>
       pagination === null
         ? []
-        : [this.typeScriptNamingService.toPascalCase(pagination.schemeName, model.casing)],
+        : [this.parts.typeScriptNamingService.toPascalCase(pagination.schemeName, model.casing)],
     );
     return [...new Set(names)];
   }
@@ -162,11 +155,14 @@ export class ResourceMethodService {
     model: ISdkModel,
   ): [string, string] {
     const { pagination } = method;
-    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    const responseScope = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
+    );
     const itemType =
       pagination === null
         ? 'unknown'
-        : this.typeDeclarationService.renderType(pagination.itemType, responseScope);
+        : this.parts.typeDeclarationService.renderType(pagination.itemType, responseScope);
     const [pageClass] = this.listPageClassNames([method], model);
     const page = `${pageClass ?? ''}<${itemType}>`;
     const call =
@@ -195,7 +191,7 @@ export class ResourceMethodService {
     if (property === null) {
       return `${clientReference}.${method.httpMethod}(${request})`;
     }
-    const key = this.typeScriptNamingService.toPropertyKey(property);
+    const key = this.parts.typeScriptNamingService.toPropertyKey(property);
     const access = key === property ? `obj.${property}` : `obj[${key}]`;
     const optionalMarker = method.isResponseEnvelopePropertyRequired ? '' : '?';
     const envelopeType = `{ ${key}${optionalMarker}: ${this.renderUnwrappedType(method, responseScope)} }`;
@@ -223,7 +219,7 @@ export class ResourceMethodService {
     }
     return (
       method.responseTypeName ??
-      this.typeDeclarationService.renderType(method.responseType, responseScope)
+      this.parts.typeDeclarationService.renderType(method.responseType, responseScope)
     );
   }
 
@@ -232,7 +228,7 @@ export class ResourceMethodService {
    * field travels there, else `params`, which the request destructures.
    */
   private resolveParamsArgument(subject: string, method: IMethodModel): string | null {
-    const locations = this.typeDeclarationService.listParamsLocations(
+    const locations = this.parts.typeDeclarationService.listParamsLocations(
       method.parameters,
       method.paramsComposedModels,
     );
@@ -244,7 +240,7 @@ export class ResourceMethodService {
       (candidate) =>
         candidate !== ParameterLocation.path && !paramsArgumentByLocation.has(candidate),
     );
-    const argument = this.typeDeclarationService.isParamsDestructured(locations)
+    const argument = this.parts.typeDeclarationService.isParamsDestructured(locations)
       ? mixedParamsArgument
       : paramsArgumentByLocation.get(location);
     if (unplaced.length > 0 || argument === undefined) {
@@ -258,81 +254,18 @@ export class ResourceMethodService {
   }
 
   /**
-   * Writes how the params argument reaches the request: the statements that destructure a `params`
-   * argument, and the request options it adds. Path fields build the path, so they are only
-   * destructured; with a body the query fields go in `query` and the rest is the `body`; without
-   * one the rest is the `query`.
-   *
-   * @param method - the method.
-   * @param paramsArgument - the params argument's name, or `null` when there is none.
-   * @param casing - the casing of the local names the path uses.
-   * @param requestScope - the scope that says whether the params argument is required.
-   * @returns the statements, then the options, in order, without `...options`.
-   */
-  private renderRequestEntries(
-    method: IMethodModel,
-    paramsArgument: string | null,
-    casing: ICasingModel,
-    requestScope: ITypeScope,
-  ): [string[], string[]] {
-    if (paramsArgument !== mixedParamsArgument) {
-      return [[], paramsArgument === null ? [] : [paramsArgument]];
-    }
-    const fields = method.parameters.filter((parameter) => !parameter.isPositional);
-    const pathBindings = this.renderBindings(fields, ParameterLocation.path, casing);
-    const queryBindings = this.renderBindings(fields, ParameterLocation.query, casing);
-    const hasBody =
-      method.paramsComposedModels.length > 0 ||
-      fields.some(({ location }) => location === ParameterLocation.body);
-    const source = this.hasRequiredParams(method, requestScope) ? 'params' : 'params ?? {}';
-    const destructure = (names: readonly string[]): string[] => [
-      `const { ${names.join(', ')} } = ${source};`,
-    ];
-    if (hasBody) {
-      const queryEntries =
-        queryBindings.length === 0 ? [] : [`query: { ${queryBindings.join(', ')} }`];
-      return [
-        destructure([...pathBindings, ...queryBindings, '...body']),
-        [...queryEntries, 'body'],
-      ];
-    }
-    return queryBindings.length === 0
-      ? [destructure(pathBindings), []]
-      : [destructure([...pathBindings, '...query']), ['query']];
-  }
-
-  /**
-   * Writes the destructuring bindings of the fields that travel in one place: the property key,
-   * renamed to the camelCased local the path uses when the two differ (`account_id: accountID`).
-   */
-  private renderBindings(
-    fields: readonly IParameterModel[],
-    location: ParameterLocation,
-    casing: ICasingModel,
-  ): string[] {
-    return fields
-      .filter((parameter) => parameter.location === location)
-      .map(({ wireName }) => {
-        const key = this.typeScriptNamingService.toPropertyKey(wireName);
-        const name = this.typeScriptNamingService.toCamelCase(wireName, casing);
-        return key === name ? key : `${key}: ${name}`;
-      });
-  }
-
-  /**
    * Whether the caller must pass the params argument: one of its fields is required or
    * soft-required, whether the method's own or one of the declared models its body composes.
    */
   private hasRequiredParams(method: IMethodModel, requestScope: ITypeScope): boolean {
     return (
-      this.typeDeclarationService.hasRequiredComposedProperty(
+      this.parts.typeDeclarationService.hasRequiredComposedProperty(
         method.paramsComposedModels,
         requestScope,
       ) ||
-      method.parameters.some(
-        (parameter) =>
-          !parameter.isPositional && this.typeDeclarationService.isRequiredInSignature(parameter),
-      )
+      this.parts.typeDeclarationService
+        .listParamsFields(method.parameters)
+        .some((parameter) => this.parts.typeDeclarationService.isRequiredInSignature(parameter))
     );
   }
 
@@ -360,20 +293,5 @@ export class ResourceMethodService {
     return this.hasRequiredParams(method, requestScope)
       ? `${paramsArgument}: ${paramsTypeName}`
       : `${paramsArgument}: ${paramsTypeName} | null | undefined = {}`;
-  }
-
-  /**
-   * Writes the path: a string literal, or a template that percent-encodes each path parameter.
-   */
-  private renderPath(path: string, casing: ICasingModel): string {
-    if (!path.includes('{')) {
-      return JSON.stringify(path);
-    }
-    const template = path.replace(
-      pathParameterPattern,
-      (_segment, wireName: string) =>
-        `\${encodeURIComponent(${this.typeScriptNamingService.toCamelCase(wireName, casing)})}`,
-    );
-    return `\`${template}\``;
   }
 }

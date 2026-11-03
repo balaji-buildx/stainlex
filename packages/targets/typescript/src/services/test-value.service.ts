@@ -337,7 +337,14 @@ export class TestValueService {
           definition.aliasOf === null
             ? this.collectEntries(definition, insideModel, null)
             : this.collectModelEntries(
-                [{ kind: TypeReferenceKind.model, name: definition.aliasOf, isNullable: false }],
+                [
+                  {
+                    kind: TypeReferenceKind.model,
+                    name: definition.aliasOf,
+                    isNullable: false,
+                    isEmptyObject: false,
+                  },
+                ],
                 insideModel,
               );
         own.forEach((entry, key) => entries.set(key, entry));

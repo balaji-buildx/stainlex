@@ -164,7 +164,6 @@ export class NestedTypeDeclarationService {
               ),
             ]
           : []),
-        ...lister.listObjectShapes(subject, object, specPointer),
         ...lister.listMemberTypeShapes(subject, object, specPointer),
       ];
     });

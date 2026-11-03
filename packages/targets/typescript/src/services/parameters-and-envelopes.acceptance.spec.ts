@@ -230,15 +230,17 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
-  it('lists a soft-required constant parameter, as it lists a required one', async () => {
+  it('fills a soft-required x-stainless-const parameter in and leaves it out of the signature', async () => {
     const model = await buildModel(['      kinds: get /accounts/kinds']);
+    const files = await typeScriptWriter.write(model, context);
+    const accounts = contentOf(files, 'src/resources/accounts.ts');
 
-    expect(
-      requireShape(
-        typeScriptWriter.findUnwritableShapes(model),
-        UnwritableShapeKind.requiredConstant,
-      ).description,
-    ).toMatch(/required constant parameter 'kind'/);
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(accounts).toContain('kinds(options?: RequestOptions): APIPromise<void> {');
+    expect(accounts).toContain(
+      "return this._client.get('/accounts/kinds', { query: { kind: 'checking' }, ...options });",
+    );
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
 
   it('writes a path parameter in the params object under settings.positional_params false', async () => {

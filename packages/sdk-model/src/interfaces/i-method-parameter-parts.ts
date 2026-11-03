@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { BodyParameterService } from '../services/body-parameter.service.js';
+import type { DefaultValueService } from '../services/default-value.service.js';
 import type { PropertyExtensionService } from '../services/property-extension.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
 
@@ -19,6 +20,8 @@ export interface IMethodParameterParts {
   keyPathService: KeyPathService;
   /** Reads each parameter schema's extensions. */
   propertyExtensionService: PropertyExtensionService;
+  /** Checks a sent default against the parameter's type. */
+  defaultValueService: DefaultValueService;
   /** Writes and locates each parameter schema's pointer. */
   specPointerService: SpecPointerService;
   /** Builds the request body's parameters. */

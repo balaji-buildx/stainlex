@@ -84,6 +84,7 @@ export class EnumModelService {
         value,
         isNullable: schema.nullable === true,
         isNominal: schema['x-stainless-nominal'] === true,
+        isAutoFilled: false,
       };
     }
     this.reportNonScalarMember(context, `${jsonPointer}/const`);
@@ -130,6 +131,7 @@ export class EnumModelService {
         value: onlyValue,
         isNullable,
         isNominal: schema['x-stainless-nominal'] === true,
+        isAutoFilled: true,
       };
     }
     this.reportMemberCount(schema, scalarValues.length, jsonPointer, context);

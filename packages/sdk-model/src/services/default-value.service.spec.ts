@@ -1,0 +1,151 @@
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import { describe, expect, it } from 'vitest';
+
+import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
+
+/** The config: one `things` resource whose `list` method the spec's operation binds. */
+const thingsConfig = `organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  things:
+    methods:
+      list: get /things
+`;
+
+/**
+ * Writes a spec whose `get /things` has the query parameters given, each as a flow mapping line.
+ *
+ * @param parameters - the parameter lines, indented eight spaces by this function.
+ * @returns the spec text.
+ */
+function thingsSpec(parameters: readonly string[], schemas = ''): string {
+  return `openapi: 3.1.0
+info: { title: Things, version: 1.0.0 }
+components:
+  schemas:
+${schemas === '' ? '    Unused: { type: string }\n' : schemas}paths:
+  /things:
+    get:
+      parameters:
+${parameters.map((line) => `        - ${line}`).join('\n')}
+      responses: { '204': { description: ok } }
+`;
+}
+
+/** The InvalidDefault findings, as `[severity, pointer]`. */
+function findInvalidDefaults(
+  diagnostics: readonly IDiagnostic[],
+): Array<[DiagnosticSeverity, string | undefined]> {
+  return diagnostics
+    .filter(({ code }) => code === 'OAS/InvalidDefault')
+    .map(({ severity, location }) => [severity, location.spec?.jsonPointer]);
+}
+
+/** The one parameter of `things.list`. */
+function buildParameter(
+  method: IMethodModel | undefined,
+  wireName: string,
+): IParameterModel | undefined {
+  return method?.parameters.find((parameter) => parameter.wireName === wireName);
+}
+
+describe('DefaultValueService, through x-stainless-useDefault (F19)', () => {
+  it.each([
+    ['an integer default on an integer', '{ type: integer }', '10', 10],
+    ['an enum member on an enum', '{ type: string, enum: [asc, desc] }', 'asc', 'asc'],
+    [
+      'a string array on an array of strings',
+      '{ type: array, items: { type: string } }',
+      '[a, b]',
+      ['a', 'b'],
+    ],
+    [
+      'an object with declared keys',
+      '{ type: object, properties: { id: { type: string } } }',
+      '{ id: x }',
+      { id: 'x' },
+    ],
+  ])('keeps %s', async (_title, schema, value, expected) => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      thingsSpec([
+        `{ name: probe, in: query, x-stainless-useDefault: true, schema: { allOf: [${schema}], default: ${value} } }`,
+      ]),
+      thingsConfig,
+    );
+    const probe = buildParameter(model.resources[0]?.methods[0], 'probe');
+
+    expect(findInvalidDefaults(diagnostics)).toEqual([]);
+    expect(probe?.isDefaultSent).toBe(true);
+    expect(probe?.defaultValue).toEqual(expected);
+  });
+
+  it.each([
+    [
+      'a string default on an integer',
+      '{ type: integer, default: ten }',
+      '/paths/~1things/get/parameters/0/schema/default',
+    ],
+    [
+      'a fractional default on an integer',
+      '{ type: integer, default: 1.5 }',
+      '/paths/~1things/get/parameters/0/schema/default',
+    ],
+    [
+      'a value that is not an enum member',
+      '{ type: string, enum: [asc, desc], default: up }',
+      '/paths/~1things/get/parameters/0/schema/default',
+    ],
+    [
+      'an array item of the wrong type',
+      '{ type: array, items: { type: integer }, default: [1, b] }',
+      '/paths/~1things/get/parameters/0/schema/default',
+    ],
+    [
+      'an object key the schema does not declare',
+      '{ type: object, properties: { id: { type: string } }, additionalProperties: false, default: { name: x } }',
+      '/paths/~1things/get/parameters/0/schema/default',
+    ],
+  ])('ignores %s with OAS/InvalidDefault at the default', async (_title, schema, pointer) => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      thingsSpec([`{ name: probe, in: query, x-stainless-useDefault: true, schema: ${schema} }`]),
+      thingsConfig,
+    );
+    const probe = buildParameter(model.resources[0]?.methods[0], 'probe');
+
+    expect(findInvalidDefaults(diagnostics)).toEqual([[DiagnosticSeverity.note, pointer]]);
+    expect(probe?.defaultValue).toBeNull();
+    expect(probe?.isDefaultSent).toBe(true);
+  });
+
+  it('locates the finding at the default of the schema a $ref names', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      thingsSpec(
+        [
+          "{ name: probe, in: query, x-stainless-useDefault: true, schema: { $ref: '#/components/schemas/Limit' } }",
+        ],
+        '    Limit: { type: integer, default: ten }\n',
+      ),
+      thingsConfig,
+    );
+
+    expect(findInvalidDefaults(diagnostics)).toEqual([
+      [DiagnosticSeverity.note, '/components/schemas/Limit/default'],
+    ]);
+    expect(buildParameter(model.resources[0]?.methods[0], 'probe')?.defaultValue).toBeNull();
+  });
+
+  it('carries a default that is not sent without checking it', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      thingsSpec(['{ name: probe, in: query, schema: { type: integer, default: ten } }']),
+      thingsConfig,
+    );
+
+    expect(findInvalidDefaults(diagnostics)).toEqual([]);
+    expect(buildParameter(model.resources[0]?.methods[0], 'probe')).toMatchObject({
+      defaultValue: 'ten',
+      isDefaultSent: false,
+    });
+  });
+});

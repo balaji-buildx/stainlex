@@ -198,7 +198,12 @@ describe('models and naming (F7)', () => {
     const accounts = model.resources.find((resource) => resource.name === 'accounts');
     const responseOf = (methodName: string): unknown =>
       accounts?.methods.find((method) => method.name === methodName)?.responseType;
-    const accountReference = { kind: TypeReferenceKind.model, name: 'Account', isNullable: false };
+    const accountReference = {
+      kind: TypeReferenceKind.model,
+      name: 'Account',
+      isNullable: false,
+      isEmptyObject: false,
+    };
     const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
 
     expect(responseOf('retrieve')).toEqual(accountReference);
@@ -261,13 +266,24 @@ describe('models and naming (F7)', () => {
         .find((resource) => resource.name === 'accounts')
         ?.methods.map(({ name, responseType }) => [name, responseType]),
     ).toEqual([
-      ['retrieve', { kind: TypeReferenceKind.model, name: 'Account', isNullable: false }],
-      ['create', { kind: TypeReferenceKind.model, name: 'Account', isNullable: false }],
+      [
+        'retrieve',
+        { kind: TypeReferenceKind.model, name: 'Account', isNullable: false, isEmptyObject: false },
+      ],
+      [
+        'create',
+        { kind: TypeReferenceKind.model, name: 'Account', isNullable: false, isEmptyObject: false },
+      ],
       [
         'list',
         expect.objectContaining({
           kind: TypeReferenceKind.array,
-          items: { kind: TypeReferenceKind.model, name: 'Account', isNullable: false },
+          items: {
+            kind: TypeReferenceKind.model,
+            name: 'Account',
+            isNullable: false,
+            isEmptyObject: false,
+          },
         }),
       ],
     ]);
@@ -488,7 +504,7 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     }
     const arrayOf = (name: string): TypeReference => ({
       kind: TypeReferenceKind.array,
-      items: { kind: TypeReferenceKind.model, name, isNullable: false },
+      items: { kind: TypeReferenceKind.model, name, isNullable: false, isEmptyObject: false },
       minItems: null,
       maxItems: null,
       isNullable: false,

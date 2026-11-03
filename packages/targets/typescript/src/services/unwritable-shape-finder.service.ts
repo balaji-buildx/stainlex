@@ -107,7 +107,7 @@ export class UnwritableShapeFinderService {
       this.parts;
     const requestScope = typePositionService.changePosition(responseScope, TypePosition.request);
     const subject = `method ${ownerPath}.${method.name}`;
-    const fields = method.parameters.filter(({ isPositional }) => !isPositional);
+    const fields = typeDeclarationService.listParamsFields(method.parameters);
     return [
       ...methodShapeService.listMethodShapes(ownerPath, method, model.casing),
       ...typeShapeService.listNestingShapes(
@@ -145,7 +145,7 @@ export class UnwritableShapeFinderService {
     const { typeDeclarationService, typeShapeService, typePositionService } = this.parts;
     const responseScope = typePositionService.changePosition(requestScope, TypePosition.response);
     const { specPointer, responseType, paramsTypeName, paramsComposedModels } = method;
-    const fields = method.parameters.filter(({ isPositional }) => !isPositional);
+    const fields = typeDeclarationService.listParamsFields(method.parameters);
     const paramsSource = {
       properties: typeDeclarationService.toParamsProperties(fields),
       additionalProperties: null,
@@ -212,7 +212,6 @@ export class UnwritableShapeFinderService {
     }
     const declared = `response type ${responseTypeName}`;
     return [
-      ...typeShapeService.listObjectShapes(declared, responseType, specPointer),
       ...typeShapeService.listMemberTypeShapes(declared, responseType, specPointer),
       ...nestedShapes,
     ];
@@ -234,8 +233,7 @@ export class UnwritableShapeFinderService {
 
   /**
    * Lists what a written model cannot be written with: the TypeScript naming overrides TypeScript
-   * refuses (F7), and, for a model that is no alias, a schema that is another model or an empty
-   * object, what a type alias of an enum, constant, primitive, array or union cannot hold, the parts
+   * refuses (F7), and, for a model that is no alias, a schema that is another model, what a type alias of an enum, constant, primitive, array or union cannot hold, the parts
    * an interface would drop, and its properties' types.
    */
   private listModelShapes(definition: IModelDefinition, scope: ITypeScope): IUnwritableShape[] {
@@ -275,17 +273,11 @@ export class UnwritableShapeFinderService {
     }
     if (nonObjectType !== null) {
       return [
-        nonObjectType.kind === TypeReferenceKind.object
-          ? toUnwritableShape(
-              UnwritableShapeKind.emptyObject,
-              specPointer,
-              `${subject}: an x-stainless-empty-object model`,
-            )
-          : toUnwritableShape(
-              UnwritableShapeKind.nonObjectModel,
-              specPointer,
-              `${subject}: a declared model whose schema is a ${nonObjectType.kind}, not an object or a type alias`,
-            ),
+        toUnwritableShape(
+          UnwritableShapeKind.nonObjectModel,
+          specPointer,
+          `${subject}: a declared model whose schema is a ${nonObjectType.kind}, not an object or a type alias`,
+        ),
       ];
     }
     return this.listObjectModelShapes(definition, subject, specPointer, scope);

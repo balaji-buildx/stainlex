@@ -260,7 +260,7 @@ export class ResourceTypeDeclarationService {
     if (paramsTypeName === null) {
       return [];
     }
-    const fields = parameters.filter((parameter) => !parameter.isPositional);
+    const fields = this.typeDeclarationService.listParamsFields(parameters);
     return [
       this.typeDeclarationService.buildParamsDeclaration(
         paramsTypeName,

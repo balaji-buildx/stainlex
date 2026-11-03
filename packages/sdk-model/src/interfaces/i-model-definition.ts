@@ -38,8 +38,7 @@ export interface IModelDefinition {
   /**
    * The model's type when its schema is not an object (a union, an enum, a constant, a scalar, an
    * array or another model), or `null` for an object model, whose type is its properties. An
-   * `x-stainless-empty-object` schema is here too, as the object it is (`isEmptyObject`), because an
-   * interface of no properties would not say it is deliberately empty (F19).
+   * `x-stainless-empty-object` schema is an object model of no properties (F19).
    */
   nonObjectType: TypeReference | null;
   /** The schema's `description`, or `null` when it has none. */

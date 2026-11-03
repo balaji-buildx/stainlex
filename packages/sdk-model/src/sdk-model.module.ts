@@ -33,6 +33,7 @@ import { PaginationPurposeCheckService } from './services/pagination-purpose-che
 import { PaginationSchemeService } from './services/pagination-scheme.service.js';
 import { PaginationService } from './services/pagination.service.js';
 import { PrimitiveModelService } from './services/primitive-model.service.js';
+import { DefaultValueService } from './services/default-value.service.js';
 import { PropertyExtensionService } from './services/property-extension.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
 import { MethodBindingService } from './services/method-binding.service.js';
@@ -239,6 +240,7 @@ function createResourceTreeService(
       typeReferenceService,
       keyPathService,
       propertyExtensionService: shared.propertyExtensionService,
+      defaultValueService: new DefaultValueService(shared.schemaDiagnosticService),
       specPointerService,
       bodyParameterService: new BodyParameterService(
         typeReferenceService,

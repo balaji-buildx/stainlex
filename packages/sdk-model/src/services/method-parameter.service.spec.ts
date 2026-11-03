@@ -16,6 +16,7 @@ import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
+import { DefaultValueService } from './default-value.service.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
 import { BodyParameterService } from './body-parameter.service.js';
@@ -44,6 +45,7 @@ const methodParameterService = new MethodParameterService({
   typeReferenceService,
   keyPathService,
   propertyExtensionService,
+  defaultValueService: new DefaultValueService(schemaDiagnosticService),
   specPointerService: openapiModule.specPointerService,
   bodyParameterService: new BodyParameterService(
     typeReferenceService,

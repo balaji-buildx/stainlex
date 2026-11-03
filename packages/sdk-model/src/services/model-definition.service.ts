@@ -127,7 +127,7 @@ export class ModelDefinitionService {
       );
       return { ...noObjectFields, nonObjectType };
     }
-    if (type.kind !== TypeReferenceKind.object || type.isEmptyObject) {
+    if (type.kind !== TypeReferenceKind.object) {
       return { ...noObjectFields, nonObjectType: type };
     }
     const { additionalProperties, composedModels, unmergedTypes } = type;

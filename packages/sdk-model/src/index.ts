@@ -6,6 +6,10 @@ export {
 } from './constants/mock-server-address.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
 export { isJsonMediaType, jsonMediaType } from './constants/openapi.constant.js';
+export {
+  isParameterFilledBySdk,
+  isParameterRequiredInSignature,
+} from './constants/parameter-presence.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { PaginationKind } from './enums/pagination-kind.enum.js';

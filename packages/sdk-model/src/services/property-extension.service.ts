@@ -180,34 +180,25 @@ export class PropertyExtensionService {
    * @param parameter - the parameter.
    * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
    * @param context - the schema context, whose declared models a `$ref` may name.
-   * @param schemaPointer - where the parameter's own schema is written.
    * @returns the schema to type the parameter from. When it is a `$ref` to a declared model, the
-   *   reference is kept and the flag is refused with `Config/NotYetHonoured` (Error), because
-   *   inlining the model would lose its name and a model type carries no empty-object mark (F19).
+   *   reference is kept with the flag beside it, so the type is the model by name with
+   *   `isEmptyObject` set (F19, M58): inlining the model would lose its name.
    */
   applyParameterEmptyObject(
     parameter: IOpenApiParameter,
     resolved: IOpenApiSchema | null,
     context: ISchemaContext,
-    schemaPointer: string,
   ): IOpenApiSchema | undefined {
     const { schema } = parameter;
     if (parameter['x-stainless-empty-object'] !== true || schema === undefined) {
       return schema;
     }
-    const modelName =
-      schema.$ref === undefined ? undefined : context.modelNamesByReference.get(schema.$ref);
-    if (modelName === undefined) {
-      return { ...(resolved ?? schema), 'x-stainless-empty-object': true };
-    }
-    this.schemaDiagnosticService.report(context, {
-      code: 'Config/NotYetHonoured',
-      severity: DiagnosticSeverity.error,
-      message: `x-stainless-empty-object on a parameter whose schema is the declared model ${modelName} is not honoured yet (F19), so the parameter keeps the model.`,
-      jsonPointer: `${schemaPointer.replace(/\/schema$/, '')}/x-stainless-empty-object`,
-      fix: `Mark the ${modelName} schema with x-stainless-empty-object instead.`,
-    });
-    return schema;
+    const isDeclaredModel =
+      schema.$ref !== undefined && context.modelNamesByReference.has(schema.$ref);
+    return {
+      ...(isDeclaredModel ? schema : (resolved ?? schema)),
+      'x-stainless-empty-object': true,
+    };
   }
 
   /**

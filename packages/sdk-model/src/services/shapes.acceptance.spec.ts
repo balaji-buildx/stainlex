@@ -243,7 +243,12 @@ describe('enums, unions, composition and value constraints (F7)', () => {
     expect(modelInfo?.properties.map(({ wireName, type }) => [wireName, type])).toEqual([
       [
         'capabilities',
-        { kind: TypeReferenceKind.model, name: 'ModelCapabilities', isNullable: true },
+        {
+          kind: TypeReferenceKind.model,
+          name: 'ModelCapabilities',
+          isNullable: true,
+          isEmptyObject: false,
+        },
       ],
       [
         'id',
@@ -257,7 +262,13 @@ describe('enums, unions, composition and value constraints (F7)', () => {
       ],
       [
         'type',
-        { kind: TypeReferenceKind.constant, value: 'model', isNullable: false, isNominal: false },
+        {
+          kind: TypeReferenceKind.constant,
+          value: 'model',
+          isNullable: false,
+          isNominal: false,
+          isAutoFilled: false,
+        },
       ],
     ]);
   });

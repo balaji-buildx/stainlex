@@ -235,7 +235,12 @@ describe('duplicatedInlinedTypes', () => {
   it('v2 shares one type for both uses, declared once with the schema’s name', async () => {
     const { model, diagnostics } = await buildFixture('normalizer-v2.stainless.yml');
 
-    const shared = { kind: TypeReferenceKind.model, name: 'Address', isNullable: false };
+    const shared = {
+      kind: TypeReferenceKind.model,
+      name: 'Address',
+      isNullable: false,
+      isEmptyObject: false,
+    };
     expect(findProperty(findModel(model, 'Customer'), 'shipping_address').type).toEqual(shared);
     expect(findBillingAddressType(model)).toEqual(shared);
     const address = findModel(model, 'Address');
@@ -280,6 +285,7 @@ describe('duplicatedInlinedTypes', () => {
         kind: TypeReferenceKind.model,
         name: 'Address',
         isNullable: false,
+        isEmptyObject: false,
       });
       expect(listDifferencePointers(diagnostics)).toEqual([]);
     }

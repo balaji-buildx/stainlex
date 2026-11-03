@@ -148,7 +148,12 @@ array-format vocabulary ([key mapping](../04-migration/key-mapping-config.md)).
 5. A response missing a required field parses leniently by default. In strict mode it raises the
    response-validation error.
 
-**M1b status** (2026-11-03, task 37, `in-progress`). Built in TypeScript: a query beside a body, and a path, query and body together, in one method; each field says where it travels when the params object mixes locations. Not built: the rest of this page, in particular `array_format` and `nested_format`, `deepObject` queries, `x-stainless-useDefault`, `x-stainless-empty-object`, non-path positionals, non-object bodies and header and cookie parameters (owner F10, F19 (M2)).
+**M1b status** (2026-11-04, task 39, `in-progress`). Built in TypeScript: a query beside a body, and a path, query and body together, in one method; each field says where it travels when the params object mixes locations (task 37). Task 39 adds presence:
+- `x-stainless-empty-object` is a named empty interface, `<Parent>.<Property>` (`EveryoneRule.Everyone {}`), in request and response types alike, as Cloudflare's SDK writes it (erratum 39-R1, ruling R18; evidence grade in [typescript-output-observed](../03-stainless-reference/typescript-output-observed.md)); it is not `Record<string, never>`. On a parameter or property that `$ref`s a declared model, the reference keeps the model's name and sets `isEmptyObject` (M58); it is written as the model.
+- `x-stainless-useDefault` on a top-level query parameter sends its `default` when the caller omits the value, written as `key: <caller's value> ?? <default>`, so a value passed as `undefined` or `null` is replaced too (the written form is UNCONFIRMED, D38). The SDK model checks the default against the parameter's type (scalar kind, enum member, constant, array items, object keys); one that does not fit is `OAS/InvalidDefault` (Note, a Stainless code) at the `default`, and is ignored. A declared model, and an object that composes models, are not resolved, so any default fits them (UNCONFIRMED).
+- A required or soft-required `x-stainless-const` parameter is filled in by the SDK and left out of the signature and of the generated tests. Any other required constant, a 3.1 `const` or an unmarked one-member enum, is a required literal-typed field the caller passes, as the reference SDK's `type: 'base64'`. A filled constant in a header or a cookie is refused with the other header and cookie parameters.
+
+Not built: the rest of this page, in particular `array_format` and `nested_format`, `deepObject` queries, non-path positionals, non-object bodies and header and cookie parameters (owner F10, F19 (M2)).
 
 ---
 

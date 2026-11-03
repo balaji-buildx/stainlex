@@ -18,6 +18,7 @@ import { PageFieldService } from './services/page-field.service.js';
 import { PageNavigationService } from './services/page-navigation.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
+import { RequestEntryService } from './services/request-entry.service.js';
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceIndexFileService } from './services/resource-index-file.service.js';
 import { ResourceLayoutService } from './services/resource-layout.service.js';
@@ -180,12 +181,13 @@ function createResourceServices(
   ResourceFileService,
 ] {
   const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
-  const resourceMethodService = new ResourceMethodService(
+  const resourceMethodService = new ResourceMethodService({
     typeScriptNamingService,
     typeDeclarationService,
     typePositionService,
     sourceFileRendererService,
-  );
+    requestEntryService: new RequestEntryService(typeScriptNamingService, typeDeclarationService),
+  });
   const resourceTypeDeclarationService = new ResourceTypeDeclarationService(
     resourceLayoutService,
     typeDeclarationService,

@@ -36,6 +36,7 @@ const constantOf = (value: string | number | boolean): IConstantTypeReference =>
   value,
   isNullable: false,
   isNominal: false,
+  isAutoFilled: false,
 });
 const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,

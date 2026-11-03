@@ -1,3 +1,4 @@
+import type { JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema } from '@stainlex/openapi';
 
@@ -11,6 +12,7 @@ import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
 import { fallbackBodyParameterName } from './body-parameter.service.js';
 
 /** A `{name}` placeholder in a path template. */
@@ -269,33 +271,68 @@ export class MethodParameterService {
     const { propertyExtensionService } = this.parts;
     const schemaLocation = this.locateParameterSchema(specPointer, contentMediaType);
     const schemaPointer = this.parts.specPointerService.format(schemaLocation);
+    const type = this.parts.typeReferenceService.buildTypeReference(
+      propertyExtensionService.applyParameterEmptyObject(parameter, resolved, context),
+      context,
+      schemaLocation,
+    );
+    const extensions = propertyExtensionService.readParameterExtensions(
+      parameter,
+      resolved,
+      schemaPointer,
+      context,
+    );
     return [
       {
         wireName: parameter.name,
         specPointer,
         location,
-        type: this.parts.typeReferenceService.buildTypeReference(
-          propertyExtensionService.applyParameterEmptyObject(
-            parameter,
-            resolved,
-            context,
-            schemaPointer,
-          ),
-          context,
-          schemaLocation,
-        ),
+        type,
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
         deprecation: null,
         excludedTargets: [],
-        ...propertyExtensionService.readParameterExtensions(
-          parameter,
-          resolved,
-          schemaPointer,
+        ...extensions,
+        defaultValue: this.checkSentDefault(
+          type,
+          extensions,
+          this.locateDefault(schema, schemaPointer),
           context,
         ),
       },
     ];
+  }
+
+  /**
+   * Locates a parameter's schema `default`: in the parameter's own schema, else in the schema its
+   * `$ref` names (the first hop, when the reference is a chain).
+   */
+  private locateDefault(schema: IOpenApiSchema, schemaPointer: string): string {
+    const owner =
+      schema.default === undefined ? (schema.$ref ?? '').slice('#'.length) : schemaPointer;
+    return `${owner}/default`;
+  }
+
+  /**
+   * Checks the default of a parameter the SDK sends against the parameter's type.
+   *
+   * @param type - the parameter's type.
+   * @param extensions - the parameter's carried default and whether it is sent.
+   * @param defaultPointer - the JSON pointer of the `default`, which locates the finding.
+   * @param context - the spec and the collector.
+   * @returns the default; `null` when there is none, and when a sent one does not fit the type
+   *   (`OAS/InvalidDefault`).
+   */
+  private checkSentDefault(
+    type: TypeReference,
+    extensions: Pick<IParameterModel, 'defaultValue' | 'isDefaultSent'>,
+    defaultPointer: string,
+    context: ISchemaContext,
+  ): JsonValue | null {
+    const { defaultValue, isDefaultSent } = extensions;
+    return isDefaultSent && defaultValue !== null
+      ? this.parts.defaultValueService.checkDefault(type, defaultValue, defaultPointer, context)
+      : defaultValue;
   }
 }

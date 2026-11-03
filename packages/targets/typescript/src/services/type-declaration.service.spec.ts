@@ -6,7 +6,6 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import {
   createSdkModelModule,
-  HttpMethod,
   ModelNamingService,
   type IEnumTypeReference,
   type IModelDefinition,
@@ -14,7 +13,6 @@ import {
   type IPrimitiveTypeReference,
   type IPropertyModel,
   type ISdkModel,
-  ParameterLocation,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -31,7 +29,6 @@ import { ScalarCompositionService } from './scalar-composition.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
-import { MethodShapeService } from './method-shape.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypePositionService } from './type-position.service.js';
@@ -262,6 +259,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       value: 'model',
       isNullable: false,
       isNominal: false,
+      isAutoFilled: false,
     });
 
     expect(
@@ -273,7 +271,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     ).toBe('string');
   });
 
-  it('lists an empty object, and writes properties beside additionalProperties without listing them', () => {
+  it('lists nothing for an empty object, and writes properties beside additionalProperties without listing them', () => {
     const property = {
       wireName: 'id',
       type: text,
@@ -289,78 +287,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     expect(
       listShapes({ ...emptyObject, properties: [property], additionalProperties: text }),
     ).toEqual([]);
-    expect(listShapes({ ...emptyObject, isEmptyObject: true })).toEqual([
-      'emptyObject model Thing, an inline object: an x-stainless-empty-object object',
-    ]);
-  });
-
-  it('lists a required constant request parameter, which Stainless fills in, at the parameter', () => {
-    const methodShapeService = new MethodShapeService(
-      typeDeclarationService,
-      typeScriptNamingService,
-    );
-
-    expect(
-      methodShapeService.listMethodShapes(
-        'things',
-        {
-          name: 'create',
-          specPointer: '/paths/~1things/post',
-          httpMethod: HttpMethod.post,
-          path: '/things',
-          parameters: [
-            {
-              wireName: 'type',
-              specPointer:
-                '/paths/~1things/post/requestBody/content/application~1json/schema/properties/type',
-              location: ParameterLocation.body,
-              type: {
-                kind: TypeReferenceKind.constant,
-                value: 'thing',
-                isNullable: false,
-                isNominal: false,
-              },
-              isRequired: true,
-              isPositional: false,
-              isSoftRequired: false,
-              defaultValue: null,
-              isDefaultSent: false,
-              paginationPurpose: null,
-              deprecation: null,
-              excludedTargets: [],
-            },
-          ],
-          paramsTypeName: 'ThingCreateParams',
-          bodyParameterName: null,
-          requestMediaType: 'application/json',
-          responseType: null,
-          responseEnvelopeProperty: null,
-          isResponseEnvelopePropertyRequired: false,
-          responseTypeName: null,
-          responseMediaType: null,
-          unmodelledShapes: [],
-          aliasOf: null,
-          excludedTargets: [],
-          deprecation: null,
-          isDocumented: true,
-          snippets: [],
-          examples: [],
-          requestMediaTypes: [],
-          paramsComposedModels: [],
-          pagination: null,
-        },
-        { initialisms: [], overrides: [] },
-      ),
-    ).toEqual([
-      {
-        kind: UnwritableShapeKind.requiredConstant,
-        configKeyPath: null,
-        specPointer:
-          '/paths/~1things/post/requestBody/content/application~1json/schema/properties/type',
-        owner: 'F19 (M1b)',
-        description: "method things.create: required constant parameter 'type'",
-      },
-    ]);
+    expect(listShapes({ ...emptyObject, isEmptyObject: true })).toEqual([]);
   });
 
   it('writes a declared model whose schema is a union as a type alias, its inline variants as members', async () => {
@@ -378,7 +305,13 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   });
 
   it('lists what a union variant cannot hold, rather than listing the union', () => {
-    const emptyVariant: IObjectTypeReference = { ...emptyObject, isEmptyObject: true };
+    const emptyVariant: TypeReference = {
+      kind: TypeReferenceKind.union,
+      variants: [],
+      discriminatorProperty: null,
+      isNullable: false,
+      namingOverrides: [],
+    };
     const union: TypeReference = {
       kind: TypeReferenceKind.union,
       variants: [
@@ -412,8 +345,8 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         .map(({ kind, description }) => [kind, description]),
     ).toEqual([
       [
-        UnwritableShapeKind.emptyObject,
-        'model Thing, an inline object: an x-stainless-empty-object object',
+        UnwritableShapeKind.emptyUnion,
+        'model Thing: a union whose every variant is excluded from typescript',
       ],
     ]);
   });
@@ -530,7 +463,9 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           ...carriedNone,
         },
       ],
-      composedModels: [{ kind: TypeReferenceKind.model, name: 'Place', isNullable: false }],
+      composedModels: [
+        { kind: TypeReferenceKind.model, name: 'Place', isNullable: false, isEmptyObject: false },
+      ],
       nestedName: { parentNames: ['ThingCreateParams'], name: 'Address' },
     };
     const [namespace] = typeDeclarationService.buildNestedNamespaces(
@@ -556,7 +491,9 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           ...carriedNone,
         },
       ],
-      composedModels: [{ kind: TypeReferenceKind.model, name: 'Base', isNullable: false }],
+      composedModels: [
+        { kind: TypeReferenceKind.model, name: 'Base', isNullable: false, isEmptyObject: false },
+      ],
     };
 
     expect(
@@ -572,6 +509,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       kind: TypeReferenceKind.model,
       name: 'Merchant',
       isNullable: false,
+      isEmptyObject: false,
     };
     const merchant: IObjectTypeReference = {
       ...emptyObject,

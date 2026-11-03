@@ -396,7 +396,7 @@ describe('fix round 2: placements and override residuals (F8)', () => {
     });
   });
 
-  it('refuses x-stainless-empty-object on a parameter whose schema is a declared model, keeping the model', async () => {
+  it('keeps the declared model of an x-stainless-empty-object parameter and marks the reference (M58)', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
       thingsSpec({
         parameters: `        - name: filter
@@ -408,12 +408,45 @@ describe('fix round 2: placements and override residuals (F8)', () => {
       thingsConfig,
     );
 
-    expect(findingsOf(diagnostics, /^Config\/NotYetHonoured$/)).toEqual([
-      ['Config/NotYetHonoured', '/paths/~1things/get/parameters/0/x-stainless-empty-object'],
-    ]);
-    expect(findMethod(model, 'list').parameters[0]?.type).toMatchObject({
+    expect(findingsOf(diagnostics, /^Config\/NotYetHonoured$/)).toEqual([]);
+    expect(findMethod(model, 'list').parameters[0]?.type).toEqual({
       kind: TypeReferenceKind.model,
       name: 'Thing',
+      isNullable: false,
+      isEmptyObject: true,
     });
+  });
+
+  it('names an x-stainless-empty-object property as a nested type, Thing.Everyone (R18, 39-R1)', async () => {
+    const { model } = await buildInlineSdkModel(
+      thingsSpec({
+        thing: `      properties:
+        everyone: { type: object, additionalProperties: false, x-stainless-empty-object: true }
+        tags: { type: object, additionalProperties: { type: string } }
+`,
+      }),
+      thingsConfig,
+    );
+
+    const [everyone, tags] = model.models[0]?.properties ?? [];
+    expect(everyone?.type).toMatchObject({
+      kind: TypeReferenceKind.object,
+      isEmptyObject: true,
+      nestedName: { parentNames: ['Thing'], name: 'Everyone' },
+    });
+    expect(tags?.type).toMatchObject({ nestedName: null });
+  });
+
+  it('keeps a declared x-stainless-empty-object schema an object model with no properties', async () => {
+    const { model } = await buildInlineSdkModel(
+      thingsSpec({
+        thing: `      additionalProperties: false
+      x-stainless-empty-object: true
+`,
+      }),
+      thingsConfig,
+    );
+
+    expect(model.models[0]).toMatchObject({ name: 'Thing', nonObjectType: null, properties: [] });
   });
 });

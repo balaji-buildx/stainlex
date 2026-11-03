@@ -1,8 +1,4 @@
-import {
-  type IObjectTypeReference,
-  type TypeReference,
-  TypeReferenceKind,
-} from '@stainlex/sdk-model';
+import { type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
@@ -134,21 +130,7 @@ export class TypeShapeService implements ITypeShapeLister {
     }
     const isInlineObject =
       reference.kind === TypeReferenceKind.object && reference.nestedName === null;
-    return isInlineObject ? this.listInlineObjectShapes(reference, subject, specPointer) : [];
-  }
-
-  /**
-   * Lists what an inline object, written in place, cannot hold, and what its members' types cannot.
-   */
-  private listInlineObjectShapes(
-    reference: IObjectTypeReference,
-    subject: string,
-    specPointer: string | null,
-  ): IUnwritableShape[] {
-    return [
-      ...this.listObjectShapes(`${subject}, an inline object`, reference, specPointer),
-      ...this.listMemberTypeShapes(subject, reference, specPointer),
-    ];
+    return isInlineObject ? this.listMemberTypeShapes(subject, reference, specPointer) : [];
   }
 
   /** {@inheritDoc ITypeShapeLister.listMemberTypeShapes} */
@@ -222,22 +204,5 @@ export class TypeShapeService implements ITypeShapeLister {
         additionalProperties === null ? memberTypes : [...memberTypes, additionalProperties],
       )
     );
-  }
-
-  /** {@inheritDoc ITypeShapeLister.listObjectShapes} */
-  listObjectShapes(
-    subject: string,
-    reference: Pick<IObjectTypeReference, 'isEmptyObject'>,
-    specPointer: string | null,
-  ): IUnwritableShape[] {
-    return reference.isEmptyObject
-      ? [
-          toUnwritableShape(
-            UnwritableShapeKind.emptyObject,
-            specPointer,
-            `${subject}: an x-stainless-empty-object object`,
-          ),
-        ]
-      : [];
   }
 }

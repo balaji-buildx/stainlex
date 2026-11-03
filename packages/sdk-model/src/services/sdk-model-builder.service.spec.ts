@@ -169,7 +169,12 @@ describe('SdkModelBuilderService', () => {
   it('retrieve and create both return the declared model Account', async () => {
     const { model } = await buildFixture();
 
-    const accountReference = { kind: TypeReferenceKind.model, name: 'Account', isNullable: false };
+    const accountReference = {
+      kind: TypeReferenceKind.model,
+      name: 'Account',
+      isNullable: false,
+      isEmptyObject: false,
+    };
     expect(model.resources[0]?.methods.map((method) => method.responseType)).toEqual([
       accountReference,
       accountReference,

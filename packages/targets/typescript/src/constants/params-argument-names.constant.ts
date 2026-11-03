@@ -1,12 +1,18 @@
 import { ParameterLocation } from '@stainlex/sdk-model';
 
+/** The params argument's name when all its fields travel in the body, and the request option. */
+export const bodyArgument = 'body';
+
+/** The params argument's name when all its fields travel in the query, and the request option. */
+export const queryArgument = 'query';
+
 /**
  * The params argument's name when all its fields travel in one place, by that place, as Stainless
  * SDKs name it. A location with no entry here (a header or a cookie) is not written yet.
  */
 export const paramsArgumentByLocation: ReadonlyMap<ParameterLocation, string> = new Map([
-  [ParameterLocation.body, 'body'],
-  [ParameterLocation.query, 'query'],
+  [ParameterLocation.body, bodyArgument],
+  [ParameterLocation.query, queryArgument],
 ]);
 
 /**

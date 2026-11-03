@@ -4,6 +4,8 @@ import {
   type IObjectTypeReference,
   type IParameterModel,
   type IPropertyModel,
+  isParameterFilledBySdk,
+  isParameterRequiredInSignature,
   ParameterLocation,
   PrimitiveKind,
   type TypeReference,
@@ -52,8 +54,8 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  * every writing method takes the scope that says where the type is written
  * (`TypePositionService`); a declared model is written as its spec authors it, in a response scope.
  *
- * F8's carried fields, by the same rule: an `x-stainless-empty-object` object (F19) is listed too.
- * The Go, Terraform and pagination fields change nothing here.
+ * An `x-stainless-empty-object` object is an interface of no properties, named like any nested type
+ * (F19). The Go, Terraform and pagination fields change nothing here.
  */
 export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer {
   /**
@@ -84,8 +86,8 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * @param scope - a response scope: a model is written as its spec authors it. Holds every declared
    *   model of the SDK model, which says what an interface can extend.
    * @returns the declaration, one member per property in spec order.
-   * @throws UnwritableSdkModelException for a model whose schema is another model or an empty
-   *   object, which the unwritable-shape finder lists first.
+   * @throws UnwritableSdkModelException for a model whose schema is another model, which the
+   *   unwritable-shape finder lists first.
    */
   buildModelDeclaration(model: IModelDefinition, scope: ITypeScope): ITypeScriptDeclaration {
     const docComment = this.parts.sourceFileRendererService.buildDocComment(
@@ -128,8 +130,8 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
 
   /**
    * Whether a declared model whose schema is not an object is written as a type alias: an enum, a
-   * constant, a primitive, an array or a union. Another model and an empty object are not, and the
-   * unwritable-shape finder lists them.
+   * constant, a primitive, an array or a union. Another model is not, and the unwritable-shape
+   * finder lists it.
    *
    * @param type - the model's `nonObjectType`.
    * @returns `true` for a type alias.
@@ -241,21 +243,32 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Whether the caller must pass a parameter: it is required on the wire, or soft-required, which
-   * the signature requires without the wire enforcing it (F6). The one rule every params field,
-   * params argument and generated test follows.
+   * Whether the caller must pass a parameter (`isParameterRequiredInSignature`).
    *
    * @param parameter - the parameter.
    * @returns whether the signature requires it.
    */
   isRequiredInSignature(parameter: IParameterModel): boolean {
-    return parameter.isRequired || parameter.isSoftRequired;
+    return isParameterRequiredInSignature(parameter);
   }
 
   /**
-   * Lists where a params object's fields travel: the places of its non-positional parameters, and
-   * the body when it composes models. The one place every writer rule about the params argument
-   * reads them from.
+   * Lists the parameters the caller passes in the params object: the non-positional ones the SDK
+   * does not fill in. The one rule every params type, argument and generated test follows.
+   *
+   * @param parameters - the method's parameters.
+   * @returns the params fields, in SDK model order.
+   */
+  listParamsFields(parameters: readonly IParameterModel[]): IParameterModel[] {
+    return parameters.filter(
+      (parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter),
+    );
+  }
+
+  /**
+   * Lists where a params object's fields travel: the places of its params fields
+   * (`listParamsFields`), and the body when it composes models. The one place every writer rule
+   * about the params argument reads them from.
    *
    * @param parameters - the method's parameters; positional ones are not params fields.
    * @param composedModels - the models the body composes, `IMethodModel.paramsComposedModels`.
@@ -267,7 +280,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   ): ParameterLocation[] {
     return [
       ...new Set([
-        ...parameters.filter(({ isPositional }) => !isPositional).map(({ location }) => location),
+        ...this.listParamsFields(parameters).map(({ location }) => location),
         ...(composedModels.length > 0 ? [ParameterLocation.body] : []),
       ]),
     ];

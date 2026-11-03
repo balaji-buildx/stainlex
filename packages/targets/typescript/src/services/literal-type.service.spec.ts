@@ -108,6 +108,7 @@ describe('LiteralTypeService', () => {
       kind: TypeReferenceKind.constant,
       isNullable: false,
       isNominal: false,
+      isAutoFilled: false,
     } as const;
 
     expect(service.renderConstant({ ...constant, value: 'model' })).toBe("'model'");
@@ -132,6 +133,7 @@ describe('LiteralTypeService', () => {
       value,
       isNullable: false,
       isNominal: false,
+      isAutoFilled: false,
     });
     const union = buildUnion(
       primitive(PrimitiveKind.string),
@@ -163,8 +165,13 @@ describe('LiteralTypeService', () => {
 
   it('writes the variants of any other union in spec order, joined by | and without its own null', () => {
     const union = buildUnion(
-      { kind: TypeReferenceKind.model, name: 'TextBlock', isNullable: false },
-      { kind: TypeReferenceKind.model, name: 'ToolUseBlock', isNullable: false },
+      { kind: TypeReferenceKind.model, name: 'TextBlock', isNullable: false, isEmptyObject: false },
+      {
+        kind: TypeReferenceKind.model,
+        name: 'ToolUseBlock',
+        isNullable: false,
+        isEmptyObject: false,
+      },
     );
 
     expect(service.renderUnion({ ...union, isNullable: true }, renderer, responseTypeScope)).toBe(
@@ -177,8 +184,13 @@ describe('LiteralTypeService', () => {
 
   it('a nullable variant inside a nullable union writes | null once, at the end', () => {
     const union = buildUnion(
-      { kind: TypeReferenceKind.model, name: 'TextBlock', isNullable: true },
-      { kind: TypeReferenceKind.model, name: 'ToolUseBlock', isNullable: false },
+      { kind: TypeReferenceKind.model, name: 'TextBlock', isNullable: true, isEmptyObject: false },
+      {
+        kind: TypeReferenceKind.model,
+        name: 'ToolUseBlock',
+        isNullable: false,
+        isEmptyObject: false,
+      },
     );
 
     expect(renderer.renderType({ ...union, isNullable: true }, responseTypeScope)).toBe(

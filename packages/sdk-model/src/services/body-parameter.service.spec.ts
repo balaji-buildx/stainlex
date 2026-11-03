@@ -180,7 +180,7 @@ describe('a request body composing declared models (F7)', () => {
 
     expect(create.parameters.map(({ wireName }) => wireName)).toEqual(['id']);
     expect(create.paramsComposedModels).toEqual([
-      { kind: TypeReferenceKind.model, name: 'Base', isNullable: false },
+      { kind: TypeReferenceKind.model, name: 'Base', isNullable: false, isEmptyObject: false },
     ]);
     expect(create.paramsTypeName).toBe('AccountCreateParams');
     expect(create.unmodelledShapes).toEqual([]);

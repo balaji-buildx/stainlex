@@ -17,24 +17,18 @@ export enum UnwritableShapeKind {
   nonJsonRequestBody = 'nonJsonRequestBody',
   /** A success response that is not JSON, such as `application/octet-stream`. */
   nonJsonResponse = 'nonJsonResponse',
-  /** A parameter whose `default` is sent when omitted (`x-stainless-useDefault`). */
-  sentDefault = 'sentDefault',
   /** A request media type that `x-stainless-only` keeps from the target. */
   excludedMediaType = 'excludedMediaType',
   /** An `x-stainless-naming` override for the target. */
   namingOverride = 'namingOverride',
   /** A request body that is not an object, sent as one parameter. */
   wholeBodyParameter = 'wholeBodyParameter',
-  /** A required or soft-required parameter whose type is a constant. */
-  requiredConstant = 'requiredConstant',
   /** A positional parameter that is not in the path. */
   positionalOutsidePath = 'positionalOutsidePath',
   /** Params sent in a header or a cookie. */
   paramsLocation = 'paramsLocation',
   /** A params field whose local name is a reserved word, a name the method already uses, or taken by another field. */
   unsafeLocalName = 'unsafeLocalName',
-  /** An `x-stainless-empty-object` object or model. */
-  emptyObject = 'emptyObject',
   /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',
   /** A declared model whose schema is another model: not an object and not a type alias. */

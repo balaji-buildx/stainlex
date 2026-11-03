@@ -101,7 +101,12 @@ function listFindings(
     .map(({ code, severity, message }) => [code, severity, message]);
 }
 
-const accountReference = { kind: TypeReferenceKind.model, name: 'Account', isNullable: false };
+const accountReference = {
+  kind: TypeReferenceKind.model,
+  name: 'Account',
+  isNullable: false,
+  isEmptyObject: false,
+};
 
 describe('model keys: deduplicate and force_params_generation (F7)', () => {
   it('deduplicate [#/components/schemas/LegacyAccount] makes it render as Account', async () => {

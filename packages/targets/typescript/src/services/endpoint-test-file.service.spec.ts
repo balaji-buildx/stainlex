@@ -52,6 +52,7 @@ const nodeModelReference: TypeReference = {
   kind: TypeReferenceKind.model,
   name: 'Node',
   isNullable: false,
+  isEmptyObject: false,
 };
 
 /**

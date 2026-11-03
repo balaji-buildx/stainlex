@@ -150,6 +150,7 @@ describe('TestValueService', () => {
       value: 'model',
       isNullable: false,
       isNominal: false,
+      isAutoFilled: false,
     };
 
     expect(service.renderValue(numbers, 'level', context)).toBe('7');
@@ -159,7 +160,12 @@ describe('TestValueService', () => {
   it("a reference to a declared enum model gives the enum's first member, not an object", () => {
     expect(
       service.renderValue(
-        { kind: TypeReferenceKind.model, name: 'CardStatus', isNullable: false },
+        {
+          kind: TypeReferenceKind.model,
+          name: 'CardStatus',
+          isNullable: false,
+          isEmptyObject: false,
+        },
         'status',
         context,
       ),
@@ -225,7 +231,12 @@ describe('TestValueService', () => {
       variants: [
         {
           name: 'Self',
-          type: { kind: TypeReferenceKind.model, name: 'Node', isNullable: false },
+          type: {
+            kind: TypeReferenceKind.model,
+            name: 'Node',
+            isNullable: false,
+            isEmptyObject: false,
+          },
           discriminatorValue: null,
           deprecation: null,
           reference: null,
@@ -287,7 +298,9 @@ describe('TestValueService', () => {
       kind: TypeReferenceKind.object,
       properties: [property('id', true)],
       additionalProperties: null,
-      composedModels: [{ kind: TypeReferenceKind.model, name: 'Base', isNullable: false }],
+      composedModels: [
+        { kind: TypeReferenceKind.model, name: 'Base', isNullable: false, isEmptyObject: false },
+      ],
       unmergedTypes: [],
       isEmptyObject: false,
       nestedName: null,
@@ -379,6 +392,7 @@ describe('TestValueService', () => {
         kind: TypeReferenceKind.model,
         name,
         isNullable: false,
+        isEmptyObject: false,
       });
       const scalarComposition = (
         composedModels: IModelTypeReference[],
@@ -476,7 +490,14 @@ describe('TestValueService', () => {
     });
 
     it("lists a params object's composed entries without the keys the object declares itself", () => {
-      const models = [{ kind: TypeReferenceKind.model, name: 'Base', isNullable: false } as const];
+      const models = [
+        {
+          kind: TypeReferenceKind.model,
+          name: 'Base',
+          isNullable: false,
+          isEmptyObject: false,
+        } as const,
+      ];
 
       expect(
         service.renderComposedEntries(models, ['name'], { ...base(), includesOptional: true }),

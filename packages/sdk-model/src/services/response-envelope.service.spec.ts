@@ -133,6 +133,7 @@ describe('ResponseEnvelopeService', () => {
       kind: TypeReferenceKind.model,
       name: 'Account',
       isNullable: false,
+      isEmptyObject: false,
     });
     expect(retrieve.responseTypeName).toBeNull();
     expect(listEnvelopeFindings(build)).toEqual([]);
@@ -271,6 +272,7 @@ describe('ResponseEnvelopeService', () => {
         kind: TypeReferenceKind.model,
         name: 'Account',
         isNullable: false,
+        isEmptyObject: false,
       });
       expect(listEnvelopeFindings(build)).toEqual([]);
     }

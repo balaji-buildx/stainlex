@@ -185,6 +185,7 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
       expect(typeOf(model, 'version')).toMatchObject({
         kind: TypeReferenceKind.constant,
         isNominal: true,
+        isAutoFilled: false,
       });
     },
   },

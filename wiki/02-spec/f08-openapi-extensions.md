@@ -154,8 +154,13 @@ F13 (M1b task 43) reads `x-stainless-pagination-property` in a pagination scheme
   `Terraform/XStainlessAlwaysSendInvalid`; beside no configurability it is kept;
 - `x-stainless-empty-object` makes a schema without a `type` an object; on a schema of another
   type (a 3.1 type list naming `object` is an object) it is `OAS/ExtensionShapeInvalid`; on a
-  parameter whose schema `$ref`s a declared model it is `Config/NotYetHonoured` and the parameter
-  keeps the model;
+  parameter whose schema `$ref`s a declared model the parameter keeps the model, and the reference
+  sets `isEmptyObject` (M58, F19, M1b task 39); the TypeScript writer writes a named empty interface,
+  `<Parent>.<Property>`, as Cloudflare's SDK does (erratum 39-R1);
+- `x-stainless-useDefault` is honoured on a top-level query parameter (F19, M1b task 39): the default
+  is checked against the parameter's type, and one that does not fit is `OAS/InvalidDefault` (Note)
+  and ignored; `x-stainless-const` on a required or soft-required parameter is filled in by the SDK
+  (F19, M1b task 39);
 - a valid `x-stainless-override-schema` is scanned as the schema it replaces, so its own
   extensions are checked and honoured as if they stood on its owner; an extension beside it, or
   anywhere beneath the schema it replaces, is `OAS/ExtensionMisplaced` (generation never reads

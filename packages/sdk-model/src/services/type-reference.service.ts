@@ -274,9 +274,10 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   ): TypeReference {
     const reference = node.$ref ?? '';
     const isNullable = node.nullable === true;
+    const isEmptyObject = node['x-stainless-empty-object'] === true;
     const modelName = this.findNamedType(reference, context, canShare);
     if (modelName !== null) {
-      return { kind: TypeReferenceKind.model, name: modelName, isNullable };
+      return { kind: TypeReferenceKind.model, name: modelName, isNullable, isEmptyObject };
     }
     const target = this.followUndeclared(reference, context, walk);
     if (target === null) {
@@ -284,7 +285,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     }
     const sharedName = canShare ? this.shareReference(reference, target, context, walk) : null;
     if (sharedName !== null) {
-      return { kind: TypeReferenceKind.model, name: sharedName, isNullable };
+      return { kind: TypeReferenceKind.model, name: sharedName, isNullable, isEmptyObject };
     }
     const resolved = this.buildType(target, context, this.enterReference(reference, walk));
     return isNullable ? { ...resolved, isNullable } : resolved;
@@ -338,7 +339,12 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
         : context.modelNamesByDuplicatePointer.get(walk.jsonPointer);
     return modelName === undefined
       ? null
-      : { kind: TypeReferenceKind.model, name: modelName, isNullable: schema.nullable === true };
+      : {
+          kind: TypeReferenceKind.model,
+          name: modelName,
+          isNullable: schema.nullable === true,
+          isEmptyObject: schema['x-stainless-empty-object'] === true,
+        };
   }
 
   /**

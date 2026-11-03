@@ -101,7 +101,12 @@ describe('TypeReferenceService', () => {
         context,
         [],
       ),
-    ).toEqual({ kind: TypeReferenceKind.model, name: 'Account', isNullable: false });
+    ).toEqual({
+      kind: TypeReferenceKind.model,
+      name: 'Account',
+      isNullable: false,
+      isEmptyObject: false,
+    });
   });
 
   it('an undeclared reference expands inline, keeping nullability and required', async () => {
@@ -225,7 +230,12 @@ describe('TypeReferenceService', () => {
         context,
         [],
       ),
-    ).toEqual({ kind: TypeReferenceKind.model, name: 'Account', isNullable: false });
+    ).toEqual({
+      kind: TypeReferenceKind.model,
+      name: 'Account',
+      isNullable: false,
+      isEmptyObject: false,
+    });
     expect(context.collector.list()).toEqual([]);
   });
 
@@ -317,7 +327,12 @@ describe('TypeReferenceService', () => {
         context,
         [],
       ),
-    ).toEqual({ kind: TypeReferenceKind.model, name: 'ModelCapabilities', isNullable: true });
+    ).toEqual({
+      kind: TypeReferenceKind.model,
+      name: 'ModelCapabilities',
+      isNullable: true,
+      isEmptyObject: false,
+    });
   });
 
   it('additionalProperties types the extra properties; true is unknown and false is none', async () => {

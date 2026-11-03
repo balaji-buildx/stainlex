@@ -14,4 +14,10 @@ export interface IModelTypeReference {
   name: string;
   /** Whether `null` is also a valid value. */
   isNullable: boolean;
+  /**
+   * `x-stainless-empty-object` on the schema that uses the model, a parameter or a property that
+   * `$ref`s it: the use is of an object deliberately without properties. The reference keeps the
+   * model's name and is written as the model (F19, M58).
+   */
+  isEmptyObject: boolean;
 }

@@ -49,6 +49,7 @@ const model = (name: string, isNullable = false): IModelTypeReference => ({
   kind: TypeReferenceKind.model,
   name,
   isNullable,
+  isEmptyObject: false,
 });
 
 /** A property of a model or an object, required or not. */

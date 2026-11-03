@@ -70,6 +70,7 @@ export class ScalarCompositionService {
             value,
             isNullable: false,
             isNominal: false,
+            isAutoFilled: false,
           },
           refusal: null,
         };
