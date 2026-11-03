@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TypePosition } from '../enums/type-position.enum.js';
 import { ComposedTypeService } from './composed-type.service.js';
+import { ScalarCompositionService } from './scalar-composition.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
@@ -26,7 +27,11 @@ const typeDeclarationService = new TypeDeclarationService({
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
   literalTypeService: new LiteralTypeService(),
-  composedTypeService: new ComposedTypeService(typePositionService, new IndexSignatureService()),
+  composedTypeService: new ComposedTypeService(
+    typePositionService,
+    new IndexSignatureService(),
+    new ScalarCompositionService(),
+  ),
   indexSignatureService: new IndexSignatureService(),
   typePositionService,
 });

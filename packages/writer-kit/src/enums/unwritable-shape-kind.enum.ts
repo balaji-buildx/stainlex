@@ -61,4 +61,6 @@ export enum UnwritableShapeKind {
   noPackageName = 'noPackageName',
   /** Object types nested deeper than the writer's formatter can format. */
   nestingDepth = 'nestingDepth',
+  /** An `allOf` of scalars, or of a scalar and another part, that no one value satisfies. */
+  scalarComposition = 'scalarComposition',
 }

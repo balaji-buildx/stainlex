@@ -17,7 +17,7 @@ import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
-import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { ComposedTypeService } from './composed-type.service.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { TypePositionService } from './type-position.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -42,11 +42,13 @@ export class TestValueService {
    * @param typeScriptNamingService - cases the property keys and the option labels.
    * @param literalTypeService - writes an enum member's or a constant's literal.
    * @param typePositionService - names the model a reference is filled from.
+   * @param composedTypeService - decides the value a composition of scalars takes.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly literalTypeService: LiteralTypeService,
     private readonly typePositionService: TypePositionService,
+    private readonly composedTypeService: ComposedTypeService,
   ) {}
 
   /**
@@ -202,7 +204,10 @@ export class TestValueService {
    * Writes an object literal of the properties that are required, or all of them, the values of
    * the models it composes, and the discriminator property when one is set. A composition that adds
    * no entry and whose parts are scalars is written as the type is, the intersection of those
-   * scalars, so it takes the value of the part that narrows the rest.
+   * scalars, so it takes the one value `ComposedTypeService.resolveScalarComposition` proves.
+   *
+   * @throws UnwritableSdkModelException for scalars no one value satisfies, which the finder refuses
+   *   before anything is written.
    */
   private renderObject(
     source: IComposedTypeSource,
@@ -214,72 +219,18 @@ export class TestValueService {
     if (entries.length > 0) {
       return `{ ${entries.join(', ')} }`;
     }
-    const scalarPart = this.findScalarPart(source, context);
-    return scalarPart === null ? '{}' : (this.renderValue(scalarPart, name, context) ?? '{}');
-  }
-
-  /**
-   * Finds the part of a composition of scalars that a value for the whole must come from: the first
-   * enum or constant, which is a subtype of the string or number beside it, else the first scalar.
-   *
-   * @returns the part, or `null` when the composition has no scalar part.
-   */
-  private findScalarPart(
-    source: IComposedTypeSource,
-    context: ITestValueContext,
-  ): TypeReference | null {
-    const modelScope = this.typePositionService.changePosition(
-      context.typeScope,
-      TypePosition.response,
-    );
-    const parts = [
-      ...source.unmergedTypes.filter((type) => this.isScalarType(type)),
-      ...this.typePositionService
-        .resolveComposedModels(source.composedModels, context.typeScope)
-        .flatMap(({ name }) => this.listModelScalarParts(name, modelScope, new Set())),
-    ];
-    return parts.find((type) => type.kind !== TypeReferenceKind.primitive) ?? parts[0] ?? null;
-  }
-
-  /**
-   * Lists the scalar parts of a declared model, through the models it aliases and composes; a model
-   * met twice, or on a cycle, counts once.
-   */
-  private listModelScalarParts(
-    name: string,
-    modelScope: ITypeScope,
-    visited: Set<string>,
-  ): TypeReference[] {
-    const definition = modelScope.definitions.get(name);
-    if (definition === undefined || visited.has(name)) {
-      return [];
+    const scalar = this.composedTypeService.resolveScalarComposition(source, context.typeScope);
+    if (scalar === null) {
+      return '{}';
     }
-    visited.add(name);
-    if (definition.aliasOf !== null) {
-      return this.listModelScalarParts(definition.aliasOf, modelScope, visited);
+    if (scalar.valueType === null) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        'a composition of scalars',
+        scalar.refusal ?? 'no value satisfies every part',
+      );
     }
-    const { nonObjectType } = definition;
-    if (nonObjectType !== null) {
-      return this.isScalarType(nonObjectType) ? [nonObjectType] : [];
-    }
-    return [
-      ...definition.unmergedTypes.filter((type) => this.isScalarType(type)),
-      ...this.typePositionService
-        .resolveComposedModels(definition.composedModels, modelScope)
-        .flatMap((composed) => this.listModelScalarParts(composed.name, modelScope, visited)),
-    ];
-  }
-
-  /**
-   * Whether a type is a primitive, an enum or a constant: a value of one is a value of the whole
-   * when the type is intersected with a supertype of it.
-   */
-  private isScalarType(type: TypeReference): boolean {
-    return (
-      type.kind === TypeReferenceKind.primitive ||
-      type.kind === TypeReferenceKind.enum ||
-      type.kind === TypeReferenceKind.constant
-    );
+    return this.renderValue(scalar.valueType, name, context) ?? '{}';
   }
 
   /**

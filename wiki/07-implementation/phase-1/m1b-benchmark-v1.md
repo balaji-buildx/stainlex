@@ -88,12 +88,15 @@ written). tsc rejects 7 generated test files, for example
 `tests/api-resources/token-validation-token-rules.test.ts(11,86): error TS2345: Argument of type '{}' is not assignable to parameter of type 'string'`;
 that file is the generated test of `get /zones/{zone_id}/token_validation/rules`.
 
-**Cause: confirmed** by a unit test and an acceptance compile, and fixed in commit `23f0db6`.
-`TestValueService` treated an `allOf` as an object: the failing operation's query parameters use the schema
-`api-shield_uuid-2`, an `allOf` of a string and a `$ref` to a string model, which the type writer writes
-as the intersection `Uuid & string`. The writer kept only the object-literal values of the parts, so it
-wrote `{}`. The fix gives a composition that adds no entry the value of the scalar part that narrows the
-rest (an enum or constant, else the first scalar). The benchmark was not re-run for this fix.
+**Cause: the mechanism is confirmed on a reduced fixture**, by a unit test and an acceptance compile
+of the generated `tests/` (commits `23f0db6` and the fix round that followed it). `TestValueService` treated
+an `allOf` as an object: the failing operation's query parameters use the schema `api-shield_uuid-2`, which
+the report reads as an `allOf` of a string and a `$ref` to a string model, written as the intersection
+`Uuid & string`. The writer kept only the object-literal values of the parts, so it wrote `{}`. A composition
+of scalars now takes the one value that satisfies every part (one primitive kind, and the one value its
+enums and constants share); any other composition of scalars is refused as `Unsupported/NotYetWritten`
+(owner F35, M2) rather than written with a value that fails tsc. The 7 Cloudflare files are not re-verified
+and may have other causes: that happens at the serial benchmark re-run.
 
 The benchmark records the failure (`buildFailedTargets` in `results.json`) instead of gating on it, so
 the build time above is the time to that failure, **not** the time of a build that passes its checks.

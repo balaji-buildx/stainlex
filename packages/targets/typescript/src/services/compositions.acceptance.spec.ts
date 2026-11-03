@@ -240,6 +240,33 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     expect(test).toContain(
       "client.rules.create({ zone: 'zone', pair: 'pair', kind_a: 'alpha', kind_b: 'alpha' })",
     );
-    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+    expect(compileStrictly(files, temporaryDirectory, 'nonobject')).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('refuses an allOf of scalars that no one value satisfies, never writing a failing test value (P5)', async () => {
+    const { unwritableShapes, files } = await buildCompositionFixture(
+      'stainless.yml',
+      'refused-scalar-compositions',
+    );
+    const refused = (model: string, reason: string): IUnwritableShape => ({
+      kind: UnwritableShapeKind.scalarComposition,
+      specPointer: `/components/schemas/${model}`,
+      configKeyPath: null,
+      owner: 'F35 (M2)',
+      description: `model ${model}: ${reason}, so no test value satisfies every part`,
+    });
+    const mixed = 'a scalar is composed with an object, array, union or model part';
+
+    expect(unwritableShapes).toEqual([
+      refused('StringAndList', mixed),
+      refused('StringAndUnion', mixed),
+      refused('StringAndCount', 'its scalar parts are of different types'),
+      refused('DisjointKinds', 'its enums and constants share no value'),
+      refused('StringAndObject', mixed),
+    ]);
+    expect(files).toEqual([]);
   });
 });

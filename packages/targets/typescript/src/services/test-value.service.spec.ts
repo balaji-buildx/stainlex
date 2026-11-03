@@ -25,6 +25,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import { ComposedTypeService } from './composed-type.service.js';
+import { ScalarCompositionService } from './scalar-composition.service.js';
+import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TypePositionService } from './type-position.service.js';
@@ -38,6 +41,11 @@ const service = new TestValueService(
   new TypeScriptNamingService(new ModelNamingService()),
   new LiteralTypeService(),
   typePositionService,
+  new ComposedTypeService(
+    typePositionService,
+    new IndexSignatureService(),
+    new ScalarCompositionService(),
+  ),
 );
 
 /**
@@ -372,6 +380,25 @@ describe('TestValueService', () => {
 
         expect(service.renderValue(inlineEnum, 'role', scalarModels())).toBe("'user'");
         expect(service.renderValue(modelEnum, 'role', scalarModels())).toBe("'user'");
+      });
+
+      it('is the one member two enums share, and refuses two enums that share none', () => {
+        const members = (values: string[]): IEnumTypeReference => ({
+          ...roleEnum,
+          members: values.map((value) => ({
+            value,
+            name: null,
+            description: null,
+            deprecation: null,
+          })),
+        });
+        const overlapping = scalarComposition([], [members(['a', 'b']), members(['b', 'c'])]);
+        const disjoint = scalarComposition([], [members(['a']), members(['b'])]);
+
+        expect(service.renderValue(overlapping, 'role', scalarModels())).toBe("'b'");
+        expect(() => service.renderValue(disjoint, 'role', scalarModels())).toThrow(
+          /its enums and constants share no value/,
+        );
       });
     });
 

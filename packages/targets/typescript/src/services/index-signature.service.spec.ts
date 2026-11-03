@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { TypePosition } from '../enums/type-position.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import { ComposedTypeService } from './composed-type.service.js';
+import { ScalarCompositionService } from './scalar-composition.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
@@ -28,7 +29,11 @@ const renderer = new TypeDeclarationService({
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
   literalTypeService: new LiteralTypeService(),
-  composedTypeService: new ComposedTypeService(typePositionService, indexSignatureService),
+  composedTypeService: new ComposedTypeService(
+    typePositionService,
+    indexSignatureService,
+    new ScalarCompositionService(),
+  ),
   indexSignatureService,
   typePositionService,
 });
@@ -77,7 +82,13 @@ function buildSignatureCode(
   extras: TypeReference = text,
 ): string {
   const parts = [
-    { label: 'its own properties', properties, additionalProperties: extras, typeScope: scope },
+    {
+      label: 'its own properties',
+      properties,
+      additionalProperties: extras,
+      valueTypes: [],
+      typeScope: scope,
+    },
   ];
   return indexSignatureService.buildIndexSignature(extras, scope, parts, renderer).code;
 }

@@ -20,6 +20,7 @@ import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
+import { ScalarCompositionService } from './services/scalar-composition.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import { TestValueService } from './services/test-value.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
@@ -161,7 +162,11 @@ function createTypeServices(
   const literalTypeService = new LiteralTypeService();
   const typePositionService = new TypePositionService();
   const indexSignatureService = new IndexSignatureService();
-  const composedTypeService = new ComposedTypeService(typePositionService, indexSignatureService);
+  const composedTypeService = new ComposedTypeService(
+    typePositionService,
+    indexSignatureService,
+    new ScalarCompositionService(),
+  );
   const typeDeclarationService = new TypeDeclarationService({
     typeScriptNamingService,
     nestedTypeDeclarationService,
@@ -175,7 +180,12 @@ function createTypeServices(
     new EndpointTestFileService(
       typeScriptNamingService,
       typeDeclarationService,
-      new TestValueService(typeScriptNamingService, literalTypeService, typePositionService),
+      new TestValueService(
+        typeScriptNamingService,
+        literalTypeService,
+        typePositionService,
+        composedTypeService,
+      ),
       typePositionService,
     ),
     new TypeShapeService(

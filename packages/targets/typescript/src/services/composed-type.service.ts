@@ -7,9 +7,11 @@ import type { IComposedConflictScope } from '../interfaces/i-composed-conflict-s
 import type { IComposedPart } from '../interfaces/i-composed-part.js';
 import type { IComposedPropertyDeclaration } from '../interfaces/i-composed-property-declaration.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
+import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { IndexSignatureService } from './index-signature.service.js';
+import type { ScalarCompositionService } from './scalar-composition.service.js';
 import type { TypePositionService } from './type-position.service.js';
 
 /**
@@ -37,10 +39,12 @@ export class ComposedTypeService {
   /**
    * @param typePositionService - names the model a composed model is written as in a position.
    * @param indexSignatureService - lists the index signatures a composition cannot satisfy.
+   * @param scalarCompositionService - decides what a composition of scalars is.
    */
   constructor(
     private readonly typePositionService: TypePositionService,
     private readonly indexSignatureService: IndexSignatureService,
+    private readonly scalarCompositionService: ScalarCompositionService,
   ) {}
 
   /**
@@ -209,6 +213,7 @@ export class ComposedTypeService {
       })),
     );
     const conflicts = [
+      ...this.listScalarShapes(subject, written, typeScope, specPointer),
       ...[...new Set(declarations.map(({ wireName }) => wireName))].flatMap((wireName) =>
         this.describeConflict(subject, wireName, declarations, specPointer),
       ),
@@ -237,6 +242,46 @@ export class ComposedTypeService {
   }
 
   /**
+   * Decides what a composition with a scalar part is, from the parts it is written as
+   * (`ScalarCompositionService`).
+   *
+   * @param source - the composed type.
+   * @param scope - where the type is written.
+   * @returns the outcome, or `null` when no part is a primitive, an enum or a constant, so the
+   *   composition is an object as usual.
+   */
+  resolveScalarComposition(
+    source: IComposedTypeSource,
+    scope: ITypeScope,
+  ): IScalarComposition | null {
+    return this.scalarCompositionService.resolveScalarComposition(
+      this.listPartMembers(source, scope),
+    );
+  }
+
+  /**
+   * Lists a composition of scalars that no one value is proved to satisfy, as it is written
+   * `A & B`: a generated test could not send a value that compiles.
+   */
+  private listScalarShapes(
+    subject: string,
+    source: IComposedTypeSource,
+    scope: ITypeScope,
+    specPointer: string | null,
+  ): IUnwritableShape[] {
+    const refusal = this.resolveScalarComposition(source, scope)?.refusal ?? null;
+    return refusal === null
+      ? []
+      : [
+          toUnwritableShape(
+            UnwritableShapeKind.scalarComposition,
+            specPointer,
+            `${subject}: ${refusal}, so no test value satisfies every part`,
+          ),
+        ];
+  }
+
+  /**
    * Lists the parts of a composition: the parts of each model it composes, then its own properties.
    */
   private listParts(source: IComposedTypeSource, scope: ITypeScope): IComposedPart[] {
@@ -249,6 +294,7 @@ export class ComposedTypeService {
         label: 'its own properties',
         properties: source.properties,
         additionalProperties: source.additionalProperties,
+        valueTypes: source.unmergedTypes,
         typeScope: scope,
       },
     ];
@@ -338,6 +384,10 @@ export class ComposedTypeService {
         label: name,
         properties: definition.properties,
         additionalProperties: definition.additionalProperties,
+        valueTypes: [
+          ...definition.unmergedTypes,
+          ...(definition.nonObjectType === null ? [] : [definition.nonObjectType]),
+        ],
         typeScope: modelScope,
       },
     ];

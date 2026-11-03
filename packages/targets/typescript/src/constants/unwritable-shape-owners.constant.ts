@@ -38,6 +38,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.noEnvironment]: 'F10 (M2)',
   [UnwritableShapeKind.noPackageName]: 'F34 (M2)',
   [UnwritableShapeKind.nestingDepth]: 'F21 (M2)',
+  [UnwritableShapeKind.scalarComposition]: 'F35 (M2)',
 };
 
 /**
