@@ -340,7 +340,7 @@ describe('ResourceTreeService', () => {
     ]);
   });
 
-  it('keys $client and $shared cannot apply are Config/NotYetHonoured, never silently dropped', async () => {
+  it('keys $client and $shared cannot apply are Config/KeyNotApplicable, never silently dropped', async () => {
     const { diagnostics } = await buildWithResources([
       '  $client:',
       '    description: The client.',
@@ -359,18 +359,21 @@ describe('ResourceTreeService', () => {
 
     expect(
       listTreeFindings(diagnostics)
-        .filter(({ code }) => code === 'Config/NotYetHonoured')
-        .map(({ location }) => location.config?.keyPath),
-    ).toEqual([
-      'resources.$client.description',
-      'resources.$client.custom',
-      'resources.$client.deprecated',
-      'resources.$shared.description',
-      'resources.$shared.skip',
-    ]);
+        .filter(({ code }) => code === 'Config/KeyNotApplicable')
+        .map(({ location, severity }) => [location.config?.keyPath, severity]),
+    ).toEqual(
+      [
+        'resources.$client.description',
+        'resources.$client.custom',
+        'resources.$client.deprecated',
+        'resources.$shared.description',
+        'resources.$shared.skip',
+      ].map((keyPath) => [keyPath, DiagnosticSeverity.error]),
+    );
+    expect(listCodes(diagnostics)).not.toContain('Config/NotYetHonoured');
   });
 
-  it('to on an http method and endpoint on an alias are Config/NotYetHonoured, never silently dropped', async () => {
+  it('to on an http method is Config/KeyNotApplicable, and so is endpoint on an alias', async () => {
     const { diagnostics } = await buildWithResources([
       '  accounts:',
       '    methods:',
@@ -381,8 +384,8 @@ describe('ResourceTreeService', () => {
     expect(
       listTreeFindings(diagnostics).map(({ code, location }) => [code, location.config?.keyPath]),
     ).toEqual([
-      ['Config/NotYetHonoured', 'resources.accounts.methods.retrieve.to'],
-      ['Config/NotYetHonoured', 'resources.accounts.methods.fetch.endpoint'],
+      ['Config/KeyNotApplicable', 'resources.accounts.methods.retrieve.to'],
+      ['Config/KeyNotApplicable', 'resources.accounts.methods.fetch.endpoint'],
     ]);
   });
 

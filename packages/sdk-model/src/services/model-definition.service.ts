@@ -59,7 +59,7 @@ export class ModelDefinitionService {
         {
           ...this.buildFields(declaredModel, context),
           name: declaredModel.name,
-          specPointer: declaredModel.reference?.slice('#'.length) ?? '',
+          specPointer: declaredModel.reference?.slice('#'.length) ?? null,
           resourcePath: declaredModel.resourcePath,
           description: declaredModel.schema?.description ?? null,
           aliasOf,
@@ -72,6 +72,7 @@ export class ModelDefinitionService {
           ),
           excludedTargets: declaredModel.excludedTargets,
           isForced: declaredModel.isForced,
+          isParamsForced: declaredModel.isParamsForced,
           ...this.readCarriedExtensions(declaredModel, context),
         },
       ];

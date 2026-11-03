@@ -381,6 +381,7 @@ describe('ModelDefinitionService', () => {
         paramsModelName: null,
         excludedTargets: [],
         isForced: false,
+        isParamsForced: false,
         keepsGoParamsName: false,
         namingOverrides: [],
         properties: [
@@ -501,7 +502,7 @@ describe('ModelDefinitionService', () => {
     ]);
   });
 
-  it('checks the object form of x-stainless-model: a bad shape, an unknown key and a key not yet honoured', async () => {
+  it('checks the object form of x-stainless-model: a bad shape, an unknown key and a deduplicate entry that names no schema', async () => {
     const specPath = join(temporaryDirectory, 'x-stainless-model-object.yaml');
     writeFileSync(
       specPath,
@@ -528,7 +529,7 @@ describe('ModelDefinitionService', () => {
       ['Odd', []],
     ]);
     expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
-      ['Config/NotYetHonoured', '/components/schemas/Odd/x-stainless-model/deduplicate'],
+      ['Model/NotFound', '/components/schemas/Odd/x-stainless-model'],
       ['Model/XStainlessInvalidSyntax', '/components/schemas/Bad/x-stainless-model/skip'],
       ['Config/UndocumentedKey', '/components/schemas/Odd/x-stainless-model/colour'],
     ]);

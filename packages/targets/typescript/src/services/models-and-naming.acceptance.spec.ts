@@ -233,6 +233,66 @@ describe('models and naming (F7)', () => {
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
+  it('f7-acceptance-2: listing the inline copies of Account in its deduplicate makes retrieve, create and list return Account again, and the SDK compiles', async () => {
+    const responseSchema = (path: string, verb: string): string =>
+      `#/paths/${path}/${verb}/responses/200/content/application~1json/schema`;
+    const inlineCopies = [
+      responseSchema('~1accounts~1{account_id}', 'get'),
+      responseSchema('~1accounts', 'post'),
+      `${responseSchema('~1accounts', 'get')}/items`,
+    ];
+    const configPath = writeConfigVariant(
+      '',
+      'models: { account: Account }',
+      `models: { account: { openapi_uri: Account, deduplicate: ['${inlineCopies.join("', '")}'] } }`,
+    );
+    const { model, files, shapes, diagnostics } = await buildFixture(
+      'inlined/models.yaml',
+      configPath,
+    );
+    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
+
+    expect(shapes).toEqual([]);
+    expect(
+      diagnostics.filter(({ code }) => ['Model/NotFound', 'Config/NotYetHonoured'].includes(code)),
+    ).toEqual([]);
+    expect(
+      model.resources
+        .find((resource) => resource.name === 'accounts')
+        ?.methods.map(({ name, responseType }) => [name, responseType]),
+    ).toEqual([
+      ['retrieve', { kind: TypeReferenceKind.model, name: 'Account', isNullable: false }],
+      ['create', { kind: TypeReferenceKind.model, name: 'Account', isNullable: false }],
+      [
+        'list',
+        expect.objectContaining({
+          kind: TypeReferenceKind.array,
+          items: { kind: TypeReferenceKind.model, name: 'Account', isNullable: false },
+        }),
+      ],
+    ]);
+    expect(accountsFile).toMatch(
+      /retrieve\(accountID: string, options\?: RequestOptions\): APIPromise<Account>/,
+    );
+    expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<Account>/);
+    expect(accountsFile).toContain('export type AccountListResponse = Array<Account>;');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it('force_params_generation sets isParamsForced and changes no TypeScript', async () => {
+    const plain = await buildFixture();
+    const configPath = writeConfigVariant(
+      '',
+      'models: { account: Account }',
+      'models: { account: { openapi_uri: Account, force_params_generation: true } }',
+    );
+    const forced = await buildFixture('openapi/models.yaml', configPath);
+
+    expect(forced.model.models.find(({ name }) => name === 'Account')?.isParamsForced).toBe(true);
+    expect(forced.files).toEqual(plain.files);
+    expect(forced.files.length).toBeGreaterThan(0);
+  });
+
   it('f7-acceptance-3: custom_casings acme pascal ACME renders AcmeClient as ACMEClient', async () => {
     const configPath = writeConfigVariant(
       'custom_casings:\n  acme: { pascal: ACME }\n',

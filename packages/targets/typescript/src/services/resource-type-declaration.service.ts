@@ -182,7 +182,7 @@ export class ResourceTypeDeclarationService {
       .map(({ name, specPointer }) =>
         toUnwritableShape(
           UnwritableShapeKind.excludedModelUsed,
-          specPointer === '' ? null : specPointer,
+          specPointer,
           `model ${name}: it is excluded from typescript (skip, only or an x-stainless skip) but a written type uses it`,
         ),
       );

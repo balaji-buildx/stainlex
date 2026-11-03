@@ -33,8 +33,14 @@ const jmesPathSyntaxPattern = /[.[|]/;
  * model is left out. How Stainless tells a JMESPath value from a bare name is UNCONFIRMED (D38,
  * erratum 33-R3). `type: alias` declares an alias, resolved by `ModelDefinitionService`.
  *
+ * A `deduplicate` entry is a reference (`#/components/schemas/LegacyAccount`, or the pointer of an
+ * inline copy) or a bare schema name, both UNCONFIRMED forms (ruling R9): the schema it names renders
+ * as the model. A query entry, JSONPath (`$…`) or JMESPath, is `Config/NotYetHonoured` (Error), and
+ * an entry that names no schema is `Model/NotFound` (Error); either is left out of the list.
+ *
  * Two declarations with one type name are `Model/DuplicateName` (the later is dropped); two models
- * of one schema are `Model/DuplicateDefinition` (both kept, the first holding the schema's uses).
+ * of one schema, by its own reference or a `deduplicate` entry, are `Model/DuplicateDefinition`
+ * (both kept, the first holding the schema's uses).
  * An `x-stainless-model` naming a model the config already declares adds nothing: the config wins.
  */
 export class ModelDeclarationService {
@@ -174,7 +180,15 @@ export class ModelDeclarationService {
     schema: IOpenApiSchema | null,
     reference: string | null,
     context: IModelDeclarationContext,
-  ): Pick<IDeclaredModel, 'paramsModelTarget' | 'deprecation' | 'excludedTargets' | 'isForced'> {
+  ): Pick<
+    IDeclaredModel,
+    | 'paramsModelTarget'
+    | 'deprecation'
+    | 'excludedTargets'
+    | 'isForced'
+    | 'isParamsForced'
+    | 'duplicateReferences'
+  > {
     const { modelAttributeService, schemaDiagnosticService } = this.parts;
     const { modelConfig } = source;
     const schemaPointer =
@@ -189,7 +203,58 @@ export class ModelDeclarationService {
         context,
       ),
       isForced: modelConfig.force_generation === true,
+      isParamsForced: modelConfig.force_params_generation === true,
+      duplicateReferences: this.resolveDuplicateReferences(source, context),
     };
+  }
+
+  /**
+   * Turns each `deduplicate` entry into a canonical reference, in the order the entries are listed.
+   *
+   * @returns the references of the entries that name a schema: a reference as written, a bare name
+   *   as its component schema. A query entry is `Config/NotYetHonoured` and an entry that names no
+   *   schema `Model/NotFound`; neither is returned.
+   */
+  private resolveDuplicateReferences(
+    source: IModelDeclarationSource,
+    context: IModelDeclarationContext,
+  ): string[] {
+    return (source.modelConfig.deduplicate ?? []).flatMap((entry) => {
+      const isReference = entry.startsWith('#');
+      const isQuery =
+        entry.startsWith(jsonPathRoot) || (!isReference && this.isJmesPathQuery(entry, context));
+      const reference = isReference
+        ? entry
+        : `#${this.parts.specPointerService.format([...componentSchemasSegments, entry])}`;
+      const schema = isQuery
+        ? null
+        : this.parts.typeReferenceService.findSchema({ $ref: reference }, context);
+      if (schema !== null) {
+        return [reference];
+      }
+      const problem = isQuery
+        ? `the query ${entry} in deduplicate, which is not honoured yet (F7)`
+        : `${entry} in deduplicate, which names no schema`;
+      context.collector.add({
+        code: isQuery ? 'Config/NotYetHonoured' : 'Model/NotFound',
+        severity: DiagnosticSeverity.error,
+        message: `The model ${this.parts.modelNamingService.formatModelLink(source.resourcePath, source.configName)} lists ${problem}, so it is left out.`,
+        location: source.location,
+        target: null,
+        fix: 'List the schema by its #/components/schemas reference, its bare name or the JSON pointer of the copy.',
+      });
+      return [];
+    });
+  }
+
+  /**
+   * Whether a model value is a JMESPath query: it names no component schema and holds JMESPath
+   * syntax (`.`, `[` or `|`). How Stainless tells a query from a bare name is UNCONFIRMED (erratum
+   * 33-R3).
+   */
+  private isJmesPathQuery(value: string, context: IModelDeclarationContext): boolean {
+    const isComponentName = context.spec.document.components?.schemas?.[value] !== undefined;
+    return !isComponentName && jmesPathSyntaxPattern.test(value);
   }
 
   /**
@@ -237,8 +302,7 @@ export class ModelDeclarationService {
     value: string,
     context: IModelDeclarationContext,
   ): string | null {
-    const isComponentName = context.spec.document.components?.schemas?.[value] !== undefined;
-    if (isComponentName || !jmesPathSyntaxPattern.test(value)) {
+    if (!this.isJmesPathQuery(value, context)) {
       return `#${this.parts.specPointerService.format([...componentSchemasSegments, value])}`;
     }
     context.collector.add({
@@ -281,8 +345,9 @@ export class ModelDeclarationService {
   }
 
   /**
-   * Reports a model whose schema reference an earlier model already names. A model covers only the
-   * `$ref`s to its own schema, so two models whose schemas are merely equal each keep their own
+   * Reports a model that covers a schema reference an earlier model already covers, by its own
+   * reference or a `deduplicate` entry. A model covers only the `$ref`s to its own schema and the
+   * schemas it deduplicates, so two models whose schemas are merely equal each keep their own
    * (erratum 33-R3(1), ruling R8).
    */
   private reportSharedSchema(
@@ -290,8 +355,11 @@ export class ModelDeclarationService {
     earlierModels: readonly IDeclaredModel[],
     context: IModelDeclarationContext,
   ): void {
-    const earlier = earlierModels.find(
-      (candidate) => candidate.reference !== null && candidate.reference === model.reference,
+    const coveredReferences = this.listCoveredReferences(model);
+    const earlier = earlierModels.find((candidate) =>
+      this.listCoveredReferences(candidate).some((reference) =>
+        coveredReferences.includes(reference),
+      ),
     );
     if (earlier !== undefined) {
       context.collector.add({
@@ -303,6 +371,13 @@ export class ModelDeclarationService {
         fix: `Declare the schema once, or alias ${model.name} to ${earlier.name} with type: alias.`,
       });
     }
+  }
+
+  /** Lists the schema references a model covers: its own, then its `deduplicate` entries'. */
+  private listCoveredReferences(model: IDeclaredModel): readonly string[] {
+    return model.reference === null
+      ? model.duplicateReferences
+      : [model.reference, ...model.duplicateReferences];
   }
 
   private reportNotFound(

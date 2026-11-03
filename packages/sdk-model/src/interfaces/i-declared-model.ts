@@ -34,6 +34,14 @@ export interface IDeclaredModel {
   excludedTargets: readonly string[];
   /** As `IModelDefinition.isForced`. */
   isForced: boolean;
+  /** As `IModelDefinition.isParamsForced`. */
+  isParamsForced: boolean;
+  /**
+   * The canonical references of the schemas its `deduplicate` lists, in the order it lists them
+   * (`#/components/schemas/LegacyAccount`, or the pointer of an inline copy): each renders as this
+   * model wherever it is used, as a `$ref` to the model's own schema does.
+   */
+  duplicateReferences: readonly string[];
   /** Where it is declared: its config key, or its `x-stainless-model` key in the spec. */
   location: IDiagnosticLocation;
 }

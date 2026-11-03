@@ -1,8 +1,8 @@
-import type { JsonValue } from '@stainlex/config';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
+import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js';
@@ -18,7 +18,8 @@ import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.j
  * - Every `$ref` reached goes through `ReferenceResolverService`, so a dangling one is reported as
  *   `OAS/ReferenceNotFound` rather than silently becoming a hole in the SDK (F1). A reference to a
  *   declared model becomes a model reference without being opened, so models are shared. A chain of
- *   references is followed hop by hop. An undeclared reference is expanded inline; one met again
+ *   references is followed hop by hop. A schema a model's `deduplicate` lists is that model where it
+ *   is written inline too. An undeclared reference is expanded inline; one met again
  *   while it is still being expanded is a recursive schema that is not a model,
  *   `Schema/RecursiveMustBeModel`, and a schema that is its own `$ref` is
  *   `Schema/DirectlyReferencesSelf`. Both are ignored: their type is `unknown`.
@@ -37,9 +38,6 @@ import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.j
  *   arrays carry `minItems` and `maxItems`.
  */
 export class TypeReferenceService implements ISchemaTypeBuilder {
-  /** Each fingerprinted schema's fingerprint, so a schema met again is not serialised again. */
-  private readonly fingerprints = new WeakMap<IOpenApiSchema, string>();
-
   /**
    * @param parts - the reference resolver, the pointer service, the schema diagnostics and the enum,
    *   union and object services.
@@ -179,32 +177,6 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   }
 
   /**
-   * Writes a schema's shape as a string that two equal schemas share, whatever their key order.
-   *
-   * @param schema - the schema, as it is written (a `$ref` is not followed).
-   * @returns its JSON with every object's keys sorted. Used to compare shapes, never as output.
-   * @remarks
-   * Nothing calls it since a declared model stopped covering inline copies of its schema (erratum
-   * 33-R3(1)). It is kept for the schemas a model's `deduplicate` lists, which Task 36 matches by
-   * shape (ruling R8).
-   */
-  fingerprintSchema(schema: IOpenApiSchema): string {
-    const cached = this.fingerprints.get(schema);
-    if (cached !== undefined) {
-      return cached;
-    }
-    const fingerprint = JSON.stringify(schema, (_key: string, value: JsonValue): JsonValue =>
-      typeof value === 'object' && value !== null && !Array.isArray(value)
-        ? Object.fromEntries(
-            Object.entries(value).sort(([left], [right]) => (left < right ? -1 : 1)),
-          )
-        : value,
-    );
-    this.fingerprints.set(schema, fingerprint);
-    return fingerprint;
-  }
-
-  /**
    * Whether a schema is typed as an object: `type: object`, an `allOf`, fields of its own, or
    * `x-stainless-empty-object` without a `type` (F8, F19), and not an array or a bare `oneOf` /
    * `anyOf`. The one classification the type builder, the body
@@ -236,7 +208,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     }
     const type =
       node.$ref === undefined
-        ? this.buildFromSchema(node, context, walk)
+        ? (this.findDeduplicatedModel(node, context, walk) ??
+          this.buildFromSchema(node, context, walk))
         : this.buildFromReference(node, context, walk, true);
     return this.parts.schemaExtensionService.applySchemaExtensions(
       type,
@@ -346,6 +319,26 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       return schema.nullable === true ? { ...entry, isNullable: true } : entry;
     }
     return this.buildStructuredType(schema, context, walk);
+  }
+
+  /**
+   * Types an inline schema that a declared model's `deduplicate` lists by its pointer as that model.
+   *
+   * @returns the model reference, or `null` for a schema no model lists, and for the root of the
+   *   model being defined, which is the model itself.
+   */
+  private findDeduplicatedModel(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): IModelTypeReference | null {
+    const modelName =
+      walk.jsonPointer === context.ownModelPointer
+        ? undefined
+        : context.modelNamesByReference.get(`#${walk.jsonPointer}`);
+    return modelName === undefined
+      ? null
+      : { kind: TypeReferenceKind.model, name: modelName, isNullable: schema.nullable === true };
   }
 
   /**

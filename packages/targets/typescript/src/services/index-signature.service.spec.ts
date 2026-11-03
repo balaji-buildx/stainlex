@@ -161,6 +161,7 @@ describe('IndexSignatureService', () => {
       paramsModelName: null,
       excludedTargets: [],
       isForced: false,
+      isParamsForced: false,
       keepsGoParamsName: false,
       namingOverrides: [],
     };

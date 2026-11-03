@@ -85,6 +85,7 @@ function buildModel(
     paramsModelName,
     excludedTargets: [],
     isForced: false,
+    isParamsForced: false,
     keepsGoParamsName: false,
     namingOverrides: [],
   };

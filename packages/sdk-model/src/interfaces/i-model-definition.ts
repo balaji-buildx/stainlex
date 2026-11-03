@@ -13,9 +13,10 @@ export interface IModelDefinition {
   name: string;
   /**
    * The JSON pointer of its schema, which locates findings about it, for example
-   * `/components/schemas/Account`; empty for an alias model, which has no schema of its own.
+   * `/components/schemas/Account`; `null` for an alias model, which has no schema of its own, so its
+   * findings are located at its config key.
    */
-  specPointer: string;
+  specPointer: string | null;
   /**
    * The snake_case names of the resource that declares it, from the top of `resources` down, for
    * example `['accounts', 'cards']` for `resources.accounts.subresources.cards.models`, or
@@ -64,6 +65,12 @@ export interface IModelDefinition {
   excludedTargets: readonly string[];
   /** `force_generation: true`: the model is generated even when no endpoint uses it. */
   isForced: boolean;
+  /**
+   * `force_params_generation: true`: the model's params form is generated even when no endpoint
+   * uses it. Read into the model only: no target writes a params form of a model yet (ruling M19,
+   * research follow-up 36-R1).
+   */
+  isParamsForced: boolean;
   /**
    * `x-stainless-go-rename-response-model`: the model keeps its earlier Go name once it appears in
    * responses (F23; D31: carried only).

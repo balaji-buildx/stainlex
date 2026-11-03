@@ -122,6 +122,7 @@ function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinit
     paramsModelName: null,
     excludedTargets: [],
     isForced: false,
+    isParamsForced: false,
     keepsGoParamsName: false,
     namingOverrides: [],
   };

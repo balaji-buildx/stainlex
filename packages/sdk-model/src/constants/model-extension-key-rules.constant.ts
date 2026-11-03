@@ -67,12 +67,3 @@ export const modelExtensionKeyRules: Readonly<Record<string, IExtensionShapeRule
   skip: skipRule,
   only: languageListRule,
 };
-
-/**
- * The keys of the `x-stainless-model` object form that the SDK model does not read yet, as their
- * config counterparts under `resources.<r>.models.<name>` are not: reported, never dropped (P1).
- */
-export const notYetHonouredModelExtensionKeys: readonly string[] = [
-  'deduplicate',
-  'force_params_generation',
-];

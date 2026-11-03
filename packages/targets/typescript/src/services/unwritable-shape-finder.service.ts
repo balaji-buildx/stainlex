@@ -240,7 +240,7 @@ export class UnwritableShapeFinderService {
    */
   private listModelShapes(definition: IModelDefinition, scope: ITypeScope): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
-    const specPointer = definition.specPointer === '' ? null : definition.specPointer;
+    const { specPointer } = definition;
     return [
       ...this.parts.namingOverrideShapeService.listModelShapes(definition),
       ...(definition.aliasOf === null

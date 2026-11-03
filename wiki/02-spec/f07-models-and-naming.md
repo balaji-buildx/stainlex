@@ -60,14 +60,25 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
   as `Java/UnsupportedAliasModel` (Error).
 - **Deduplication.**
   - `deduplicate` lists schemas that render as this model even when they are not `$ref`-identical.
+    Stainlex reads an entry as a reference (`#/components/schemas/LegacyAccount`, or the JSON pointer
+    of an inline copy) or as a bare schema name; both forms are UNCONFIRMED (ruling R9). The schema it
+    names renders as the model at every `$ref` to it and where it is written inline; a copy it does
+    not list keeps its own type. A JSONPath or JMESPath entry is `Config/NotYetHonoured` (Error), and
+    an entry that names no schema is `Model/NotFound` (Error); neither is read (M1b task 36). Two
+    models that cover one schema, by their own reference or a `deduplicate` entry, are
+    `Model/DuplicateDefinition`, and the first holds the schema's uses.
   - `force_generation` emits a model no endpoint uses.
-  - `force_params_generation` does the same for the params form.
+  - `force_params_generation` does the same for the params form. It is read into the SDK model
+    (`isParamsForced`); no target writes a params form of a model yet, so TypeScript output does not
+    change (research follow-up 36-R1, M1b task 36).
   - `param_model: <resource>.<model>` links a response model to its params counterpart and generates
     conversion helpers.
 - **Recommendations, not silent sharing.**
   - A structurally repeated schema that is not declared raises `Model/Recommended` (Note).
-  - `settings.suggest_all_potential_models: true` widens the set of candidates reported. The exact
-    widening is UNCONFIRMED.
+  - `settings.suggest_all_potential_models: true` widens the set of candidates reported: every
+    schema that could be a model, not only repeated ones, still as a Note (erratum 36-R2). Stainlex
+    recommends each undeclared component schema that at least one method uses, where the default needs
+    three; which schemas Stainless counts as candidates is UNCONFIRMED (M1b task 36).
   - Name conflicts are diagnosed:
     - `Model/DuplicateName` (Error)
     - `Model/GeneratedNameClash` (Error)
@@ -210,7 +221,7 @@ source settles it.
 2. A declared model covers only `$ref`s to its schema: inlining `Account` in the spec, with no config
    change, gives each inline copy its inferred name (`AccountRetrieveResponse`, and
    `AccountListResponse.AccountListResponseItem` for the list's item). Listing a copy in the model's
-   `deduplicate` renders it as `Account`; that half waits on M1b task 36. This replaces
+   `deduplicate` renders it as `Account` again (M1b task 36). This replaces
    "byte-identical output", which rested on ruling M14 (erratum 33-R3(1)).
 3. `custom_casings: {acme: {pascal: ACME}}` renders `AcmeClient` as `ACMEClient`.
 4. A union whose variants carry `title: Card` and `title: Bank` gets variants named `Card` and `Bank`
@@ -226,8 +237,8 @@ source settles it.
 objects, arrays, unions, enums and constants), declared, shared, alias and `x-stainless-model` models,
 inferred and nested names, `custom_casings`, title versus ref naming, and normalizers V1 and V2.
 Acceptance 1, 3 and 4 pass as tests named `f7-acceptance-N`, and so does acceptance 5's synthetic
-half. Acceptance 2's first half passes as `f7-acceptance-2` (M1b task 33); its `deduplicate` half
-waits on M1b task 36. The
+half. Both halves of acceptance 2 pass as `f7-acceptance-2` tests: the inferred names since M1b task
+33, and `deduplicate` listing the three inline copies since M1b task 36. The
 synthetic fixture builds with its `stainless.buildable.yml`; its `stainless.yml` also binds shapes
 TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
 - acceptance 5's parity half, Anthropic's `api.md` names (`surface.api-md-type-names`, M1b);
@@ -238,9 +249,6 @@ TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
   refused until M2. The `type_name` is PascalCased with the SDK's casing, as every type name is,
   so `custom_casings` and the initialisms win (`api` is `API`; UNCONFIRMED, M76 and Q14, "config
   wins"). Within one word only the first letter is re-cased (`iOSDevice` is `IOSDevice`);
-- M1b task 36 must call `TypeReferenceService.fingerprintSchema`, for the schemas `deduplicate`
-  lists, or delete it together with its `fingerprints` cache: since task 33 (ruling R8) nothing
-  calls it;
 - models declared under a subresource are read (M1b task 31, superseding rulings M41 and M43), at any
   depth, named by their config key with no ancestor prefix. Only `<resource>.<model>` is cited for an
   alias `to`, a `param_model` and an `x-stainless-model` path; the nested spelling

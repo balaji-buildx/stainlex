@@ -8,8 +8,8 @@ import {
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 
 /**
- * The resource keys each reserved resource cannot apply, refused rather than ignored (P1):
- * `$client` is no resource class, and `$shared` holds models only.
+ * The resource keys each reserved resource cannot apply, reported rather than ignored silently (P1):
+ * `$client` is no resource class, and `$shared` holds models only (`Config/KeyNotApplicable`, D49).
  */
 const unappliedKeysByReservedName: ReadonlyMap<string, readonly string[]> = new Map([
   [
@@ -45,7 +45,7 @@ export class ResourceTreeReportService {
 
   /**
    * Reports what the reserved resources set but cannot hold: each key a reserved resource cannot
-   * apply (`Config/NotYetHonoured`, Error) and each method under `$shared`
+   * apply (`Config/KeyNotApplicable`, Error, D49) and each method under `$shared`
    * (`Resource/SharedHasMethod`, Error, ruling M39).
    *
    * @param context - the build context.
@@ -55,11 +55,7 @@ export class ResourceTreeReportService {
       const keyTokens = ['resources', reservedName];
       for (const keyName of context.keyOrder.listChildNames(keyTokens)) {
         if (keyNames.includes(keyName)) {
-          this.refuse(
-            [...keyTokens, keyName],
-            `${keyName} does not apply to ${reservedName}, so it is ignored`,
-            context,
-          );
+          this.reportNotApplicable([...keyTokens, keyName], reservedName, context);
         }
       }
     }
@@ -146,6 +142,31 @@ export class ResourceTreeReportService {
       location,
       target: null,
       fix: null,
+    });
+  }
+
+  /**
+   * Raises `Config/KeyNotApplicable` (Error, D49) for a key a reserved resource can never apply,
+   * which is ignored.
+   *
+   * @param keyTokens - the key's tokens.
+   * @param reservedName - the reserved resource, `$client` or `$shared`.
+   * @param context - the build context.
+   */
+  private reportNotApplicable(
+    keyTokens: readonly string[],
+    reservedName: string,
+    context: ISdkModelBuildContext,
+  ): void {
+    const location = this.locate(keyTokens, context);
+    const keyName = keyTokens.at(-1) ?? 'This key';
+    context.collector.add({
+      code: 'Config/KeyNotApplicable',
+      severity: DiagnosticSeverity.error,
+      message: `${location.config?.keyPath ?? keyName} is ignored: ${keyName} does not apply to ${reservedName}.`,
+      location,
+      target: null,
+      fix: `Remove ${keyName}.`,
     });
   }
 

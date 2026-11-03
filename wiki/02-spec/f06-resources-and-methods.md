@@ -29,10 +29,16 @@ Method *types* other than `http` are specified by their own features:
 - **Reserved resources:**
   - `$client` holds methods that sit directly on the client, such as `client.health()`.
   - `$shared` holds only models. A method under `$shared` is `Resource/SharedHasMethod` (Error).
+  - A resource key a reserved resource can never apply (`$client`: `subresources`, `description`,
+    `custom`, `deprecated`, `standalone_api`, `use_namespace_in_type_names`; `$shared`:
+    `subresources`, `description`, `custom`, `skip`, `only`, `deprecated`) is ignored with the
+    stainlex-only `Config/KeyNotApplicable` (Error, [D49](../06-decisions/decision-log-phase-1.md)).
+    Which keys Stainless ignores there is UNCONFIRMED (D38).
 - **Method declaration.**
   - A method is either the shorthand string `"<verb> <path>"` or an object.
   - `type` defaults to `http`. The other types are `websocket`, `webhook_unwrap` and `alias`.
-  - An `http` method needs `endpoint`: a lowercase verb, a space, then a path beginning `/`.
+  - An `http` method needs `endpoint`: a lowercase verb, a space, then a path beginning `/`. Its `to`
+    can never apply and is `Config/KeyNotApplicable` (Error, D49).
   - Method names must be unique within their resource. Clashes are `Method/NameNotValid` (Error).
   - Target writers may map conventional names idiomatically. Stainless's Go output, for example, renders
     `create`/`retrieve` as `New`/`Get`. That mapping belongs to the target page, not to the SDK model.
@@ -41,6 +47,9 @@ Method *types* other than `http` are specified by their own features:
   - The alias exists so that a renamed method keeps its old name working.
   - An alias pointing at a non-HTTP method, or at a method in another resource, is
     `Method/AliasTargetInvalid` (Error).
+  - An alias's own `endpoint` can never apply and is `Config/KeyNotApplicable` (Error, D49). Its
+    `positional_params`, `unwrap_response` and `body_param_name` stay `Config/NotYetHonoured` (Error):
+    the alias calls its target as the target is configured.
 - **Endpoint accounting.** Every spec operation ends in exactly one of three states:
   - **Configured.** It is bound to one method, either in config or through `x-stainless-method`
     ([F8](f08-openapi-extensions.md)).

@@ -173,9 +173,11 @@ export class SdkModelBuilderService {
    * shared types (D34), which shares the claimed type names.
    *
    * @remarks
-   * A declared model covers only the `$ref`s to its schema: an inline copy of the schema is not that
-   * model (erratum 33-R3(1), ruling R8, superseding M14). The spec loader keeps `$ref`s as written,
-   * so matching on reference identity sees every use the spec shares.
+   * A declared model covers only the `$ref`s to its schema and the schemas its `deduplicate` lists:
+   * an inline copy it does not list is not that model (erratum 33-R3(1), ruling R8, superseding
+   * M14). The spec loader keeps `$ref`s as written, so matching on reference identity sees every use
+   * the spec shares. Each model's own reference comes before its `deduplicate` entries, and the first
+   * model in source order to cover a reference holds it.
    */
   private createContext(
     source: ISdkModelSource,
@@ -183,8 +185,14 @@ export class SdkModelBuilderService {
     declaredModels: readonly IDeclaredModel[],
     endpoints: readonly IEndpoint[],
   ): Omit<ISdkModelBuildContext, 'specMethodDeclarations'> {
-    const referencedModels = declaredModels.flatMap(({ name, reference, schema }) =>
-      reference === null || schema === null ? [] : [{ name, reference }],
+    const referencedModels = declaredModels.flatMap(
+      ({ name, reference, schema, duplicateReferences }) => [
+        ...(reference === null || schema === null ? [] : [{ name, reference }]),
+        ...duplicateReferences.map((duplicateReference) => ({
+          name,
+          reference: duplicateReference,
+        })),
+      ],
     );
     const firstOf = <TKey>(entries: ReadonlyArray<[TKey, string]>): Map<TKey, string> =>
       new Map([...entries].reverse());

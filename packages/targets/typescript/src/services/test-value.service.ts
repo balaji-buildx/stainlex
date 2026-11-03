@@ -271,8 +271,7 @@ export class TestValueService {
       : {
           ...findings,
           subject: `model ${definition.name}`,
-          specPointer:
-            definition.specPointer === '' ? findings.specPointer : definition.specPointer,
+          specPointer: definition.specPointer ?? findings.specPointer,
         };
   }
 

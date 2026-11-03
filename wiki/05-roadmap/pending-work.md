@@ -127,7 +127,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 - [ ] Read models declared under sub-resources. 11 of the 17 real corpus configs use them (M41, M43).
 - [ ] Follow loader-resolved `$ref`s that are not `#/components/<section>/<name>` instead of refusing them
   (M72, owner F1).
-- [ ] The model object keys `deduplicate` and `force_params_generation` (M28, M29).
 - [ ] Research open questions [Q11–Q15](../06-decisions/open-questions.md) and replace each UNCONFIRMED
   fallback (M75, M76, D38).
 

@@ -2,10 +2,7 @@ import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiModelExtension } from '@stainlex/openapi';
 
-import {
-  modelExtensionKeyRules,
-  notYetHonouredModelExtensionKeys,
-} from '../constants/model-extension-key-rules.constant.js';
+import { modelExtensionKeyRules } from '../constants/model-extension-key-rules.constant.js';
 import { sharedResourceName } from '../constants/reserved-resource-names.constant.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
@@ -23,9 +20,9 @@ const componentSchemasSegments = ['components', 'schemas'];
  *   UNCONFIRMED, T31-b), or a mapping of `path` and the keys of a config model object
  *   (`openapi_uri` aside: the schema the extension sits on is the model's).
  * - The mapping is checked key by key: a value of the wrong shape is `Model/XStainlessInvalidSyntax`
- *   and the extension is ignored; a key it does not take is `Config/UndocumentedKey`; `deduplicate`
- *   and `force_params_generation` are `Config/NotYetHonoured`, as in the config. Those keys are left
- *   out, never silently read.
+ *   and the extension is ignored; a key it does not take is `Config/UndocumentedKey` and is left
+ *   out, never silently read. `deduplicate` and `force_params_generation` are read as the config's
+ *   are.
  * - A path that is not `<resource>.<model>` is `Model/XStainlessInvalidSyntax`; a resource the config
  *   lacks (other than `$shared`) is `Model/XStainlessInvalid`.
  * - Schemas are read in the order the spec writes them, never in object key order (P3).
@@ -201,7 +198,7 @@ export class ModelExtensionService {
     return this.toModelExtension(extension);
   }
 
-  /** Reports an `x-stainless-model` key the SDK model does not read: unknown, or not yet honoured. */
+  /** Reports an `x-stainless-model` key the SDK model does not read, because it does not know it. */
   private reportUnreadKey(
     key: string,
     jsonPointer: string,
@@ -215,26 +212,26 @@ export class ModelExtensionService {
         jsonPointer,
         fix: `Use one of: ${Object.keys(modelExtensionKeyRules).join(', ')}.`,
       });
-    } else if (notYetHonouredModelExtensionKeys.includes(key)) {
-      this.parts.schemaDiagnosticService.report(context, {
-        code: 'Config/NotYetHonoured',
-        severity: DiagnosticSeverity.error,
-        message: `x-stainless-model.${key} is not honoured yet (F7); it would change the generated models.`,
-        jsonPointer,
-        fix: null,
-      });
     }
   }
 
   /** Reads the honoured keys of a checked mapping, whose values have their shapes. */
   private toModelExtension(value: IJsonObject): IOpenApiModelExtension {
-    const { type, force_generation: forceGeneration, skip } = value;
+    const {
+      type,
+      force_generation: forceGeneration,
+      force_params_generation: forceParamsGeneration,
+      skip,
+    } = value;
     return {
       path: this.parts.targetAttributeService.readText(value.path),
       type: type === 'model' || type === 'alias' ? type : undefined,
       to: this.parts.targetAttributeService.readText(value.to),
       param_model: this.parts.targetAttributeService.readText(value.param_model),
       force_generation: typeof forceGeneration === 'boolean' ? forceGeneration : undefined,
+      force_params_generation:
+        typeof forceParamsGeneration === 'boolean' ? forceParamsGeneration : undefined,
+      deduplicate: this.parts.targetAttributeService.readTextList(value.deduplicate),
       deprecated: this.parts.targetAttributeService.readDeprecated(value.deprecated),
       skip: typeof skip === 'boolean' ? skip : this.parts.targetAttributeService.readTextList(skip),
       only: this.parts.targetAttributeService.readTextList(value.only),

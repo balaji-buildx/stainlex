@@ -403,6 +403,7 @@ describe('EndpointTestFileService', () => {
       paramsModelName: null,
       excludedTargets: [],
       isForced: false,
+      isParamsForced: false,
       keepsGoParamsName: false,
       namingOverrides: [],
       properties: [

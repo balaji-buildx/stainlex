@@ -17,10 +17,11 @@
  * `settings.prefer_title_over_refnames` is the ambiguous placement of `prefer_title_over_refnames`,
  * read with `Migration/AmbiguousPlacement` (M1a task 15).
  *
- * The model, casing and constants keys are F7's (M1a task 16): a model's object form except
- * `deduplicate` and `force_params_generation`, which the SDK model does not read yet; `$shared`;
- * `standalone_api` and `use_namespace_in_type_names`, read into inferred type names; the three
- * `custom_casings` forms; and `constants.package`.
+ * The model, casing and constants keys are F7's (M1a task 16): a model's object form, with
+ * `deduplicate` and `force_params_generation` read since M1b task 36; `$shared`; `standalone_api`
+ * and `use_namespace_in_type_names`, read into inferred type names; the three `custom_casings`
+ * forms; `constants.package`; and `settings.suggest_all_potential_models`, which widens the
+ * `Model/Recommended` candidates (M1b task 36, erratum 36-R2).
  *
  * The resource-tree keys are F6's (M1a task 18): `$client`, `subresources` (nested to any depth;
  * every `resources.*` pattern also matches a sub-resource), a resource's `description`, `custom`,
@@ -69,7 +70,9 @@ export const honouredKeys: readonly string[] = [
   'resources.*.models.*',
   'resources.*.models.*.type',
   'resources.*.models.*.openapi_uri',
+  'resources.*.models.*.deduplicate',
   'resources.*.models.*.force_generation',
+  'resources.*.models.*.force_params_generation',
   'resources.*.models.*.param_model',
   'resources.*.models.*.to',
   'resources.*.models.*.deprecated',
@@ -89,6 +92,7 @@ export const honouredKeys: readonly string[] = [
   'custom_casings.*.plural',
   'constants',
   'constants.package',
+  'settings.suggest_all_potential_models',
   'resources.*.methods',
   'resources.*.methods.*',
   'resources.*.methods.*.type',

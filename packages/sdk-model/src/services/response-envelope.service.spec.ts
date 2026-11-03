@@ -306,7 +306,7 @@ describe('ResponseEnvelopeService', () => {
     ).toEqual(['resources.accounts.methods.get.unwrap_response']);
   });
 
-  it('every key an alias takes from its target is Config/NotYetHonoured on the alias', async () => {
+  it('every key an alias takes from its target is reported on the alias: endpoint as Config/KeyNotApplicable, the rest as Config/NotYetHonoured', async () => {
     const build = await buildWith(
       [],
       [
@@ -323,13 +323,13 @@ describe('ResponseEnvelopeService', () => {
 
     expect(
       build.diagnostics
-        .filter(({ code }) => code === 'Config/NotYetHonoured')
-        .map(({ location }) => location.config?.keyPath),
+        .filter(({ code }) => ['Config/NotYetHonoured', 'Config/KeyNotApplicable'].includes(code))
+        .map(({ code, location }) => [code, location.config?.keyPath]),
     ).toEqual([
-      'resources.accounts.methods.get.endpoint',
-      'resources.accounts.methods.get.positional_params',
-      'resources.accounts.methods.get.unwrap_response',
-      'resources.accounts.methods.get.body_param_name',
+      ['Config/KeyNotApplicable', 'resources.accounts.methods.get.endpoint'],
+      ['Config/NotYetHonoured', 'resources.accounts.methods.get.positional_params'],
+      ['Config/NotYetHonoured', 'resources.accounts.methods.get.unwrap_response'],
+      ['Config/NotYetHonoured', 'resources.accounts.methods.get.body_param_name'],
     ]);
   });
 });

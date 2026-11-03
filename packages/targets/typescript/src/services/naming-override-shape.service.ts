@@ -40,7 +40,7 @@ export class NamingOverrideShapeService {
    */
   listModelShapes(definition: IModelDefinition): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
-    const specPointer = definition.specPointer === '' ? null : definition.specPointer;
+    const { specPointer } = definition;
     const otherCategories = definition.namingOverrides.filter(
       ({ target, category }) => target === typescriptTarget && category !== typeNameCategory,
     );
@@ -104,7 +104,7 @@ export class NamingOverrideShapeService {
         ? [
             toUnwritableShape(
               refusedKind,
-              definition.specPointer === '' ? null : definition.specPointer,
+              definition.specPointer,
               `model ${definition.name}: its x-stainless-naming typescript type_name is a name another type already has`,
             ),
           ]

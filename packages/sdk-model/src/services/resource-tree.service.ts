@@ -29,9 +29,10 @@ import type { TargetAttributeService } from './target-attribute.service.js';
  *   `$client` method, is `Resource/HasConflict` (Error), and both are left out, so neither shadows
  *   the other (UNCONFIRMED, D38: which one Stainless keeps is not documented).
  * - Refused with `Config/NotYetHonoured` (Error) rather than ignored: a `$`-reserved name used as a
- *   sub-resource, and the keys a reserved resource cannot apply (`$client`: `subresources`,
- *   `description`, `custom`, `deprecated` and the type-name keys; `$shared`: `subresources`,
- *   `description`, `custom`, `skip`, `only` and `deprecated`) (UNCONFIRMED, D38).
+ *   sub-resource. Reported with `Config/KeyNotApplicable` (Error, D49) and ignored: the keys a
+ *   reserved resource cannot apply (`$client`: `subresources`, `description`, `custom`,
+ *   `deprecated` and the type-name keys; `$shared`: `subresources`, `description`, `custom`, `skip`,
+ *   `only` and `deprecated`) (UNCONFIRMED, D38).
  * - A conflicting method is left out before mapping, so it claims no type name and raises nothing
  *   of its own, and an alias of it is left out too.
  * - Each resource's excluded targets include its ancestors', and its methods' include its own.

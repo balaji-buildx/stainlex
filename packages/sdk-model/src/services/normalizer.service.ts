@@ -319,6 +319,8 @@ export class NormalizerService {
       deprecation: null,
       excludedTargets: [],
       isForced: false,
+      isParamsForced: false,
+      duplicateReferences: [],
       location,
     });
     return uniqueName;
