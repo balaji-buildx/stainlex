@@ -142,6 +142,7 @@ export class SchemaExtensionService {
     if (!unionVariantPointerPattern.test(jsonPointer)) {
       this.reportUncarried(overrides, jsonPointer, context);
     }
+    // A union variant carries them, or `reportCollapsedVariantNamingOverrides` reports them.
     return type;
   }
 
@@ -165,6 +166,28 @@ export class SchemaExtensionService {
   }
 
   /**
+   * Reports the naming overrides of the one non-null entry a union collapses to: no union variant
+   * is built to carry them, so they are reported unless the entry's own type carries them.
+   *
+   * @param type - the entry's type, which the collapsed union is.
+   * @param written - the entry's schema as written.
+   * @param jsonPointer - where it is written.
+   * @param context - the spec and the collector.
+   */
+  reportCollapsedVariantNamingOverrides(
+    type: TypeReference,
+    written: OpenApiSchemaNode,
+    jsonPointer: string,
+    context: ISpecContext,
+  ): void {
+    this.reportUncarried(
+      this.readVariantNamingOverrides(type, written, jsonPointer, context),
+      jsonPointer,
+      context,
+    );
+  }
+
+  /**
    * Reports a schema's naming overrides where nothing carries them: a request body read only for
    * its fields, whose params type is a name, not a type.
    *
@@ -177,10 +200,11 @@ export class SchemaExtensionService {
     jsonPointer: string,
     context: ISpecContext,
   ): void {
-    const overrides = this.readNamingOverrides(node, jsonPointer, context);
-    if (overrides.length > 0) {
-      this.reportUncarried(overrides, jsonPointer, context);
-    }
+    this.reportUncarried(
+      this.readNamingOverrides(node, jsonPointer, context),
+      jsonPointer,
+      context,
+    );
   }
 
   /** Whether a schema is a `$ref`, whose type is another schema's and never carries its overrides. */
@@ -200,12 +224,22 @@ export class SchemaExtensionService {
     );
   }
 
-  /** Reports overrides on a schema whose type and position take no name: a scalar property, say. */
-  private reportUncarried(
+  /**
+   * Reports overrides that nothing carries: a schema whose type and position take no name (a scalar
+   * property, say), or a union normalizer V1 merges away. None is reported when there are none.
+   *
+   * @param overrides - the overrides.
+   * @param jsonPointer - the pointer of the schema they sit on; the finding is under it.
+   * @param context - the spec and the collector.
+   */
+  reportUncarried(
     overrides: readonly INamingOverrideModel[],
     jsonPointer: string,
     context: ISpecContext,
   ): void {
+    if (overrides.length === 0) {
+      return;
+    }
     const isWritten = overrides.some(({ target }) => target === writtenTarget);
     this.schemaDiagnosticService.report(context, {
       code: 'Config/NotYetHonoured',

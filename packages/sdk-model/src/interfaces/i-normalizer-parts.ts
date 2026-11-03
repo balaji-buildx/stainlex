@@ -3,6 +3,7 @@ import type { ReferenceResolverService, SpecPointerService } from '@stainlex/ope
 
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
+import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { UnionModelService } from '../services/union-model.service.js';
 
 /**
@@ -18,6 +19,8 @@ export interface INormalizerParts {
   referenceResolverService: ReferenceResolverService;
   /** Raises `Schema/NormalizerV1Difference` once per schema. */
   schemaDiagnosticService: SchemaDiagnosticService;
+  /** Reports the naming overrides of a union V1 merges away, which nothing carries then. */
+  schemaExtensionService: SchemaExtensionService;
   /** Cases a shared type's name. */
   modelNamingService: ModelNamingService;
   /** Tells a union's `{type: 'null'}` entry, which makes a reference nullable. */

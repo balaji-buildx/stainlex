@@ -38,6 +38,7 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     specPointerService: openapiModule.specPointerService,
     referenceResolverService: openapiModule.referenceResolverService,
     schemaDiagnosticService,
+    schemaExtensionService,
     modelNamingService,
     unionModelService,
   });

@@ -78,22 +78,29 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    * @param schema - the object schema, already resolved if it was a `$ref`.
    * @param context - the spec, the collector, the declared models and the variant-naming order.
    * @param location - the JSON pointer segments of where the schema sits.
+   * @param written - the schema as the spec writes it there, which may be a `$ref` to `schema`.
    * @returns its properties in spec order, its extra-properties type and its composed models.
    * @remarks
-   * Only a request body's fields are read this way, so nothing carries the schema's own
-   * `x-stainless-naming`: it is reported as not honoured rather than dropped (P1).
+   * Only a request body's fields are read this way, so its type carries nothing. When the body is
+   * a `$ref` to a declared model, the model carries the schema's own `x-stainless-naming`; any
+   * other body's is reported as not honoured rather than dropped (P1).
    */
   buildObject(
     schema: IOpenApiSchema,
     context: ISchemaContext,
     location: readonly string[],
+    written: IOpenApiSchema,
   ): IObjectTypeReference {
     const walk = this.startWalk(location);
-    this.parts.schemaExtensionService.reportUncarriedNamingOverrides(
-      schema,
-      walk.jsonPointer,
-      context,
-    );
+    const isModelSchema =
+      written.$ref !== undefined && context.modelNamesByReference.has(written.$ref);
+    if (!isModelSchema) {
+      this.parts.schemaExtensionService.reportUncarriedNamingOverrides(
+        schema,
+        walk.jsonPointer,
+        context,
+      );
+    }
     return this.parts.objectModelService.buildObject(schema, context, walk, this);
   }
 

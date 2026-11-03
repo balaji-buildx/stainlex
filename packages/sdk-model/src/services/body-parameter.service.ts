@@ -111,7 +111,12 @@ export class BodyParameterService {
     schema: IOpenApiSchema,
     context: ISchemaContext,
   ): IMethodParameters {
-    const body = this.typeReferenceService.buildObject(schema, context, requestBody.schemaLocation);
+    const body = this.typeReferenceService.buildObject(
+      schema,
+      context,
+      requestBody.schemaLocation,
+      requestBody.jsonSchema ?? schema,
+    );
     const hasUnnamedParts = body.unmergedTypes.length > 0;
     if (hasUnnamedParts || body.additionalProperties !== null || body.isEmptyObject) {
       return { parameters: [], bodyParameterName: null, composedModels: [] };

@@ -30,16 +30,18 @@ const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const modelNamingService = new ModelNamingService();
+const schemaExtensionService = new SchemaExtensionService(schemaDiagnosticService);
 const normalizerService = new NormalizerService({
   editionService: configModule.editionService,
   specPointerService: openapiModule.specPointerService,
   referenceResolverService: openapiModule.referenceResolverService,
   schemaDiagnosticService,
+  schemaExtensionService,
   modelNamingService,
   unionModelService: new UnionModelService(
     modelNamingService,
     schemaDiagnosticService,
-    new SchemaExtensionService(schemaDiagnosticService),
+    schemaExtensionService,
   ),
 });
 const organization = { name: 'normalizer' };

@@ -116,6 +116,7 @@ function createSharedServices(
   const targetAttributeService = new TargetAttributeService();
   const normalizerService = new NormalizerService({
     schemaDiagnosticService,
+    schemaExtensionService,
     modelNamingService,
     unionModelService,
     editionService: configModule.editionService,

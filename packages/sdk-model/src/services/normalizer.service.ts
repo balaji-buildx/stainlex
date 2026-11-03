@@ -159,11 +159,13 @@ export class NormalizerService {
         fix: useV2Fix,
       },
     );
-    const variants = type.variants.flatMap((variant) =>
-      this.isReferencedUnion(variant)
-        ? this.mergeVariants(variant.type, type.discriminatorProperty)
-        : [variant],
-    );
+    const variants = type.variants.flatMap((variant) => {
+      if (!this.isReferencedUnion(variant)) {
+        return [variant];
+      }
+      this.reportMergedNamingOverrides(variant, jsonPointer, context);
+      return this.mergeVariants(variant.type, type.discriminatorProperty);
+    });
     const isNullable =
       type.isNullable ||
       type.variants.some((variant) => this.isReferencedUnion(variant) && variant.type.isNullable);
@@ -173,6 +175,24 @@ export class NormalizerService {
   /** Whether a variant `$ref`s a union, so V1 merges that union's variants into the enclosing one. */
   private isReferencedUnion(variant: IUnionVariantModel): variant is IReferencedUnionVariant {
     return variant.reference !== null && variant.type.kind === TypeReferenceKind.union;
+  }
+
+  /**
+   * Reports the naming overrides a merge leaves with no carrier (P1): the referenced union's own, at
+   * its schema, and the variant's, at the enclosing union.
+   */
+  private reportMergedNamingOverrides(
+    variant: IReferencedUnionVariant,
+    jsonPointer: string,
+    context: ISchemaContext,
+  ): void {
+    const { schemaExtensionService, schemaDiagnosticService } = this.parts;
+    schemaExtensionService.reportUncarried(
+      variant.type.namingOverrides,
+      schemaDiagnosticService.toSchemaPointer(variant.reference),
+      context,
+    );
+    schemaExtensionService.reportUncarried(variant.namingOverrides, jsonPointer, context);
   }
 
   /** The variants of a merged union, their discriminator values kept only for the same property. */

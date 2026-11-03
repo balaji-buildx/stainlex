@@ -152,7 +152,7 @@ export class SdkModelBuilderService {
     declaredModels: readonly IDeclaredModel[],
     endpoints: readonly IEndpoint[],
   ): Omit<ISdkModelBuildContext, 'specMethodDeclarations'> {
-    const modelsWithSchema = declaredModels.flatMap(({ name, reference, schema }) =>
+    const referencedModels = declaredModels.flatMap(({ name, reference, schema }) =>
       reference === null || schema === null ? [] : [{ name, reference }],
     );
     const firstOf = <TKey>(entries: ReadonlyArray<[TKey, string]>): Map<TKey, string> =>
@@ -162,7 +162,7 @@ export class SdkModelBuilderService {
     return {
       ...declarationContext,
       modelNamesByReference: firstOf(
-        modelsWithSchema.map(({ name, reference }) => [reference, name]),
+        referencedModels.map(({ name, reference }) => [reference, name]),
       ),
       ownModelPointer: null,
       direction: null,

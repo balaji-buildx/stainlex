@@ -140,8 +140,10 @@ describe('SchemaExtensionService: x-stainless-typescript-use-array-suffix (F21; 
     expect(
       diagnostics
         .filter(({ code }) => code === 'Config/NotYetHonoured')
-        .map(({ location }) => location.spec?.jsonPointer),
-    ).toEqual(['/components/schemas/StartEvent/x-stainless-typescript-use-array-suffix']);
+        .map(({ severity, location }) => [severity, location.spec?.jsonPointer]),
+    ).toEqual([
+      ['error', '/components/schemas/StartEvent/x-stainless-typescript-use-array-suffix'],
+    ]);
   });
 });
 
@@ -229,6 +231,84 @@ describe('SchemaExtensionService: x-stainless-naming on schemas (F7, F8; erratum
         'note',
         '/components/schemas/Turns/properties/label/x-stainless-naming',
       ],
+    ]);
+  });
+
+  it('a declared model used as a $ref request body keeps its overrides on the model, with no Config/NotYetHonoured', async () => {
+    const spec = anthropicPlacementsSpec
+      .replace(
+        "            schema: { $ref: '#/components/schemas/Block' }",
+        "            schema: { $ref: '#/components/schemas/StartEvent' }",
+      )
+      .replace(
+        '      x-stainless-naming: { go: { model_name: StartEvent } }\n',
+        '      x-stainless-naming: { typescript: { type_name: Opening }, go: { model_name: Start } }\n',
+      );
+    const { model, diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
+    expect(model.models.find(({ name }) => name === 'StartEvent')?.namingOverrides).toEqual([
+      { target: 'typescript', category: 'type_name', name: 'Opening' },
+      { target: 'go', category: 'model_name', name: 'Start' },
+    ]);
+  });
+
+  it('reports the overrides of the one non-null entry of a union that collapses to it, never dropping them', async () => {
+    const spec = anthropicPlacementsSpec.replace(
+      '    Turns: { type: object, properties: { value: { type: integer } } }\n',
+      [
+        '    Turns:',
+        '      type: object',
+        '      properties:',
+        '        part:',
+        '          anyOf:',
+        "            - $ref: '#/components/schemas/Failure'",
+        '              x-stainless-naming: { typescript: { type_name: Piece } }',
+        "            - type: 'null'",
+        '        mode:',
+        '          oneOf:',
+        '            - { type: string, x-stainless-naming: { go: { type_name: Mode } } }',
+        "            - type: 'null'",
+        '',
+      ].join('\n'),
+    );
+    const { diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(namingFindings(diagnostics)).toEqual([
+      [
+        'Config/NotYetHonoured',
+        'error',
+        '/components/schemas/Turns/properties/part/anyOf/0/x-stainless-naming',
+      ],
+      [
+        'Config/NotYetHonoured',
+        'note',
+        '/components/schemas/Turns/properties/mode/oneOf/0/x-stainless-naming',
+      ],
+    ]);
+  });
+
+  it('reports the overrides of a referenced union that normalizer V1 merges away', async () => {
+    const spec = anthropicPlacementsSpec
+      .replace(
+        '    Turns: { type: object, properties: { value: { type: integer } } }\n',
+        [
+          '    Turns:',
+          '      type: object',
+          '      properties:',
+          '        choice:',
+          "          anyOf: [{ $ref: '#/components/schemas/Choice' }, { type: integer }]",
+          '    Choice:',
+          '      oneOf: [{ type: string }, { type: boolean }]',
+          '      x-stainless-naming: { go: { type_name: GoChoice } }',
+          '',
+        ].join('\n'),
+      )
+      .concat('settings: {}\n'.slice(0, 0));
+    const { diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(namingFindings(diagnostics)).toEqual([
+      ['Config/NotYetHonoured', 'note', '/components/schemas/Choice/x-stainless-naming'],
     ]);
   });
 });

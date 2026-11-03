@@ -70,6 +70,14 @@ export class UnionModelService {
     const isNullable = schema.nullable === true || variants.length < this.countEntries(schema);
     const [onlyVariant, ...otherVariants] = variants;
     if (otherVariants.length === 0 && schema.discriminator === undefined) {
+      if (onlyVariant !== undefined) {
+        this.schemaExtensionService.reportCollapsedVariantNamingOverrides(
+          onlyVariant.type,
+          onlyVariant.written,
+          onlyVariant.jsonPointer,
+          context,
+        );
+      }
       const type = onlyVariant?.type ?? builder.buildType(undefined, context, walk);
       return isNullable ? { ...type, isNullable } : type;
     }
