@@ -1,0 +1,24 @@
+import type { ComposedTypeService } from '../services/composed-type.service.js';
+import type { ScalarValueService } from '../services/scalar-value.service.js';
+import type { TestValueFindingService } from '../services/test-value-finding.service.js';
+import type { TypePositionService } from '../services/type-position.service.js';
+import type { TypeScriptNamingService } from '../services/typescript-naming.service.js';
+
+/**
+ * The services `TestValueService` runs.
+ *
+ * @remarks
+ * Grouped because they travel together and the constructor would otherwise pass the parameter cap.
+ */
+export interface ITestValueParts {
+  /** Cases the property keys and the option labels. */
+  typeScriptNamingService: TypeScriptNamingService;
+  /** Derives the value of a primitive, an enum member or a constant. */
+  scalarValueService: ScalarValueService;
+  /** Names the model a reference is filled from. */
+  typePositionService: TypePositionService;
+  /** Decides the value a composition of scalars takes. */
+  composedTypeService: ComposedTypeService;
+  /** Records a value no test can send, for the finder. */
+  testValueFindingService: TestValueFindingService;
+}

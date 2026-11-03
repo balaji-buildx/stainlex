@@ -164,3 +164,9 @@ The v1 text above is kept. These changes came out of building M0:
   Note (F2's tiers judge by reach), and the M0 build needs no adaptation. When a later config reaches one,
   add a named adaptation here, removed by its honouring feature (F6, F7, F13).
 
+## 11. Amendments during M1b (2026-11-04)
+
+- **`dropBoundsExcludingZero` is removed** by M1b Task 44 (F35, D41). Generated test values now respect a
+  parameter's bounds, lengths, formats and pattern, so `models.list({ limit: 1 })` satisfies `minimum: 1` and the
+  build's own test step passes against the unadapted spec. The build case passes without it (40 passed,
+  2 skipped). The §10 bullet above records why it existed and is kept as history.

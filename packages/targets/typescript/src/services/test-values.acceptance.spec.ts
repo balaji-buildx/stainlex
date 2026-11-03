@@ -1,0 +1,154 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { type IOutputFile, type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+import { compileStrictly } from './typescript-compile.spec-support.js';
+
+const fixtureRoot = fileURLToPath(
+  new URL('../../../../../test/fixtures/sdk-model/', import.meta.url),
+);
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { typeScriptWriter } = createTypescriptModule();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-test-values-'));
+
+/** One build of a test-values fixture: what the writer cannot write, and what it wrote. */
+interface ITestValuesBuild {
+  /** The shapes the writer listed as unwritable. */
+  unwritableShapes: readonly IUnwritableShape[];
+  /** The written files; none when a shape is unwritable, because core writes no such target. */
+  files: readonly IOutputFile[];
+}
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/**
+ * Builds a fixture of the `sdk-model` fixtures and writes its TypeScript SDK.
+ *
+ * @param directory - the fixture's directory under `sdk-model`.
+ * @returns the unwritable shapes and the written files.
+ */
+async function buildFixture(directory: string): Promise<ITestValuesBuild> {
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(
+    join(fixtureRoot, directory, 'stainless.yml'),
+    collector,
+  );
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(fixtureRoot, directory, 'openapi.yml')],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error(`the ${directory} fixture did not load`);
+  }
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
+    },
+    collector,
+  );
+  const unwritableShapes = typeScriptWriter.findUnwritableShapes(model);
+  return {
+    unwritableShapes,
+    files:
+      unwritableShapes.length === 0
+        ? await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' })
+        : [],
+  };
+}
+
+describe('test values that respect the spec (F35, D41)', () => {
+  it('sends values that satisfy each parameter’s format, bounds, lengths, pattern and item count, and the test compiles', async () => {
+    const { unwritableShapes, files } = await buildFixture('test-values');
+    const test = files.find((file) => file.path === 'tests/api-resources/items.test.ts')?.content;
+
+    expect(unwritableShapes).toEqual([]);
+    expect(test).toContain(
+      [
+        'limit: 1,',
+        'offset: 1,',
+        'ratio: 0.5,',
+        "site: 'https://example.com',",
+        "contact: 'user@example.com',",
+        "ident: '00000000-0000-4000-8000-000000000000',",
+        "since: '2024-01-01',",
+        "at: '2024-01-01T00:00:00Z',",
+        "code: 'AAA-0000',",
+        "slug: 'aaaaaaaa',",
+        "label: 'labelx',",
+        "tags: ['tags', 'tags'],",
+        'nothing: [],',
+        "composed: 'user@example.com',",
+      ]
+        .map((line) => `      ${line}`)
+        .join('\n'),
+    );
+    expect(compileStrictly(files, temporaryDirectory, 'testvalues')).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('refuses, as testValue owned by F35, each parameter and model property that no value satisfies', async () => {
+    const { unwritableShapes, files } = await buildFixture('refused-test-values');
+    const refused = (specPointer: string, description: string): IUnwritableShape => ({
+      kind: UnwritableShapeKind.testValue,
+      specPointer,
+      configKeyPath: null,
+      owner: 'F35 (M2)',
+      description: `${description}, so no test value satisfies the spec`,
+    });
+    const patternReason =
+      'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach';
+
+    expect(unwritableShapes).toEqual([
+      refused(
+        '/paths/~1items/get/parameters/0',
+        'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach',
+      ),
+      refused(
+        '/paths/~1items/get/parameters/1',
+        'parameter crossed_lengths of method items.list: crossed_lengths is a schema of type string whose bounds leave no value a test can send',
+      ),
+      refused(
+        '/paths/~1items/get/parameters/2',
+        'parameter crossed_bounds of method items.list: crossed_bounds is a schema of type integer whose bounds leave no value a test can send',
+      ),
+      refused(
+        '/paths/~1items/post/requestBody/content/application~1json/schema/properties/code',
+        `parameter code of method items.create: code is ${patternReason}`,
+      ),
+      refused(
+        '/components/schemas/Node',
+        'model Node: children is a list of at least 1 items whose item has no finite value',
+      ),
+    ]);
+    expect(files).toEqual([]);
+  });
+});

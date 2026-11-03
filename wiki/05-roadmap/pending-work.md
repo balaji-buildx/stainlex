@@ -116,7 +116,6 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - enums and unions written as TypeScript unions;
   - v1 merging a referenced model's union variants (task 17);
   - TypeScript naming overrides.
-- [ ] F35 test values (D41): enums, formats, bounds, lengths, `pattern`, `minItems`/`maxItems`.
 
 **The rest of M1b:**
 - [ ] The M1 parity cases against Anthropic 0.85.0.
@@ -145,6 +144,8 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   published body (task 19).
 - [ ] F34: an `api.md`/snippet writer that honours `IMethodModel.isDocumented` (M42).
 - [ ] F35 completed. Make generated test values type-derived from examples, enums and formats.
+- [ ] F35/F7: a required property that refers back to a model being filled (not a list) is left out of the
+  test value with no finding; refuse it as `testValue` like a required recursive list.
 - [ ] G47-I6, process control.
 - [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.

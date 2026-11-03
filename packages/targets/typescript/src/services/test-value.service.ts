@@ -1,8 +1,9 @@
 import {
+  type IArrayTypeReference,
   type IClientOptionModel,
-  type IEnumTypeReference,
   type IModelDefinition,
   type IModelTypeReference,
+  type IPrimitiveTypeReference,
   type ISdkModel,
   type IUnionTypeReference,
   type IUnionVariantModel,
@@ -10,18 +11,13 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
-import type { ComposedTypeService } from './composed-type.service.js';
-import type { LiteralTypeService } from './literal-type.service.js';
-import type { TypePositionService } from './type-position.service.js';
-import type { TypeScriptNamingService } from './typescript-naming.service.js';
+import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 
 /**
  * Derives the values the generated endpoint tests send, from the type alone (F35).
@@ -40,17 +36,10 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  */
 export class TestValueService {
   /**
-   * @param typeScriptNamingService - cases the property keys and the option labels.
-   * @param literalTypeService - writes an enum member's or a constant's literal.
-   * @param typePositionService - names the model a reference is filled from.
-   * @param composedTypeService - decides the value a composition of scalars takes.
+   * @param parts - the services that case keys, derive scalar values, name models, decide a
+   *   composition of scalars and record what no value satisfies.
    */
-  constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly literalTypeService: LiteralTypeService,
-    private readonly typePositionService: TypePositionService,
-    private readonly composedTypeService: ComposedTypeService,
-  ) {}
+  constructor(private readonly parts: ITestValueParts) {}
 
   /**
    * Derives a value for a type.
@@ -65,17 +54,17 @@ export class TestValueService {
   renderValue(type: TypeReference, name: string, context: ITestValueContext): string | null {
     switch (type.kind) {
       case TypeReferenceKind.primitive:
-        return this.renderPrimitive(type.primitive, name);
+        return this.renderPrimitiveValue(type, name, context);
       case TypeReferenceKind.array:
-        return this.renderArrayValue(type.items, name, context);
+        return this.renderArrayValue(type, name, context);
       case TypeReferenceKind.object:
         return this.renderObject(type, name, context, null);
       case TypeReferenceKind.model:
         return this.renderModel(type, name, context, null);
       case TypeReferenceKind.enum:
-        return this.renderEnumValue(type);
+        return this.parts.scalarValueService.renderEnumValue(type);
       case TypeReferenceKind.constant:
-        return this.literalTypeService.renderConstant(type);
+        return this.parts.scalarValueService.renderLiteral(type.value);
       case TypeReferenceKind.union:
         return this.renderUnionValue(type, name, context);
     }
@@ -90,8 +79,8 @@ export class TestValueService {
    */
   renderOptionValue(option: IClientOptionModel, model: ISdkModel): string {
     return option.type === PrimitiveKind.string || option.type === PrimitiveKind.unknown
-      ? `'My ${this.typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
-      : this.renderPrimitive(option.type, option.name);
+      ? `'My ${this.parts.typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
+      : this.parts.scalarValueService.renderUnconstrained(option.type, option.name);
   }
 
   /**
@@ -109,52 +98,102 @@ export class TestValueService {
     ownWireNames: readonly string[],
     context: ITestValueContext,
   ): string[] {
-    const ownKeys = ownWireNames.map((name) => this.typeScriptNamingService.toPropertyKey(name));
+    const ownKeys = ownWireNames.map((name) =>
+      this.parts.typeScriptNamingService.toPropertyKey(name),
+    );
     return [...this.collectModelEntries(composedModels, context)]
       .filter(([key]) => !ownKeys.includes(key))
       .map(([, entry]) => entry);
   }
 
   /**
-   * Writes an enum's first member, which is never `null`, as its literal.
+   * Writes a list of `max(minItems, 1)` elements, cut to `maxItems`, each the element's value, and
+   * `[]` for `maxItems` of `0`.
    *
-   * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never
-   *   builds; a property is never silently left out.
+   * @returns the list, or `null` when the schema asks for elements that no value can be given: a
+   *   `minItems` above `maxItems`, or an element with no finite value. Either is recorded as a finding
+   *   for the finder (once, when the element already recorded its own).
+   * @throws UnwritableSdkModelException when such a list is met and no finding is being collected.
    */
-  private renderEnumValue(type: IEnumTypeReference): string {
-    const [firstMember] = type.members;
-    if (firstMember === undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `an enum of ${type.primitive}`,
-        'it has no member to use as a test value',
+  private renderArrayValue(
+    type: IArrayTypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): string | null {
+    const { minItems, maxItems } = type;
+    if (minItems !== null && maxItems !== null && minItems > maxItems) {
+      return this.parts.testValueFindingService.recordValueRefusal(
+        name,
+        `a list of at least ${String(minItems)} items and at most ${String(maxItems)}`,
+        context,
       );
     }
-    return this.literalTypeService.renderLiteral(firstMember.value);
+    const count = Math.min(Math.max(minItems ?? 0, 1), maxItems ?? Infinity);
+    return count === 0 ? '[]' : this.renderListItems(type, count, name, context);
   }
 
   /**
-   * Writes a list of one element, or an empty list when the element cannot hold a finite value.
+   * Writes a list of `count` copies of the element's value. An element with no finite value gives
+   * an empty list when the list may be empty, else a refusal.
    */
-  private renderArrayValue(items: TypeReference, name: string, context: ITestValueContext): string {
-    const item = this.renderValue(items, name, context);
-    return item === null ? '[]' : `[${item}]`;
-  }
-
-  /**
-   * Writes a primitive's value. A string is its own name, so two fields never share a value.
-   */
-  private renderPrimitive(primitive: PrimitiveKind, name: string): string {
-    switch (primitive) {
-      case PrimitiveKind.integer:
-      case PrimitiveKind.number:
-        return '0';
-      case PrimitiveKind.boolean:
-        return 'true';
-      case PrimitiveKind.string:
-      case PrimitiveKind.unknown:
-        return this.literalTypeService.renderLiteral(name);
+  private renderListItems(
+    type: IArrayTypeReference,
+    count: number,
+    name: string,
+    context: ITestValueContext,
+  ): string | null {
+    const shapeCount = context.findings?.shapes.length ?? 0;
+    const item = this.renderValue(type.items, name, context);
+    if (item !== null) {
+      return `[${Array<string>(count).fill(item).join(', ')}]`;
     }
+    return this.refuseValuelessItems(type, name, shapeCount, context);
+  }
+
+  /**
+   * Handles a list whose element has no finite value: an empty list when the list may be empty, else
+   * a refusal, recorded here only when the element did not already record its own.
+   */
+  private refuseValuelessItems(
+    type: IArrayTypeReference,
+    name: string,
+    shapeCount: number,
+    context: ITestValueContext,
+  ): string | null {
+    const minItems = type.minItems ?? 0;
+    if (minItems === 0) {
+      return '[]';
+    }
+    const isItemRecorded = (context.findings?.shapes.length ?? 0) > shapeCount;
+    return isItemRecorded
+      ? null
+      : this.parts.testValueFindingService.recordValueRefusal(
+          name,
+          `a list of at least ${String(minItems)} items whose item has no finite value`,
+          context,
+        );
+  }
+
+  /**
+   * Writes a primitive's value (`ScalarValueService`). When no value satisfies the schema it is
+   * recorded as a finding and the value is `null`.
+   *
+   * @throws UnwritableSdkModelException when no finding is being collected.
+   */
+  private renderPrimitiveValue(
+    type: IPrimitiveTypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): string | null {
+    const value = this.parts.scalarValueService.renderPrimitive(type, name);
+    return (
+      value ??
+      this.parts.testValueFindingService.recordValueRefusal(
+        name,
+        this.parts.scalarValueService.describeUnsatisfiable(type),
+        context,
+      )
+    );
   }
 
   /**
@@ -217,45 +256,21 @@ export class TestValueService {
     if (entries.length > 0) {
       return `{ ${entries.join(', ')} }`;
     }
-    const scalar = this.composedTypeService.resolveScalarComposition(source, context.typeScope);
+    const scalar = this.parts.composedTypeService.resolveScalarComposition(
+      source,
+      context.typeScope,
+    );
     if (scalar === null) {
       return '{}';
     }
     if (scalar.valueType === null) {
-      return this.recordScalarRefusal(source, scalar.refusal, context);
-    }
-    return this.renderValue(scalar.valueType, name, context) ?? '{}';
-  }
-
-  /**
-   * Records a composition of scalars no one value satisfies as a finding when the finder runs this
-   * render, and writes `{}`, which no test uses. A test being written throws instead: the finder
-   * refuses the shape first, so reaching it there is a bug.
-   *
-   * @throws UnwritableSdkModelException when no finding is being collected.
-   */
-  private recordScalarRefusal(
-    source: IComposedTypeSource,
-    refusal: string | null,
-    context: ITestValueContext,
-  ): string {
-    const { findings } = context;
-    if (findings === null) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        'a composition of scalars',
-        `${refusal ?? 'no value satisfies every part'}; the unwritable-shape finder refuses this before a test is written, so reaching it is a bug`,
+      return this.parts.testValueFindingService.recordScalarRefusal(
+        source,
+        scalar.refusal,
+        context,
       );
     }
-    findings.shapes.push(
-      ...this.composedTypeService.listScalarShapes(
-        findings.subject,
-        source,
-        context.typeScope,
-        findings.specPointer,
-      ),
-    );
-    return '{}';
+    return this.renderValue(scalar.valueType, name, context) ?? '{}';
   }
 
   /**
@@ -297,9 +312,9 @@ export class TestValueService {
         discriminator !== null && property.wireName === discriminator.propertyName;
       if (context.includesOptional || property.isRequired || isDiscriminator) {
         const value = isDiscriminator
-          ? this.literalTypeService.renderLiteral(discriminator.value)
+          ? this.parts.scalarValueService.renderLiteral(discriminator.value)
           : this.renderValue(property.type, property.wireName, context);
-        const key = this.typeScriptNamingService.toPropertyKey(property.wireName);
+        const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
         if (value !== null) {
           entries.set(key, `${key}: ${value}`);
         }
@@ -317,11 +332,11 @@ export class TestValueService {
     context: ITestValueContext,
   ): Map<string, string> {
     const entries = new Map<string, string>();
-    const authoredScope = this.typePositionService.changePosition(
+    const authoredScope = this.parts.typePositionService.changePosition(
       context.typeScope,
       TypePosition.response,
     );
-    for (const { name } of this.typePositionService.resolveComposedModels(
+    for (const { name } of this.parts.typePositionService.resolveComposedModels(
       composedModels,
       context.typeScope,
     )) {
@@ -369,14 +384,17 @@ export class TestValueService {
     context: ITestValueContext,
     discriminator: IDiscriminatorSetting | null,
   ): string | null {
-    const name = this.typePositionService.resolveModelName(reference.name, context.typeScope);
+    const name = this.parts.typePositionService.resolveModelName(reference.name, context.typeScope);
     if (context.modelsInProgress.includes(name)) {
       return reference.isNullable ? 'null' : null;
     }
     const definition: IModelDefinition | undefined = context.typeScope.definitions.get(name);
     const authored = {
       ...context,
-      typeScope: this.typePositionService.changePosition(context.typeScope, TypePosition.response),
+      typeScope: this.parts.typePositionService.changePosition(
+        context.typeScope,
+        TypePosition.response,
+      ),
     };
     const aliasOf = definition?.aliasOf ?? null;
     if (aliasOf !== null) {

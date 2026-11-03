@@ -55,4 +55,6 @@ export enum UnwritableShapeKind {
   scalarComposition = 'scalarComposition',
   /** A union whose every variant the config or the spec excludes from the target. */
   emptyUnion = 'emptyUnion',
+  /** A scalar whose `pattern` or lengths no test value can be derived for (F35, D41). */
+  testValue = 'testValue',
 }

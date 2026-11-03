@@ -92,11 +92,35 @@ reaches the `generated` branch unnoticed.
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
 - **Built:** two tests per method, the Prism adapter, `scripts/test` and `scripts/mock` with the bundled
   `scripts/mock-spec.json` (G28), and `LinterCommandError` and `TestCommandError` naming the target.
-- **Known limit:** test values come from types only, so they ignore enums, unions and numeric bounds. A real
-  spec with `minimum: 1` on a parameter fails the build's own test step (`limit: 0` gets a 422 from Prism).
-  The [parity gate](../07-implementation/phase-1/parity-gate-plan-v1.md) works around it with a named
-  adaptation until M2.
-  Test values come from types only; examples, enums and formats land in M2.
+- **Test values respect the spec (M1b, D41).** Test values still come from the SDK model, not from
+  examples, but the model carries each scalar's format, bounds, lengths and `pattern`, and each list's
+  `minItems`/`maxItems`, so a value satisfies them. These are stainlex's own values; test literals are not
+  public surface (D15). The parity gate's `dropBoundsExcludingZero` adaptation is gone.
+  - **Numbers:** `0` when in bounds, else the nearest bound that holds: an inclusive bound itself, an
+    exclusive bound plus 1 for an integer, the midpoint for a number (the bound plus 1 with one bound).
+  - **Strings:** the parameter name, padded with `x` to `minLength` and cut to `maxLength`. A `format` of
+    `uri`, `email`, `uuid`, `date` or `date-time` gives `https://example.com`, `user@example.com`,
+    `00000000-0000-4000-8000-000000000000`, `2024-01-01` or `2024-01-01T00:00:00Z`; any other format falls
+    back to the name. A `pattern` wins over a format: the generator takes the first alternative, the first
+    member of each class (a negated class gives the first printable ASCII outside it) and each quantifier's
+    minimum, then raises the first unbounded quantifier until `minLength` holds (when the pattern has none,
+    the bounded quantifiers toward their maximum, in order), and keeps the value only if the pattern itself
+    accepts it.
+  - **Lists:** `max(minItems, 1)` copies of the item's value, cut to `maxItems`; `maxItems: 0` gives `[]`.
+  - **Compositions of scalars:** the primitive parts take the strictest bounds and lengths of them all, and
+    their format (an integer part makes the value an integer).
+  - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
+    located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
+    lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
+    bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
+    lengths; and a list that needs items whose item has no finite value (a required recursive list). A
+    composition of scalars with two formats or two patterns is refused as `scalarComposition` (also F35, M2).
+  - **Not modelled:** `multipleOf`, `uniqueItems` and `examples`. A spec using the first two can make the
+    mock reject a generated test, so `build` fails with `TestCommandError`, never silently. When examples
+    reach test values is UNCONFIRMED. A format outside the five above falls back to the name, and a
+    `uri` or `email` with lengths its value is outside is refused although a longer or shorter one exists.
+    Whether Prism validates formats such as `ipv4`, `hostname` or `time` on requests is UNCONFIRMED. An
+    enum or constant part of a composition ignores a sibling primitive's bounds and pattern.
 - **The build's own test step** runs Prism on an OS-assigned free port, so it never collides with a
   mock already running. The generated SDK's own scripts keep `127.0.0.1:4010` (G36).
 - **`scripts/mock` passes `--multiprocess=false`** to Prism, a deliberate divergence from Stainless's

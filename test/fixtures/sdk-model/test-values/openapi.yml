@@ -1,0 +1,32 @@
+openapi: 3.1.0
+info:
+  title: Test values API
+  version: 1.0.0
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - { name: limit, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: offset, in: query, required: true, schema: { type: integer, exclusiveMinimum: 0 } }
+        - { name: ratio, in: query, required: true, schema: { type: number, exclusiveMinimum: 0, exclusiveMaximum: 1 } }
+        - { name: site, in: query, required: true, schema: { type: string, format: uri } }
+        - { name: contact, in: query, required: true, schema: { type: string, format: email } }
+        - { name: ident, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: since, in: query, required: true, schema: { type: string, format: date } }
+        - { name: at, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: code, in: query, required: true, schema: { type: string, pattern: '^[A-Z]{3}-\d{4}$' } }
+        - { name: slug, in: query, required: true, schema: { type: string, pattern: '^[a-z]+$', minLength: 8 } }
+        - { name: label, in: query, required: true, schema: { type: string, minLength: 6, maxLength: 8 } }
+        - { name: tags, in: query, required: true, schema: { type: array, minItems: 2, items: { type: string } } }
+        - { name: nothing, in: query, required: true, schema: { type: array, maxItems: 0, items: { type: string } } }
+        - name: composed
+          in: query
+          required: true
+          schema:
+            allOf:
+              - { type: string, format: email }
+              - { type: string, maxLength: 20 }
+      responses:
+        '204':
+          description: Listed.
