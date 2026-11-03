@@ -48,7 +48,7 @@ export class MethodBindingService {
     const { methodParameterService, methodTypeNamingService, responseEnvelopeService } =
       this.methodParts;
     const { methodTokens } = source;
-    this.methodParts.endpointShapeService.reportSpecShapes(endpoint, context);
+    this.methodParts.endpointShapeReportService.reportSpecShapes(endpoint, context);
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
     const { parameters, bodyParameterName } = methodParameters;
     const hasParamsObject = parameters.some((parameter) => !parameter.isPositional);

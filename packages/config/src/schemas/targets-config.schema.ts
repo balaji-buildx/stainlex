@@ -8,55 +8,14 @@ import {
   text,
   textList,
 } from '../constants/schema-fragments.constant.js';
+import {
+  outputFormats,
+  environmentKey,
+  publish,
+  target,
+  publishOption,
+} from '../constants/target-schema-fragments.constant.js';
 import { terraformDataSourceSchema, terraformTimeoutsSchema } from './resources-config.schema.js';
-
-const outputFormats = ['auto', 'explore', 'json', 'jsonl', 'pretty', 'raw', 'yaml'];
-const environmentKey = text('The GitHub environment the publish workflow runs in.');
-
-const releaseAssets: SchemaObject = {
-  type: 'array',
-  items: either(['string', 'object'], 'A repo path, or a name and path.', {
-    properties: {
-      name: text('The display name of the asset.'),
-      path: text('The path from the repo root.'),
-    },
-  }),
-  description: 'Extra files attached to each GitHub Release.',
-};
-
-/** The publish keys every target accepts, merged into each target's own `publish`. */
-const sharedPublish: SchemaObject = {
-  github: group('GitHub Release publishing.', { release_assets: releaseAssets }),
-  release: group('Release automation of the repo.', {
-    branch: text('The branch that release-please targets.'),
-    prerelease: flag('Whether GitHub Releases are marked as pre-releases.'),
-  }),
-};
-
-const publish = (own: SchemaObject = {}): SchemaObject =>
-  group('Where and how the SDK is published.', { ...sharedPublish, ...own });
-
-const sharedTargetProperties: SchemaObject = {
-  edition: text('The target edition, <language>.YYYY-MM-DD; independent of the top-level one.'),
-  production_repo: either(
-    ['string', 'null'],
-    'The customer repo to publish from, org/repo[#branch].',
-  ),
-  readme_title: text('The README heading, in the form "<Title> API Library".'),
-  screencast: text('A demo video URL for the README: .mp4, .webm or .mov, under 10 MB.'),
-  skip: flag('Turns generation off for this target.'),
-  keep_files: textList('Repo paths that generation must never delete.'),
-  publish: publish(),
-};
-
-const target = (description: string, properties: SchemaObject): SchemaObject =>
-  group(description, { ...sharedTargetProperties, ...properties });
-
-const publishOption = (
-  types: readonly string[],
-  description: string,
-  properties: SchemaObject,
-): SchemaObject => either(types, description, { properties });
 
 const browserSchema: SchemaObject = group('Whether the SDK may run in browsers.', {
   state: choice(['allow', 'disallow', 'dangerous_allow'], 'Whether browsers are allowed.'),

@@ -15,7 +15,6 @@ import { describe, expect, it } from 'vitest';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
-import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -28,10 +27,7 @@ const openapiModule = createOpenapiModule(
 const endpointAccountingService = new EndpointAccountingService(
   openapiModule.specPointerService,
   new KeyPathService(),
-  new EndpointShapeService(
-    openapiModule.specPointerService,
-    new SchemaDiagnosticService(openapiModule.specPointerService),
-  ),
+  new EndpointShapeService(openapiModule.specPointerService),
 );
 const accountingDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/sdk-model/accounting/', import.meta.url),

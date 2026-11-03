@@ -1,9 +1,8 @@
-import { type IJsonObject, isJsonArray, type JsonValue } from '@stainlex/config';
+import { isJsonArray, type JsonValue } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
 
 import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
-import { nodeKindPlacements } from '../constants/node-kind-placements.constant.js';
 import { specDataKeys, specNodeChildren } from '../constants/spec-node-children.constant.js';
 import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
 import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
@@ -229,7 +228,7 @@ export class ExtensionScanService {
     if (definition === undefined) {
       return this.buildUndocumentedFinding(site.name);
     }
-    const placements = this.listNodePlacements(site, walk);
+    const placements = this.parts.extensionValueService.listNodePlacements(site, walk);
     if (this.parts.extensionValueService.isReplaced(site, walk.overriddenPointers)) {
       return {
         code: 'OAS/ExtensionMisplaced',
@@ -340,62 +339,5 @@ export class ExtensionScanService {
       message: `${definition.name} is not honoured yet (${definition.owner}); ${outcome.reason}.`,
       fix: null,
     };
-  }
-
-  /**
-   * Lists every placement an object holds: the ones its position gives it, plus the ones its own
-   * content adds.
-   */
-  private listNodePlacements(
-    site: IExtensionSite,
-    walk: IExtensionWalk,
-  ): readonly ExtensionPlacement[] {
-    const placements = [...(nodeKindPlacements[site.kind] ?? [])];
-    const reference = `#${this.parts.extensionValueService.toReplacedPointer(site.nodePointer)}`;
-    if (site.kind === SpecNodeKind.schema && walk.requestBodyReferences.has(reference)) {
-      placements.push(ExtensionPlacement.requestBodySchema);
-    }
-    if (site.kind === SpecNodeKind.schema && walk.parameterSchemaReferences.has(reference)) {
-      placements.push(ExtensionPlacement.paginationProperty);
-    }
-    return [...placements, ...this.listContentPlacements(site.node, placements)];
-  }
-
-  /**
-   * Lists what an object's own `enum`, `const` and `type` add to the placements its position gave it.
-   *
-   * @remarks
-   * A `const` is a one-value enum: the reference Anthropic spec puts `x-stainless-nominal` on
-   * `{const, description}` union variants (UNCONFIRMED, D38).
-   */
-  private listContentPlacements(
-    node: IJsonObject,
-    placements: readonly ExtensionPlacement[],
-  ): readonly ExtensionPlacement[] {
-    const contentPlacements: ExtensionPlacement[] = [];
-    const enumValues = this.listEnumValues(node);
-    if (placements.includes(ExtensionPlacement.schema) && enumValues !== null) {
-      contentPlacements.push(ExtensionPlacement.enumSchema);
-      if (enumValues.length === 1) {
-        contentPlacements.push(ExtensionPlacement.singleValueEnum);
-      }
-    }
-    if (placements.includes(ExtensionPlacement.property) && this.isArrayType(node.type)) {
-      contentPlacements.push(ExtensionPlacement.arrayProperty);
-    }
-    return contentPlacements;
-  }
-
-  /** Reads a schema's `enum`, or its `const` as the one-value enum it is; `null` for neither. */
-  private listEnumValues(node: IJsonObject): readonly JsonValue[] | null {
-    if (Object.hasOwn(node, 'const')) {
-      return [node.const ?? null];
-    }
-    const enumValues = node.enum;
-    return enumValues !== undefined && isJsonArray(enumValues) ? enumValues : null;
-  }
-
-  private isArrayType(type: JsonValue | undefined): boolean {
-    return type === 'array' || (Array.isArray(type) && type.includes('array'));
   }
 }

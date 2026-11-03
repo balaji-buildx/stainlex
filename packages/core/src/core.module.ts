@@ -14,12 +14,15 @@ import { checkCommandTimeoutMs } from './constants/check-command-timeout.constan
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
+import type { IBuildParts } from './interfaces/i-build-parts.js';
+import type { IBuildSourceParts } from './interfaces/i-build-source-parts.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import { BuildInputService } from './services/build-input.service.js';
 import { BuildOutcomeService } from './services/build-outcome.service.js';
+import { BuildSourceService } from './services/build-source.service.js';
 import { BuildService } from './services/build.service.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import { ChildProcessService } from './services/child-process.service.js';
@@ -77,18 +80,16 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     specPointerService: openapiModule.specPointerService,
   });
   const workspaceRelativePathService = new WorkspaceRelativePathService();
-  const buildService = new BuildService({
-    diagnosticsModule,
-    configModule,
-    openapiModule,
-    sdkModelBuilderService,
-    targetBuildService,
+  const buildService = createBuildService(
+    {
+      configModule,
+      openapiModule,
+      generatorVersion: version,
+      shippedTargets: writers.map((writer) => writer.target),
+    },
+    { diagnosticsModule, sdkModelBuilderService, targetBuildService },
     workspaceRelativePathService,
-    buildOutcomeService: new BuildOutcomeService(diagnosticsModule, workspaceRelativePathService),
-    buildInputService: new BuildInputService(),
-    generatorVersion: version,
-    shippedTargets: writers.map((writer) => writer.target),
-  });
+  );
   return {
     version,
     configSchema: stainlessConfigSchema,
@@ -107,6 +108,40 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       mockServer.killAll();
     },
   };
+}
+
+/**
+ * Wires the pipeline runner and the source stages it runs first.
+ *
+ * @param sourceParts - the config and openapi modules, the version and the shipped targets.
+ * @param buildParts - the collector factory, the SDK-model builder and the target builds.
+ * @param workspaceRelativePathService - builds each run's path scope; shared with the workspace
+ *   commands.
+ * @returns the build service.
+ */
+function createBuildService(
+  sourceParts: Omit<IBuildSourceParts, 'workspaceRelativePathService' | 'buildInputService'>,
+  buildParts: Pick<
+    IBuildParts,
+    'diagnosticsModule' | 'sdkModelBuilderService' | 'targetBuildService'
+  >,
+  workspaceRelativePathService: WorkspaceRelativePathService,
+): BuildService {
+  const buildInputService = new BuildInputService();
+  return new BuildService({
+    ...buildParts,
+    buildSourceService: new BuildSourceService({
+      ...sourceParts,
+      workspaceRelativePathService,
+      buildInputService,
+    }),
+    workspaceRelativePathService,
+    buildOutcomeService: new BuildOutcomeService(
+      buildParts.diagnosticsModule,
+      workspaceRelativePathService,
+    ),
+    buildInputService,
+  });
 }
 
 /**

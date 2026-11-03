@@ -28,7 +28,6 @@ import type { IExtensionScanTargets } from '../interfaces/i-extension-scan-targe
 import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
-import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
 import { ExtensionValueService } from './extension-value.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
@@ -104,10 +103,7 @@ async function scan(
       : new EndpointAccountingService(
           specPointerService,
           keyPathService,
-          new EndpointShapeService(
-            specPointerService,
-            new SchemaDiagnosticService(specPointerService),
-          ),
+          new EndpointShapeService(specPointerService),
         ).listEndpoints(spec);
   const writtenModels =
     options.writtenModels ?? Object.keys(spec.document.components?.schemas ?? {});

@@ -1,0 +1,43 @@
+import type { KeyPathService } from '@stainlex/config';
+import type { SpecPointerService } from '@stainlex/openapi';
+
+import type { CarriedExtensionService } from '../services/carried-extension.service.js';
+import type { EndpointShapeService } from '../services/endpoint-shape.service.js';
+import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { NestedTypeNamingService } from '../services/nested-type-naming.service.js';
+import type { NormalizerService } from '../services/normalizer.service.js';
+import type { PropertyExtensionService } from '../services/property-extension.service.js';
+import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
+import type { TargetAttributeService } from '../services/target-attribute.service.js';
+import type { TypeReferenceService } from '../services/type-reference.service.js';
+
+/**
+ * The stateless services the sdk-model module builds once and hands to every part that needs them.
+ *
+ * @remarks
+ * One instance each, so no wiring function builds a second copy of a service another already has.
+ */
+export interface ISdkModelSharedServices {
+  /** Writes and locates config key paths. */
+  keyPathService: KeyPathService;
+  /** Writes and locates JSON pointers. */
+  specPointerService: SpecPointerService;
+  /** Names models, type prefixes and methods' types. */
+  modelNamingService: ModelNamingService;
+  /** Records schema findings at their spec pointer. */
+  schemaDiagnosticService: SchemaDiagnosticService;
+  /** Names shared types and resolves descriptions under normalizer V2 (F7, D34, D42). */
+  normalizerService: NormalizerService;
+  /** Types each schema. */
+  typeReferenceService: TypeReferenceService;
+  /** Reads `skip`, `only` and `deprecated` values. */
+  targetAttributeService: TargetAttributeService;
+  /** Reads a property's extensions. */
+  propertyExtensionService: PropertyExtensionService;
+  /** Names the nested types of a named type. */
+  nestedTypeNamingService: NestedTypeNamingService;
+  /** Reads the extensions the SDK model carries for other targets. */
+  carriedExtensionService: CarriedExtensionService;
+  /** Says what an endpoint's parts are. */
+  endpointShapeService: EndpointShapeService;
+}

@@ -25,11 +25,9 @@ import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import { ClientModelService } from './client-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
-import { MethodExtensionService } from './method-extension.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
-import { SpecBindingService } from './spec-binding.service.js';
-import { TargetAttributeService } from './target-attribute.service.js';
+import { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
 import { defaultCasing } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -44,14 +42,9 @@ const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPo
 const clientModelService = new ClientModelService(
   new ModelNamingService(),
   keyPathService,
-  new SpecBindingService(
+  new SecuritySchemeAuthService(
     openapiModule.specPointerService,
     keyPathService,
-    new MethodExtensionService(
-      schemaDiagnosticService,
-      configModule.keyOwnershipRegistryService,
-      new TargetAttributeService(),
-    ),
     schemaDiagnosticService,
   ),
   openapiModule.specPointerService,

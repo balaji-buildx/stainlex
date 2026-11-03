@@ -58,21 +58,25 @@ export class TransformCommandService {
   ): ITransformOutcome {
     switch (command) {
       case TransformCommand.update:
-        return this.requireTargets(outcome, args).reduce(
-          (current, pointer) =>
-            this.transformEditService.write(
-              current,
-              pointer,
-              this.toUpdatedValue(current, pointer, args),
-              location,
-            ),
-          outcome,
-        );
+        return this.transformTargetService
+          .requireTargets(outcome.data, args)
+          .reduce(
+            (current, pointer) =>
+              this.transformEditService.write(
+                current,
+                pointer,
+                this.toUpdatedValue(current, pointer, args),
+                location,
+              ),
+            outcome,
+          );
       case TransformCommand.append:
-        return this.requireTargets(outcome, args).reduce(
-          (current, pointer) => this.append(current, pointer, this.requireValue(args), location),
-          outcome,
-        );
+        return this.transformTargetService
+          .requireTargets(outcome.data, args)
+          .reduce(
+            (current, pointer) => this.append(current, pointer, this.requireValue(args), location),
+            outcome,
+          );
       case TransformCommand.merge:
         return this.merge(outcome, args, location);
       case TransformCommand.remove:
@@ -82,26 +86,6 @@ export class TransformCommandService {
       case TransformCommand.move:
         return this.move(outcome, args, location);
     }
-  }
-
-  /** Resolves a target whose every item must match, as `update`, `append` and `merge` need. */
-  private requireTargets(outcome: ITransformOutcome, args: ITransformArgsConfig): string[] {
-    const items = typeof args.target === 'string' ? [args.target] : (args.target ?? []);
-    if (items.length === 0) {
-      throw new TransformFailedException(TransformFailureKind.noMatch, 'the entry has no target');
-    }
-    const pointers = items.flatMap((item) => {
-      const matched = this.transformTargetService.resolvePointers(outcome.data, [item]);
-      if (matched.length === 0) {
-        throw new TransformFailedException(
-          TransformFailureKind.noMatch,
-          `the target ${JSON.stringify(item)} did not match any node`,
-        );
-      }
-      return matched;
-    });
-    pointers.forEach((pointer) => this.assertNotRoot(pointer));
-    return [...new Set(pointers)];
   }
 
   private requireValue(args: ITransformArgsConfig): JsonValue {
@@ -177,10 +161,9 @@ export class TransformCommandService {
     location: IConfigLocation | null,
   ): ITransformOutcome {
     const value = this.requireObject(this.requireValue(args), 'the value');
-    return this.requireTargets(outcome, args).reduce(
-      (current, pointer) => this.mergeInto(current, pointer, value, location),
-      outcome,
-    );
+    return this.transformTargetService
+      .requireTargets(outcome.data, args)
+      .reduce((current, pointer) => this.mergeInto(current, pointer, value, location), outcome);
   }
 
   /** Deep-merges into the object at a pointer, writing only the keys the value sets. */
@@ -205,7 +188,7 @@ export class TransformCommandService {
       throw new TransformFailedException(TransformFailureKind.noMatch, 'the entry has no target');
     }
     const pointers = this.transformTargetService.resolvePointers(outcome.data, args.target);
-    pointers.forEach((pointer) => this.assertNotRoot(pointer));
+    pointers.forEach((pointer) => this.transformTargetService.assertNotRoot(pointer));
     const { keys } = args;
     const removed = pointers.flatMap((pointer) => {
       if (keys === undefined) {
@@ -248,8 +231,12 @@ export class TransformCommandService {
     location: IConfigLocation | null,
   ): ITransformOutcome {
     const source = this.transformTargetService.resolveSource(outcome.data, args.from);
-    const destination = this.requireMoveDestination(outcome, args, source);
-    this.assertNotRoot(source);
+    const destination = this.transformTargetService.requireMoveDestination(
+      outcome.data,
+      args,
+      source,
+    );
+    this.transformTargetService.assertNotRoot(source);
     if (destination === source) {
       return outcome;
     }
@@ -265,52 +252,9 @@ export class TransformCommandService {
     return this.transformEditService.remove(copied, source);
   }
 
-  /**
-   * Resolves the one destination of `move`. A destination inside the source would be removed
-   * with it, so the move would lose the node; a destination that contains the source would be
-   * overwritten by the copy, and the removal would then delete from the copied content. Both fail
-   * instead (UNCONFIRMED, D38).
-   */
-  private requireMoveDestination(
-    outcome: ITransformOutcome,
-    args: ITransformArgsConfig,
-    source: string,
-  ): string {
-    const destinations = this.transformTargetService.resolveDestinations(outcome.data, args.to);
-    const [destination] = destinations;
-    if (destination === undefined || destinations.length > 1) {
-      throw new TransformFailedException(
-        TransformFailureKind.notSingleMatch,
-        `to ${JSON.stringify(args.to ?? null)} matched ${String(destinations.length)} nodes, and must match exactly one`,
-      );
-    }
-    if (destination.startsWith(`${source}/`)) {
-      throw new TransformFailedException(
-        TransformFailureKind.notSingleMatch,
-        `to ${destination} is inside from ${source}, so the move would remove what it moved`,
-      );
-    }
-    if (source.startsWith(`${destination}/`)) {
-      throw new TransformFailedException(
-        TransformFailureKind.notSingleMatch,
-        `to ${destination} contains from ${source}, so the move would overwrite what it moves from`,
-      );
-    }
-    return destination;
-  }
-
-  private assertNotRoot(pointer: string): void {
-    if (pointer === '') {
-      throw new TransformFailedException(
-        TransformFailureKind.rootNotUpdatable,
-        'the target is the document root',
-      );
-    }
-  }
-
   /** A destination is created only as an object key; an array index must already exist. */
   private assertCreatable(outcome: ITransformOutcome, destination: string): void {
-    this.assertNotRoot(destination);
+    this.transformTargetService.assertNotRoot(destination);
     const parentPointer = this.specPointerService.parentOf(destination);
     const parent = this.specPointerService.readAt(outcome.data, parentPointer);
     const exists = this.specPointerService.readAt(outcome.data, destination) !== undefined;

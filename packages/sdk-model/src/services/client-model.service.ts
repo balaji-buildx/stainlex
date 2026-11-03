@@ -14,7 +14,7 @@ import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
 import type { ModelNamingService } from './model-naming.service.js';
-import type { SpecBindingService } from './spec-binding.service.js';
+import type { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
 
 /** The scalar each `client_settings.opts.*.type` value names. */
 const primitiveKindByOptionType: Readonly<Record<IClientOptionConfig['type'], PrimitiveKind>> = {
@@ -57,13 +57,14 @@ export class ClientModelService {
   /**
    * @param modelNamingService - PascalCases the organisation name.
    * @param keyPathService - writes the key path a finding sits on.
-   * @param specBindingService - resolves each scheme's `x-stainless-auth`, the config winning.
+   * @param securitySchemeAuthService - resolves each scheme's `x-stainless-auth`, the config
+   *   winning.
    * @param specPointerService - writes each scheme's pointer, which locates findings about it.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly keyPathService: KeyPathService,
-    private readonly specBindingService: SpecBindingService,
+    private readonly securitySchemeAuthService: SecuritySchemeAuthService,
     private readonly specPointerService: SpecPointerService,
   ) {}
 
@@ -80,7 +81,7 @@ export class ClientModelService {
     const organizationName = config.organization.name;
     const options = this.buildOptions(config, keyOrder);
     this.reportMissingSecuritySchemes(options, context);
-    this.specBindingService.reportUnappliedConfigAuth(
+    this.securitySchemeAuthService.reportUnappliedConfigAuth(
       options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
       context,
     );
@@ -191,7 +192,7 @@ export class ClientModelService {
       return kind.map((schemeKind) => ({
         ...schemeKind,
         specPointer: this.specPointerService.format(['components', 'securitySchemes', name]),
-        ...this.specBindingService.resolveAuth(name, scheme?.['x-stainless-auth'], context),
+        ...this.securitySchemeAuthService.resolveAuth(name, scheme?.['x-stainless-auth'], context),
       }));
     });
   }

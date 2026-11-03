@@ -6,6 +6,7 @@ import {
   modelExtensionKeyRules,
   notYetHonouredModelExtensionKeys,
 } from '../constants/model-extension-key-rules.constant.js';
+import { sharedResourceName } from '../constants/reserved-resource-names.constant.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
@@ -275,7 +276,7 @@ export class ModelExtensionService {
     context: IModelDeclarationContext,
   ): boolean {
     const isDeclarable =
-      resourceName === '$shared' ||
+      resourceName === sharedResourceName ||
       context.keyOrder.listChildNames(['resources']).includes(resourceName);
     if (!isDeclarable) {
       this.schemaDiagnosticService.report(context, {

@@ -7,11 +7,9 @@ import { NormalizerDifferenceKind } from '../enums/normalizer-difference-kind.en
 import type { INormalizerFindingWording } from '../interfaces/i-normalizer-finding-wording.js';
 import type { INormalizerParts } from '../interfaces/i-normalizer-parts.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
+import { sharedResourceName } from '../constants/reserved-resource-names.constant.js';
 import type { ISharedTypeRegistry } from '../interfaces/i-shared-type-registry.js';
 import type { ISharedTypeSource } from '../interfaces/i-shared-type-source.js';
-
-/** The resource a shared type is declared under: the models-only `$shared` file (F7). */
-const sharedResourceName = '$shared';
 
 /** The pointer segments before a component schema's name: `#/components/schemas/<name>`. */
 const componentSchemaSegments = ['components', 'schemas'];

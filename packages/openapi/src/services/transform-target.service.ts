@@ -209,4 +209,88 @@ export class TransformTargetService {
       return [];
     }
   }
+
+  /**
+   * Resolves a target whose every item must match, as `update`, `append` and `merge` need.
+   *
+   * @param document - the document the target is evaluated against.
+   * @param args - the entry's arguments.
+   * @returns the pointers it selects, each once.
+   * @throws TransformFailedException when the entry has no target, an item matches nothing, or a
+   *   match is the document root.
+   */
+  requireTargets(document: IJsonObject, args: ITransformArgsConfig): string[] {
+    const items = typeof args.target === 'string' ? [args.target] : (args.target ?? []);
+    if (items.length === 0) {
+      throw new TransformFailedException(TransformFailureKind.noMatch, 'the entry has no target');
+    }
+    const pointers = items.flatMap((item) => {
+      const matched = this.resolvePointers(document, [item]);
+      if (matched.length === 0) {
+        throw new TransformFailedException(
+          TransformFailureKind.noMatch,
+          `the target ${JSON.stringify(item)} did not match any node`,
+        );
+      }
+      return matched;
+    });
+    pointers.forEach((pointer) => this.assertNotRoot(pointer));
+    return [...new Set(pointers)];
+  }
+
+  /**
+   * Resolves the one destination of `move`. A destination inside the source would be removed
+   * with it, so the move would lose the node; a destination that contains the source would be
+   * overwritten by the copy, and the removal would then delete from the copied content. Both fail
+   * instead (UNCONFIRMED, D38).
+   *
+   * @param document - the document the destination is evaluated against.
+   * @param args - the entry's arguments, whose `to` names the destination.
+   * @param source - the pointer being moved.
+   * @returns the one destination.
+   * @throws TransformFailedException when `to` does not match exactly one node, or overlaps the
+   *   source.
+   */
+  requireMoveDestination(
+    document: IJsonObject,
+    args: ITransformArgsConfig,
+    source: string,
+  ): string {
+    const destinations = this.resolveDestinations(document, args.to);
+    const [destination] = destinations;
+    if (destination === undefined || destinations.length > 1) {
+      throw new TransformFailedException(
+        TransformFailureKind.notSingleMatch,
+        `to ${JSON.stringify(args.to ?? null)} matched ${String(destinations.length)} nodes, and must match exactly one`,
+      );
+    }
+    if (destination.startsWith(`${source}/`)) {
+      throw new TransformFailedException(
+        TransformFailureKind.notSingleMatch,
+        `to ${destination} is inside from ${source}, so the move would remove what it moved`,
+      );
+    }
+    if (source.startsWith(`${destination}/`)) {
+      throw new TransformFailedException(
+        TransformFailureKind.notSingleMatch,
+        `to ${destination} contains from ${source}, so the move would overwrite what it moves from`,
+      );
+    }
+    return destination;
+  }
+
+  /**
+   * Refuses the document root, which no command may target.
+   *
+   * @param pointer - a pointer a command would write or remove.
+   * @throws TransformFailedException when it is the root.
+   */
+  assertNotRoot(pointer: string): void {
+    if (pointer === '') {
+      throw new TransformFailedException(
+        TransformFailureKind.rootNotUpdatable,
+        'the target is the document root',
+      );
+    }
+  }
 }

@@ -18,6 +18,7 @@ import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-cont
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
+import { BodyParameterService } from './body-parameter.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -31,12 +32,21 @@ const { yamlSourceService } = createSourcePositionsModule();
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const configModule = createConfigModule(yamlSourceService);
 const keyPathService = new KeyPathService();
-const methodParameterService = new MethodParameterService(
-  createTypeReferenceService(openapiModule),
-  keyPathService,
-  new PropertyExtensionService(new SchemaDiagnosticService(openapiModule.specPointerService)),
-  openapiModule.specPointerService,
+const typeReferenceService = createTypeReferenceService(openapiModule);
+const propertyExtensionService = new PropertyExtensionService(
+  new SchemaDiagnosticService(openapiModule.specPointerService),
 );
+const methodParameterService = new MethodParameterService({
+  typeReferenceService,
+  keyPathService,
+  propertyExtensionService,
+  specPointerService: openapiModule.specPointerService,
+  bodyParameterService: new BodyParameterService(
+    typeReferenceService,
+    propertyExtensionService,
+    openapiModule.specPointerService,
+  ),
+});
 
 /** A method with no config keys of its own, so the defaults apply. */
 const defaultSource: IMethodBindingSource = {
@@ -97,10 +107,7 @@ async function loadContext(
 const endpointAccountingService = new EndpointAccountingService(
   openapiModule.specPointerService,
   keyPathService,
-  new EndpointShapeService(
-    openapiModule.specPointerService,
-    new SchemaDiagnosticService(openapiModule.specPointerService),
-  ),
+  new EndpointShapeService(openapiModule.specPointerService),
 );
 
 /**
