@@ -2,6 +2,7 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type ISdkModel,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -95,7 +96,7 @@ export class UnwritableShapeFinderService {
       ...methodShapeService.listMethodShapes(ownerPath, method),
       ...typeShapeService.listNestingShapes(
         subject,
-        typeDeclarationService.toParamsProperties(fields).map(({ type }) => type),
+        method.parameters.map(({ type }) => type),
         method.specPointer,
       ),
       ...method.parameters.flatMap(({ type, wireName, specPointer }) =>
@@ -125,9 +126,7 @@ export class UnwritableShapeFinderService {
     const nestedShapes = [
       ...typeShapeService.listNestingShapes(
         `the response of ${subject}`,
-        responseType.kind === TypeReferenceKind.object
-          ? responseType.properties.map(({ type }) => type)
-          : [responseType],
+        this.listResponseMemberTypes(responseType),
         specPointer,
       ),
       ...(responseTypeName !== null && responseType.kind === TypeReferenceKind.object
@@ -148,6 +147,20 @@ export class UnwritableShapeFinderService {
       ),
       ...nestedShapes,
     ];
+  }
+
+  /**
+   * Lists the types a response is made of, as its nesting is measured: an object's property types
+   * and its extra-properties type (a map is written in place, its values nested inside it), or the
+   * one type any other response is.
+   */
+  private listResponseMemberTypes(responseType: TypeReference): TypeReference[] {
+    if (responseType.kind !== TypeReferenceKind.object) {
+      return [responseType];
+    }
+    const { additionalProperties, properties } = responseType;
+    const propertyTypes = properties.map(({ type }) => type);
+    return additionalProperties === null ? propertyTypes : [...propertyTypes, additionalProperties];
   }
 
   /**

@@ -10,8 +10,10 @@ import {
   createSdkModelModule,
   type IMethodModel,
   type ISdkModel,
+  type TypeReference,
   ParameterLocation,
   SecuritySchemeKind,
+  TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -305,6 +307,38 @@ describe('TypeScriptWriter', () => {
     const limitModel = await buildDeeplyNestedModel(typeNestingLimit - 1);
 
     expect(findShapes(limitModel)).toEqual([]);
+  });
+
+  it('refuses a map response whose values nest past the limit, as build would fail to format it', () => {
+    const leafType = model.models[0]?.properties[0]?.type;
+    if (leafType === undefined) {
+      throw new Error('the acme Account model has no property');
+    }
+    const mapResponse = Array.from({ length: 300 }).reduce<TypeReference>(
+      (valueType) => ({
+        kind: TypeReferenceKind.object,
+        properties: [],
+        additionalProperties: valueType,
+        composedModels: [],
+        unmergedTypes: [],
+        isNullable: false,
+        isEmptyObject: false,
+        nestedName: null,
+      }),
+      leafType,
+    );
+    const mapModel = withMethods((method) =>
+      method.name === 'retrieve'
+        ? { ...method, responseType: mapResponse, responseTypeName: null }
+        : method,
+    );
+
+    expect(findShapes(mapModel)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.nestingDepth,
+        description: `the response of method accounts.retrieve: types nested 300 levels deep, deeper than the ${String(typeNestingLimit)} levels it formats`,
+      }),
+    ]);
   });
 
   it('lists a security scheme it cannot write rather than dropping the credential', () => {
