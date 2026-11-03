@@ -14,7 +14,7 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import { LiteralTypeService } from './literal-type.service.js';
@@ -84,14 +84,17 @@ const roleEnum: IEnumTypeReference = {
 };
 
 describe('TestValueService', () => {
-  it("the test value of a role enum is 'user', its first non-null member, even when nullable", async () => {
-    const context = await buildContext();
+  let context: ITestValueContext;
 
+  beforeAll(async () => {
+    context = await buildContext();
+  });
+
+  it("the test value of a role enum is 'user', its first non-null member, even when nullable", () => {
     expect(service.renderValue(roleEnum, 'role', context)).toBe("'user'");
   });
 
-  it('an enum of numbers gives its first number, and the test value of a constant is its own value', async () => {
-    const context = await buildContext();
+  it('an enum of numbers gives its first number, and the test value of a constant is its own value', () => {
     const numbers: IEnumTypeReference = {
       ...roleEnum,
       primitive: PrimitiveKind.integer,
@@ -108,9 +111,7 @@ describe('TestValueService', () => {
     expect(service.renderValue(constant, 'type', context)).toBe("'model'");
   });
 
-  it("a reference to a declared enum model gives the enum's first member, not an object", async () => {
-    const context = await buildContext();
-
+  it("a reference to a declared enum model gives the enum's first member, not an object", () => {
     expect(
       service.renderValue(
         { kind: TypeReferenceKind.model, name: 'CardStatus', isNullable: false },
@@ -120,8 +121,7 @@ describe('TestValueService', () => {
     ).toBe("'active'");
   });
 
-  it('refuses a union, which the unwritable-shape finder lists first', async () => {
-    const context = await buildContext();
+  it('refuses a union, which the unwritable-shape finder lists first', () => {
     const union: IUnionTypeReference = {
       kind: TypeReferenceKind.union,
       variants: [],
@@ -130,5 +130,11 @@ describe('TestValueService', () => {
     };
 
     expect(() => service.renderValue(union, 'method', context)).toThrow(/a test value for method/);
+  });
+
+  it('refuses an enum with no member rather than leaving its property out', () => {
+    expect(() => service.renderValue({ ...roleEnum, members: [] }, 'role', context)).toThrow(
+      /an enum of string yet: it has no member to use as a test value/,
+    );
   });
 });

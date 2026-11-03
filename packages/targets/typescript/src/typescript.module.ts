@@ -38,10 +38,9 @@ export function createTypescriptModule(): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
   const sourceFileRendererService = new SourceFileRendererService();
   const nestedTypeDeclarationService = new NestedTypeDeclarationService(sourceFileRendererService);
-  const typeDeclarationService = new TypeDeclarationService(
+  const [typeDeclarationService, testValueService] = createTypeValueServices(
     typeScriptNamingService,
     nestedTypeDeclarationService,
-    new LiteralTypeService(),
   );
   const prettierFormatter = new PrettierFormatter();
   const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
@@ -74,7 +73,7 @@ export function createTypescriptModule(): ITypescriptModule {
     endpointTestFileService: new EndpointTestFileService(
       typeScriptNamingService,
       typeDeclarationService,
-      new TestValueService(typeScriptNamingService, new LiteralTypeService()),
+      testValueService,
     ),
     resourceFileService,
     resourceIndexFileService: new ResourceIndexFileService(
@@ -93,6 +92,29 @@ export function createTypescriptModule(): ITypescriptModule {
     ),
   });
   return { typeScriptWriter, prettierFormatter };
+}
+
+/**
+ * Wires the type writer and the test value writer around one shared literal writer, so enums and
+ * constants are written as the same literals in a declaration and in a generated test.
+ *
+ * @param typeScriptNamingService - cases property names and option labels.
+ * @param nestedTypeDeclarationService - declares the namespaces of nested types.
+ * @returns the type declaration service and the test value service, in that order.
+ */
+function createTypeValueServices(
+  typeScriptNamingService: TypeScriptNamingService,
+  nestedTypeDeclarationService: NestedTypeDeclarationService,
+): [TypeDeclarationService, TestValueService] {
+  const literalTypeService = new LiteralTypeService();
+  return [
+    new TypeDeclarationService(
+      typeScriptNamingService,
+      nestedTypeDeclarationService,
+      literalTypeService,
+    ),
+    new TestValueService(typeScriptNamingService, literalTypeService),
+  ];
 }
 
 /**

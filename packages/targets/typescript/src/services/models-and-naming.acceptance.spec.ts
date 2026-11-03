@@ -11,11 +11,17 @@ import {
   type IDiagnostic,
 } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel, TypeReferenceKind } from '@stainlex/sdk-model';
+import {
+  createSdkModelModule,
+  type ISdkModel,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
@@ -356,6 +362,54 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(cardsFile).toContain('status?: CardStatus;');
     expect(contentOf(files, 'tests/api-resources/cards.test.ts')).toContain("status: 'active'");
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('imports the model an array model holds, and lists an excluded one it holds as used', async () => {
+    const { model } = await buildFixture();
+    const card = model.models.find(({ name }) => name === 'Card');
+    if (card === undefined) {
+      throw new Error('the acme M1 fixture declares Card');
+    }
+    const arrayOf = (name: string): TypeReference => ({
+      kind: TypeReferenceKind.array,
+      items: { kind: TypeReferenceKind.model, name, isNullable: false },
+      minItems: null,
+      maxItems: null,
+      isNullable: false,
+    });
+    const extra = { ...card, name: 'Extra', resourceName: 'accounts', properties: [] };
+    const extraList = {
+      ...card,
+      name: 'ExtraList',
+      properties: [],
+      nonObjectType: arrayOf('Extra'),
+    };
+    const spare = {
+      ...card,
+      name: 'Spare',
+      properties: [],
+      excludedTargets: [typescriptTarget],
+    };
+    const spareList = { ...extraList, name: 'SpareList', nonObjectType: arrayOf('Spare') };
+
+    const written = await typeScriptWriter.write(
+      { ...model, models: [...model.models, extra, extraList] },
+      context,
+    );
+    const shapes = typeScriptWriter.findUnwritableShapes({
+      ...model,
+      models: [...model.models, spare, spareList],
+    });
+
+    expect(contentOf(written, 'src/resources/cards.ts')).toContain(
+      "import type { Extra } from './accounts';",
+    );
+    expect(contentOf(written, 'src/resources/cards.ts')).toContain(
+      'export type ExtraList = Array<Extra>;',
+    );
+    expect(requireShape(shapes, UnwritableShapeKind.excludedModelUsed).description).toMatch(
+      /^model Spare: it is excluded from typescript/,
+    );
   });
 
   it('the acme M1 models SDK compiles under strict tsc', async () => {

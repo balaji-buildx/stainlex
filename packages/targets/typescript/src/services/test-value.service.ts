@@ -82,14 +82,21 @@ export class TestValueService {
   }
 
   /**
-   * Writes an enum's first member, which is never `null`, as its literal; `null` for an enum with no
-   * member, so the property is left out.
+   * Writes an enum's first member, which is never `null`, as its literal.
+   *
+   * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never
+   *   builds; a property is never silently left out.
    */
-  private renderEnumValue(type: IEnumTypeReference): string | null {
+  private renderEnumValue(type: IEnumTypeReference): string {
     const [firstMember] = type.members;
-    return firstMember === undefined
-      ? null
-      : this.literalTypeService.renderLiteral(firstMember.value);
+    if (firstMember === undefined) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        `an enum of ${type.primitive}`,
+        'it has no member to use as a test value',
+      );
+    }
+    return this.literalTypeService.renderLiteral(firstMember.value);
   }
 
   /**
