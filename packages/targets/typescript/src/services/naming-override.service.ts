@@ -144,12 +144,14 @@ export class NamingOverrideService {
     model: ISdkModel,
     writtenModels: readonly IModelDefinition[],
   ): IUnwritableShape[] {
-    const inferredNames = new Set(this.listInferredNames(model.resources, model.client.methods));
-    return writtenModels.flatMap((definition) => {
-      const isRenamed = this.resolveTypeName(definition.namingOverrides, model.casing) !== null;
-      const sameNamed = writtenModels.filter(({ name }) => name === definition.name);
-      const isClash = sameNamed.length > 1 || inferredNames.has(definition.name);
-      return isRenamed && isClash
+    const modelNames = writtenModels.map(({ name }) => name);
+    const takenNames = new Set([
+      ...modelNames.filter((name, index) => modelNames.indexOf(name) !== index),
+      ...this.listInferredNames(model.resources, model.client.methods),
+    ]);
+    return writtenModels.flatMap((definition) =>
+      this.resolveTypeName(definition.namingOverrides, model.casing) !== null &&
+      takenNames.has(definition.name)
         ? [
             toUnwritableShape(
               refusedKind,
@@ -157,8 +159,8 @@ export class NamingOverrideService {
               `model ${definition.name}: its x-stainless-naming typescript type_name is a name another type already has`,
             ),
           ]
-        : [];
-    });
+        : [],
+    );
   }
 
   /** The TypeScript name a model's overrides give it, cased with the SDK's casing, or `null`. */
