@@ -8,7 +8,7 @@
  */
 export interface IQuerySettingsConfig {
   /** `brackets` or `dots`: writes nested objects as `a[b]=c` or `a.b=c`. */
-  readonly nested_format?: string;
+  readonly nested_format?: 'brackets' | 'dots';
   /** `comma`, `repeat`, `brackets` or `indices`: how arrays are written. */
-  readonly array_format?: string;
+  readonly array_format?: 'comma' | 'repeat' | 'brackets' | 'indices';
 }

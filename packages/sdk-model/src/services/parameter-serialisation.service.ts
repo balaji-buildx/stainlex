@@ -1,79 +1,82 @@
-import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiParameter, IOpenApiSchema } from '@stainlex/openapi';
+import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import {
   defaultQuerySettings,
   defaultStyleByLocation,
   explodedByDefaultStyles,
-  queryStyleSentByEncoding,
-  scalarQueryStyleSent,
+  queryStyleSentByShape,
 } from '../constants/query-style.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
-import { QueryEncoding } from '../enums/query-encoding.enum.js';
+import { QueryValueShape } from '../enums/query-value-shape.enum.js';
 import type { IQueryStyleSent } from '../interfaces/i-query-style-sent.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
 import type { ISchemaFinding } from '../interfaces/i-schema-finding.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { TypeReferenceService } from './type-reference.service.js';
 
 /** The schema keys that make a schema an object even when it writes no `type: object`. */
 const objectSchemaKeys = ['properties', 'additionalProperties', 'allOf'] as const;
+
+/** How many unions nested in unions are read, which keeps a recursive union from looping. */
+const maxUnionDepth = 8;
 
 /** The code of a `style`, `explode` or `allowReserved` the SDK does not send as written. */
 const styleNotHonoured = 'Parameter/StyleNotHonoured';
 
 /**
- * Decides how each query parameter is written into the query string, and reports every `style`,
- * `explode` and `allowReserved` the SDK does not send as written (F19, D41; P1).
+ * Reports every parameter `style`, `explode` and `allowReserved` the SDK does not send as written,
+ * and every `query_settings` value it does not honour (F19, D41; P1).
  *
  * @remarks
  * Whether Stainless reads `style` and `explode` is UNCONFIRMED (Q22): no source mentions them, and
- * its query encoding is described only by `query_settings`. So every query parameter resolves to
- * the encoding Stainless's defaults send, an array `comma` and an object `brackets`
- * (`metadata[key]=v`), and a declaration that says the same, or none at all, raises nothing.
- * Any other explicit `style` and `explode` raises `Parameter/StyleNotHonoured` at the key that
- * differs, saying what is sent instead. A `deepObject` without `explode` is read as `explode: true`,
- * the only form OpenAPI defines for it. `query_settings` values other than the defaults are refused
- * the same way, as `Config/NotYetHonoured` (ruling R22).
+ * its query encoding is described only by `query_settings`. So a query value is sent as
+ * Stainless's defaults send it, an array comma separated and an object as `metadata[key]=v`, and a
+ * declaration that says the same, or none at all, raises nothing. Any other explicit `style` and
+ * `explode` raises `Parameter/StyleNotHonoured` at the key that differs, saying what is sent instead.
+ * A union is read by the shapes of its variants (`null` ones dropped): one shape reads as that
+ * shape, and a mix agrees with a declaration that matches any of its shapes. A `deepObject` with no
+ * `explode` is read as exploded, which is stainlex's leniency (UNCONFIRMED, D38). A parameter
+ * written with `content` takes no `style`, so nothing is reported here: the TypeScript writer
+ * refuses it. `query_settings` values other than the defaults are refused as `Config/NotYetHonoured`
+ * (ruling R22).
  */
-export class ParameterStyleService {
+export class ParameterSerialisationService {
   /**
    * @param schemaDiagnosticService - raises a finding once per spec pointer, however many methods
    *   share the parameter.
-   * @param keyPathService - locates the `query_settings` keys in the config.
+   * @param typeReferenceService - follows the `$ref`s of a union's variants.
    */
   constructor(
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
-    private readonly keyPathService: KeyPathService,
+    private readonly typeReferenceService: TypeReferenceService,
   ) {}
 
   /**
-   * Resolves how a parameter is written into the query string, and reports the part of its
-   * declaration that is not honoured.
+   * Reports the part of a parameter's serialisation declaration that is not honoured.
    *
    * @param entry - the parameter, its `$ref` followed, and its pointer.
    * @param schema - the schema that types it, its `$ref`s followed, or `null` when it dangles.
    * @param location - where the parameter travels.
    * @param context - the spec and the collector.
-   * @returns `comma` for an array, `brackets` for an object, and `null` for anything else, a
-   *   parameter outside the query included.
    */
-  resolveQueryEncoding(
+  reportStyle(
     entry: IResolvedSpecNode<IOpenApiParameter>,
     schema: IOpenApiSchema | null,
     location: ParameterLocation,
     context: ISpecContext,
-  ): QueryEncoding | null {
+  ): void {
+    if (entry.node.content !== undefined && entry.node.schema === undefined) {
+      return;
+    }
     if (location !== ParameterLocation.query) {
       this.reportNonQueryStyle(entry, location, context);
-      return null;
+      return;
     }
-    const encoding = this.classifySchema(schema);
     this.reportAllowReserved(entry, context);
-    this.reportQueryStyle(entry, encoding, context);
-    return encoding;
+    this.reportQueryStyle(entry, this.classifyShapes(schema, context, 0), context);
   }
 
   /**
@@ -93,24 +96,54 @@ export class ParameterStyleService {
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.error,
         message: `query_settings.${key}: ${value} is not honoured yet, so the SDK sends the default, ${defaultValue}.`,
-        location: this.keyPathService.locateConfigKey(context.configDocument, [
-          'query_settings',
-          key,
-        ]),
+        location: {
+          spec: null,
+          config: context.configDocument.positions.positionOf(`query_settings.${key}`),
+        },
         target: null,
         fix: `Remove query_settings.${key}, or set it to ${defaultValue}.`,
       });
     }
   }
 
-  /** Reads the encoding a schema gets: an array `comma`, an object `brackets`, else none. */
-  private classifySchema(schema: IOpenApiSchema | null): QueryEncoding | null {
+  /**
+   * Lists the shapes a schema's value can take, once each, in the order they are met: a union's
+   * variants one by one (`null` ones dropped), anything else as itself.
+   */
+  private classifyShapes(
+    schema: IOpenApiSchema | null,
+    context: ISpecContext,
+    depth: number,
+  ): QueryValueShape[] {
+    const variants = schema?.oneOf ?? schema?.anyOf;
+    if (variants === undefined || depth >= maxUnionDepth) {
+      return [this.classifyMember(schema)];
+    }
+    const shapes = variants.flatMap((variant) => this.classifyVariant(variant, context, depth));
+    return shapes.length === 0 ? [QueryValueShape.scalar] : [...new Set(shapes)];
+  }
+
+  /** Lists the shapes of one union variant: none for `null`, scalar for a `true` or `false`. */
+  private classifyVariant(
+    variant: OpenApiSchemaNode,
+    context: ISpecContext,
+    depth: number,
+  ): QueryValueShape[] {
+    if (typeof variant === 'boolean') {
+      return [QueryValueShape.scalar];
+    }
+    const resolved = this.typeReferenceService.findSchema(variant, context);
+    return resolved?.type === 'null' ? [] : this.classifyShapes(resolved, context, depth + 1);
+  }
+
+  /** Reads the shape of a schema that is not a union: an array, an object, else a scalar. */
+  private classifyMember(schema: IOpenApiSchema | null): QueryValueShape {
     if (schema?.type === 'array') {
-      return QueryEncoding.comma;
+      return QueryValueShape.array;
     }
     const isObject =
       schema?.type === 'object' || objectSchemaKeys.some((key) => schema?.[key] !== undefined);
-    return isObject ? QueryEncoding.brackets : null;
+    return isObject ? QueryValueShape.object : QueryValueShape.scalar;
   }
 
   /** Reports a query parameter's `allowReserved: true`, which the SDK does not send. */
@@ -128,16 +161,20 @@ export class ParameterStyleService {
     });
   }
 
-  /** Reports a query parameter's `style` and `explode` when they differ from what is sent. */
+  /**
+   * Reports a query parameter's `style` and `explode` when they differ from what is sent for every
+   * shape its value can take.
+   */
   private reportQueryStyle(
     entry: IResolvedSpecNode<IOpenApiParameter>,
-    encoding: QueryEncoding | null,
+    shapes: readonly QueryValueShape[],
     context: ISpecContext,
   ): void {
     const { node, specPointer } = entry;
-    const sent = this.findSent(encoding);
-    const keyName = this.findDifferingKey(node, sent);
-    if (keyName === null) {
+    const sentForShapes = shapes.flatMap((shape) => queryStyleSentByShape.get(shape) ?? []);
+    const keyNames = sentForShapes.map((sent) => this.findDifferingKey(node, sent));
+    const [keyName] = keyNames;
+    if (keyName === undefined || keyNames.includes(null)) {
       return;
     }
     const name = node.name ?? '';
@@ -145,18 +182,11 @@ export class ParameterStyleService {
       ...(node.style === undefined ? [] : [`style: ${node.style}`]),
       ...(node.explode === undefined ? [] : [`explode: ${String(node.explode)}`]),
     ].join(', ');
+    const sent = sentForShapes.map(({ description }) => description.replaceAll('{name}', name));
     this.report(context, `${specPointer}/${keyName}`, {
-      message: `The query parameter '${name}' is written ${written}, which is not honoured: ${sent.description.replace('{name}', name)}.`,
-      fix: sent.fix,
+      message: `The query parameter '${name}' is written ${written}, which is not honoured: ${sent.join(' or ')}.`,
+      fix: sentForShapes.map(({ fix }) => fix).join(' '),
     });
-  }
-
-  /** Finds what the SDK sends for an encoding, or for a value that has none. */
-  private findSent(encoding: QueryEncoding | null): IQueryStyleSent {
-    return (
-      (encoding === null ? undefined : queryStyleSentByEncoding.get(encoding)) ??
-      scalarQueryStyleSent
-    );
   }
 
   /**
@@ -180,8 +210,8 @@ export class ParameterStyleService {
 
   /**
    * Finds the key to blame when the style matches and the effective `explode` differs: `explode`
-   * when it is written, else `style`, whose OpenAPI default `explode` is what differs. A value with
-   * no `explode` to send (a scalar) never differs.
+   * when it is written, else `style`, whose default `explode` is what differs. A value with no
+   * `explode` to send (a scalar) never differs.
    */
   private findDifferingExplodeKey(
     node: IOpenApiParameter,

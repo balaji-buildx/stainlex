@@ -43,6 +43,8 @@ export enum UnwritableShapeKind {
   hiddenModel = 'hiddenModel',
   /** A written type that uses a model the target leaves out. */
   excludedModelUsed = 'excludedModelUsed',
+  /** A query parameter serialised with `content` (a JSON string) instead of `style`. */
+  contentSerialisedQuery = 'contentSerialisedQuery',
   /** A `custom: true` resource. */
   customResource = 'customResource',
   /** Two things the target would write to one file. */

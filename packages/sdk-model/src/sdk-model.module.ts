@@ -27,7 +27,7 @@ import { NestedTypeNamingService } from './services/nested-type-naming.service.j
 import { NormalizerService } from './services/normalizer.service.js';
 import { ObjectModelService } from './services/object-model.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
-import { ParameterStyleService } from './services/parameter-style.service.js';
+import { ParameterSerialisationService } from './services/parameter-serialisation.service.js';
 import { PaginationMatchService } from './services/pagination-match.service.js';
 import { PaginationPurposeCheckService } from './services/pagination-purpose-check.service.js';
 import { PaginationSchemeService } from './services/pagination-scheme.service.js';
@@ -100,7 +100,7 @@ export function createSdkModelModule(
       keyPathService,
     ),
     paginationService: new PaginationService(new PaginationMatchService(), keyPathService),
-    parameterStyleService: shared.parameterStyleService,
+    parameterSerialisationService: shared.parameterSerialisationService,
   });
   return { sdkModelBuilderService, modelNamingService };
 }
@@ -131,28 +131,28 @@ function createSharedServices(
     specPointerService,
     referenceResolverService,
   });
-  const keyPathService = new KeyPathService();
+  const typeReferenceService = new TypeReferenceService({
+    schemaDiagnosticService,
+    schemaExtensionService,
+    unionModelService,
+    normalizerService,
+    referenceResolverService,
+    specPointerService,
+    enumModelService: new EnumModelService(schemaDiagnosticService),
+    objectModelService: new ObjectModelService(
+      schemaDiagnosticService,
+      normalizerService,
+      propertyExtensionService,
+    ),
+    primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
+  });
   return {
-    keyPathService,
+    keyPathService: new KeyPathService(),
     specPointerService,
     modelNamingService,
     schemaDiagnosticService,
     normalizerService,
-    typeReferenceService: new TypeReferenceService({
-      schemaDiagnosticService,
-      schemaExtensionService,
-      unionModelService,
-      normalizerService,
-      referenceResolverService,
-      specPointerService,
-      enumModelService: new EnumModelService(schemaDiagnosticService),
-      objectModelService: new ObjectModelService(
-        schemaDiagnosticService,
-        normalizerService,
-        propertyExtensionService,
-      ),
-      primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
-    }),
+    typeReferenceService,
     targetAttributeService,
     propertyExtensionService,
     schemaExtensionService,
@@ -163,7 +163,10 @@ function createSharedServices(
       targetAttributeService,
     ),
     endpointShapeService: new EndpointShapeService(specPointerService),
-    parameterStyleService: new ParameterStyleService(schemaDiagnosticService, keyPathService),
+    parameterSerialisationService: new ParameterSerialisationService(
+      schemaDiagnosticService,
+      typeReferenceService,
+    ),
   };
 }
 
@@ -248,7 +251,7 @@ function createResourceTreeService(
         shared.propertyExtensionService,
         specPointerService,
       ),
-      parameterStyleService: shared.parameterStyleService,
+      parameterSerialisationService: shared.parameterSerialisationService,
     }),
     responseEnvelopeService: new ResponseEnvelopeService(
       typeReferenceService,

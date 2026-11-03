@@ -269,6 +269,7 @@ export class MethodParameterService {
     const { propertyExtensionService } = this.parts;
     const schemaLocation = this.locateParameterSchema(specPointer, contentMediaType);
     const schemaPointer = this.parts.specPointerService.format(schemaLocation);
+    this.parts.parameterSerialisationService.reportStyle(entry, resolved, location, context);
     return [
       {
         wireName: parameter.name,
@@ -284,12 +285,7 @@ export class MethodParameterService {
           context,
           schemaLocation,
         ),
-        queryEncoding: this.parts.parameterStyleService.resolveQueryEncoding(
-          entry,
-          resolved,
-          location,
-          context,
-        ),
+        contentMediaType,
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,

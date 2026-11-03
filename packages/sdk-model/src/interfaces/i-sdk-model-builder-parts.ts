@@ -11,7 +11,7 @@ import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
 import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { PaginationService } from '../services/pagination.service.js';
-import type { ParameterStyleService } from '../services/parameter-style.service.js';
+import type { ParameterSerialisationService } from '../services/parameter-serialisation.service.js';
 import type { ReadmeExampleService } from '../services/readme-example.service.js';
 import type { ModelRecommendationService } from '../services/model-recommendation.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
@@ -58,5 +58,5 @@ export interface ISdkModelBuilderParts {
   /** Decides which methods are paginated, by which scheme (F13). */
   paginationService: PaginationService;
   /** Refuses the `query_settings` values that are not Stainless's defaults (F19). */
-  parameterStyleService: ParameterStyleService;
+  parameterSerialisationService: ParameterSerialisationService;
 }

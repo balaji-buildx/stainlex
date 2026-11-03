@@ -6,7 +6,7 @@ import type { EndpointShapeService } from '../services/endpoint-shape.service.js
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NestedTypeNamingService } from '../services/nested-type-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
-import type { ParameterStyleService } from '../services/parameter-style.service.js';
+import type { ParameterSerialisationService } from '../services/parameter-serialisation.service.js';
 import type { PropertyExtensionService } from '../services/property-extension.service.js';
 import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
@@ -45,5 +45,5 @@ export interface ISdkModelSharedServices {
   /** Says what an endpoint's parts are. */
   endpointShapeService: EndpointShapeService;
   /** Resolves each query parameter's encoding and refuses non-default `query_settings`. */
-  parameterStyleService: ParameterStyleService;
+  parameterSerialisationService: ParameterSerialisationService;
 }

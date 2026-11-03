@@ -7,6 +7,7 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -58,6 +59,22 @@ const configYaml = [
   '',
 ].join('\n');
 
+/** A listing whose `filter` query parameter is serialised with `content`, not `style`. */
+const contentSpecYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Query API, version: 1.0.0 }',
+  'paths:',
+  '  /items:',
+  '    get:',
+  '      parameters:',
+  '        - name: filter',
+  '          in: query',
+  '          content:',
+  '            application/json:',
+  '              schema: { type: object, additionalProperties: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+].join('\n');
+
 /** The params the wire tests pass to `items.list`. */
 interface IListParams {
   metadata?: Record<string, string>;
@@ -72,11 +89,11 @@ interface IGeneratedClientModule {
 }
 
 /** Builds the spec's SDK model through the real pipeline. */
-async function buildModel(): Promise<ISdkModel> {
+async function buildModel(specText = specYaml): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
-  writeFileSync(specPath, specYaml);
+  writeFileSync(specPath, specText);
   writeFileSync(configPath, configYaml);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
@@ -139,5 +156,20 @@ describe('query style in TypeScript (F19, D41)', () => {
       status: 0,
       output: '',
     });
+  });
+
+  it('refuses a query parameter serialised with content rather than sending it as brackets', async () => {
+    const model = await buildModel(contentSpecYaml);
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
+      {
+        kind: UnwritableShapeKind.contentSerialisedQuery,
+        specPointer: '/paths/~1items/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method items.list: query parameter filter is serialised with content (application/json), not style',
+      },
+    ]);
   });
 });

@@ -285,7 +285,7 @@ export class SdkModelBuilderService {
     context: ISdkModelBuildContext,
     clientMethods: readonly IMethodModel[],
   ): IClientModel {
-    this.parts.parameterStyleService.reportRefusedQuerySettings(context);
+    this.parts.parameterSerialisationService.reportRefusedQuerySettings(context);
     return this.parts.clientModelService.buildClient(
       context,
       clientMethods,

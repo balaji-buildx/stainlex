@@ -1,15 +1,16 @@
 import type { IQuerySettingsConfig } from '@stainlex/config';
 
-import { QueryEncoding } from '../enums/query-encoding.enum.js';
+import { QueryValueShape } from '../enums/query-value-shape.enum.js';
 import type { IQueryStyleSent } from '../interfaces/i-query-style-sent.js';
 
 /**
- * What the SDK sends for each query encoding: an array comma separated, an object as bracketed keys
- * (Stainless's defaults, `query_settings.array_format: comma` and `nested_format: brackets`; F19).
+ * What the SDK sends for each shape of query value: an array comma separated, an object as bracketed
+ * keys (Stainless's defaults, `query_settings.array_format: comma` and `nested_format: brackets`),
+ * anything else as a plain pair (F19).
  */
-export const queryStyleSentByEncoding: ReadonlyMap<QueryEncoding, IQueryStyleSent> = new Map([
+export const queryStyleSentByShape: ReadonlyMap<QueryValueShape, IQueryStyleSent> = new Map([
   [
-    QueryEncoding.comma,
+    QueryValueShape.array,
     {
       style: 'form',
       explode: false,
@@ -18,7 +19,7 @@ export const queryStyleSentByEncoding: ReadonlyMap<QueryEncoding, IQueryStyleSen
     },
   ],
   [
-    QueryEncoding.brackets,
+    QueryValueShape.object,
     {
       style: 'deepObject',
       explode: true,
@@ -26,19 +27,26 @@ export const queryStyleSentByEncoding: ReadonlyMap<QueryEncoding, IQueryStyleSen
       fix: 'Use style: deepObject with explode: true, or leave style and explode out.',
     },
   ],
+  [
+    QueryValueShape.scalar,
+    {
+      style: 'form',
+      explode: null,
+      description: 'the value is sent as a plain {name}=value pair',
+      fix: 'Leave style and explode out.',
+    },
+  ],
 ]);
 
-/** What the SDK sends for a query value that is neither an array nor an object. */
-export const scalarQueryStyleSent: IQueryStyleSent = {
-  style: 'form',
-  explode: null,
-  description: 'the value is sent as a plain {name}=value pair',
-  fix: 'Leave style and explode out.',
-};
-
 /**
- * The styles whose OpenAPI `explode` is `true` when a parameter does not write one: `form`, and
- * `deepObject`, which OpenAPI defines only exploded.
+ * The styles read as exploded when a parameter writes no `explode`: `form`, whose OpenAPI default is
+ * `explode: true`, and `deepObject`.
+ *
+ * @remarks
+ * Per OpenAPI, `explode` defaults to `false` for every style but `form`, and `deepObject` is
+ * defined only with `explode: true`, so a `deepObject` with no `explode` is undefined there. Reading
+ * it as exploded is stainlex's leniency, because the only form OpenAPI defines is the exploded one;
+ * whether Stainless reads `style` at all is UNCONFIRMED (Q22, D38).
  */
 export const explodedByDefaultStyles: ReadonlySet<string> = new Set(['form', 'deepObject']);
 

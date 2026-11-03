@@ -180,7 +180,7 @@ const encodeScalar = (name: string, value: unknown): string => {
     return String(value);
   }
   throw new StainlexError(
-    `Cannot encode the query parameter ${name}: ${typeof value} values are not supported.`,
+    `Cannot encode the query parameter ${name}: only plain objects, arrays, strings, numbers, booleans and null are supported, not a ${typeof value}.`,
   );
 };
 
