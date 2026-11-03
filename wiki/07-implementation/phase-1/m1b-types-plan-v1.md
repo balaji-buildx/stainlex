@@ -1,7 +1,7 @@
 ---
 title: M1b types plan (v1) — tasks 26–36
 version: 1
-status: awaiting approval 2026-11-02
+status: approved 2026-11-02 (D52); amended by pre-flight rulings 2026-11-03
 milestone: M1b
 ---
 
@@ -392,3 +392,7 @@ its owning task when Task 25 overturns the fallback.
 
 Kept in the [appendix](m1b-types-appendix-v1.md#errata-task-25-research) for the page budget. It activates
 27-R2, 33-R1, 33-R2, 33-R3 and 36-R2. The other research rows leave this plan's fallbacks standing.
+
+## Pre-flight rulings
+
+The [M1b pre-flight rulings v1](m1b-preflight-rulings-v1.md) (2026-11-03) override this page where they disagree.

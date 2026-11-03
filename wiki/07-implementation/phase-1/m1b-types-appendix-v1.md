@@ -1,7 +1,7 @@
 ---
 title: M1b types plan appendix (v1) — names and research
 version: 1
-status: awaiting approval 2026-11-02
+status: approved 2026-11-02 (D52); amended by pre-flight rulings 2026-11-03
 milestone: M1b
 ---
 
@@ -67,3 +67,7 @@ leaves unconfirmed, keeps its plan text and needs no follow-up.
 | 31-R1 | inactive | Whether `snake` reaches file names is UNCONFIRMED (Q17) |
 | 35-R1 | inactive | D47 is confirmed: `skip` wins, with `Unsupported/SkipAndOnly` [W] |
 | 36-R1 | inactive | `force_params_generation` semantics are confirmed, but its TypeScript form was not seen |
+
+## Pre-flight rulings
+
+The [M1b pre-flight rulings v1](m1b-preflight-rulings-v1.md) (2026-11-03) override this page where they disagree.

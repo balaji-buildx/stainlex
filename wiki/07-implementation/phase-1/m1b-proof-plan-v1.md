@@ -1,7 +1,7 @@
 ---
 title: M1b proof plan (v1) — tasks 25 and 45–48
 version: 1
-status: awaiting approval 2026-11-02
+status: approved 2026-11-02 (D52); amended by pre-flight rulings 2026-11-03
 milestone: M1b
 ---
 
@@ -301,3 +301,7 @@ This plan's own tasks change as follows.
   benchmark spec, with its copyright notice kept beside the cached copy.
 - **Ledger.** The superseded rulings, M14, M24, M30 in part, M55 and M76 in part, are recorded in the open
   questions. They are not yet in the progress ledger, which the controller owns.
+
+## Pre-flight rulings
+
+The [M1b pre-flight rulings v1](m1b-preflight-rulings-v1.md) (2026-11-03) override this page where they disagree.

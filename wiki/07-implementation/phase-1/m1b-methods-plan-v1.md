@@ -1,7 +1,7 @@
 ---
 title: M1b methods plan (v1) — tasks 37–44
 version: 1
-status: awaiting approval 2026-11-02
+status: approved 2026-11-02 (D52); amended by pre-flight rulings 2026-11-03
 milestone: M1b
 ---
 
@@ -335,3 +335,7 @@ or leaves unconfirmed, keeps its plan text and needs no follow-up.
 | 40-R3 | inactive | `Endpoint/NotSpecified` and `Endpoint/IsIgnored` share one trigger, and what decides between them is unconfirmed |
 | 42-R1 | inactive | Confirmed: `x-stainless-auth` is read on `components.securitySchemes`, and the config's `security_schemes` overrides it. An `apiKey` in the query is documented, but no TypeScript output was found. Inputs for T42: Anthropic merges the API-key header before the bearer token, and per-endpoint security is the default from edition 2026-01-30 |
 | 43-R1 | inactive | A page class is the PascalCased scheme `name` (Knock `EntriesCursor`). Plain `list` is matched, because real configs opt it out with `paginated: false` |
+
+## Pre-flight rulings
+
+The [M1b pre-flight rulings v1](m1b-preflight-rulings-v1.md) (2026-11-03) override this page where they disagree.
