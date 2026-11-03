@@ -195,6 +195,7 @@ export class PaginationSchemeService {
         type: this.buildFragmentType(fragment, ownFields),
         description: typeof fragment.description === 'string' ? fragment.description : null,
         terraform: null,
+        deprecation: null,
         path,
         isItemField: scope.isItemField,
         ...this.readBlock(fragment, tokens, context),
