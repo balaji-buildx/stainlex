@@ -6,6 +6,7 @@ import {
   isJsonMediaType,
   isParameterFilledBySdk,
   ParameterLocation,
+  TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -81,6 +82,7 @@ export class MethodShapeService {
       ...this.listBodyShapes(method, shape),
       ...this.listParameterShapes(method, shape),
       ...this.listContentQueryShapes(method, shape),
+      ...this.listPathTypeShapes(method, shape),
       ...this.listLocalNameShapes(method, casing, shape),
       ...this.listDuplicateFieldShapes(method, shape),
     ];
@@ -183,6 +185,27 @@ export class MethodShapeService {
           `query parameter ${wireName} is serialised with content (${contentMediaType ?? ''}), not style`,
           specPointer,
         ),
+      );
+  }
+
+  /**
+   * Lists the path parameters that are a list or an object: a URL segment is one scalar, and no
+   * Stainless source says how a list or an object is serialised into one, so the writer refuses it
+   * rather than invent a serialisation (F19). A path parameter the SDK fills in is a constant.
+   */
+  private listPathTypeShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
+    return method.parameters
+      .filter(({ location }) => location === ParameterLocation.path)
+      .flatMap(({ wireName, type, specPointer }) =>
+        type.kind === TypeReferenceKind.array || type.kind === TypeReferenceKind.object
+          ? [
+              shape(
+                UnwritableShapeKind.pathParameterType,
+                `path parameter ${wireName} is ${type.kind === TypeReferenceKind.array ? 'a list' : 'an object'}, which no URL segment carries without a serialisation Stainless does not document`,
+                specPointer,
+              ),
+            ]
+          : [],
       );
   }
 

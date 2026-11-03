@@ -78,11 +78,13 @@ export class ScalarCompositionService {
   }
 
   /**
-   * Whether a part is written as an object literal: an object, or a union whose every variant is
-   * an object or a model, which spreads into the literal.
+   * Whether a part is written as an object literal: an object, a reference to a declared model
+   * (an alias of an object model is followed to its target before it reaches here, and a model this
+   * rule cannot resolve is not refused, as before), or a union whose every variant is one of those,
+   * which spreads into the literal.
    */
   private isObjectShaped(type: TypeReference): boolean {
-    if (type.kind === TypeReferenceKind.object) {
+    if (type.kind === TypeReferenceKind.object || type.kind === TypeReferenceKind.model) {
       return true;
     }
     return (

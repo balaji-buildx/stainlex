@@ -2,6 +2,7 @@ import {
   type IArrayTypeReference,
   type IConstantTypeReference,
   type IEnumTypeReference,
+  type IModelTypeReference,
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
   type IPropertyModel,
@@ -179,6 +180,18 @@ describe('ScalarCompositionService', () => {
         valueType: null,
         refusal: notAllObjects,
       });
+    });
+
+    it('has no outcome for a model reference, which may be an alias of an object model', () => {
+      const model: IModelTypeReference = {
+        kind: TypeReferenceKind.model,
+        name: 'Base',
+        isNullable: false,
+        isEmptyObject: false,
+      };
+
+      expect(service.resolveScalarComposition([part([model])])).toBeNull();
+      expect(service.resolveScalarComposition([part([unionOf(model, emptyObject)])])).toBeNull();
     });
 
     it('has no outcome for a union of objects, which spreads into the object literal', () => {

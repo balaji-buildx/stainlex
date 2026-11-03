@@ -133,6 +133,8 @@ reaches the `generated` branch unnoticed.
   `stainlex build` refuses to replace. In M0, build into a directory you do not work in; see the M0
   contract on [F42](f42-stainlex-cli.md).
 
+**M1b composition refusals** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). The test-value rule for an `allOf` is stainlex's own, since no Stainless source gives one. Besides scalars, a composition of lists only is one list (merged items, largest `minItems`, smallest `maxItems`); and a composition no object literal can satisfy is refused, never written as `{}`: a list beside own properties, two unions of non-objects, a list beside a union, lists whose items share no value or are not all scalars. All are recorded as `scalarComposition` (owner F35 (M2)), a name that now covers more than scalars and is to be renamed once the user picks one.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),

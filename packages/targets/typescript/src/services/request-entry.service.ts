@@ -240,7 +240,6 @@ export class RequestEntryService {
       );
   }
 
-  /** Writes the literal an SDK-filled constant is sent as, without `| null`. */
   /**
    * Writes the value one path parameter contributes to the path: the literal of a constant the SDK
    * fills in, the local of the caller's argument, or `String(local)` for an untyped parameter.
@@ -260,6 +259,7 @@ export class RequestEntryService {
     return isUntyped ? `String(${local})` : local;
   }
 
+  /** Writes the literal an SDK-filled constant is sent as, without `| null`. */
   private renderFillValue(parameter: IParameterModel, requestScope: ITypeScope): string {
     return this.typeDeclarationService.renderType(
       { ...parameter.type, isNullable: false },

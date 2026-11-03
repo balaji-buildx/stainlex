@@ -1,0 +1,27 @@
+openapi: 3.1.0
+info:
+  title: Refused path parameter types API
+  version: 1.0.0
+paths:
+  /things/{ids}:
+    get:
+      operationId: getByIds
+      parameters:
+        - { name: ids, in: path, required: true, schema: { type: array, items: { type: string } } }
+      responses:
+        '204':
+          description: Fetched.
+  /filters/{filter}:
+    get:
+      operationId: getByFilter
+      parameters:
+        - name: filter
+          in: path
+          required: true
+          schema:
+            type: object
+            properties:
+              name: { type: string }
+      responses:
+        '204':
+          description: Fetched.

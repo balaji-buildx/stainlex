@@ -6,16 +6,16 @@ import { fileURLToPath } from 'node:url';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 
-const fixtureDirectory = fileURLToPath(
-  new URL('../../../../../test/fixtures/sdk-model/path-parameter-types/', import.meta.url),
+const fixtureRoot = fileURLToPath(
+  new URL('../../../../../test/fixtures/sdk-model/', import.meta.url),
 );
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -29,20 +29,21 @@ afterAll(() => {
 });
 
 /**
- * Builds the path-parameter-types fixture and writes its TypeScript SDK.
+ * Builds the SDK model of a fixture of the `sdk-model` fixtures.
  *
- * @returns the written files; none when the writer refuses a shape.
+ * @param directory - the fixture's directory under `sdk-model`.
+ * @returns the SDK model.
  */
-async function buildFixture(): Promise<readonly IOutputFile[]> {
+async function buildModel(directory: string): Promise<ISdkModel> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(fixtureDirectory, 'stainless.yml'),
+    join(fixtureRoot, directory, 'stainless.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
     {
-      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      specPaths: [join(fixtureRoot, directory, 'openapi.yml')],
       allowRemoteRefs: false,
       readPaths: [],
       transforms: [],
@@ -51,9 +52,9 @@ async function buildFixture(): Promise<readonly IOutputFile[]> {
     collector,
   );
   if (config === null || spec === null) {
-    throw new Error('the path-parameter-types fixture did not load');
+    throw new Error(`the ${directory} fixture did not load`);
   }
-  const model = sdkModelBuilderService.build(
+  return sdkModelBuilderService.build(
     {
       spec,
       configDocument,
@@ -64,16 +65,12 @@ async function buildFixture(): Promise<readonly IOutputFile[]> {
     },
     collector,
   );
-  const shapes = typeScriptWriter.findUnwritableShapes(model);
-  if (shapes.length > 0) {
-    return [];
-  }
-  return typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
 }
 
 describe('path parameters that are nullable or have no type (F10)', () => {
   it('writes a nullable enum path parameter without null, and an untyped one as its text, and compiles', async () => {
-    const files = await buildFixture();
+    const model = await buildModel('path-parameter-types');
+    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
     const resource = files.find((file) => file.path === 'src/resources/things.ts')?.content;
 
     expect(resource).toContain("retrieve(kind: 'alpha' | 'beta',");
@@ -84,5 +81,30 @@ describe('path parameters that are nullable or have no type (F10)', () => {
       status: 0,
       output: '',
     });
+  });
+});
+
+describe('path parameters that are an array or an object (F19)', () => {
+  it('refuses each, as pathParameterType owned by F19, so it never reaches encodeURIComponent', async () => {
+    const model = await buildModel('refused-path-parameter-types');
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
+      {
+        kind: UnwritableShapeKind.pathParameterType,
+        specPointer: '/paths/~1things~1{ids}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method things.by_ids: path parameter ids is a list, which no URL segment carries without a serialisation Stainless does not document',
+      },
+      {
+        kind: UnwritableShapeKind.pathParameterType,
+        specPointer: '/paths/~1filters~1{filter}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method things.by_filter: path parameter filter is an object, which no URL segment carries without a serialisation Stainless does not document',
+      },
+    ]);
   });
 });
