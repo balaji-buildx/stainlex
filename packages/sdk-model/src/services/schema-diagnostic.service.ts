@@ -70,14 +70,14 @@ export class SchemaDiagnosticService {
             severity: DiagnosticSeverity.error,
             message: `${reference} is a $ref to itself, so it is ignored.`,
             jsonPointer,
-            fix: 'Point the $ref at the schema it means.',
+            fix: 'Point the $ref at the node it means.',
           }
         : {
             code: 'Schema/RecursiveMustBeModel',
             severity: DiagnosticSeverity.error,
-            message: `${reference} contains itself but is not a declared model, so the recursion is typed unknown.`,
+            message: `${reference} refers back to itself through its own $refs, so it is ignored.`,
             jsonPointer,
-            fix: 'Declare the schema as a model under resources.<resource>.models.',
+            fix: 'Break the cycle; a recursive schema can be declared as a model under resources.<resource>.models.',
           },
     );
   }

@@ -66,20 +66,25 @@ import { UnionModelService } from './services/union-model.service.js';
  * `KeyPathService` is constructed here rather than taken from the config module, because it is
  * stateless apart from a pattern cache and the config module does not expose it. The config module's
  * key-ownership registry and unhonoured-key report serve the extension scan: one suggests a
- * misspelt name, the other decides F2's severity tier. Every stateless service is built once and
- * shared (`ISdkModelSharedServices`).
+ * misspelt name, the other decides F2's severity tier. Every stateless service is built once; most are
+ * shared through `ISdkModelSharedServices`.
  */
 export function createSdkModelModule(
   openapiModule: IOpenapiModule,
   configModule: IConfigModule,
 ): ISdkModelModule {
   const shared = createSharedServices(openapiModule, configModule);
-  const { keyPathService, modelNamingService, specPointerService } = shared;
+  const { keyPathService, modelNamingService, specPointerService, schemaDiagnosticService } =
+    shared;
   const specReachabilityService = new SpecReachabilityService(specPointerService);
   const endpointAccountingService = new EndpointAccountingService(
     specPointerService,
     keyPathService,
-    shared.endpointShapeService,
+    new EndpointShapeService(
+      specPointerService,
+      openapiModule.referenceResolverService,
+      schemaDiagnosticService,
+    ),
   );
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
@@ -170,7 +175,6 @@ function createSharedServices(
       schemaDiagnosticService,
       targetAttributeService,
     ),
-    endpointShapeService: new EndpointShapeService(specPointerService),
     parameterSerialisationService: new ParameterSerialisationService(
       schemaDiagnosticService,
       typeReferenceService,

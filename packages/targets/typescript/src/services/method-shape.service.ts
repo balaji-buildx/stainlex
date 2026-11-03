@@ -22,6 +22,11 @@ import type { MethodShapeFactory } from '../interfaces/i-method-shape-factory.js
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
+/** The refusal each kind of part the SDK model could not describe becomes. */
+const unwritableKindByUnmodelledKind: Readonly<Record<UnmodelledShapeKind, UnwritableShapeKind>> = {
+  [UnmodelledShapeKind.jsonBodyWithoutFields]: UnwritableShapeKind.jsonBodyWithoutFields,
+};
+
 /**
  * Lists what about one method the TypeScript writer cannot write yet, for
  * `UnwritableShapeFinderService` (design §3C).
@@ -66,17 +71,11 @@ export class MethodShapeService {
         ? []
         : [shape(UnwritableShapeKind.httpMethod, `HTTP method ${method.httpMethod}`)]),
       ...method.unmodelledShapes.map(({ kind, specPointer }) =>
-        kind === UnmodelledShapeKind.unresolvedReference
-          ? shape(
-              UnwritableShapeKind.unresolvedReference,
-              'a $ref the SDK model cannot follow: to a node outside its components section, a dangling one or a loop',
-              specPointer,
-            )
-          : shape(
-              UnwritableShapeKind.jsonBodyWithoutFields,
-              'JSON request body with no schema, with properties or composed models beside additionalProperties, or with no property; no params object carries it yet',
-              specPointer,
-            ),
+        shape(
+          unwritableKindByUnmodelledKind[kind],
+          'JSON request body with no schema, with properties or composed models beside additionalProperties, or with no property; no params object carries it yet',
+          specPointer,
+        ),
       ),
       ...this.listCarriedFieldShapes(method, shape),
       ...this.listBodyShapes(method, shape),

@@ -498,29 +498,6 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('lists a dangling or looping $ref at the $ref rather than writing the method without it (triage #37)', () => {
-    const unresolvedModel = withMethods((method) => ({
-      ...method,
-      unmodelledShapes:
-        method.name === 'retrieve'
-          ? [
-              {
-                kind: UnmodelledShapeKind.unresolvedReference,
-                specPointer: '/paths/~1accounts~1{account_id}/get/parameters/1',
-              },
-            ]
-          : [],
-    }));
-
-    expect(findShapes(unresolvedModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.unresolvedReference,
-        specPointer: '/paths/~1accounts~1{account_id}/get/parameters/1',
-        owner: 'F1 (M1b)',
-      }),
-    ]);
-  });
-
   it('refuses to write a model with an unwritable shape: an internal guard that exits 1', async () => {
     const oauth2Model: ISdkModel = {
       ...model,
@@ -568,28 +545,6 @@ describe('TypeScriptWriter', () => {
         owner: 'F11 (M2)',
         description:
           'client Acme: 2 security schemes under per-endpoint security, which sends each operation only the credentials its own security lists',
-      }),
-    ]);
-  });
-
-  it('lists a reference the SDK model could not follow at its node (Important 1)', () => {
-    const unresolvedModel = withMethods((method) => ({
-      ...method,
-      unmodelledShapes:
-        method.name === 'create'
-          ? [
-              {
-                kind: UnmodelledShapeKind.unresolvedReference,
-                specPointer: '/paths/~1accounts/post/requestBody',
-              },
-            ]
-          : [],
-    }));
-
-    expect(findShapes(unresolvedModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.unresolvedReference,
-        specPointer: '/paths/~1accounts/post/requestBody',
       }),
     ]);
   });

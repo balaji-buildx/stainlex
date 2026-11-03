@@ -168,7 +168,7 @@ describe('ModelDefinitionService', () => {
     expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message])).toEqual([
       [
         'OAS/ReferenceNotFound',
-        "The reference '#/components/schemas/Ghost' points at nothing in this spec.",
+        "The reference '#/components/schemas/Ghost' points at nothing, or at the wrong kind of node, in this spec.",
       ],
     ]);
   });
@@ -430,7 +430,7 @@ describe('ModelDefinitionService', () => {
     const { diagnostics } = await resolveModels("      odd: 'a~b/c'\n");
 
     expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
-      "The reference '#/components/schemas/a~0b~1c' points at nothing in this spec.",
+      "The reference '#/components/schemas/a~0b~1c' points at nothing, or at the wrong kind of node, in this spec.",
     ]);
   });
   it('f8-acceptance-4: x-stainless-skip [go] excludes the model for go only', async () => {

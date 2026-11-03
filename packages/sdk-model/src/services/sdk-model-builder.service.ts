@@ -53,7 +53,7 @@ export class SdkModelBuilderService {
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
     const { spec, configDocument, config } = source;
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
-    const endpoints = this.parts.endpointAccountingService.listEndpoints(spec);
+    const endpoints = this.parts.endpointAccountingService.listEndpoints(spec, collector);
     const declarationContext: IModelDeclarationContext = {
       spec,
       collector,

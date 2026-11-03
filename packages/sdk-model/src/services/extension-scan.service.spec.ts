@@ -30,6 +30,7 @@ import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
 import { ExtensionValueService } from './extension-value.service.js';
+import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
@@ -103,8 +104,12 @@ async function scan(
       : new EndpointAccountingService(
           specPointerService,
           keyPathService,
-          new EndpointShapeService(specPointerService),
-        ).listEndpoints(spec);
+          new EndpointShapeService(
+            specPointerService,
+            openapiModule.referenceResolverService,
+            new SchemaDiagnosticService(specPointerService),
+          ),
+        ).listEndpoints(spec, collector);
   const writtenModels =
     options.writtenModels ?? Object.keys(spec.document.components?.schemas ?? {});
   new ExtensionScanService(

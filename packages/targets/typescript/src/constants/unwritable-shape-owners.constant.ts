@@ -7,12 +7,11 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * @remarks
  * Declared once, so every `Unsupported/NotYetWritten` of one kind names the same owner. An owner the
  * plan does not pin (the HTTP verbs, the media types, the layout collisions, the client member
- * collisions, a `$ref` the SDK model cannot follow, a type nested past `typeNestingLimit`) is the
+ * collisions, a type nested past `typeNestingLimit`) is the
  * closest feature page's, UNCONFIRMED (D38).
  */
 const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (M2)',
-  [UnwritableShapeKind.unresolvedReference]: 'F1 (M1b)',
   [UnwritableShapeKind.httpMethod]: 'F21 (M2)',
   [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M2)',
   [UnwritableShapeKind.nonJsonResponse]: 'F14, F15 (M2)',

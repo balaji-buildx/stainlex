@@ -254,7 +254,7 @@ describe('TypeReferenceService', () => {
     ).toEqual([
       [
         'OAS/ReferenceNotFound',
-        "The reference '#/components/schemas/Nope' points at nothing in this spec.",
+        "The reference '#/components/schemas/Nope' points at nothing, or at the wrong kind of node, in this spec.",
       ],
     ]);
   });

@@ -141,11 +141,10 @@ export class MethodBindingService {
    * @param endpoint - the endpoint.
    * @param parameters - the parameters built for it.
    * @param composedModels - the declared models its object body composes.
-   * @returns each `$ref` the SDK model could not follow, then a JSON body that yields no body
-   *   parameter (no schema; properties or composed models beside `additionalProperties`, ruling
-   *   R34; an object with no property, or an empty object): a writer must refuse each rather than
-   *   drop it. A body sent whole is one parameter, so it is not listed. A `$ref` into its
-   *   `components` section is followed (ruling S6).
+   * @returns a JSON body that yields no body parameter (no schema; properties or composed models
+   *   beside `additionalProperties`, ruling R34; an object with no property, or an empty object): a
+   *   writer must refuse it rather than drop it. A body sent whole is one parameter, so it is not
+   *   listed. Every local `$ref` is followed, so none is listed (ruling S6, F1).
    */
   private listUnmodelledShapes(
     endpoint: IEndpoint,
@@ -157,10 +156,6 @@ export class MethodBindingService {
       composedModels.length > 0 ||
       parameters.some((parameter) => parameter.location === ParameterLocation.body);
     return [
-      ...endpoint.unresolvedReferences.map((specPointer) => ({
-        kind: UnmodelledShapeKind.unresolvedReference,
-        specPointer,
-      })),
       ...(requestBody?.isJson === true && !hasBodyFields
         ? [
             {
