@@ -60,6 +60,8 @@ names the tasks it binds and says what it costs if it turns out wrong.
 | R28 | 37, 48 | Add new shapes to both `stainless.buildable.yml` and the e2e config. The last refusal clears at Task 37, so Task 37 flips its case to "builds" if its build passes. Task 48 deletes the drift test. | None. |
 | R29 | 48 | Move the owner check out of the e2e test into a unit spec beside the owners constant. The spec runs every kind through `toUnwritableShape`. | None. |
 | R30 | all | Evidence may come from any SDK recorded in [TypeScript output observed](../../03-stainless-reference/typescript-output-observed.md), cited with its evidence grade, not only `@anthropic-ai/sdk@0.85.0`. | A weakly graded observation is followed; the grade makes that visible. |
+| R31 | 28 | Task 27 gave `LiteralTypeService.renderUnion` a second parameter, an `ITypeRenderer`, because a union writes non-literal variants. Task 28's intersection `U` is rendered through `renderUnion(reference, renderer)`. | None. |
+| R32 | 34, 35 | Task 27 did not split out `union-variant.service.ts`; `union-model.service.ts` stayed under budget. Tasks 34 and 35 edit variant handling in `union-model.service.ts`. | None. |
 
 ## Related
 
