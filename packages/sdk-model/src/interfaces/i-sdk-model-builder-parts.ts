@@ -9,6 +9,8 @@ import type { ModelDeclarationService } from '../services/model-declaration.serv
 import type { ModelDefinitionService } from '../services/model-definition.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
+import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
+import type { PaginationService } from '../services/pagination.service.js';
 import type { ReadmeExampleService } from '../services/readme-example.service.js';
 import type { ModelRecommendationService } from '../services/model-recommendation.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
@@ -50,4 +52,8 @@ export interface ISdkModelBuilderParts {
   normalizerService: NormalizerService;
   /** Resolves the README example requests to their methods (F34). */
   readmeExampleService: ReadmeExampleService;
+  /** Reads the config's pagination schemes (F13). */
+  paginationSchemeService: PaginationSchemeService;
+  /** Decides which methods are paginated, by which scheme (F13). */
+  paginationService: PaginationService;
 }

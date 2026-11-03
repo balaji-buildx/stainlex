@@ -4,6 +4,7 @@ import type { ICustomCasingConfig } from './i-custom-casing-config.js';
 import type { IDiagnosticsConfig } from './i-diagnostics-config.js';
 import type { IOpenApiConfig } from './i-openapi-config.js';
 import type { IOrganizationConfig } from './i-organization-config.js';
+import type { IPaginationSchemeConfig } from './i-pagination-scheme-config.js';
 import type { IReadmeConfig } from './i-readme-config.js';
 import type { IResourceConfig } from './i-resource-config.js';
 import type { ISecuritySchemeConfig } from './i-security-scheme-config.js';
@@ -59,4 +60,6 @@ export interface IStainlessConfig {
    * is read (F8, F11).
    */
   readonly security_schemes?: Record<string, ISecuritySchemeConfig>;
+  /** The page schemes paginated methods return: one scheme, or a list of named ones (F13). */
+  readonly pagination?: IPaginationSchemeConfig | readonly IPaginationSchemeConfig[];
 }

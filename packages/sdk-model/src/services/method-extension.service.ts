@@ -195,7 +195,7 @@ export class MethodExtensionService {
 
   /** Reads the method keys of a checked mapping, whose values have their shapes. */
   private toMethodConfig(value: IJsonObject): IMethodConfig {
-    const { skip, document, unwrap_response: unwrapResponse } = value;
+    const { skip, document, unwrap_response: unwrapResponse, paginated } = value;
     return {
       skip: typeof skip === 'boolean' ? skip : this.targetAttributeService.readTextList(skip),
       only: this.targetAttributeService.readTextList(value.only),
@@ -207,6 +207,8 @@ export class MethodExtensionService {
           ? unwrapResponse
           : undefined,
       body_param_name: this.targetAttributeService.readText(value.body_param_name),
+      paginated:
+        typeof paginated === 'string' || typeof paginated === 'boolean' ? paginated : undefined,
     };
   }
 }

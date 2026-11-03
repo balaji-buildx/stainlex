@@ -10,8 +10,10 @@ import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
+import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
+import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -50,9 +52,8 @@ export class SdkModelBuilderService {
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
     const { spec, configDocument, config } = source;
-    const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
-    const endpoints = endpointAccountingService.listEndpoints(spec);
+    const endpoints = this.parts.endpointAccountingService.listEndpoints(spec);
     const declarationContext: IModelDeclarationContext = {
       spec,
       collector,
@@ -71,9 +72,9 @@ export class SdkModelBuilderService {
         endpoints,
       ),
     };
-    const { resources, clientMethods } = this.parts.resourceTreeService.buildTree(context);
-    this.parts.modelRecommendationService.recommend(resources, context);
-    const boundEndpointKeys = this.collectBoundEndpointKeys(resources, clientMethods);
+    const tree = this.parts.resourceTreeService.buildTree(context);
+    this.parts.modelRecommendationService.recommend(tree.resources, context);
+    const boundEndpointKeys = this.collectBoundEndpointKeys(tree.resources, tree.clientMethods);
     this.parts.extensionScanService.scan(
       spec,
       {
@@ -85,24 +86,53 @@ export class SdkModelBuilderService {
       },
       collector,
     );
-    const client = this.buildClientModel(source, context, clientMethods);
-    const models = modelDefinitionService.buildModelDefinitions(declaredModels, context);
+    const client = this.buildClientModel(source, context, tree.clientMethods);
+    const declaredDefinitions = this.parts.modelDefinitionService.buildModelDefinitions(
+      declaredModels,
+      context,
+    );
     const configuredEndpointCount = this.countConfiguredEndpoints(
       endpoints,
       boundEndpointKeys,
       context,
     );
+    const paged = this.buildPagedModels(tree, client, declaredDefinitions, context);
     return {
-      client,
-      resources,
-      models: [...models, ...modelDefinitionService.buildSharedModelDefinitions(context)],
+      ...paged,
       casing: context.casing,
       packageConstants: this.buildPackageConstants(context),
       configuredEndpointCount,
-      specHash: inputHashService.hashSpecSources(spec.sourceFiles),
-      configHash: inputHashService.md5Hex(configDocument.rawBytes),
-      ...this.buildArtefactFields(resources, clientMethods, context, source),
+      specHash: this.parts.inputHashService.hashSpecSources(spec.sourceFiles),
+      configHash: this.parts.inputHashService.md5Hex(configDocument.rawBytes),
+      ...this.buildArtefactFields(paged.resources, paged.client.methods, context, source),
     };
+  }
+
+  /**
+   * Defines the `$shared` models after the others, then reads the pagination schemes and pages the
+   * methods by them (F13): paging waits for every model, because a page's fields may sit on one.
+   *
+   * @returns every model, the client and the resources with each method's page set, and the
+   *   schemes.
+   */
+  private buildPagedModels(
+    tree: IResourceTree,
+    client: IClientModel,
+    declaredDefinitions: readonly IModelDefinition[],
+    context: ISdkModelBuildContext,
+  ): Pick<ISdkModel, 'models' | 'client' | 'resources' | 'paginationSchemes'> {
+    const models = [
+      ...declaredDefinitions,
+      ...this.parts.modelDefinitionService.buildSharedModelDefinitions(context),
+    ];
+    const paginationSchemes = this.parts.paginationSchemeService.buildSchemes(context);
+    const { resources, clientMethods } = this.parts.paginationService.paginateTree(
+      tree,
+      paginationSchemes,
+      models,
+      context,
+    );
+    return { models, client: { ...client, methods: clientMethods }, resources, paginationSchemes };
   }
 
   /**

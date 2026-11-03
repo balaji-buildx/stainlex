@@ -4,6 +4,7 @@ import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stai
 
 import { paginationPurposes } from '../constants/pagination-purposes.constant.js';
 import type { IExtensionChoiceRule } from '../interfaces/i-extension-choice-rule.js';
+import type { IPaginationPropertyModel } from '../interfaces/i-pagination-property-model.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -36,8 +37,9 @@ const computedConfigurabilities: readonly string[] = ['computed', 'computed_opti
  * - A property's deprecation is read from the schema as written, so a `$ref` property is not
  *   deprecated by the model it names; `SchemaExtensionService` reads it.
  * - `x-stainless-pagination-property` is read for its `purpose`; one without a documented `purpose`
- *   is `OAS/ExtensionShapeInvalid` (Warning). Its other keys belong to F13 and are reported as
- *   `Config/NotYetHonoured` (Note: nothing paginates before F13).
+ *   is `OAS/ExtensionShapeInvalid` (Warning). Its other keys act only in a `pagination` scheme's
+ *   fragments, which `PaginationSchemeService` reads through {@link toPaginationProperty}; on a spec
+ *   schema they are reported as `Config/NotYetHonoured` (Note).
  * - A configurability that is not one of the four, or a collection type that is not `list` or
  *   `set`, is `Terraform/XStainlessConfigurabilityInvalid` or `Terraform/XStainlessCollectionInvalid`
  *   (Warning) and ignored.
@@ -99,8 +101,9 @@ export class PropertyExtensionService {
     const extensionPointer = `${jsonPointer}/x-stainless-pagination-property`;
     this.reportUnreadPaginationKeys(value, extensionPointer, context);
     const { purpose } = value;
-    if (typeof purpose === 'string' && paginationPurposes.includes(purpose)) {
-      return purpose;
+    const { paginationPurpose } = this.toPaginationProperty(value);
+    if (paginationPurpose !== null) {
+      return paginationPurpose;
     }
     this.schemaDiagnosticService.report(context, {
       code: 'OAS/ExtensionShapeInvalid',
@@ -110,6 +113,31 @@ export class PropertyExtensionService {
       fix: `Use one of: ${paginationPurposes.join(', ')}.`,
     });
     return null;
+  }
+
+  /**
+   * Reads an `x-stainless-pagination-property` block (F13): the one place its keys are read, so
+   * every reader agrees on what a block says.
+   *
+   * @param value - the block.
+   * @returns its purpose when it is a documented one (else `null`), `from_header` when it is a
+   *   string, and `is_top_level_array` and `required` when they are `true`. The caller reports a
+   *   key of the wrong shape where the block is written.
+   */
+  toPaginationProperty(
+    value: IJsonObject,
+  ): Pick<
+    IPaginationPropertyModel,
+    'paginationPurpose' | 'fromHeader' | 'isTopLevelArray' | 'isRequired'
+  > {
+    const { purpose, from_header: fromHeader } = value;
+    return {
+      paginationPurpose:
+        typeof purpose === 'string' && paginationPurposes.includes(purpose) ? purpose : null,
+      fromHeader: typeof fromHeader === 'string' ? fromHeader : null,
+      isTopLevelArray: value.is_top_level_array === true,
+      isRequired: value.required === true,
+    };
   }
 
   /**
@@ -218,9 +246,10 @@ export class PropertyExtensionService {
   }
 
   /**
-   * Reports each `x-stainless-pagination-property` key other than `purpose`, which pagination
-   * (F13) reads and the SDK model does not carry yet. Nothing paginates before F13, so no generated
-   * output depends on them: a Note.
+   * Reports each `x-stainless-pagination-property` key other than `purpose` on a spec schema.
+   * Pagination (F13) reads those keys in a scheme's `request` and `response` fragments; on a spec
+   * schema no generated output depends on them, so this is a Note (where Stainless reads them is
+   * UNCONFIRMED, D38).
    */
   private reportUnreadPaginationKeys(
     value: IJsonObject,
@@ -231,7 +260,7 @@ export class PropertyExtensionService {
       this.schemaDiagnosticService.report(context, {
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.note,
-        message: `x-stainless-pagination-property.${key} is not honoured yet (F13); nothing paginates until it is.`,
+        message: `x-stainless-pagination-property.${key} on a spec schema is not honoured (F13): stainlex reads it in a pagination scheme's request and response.`,
         jsonPointer: `${extensionPointer}/${key}`,
         fix: null,
       });

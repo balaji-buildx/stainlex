@@ -158,13 +158,23 @@ export const multipartSettingsSchema: SchemaObject = group('Multipart serialisat
   array_format: choice(arrayFormats, 'How arrays are written into multipart bodies.'),
 });
 
+/**
+ * The six page types a pagination scheme's `type` takes (F13), in the reference's order. The SDK
+ * model's `PaginationKind` declares the same values, and a test keeps the two equal.
+ */
+export const paginationTypes: readonly string[] = [
+  'cursor',
+  'cursor_id',
+  'cursor_url',
+  'offset',
+  'page_number',
+  'fake_page',
+];
+
 const paginationSchemeSchema: SchemaObject = group('A named pagination scheme.', {
   name: text('The scheme name that a method refers to with paginated.'),
   description: text('The docstring for the scheme.'),
-  type: choice(
-    ['cursor', 'cursor_id', 'cursor_url', 'offset', 'page_number', 'fake_page'],
-    'The page type.',
-  ),
+  type: choice(paginationTypes, 'The page type.'),
   request: { type: 'object', description: 'The request parameters involved, as schema fragments.' },
   response: { type: 'object', description: 'The response fields involved, as schema fragments.' },
   param_location: choice(['query', 'body'], 'Where the page parameters are sent.'),

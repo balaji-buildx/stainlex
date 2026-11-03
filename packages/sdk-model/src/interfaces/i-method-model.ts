@@ -3,6 +3,7 @@ import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
 import type { IMethodExampleModel } from './i-method-example-model.js';
+import type { IMethodPaginationModel } from './i-method-pagination-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { IParameterModel } from './i-parameter-model.js';
 import type { TypeReference } from './i-type-reference.js';
@@ -129,4 +130,10 @@ export interface IMethodModel {
    * `x-stainless-only` excludes; empty when there is no body. {@link requestMediaType} is one of them.
    */
   requestMediaTypes: readonly IMediaTypeModel[];
+  /**
+   * The page the method returns, or `null` when it is not paginated (F13). An alias carries its
+   * target's. A paginated method resolves to a page of {@link IMethodPaginationModel.itemType}
+   * rather than to {@link responseType}, which still describes one page's body.
+   */
+  pagination: IMethodPaginationModel | null;
 }

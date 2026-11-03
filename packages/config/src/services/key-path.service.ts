@@ -25,6 +25,12 @@ const resourcesSection = 'resources';
 const subresourcesKey = 'subresources';
 
 /**
+ * The top-level keys that hold one item or a list of them, documented only in the list form: one
+ * `pagination` scheme or a list of named schemes (F13).
+ */
+const singleOrListSections: readonly string[] = ['pagination'];
+
+/**
  * Writes, reads and matches config key paths.
  *
  * @remarks
@@ -38,6 +44,8 @@ const subresourcesKey = 'subresources';
  *   may span several pattern tokens;
  * - `resources.*` also matches nested sub-resources (`resources.*.subresources.*`), which share the
  *   resource shape.
+ * - a single item of a key that takes one item or a list (`pagination.name`) matches the list form
+ *   (`pagination[].name`), which is the only one the wiki documents.
  */
 export class KeyPathService {
   private readonly patternTokensByPattern = new Map<string, readonly string[]>();
@@ -186,11 +194,12 @@ export class KeyPathService {
    * Matches every path token against the start of a pattern.
    *
    * @param patternTokens - the pattern's tokens.
-   * @param tokens - the key path's tokens. Sub-resources are folded into their resource first.
+   * @param tokens - the key path's tokens. Sub-resources are folded into their resource first, and
+   *   a single item of a one-or-a-list key is read as the list's first item.
    * @returns how many pattern tokens the whole path consumed, or `null` when it does not match.
    */
   consumePath(patternTokens: readonly string[], tokens: readonly string[]): number | null {
-    return this.consumeFrom(patternTokens, this.foldSubresources(tokens), 0, 0);
+    return this.consumeFrom(patternTokens, this.toListForm(this.foldSubresources(tokens)), 0, 0);
   }
 
   private consumeFrom(
@@ -246,6 +255,20 @@ export class KeyPathService {
       folded = [resourcesSection, ...folded.slice(3)];
     }
     return folded;
+  }
+
+  /**
+   * Rewrites `pagination.name` as `pagination[0].name`: a key that takes one item or a list is
+   * documented in the list form only, and a single item has the shape of one list item.
+   */
+  private toListForm(tokens: readonly string[]): readonly string[] {
+    const [section, child, ...rest] = tokens;
+    const isSingleItem =
+      section !== undefined &&
+      child !== undefined &&
+      singleOrListSections.includes(section) &&
+      !this.isIndexToken(child);
+    return isSingleItem ? [section, this.toToken('0', true), child, ...rest] : tokens;
   }
 
   /** Whether a key path is a `subresources` map: one name under it folds to a top-level resource. */

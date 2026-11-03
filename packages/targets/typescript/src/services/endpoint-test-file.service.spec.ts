@@ -152,6 +152,7 @@ function buildMethod(
     examples: [],
     requestMediaTypes: [],
     paramsComposedModels: [],
+    pagination: null,
   };
 }
 

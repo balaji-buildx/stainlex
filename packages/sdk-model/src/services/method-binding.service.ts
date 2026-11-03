@@ -41,7 +41,8 @@ export class MethodBindingService {
    * @returns the method, with the attributes the config gives it at their neutral values: no alias,
    *   no excluded target, documented. The caller sets them from the method's config. Its
    *   deprecation is the operation's own (`deprecated` and `x-stainless-deprecation-message`); the
-   *   method's `deprecated` config wins over it.
+   *   method's `deprecated` config wins over it. It is not paginated: which methods page is
+   *   decided once the declared models exist (F13).
    */
   bindMethod(
     source: IMethodBindingSource,
@@ -96,6 +97,7 @@ export class MethodBindingService {
         context,
       ),
       isDocumented: true,
+      pagination: null,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
   }

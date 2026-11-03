@@ -8,6 +8,7 @@ export { defaultInitialisms } from './constants/default-initialisms.constant.js'
 export { isJsonMediaType, jsonMediaType } from './constants/openapi.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';
+export { PaginationKind } from './enums/pagination-kind.enum.js';
 export { ParameterLocation } from './enums/parameter-location.enum.js';
 export { PrimitiveKind } from './enums/primitive-kind.enum.js';
 export { CredentialRole } from './enums/credential-role.enum.js';
@@ -28,6 +29,9 @@ export type { IEnvironmentModel } from './interfaces/i-environment-model.js';
 export type { IMediaTypeModel } from './interfaces/i-media-type-model.js';
 export type { IMethodExampleModel } from './interfaces/i-method-example-model.js';
 export type { IMethodModel } from './interfaces/i-method-model.js';
+export type { IMethodPaginationModel } from './interfaces/i-method-pagination-model.js';
+export type { IPaginationPropertyModel } from './interfaces/i-pagination-property-model.js';
+export type { IPaginationSchemeModel } from './interfaces/i-pagination-scheme-model.js';
 export type { IModelDefinition } from './interfaces/i-model-definition.js';
 export type { IModelTypeReference } from './interfaces/i-model-type-reference.js';
 export type { INamingOverrideModel } from './interfaces/i-naming-override-model.js';

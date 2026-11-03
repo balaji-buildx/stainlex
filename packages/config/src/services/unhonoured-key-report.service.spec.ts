@@ -89,22 +89,15 @@ describe('UnhonouredKeyReportService', () => {
     });
   });
 
-  it('pagination with typescript enabled raises Config/NotYetHonoured error naming F13 and phase 1', () => {
-    const [diagnostic, ...others] = reportFixture('pagination.yml');
-
-    expect(others).toEqual([]);
-    expect(diagnostic).toMatchObject({
-      code: 'Config/NotYetHonoured',
-      severity: DiagnosticSeverity.error,
-      location: { config: { line: 3, column: 1, keyPath: 'pagination' } },
-    });
-    expect(diagnostic?.message).toContain('F13');
-    expect(diagnostic?.message).toContain('phase 1');
+  it('honours a list of pagination schemes with their fragments (F13), and still reports an undocumented scheme key', () => {
+    expect(summarise(reportFixture('pagination.yml'))).toEqual([
+      ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'pagination[0].page_size'],
+    ]);
   });
 
-  it('pagination with no target being generated is a note', () => {
-    expect(summarise(reportFixture('pagination.yml', []))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'pagination'],
+  it('honours the single-scheme form of pagination the same way (F13)', () => {
+    expect(summarise(reportFixture('pagination-single.yml'))).toEqual([
+      ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'pagination.page_size'],
     ]);
   });
 

@@ -37,7 +37,10 @@ interface ITsconfigCompilerOptions {
   skipLibCheck?: boolean;
   /** The base of `paths`. */
   baseUrl?: string;
-  /** Resolves the SDK's package name to its entry point, for the generated tests. */
+  /**
+   * Resolves the SDK's package name to its entry point, and `<pkg>/<path>` to `src/<path>`, for
+   * the generated tests and a consumer's deep imports such as `<pkg>/pagination`.
+   */
   paths?: Readonly<Record<string, string[]>>;
 }
 
@@ -86,7 +89,10 @@ function buildTsconfig(testedPackageName: string | null, isPlainStrict: boolean)
         compilerOptions: {
           ...compilerOptions,
           baseUrl: '.',
-          paths: { [testedPackageName]: ['src/index.ts'] },
+          paths: {
+            [testedPackageName]: ['src/index.ts'],
+            [`${testedPackageName}/*`]: ['src/*'],
+          },
         },
         include: ['src/**/*.ts', 'tests/**/*.ts'],
       };

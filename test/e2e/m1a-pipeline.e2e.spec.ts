@@ -269,6 +269,13 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
           jsonPointer,
         })),
       );
+      // accounts.list is a plain list whose body is the item array, so the one scheme pages it (F13).
+      expect(readFileSync(join(outputPath, 'src/pagination.ts'), 'utf8')).toContain(
+        'export class SinglePage<Item> extends AbstractPage<Item>',
+      );
+      expect(readFileSync(join(outputPath, 'src/resources/accounts.ts'), 'utf8')).toContain(
+        'PagePromise<SinglePage<Account>, Account>',
+      );
       const scratchDirectory = join(buildableDirectory, 'consumer-check');
       mkdirSync(scratchDirectory, { recursive: true });
       expect(compileBuiltSdk(outputPath, scratchDirectory, 'acme')).toEqual({
