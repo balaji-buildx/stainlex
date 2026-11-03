@@ -145,18 +145,29 @@ the user can iterate item by item across every page, or step through by hand.
   pages by is `Config/NotYetHonoured`, because stainlex does not infer an untagged field's purpose
   (UNCONFIRMED).
 - Methods are matched as above. Fields are compared by type family, and a fragment with no `type`
-  fits any field (UNCONFIRMED). A method whose response is unwrapped from an envelope never fits.
-  `Pagination/NotConfigured` is raised once, when a method would be matched but no `pagination`
-  exists (UNCONFIRMED: the catalogue does not say when it fires).
+  fits any field (UNCONFIRMED). A method whose response is unwrapped from an envelope (by
+  `unwrap_response` or `settings.unwrap_response_fields`) is not paged: when a scheme would page it
+  but for the unwrap, that is `Config/NotYetHonoured` (Error) at the method (ruling T43-a). Only the
+  next-page parameters and the items array are compared then, since the envelope's other fields are
+  not in the SDK model (UNCONFIRMED). `Pagination/NotConfigured` is raised once, when a method would
+  be matched but no `pagination` exists, or it is an empty list (UNCONFIRMED: the catalogue does not
+  say when it fires).
 - TypeScript ships `AbstractPage` and `PagePromise` in the runtime's `core/pagination.ts`, in the
   reference SDK's shape (raw 09 [AN]), only in an SDK with a scheme. The page classes are generated
-  into `src/pages.ts`, because the runtime owns `core/pagination.ts` (ruling R25). The reference
-  writes them into `core/pagination.ts` (UNCONFIRMED file name). A paginated method returns
-  `PagePromise<Page<Item>, Item>` through the client's `getAPIList` or `requestAPIList`.
+  into `src/pagination.ts`, which also re-exports `./core/pagination`, so `<pkg>/pagination` offers
+  everything the reference's does (ruling T43-b). **Known cost of R25:** the runtime owns
+  `core/pagination.ts`, so `<pkg>/core/pagination` lacks the per-scheme classes the reference keeps
+  there. A paginated method returns `PagePromise<Page<Item>, Item>` through the client's
+  `getAPIList` or `requestAPIList`.
 - `has_next_page: false` is checked when the next request is formed, so `getNextPage()` raises on
   the last page as contract 4 requires. A `Link` header is read for its `rel="next"` target
   (UNCONFIRMED). The single scheme of the one-scheme form is named `page` when it sets no name
   (UNCONFIRMED). `required` only drops the `?` from the field's declaration (UNCONFIRMED).
+- An `offset` page that is empty under `continue_on_empty_items` advances by the requested page size
+  (its `max_per_page` parameter); with none known, paging stops (UNCONFIRMED, ruling T43-c).
+- A `cursor_url` next URL is requested as given, absolute URLs included, so the client's
+  authentication headers go to whatever host the field or `Link` header names. The reference SDK's
+  absolute-URL handling does the same.
 
 Still to build: Python and Go; the per-item `<Items>Page` type alias the reference declares beside
 each list method; `max_per_page` in docs.

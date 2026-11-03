@@ -4,7 +4,7 @@ import type {
   ISdkModel,
 } from '@stainlex/sdk-model';
 
-import { pagesFilePath } from '../constants/resource-file-paths.constant.js';
+import { paginationFilePath } from '../constants/resource-file-paths.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
@@ -15,16 +15,18 @@ import type { SourceFileRendererService } from './source-file-renderer.service.j
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
- * Writes the SDK's page classes (F13): `src/pages.ts`, one class per pagination scheme, in the
- * reference SDK's shape (`@anthropic-ai/sdk@0.85.0` `core/pagination.ts`, grade A).
+ * Writes the SDK's page classes (F13): `src/pagination.ts`, one class per pagination scheme, in the
+ * reference SDK's shape (`@anthropic-ai/sdk@0.85.0` `core/pagination.ts`, grade A), after
+ * `export * from './core/pagination'`, so `<pkg>/pagination` offers the classes and the machinery
+ * as the reference's does (ruling T43-b).
  *
  * @remarks
  * Each scheme `cursor_page` gives `CursorPageResponse<Item>` (the page body's fields),
  * `CursorPageParams` (the request fields) and `class CursorPage<Item> extends AbstractPage<Item>`,
  * named for the PascalCased scheme name (research row 15, knock-node, grade A). The class reads its
  * fields in its constructor, a header field from the response, returns its items from
- * `getPaginatedItems()`, overrides `hasNextPage()` for `has_next_page` and
- * `continue_on_empty_items`, and forms the next request through `PageNavigationService`.
+ * `getPaginatedItems()`, overrides `hasNextPage()` only for `continue_on_empty_items`, and forms the
+ * next request, `has_next_page` included, through `PageNavigationService`.
  */
 export class PaginationFileService {
   /**
@@ -52,7 +54,7 @@ export class PaginationFileService {
   }
 
   /**
-   * Builds `src/pages.ts`.
+   * Builds `src/pagination.ts`.
    *
    * @param model - the SDK model.
    * @returns the file, or `null` when the SDK has no pagination scheme.
@@ -63,8 +65,9 @@ export class PaginationFileService {
     }
     const renderer = this.sourceFileRendererService;
     return {
-      path: pagesFilePath,
+      path: paginationFilePath,
       imports: [
+        { ...renderer.buildNamedImport('./core/pagination', []), isReExport: true },
         renderer.buildNamedImport('./core/pagination', ['AbstractPage', 'type PageRequestOptions']),
         {
           ...renderer.buildNamedImport('./internal/request-options', ['FinalRequestOptions']),

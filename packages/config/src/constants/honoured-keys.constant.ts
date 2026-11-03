@@ -45,7 +45,9 @@
  *
  * The `pagination` keys and a method's `paginated` are F13's (M1b task 43): each scheme, single or in
  * a list, is read into the SDK model's page schemes, and its `request` and `response` fragments
- * with their `x-stainless-pagination-property` blocks are checked there.
+ * with their `x-stainless-pagination-property` blocks are checked there. A single scheme's keys
+ * (`pagination.name`) match the `pagination[]` patterns, because `KeyPathService` reads them as the
+ * list's first item.
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
@@ -108,13 +110,6 @@ export const honouredKeys: readonly string[] = [
   'pagination[].response',
   'pagination[].param_location',
   'pagination[].continue_on_empty_items',
-  'pagination.name',
-  'pagination.type',
-  'pagination.description',
-  'pagination.request',
-  'pagination.response',
-  'pagination.param_location',
-  'pagination.continue_on_empty_items',
   'settings.positional_params',
   'settings.unwrap_response_fields',
   'settings.unwrap_multiproperty_response_fields',

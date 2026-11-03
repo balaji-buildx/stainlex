@@ -29,7 +29,9 @@ const clientResourceTokens: readonly string[] = ['resources', '$client'];
  *   that fits. Several fitting is `Method/MatchedMultiplePages` (Warning), and the first in config
  *   order wins; none fitting `paginated: true` is `Method/PaginatedWithoutMatchingScheme`
  *   (Warning). Plain `list` is matched: real configs opt it out with `paginated: false`.
- * - With no `pagination` at all, a method that would be matched raises `Pagination/NotConfigured`
+ * - A scheme that would page a method but for its unwrapped response is `Config/NotYetHonoured`
+ *   (Error, F13) at the method (ruling T43-a).
+ * - With no `pagination` at all (an empty list counts as none), a method that would be matched raises `Pagination/NotConfigured`
  *   (Note) once per build, and one with `paginated` set raises
  *   `Method/PaginatedWithoutMatchingScheme`. When the Note fires is UNCONFIRMED (D38): its
  *   catalogue entry says only that no pagination is configured.
@@ -118,17 +120,62 @@ export class PaginationService {
   ): IMethodPaginationModel | null {
     const declaration = this.readDeclaration(method, resourceTokens, scope.context);
     const { paginated } = declaration;
-    const isListName = method.name === listMethodName || method.name.startsWith(listMethodPrefix);
-    if (paginated === false || (paginated === undefined && !isListName)) {
+    if (!this.isPagingAsked(method, paginated)) {
       return null;
     }
-    if (scope.context.config.pagination === undefined) {
+    const { pagination } = scope.context.config;
+    if (pagination === undefined || (Array.isArray(pagination) && pagination.length === 0)) {
       this.reportUnconfigured(declaration, scope);
+      return null;
+    }
+    if (this.reportUnwrapped(method, declaration, scope)) {
       return null;
     }
     return typeof paginated === 'string'
       ? this.decidePinned(method, paginated, declaration, scope)
       : this.decideMatched(method, declaration, scope);
+  }
+
+  /**
+   * Tells whether a method asks to be paged: `paginated` set to anything but `false`, or, with no
+   * `paginated`, a name that is `list` or starts with `list_`.
+   */
+  private isPagingAsked(method: IMethodModel, paginated: boolean | string | undefined): boolean {
+    if (paginated !== undefined) {
+      return paginated !== false;
+    }
+    return method.name === listMethodName || method.name.startsWith(listMethodPrefix);
+  }
+
+  /**
+   * Refuses to page a method a scheme would page but for its unwrapped response (ruling T43-a):
+   * `Config/NotYetHonoured` (Error) naming F13 at the method, whether `paginated` asked for the page
+   * or the name matched it. The method keeps its unwrapped response.
+   *
+   * @returns `true` when the method was refused.
+   */
+  private reportUnwrapped(
+    method: IMethodModel,
+    declaration: IPaginationDeclaration,
+    scope: IPaginationScope,
+  ): boolean {
+    const { paginated } = declaration;
+    const scheme = scope.schemes.find(
+      (candidate) =>
+        (typeof paginated !== 'string' || candidate.name === paginated) &&
+        this.paginationMatchService.fitsBesideUnwrap(method, candidate, scope.models),
+    );
+    if (scheme !== undefined) {
+      scope.context.collector.add({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.error,
+        message: `The ${scheme.name} scheme would page this method, but its response is unwrapped from ${method.responseEnvelopeProperty ?? ''}: pagination of an unwrapped response (F13) is not honoured yet, so the method is not paginated.`,
+        location: declaration.methodLocation,
+        target: null,
+        fix: 'Remove the unwrap (unwrap_response: false) so the method returns the page.',
+      });
+    }
+    return scheme !== undefined;
   }
 
   /** Decides the page of a method that takes whichever scheme fits it. */

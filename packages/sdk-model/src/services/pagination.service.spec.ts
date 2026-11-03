@@ -404,3 +404,78 @@ describe('PaginationService: matching methods to schemes (F13)', () => {
     expect(methodOf(model, 'browse').pagination?.schemeName).toBe('cursor_id_page');
   });
 });
+
+describe('PaginationService: fix round 1 (F13)', () => {
+  it('refuses to page a list method whose response unwrap_response unwraps, naming F13 (T43-a)', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(['list_cards: { endpoint: get /cards, unwrap_response: data }'], cursorIdScheme),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+      ['Config/NotYetHonoured', 'error', 'resources.cards.methods.list_cards'],
+    ]);
+    expect(diagnostics.find(({ code }) => code === 'Config/NotYetHonoured')?.message).toContain(
+      'pagination of an unwrapped response',
+    );
+    expect(methodOf(model, 'list_cards').pagination).toBeNull();
+  });
+
+  it('refuses paginated: true on a response settings.unwrap_response_fields unwraps, naming F13 (T43-a)', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(['browse: { endpoint: get /cards, paginated: true }'], cursorIdScheme).replace(
+        'resources:',
+        'settings: { unwrap_response_fields: [data], unwrap_multiproperty_response_fields: true }\nresources:',
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+      ['Config/NotYetHonoured', 'error', 'resources.cards.methods.browse'],
+    ]);
+    expect(diagnostics.find(({ code }) => code === 'Config/NotYetHonoured')?.message).toContain(
+      'pagination of an unwrapped response (F13)',
+    );
+  });
+
+  it('treats pagination: [] as no pagination, so a list method raises Pagination/NotConfigured', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(['list_cards: get /cards'], ['  []']),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+      ['Pagination/NotConfigured', 'note', 'resources.cards.methods.list_cards'],
+    ]);
+  });
+
+  it('refuses a scheme that tags no field with the purpose its kind pages by', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: get /cards'],
+        cursorScheme.filter((line) => !line.includes('next_cursor_field')),
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+      ['Config/NotYetHonoured', 'error', 'pagination[0]'],
+    ]);
+    expect(model.paginationSchemes).toEqual([]);
+  });
+
+  it("gives an alias its target method's page", async () => {
+    const { model } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: get /cards', 'all_cards: { type: alias, to: list_cards }'],
+        cursorIdScheme,
+      ),
+    );
+
+    expect(methodOf(model, 'all_cards').pagination?.schemeName).toBe('cursor_id_page');
+    expect(methodOf(model, 'all_cards').pagination).toEqual(
+      methodOf(model, 'list_cards').pagination,
+    );
+  });
+});

@@ -8,12 +8,13 @@ export const topLevelTestFilePath = 'tests/api-resources/top-level.test.ts';
 export const resourceIndexFilePath = 'src/resources/index.ts';
 
 /**
- * The generated file of the SDK's page classes, one per pagination scheme (F13). The runtime owns
- * `src/core/pagination.ts`, which holds `AbstractPage` and `PagePromise` (ruling R25), so the
- * classes built from the config live beside the client instead (UNCONFIRMED, D38: the reference SDK
- * writes them into `core/pagination.ts`, and its `src/pagination.ts` is a deprecated re-export).
+ * The generated file of the SDK's page classes, one per pagination scheme (F13), which also
+ * re-exports the runtime's `core/pagination`. The runtime owns `src/core/pagination.ts`, which
+ * holds `AbstractPage` and `PagePromise` (ruling R25), so the classes go in `src/pagination.ts`,
+ * the reference SDK's other public path for them (ruling T43-b): `<pkg>/pagination` offers both,
+ * and `<pkg>/core/pagination` lacks the classes.
  */
-export const pagesFilePath = 'src/pages.ts';
+export const paginationFilePath = 'src/pagination.ts';
 
 /** The runtime file of the page machinery, which ships only in an SDK with a pagination scheme. */
 export const paginationRuntimeFilePath = 'core/pagination.ts';

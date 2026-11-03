@@ -38,7 +38,7 @@ const unknownFamily: string = PrimitiveKind.unknown;
  * - each item field it tags (`cursor_item_id`) is a field of the item type.
  *
  * A method whose response is unwrapped from an envelope never fits, because a page needs the
- * envelope's other fields. Types are compared by family (string, number, boolean, array, object),
+ * envelope's other fields; {@link fitsBesideUnwrap} tells when that unwrap alone stops it. Types are compared by family (string, number, boolean, array, object),
  * and a fragment with no `type` fits any; the precise rule Stainless uses is UNCONFIRMED (D38).
  */
 export class PaginationMatchService {
@@ -55,20 +55,8 @@ export class PaginationMatchService {
     scheme: IPaginationSchemeModel,
     models: readonly IModelDefinition[],
   ): TypeReference | null {
-    const hasParameters = scheme.requestProperties
-      .filter(({ paginationPurpose }) =>
-        nextPageParameterPurposes.includes(paginationPurpose ?? ''),
-      )
-      .every((field) =>
-        method.parameters.some(
-          ({ wireName, location, type }) =>
-            wireName === field.wireName &&
-            location === scheme.paramLocation &&
-            this.isCompatible(field.type, type, models),
-        ),
-      );
     if (
-      !hasParameters ||
+      !this.hasNextPageParameters(method, scheme, models) ||
       method.responseEnvelopeProperty !== null ||
       method.responseType === null
     ) {
@@ -90,6 +78,58 @@ export class PaginationMatchService {
       pageFields.every((field) => this.hasField(method.responseType, field, models)) &&
       itemFields.every((field) => this.hasField(itemType, field, models));
     return isFitting ? itemType : null;
+  }
+
+  /**
+   * Tells whether a scheme would fit a method but for the method's unwrapped response (F13,
+   * ruling T43-a): the next-page parameters fit, and the unwrapped value is the scheme's items
+   * array, either because the scheme's `items` field is the property unwrapped or because the
+   * scheme reads the body as the items.
+   *
+   * @param method - a method whose response is unwrapped from an envelope.
+   * @param scheme - the scheme.
+   * @param models - the declared models.
+   * @returns `true` when only the unwrap stops the scheme fitting. The envelope's other page
+   *   fields are not in the SDK model, so they are not compared (UNCONFIRMED, D38).
+   */
+  fitsBesideUnwrap(
+    method: IMethodModel,
+    scheme: IPaginationSchemeModel,
+    models: readonly IModelDefinition[],
+  ): boolean {
+    const { responseEnvelopeProperty, responseType } = method;
+    const items = scheme.responseProperties.find(
+      ({ paginationPurpose }) => paginationPurpose === 'items',
+    );
+    const isItemsUnwrapped =
+      items !== undefined &&
+      (items.isTopLevelArray || items.path.join('.') === responseEnvelopeProperty);
+    return (
+      responseEnvelopeProperty !== null &&
+      responseType?.kind === TypeReferenceKind.array &&
+      isItemsUnwrapped &&
+      this.hasNextPageParameters(method, scheme, models)
+    );
+  }
+
+  /** Tells whether each next-page parameter the scheme tags is one of the method's, as it is sent. */
+  private hasNextPageParameters(
+    method: IMethodModel,
+    scheme: IPaginationSchemeModel,
+    models: readonly IModelDefinition[],
+  ): boolean {
+    return scheme.requestProperties
+      .filter(({ paginationPurpose }) =>
+        nextPageParameterPurposes.includes(paginationPurpose ?? ''),
+      )
+      .every((field) =>
+        method.parameters.some(
+          ({ wireName, location, type }) =>
+            wireName === field.wireName &&
+            location === scheme.paramLocation &&
+            this.isCompatible(field.type, type, models),
+        ),
+      );
   }
 
   /** Finds the item type at the scheme's `items` field, or `null` when it is not an array there. */

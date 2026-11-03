@@ -210,6 +210,8 @@ interface ISearchBody {
 interface IStubReply {
   body: unknown;
   headers?: Record<string, string>;
+  /** The status, `200` when unset. */
+  status?: number;
 }
 
 /** The stub's handler for one test. */
@@ -266,7 +268,10 @@ beforeAll(async () => {
       const entry = { method: request.method ?? '', url: request.url ?? '', body };
       received.push(entry);
       const reply = handler(entry, baseUrl);
-      response.writeHead(200, { 'content-type': 'application/json', ...reply.headers });
+      response.writeHead(reply.status ?? 200, {
+        'content-type': 'application/json',
+        ...reply.headers,
+      });
       response.end(JSON.stringify(reply.body));
     });
   });
@@ -570,6 +575,33 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     expect(received.map((request) => queryOf(request, 'offset'))).toEqual([null, '4', '8']);
   });
 
+  it('offset with continue_on_empty_items steps past an empty page by the page size, and stops when it has none (T43-c)', async () => {
+    const continuingOffset = [
+      ...offsetScheme.slice(0, 2),
+      '    continue_on_empty_items: true',
+      ...offsetScheme.slice(2, 4),
+      `      limit: { type: integer, ${purpose('max_per_page')} }`,
+      ...offsetScheme.slice(4),
+    ];
+    // A request past the sixth fails, so an SDK that re-requests one offset fails instead of hanging.
+    const stub: StubHandler = (request) => {
+      const offset = Number(queryOf(request, 'offset') ?? '0');
+      const page = offset === 0 ? [] : cards(offset + 1, offset + 2);
+      return received.length > 6
+        ? { body: { message: 'looping' }, status: 500 }
+        : { body: { data: page, total: 4 } };
+    };
+    const sized = await startSdk(continuingOffset, ['list_cards: get /cards'], stub);
+
+    expect(await collect(callList(sized, 'listCards', { limit: 2 }))).toEqual(['card_3', 'card_4']);
+    expect(received.map((request) => queryOf(request, 'offset'))).toEqual([null, '2']);
+
+    const unsized = await startSdk(continuingOffset, ['list_cards: get /cards'], stub);
+
+    expect(await collect(callList(unsized, 'listCards'))).toEqual([]);
+    expect(received.map((request) => queryOf(request, 'offset'))).toEqual([null]);
+  });
+
   it('page_number pages count up from the request page and stop at the page count', async () => {
     const client = await startSdk(pageNumberScheme, ['list_cards: get /cards'], (request) => {
       const page = Number(queryOf(request, 'page') ?? '1');
@@ -647,5 +679,32 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
 
     expect(files.map(({ path }) => path)).toContain('src/core/pagination.ts');
     expectCompiles(files);
+  });
+
+  it('a consumer imports the page classes and the page machinery from <pkg>/pagination, as from a Stainless SDK (T43-b)', async () => {
+    const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
+    const consumer: IOutputFile = {
+      path: 'tests/pagination-import.test.ts',
+      content: [
+        "import { AbstractPage, CursorIDPage, PagePromise } from 'acme/pagination';",
+        '',
+        'type CardPage = CursorIDPage<{ id: string }>;',
+        'const isCardPage = (value: unknown): value is CardPage => value instanceof CursorIDPage;',
+        '',
+        "describe('pagination import', () => {",
+        "  test('exports the page classes', () => {",
+        '    expect(isCardPage).toBeDefined();',
+        '    expect(AbstractPage).toBeDefined();',
+        '    expect(PagePromise).toBeDefined();',
+        '  });',
+        '});',
+        '',
+      ].join('\n'),
+    };
+
+    expect(files.find(({ path }) => path === 'src/pagination.ts')?.content).toContain(
+      "export * from './core/pagination';",
+    );
+    expectCompiles([...files, consumer]);
   });
 });

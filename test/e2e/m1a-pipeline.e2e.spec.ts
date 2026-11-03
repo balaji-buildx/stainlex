@@ -270,7 +270,7 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
         })),
       );
       // accounts.list is a plain list whose body is the item array, so the one scheme pages it (F13).
-      expect(readFileSync(join(outputPath, 'src/pages.ts'), 'utf8')).toContain(
+      expect(readFileSync(join(outputPath, 'src/pagination.ts'), 'utf8')).toContain(
         'export class SinglePage<Item> extends AbstractPage<Item>',
       );
       expect(readFileSync(join(outputPath, 'src/resources/accounts.ts'), 'utf8')).toContain(

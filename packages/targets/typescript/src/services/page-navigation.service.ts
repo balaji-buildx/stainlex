@@ -28,7 +28,7 @@ const firstPageNumber = 1;
  *   set the previous-ID parameter (lithic-node, S26).
  * - **cursor_url**: request the URL the field or header gives, whose query is authoritative.
  * - **offset**: the start (the response's, else the request's, else 0) plus the items received,
- *   stopping at a total the response states.
+ *   stopping at a total the response states; after an empty page, plus the requested page size.
  * - **page_number**: the current page (the response's, else the request's, else 1) plus one,
  *   stopping at a page count the response states.
  * - **fake_page**: never a next page (UNCONFIRMED, D18).
@@ -98,14 +98,14 @@ export class PageNavigationService {
           scheme,
           ['offset_count_param', 'offset_count_start_field', 'offset_total_count_field'],
           '0',
-          'start + this.getPaginatedItems().length',
+          this.renderOffsetStep(scheme),
         );
       case PaginationKind.pageNumber:
         return this.renderCounted(
           scheme,
           ['page_number_param', 'current_page_number_field', 'total_page_count_field'],
           String(firstPageNumber),
-          'start + 1',
+          ['const next = start + 1;'],
         );
       case PaginationKind.fakePage:
         return ['return null;'];
@@ -183,13 +183,13 @@ export class PageNavigationService {
    *
    * @param purposes - the parameter's, the count field's and the limit field's purposes.
    * @param first - the count when neither side states it.
-   * @param next - the next count, from `start`.
+   * @param nextLines - the statements that declare `next`, the next count, from `start`.
    */
   private renderCounted(
     scheme: IPaginationSchemeModel,
     purposes: readonly [string, string, string],
     first: string,
-    next: string,
+    nextLines: readonly string[],
   ): string[] {
     const [parameterPurpose, startPurpose, limitPurpose] = purposes;
     const parameter = this.requireField(scheme, parameterPurpose);
@@ -199,7 +199,7 @@ export class PageNavigationService {
     const isLast = scheme.kind === PaginationKind.offset ? 'next >= limit' : 'start >= limit';
     return [
       `const start = ${startField === null ? requested : `${this.renderAccess('this', startField.path)} ?? ${requested}`};`,
-      `const next = ${next};`,
+      ...nextLines,
       ...(limitField === null
         ? []
         : [
@@ -209,6 +209,28 @@ export class PageNavigationService {
             '}',
           ]),
       ...this.renderReturnWith(scheme, parameter, 'next'),
+    ];
+  }
+
+  /**
+   * Writes how far an offset page advances (ruling T43-c): by the items received, or, after an
+   * empty page that `continue_on_empty_items` steps past, by the page size the request asked for
+   * (its `max_per_page` parameter). With no page size to step by, an empty page stops paging
+   * (UNCONFIRMED, D38), because re-requesting the same offset would never end.
+   */
+  private renderOffsetStep(scheme: IPaginationSchemeModel): string[] {
+    const pageSize = scheme.requestProperties.find(
+      ({ paginationPurpose }) => paginationPurpose === 'max_per_page',
+    );
+    const received = 'this.getPaginatedItems().length';
+    return [
+      pageSize === undefined
+        ? `const step = ${received};`
+        : `const step = ${received} || Number(${this.renderRequestValue(scheme, pageSize)} ?? 0);`,
+      'if (!(step > 0)) {',
+      'return null;',
+      '}',
+      'const next = start + step;',
     ];
   }
 

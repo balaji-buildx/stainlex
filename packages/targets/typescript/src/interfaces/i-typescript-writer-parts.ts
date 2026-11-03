@@ -24,7 +24,7 @@ export interface ITypeScriptWriterParts {
   clientFileService: ClientFileService;
   /** Builds `tests/api-resources/*.test.ts`. */
   endpointTestFileService: EndpointTestFileService;
-  /** Builds `src/pages.ts`, the page class of each pagination scheme (F13). */
+  /** Builds `src/pagination.ts`, the page class of each pagination scheme (F13). */
   paginationFileService: PaginationFileService;
   /** Builds each resource's file, the models-only files and `src/resources/top-level.ts`. */
   resourceFileService: ResourceFileService;

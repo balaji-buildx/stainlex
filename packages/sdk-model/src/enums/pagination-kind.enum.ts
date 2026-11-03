@@ -1,7 +1,8 @@
 /**
  * The page type of a pagination scheme (F13), from its `type`. The values are the config's
  * spellings, in the config reference's order; `paginationTypes` in `@stainlex/config` lists the
- * same six, and a test keeps the two equal.
+ * same six, and a test keeps the two equal. They cannot be one declaration: the config package sits
+ * below the SDK model and cannot import this enum, and an enum cannot be built from a list.
  */
 export enum PaginationKind {
   /** The response's cursor field is sent back as a request parameter. */

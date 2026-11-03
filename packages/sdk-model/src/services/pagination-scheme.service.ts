@@ -12,6 +12,7 @@ import { PaginationKind } from '../enums/pagination-kind.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IConfigFinding } from '../interfaces/i-config-finding.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IPaginationFragmentScope } from '../interfaces/i-pagination-fragment-scope.js';
 import type { IPaginationPropertyModel } from '../interfaces/i-pagination-property-model.js';
@@ -53,14 +54,14 @@ const unknownType: IPrimitiveTypeReference = {
  * - A fragment is typed from its `type` alone: a primitive, an array or an object of its fields.
  * - A second scheme of a name already taken is `Pagination/DuplicateName` (Warning) and ignored. A
  *   scheme with no valid `type`, or no `name` in the list form, is `Config/SchemaViolation`. A
- *   scheme whose purposes fail a check is reported by `PaginationPurposeCheckService` and left out,
+ *   scheme whose purposes fail a `PaginationPurposeCheckService` check is reported and left out,
  *   so no method pages by a scheme that cannot page.
  */
 export class PaginationSchemeService {
   /**
    * @param propertyExtensionService - reads each `x-stainless-pagination-property` block.
-   * @param paginationPurposeCheckService - checks each scheme's purposes and reports at config keys.
-   * @param keyPathService - writes the config key paths findings are located at.
+   * @param paginationPurposeCheckService - checks each scheme's purposes.
+   * @param keyPathService - writes each field's key path and locates every finding.
    */
   constructor(
     private readonly propertyExtensionService: PropertyExtensionService,
@@ -88,11 +89,11 @@ export class PaginationSchemeService {
         : ['pagination'];
       const scheme = this.buildScheme(entry, tokens, isList, context);
       if (scheme !== null && schemes.some(({ name }) => name === scheme.name)) {
-        this.paginationPurposeCheckService.report(context, {
+        this.report(context, {
           code: 'Pagination/DuplicateName',
           severity: DiagnosticSeverity.warning,
           message: `Another pagination scheme is already named ${scheme.name}, so this one is ignored.`,
-          jsonPointer: this.keyPathService.format([...tokens, 'name']),
+          keyTokens: [...tokens, 'name'],
           fix: 'Give each scheme its own name.',
         });
       } else if (scheme !== null) {
@@ -131,7 +132,11 @@ export class PaginationSchemeService {
         context,
       ),
     };
-    return this.paginationPurposeCheckService.checkScheme(scheme, tokens, context) ? scheme : null;
+    const findings = this.paginationPurposeCheckService.checkScheme(scheme, tokens);
+    findings.forEach((finding) => {
+      this.report(context, finding);
+    });
+    return findings.length === 0 ? scheme : null;
   }
 
   /**
@@ -151,11 +156,11 @@ export class PaginationSchemeService {
     if (kind !== undefined && !isNameMissing) {
       return kind;
     }
-    this.paginationPurposeCheckService.report(context, {
+    this.report(context, {
       code: 'Config/SchemaViolation',
       severity: DiagnosticSeverity.error,
       message: `This pagination scheme has no valid ${kind === undefined ? 'type' : 'name'}, so it is not built.`,
-      jsonPointer: this.keyPathService.format(tokens),
+      keyTokens: tokens,
       fix: null,
     });
     return null;
@@ -245,11 +250,11 @@ export class PaginationSchemeService {
     }
     const read = this.propertyExtensionService.toPaginationProperty(block);
     if (read.paginationPurpose === null) {
-      this.paginationPurposeCheckService.report(context, {
+      this.report(context, {
         code: 'OAS/ExtensionShapeInvalid',
         severity: DiagnosticSeverity.warning,
         message: `${paginationPropertyKey} must name a documented purpose, so it is ignored.`,
-        jsonPointer: this.keyPathService.format([...tokens, paginationPropertyKey, 'purpose']),
+        keyTokens: [...tokens, paginationPropertyKey, 'purpose'],
         fix: null,
       });
     }
@@ -288,5 +293,17 @@ export class PaginationSchemeService {
     const primitive =
       typeof fragment.type === 'string' ? primitiveKindBySchemaType.get(fragment.type) : undefined;
     return { ...unknownType, primitive: primitive ?? PrimitiveKind.unknown };
+  }
+
+  /** Raises one finding at the config key it is about. */
+  private report(context: IModelDeclarationContext, finding: IConfigFinding): void {
+    context.collector.add({
+      code: finding.code,
+      severity: finding.severity,
+      message: finding.message,
+      location: this.keyPathService.locateConfigKey(context.configDocument, finding.keyTokens),
+      target: null,
+      fix: finding.fix,
+    });
   }
 }

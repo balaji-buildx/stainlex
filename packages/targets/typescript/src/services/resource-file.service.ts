@@ -5,7 +5,7 @@ import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
-import { pagesFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
+import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceMethodService } from './resource-method.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -179,7 +179,7 @@ export class ResourceFileService {
 
   /**
    * Imports what paginated methods return (F13): `PagePromise` from the runtime, and their page
-   * classes from `src/pages.ts`. None when no method of the file is paginated.
+   * classes from `src/pagination.ts`. None when no method of the file is paginated.
    */
   private buildPageImports(
     fromPath: string,
@@ -191,7 +191,7 @@ export class ResourceFileService {
       ? []
       : [
           this.importFrom(fromPath, 'src/core/pagination.ts', ['PagePromise']),
-          this.importFrom(fromPath, pagesFilePath, pageClassNames),
+          this.importFrom(fromPath, paginationFilePath, pageClassNames),
         ];
   }
 
