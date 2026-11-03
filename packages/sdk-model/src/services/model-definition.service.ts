@@ -70,7 +70,7 @@ export class ModelDefinitionService {
           ...this.buildFields(declaredModel, context),
           name: declaredModel.name,
           specPointer: declaredModel.reference?.slice('#'.length) ?? '',
-          resourceName: declaredModel.resourceName,
+          resourcePath: declaredModel.resourcePath,
           description: declaredModel.schema?.description ?? null,
           aliasOf,
           deprecation: declaredModel.deprecation,
@@ -184,14 +184,14 @@ export class ModelDefinitionService {
       return null;
     }
     const linked = declaredModels.find(
-      ({ resourceName, configName, aliasTarget }) =>
-        aliasTarget === null && `${resourceName}.${configName}` === target,
+      ({ resourcePath, configName, aliasTarget }) =>
+        aliasTarget === null && [...resourcePath, configName].join('.') === target,
     );
     if (linked === undefined) {
       context.collector.add({
         code: 'Model/NotFound',
         severity: DiagnosticSeverity.error,
-        message: `The model ${declaredModel.resourceName}.${declaredModel.configName} links to ${target}, which is not a declared model.`,
+        message: `The model ${[...declaredModel.resourcePath, declaredModel.configName].join('.')} links to ${target}, which is not a declared model.`,
         location: declaredModel.location,
         target: null,
         fix: 'Name a declared model as <resource>.<model>.',

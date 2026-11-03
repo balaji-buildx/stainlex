@@ -373,7 +373,7 @@ describe('EndpointTestFileService', () => {
     const node: IModelDefinition = {
       name: 'Node',
       specPointer: '',
-      resourceName: 'thing_items',
+      resourcePath: ['thing_items'],
       description: null,
       additionalProperties: null,
       composedModels: [],

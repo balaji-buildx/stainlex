@@ -133,7 +133,7 @@ describe('IndexSignatureService', () => {
     const model: IModelDefinition = {
       name: 'Tags',
       specPointer: '',
-      resourceName: 'things',
+      resourcePath: ['things'],
       properties: [],
       additionalProperties: text,
       composedModels: [],

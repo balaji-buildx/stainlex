@@ -287,7 +287,7 @@ export class NormalizerService {
     registry.models.push({
       name: uniqueName,
       configName: componentName,
-      resourceName: sharedResourceName,
+      resourcePath: [sharedResourceName],
       reference,
       schema: target,
       aliasTarget: null,

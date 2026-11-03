@@ -28,9 +28,8 @@ import type { TargetAttributeService } from './target-attribute.service.js';
  * - A sub-resource named like a method of the same resource, or a top-level resource named like a
  *   `$client` method, is `Resource/HasConflict` (Error), and both are left out, so neither shadows
  *   the other (UNCONFIRMED, D38: which one Stainless keeps is not documented).
- * - Refused with `Config/NotYetHonoured` (Error) rather than ignored: `models` declared under a
- *   sub-resource (F7 reads top-level models), a `$`-reserved name used as a sub-resource, and the
- *   keys a reserved resource cannot apply (`$client`: `subresources`, `description`, `custom`,
+ * - Refused with `Config/NotYetHonoured` (Error) rather than ignored: a `$`-reserved name used as a
+ *   sub-resource, and the keys a reserved resource cannot apply (`$client`: `subresources`, `description`, `custom`,
  *   `deprecated` and the type-name keys; `$shared`: `subresources`, `description`, `custom`, `skip`,
  *   `only` and `deprecated`) (UNCONFIRMED, D38).
  * - A conflicting method is left out before mapping, so it claims no type name and raises nothing
@@ -205,13 +204,6 @@ export class ResourceTreeService {
     }
     this.resourceTreeReportService.reportNotSnakeCase(name, location, context);
     this.resourceTreeReportService.reportMethodNames(keyTokens, context);
-    if (isNested && context.keyOrder.listChildNames([...keyTokens, 'models']).length > 0) {
-      this.resourceTreeReportService.refuse(
-        [...keyTokens, 'models'],
-        'models declared under a sub-resource are not read yet (F7), so they are not generated',
-        context,
-      );
-    }
     return true;
   }
 

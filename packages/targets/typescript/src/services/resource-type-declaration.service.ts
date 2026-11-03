@@ -56,16 +56,19 @@ export class ResourceTypeDeclarationService {
   }
 
   /**
-   * Declares the models a resource name declares that TypeScript writes, each with its nested types.
+   * Declares the models a resource declares that TypeScript writes, each with its nested types.
    *
-   * @param resourceName - the declaring resource's snake_case name.
+   * @param resourcePath - the declaring resource's snake_case names from the top.
    * @param model - the SDK model.
    * @returns the declarations, in the SDK model's order.
    */
-  buildModelDeclarations(resourceName: string, model: ISdkModel): ITypeScriptDeclaration[] {
+  buildModelDeclarations(
+    resourcePath: readonly string[],
+    model: ISdkModel,
+  ): ITypeScriptDeclaration[] {
     const scope = this.typePositionService.buildScope(TypePosition.response, model.models);
     return this.resourceLayoutService
-      .listWrittenModels(resourceName, model)
+      .listWrittenModels(resourcePath, model)
       .flatMap((definition) => [
         this.typeDeclarationService.buildModelDeclaration(definition, scope),
         ...this.typeDeclarationService.buildNestedNamespaces(
@@ -111,24 +114,24 @@ export class ResourceTypeDeclarationService {
   /**
    * Lists every model a file uses: in the models it declares, and its methods' responses and params.
    *
-   * @param ownModelsName - the resource name whose models the file declares, or `null` for none.
+   * @param ownModelsPath - the resource path whose models the file declares, or `null` for none.
    * @param methods - the file's written methods.
    * @param model - the SDK model.
    * @returns the model names, with repeats, in use order. A params type uses a model with a params
    *   model as that params model; a response uses the model itself.
    */
   listUsedModelNames(
-    ownModelsName: string | null,
+    ownModelsPath: readonly string[] | null,
     methods: readonly IMethodModel[],
     model: ISdkModel,
   ): string[] {
     const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
     const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
     return [
-      ...(ownModelsName === null
+      ...(ownModelsPath === null
         ? []
         : this.resourceLayoutService
-            .listWrittenModels(ownModelsName, model)
+            .listWrittenModels(ownModelsPath, model)
             .flatMap((definition) => this.listDefinitionModelNames(definition, model))),
       ...methods.flatMap((method) => [
         ...(method.responseType === null

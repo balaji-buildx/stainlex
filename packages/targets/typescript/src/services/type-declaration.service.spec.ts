@@ -93,7 +93,7 @@ function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinit
   return {
     name,
     specPointer: '',
-    resourceName: 'things',
+    resourcePath: ['things'],
     properties: [],
     additionalProperties: null,
     composedModels: [],

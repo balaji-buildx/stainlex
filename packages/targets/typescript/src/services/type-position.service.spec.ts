@@ -65,7 +65,7 @@ function buildModel(
   return {
     name,
     specPointer: '',
-    resourceName: 'cards',
+    resourcePath: ['cards'],
     properties,
     additionalProperties: null,
     composedModels: [],

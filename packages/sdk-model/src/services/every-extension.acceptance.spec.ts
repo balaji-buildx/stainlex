@@ -99,7 +99,7 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
   {
     name: 'x-stainless-model',
     assertField: (model): void => {
-      expect(findWidget(model).resourceName).toBe('widgets');
+      expect(findWidget(model).resourcePath).toEqual(['widgets']);
     },
   },
   {

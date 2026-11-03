@@ -1,6 +1,8 @@
+import type { IResourceConfig } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
+import { reservedNamePrefix } from '../constants/reserved-resource-names.constant.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IModelDeclarationParts } from '../interfaces/i-model-declaration-parts.js';
@@ -13,7 +15,7 @@ const componentSchemasSegments = ['components', 'schemas'];
 const jsonPathRoot = '$';
 
 /**
- * Reads the declared models: every `resources.<r>.models` entry, then every `x-stainless-model`
+ * Reads the declared models: every `resources.<r>.models` entry, at any depth of `subresources`, then every `x-stainless-model`
  * (F7, F8), with the schema each one names and the attributes its declaration gives.
  *
  * @remarks
@@ -50,26 +52,60 @@ export class ModelDeclarationService {
     return this.dropDuplicates([...configModels, ...specModels], context);
   }
 
-  /** Lists the `resources.<r>.models` entries in source order, `$shared` included. */
+  /**
+   * Lists the models of every resource in source order, `$shared` included: a resource's own, then
+   * those of its sub-resources, to any depth.
+   */
   private listConfigSources(context: IModelDeclarationContext): IModelDeclarationSource[] {
     const { config, keyOrder } = context;
-    return keyOrder.listChildNames(['resources']).flatMap((resourceName) =>
-      keyOrder.listChildNames(['resources', resourceName, 'models']).flatMap((configName) => {
-        const value = config.resources?.[resourceName]?.models?.[configName];
-        if (value === undefined) {
-          return [];
-        }
-        const keyTokens = ['resources', resourceName, 'models', configName];
-        return [
-          {
-            resourceName,
-            configName,
-            modelConfig: typeof value === 'string' ? { openapi_uri: value } : value,
-            location: this.locateConfigKey(keyTokens, context),
-          },
-        ];
-      }),
-    );
+    return keyOrder
+      .listChildNames(['resources'])
+      .flatMap((name) =>
+        this.listResourceSources(['resources', name], config.resources?.[name], context),
+      );
+  }
+
+  /**
+   * Lists one resource's `models` entries, then its sub-resources', depth first. A sub-resource
+   * named with the reserved `$` prefix is refused by the resource tree, so its models are not read.
+   *
+   * @param keyTokens - the resource's config key tokens, for example `['resources', 'accounts']`.
+   * @param resourceConfig - the resource's config, or `undefined` when its value is empty.
+   * @param context - the declaration context.
+   */
+  private listResourceSources(
+    keyTokens: readonly string[],
+    resourceConfig: IResourceConfig | undefined,
+    context: IModelDeclarationContext,
+  ): IModelDeclarationSource[] {
+    const { keyOrder } = context;
+    const resourcePath = keyTokens.filter((_token, index) => index % 2 === 1);
+    const ownSources = keyOrder.listChildNames([...keyTokens, 'models']).flatMap((configName) => {
+      const value = resourceConfig?.models?.[configName];
+      if (value === undefined) {
+        return [];
+      }
+      return [
+        {
+          resourcePath,
+          configName,
+          modelConfig: typeof value === 'string' ? { openapi_uri: value } : value,
+          location: this.locateConfigKey([...keyTokens, 'models', configName], context),
+        },
+      ];
+    });
+    const subresourceTokens = [...keyTokens, 'subresources'];
+    const subresourceSources = keyOrder
+      .listChildNames(subresourceTokens)
+      .filter((name) => !name.startsWith(reservedNamePrefix))
+      .flatMap((name) =>
+        this.listResourceSources(
+          [...subresourceTokens, name],
+          resourceConfig?.subresources?.[name],
+          context,
+        ),
+      );
+    return [...ownSources, ...subresourceSources];
   }
 
   /**
@@ -116,7 +152,7 @@ export class ModelDeclarationService {
       ...target,
       name: this.parts.modelNamingService.resolveTypeName(source.configName, context.casing),
       configName: source.configName,
-      resourceName: source.resourceName,
+      resourcePath: source.resourcePath,
       location: source.location,
     };
   }
@@ -197,7 +233,7 @@ export class ModelDeclarationService {
         context.collector.add({
           code: 'Model/DuplicateName',
           severity: DiagnosticSeverity.error,
-          message: `The model ${model.resourceName}.${model.configName} is named ${model.name}, as ${sameName.resourceName}.${sameName.configName} already is, so it is left out.`,
+          message: `The model ${[...model.resourcePath, model.configName].join('.')} is named ${model.name}, as ${[...sameName.resourcePath, sameName.configName].join('.')} already is, so it is left out.`,
           location: model.location,
           target: null,
           fix: 'Give one of the two models another name.',
@@ -242,7 +278,7 @@ export class ModelDeclarationService {
     context.collector.add({
       code: 'Model/NotFound',
       severity: DiagnosticSeverity.error,
-      message: `The model ${source.resourceName}.${source.configName} ${problem}, so it is left out.`,
+      message: `The model ${[...source.resourcePath, source.configName].join('.')} ${problem}, so it is left out.`,
       location: source.location,
       target: null,
       fix: 'Name exactly one schema: a #/components/schemas reference, a bare schema name or a JSONPath.',

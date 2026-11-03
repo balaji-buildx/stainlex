@@ -60,13 +60,10 @@ export class ResourceFileService {
     model: ISdkModel,
   ): ITypeScriptSourceFile {
     const { filePath, resource } = location;
-    const ownModelsName = location.names.length === 1 ? resource.name : null;
     const methods = this.resourceLayoutService.listWrittenMethods(resource.methods);
     const children = this.resourceLayoutService.listChildren(location, locations);
     const typeDeclarations = [
-      ...(ownModelsName === null
-        ? []
-        : this.resourceTypeDeclarationService.buildModelDeclarations(ownModelsName, model)),
+      ...this.resourceTypeDeclarationService.buildModelDeclarations(location.names, model),
       ...this.resourceTypeDeclarationService.buildMethodTypeDeclarations(methods, model),
     ];
     return {
@@ -83,7 +80,7 @@ export class ResourceFileService {
         ),
         ...this.buildModelImports(
           filePath,
-          this.resourceTypeDeclarationService.listUsedModelNames(ownModelsName, methods, model),
+          this.resourceTypeDeclarationService.listUsedModelNames(location.names, methods, model),
           model,
         ),
       ],
@@ -101,7 +98,7 @@ export class ResourceFileService {
   }
 
   /**
-   * Builds a file for each resource name that declares written models but is no written resource,
+   * Builds a file for each resource that declares written models but is no written resource,
    * such as `$shared`: its models alone, at `src/resources/<kebab-name>.ts`.
    *
    * @param model - the SDK model.
@@ -109,21 +106,21 @@ export class ResourceFileService {
    *   file already has is listed by `ResourceLayoutService.listLayoutShapes` first.
    */
   buildModelOnlyFiles(model: ISdkModel): ITypeScriptSourceFile[] {
-    return this.resourceLayoutService.listModelOnlyResourceNames(model).map((resourceName) => {
-      const path = this.resourceLayoutService.toTopLevelFilePath(resourceName);
+    return this.resourceLayoutService.listModelOnlyResourcePaths(model).map((resourcePath) => {
+      const path = this.resourceLayoutService.toModelOnlyFilePath(resourcePath);
       return {
         path,
         imports: this.buildModelImports(
           path,
           this.resourceLayoutService
-            .listWrittenModels(resourceName, model)
+            .listWrittenModels(resourcePath, model)
             .flatMap((definition) =>
               this.resourceTypeDeclarationService.listDefinitionModelNames(definition, model),
             ),
           model,
         ),
         declarations: this.resourceTypeDeclarationService.buildModelDeclarations(
-          resourceName,
+          resourcePath,
           model,
         ),
       };
@@ -205,7 +202,7 @@ export class ResourceFileService {
       const modelPath =
         definition === undefined
           ? fromPath
-          : this.resourceLayoutService.resolveModelFilePath(definition.resourceName, model);
+          : this.resourceLayoutService.resolveModelFilePath(definition.resourcePath, model);
       if (modelPath !== fromPath) {
         importedByFile.set(modelPath, (importedByFile.get(modelPath) ?? new Set()).add(modelName));
       }

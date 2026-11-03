@@ -10,8 +10,8 @@ export interface IDeclaredModel {
   name: string;
   /** The snake_case name it is declared under, for example `account`. */
   configName: string;
-  /** The snake_case name of the resource that declares it, for example `accounts` or `$shared`. */
-  resourceName: string;
+  /** As `IModelDefinition.resourcePath`, for example `['accounts']` or `['$shared']`. */
+  resourcePath: readonly string[];
   /**
    * The canonical schema reference, for example `#/components/schemas/Account`, or `null` for an
    * alias, which has no schema of its own.

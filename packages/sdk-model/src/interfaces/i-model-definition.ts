@@ -4,7 +4,7 @@ import type { IPropertyModel } from './i-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
 /**
- * A model declared under `resources.<r>.models` (F7): one named type that every method using its
+ * A model declared under `resources.<r>.models`, or under a sub-resource's `models` (F7): one named type that every method using its
  * schema shares.
  */
 export interface IModelDefinition {
@@ -16,10 +16,12 @@ export interface IModelDefinition {
    */
   specPointer: string;
   /**
-   * The snake_case name of the resource that declares it, for example `accounts`, so a target
-   * writer can place the model in that resource's file without reading the config.
+   * The snake_case names of the resource that declares it, from the top of `resources` down, for
+   * example `['accounts', 'cards']` for `resources.accounts.subresources.cards.models`, or
+   * `['$shared']`, so a target writer can place the model in that resource's file without reading
+   * the config.
    */
-  resourceName: string;
+  resourcePath: readonly string[];
   /** The schema's properties, in the order the spec lists them, with its `allOf` merged in. */
   properties: readonly IPropertyModel[];
   /**

@@ -229,7 +229,7 @@ describe('duplicatedInlinedTypes', () => {
     expect(findBillingAddressType(model)).toEqual(shared);
     const address = findModel(model, 'Address');
     expect(address).toMatchObject({
-      resourceName: '$shared',
+      resourcePath: ['$shared'],
       description: 'A postal address.',
     });
     expect(address.properties.map(({ wireName }) => wireName)).toEqual(['line1', 'city']);

@@ -375,7 +375,7 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
       maxItems: null,
       isNullable: false,
     });
-    const extra = { ...card, name: 'Extra', resourceName: 'accounts', properties: [] };
+    const extra = { ...card, name: 'Extra', resourcePath: ['accounts'], properties: [] };
     const extraList = {
       ...card,
       name: 'ExtraList',

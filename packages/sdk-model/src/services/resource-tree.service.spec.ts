@@ -186,8 +186,8 @@ describe('ResourceTreeService', () => {
     });
     expect(model.resources.map(({ name }) => name)).toEqual(['accounts']);
     expect(model.client.methods).toEqual([]);
-    expect(model.models.map(({ name, resourceName }) => [name, resourceName])).toEqual([
-      ['Account', '$shared'],
+    expect(model.models.map(({ name, resourcePath }) => [name, resourcePath])).toEqual([
+      ['Account', ['$shared']],
     ]);
   });
 
@@ -235,20 +235,24 @@ describe('ResourceTreeService', () => {
     expect(findResource(model.resources, 'accounts').methods[0]?.excludedTargets).toEqual(['go']);
   });
 
-  it('models declared under a sub-resource are Config/NotYetHonoured, never silently dropped', async () => {
-    const { diagnostics } = await buildWithResources([
+  it('reads models declared under sub-resources at any depth, with the path of their resource', async () => {
+    const { model, diagnostics } = await buildWithResources([
       '  accounts:',
       '    methods:',
       '      retrieve: get /accounts/{id}',
       '    subresources:',
       '      cards:',
       '        models: { account: Account }',
+      '        subresources:',
+      '          details:',
+      '            models: { detail: Account }',
     ]);
 
-    expect(diagnostics.find(({ code }) => code === 'Config/NotYetHonoured')).toMatchObject({
-      severity: 'error',
-      location: { config: { keyPath: 'resources.accounts.subresources.cards.models' } },
-    });
+    expect(model.models.map(({ name, resourcePath }) => [name, resourcePath])).toEqual([
+      ['Account', ['accounts', 'cards']],
+      ['Detail', ['accounts', 'cards', 'details']],
+    ]);
+    expect(diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
   });
 
   it('an alias to a missing method, to another alias, or to another resource is Method/AliasTargetInvalid', async () => {

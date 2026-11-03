@@ -170,8 +170,8 @@ describe('SdkModelBuilderService', () => {
       accountReference,
       accountReference,
     ]);
-    expect(model.models.map((definition) => [definition.name, definition.resourceName])).toEqual([
-      ['Account', 'accounts'],
+    expect(model.models.map((definition) => [definition.name, definition.resourcePath])).toEqual([
+      ['Account', ['accounts']],
     ]);
   });
 

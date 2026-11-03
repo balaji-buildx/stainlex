@@ -67,8 +67,9 @@ export class ModelExtensionService {
       const source =
         extension === undefined ? null : this.readModelExtension(schemaName, extension, context);
       const configModel = configModels.find(
-        ({ resourceName, configName }) =>
-          resourceName === source?.resourceName && configName === source.configName,
+        ({ resourcePath, configName }) =>
+          resourcePath.join('.') === source?.resourcePath.join('.') &&
+          configName === source.configName,
       );
       if (source !== null && configModel !== undefined) {
         this.reportDeclaredInConfig(schemaName, configModel, context);
@@ -89,7 +90,7 @@ export class ModelExtensionService {
   ): void {
     const ownReference = `#/${[...componentSchemasSegments, schemaName].join('/')}`;
     const isSameSchema = configModel.reference === ownReference;
-    const modelPath = `${configModel.resourceName}.${configModel.configName}`;
+    const modelPath = [...configModel.resourcePath, configModel.configName].join('.');
     this.schemaDiagnosticService.report(context, {
       code: isSameSchema ? 'Model/DuplicateDefinition' : 'Model/DuplicateName',
       severity: isSameSchema ? DiagnosticSeverity.warning : DiagnosticSeverity.error,
@@ -158,7 +159,7 @@ export class ModelExtensionService {
     const [resourceName, configName] = modelPath;
     return this.isDeclarableResource(resourceName, jsonPointer, context)
       ? {
-          resourceName,
+          resourcePath: [resourceName],
           configName,
           modelConfig: { ...checked, openapi_uri: `#${this.specPointerService.format(segments)}` },
           location: this.specPointerService.locateNode(context.spec.positions, jsonPointer),

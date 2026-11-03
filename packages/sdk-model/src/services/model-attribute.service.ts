@@ -52,7 +52,7 @@ export class ModelAttributeService {
       context.collector.add({
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.error,
-        message: `The deprecated map of model ${source.resourceName}.${source.configName} is not honoured yet (F7); only a message string is.`,
+        message: `The deprecated map of model ${[...source.resourcePath, source.configName].join('.')} is not honoured yet (F7); only a message string is.`,
         location: source.location,
         target: null,
         fix: 'Write one deprecation message for every language.',

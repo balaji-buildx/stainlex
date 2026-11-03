@@ -26,7 +26,8 @@
  * every `resources.*` pattern also matches a sub-resource), a resource's `description`, `custom`,
  * `skip`, `only` and `deprecated`, and a method's object form: `type`, `endpoint`, `to` (an alias),
  * `skip`, `only`, `deprecated` and `document`. The SDK model itself refuses what it reads but cannot
- * build yet: a `websocket` or `webhook_unwrap` method, and `models` declared under a sub-resource.
+ * build yet: a `websocket` or `webhook_unwrap` method. `models` under a sub-resource are read like a
+ * top-level resource's (F7, M1b task 31).
  * `resources.*.document` stays unhonoured.
  *
  * The parameter, envelope and accounting keys are F6's (M1a task 19): a method's

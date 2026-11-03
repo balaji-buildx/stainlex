@@ -255,7 +255,7 @@ describe('ModelDefinitionService', () => {
       '  ledgers:\n    models:\n      account: Account\n',
     );
 
-    expect(definitions.map(({ resourceName }) => resourceName)).toEqual(['accounts']);
+    expect(definitions.map(({ resourcePath }) => resourcePath)).toEqual([['accounts']]);
     expect(diagnostics.map(({ code, message }) => [code, message])).toEqual([
       [
         'Model/DuplicateName',
@@ -298,15 +298,15 @@ describe('ModelDefinitionService', () => {
     const { definitions, diagnostics } = await resolveModels('      {}\n', specPath);
 
     expect(
-      definitions.map(({ name, resourceName, deprecation, isForced }) => [
+      definitions.map(({ name, resourcePath, deprecation, isForced }) => [
         name,
-        resourceName,
+        resourcePath,
         deprecation,
         isForced,
       ]),
     ).toEqual([
-      ['Card', 'accounts', 'Use Account.', false],
-      ['SharedThing', '$shared', null, true],
+      ['Card', ['accounts'], 'Use Account.', false],
+      ['SharedThing', ['$shared'], null, true],
     ]);
     expect(diagnostics.map(({ code }) => code)).toEqual([
       'Model/XStainlessInvalid',
@@ -325,7 +325,7 @@ describe('ModelDefinitionService', () => {
       {
         name: 'AccountAlias',
         specPointer: '/components/schemas/AccountAlias',
-        resourceName: 'accounts',
+        resourcePath: ['accounts'],
         description: null,
         additionalProperties: null,
         composedModels: [],
@@ -367,9 +367,9 @@ describe('ModelDefinitionService', () => {
       '  ledgers:\n    models:\n      ledger_account: Account\n',
     );
 
-    expect(definitions.map((definition) => [definition.name, definition.resourceName])).toEqual([
-      ['Account', 'accounts'],
-      ['LedgerAccount', 'ledgers'],
+    expect(definitions.map((definition) => [definition.name, definition.resourcePath])).toEqual([
+      ['Account', ['accounts']],
+      ['LedgerAccount', ['ledgers']],
     ]);
   });
 
