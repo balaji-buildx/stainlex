@@ -253,11 +253,6 @@ export class ModelDeclarationService {
     keyTokens: readonly string[],
     context: IModelDeclarationContext,
   ): IDiagnosticLocation {
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(
-        this.parts.keyPathService.format(keyTokens),
-      ),
-    };
+    return this.parts.keyPathService.locateConfigKey(context.configDocument, keyTokens);
   }
 }

@@ -1,7 +1,7 @@
 import { basename, extname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
 import type { DiagnosticCollector, ISpecLocation } from '@stainlex/diagnostics';
 
 import {
@@ -143,31 +143,21 @@ export class ComponentPlacementService {
    * @throws Error when `data` is not a mapping, which the version check rules out before bundling.
    */
   mergeIntoRoot(data: JsonValue, origins: IPointerOrigin[], run: IBundleRun): IJsonObject {
-    if (!this.isJsonObject(data)) {
+    if (!isJsonObject(data)) {
       throw new Error('the root spec reached the bundler without being a mapping');
     }
     const rootComponents = data.components ?? {};
-    if (run.placedComponents.size === 0 || !this.isJsonObject(rootComponents)) {
+    if (run.placedComponents.size === 0 || !isJsonObject(rootComponents)) {
       return data;
     }
     const sections = new Map(Object.entries(rootComponents));
     for (const [section, entries] of this.collectAdditions(rootComponents, origins, run)) {
       const rootSection = sections.get(section) ?? {};
-      if (this.isJsonObject(rootSection)) {
+      if (isJsonObject(rootSection)) {
         sections.set(section, { ...rootSection, ...Object.fromEntries(entries) });
       }
     }
     return { ...data, components: Object.fromEntries(sections) };
-  }
-
-  /**
-   * Whether a value is a JSON object rather than an array, a scalar or nothing.
-   *
-   * @param value - the value.
-   * @returns the narrowing.
-   */
-  isJsonObject(value: JsonValue | undefined): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 
   private toSectionFromParent(parent: string, grandparent: string | undefined): string | null {
@@ -210,7 +200,7 @@ export class ComponentPlacementService {
     run: IBundleRun,
   ): boolean {
     const rootSection = rootComponents[component.section];
-    const rootEntry = this.isJsonObject(rootSection) ? rootSection[component.name] : undefined;
+    const rootEntry = isJsonObject(rootSection) ? rootSection[component.name] : undefined;
     if (rootEntry === undefined) {
       return false;
     }

@@ -118,7 +118,7 @@ export class ResourceTreeService {
     inheritedTargets: readonly string[],
     context: ISdkModelBuildContext,
   ): IResourceModel | null {
-    const location = this.locate(keyTokens, context);
+    const location = this.keyPathService.locateConfigKey(context.configDocument, keyTokens);
     if (!this.isBuildable(keyTokens, location, context)) {
       return null;
     }
@@ -183,7 +183,7 @@ export class ResourceTreeService {
         excludedTargets: this.targetAttributeService.resolveExcludedTargets(
           config ?? {},
           [],
-          this.locate(keyTokens, context),
+          this.keyPathService.locateConfigKey(context.configDocument, keyTokens),
           context.collector,
         ),
       },
@@ -233,7 +233,7 @@ export class ResourceTreeService {
     this.reportMethodNames(keyTokens, context);
     if (isNested && context.keyOrder.listChildNames([...keyTokens, 'models']).length > 0) {
       this.refuse(
-        this.locate([...keyTokens, 'models'], context),
+        this.keyPathService.locateConfigKey(context.configDocument, [...keyTokens, 'models']),
         'models declared under a sub-resource are not read yet (F7), so they are not generated',
         context,
       );
@@ -264,7 +264,10 @@ export class ResourceTreeService {
         code: 'Resource/HasConflict',
         severity: DiagnosticSeverity.error,
         message: `The resource ${name} has the name of a method beside it, so neither is generated.`,
-        location: this.locate([...resourceParentTokens, name], context),
+        location: this.keyPathService.locateConfigKey(context.configDocument, [
+          ...resourceParentTokens,
+          name,
+        ]),
         target: null,
         fix: 'Rename the resource or the method.',
       });
@@ -278,7 +281,7 @@ export class ResourceTreeService {
     for (const methodName of context.keyOrder.listChildNames(methodsTokens)) {
       this.reportNotSnakeCase(
         methodName,
-        this.locate([...methodsTokens, methodName], context),
+        this.keyPathService.locateConfigKey(context.configDocument, [...methodsTokens, methodName]),
         context,
       );
     }
@@ -311,7 +314,10 @@ export class ResourceTreeService {
         code: 'Resource/SharedHasMethod',
         severity: DiagnosticSeverity.error,
         message: `${sharedResourceName} holds models only, so its method ${methodName} is not generated.`,
-        location: this.locate([...methodsTokens, methodName], context),
+        location: this.keyPathService.locateConfigKey(context.configDocument, [
+          ...methodsTokens,
+          methodName,
+        ]),
         target: null,
         fix: 'Move the method to a resource, or to $client to put it on the client.',
       });
@@ -328,7 +334,7 @@ export class ResourceTreeService {
     for (const keyName of context.keyOrder.listChildNames(keyTokens)) {
       if (keyNames.includes(keyName)) {
         this.refuse(
-          this.locate([...keyTokens, keyName], context),
+          this.keyPathService.locateConfigKey(context.configDocument, [...keyTokens, keyName]),
           `${keyName} does not apply to ${reservedName}, so it is ignored`,
           context,
         );
@@ -384,16 +390,5 @@ export class ResourceTreeService {
   /** The resource names along a resource's key tokens: `accounts`, then `cards`, and so on. */
   private listResourceNames(keyTokens: readonly string[]): string[] {
     return keyTokens.filter((_token, index) => index % 2 === 1);
-  }
-
-  /** Locates a key of the config. */
-  private locate(
-    keyTokens: readonly string[],
-    context: ISdkModelBuildContext,
-  ): IDiagnosticLocation {
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(this.keyPathService.format(keyTokens)),
-    };
   }
 }

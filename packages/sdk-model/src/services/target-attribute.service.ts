@@ -1,7 +1,7 @@
 import {
-  type IJsonObject,
   type IMethodConfig,
   type IResourceConfig,
+  isJsonObject,
   type JsonValue,
   languageNames,
 } from '@stainlex/config';
@@ -171,16 +171,12 @@ export class TargetAttributeService {
     if (value === undefined || typeof value === 'string') {
       return value;
     }
-    return this.isJsonObject(value)
+    return isJsonObject(value)
       ? Object.fromEntries(
           Object.entries(value).flatMap(([language, message]) =>
             typeof message === 'string' ? [[language, message]] : [],
           ),
         )
       : undefined;
-  }
-
-  private isJsonObject(value: JsonValue): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 }

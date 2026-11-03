@@ -1,6 +1,6 @@
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { isAbsolute, relative, resolve } from 'node:path';
 
-import type { IWorkspace } from '@stainlex/config';
+import { type IWorkspace, toPosixPath } from '@stainlex/config';
 import type { DomainException, IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IRelativePathScope } from '../interfaces/i-relative-path-scope.js';
@@ -57,7 +57,7 @@ export class WorkspaceRelativePathService {
    * @returns the start directory, absolute and POSIX, as the root, with no known paths.
    */
   createStartScope(startDirectory: string): IRelativePathScope {
-    return { rootDirectory: resolve(startDirectory).split(sep).join('/'), knownPaths: [] };
+    return { rootDirectory: toPosixPath(resolve(startDirectory)), knownPaths: [] };
   }
 
   /**
@@ -169,7 +169,7 @@ export class WorkspaceRelativePathService {
     if (!isAbsolute(path)) {
       return path;
     }
-    const relativePath = relative(rootDirectory, path).split(sep).join('/');
+    const relativePath = toPosixPath(relative(rootDirectory, path));
     return relativePath === '' ? '.' : relativePath;
   }
 

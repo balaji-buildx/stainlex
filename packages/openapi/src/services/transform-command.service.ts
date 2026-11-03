@@ -1,4 +1,9 @@
-import type { IJsonObject, ITransformArgsConfig, JsonValue } from '@stainlex/config';
+import {
+  type IJsonObject,
+  isJsonObject,
+  type ITransformArgsConfig,
+  type JsonValue,
+} from '@stainlex/config';
 import type { IConfigLocation } from '@stainlex/diagnostics';
 
 import { TransformCommand } from '../enums/transform-command.enum.js';
@@ -189,7 +194,7 @@ export class TransformCommandService {
     return Object.entries(value).reduce((current, [key, item]) => {
       const childPointer = this.specPointerService.childOf(pointer, key);
       const existing = this.specPointerService.readAt(current.data, childPointer);
-      return this.isObject(existing) && this.isObject(item)
+      return isJsonObject(existing) && isJsonObject(item)
         ? this.mergeInto(current, childPointer, item, location)
         : this.transformEditService.write(current, childPointer, structuredClone(item), location);
     }, outcome);
@@ -251,7 +256,7 @@ export class TransformCommandService {
     const parent = this.specPointerService.parentOf(source);
     if (
       parent === this.specPointerService.parentOf(destination) &&
-      this.isObject(this.specPointerService.readAt(outcome.data, parent))
+      isJsonObject(this.specPointerService.readAt(outcome.data, parent))
     ) {
       return this.transformEditService.rename(outcome, source, destination, location);
     }
@@ -321,17 +326,13 @@ export class TransformCommandService {
   }
 
   private requireObject(node: JsonValue | undefined, subject: string): IJsonObject {
-    if (!this.isObject(node)) {
+    if (!isJsonObject(node)) {
       throw new TransformFailedException(
         TransformFailureKind.notObject,
         `${subject} must be an object, not ${Array.isArray(node) ? 'an array' : typeof node}`,
       );
     }
     return node;
-  }
-
-  private isObject(node: JsonValue | undefined): node is IJsonObject {
-    return typeof node === 'object' && node !== null && !Array.isArray(node);
   }
 
   /** Orders pointers so array items come in descending index order and children before parents. */

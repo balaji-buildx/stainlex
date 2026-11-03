@@ -1,4 +1,4 @@
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
@@ -80,7 +80,7 @@ export class PropertyExtensionService {
     context: ISpecContext,
   ): string | null {
     const value = typeof node === 'object' ? node['x-stainless-pagination-property'] : undefined;
-    if (value === undefined || !this.isJsonObject(value)) {
+    if (value === undefined || !isJsonObject(value)) {
       return null;
     }
     const extensionPointer = `${jsonPointer}/x-stainless-pagination-property`;
@@ -308,9 +308,5 @@ export class PropertyExtensionService {
       fix: null,
     });
     return false;
-  }
-
-  private isJsonObject(value: JsonValue): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 }

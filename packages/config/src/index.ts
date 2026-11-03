@@ -28,6 +28,8 @@ export type { IDiagnosticsConfig } from './interfaces/i-diagnostics-config.js';
 export type { EditionOptOutValue, IEditionDefinition } from './interfaces/i-edition-definition.js';
 export type { IEditionSwitchReportScope } from './interfaces/i-edition-switch-report-scope.js';
 export type { IJsonObject, JsonValue } from './interfaces/i-json-value.js';
+export { isJsonArray, isJsonObject, isJsonValue } from './constants/json-value-guards.constant.js';
+export { toPosixPath } from './constants/posix-path.constant.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';

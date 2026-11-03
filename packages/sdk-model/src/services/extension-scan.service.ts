@@ -1,4 +1,4 @@
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonArray, type JsonValue } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
 
@@ -123,7 +123,7 @@ export class ExtensionScanService {
     segments: readonly string[],
     walk: IExtensionWalk,
   ): void {
-    if (this.isJsonArray(value)) {
+    if (isJsonArray(value)) {
       const itemKind = specNodeChildren[kind].other;
       if (itemKind !== null) {
         value.forEach((item, index) => {
@@ -133,10 +133,6 @@ export class ExtensionScanService {
     } else if (typeof value === 'object' && value !== null) {
       this.collectEntries({ node: value, kind, segments }, walk);
     }
-  }
-
-  private isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-    return Array.isArray(value);
   }
 
   /**
@@ -396,7 +392,7 @@ export class ExtensionScanService {
       return [node.const ?? null];
     }
     const enumValues = node.enum;
-    return enumValues !== undefined && this.isJsonArray(enumValues) ? enumValues : null;
+    return enumValues !== undefined && isJsonArray(enumValues) ? enumValues : null;
   }
 
   private isArrayType(type: JsonValue | undefined): boolean {

@@ -1,4 +1,4 @@
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonObject, isJsonValue } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { OpenAPIV2 } from 'openapi-types';
 import { convertObj, S2OError } from 'swagger2openapi';
@@ -6,7 +6,6 @@ import { convertObj, S2OError } from 'swagger2openapi';
 import type { IBundledSpec } from '../interfaces/i-bundled-spec.js';
 import type { IPointerPositionIndex } from '../interfaces/i-pointer-position-index.js';
 import type { ISwagger2ConvertOptions } from '../interfaces/i-swagger2-convert-options.js';
-import type { ReferenceTargetService } from './reference-target.service.js';
 import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import type { SpecPointerService } from './spec-pointer.service.js';
 import type { Swagger2PointerMapService } from './swagger2-pointer-map.service.js';
@@ -28,13 +27,11 @@ export class Swagger2UpgradeService {
    * @param swagger2PointerMapService - says where each upgraded node was written.
    * @param specDiagnosticService - records the upgrade note and a failed upgrade.
    * @param specPointerService - finds the position of the `swagger` field.
-   * @param referenceTargetService - narrows the converter's output to plain JSON.
    */
   constructor(
     private readonly swagger2PointerMapService: Swagger2PointerMapService,
     private readonly specDiagnosticService: SpecDiagnosticService,
     private readonly specPointerService: SpecPointerService,
-    private readonly referenceTargetService: ReferenceTargetService,
   ) {}
 
   /**
@@ -84,7 +81,7 @@ export class Swagger2UpgradeService {
     const options: ISwagger2ConvertOptions = { patch: true, warnOnly: false, resolve: false };
     try {
       const { openapi } = await convertObj(swagger as unknown as OpenAPIV2.Document, options);
-      if (!this.referenceTargetService.isJsonValue(openapi) || !this.isJsonObject(openapi)) {
+      if (!isJsonValue(openapi) || !isJsonObject(openapi)) {
         throw new Error('the Swagger 2 converter produced a value JSON cannot hold');
       }
       return openapi;
@@ -98,9 +95,5 @@ export class Swagger2UpgradeService {
         `The Swagger 2 spec cannot be upgraded to OpenAPI 3.0: ${error.message}.`,
       );
     }
-  }
-
-  private isJsonObject(value: JsonValue): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 }

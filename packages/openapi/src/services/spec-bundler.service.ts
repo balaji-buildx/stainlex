@@ -1,4 +1,4 @@
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
 import { mappingReference } from '../constants/component-section.constant.js';
@@ -120,7 +120,7 @@ export class SpecBundlerService {
    */
   adoptWithoutBundling(root: ISpecSourceFile, parsed: IParsedSpec): IBundledSpec {
     const rootFile = this.referenceTargetService.toLoadedFile(root.path, parsed);
-    if (!this.componentPlacementService.isJsonObject(rootFile.data)) {
+    if (!isJsonObject(rootFile.data)) {
       throw new Error(`the parsed spec file ${rootFile.file} is not a mapping`);
     }
     return {
@@ -142,7 +142,7 @@ export class SpecBundlerService {
     if (typeof node !== 'object' || node === null) {
       return this.rewriteScalar(node, context, run);
     }
-    if (this.referenceTargetService.isJsonArray(node)) {
+    if (isJsonArray(node)) {
       const items: JsonValue[] = [];
       for (const [index, item] of node.entries()) {
         items.push(await this.rewriteNode(item, this.descend(context, String(index)), run));
@@ -302,9 +302,7 @@ export class SpecBundlerService {
     const siblings = Object.entries(await this.withReference(node, null, context, run)).filter(
       ([key]) => key !== '$ref',
     );
-    return this.componentPlacementService.isJsonObject(content)
-      ? { ...content, ...Object.fromEntries(siblings) }
-      : content;
+    return isJsonObject(content) ? { ...content, ...Object.fromEntries(siblings) } : content;
   }
 
   /**

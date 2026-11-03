@@ -150,7 +150,10 @@ export class EndpointAccountingService {
         'unspecified_endpoints',
         this.keyPathService.toToken(String(index), true),
       ];
-      const configLocation = { spec: null, config: this.locateEntry(entryTokens, context) };
+      const configLocation = this.keyPathService.locateConfigKey(
+        context.configDocument,
+        entryTokens,
+      );
       const endpoint = this.resolveEndpoint(
         entry,
         configLocation,
@@ -220,14 +223,6 @@ export class EndpointAccountingService {
       });
     }
     return configuredEndpointCount;
-  }
-
-  /** Locates an `unspecified_endpoints` entry in the config. */
-  private locateEntry(
-    entryTokens: readonly string[],
-    context: ISdkModelBuildContext,
-  ): IDiagnosticLocation['config'] {
-    return context.configDocument.positions.positionOf(this.keyPathService.format(entryTokens));
   }
 
   /**

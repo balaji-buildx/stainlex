@@ -1,4 +1,4 @@
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonArray, type JsonValue } from '@stainlex/config';
 import type { IDiagnosticLocation, ISpecLocation } from '@stainlex/diagnostics';
 import type { IParsedYaml } from '@stainlex/source-positions';
 
@@ -64,7 +64,7 @@ export class SpecPointerService {
       if (segment === undefined || !this.isContainer(node) || !Object.hasOwn(node, segment)) {
         return undefined;
       }
-      node = this.isJsonArray(node) ? node[Number(segment)] : node[segment];
+      node = isJsonArray(node) ? node[Number(segment)] : node[segment];
     }
     return node;
   }
@@ -86,7 +86,7 @@ export class SpecPointerService {
   writeAt(document: IJsonObject, jsonPointer: string, child: JsonValue | undefined): IJsonObject {
     const segments = this.parse(jsonPointer) ?? [];
     if (segments.length === 0) {
-      return this.isContainer(child) && !this.isJsonArray(child) ? child : document;
+      return this.isContainer(child) && !isJsonArray(child) ? child : document;
     }
     return this.writeWithin(document, segments, child);
   }
@@ -179,10 +179,6 @@ export class SpecPointerService {
     return typeof value === 'object' && value !== null;
   }
 
-  private isJsonArray(value: IJsonObject | readonly JsonValue[]): value is readonly JsonValue[] {
-    return Array.isArray(value);
-  }
-
   private writeWithin<T extends IJsonObject | readonly JsonValue[]>(
     container: T,
     segments: readonly string[],
@@ -194,7 +190,7 @@ export class SpecPointerService {
     child: JsonValue | undefined,
   ): IJsonObject | readonly JsonValue[] {
     const [key = '', ...rest] = segments;
-    const current = this.isJsonArray(container) ? container[Number(key)] : container[key];
+    const current = isJsonArray(container) ? container[Number(key)] : container[key];
     let next = child;
     if (rest.length > 0) {
       if (!this.isContainer(current)) {
@@ -202,7 +198,7 @@ export class SpecPointerService {
       }
       next = this.writeWithin(current, rest, child);
     }
-    return this.isJsonArray(container)
+    return isJsonArray(container)
       ? this.withItem(container, Number(key), next)
       : this.withKey(container, key, next);
   }

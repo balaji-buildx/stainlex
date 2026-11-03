@@ -1,4 +1,10 @@
-import { type IJsonObject, type JsonValue, languageNames } from '@stainlex/config';
+import {
+  type IJsonObject,
+  isJsonArray,
+  isJsonObject,
+  type JsonValue,
+  languageNames,
+} from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiMediaType, SpecPointerService } from '@stainlex/openapi';
 
@@ -94,11 +100,11 @@ export class CarriedExtensionService {
     jsonPointer: string,
     context: ISpecContext,
   ): INamingOverrideModel[] {
-    if (value === undefined || !this.isJsonObject(value)) {
+    if (value === undefined || !isJsonObject(value)) {
       return [];
     }
     return Object.entries(value).flatMap(([language, names]) => {
-      if (!languageNames.includes(language) || !this.isJsonObject(names)) {
+      if (!languageNames.includes(language) || !isJsonObject(names)) {
         this.reportShape(
           `${jsonPointer}/${language}`,
           'a mapping of name category to name, under a known language',
@@ -122,7 +128,7 @@ export class CarriedExtensionService {
     jsonPointer: string,
     context: ISpecContext,
   ): ICodeSnippetModel[] {
-    if (value === undefined || !this.isJsonObject(value)) {
+    if (value === undefined || !isJsonObject(value)) {
       return [];
     }
     return Object.entries(value).flatMap(([target, code]) => {
@@ -143,11 +149,11 @@ export class CarriedExtensionService {
     if (value === undefined || value === null || typeof value !== 'object') {
       return [];
     }
-    const entries: ReadonlyArray<[JsonValue, string]> = this.isJsonArray(value)
+    const entries: ReadonlyArray<[JsonValue, string]> = isJsonArray(value)
       ? value.map((example, index) => [example, `${jsonPointer}/${String(index)}`])
       : [[value, jsonPointer]];
     return entries.flatMap(([example, examplePointer]) => {
-      if (!this.isJsonObject(example)) {
+      if (!isJsonObject(example)) {
         this.reportShape(examplePointer, 'a mapping of title, request and response', context);
         return [];
       }
@@ -165,7 +171,7 @@ export class CarriedExtensionService {
     if (title !== undefined && typeof title !== 'string') {
       this.reportShape(`${jsonPointer}/title`, 'a string', context);
     }
-    if (request !== undefined && !this.isJsonObject(request)) {
+    if (request !== undefined && !isJsonObject(request)) {
       this.reportShape(`${jsonPointer}/request`, 'a mapping of language to code', context);
     }
     return {
@@ -182,7 +188,7 @@ export class CarriedExtensionService {
     return Object.entries(content ?? {}).map(([mediaType, entry]) => {
       const only = entry['x-stainless-only'];
       const languages =
-        only !== undefined && this.isJsonArray(only)
+        only !== undefined && isJsonArray(only)
           ? only.flatMap((language) => (typeof language === 'string' ? [language] : []))
           : undefined;
       return { mediaType, excludedTargets: this.targetAttributeService.readOnly(languages) };
@@ -198,13 +204,5 @@ export class CarriedExtensionService {
       jsonPointer,
       fix: null,
     });
-  }
-
-  private isJsonObject(value: JsonValue): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !this.isJsonArray(value);
-  }
-
-  private isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-    return Array.isArray(value);
   }
 }

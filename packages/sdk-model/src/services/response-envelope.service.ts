@@ -334,12 +334,10 @@ export class ResponseEnvelopeService {
         [source.annotationPointer, ...keyNames].join('/'),
       );
     }
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(
-        this.keyPathService.format([...source.methodTokens, ...keyNames]),
-      ),
-    };
+    return this.keyPathService.locateConfigKey(context.configDocument, [
+      ...source.methodTokens,
+      ...keyNames,
+    ]);
   }
 
   /**

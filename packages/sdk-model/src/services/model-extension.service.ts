@@ -1,4 +1,4 @@
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiModelExtension, SpecPointerService } from '@stainlex/openapi';
 
@@ -176,7 +176,7 @@ export class ModelExtensionService {
     jsonPointer: string,
     context: IModelDeclarationContext,
   ): IOpenApiModelExtension | null {
-    if (!this.isJsonObject(extension)) {
+    if (!isJsonObject(extension)) {
       this.modelAttributeService.reportInvalidSyntax(
         jsonPointer,
         'x-stainless-model must be a string or a mapping',
@@ -287,13 +287,5 @@ export class ModelExtensionService {
       });
     }
     return isDeclarable;
-  }
-
-  private isJsonObject(value: JsonValue): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !this.isJsonArray(value);
-  }
-
-  private isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-    return Array.isArray(value);
   }
 }

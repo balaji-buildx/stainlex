@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { sep } from 'node:path';
 
+import { toPosixPath } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
 import type { IBundledSpec } from '../interfaces/i-bundled-spec.js';
@@ -119,7 +119,7 @@ export class SpecLoaderService {
     collector: DiagnosticCollector,
     loadScope: ISpecLoadScope,
   ): Promise<ILoadedRoot> {
-    const file = path.split(sep).join('/');
+    const file = toPosixPath(path);
     loadScope.readPaths.push(file);
     if (!existsSync(path)) {
       this.parts.specDiagnosticService.raiseFatal(

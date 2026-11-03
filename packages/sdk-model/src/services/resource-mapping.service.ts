@@ -90,7 +90,11 @@ export class ResourceMappingService {
         resourceKeyTokens: scope.keyTokens,
         name,
         declaration: this.readDeclaration(scope, name),
-        location: this.locate([...scope.keyTokens, 'methods', name], context),
+        location: this.keyPathService.locateConfigKey(context.configDocument, [
+          ...scope.keyTokens,
+          'methods',
+          name,
+        ]),
         annotationPointer: null,
       }));
     const specMethods = context.specMethodDeclarations.filter(
@@ -273,7 +277,7 @@ export class ResourceMappingService {
     if (!isSet) {
       return;
     }
-    const location = this.locate(keyTokens, context);
+    const location = this.keyPathService.locateConfigKey(context.configDocument, keyTokens);
     context.collector.add({
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
@@ -331,16 +335,5 @@ export class ResourceMappingService {
     const methods = scope.config?.methods ?? {};
     const entry = Object.hasOwn(methods, methodName) ? methods[methodName] : undefined;
     return typeof entry === 'string' ? { endpoint: entry } : (entry ?? {});
-  }
-
-  /** Locates a key of the config. */
-  private locate(
-    keyTokens: readonly string[],
-    context: ISdkModelBuildContext,
-  ): IDiagnosticLocation {
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(this.keyPathService.format(keyTokens)),
-    };
   }
 }

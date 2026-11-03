@@ -18,6 +18,7 @@ import type { IProtectedPath } from '../interfaces/i-protected-path.js';
 import type { ITargetOutputPath } from '../interfaces/i-target-output-path.js';
 import type { IWorkspace } from '../interfaces/i-workspace.js';
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
+import { toPosixPath } from '../constants/posix-path.constant.js';
 import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
 import type { WorkspaceFileReaderService } from './workspace-file-reader.service.js';
 
@@ -80,7 +81,7 @@ export class WorkspaceDiscoveryService {
     const configChoice = this.chooseConfig(request, start, workspaceDirectory, workspaceFile);
     this.noteDiscoveryStep(request, rootDirectory, configChoice, collector);
     const workspace: IWorkspace = {
-      rootDirectory: this.toPosixPath(rootDirectory),
+      rootDirectory: toPosixPath(rootDirectory),
       workspaceFilePath,
       specPaths: this.resolveSpecPaths(
         start,
@@ -88,7 +89,7 @@ export class WorkspaceDiscoveryService {
         workspaceDirectory,
         workspaceFile,
       ),
-      configPath: this.toPosixPath(configChoice.path),
+      configPath: toPosixPath(configChoice.path),
       targetOutputPaths: this.resolveTargetOutputPaths(workspaceDirectory, workspaceFile),
       generatorVersion,
       generatorVersionLocation,
@@ -128,7 +129,7 @@ export class WorkspaceDiscoveryService {
     for (const targetOutputPath of workspace.targetOutputPaths) {
       const overlapped = this.findOverlappedPath(targetOutputPath, protectedPaths);
       if (overlapped !== undefined) {
-        const overlappedPath = this.toPosixPath(overlapped.path);
+        const overlappedPath = toPosixPath(overlapped.path);
         throw new OutputPathOverlapException(
           targetOutputPath.target,
           targetOutputPath.outputPath,
@@ -155,7 +156,7 @@ export class WorkspaceDiscoveryService {
       .sort();
     const [onlyCandidate, ...others] = candidates;
     if (onlyCandidate === undefined) {
-      throw new ConfigFileNotFoundException(this.toPosixPath(directory));
+      throw new ConfigFileNotFoundException(toPosixPath(directory));
     }
     if (others.length > 0) {
       this.stopOnAmbiguousConfig(directory, candidates);
@@ -174,7 +175,7 @@ export class WorkspaceDiscoveryService {
     const specPath = fallbackSpecNames
       .map((name) => join(directory, name))
       .find((candidate) => existsSync(candidate));
-    return specPath === undefined ? null : this.toPosixPath(specPath);
+    return specPath === undefined ? null : toPosixPath(specPath);
   }
 
   /**
@@ -205,17 +206,8 @@ export class WorkspaceDiscoveryService {
       .listSearchedDirectories(start)
       .flatMap((directory) => workspaceFileNames.map((name) => join(directory, name)));
     return [...overrides, ...fallbackFiles, ...workspaceFileCandidates].map((path) =>
-      this.toPosixPath(path),
+      toPosixPath(path),
     );
-  }
-
-  /**
-   * @param path - an operating-system path.
-   * @returns it POSIX-separated, as paths are inside the pipeline; only the file writer converts
-   *   them back (conventions §3).
-   */
-  toPosixPath(path: string): string {
-    return path.split(sep).join('/');
   }
 
   /**
@@ -296,7 +288,7 @@ export class WorkspaceDiscoveryService {
       this.configDiagnosticService.reportDiscoveryStep(
         collector,
         configChoice.step,
-        this.toPosixPath(relative(rootDirectory, configChoice.path)),
+        toPosixPath(relative(rootDirectory, configChoice.path)),
       );
     }
   }
@@ -325,7 +317,7 @@ export class WorkspaceDiscoveryService {
     throw new PipelineStoppedException({
       code: 'Migration/AmbiguousConfigFile',
       severity: DiagnosticSeverity.fatal,
-      message: `${this.toPosixPath(directory)} holds more than one config file (${candidates.join(', ')}), and stainlex will not pick one silently.`,
+      message: `${toPosixPath(directory)} holds more than one config file (${candidates.join(', ')}), and stainlex will not pick one silently.`,
       location: { spec: null, config: null },
       target: null,
       fix: 'Delete all but one, or name the one to use with --config.',
@@ -339,11 +331,11 @@ export class WorkspaceDiscoveryService {
     workspaceFile: IWorkspaceFile | null,
   ): readonly string[] {
     if (specOverrides.length > 0) {
-      return specOverrides.map((specPath) => this.toPosixPath(resolve(start, specPath)));
+      return specOverrides.map((specPath) => toPosixPath(resolve(start, specPath)));
     }
     const specFromWorkspace = workspaceFile?.openapi_spec;
     if (specFromWorkspace !== undefined) {
-      return [this.toPosixPath(resolve(workspaceDirectory, specFromWorkspace))];
+      return [toPosixPath(resolve(workspaceDirectory, specFromWorkspace))];
     }
     const fallbackSpecPath = this.findFallbackSpecPath(start);
     return fallbackSpecPath === null ? [] : [fallbackSpecPath];
@@ -359,7 +351,7 @@ export class WorkspaceDiscoveryService {
         : [
             {
               target,
-              outputPath: this.toPosixPath(resolve(workspaceDirectory, settings.output_path)),
+              outputPath: toPosixPath(resolve(workspaceDirectory, settings.output_path)),
             },
           ],
     );

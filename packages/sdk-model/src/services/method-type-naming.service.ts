@@ -165,12 +165,7 @@ export class MethodTypeNamingService {
     if (source.annotationPointer !== null) {
       return this.specPointerService.locateNode(context.spec.positions, source.annotationPointer);
     }
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(
-        this.keyPathService.format(source.methodTokens),
-      ),
-    };
+    return this.keyPathService.locateConfigKey(context.configDocument, source.methodTokens);
   }
 
   /**

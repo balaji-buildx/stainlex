@@ -1,9 +1,9 @@
-import type {
-  IJsonObject,
-  IResourceConfig,
-  ISecuritySchemeAuthConfig,
-  JsonValue,
-  KeyPathService,
+import {
+  type IResourceConfig,
+  type ISecuritySchemeAuthConfig,
+  isJsonObject,
+  type JsonValue,
+  type KeyPathService,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { SpecPointerService } from '@stainlex/openapi';
@@ -365,7 +365,7 @@ export class SpecBindingService {
     jsonPointer: string,
     context: IModelDeclarationContext,
   ): ISecuritySchemeAuthConfig {
-    if (specAuth === undefined || !this.isJsonObject(specAuth)) {
+    if (specAuth === undefined || !isJsonObject(specAuth)) {
       return {};
     }
     for (const [key, kind] of authKeyKinds) {
@@ -385,9 +385,5 @@ export class SpecBindingService {
       scheme_keyword: typeof schemeKeyword === 'string' ? schemeKeyword : undefined,
       disable_base64: typeof disableBase64 === 'boolean' ? disableBase64 : undefined,
     };
-  }
-
-  private isJsonObject(value: JsonValue): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 }

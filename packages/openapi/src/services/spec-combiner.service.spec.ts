@@ -52,7 +52,6 @@ const combiner = new SpecCombinerService({
     specPointerService,
     specDiagnosticService,
     componentPlacementService,
-    referenceTargetService,
   ),
   referenceTargetService,
   originMappedPositionIndexService: new OriginMappedPositionIndexService(),

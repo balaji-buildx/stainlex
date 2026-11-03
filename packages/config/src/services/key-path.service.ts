@@ -1,3 +1,7 @@
+import type { IDiagnosticLocation } from '@stainlex/diagnostics';
+
+import type { IConfigDocument } from '../interfaces/i-config-document.js';
+
 /** A key name that needs no quoting: not empty, and free of the characters the syntax uses. */
 const plainNamePattern = /^[^.[\]"]+$/;
 
@@ -47,6 +51,18 @@ export class KeyPathService {
    */
   toToken(segment: string, isSequenceItem: boolean): string {
     return isSequenceItem ? `[${segment}]` : segment;
+  }
+
+  /**
+   * Locates a key of the config, for a finding about it.
+   *
+   * @param document - the config document, whose positions locate the key.
+   * @param tokens - the key's tokens, from the root.
+   * @returns the key's location in the config, or a config location of `null` when the key is
+   *   not written there.
+   */
+  locateConfigKey(document: IConfigDocument, tokens: readonly string[]): IDiagnosticLocation {
+    return { spec: null, config: document.positions.positionOf(this.format(tokens)) };
   }
 
   /**

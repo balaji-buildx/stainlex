@@ -13,6 +13,7 @@ import { WorkspaceFileWriteFailedException } from '../exceptions/workspace-file-
 import type { IWorkspace } from '../interfaces/i-workspace.js';
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
 import type { IWorkspaceInitRequest } from '../interfaces/i-workspace-init-request.js';
+import { toPosixPath } from '../constants/posix-path.constant.js';
 import type { WorkspaceDiscoveryService } from './workspace-discovery.service.js';
 
 /**
@@ -82,17 +83,13 @@ export class WorkspaceFileWriterService {
     this.assertNoWorkspaceFile(directory);
     const workspaceFilePath = join(directory, stainlessWorkspaceFileName);
     const workspace: IWorkspace = {
-      rootDirectory: this.workspaceDiscoveryService.toPosixPath(directory),
-      workspaceFilePath: this.workspaceDiscoveryService.toPosixPath(workspaceFilePath),
+      rootDirectory: toPosixPath(directory),
+      workspaceFilePath: toPosixPath(workspaceFilePath),
       specPaths: this.resolveSpecPaths(directory, request.specPaths),
-      configPath: this.workspaceDiscoveryService.toPosixPath(
-        this.resolveConfigPath(directory, request.configPath),
-      ),
+      configPath: toPosixPath(this.resolveConfigPath(directory, request.configPath)),
       targetOutputPaths: request.targetOutputPaths.map((targetOutputPath) => ({
         target: targetOutputPath.target,
-        outputPath: this.workspaceDiscoveryService.toPosixPath(
-          resolve(directory, targetOutputPath.outputPath),
-        ),
+        outputPath: toPosixPath(resolve(directory, targetOutputPath.outputPath)),
       })),
       generatorVersion: null,
       generatorVersionLocation: null,
@@ -111,9 +108,7 @@ export class WorkspaceFileWriterService {
       .map((name) => join(directory, name))
       .find((candidate) => existsSync(candidate));
     if (existingPath !== undefined) {
-      throw new WorkspaceFileExistsException(
-        this.workspaceDiscoveryService.toPosixPath(existingPath),
-      );
+      throw new WorkspaceFileExistsException(toPosixPath(existingPath));
     }
   }
 
@@ -134,12 +129,9 @@ export class WorkspaceFileWriterService {
     }
     const namedSpecPath = resolve(directory, specPath);
     if (!this.isFile(namedSpecPath)) {
-      throw new SpecFileNotFoundException(
-        this.workspaceDiscoveryService.toPosixPath(namedSpecPath),
-        true,
-      );
+      throw new SpecFileNotFoundException(toPosixPath(namedSpecPath), true);
     }
-    return [this.workspaceDiscoveryService.toPosixPath(namedSpecPath)];
+    return [toPosixPath(namedSpecPath)];
   }
 
   /**
@@ -153,9 +145,7 @@ export class WorkspaceFileWriterService {
     }
     const namedConfigPath = resolve(directory, configPath);
     if (!this.isFile(namedConfigPath)) {
-      throw new ConfigFileNotFoundException(
-        this.workspaceDiscoveryService.toPosixPath(namedConfigPath),
-      );
+      throw new ConfigFileNotFoundException(toPosixPath(namedConfigPath));
     }
     return namedConfigPath;
   }
@@ -166,8 +156,7 @@ export class WorkspaceFileWriterService {
    */
   private toWorkspaceFile(workspace: IWorkspace, fileDirectory: string): IWorkspaceFile {
     const [specPath] = workspace.specPaths;
-    const toFileRelative = (path: string): string =>
-      this.workspaceDiscoveryService.toPosixPath(relative(fileDirectory, path));
+    const toFileRelative = (path: string): string => toPosixPath(relative(fileDirectory, path));
     const workspaceFile: IWorkspaceFile = {};
     if (specPath !== undefined) {
       workspaceFile.openapi_spec = toFileRelative(specPath);
@@ -204,7 +193,7 @@ export class WorkspaceFileWriterService {
       rmSync(temporaryPath, { force: true });
       this.removeCreatedDirectory(createdDirectory);
       if (this.readErrorCode(error) === 'EEXIST') {
-        throw new WorkspaceFileExistsException(this.workspaceDiscoveryService.toPosixPath(path));
+        throw new WorkspaceFileExistsException(toPosixPath(path));
       }
       this.rethrowAsWriteFailure(error, path);
     }
@@ -264,10 +253,7 @@ export class WorkspaceFileWriterService {
   private rethrowAsWriteFailure(error: unknown, path: string): never {
     const code = this.readErrorCode(error);
     if (code !== null && refusalCodes.includes(code)) {
-      throw new WorkspaceFileWriteFailedException(
-        this.workspaceDiscoveryService.toPosixPath(path),
-        code,
-      );
+      throw new WorkspaceFileWriteFailedException(toPosixPath(path), code);
     }
     throw error;
   }

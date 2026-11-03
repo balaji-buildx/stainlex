@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 
-import type { JsonValue } from '@stainlex/config';
+import { isJsonArray, isJsonValue, type JsonValue, toPosixPath } from '@stainlex/config';
 import type { ISpecLocation } from '@stainlex/diagnostics';
 
 import { remoteReference } from '../constants/spec-version.constant.js';
@@ -46,13 +46,13 @@ export class ReferenceTargetService {
    * @throws Error when the parsed data holds a value JSON cannot, which would be a parser fault.
    */
   toLoadedFile(path: string, parsed: IParsedSpec): ILoadedSpecFile {
-    if (!this.isJsonValue(parsed.data)) {
+    if (!isJsonValue(parsed.data)) {
       throw new Error(`the parsed spec file ${path} holds a value JSON cannot`);
     }
     return {
       key: this.toFileKey(path),
       path,
-      file: path.split(sep).join('/'),
+      file: toPosixPath(path),
       data: parsed.data,
       positions: parsed.positions,
       keyOrder: parsed.keyOrder,
@@ -118,19 +118,8 @@ export class ReferenceTargetService {
       return fragment === '' ? url : `${url}#${fragment}`;
     }
     const location = filePart === '' ? context.file.path : this.resolveLocation(filePart, context);
-    const file = relative(dirname(run.rootFile.path), location).split(sep).join('/');
+    const file = toPosixPath(relative(dirname(run.rootFile.path), location));
     return fragment === '' ? file : `${file}#${fragment}`;
-  }
-
-  /**
-   * Whether a JSON value is an array. `Array.isArray` alone does not narrow a read-only array out
-   * of a union, so the bundler and the walk share this guard.
-   *
-   * @param value - the value.
-   * @returns the narrowing.
-   */
-  isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-    return Array.isArray(value);
   }
 
   /**
@@ -312,7 +301,7 @@ export class ReferenceTargetService {
    * Reads and parses a referenced file, or returns the copy read before under another spelling.
    */
   private loadReferencedFile(path: string, run: IBundleRun): ILoadedSpecFile | null {
-    const file = path.split(sep).join('/');
+    const file = toPosixPath(path);
     run.loadScope.readPaths.push(file);
     if (!existsSync(path)) {
       return null;
@@ -383,29 +372,8 @@ export class ReferenceTargetService {
       if (typeof node !== 'object' || node === null || !Object.hasOwn(node, segment)) {
         return undefined;
       }
-      node = this.isJsonArray(node) ? node[Number(segment)] : node[segment];
+      node = isJsonArray(node) ? node[Number(segment)] : node[segment];
     }
     return node;
-  }
-
-  /**
-   * Whether parsed data is plain JSON all the way down: what YAML parsed to plain data holds.
-   *
-   * @param value - the data.
-   * @returns the narrowing.
-   */
-  isJsonValue(value: unknown): value is JsonValue {
-    if (Array.isArray(value)) {
-      return value.every((item: unknown) => this.isJsonValue(item));
-    }
-    if (typeof value === 'object' && value !== null) {
-      return Object.values(value).every((child: unknown) => this.isJsonValue(child));
-    }
-    return (
-      value === null ||
-      typeof value === 'string' ||
-      typeof value === 'number' ||
-      typeof value === 'boolean'
-    );
   }
 }

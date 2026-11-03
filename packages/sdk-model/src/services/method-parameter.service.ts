@@ -218,10 +218,7 @@ export class MethodParameterService {
         [source.annotationPointer, ...keyNames].join('/'),
       );
     }
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(this.keyPathService.format(keyTokens)),
-    };
+    return this.keyPathService.locateConfigKey(context.configDocument, keyTokens);
   }
 
   /**

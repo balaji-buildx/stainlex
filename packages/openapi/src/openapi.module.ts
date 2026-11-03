@@ -150,19 +150,18 @@ function createSpecBundlerService(
  * Wires the Swagger 2 upgrade, which is the one stage that needs a service of its own beside the
  * ones the loader shares.
  *
- * @param parts - the services the loader's stages share; the upgrade uses the pointer, diagnostic
- *   and reference-target services.
+ * @param parts - the services the loader's stages share; the upgrade uses the pointer and
+ *   diagnostic services.
  * @returns the upgrade.
  */
 function createSwagger2UpgradeService(
   parts: Omit<ISpecCombinerParts, 'specTopLevelMergeService'>,
 ): Swagger2UpgradeService {
-  const { specPointerService, specDiagnosticService, referenceTargetService } = parts;
+  const { specPointerService, specDiagnosticService } = parts;
   return new Swagger2UpgradeService(
     new Swagger2PointerMapService(specPointerService),
     specDiagnosticService,
     specPointerService,
-    referenceTargetService,
   );
 }
 
@@ -175,19 +174,13 @@ function createSwagger2UpgradeService(
 function createSpecCombinerService(
   parts: Omit<ISpecCombinerParts, 'specTopLevelMergeService'>,
 ): SpecCombinerService {
-  const {
-    specPointerService,
-    specDiagnosticService,
-    componentPlacementService,
-    referenceTargetService,
-  } = parts;
+  const { specPointerService, specDiagnosticService, componentPlacementService } = parts;
   return new SpecCombinerService({
     ...parts,
     specTopLevelMergeService: new SpecTopLevelMergeService(
       specPointerService,
       specDiagnosticService,
       componentPlacementService,
-      referenceTargetService,
     ),
   });
 }
