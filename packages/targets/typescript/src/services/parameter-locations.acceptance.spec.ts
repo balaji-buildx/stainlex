@@ -8,9 +8,10 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
@@ -130,9 +131,44 @@ const configLines = [
   '',
 ];
 
-afterAll(() => {
+const stubServer = createStubServer();
+
+/** The params the wire tests pass, as the generated methods take them. */
+type WireParams = Record<string, unknown>;
+
+/** A method of the generated client that takes positional arguments and a params object. */
+type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
+
+/** The generated client, as the wire tests reach its resources. */
+interface IGeneratedClient {
+  cards: { search: GeneratedMethod };
+  customers: { cards: { retrieve: GeneratedMethod; setLimit: GeneratedMethod } };
+}
+
+/** The part of the generated `src/client.ts` the wire tests import. */
+interface IGeneratedClientModule {
+  Acme: new (options: { baseURL: string; maxRetries: number }) => IGeneratedClient;
+}
+
+beforeAll(async () => {
+  await stubServer.start();
+});
+
+afterAll(async () => {
+  await stubServer.stop();
   rmSync(temporaryDirectory, { recursive: true, force: true });
 });
+
+/**
+ * Builds the SDK from the spec and the config, writes it, and returns a client pointed at the stub
+ * server, which answers every request with a card.
+ */
+async function startClient(): Promise<IGeneratedClient> {
+  const files = await typeScriptWriter.write(await buildModel(), context);
+  stubServer.reset(() => ({ body: { id: 'k1' } }));
+  const generated = await importGeneratedClient<IGeneratedClientModule>(files, temporaryDirectory);
+  return new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+}
 
 /**
  * Builds the spec's SDK model through the real pipeline.
@@ -244,6 +280,46 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     expect(cards).toContain('/**\n   * Query param:\n   */\n  dry_run?: boolean;');
     expect(cards).toContain('/**\n   * Body param:\n   */\n  amount: number;');
     expect(topLevelCards).toContain('/**\n   * Query param:\n   */\n  page?: number;');
+  });
+
+  it('sends ?page=2 and the body fields only on the wire', async () => {
+    const client = await startClient();
+    const params: WireParams = { page: 2, term: 'visa' };
+
+    await client.cards.search(params);
+
+    expect(stubServer.received).toEqual([
+      { method: 'POST', url: '/cards/search?page=2', body: { term: 'visa' } },
+    ]);
+  });
+
+  it('requests /customers/c1/cards/k1 from both path parameters', async () => {
+    const client = await startClient();
+
+    await client.customers.cards.retrieve('k1', { customer_id: 'c1' });
+
+    expect(stubServer.received).toEqual([
+      { method: 'GET', url: '/customers/c1/cards/k1', body: null },
+    ]);
+  });
+
+  it('sends the path, the query and the body of one params object each to its own place', async () => {
+    const client = await startClient();
+
+    await client.customers.cards.setLimit('k1', {
+      customer_id: 'c1',
+      dry_run: true,
+      amount: 5,
+      note: 'raise',
+    });
+
+    expect(stubServer.received).toEqual([
+      {
+        method: 'POST',
+        url: '/customers/c1/cards/k1/limit?dry_run=true',
+        body: { amount: 5, note: 'raise' },
+      },
+    ]);
   });
 
   it('a header param is still refused, owner F10, F19 (M2)', async () => {
