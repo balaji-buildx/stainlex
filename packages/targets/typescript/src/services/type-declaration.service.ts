@@ -200,7 +200,8 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
 
   /**
    * Reads a method's response type as what holds the inline objects its namespace declares: an
-   * object's properties, or a union itself (its inline object variants are nested types).
+   * object's properties, a union itself (its inline object variants are nested types), or an array
+   * itself (its inline item is the nested `<Response>Item`).
    *
    * @param responseType - the response type.
    * @param specPointer - the method's pointer, which locates a union's findings.
@@ -210,7 +211,10 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     responseType: TypeReference,
     specPointer: string | null,
   ): readonly INestedTypeHolder[] {
-    if (responseType.kind === TypeReferenceKind.union) {
+    if (
+      responseType.kind === TypeReferenceKind.union ||
+      responseType.kind === TypeReferenceKind.array
+    ) {
       return [{ type: responseType, specPointer }];
     }
     return responseType.kind === TypeReferenceKind.object ? responseType.properties : [];

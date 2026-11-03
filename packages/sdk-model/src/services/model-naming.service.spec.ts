@@ -129,10 +129,11 @@ describe('ModelNamingService', () => {
     );
   });
 
-  it('standalone_api drops the type prefix, and use_namespace_in_type_names keeps the ancestors', () => {
+  it('standalone_api keeps only the resource own name, and use_namespace_in_type_names keeps the ancestors', () => {
     const chain = ['messages', 'batches'];
 
-    expect(modelNamingService.resolveTypePrefix(chain, true, true, defaultCasing)).toBe('');
+    expect(modelNamingService.resolveTypePrefix(chain, true, true, defaultCasing)).toBe('Batch');
+    expect(modelNamingService.resolveTypePrefix(chain, true, false, defaultCasing)).toBe('Batch');
     expect(modelNamingService.resolveTypePrefix(chain, false, false, defaultCasing)).toBe('Batch');
     expect(modelNamingService.resolveTypePrefix(chain, false, true, defaultCasing)).toBe(
       'MessageBatch',

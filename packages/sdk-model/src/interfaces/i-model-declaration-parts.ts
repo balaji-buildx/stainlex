@@ -18,7 +18,7 @@ export interface IModelDeclarationParts {
   specPointerService: SpecPointerService;
   /** Evaluates a JSONPath model value in the transforms' dialect. */
   transformTargetService: TransformTargetService;
-  /** Follows each declared reference chain, and fingerprints the schema at its end. */
+  /** Follows each declared reference chain to the schema at its end. */
   typeReferenceService: TypeReferenceService;
   /** Reads each model's deprecation and excluded targets. */
   modelAttributeService: ModelAttributeService;

@@ -14,6 +14,9 @@ import type { NestedTypeNamingService } from './nested-type-naming.service.js';
 /** The first suffix a colliding inferred name gets: `AccountCreateParams2` (UNCONFIRMED, D38). */
 const firstFallbackSuffix = 2;
 
+/** What an array response's inline item adds to the response's name: `ScanListResponseItem`. */
+const arrayResponseItemSuffix = 'Item';
+
 /**
  * Names the inferred types of a method, its params and its response, and keeps every type name of
  * the SDK unique (F7).
@@ -121,8 +124,10 @@ export class MethodTypeNamingService {
 
   /**
    * Names the inline objects nested in a method's response type, when it is written as an
-   * interface (an object with named properties, not nullable and with no extra properties) or as a
-   * union, whose inline object variants are named after the variants.
+   * interface (an object with named properties, not nullable and with no extra properties), as a
+   * union, whose inline object variants are named after the variants, or as an array, whose inline
+   * item is `<Response>Item` (Cloudflare's `ScanBulkCreateResponse.ScanBulkCreateResponseItem`;
+   * erratum 33-R3(2), superseding ruling M30 in part).
    *
    * @param responseType - the response type, or `null`.
    * @param responseTypeName - its inferred name, or `null` when it is a model or absent.
@@ -146,6 +151,13 @@ export class MethodTypeNamingService {
     );
     if (responseType.kind === TypeReferenceKind.union) {
       return this.nestedTypeNamingService.nameNestedType(responseType, responseTypeName, scope, []);
+    }
+    if (responseType.kind === TypeReferenceKind.array) {
+      const itemName = `${responseTypeName}${arrayResponseItemSuffix}`;
+      return {
+        ...responseType,
+        items: this.nestedTypeNamingService.nameNestedType(responseType.items, itemName, scope, []),
+      };
     }
     const isInterface =
       responseType.kind === TypeReferenceKind.object &&

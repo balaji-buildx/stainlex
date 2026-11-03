@@ -150,6 +150,10 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    *
    * @param schema - the schema, as it is written (a `$ref` is not followed).
    * @returns its JSON with every object's keys sorted. Used to compare shapes, never as output.
+   * @remarks
+   * Nothing calls it since a declared model stopped covering inline copies of its schema (erratum
+   * 33-R3(1)). It is kept for the schemas a model's `deduplicate` lists, which Task 36 matches by
+   * shape (ruling R8).
    */
   fingerprintSchema(schema: IOpenApiSchema): string {
     const cached = this.fingerprints.get(schema);
@@ -282,14 +286,6 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (schema['x-stainless-any'] === true) {
       return this.parts.primitiveModelService.toUnknown(schema.nullable === true);
     }
-    const shapeModelName = this.findModelByShape(schema, context, walk);
-    if (shapeModelName !== null) {
-      return {
-        kind: TypeReferenceKind.model,
-        name: shapeModelName,
-        isNullable: schema.nullable === true,
-      };
-    }
     const valueListType = this.parts.enumModelService.buildValueListType(
       schema,
       walk.jsonPointer,
@@ -331,7 +327,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
 
   /**
    * Hands a use of a referenced schema to the normalizer when it is one V2 shares: an object with
-   * properties that is neither `x-stainless-any` nor a copy of a declared model.
+   * properties that is not `x-stainless-any`.
    *
    * @returns the shared type's name under V2; `null` under V1 (which warns) or for another schema.
    */
@@ -341,29 +337,10 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     context: ISchemaContext,
     walk: ISchemaWalk,
   ): string | null {
-    const isShareable =
-      target.properties !== undefined &&
-      target['x-stainless-any'] !== true &&
-      !context.modelNamesByShape.has(this.fingerprintSchema(target));
+    const isShareable = target.properties !== undefined && target['x-stainless-any'] !== true;
     return isShareable
       ? this.parts.normalizerService.shareReference(reference, target, context, walk.jsonPointer)
       : null;
-  }
-
-  /**
-   * Finds the declared model an inline object schema is a copy of, so it is that model (F7). The
-   * schema at the root of a model's own definition is that model, not a use of one.
-   */
-  private findModelByShape(
-    schema: IOpenApiSchema,
-    context: ISchemaContext,
-    walk: ISchemaWalk,
-  ): string | null {
-    const isOwnSchema = walk.jsonPointer === context.ownModelPointer;
-    if (schema.properties === undefined || isOwnSchema || context.modelNamesByShape.size === 0) {
-      return null;
-    }
-    return context.modelNamesByShape.get(this.fingerprintSchema(schema)) ?? null;
   }
 
   /**

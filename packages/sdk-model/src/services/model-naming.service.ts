@@ -122,13 +122,18 @@ export class ModelNamingService {
    * Names the type prefix of a resource's inferred types.
    *
    * @param resourceNames - the resource's snake_case name, after its ancestors' from the top.
-   * @param isStandalone - `standalone_api: true`, which drops the resource and its ancestors.
+   * @param isStandalone - `standalone_api: true`, which drops the resource's ancestors.
    * @param isNamespaced - `use_namespace_in_type_names: true`, which keeps the ancestors.
    * @param casing - the SDK's casing.
-   * @returns each kept name singular and PascalCase, joined: `Account` for `accounts`, or `''`.
+   * @returns each kept name singular and PascalCase, joined: `Account` for `accounts`.
    * @remarks
-   * Without `use_namespace_in_type_names: true` only the resource's own name is kept, as in
-   * Anthropic's `BatchCreateParams` for `messages.batches` (UNCONFIRMED, D38).
+   * - Without `use_namespace_in_type_names: true` only the resource's own name is kept, as in
+   *   Anthropic's `BatchCreateParams` for `messages.batches` (UNCONFIRMED, D38).
+   * - `standalone_api: true` keeps only the resource's own name, even under
+   *   `use_namespace_in_type_names: true`, for every target: Isaacus's TypeScript SDK writes
+   *   `UniversalCreateParams` for the standalone `classifications.universal` (erratum 33-R3(3),
+   *   ruling R16). UNCONFIRMED (D38): the config reference's Go example seems to say otherwise, so
+   *   a later Go writer that differs applies its own rule through its naming hook (D46).
    */
   resolveTypePrefix(
     resourceNames: readonly string[],
@@ -136,10 +141,7 @@ export class ModelNamingService {
     isNamespaced: boolean,
     casing: ICasingModel,
   ): string {
-    if (isStandalone) {
-      return '';
-    }
-    const keptNames = isNamespaced ? resourceNames : resourceNames.slice(-1);
+    const keptNames = isNamespaced && !isStandalone ? resourceNames : resourceNames.slice(-1);
     return keptNames
       .map((name) => this.toPascalCase(this.singularise(name, casing), casing))
       .join('');

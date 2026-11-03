@@ -214,11 +214,23 @@ describe('models and naming (F7)', () => {
     expect(accountsFile).toContain('export type AccountListResponse = Array<Account>;');
   });
 
-  it('f7-acceptance-2: inlining Account with no config change gives byte-identical TypeScript output', async () => {
-    const referenced = await buildFixture();
-    const inlined = await buildFixture('inlined/models.yaml');
+  it('f7-acceptance-2: a declared model covers only $refs to its schema, so inline copies of Account get inferred names, and the SDK compiles', async () => {
+    const { files, shapes } = await buildFixture('inlined/models.yaml');
+    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
 
-    expect(inlined.files).toEqual(referenced.files);
+    expect(shapes).toEqual([]);
+    expect(accountsFile).toMatch(
+      /retrieve\(accountID: string, options\?: RequestOptions\): APIPromise<AccountRetrieveResponse>/,
+    );
+    expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<AccountCreateResponse>/);
+    expect(accountsFile).toContain('export interface AccountRetrieveResponse {');
+    expect(accountsFile).toContain(
+      'export type AccountListResponse = Array<AccountListResponse.AccountListResponseItem>;',
+    );
+    expect(accountsFile).toMatch(
+      /export namespace AccountListResponse \{\s+export interface AccountListResponseItem \{\s+id: string;/,
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
   it('f7-acceptance-3: custom_casings acme pascal ACME renders AcmeClient as ACMEClient', async () => {

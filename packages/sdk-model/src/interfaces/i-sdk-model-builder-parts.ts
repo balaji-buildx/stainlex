@@ -13,7 +13,6 @@ import type { ReadmeExampleService } from '../services/readme-example.service.js
 import type { ModelRecommendationService } from '../services/model-recommendation.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
 import type { SpecBindingService } from '../services/spec-binding.service.js';
-import type { TypeReferenceService } from '../services/type-reference.service.js';
 
 /**
  * The services the builder runs, one per part of the SDK model.
@@ -43,8 +42,6 @@ export interface ISdkModelBuilderParts {
   specBindingService: SpecBindingService;
   /** Builds the client. */
   clientModelService: ClientModelService;
-  /** Fingerprints each declared model's schema, so an inline copy of it is that model. */
-  typeReferenceService: TypeReferenceService;
   /** Hashes the input files' raw bytes. */
   inputHashService: InputHashService;
   /** Answers whether an edition switch the SDK model honours is on (F3). */

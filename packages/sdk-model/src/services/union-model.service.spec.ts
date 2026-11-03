@@ -66,7 +66,6 @@ async function typeUnion(
     modelNamesByReference,
     isVariantTitleFirst: true,
     sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
     direction: null,
     casing: defaultCasing,

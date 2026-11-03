@@ -15,6 +15,12 @@ const componentSchemasSegments = ['components', 'schemas'];
 const jsonPathRoot = '$';
 
 /**
+ * The JMESPath syntax a schema-selecting query holds and a bare schema name does not need: a
+ * sub-expression's `.`, an index or filter's `[`, or a pipe (`components.schemas.Account`).
+ */
+const jmesPathSyntaxPattern = /[.[|]/;
+
+/**
  * Reads the declared models: every `resources.<r>.models` entry, at any depth of `subresources`,
  * then every `x-stainless-model` (F7, F8), with the schema each one names and the attributes its
  * declaration gives.
@@ -22,8 +28,10 @@ const jsonPathRoot = '$';
  * @remarks
  * A model value is a reference (`#/components/schemas/Account`), a bare schema name (`Account`), a
  * JSONPath (`$…`) that must match exactly one schema (else `Model/NotFound`), or the object form.
- * A JMESPath value is not told apart from a bare name, so it is reported as `OAS/ReferenceNotFound`
- * rather than ignored. `type: alias` declares an alias, resolved by `ModelDefinitionService`.
+ * A JMESPath query is valid in Stainless but not honoured yet: a value that names no component
+ * schema and holds JMESPath syntax (`.`, `[` or `|`) is `Config/NotYetHonoured` (Error), and the
+ * model is left out. How Stainless tells a JMESPath value from a bare name is UNCONFIRMED (D38,
+ * erratum 33-R3). `type: alias` declares an alias, resolved by `ModelDefinitionService`.
  *
  * Two declarations with one type name are `Model/DuplicateName` (the later is dropped); two models
  * of one schema are `Model/DuplicateDefinition` (both kept, the first holding the schema's uses).
@@ -187,8 +195,8 @@ export class ModelDeclarationService {
   /**
    * Turns a model's schema value into a canonical reference.
    *
-   * @returns the reference, or `null` when there is no value or a JSONPath does not match exactly
-   *   one schema (`Model/NotFound`).
+   * @returns the reference, or `null` when there is no value, a JSONPath does not match exactly
+   *   one schema (`Model/NotFound`), or the value is a JMESPath query (`Config/NotYetHonoured`).
    */
   private resolveReference(
     source: IModelDeclarationSource,
@@ -203,7 +211,7 @@ export class ModelDeclarationService {
       return value;
     }
     if (!value.startsWith(jsonPathRoot)) {
-      return `#${this.parts.specPointerService.format([...componentSchemasSegments, value])}`;
+      return this.resolveBareName(source, value, context);
     }
     const pointers = this.parts.transformTargetService.selectPointers(
       context.spec.bundledDocument,
@@ -216,6 +224,32 @@ export class ModelDeclarationService {
       return null;
     }
     return `#${pointers[0] ?? ''}`;
+  }
+
+  /**
+   * Turns a bare schema name into its component schema reference, refusing a JMESPath query.
+   *
+   * @returns the reference, or `null` for a value that names no component schema and holds
+   *   JMESPath syntax (`Config/NotYetHonoured`, Error).
+   */
+  private resolveBareName(
+    source: IModelDeclarationSource,
+    value: string,
+    context: IModelDeclarationContext,
+  ): string | null {
+    const isComponentName = context.spec.document.components?.schemas?.[value] !== undefined;
+    if (isComponentName || !jmesPathSyntaxPattern.test(value)) {
+      return `#${this.parts.specPointerService.format([...componentSchemasSegments, value])}`;
+    }
+    context.collector.add({
+      code: 'Config/NotYetHonoured',
+      severity: DiagnosticSeverity.error,
+      message: `The model ${this.parts.modelNamingService.formatModelLink(source.resourcePath, source.configName)} names its schema with the JMESPath query ${value}, which is not honoured yet (F7), so it is left out.`,
+      location: source.location,
+      target: null,
+      fix: 'Name the schema with a #/components/schemas reference, a bare schema name or a JSONPath.',
+    });
+    return null;
   }
 
   /**
@@ -246,22 +280,20 @@ export class ModelDeclarationService {
     return kept;
   }
 
-  /** Reports a model whose schema, by reference or by shape, an earlier model already names. */
+  /**
+   * Reports a model whose schema reference an earlier model already names. A model covers only the
+   * `$ref`s to its own schema, so two models whose schemas are merely equal each keep their own
+   * (erratum 33-R3(1), ruling R8).
+   */
   private reportSharedSchema(
     model: IDeclaredModel,
     earlierModels: readonly IDeclaredModel[],
     context: IModelDeclarationContext,
   ): void {
-    const { typeReferenceService } = this.parts;
-    const shape =
-      model.schema === null ? null : typeReferenceService.fingerprintSchema(model.schema);
     const earlier = earlierModels.find(
-      (candidate) =>
-        candidate.schema !== null &&
-        (candidate.reference === model.reference ||
-          typeReferenceService.fingerprintSchema(candidate.schema) === shape),
+      (candidate) => candidate.reference !== null && candidate.reference === model.reference,
     );
-    if (shape !== null && earlier !== undefined) {
+    if (earlier !== undefined) {
       context.collector.add({
         code: 'Model/DuplicateDefinition',
         severity: DiagnosticSeverity.warning,

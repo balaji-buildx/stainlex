@@ -83,7 +83,6 @@ export function createSdkModelModule(
     modelNamingService,
     resourceTreeService: createResourceTreeService(shared, endpointAccountingService),
     ...createSpecBindingParts(configModule, shared),
-    typeReferenceService: shared.typeReferenceService,
     inputHashService: openapiModule.inputHashService,
     readmeExampleService: new ReadmeExampleService(keyPathService),
     editionService: configModule.editionService,

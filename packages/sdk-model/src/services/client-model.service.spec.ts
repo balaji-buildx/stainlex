@@ -124,7 +124,6 @@ async function buildClient(
       modelNamesByReference: new Map(),
       isVariantTitleFirst: false,
       sharedTypes: null,
-      modelNamesByShape: new Map<string, string>(),
       ownModelPointer: null,
       direction: null,
       casing: defaultCasing,

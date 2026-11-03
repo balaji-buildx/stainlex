@@ -20,15 +20,6 @@ export interface ISchemaContext extends ISpecContext {
    */
   isVariantTitleFirst: boolean;
   /**
-   * The declared models' type names, keyed by the fingerprint of their object schema, so an inline
-   * copy of a model's schema is that model (F7: moving a schema between `$ref` and inline never
-   * renames it).
-   *
-   * @remarks
-   * A lookup only, never iterated (P3). The first model in source order holds a shared fingerprint.
-   */
-  modelNamesByShape: ReadonlyMap<string, string>;
-  /**
    * The JSON pointer of the declared model whose definition is being built, or `null` outside a
    * model definition: the schema there is the model itself, never a use of a model of its shape.
    */

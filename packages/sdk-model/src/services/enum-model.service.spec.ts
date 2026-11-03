@@ -61,7 +61,6 @@ async function typeSchema(schema: IOpenApiSchema): Promise<ITypedSchema> {
     modelNamesByReference: new Map(),
     isVariantTitleFirst: true,
     sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
     direction: null,
     casing: defaultCasing,

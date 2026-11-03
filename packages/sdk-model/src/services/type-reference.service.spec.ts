@@ -75,7 +75,6 @@ async function loadContext(
     modelNamesByReference,
     isVariantTitleFirst: false,
     sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
     direction: null,
     casing: defaultCasing,

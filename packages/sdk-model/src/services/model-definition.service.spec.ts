@@ -132,7 +132,6 @@ async function resolveModels(
     modelNamesByReference: new Map<string, string>(),
     isVariantTitleFirst: false,
     sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
     direction: null,
   });
@@ -226,6 +225,48 @@ describe('ModelDefinitionService', () => {
         'Model/NotFound',
         'The model accounts.ghost $.components.schemas.Ghost matches 0 schemas, and must match exactly one, so it is left out.',
       ],
+    ]);
+  });
+
+  it('reports a JMESPath value as Config/NotYetHonoured, not as a dangling reference, and leaves the model out', async () => {
+    const { declaredModels, diagnostics } = await resolveModels(
+      "      account: 'components.schemas.Account'\n",
+    );
+
+    expect(declaredModels).toEqual([]);
+    expect(diagnostics.map(({ code, severity, message }) => [code, severity, message])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        'error',
+        'The model accounts.account names its schema with the JMESPath query components.schemas.Account, which is not honoured yet (F7), so it is left out.',
+      ],
+    ]);
+  });
+
+  it('gives each of two models with equal schemas only the $refs to its own schema, with no Model/DuplicateDefinition', async () => {
+    const specPath = join(temporaryDirectory, 'equal-shapes.yaml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: Equal shapes, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Account: { type: object, properties: { id: { type: string } } }',
+        '    Ledger: { type: object, properties: { id: { type: string } } }',
+        '',
+      ].join('\n'),
+    );
+    const { declaredModels, diagnostics } = await resolveModels(
+      '      account: Account\n      ledger: Ledger\n',
+      specPath,
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect(declaredModels.map(({ name, reference }) => [name, reference])).toEqual([
+      ['Account', '#/components/schemas/Account'],
+      ['Ledger', '#/components/schemas/Ledger'],
     ]);
   });
 

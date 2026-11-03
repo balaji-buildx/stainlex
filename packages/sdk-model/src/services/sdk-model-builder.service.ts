@@ -137,9 +137,14 @@ export class SdkModelBuilderService {
   }
 
   /**
-   * Builds the context the type-building steps share: the declared models by reference and by
-   * shape (the first in source order holding each), the variant-naming order, and under normalizer
-   * V2 the registry of shared types (D34), which shares the claimed type names.
+   * Builds the context the type-building steps share: the declared models by reference (the first
+   * in source order holding each), the variant-naming order, and under normalizer V2 the registry of
+   * shared types (D34), which shares the claimed type names.
+   *
+   * @remarks
+   * A declared model covers only the `$ref`s to its schema: an inline copy of the schema is not that
+   * model (erratum 33-R3(1), ruling R8, superseding M14). The spec loader keeps `$ref`s as written,
+   * so matching on reference identity sees every use the spec shares.
    */
   private createContext(
     source: ISdkModelSource,
@@ -148,7 +153,7 @@ export class SdkModelBuilderService {
     endpoints: readonly IEndpoint[],
   ): Omit<ISdkModelBuildContext, 'specMethodDeclarations'> {
     const modelsWithSchema = declaredModels.flatMap(({ name, reference, schema }) =>
-      reference === null || schema === null ? [] : [{ name, reference, schema }],
+      reference === null || schema === null ? [] : [{ name, reference }],
     );
     const firstOf = <TKey>(entries: ReadonlyArray<[TKey, string]>): Map<TKey, string> =>
       new Map([...entries].reverse());
@@ -158,14 +163,6 @@ export class SdkModelBuilderService {
       ...declarationContext,
       modelNamesByReference: firstOf(
         modelsWithSchema.map(({ name, reference }) => [reference, name]),
-      ),
-      modelNamesByShape: firstOf(
-        modelsWithSchema
-          .filter(({ schema }) => schema.properties !== undefined)
-          .map(({ name, schema }) => [
-            this.parts.typeReferenceService.fingerprintSchema(schema),
-            name,
-          ]),
       ),
       ownModelPointer: null,
       direction: null,

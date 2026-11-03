@@ -23,13 +23,16 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
 - **Declared models.** `resources.<r>.models.<name>` binds a name to one schema. Every method that uses
   the schema then shares that one type, instead of each getting its own inline copy.
   - The value is a schema string: `"#/components/schemas/Card"`, the bare `Card`, or a JSONPath/JMESPath
-    query that matches exactly one schema.
+    query that matches exactly one schema. Stainlex does not honour a JMESPath query yet: a value that
+    names no component schema and holds `.`, `[` or `|` is `Config/NotYetHonoured` (Error). How
+    Stainless tells a JMESPath value from a bare name is UNCONFIRMED (erratum 33-R3).
   - Alternatively, the value is a model object with `openapi_uri` (required), `deduplicate`,
     `force_generation` (default false), `force_params_generation`, `param_model`, `skip`, `only` and
     `deprecated`.
   - `$shared` models are for types used across resources ([F6](f06-resources-and-methods.md)).
-  - Declaring a model fixes its name, so moving a schema between `$ref` and inline in the spec never
-    renames it.
+  - A declared model covers only the `$ref`s to its schema. An inline copy of the schema is an inline
+    type with its inferred name, unless the model's `deduplicate` lists it (erratum 33-R3(1), ruling
+    R8; Stainless's config reference).
 - **Alias models.** `type: alias, to: <resource>.<model>` re-exports a model under a second name, and
   the target may be in another resource. Targets that cannot express an alias raise their own code, such
   as `Java/UnsupportedAliasModel` (Error).
@@ -54,7 +57,10 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
     - nested types under their parent
   - The exact Stainless derivation is UNCONFIRMED. It is observed in generated `api.md` files, e.g.
     `CompletionCreateParams`.
-  - `standalone_api: true` drops resource and ancestor prefixes from a resource's type names.
+  - `standalone_api: true` drops the ancestors' names from a resource's type names and keeps its own,
+    even under `use_namespace_in_type_names: true`, as Isaacus's `UniversalCreateParams` shows
+    (erratum 33-R3(3), ruling R16; UNCONFIRMED, since the config reference's Go example seems to
+    disagree).
   - `use_namespace_in_type_names` controls ancestor prefixes on params and unnamed response types.
   - When no name can be inferred, a placeholder is used and `Schema/CannotInferName` (Warning) is
     raised.
@@ -112,15 +118,18 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
   never depends on traversal order or hash order.
 
 **Builder's rulings (M1a task 16, D38).** Each is UNCONFIRMED until a Stainless source settles it.
-- Moving a schema between `$ref` and inline never renames it: an inline object schema equal to a declared
-  model's schema (same JSON, key order aside) is that model.
+- ~~Moving a schema between `$ref` and inline never renames it.~~ Superseded by erratum 33-R3(1): a
+  model covers only `$ref`s to its schema (M14 superseded; `deduplicate` lists copies, M1b task 36).
 - Without `use_namespace_in_type_names: true`, only a resource's own name prefixes its inferred types, as in
   Anthropic's `BatchCreateParams` for `messages.batches`.
 - A `Name/Collision` fallback appends the next free number from 2 (`AccountCreateParams2`).
 - The `Schema/CannotInferName` placeholder is `Unnamed<Role>` (`UnnamedParams`, `UnnamedResponse`).
 - A nested type is named for the property that holds it, under its parent (`AccountCreateParams.Address` in
   TypeScript); an array property's item is named for the property's singular (`scopes` gives `Scope`, as
-  OpenAI's `ChatCompletion.Choice`). A map, an object in a union and an array response's item stay inline.
+  OpenAI's `ChatCompletion.Choice`). A map stays inline. An array response's inline item is
+  `<Response>Item`, a member of the response type (Cloudflare's
+  `ScanBulkCreateResponse.ScanBulkCreateResponseItem`; erratum 33-R3(2), superseding M30 in part), and
+  an inline object in a union is a member named for its variant (erratum 27-R2).
 - A nested name a sibling or an ancestor already has gets the same numbered fallback, with `Name/Collision`
   (`scope` and `scopes` give `Scope` and `Scope2`; an `address` inside model `Address` gives `Address2`).
   So does a nested name equal to a global type the writer names in members (TypeScript's `Array`, `Record`).
@@ -176,7 +185,11 @@ source settles it.
 **Acceptance**
 1. Declaring `accounts.models.account: Account` makes `retrieve`, `create` and `list` all return the
    same `Account` type in every target.
-2. Inlining `Account` in the spec, with no config change, produces byte-identical output.
+2. A declared model covers only `$ref`s to its schema: inlining `Account` in the spec, with no config
+   change, gives each inline copy its inferred name (`AccountRetrieveResponse`, and
+   `AccountListResponse.AccountListResponseItem` for the list's item). Listing the copies in
+   `deduplicate` restores the output of the `$ref`'d spec (M1b task 36). This replaces "byte-identical
+   output", which rested on ruling M14 (erratum 33-R3(1)).
 3. `custom_casings: {acme: {pascal: ACME}}` renders `AcmeClient` as `ACMEClient`.
 4. A union whose variants carry `title: Card` and `title: Bank` gets variants named `Card` and `Bank`
    under edition `2026-02-23`, and the ref names under `prefer_title_over_refnames: false`.
