@@ -11,8 +11,15 @@ import type { IMockServerHandle } from '../interfaces/i-mock-server-handle.js';
 import type { IPrismProcess } from '../interfaces/i-prism-process.js';
 import type { IMockServer } from '../ports/mock-server.port.js';
 
-/** How long Prism has to answer a request before the start is given up. */
-const startLimitMs = 10_000;
+/**
+ * How long one start of Prism has to answer a request before it is given up: stainlex's own value,
+ * of the order of `remoteReferenceLimits.timeoutMs`, so a loaded CI runner does not fail a target's
+ * check step for a slow start (review I7, ruling F-a).
+ */
+const startLimitMs = 30_000;
+
+/** How many times Prism is started before the start fails: once, then one retry (ruling F-a). */
+const startAttempts = 2;
 
 /** The pause between two readiness probes. */
 const probeIntervalMs = 100;
@@ -67,28 +74,34 @@ export class PrismMockServer implements IMockServer {
    * @param port - the port, on `127.0.0.1`.
    * @returns a handle that stops the process.
    * @throws MockServerStartException when the spec file is missing, the port already accepts
-   *   connections, Prism cannot be found, Prism exits during start-up or does not answer within 10 s.
+   *   connections, Prism cannot be found, or both starts fail: Prism exits during start-up or does
+   *   not answer within 30 s.
+   * @remarks
+   * A start that fails is retried once, after the port is checked again, so one slow start on a
+   * loaded machine does not fail the run. The error names the last start's reason and output.
    */
   async start(specPath: string, port: number): Promise<IMockServerHandle> {
     if (!existsSync(specPath)) {
       throw new MockServerStartException(port, `the spec file ${specPath} does not exist`);
     }
-    if (await this.isPortInUse(port)) {
-      throw new MockServerStartException(port, 'something is already listening on that port');
-    }
-    const prism = this.launch(specPath, port);
     const baseUrl = `http://${mockServerHost}:${port}`;
-    const failure = await this.waitUntilAnswering(baseUrl, prism);
-    if (failure !== null) {
+    let failure = '';
+    for (let attempt = 1; attempt <= startAttempts; attempt += 1) {
+      if (await this.isPortInUse(port)) {
+        throw new MockServerStartException(port, 'something is already listening on that port');
+      }
+      const prism = this.launch(specPath, port);
+      const reason = await this.waitUntilAnswering(baseUrl, prism);
+      if (reason === null) {
+        return { baseUrl, stop: (): Promise<void> => this.terminate(prism) };
+      }
       await this.terminate(prism);
-      throw new MockServerStartException(port, `${failure}\n${prism.readOutputTail()}`.trimEnd());
+      failure = `${reason}\n${prism.readOutputTail()}`.trimEnd();
     }
-    return {
-      baseUrl,
-      stop: async (): Promise<void> => {
-        await this.terminate(prism);
-      },
-    };
+    throw new MockServerStartException(
+      port,
+      `Prism did not start after ${String(startAttempts)} attempts. ${failure}`,
+    );
   }
 
   /**
