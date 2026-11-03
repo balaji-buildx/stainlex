@@ -46,6 +46,12 @@ export interface IObjectTypeReference {
    */
   nestedName: INestedTypeNameModel | null;
   /**
+   * `x-stainless-typescript-use-array-suffix` on its schema: as an array's item, its nested name is
+   * the property's singular plus `Item` (`requests` gives `RequestItem`; Cloudflare's
+   * `Request.RequestItem`, erratum 33-R2). Kept for SDKs that already export such names.
+   */
+  hasArraySuffix: boolean;
+  /**
    * The `x-stainless-naming` overrides of the schema it is typed from, in the order the spec writes
    * them (F7, F8; erratum 33-R1). Every target's entries are carried (D31); each writer acts on its
    * own, or refuses them. Empty for the root of a declared model's type, whose model carries them.

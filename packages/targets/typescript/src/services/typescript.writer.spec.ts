@@ -142,6 +142,7 @@ function mapOf(valueType: TypeReference): TypeReference {
     isEmptyObject: false,
     nestedName: null,
     namingOverrides: [],
+    hasArraySuffix: false,
   };
 }
 

@@ -216,10 +216,10 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
     },
   },
   {
-    // F21 (M1b) writes the Item suffix; the TypeScript writer refuses it until then.
+    // On an inline array item (erratum 33-R2); on a declared model it is not honoured.
     name: 'x-stainless-typescript-use-array-suffix',
     assertField: (model): void => {
-      expect(findWidget(model).hasArraySuffix).toBe(true);
+      expect(typeOf(model, 'parts')).toMatchObject({ items: { hasArraySuffix: true } });
     },
   },
   {

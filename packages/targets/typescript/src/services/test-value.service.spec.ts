@@ -180,6 +180,7 @@ describe('TestValueService', () => {
         nestedName: null,
         isNullable: false,
         namingOverrides: [],
+        hasArraySuffix: false,
       },
       namingOverrides: [],
     });
@@ -266,6 +267,7 @@ describe('TestValueService', () => {
       nestedName: null,
       isNullable: false,
       namingOverrides: [],
+      hasArraySuffix: false,
       ...overrides,
     });
 

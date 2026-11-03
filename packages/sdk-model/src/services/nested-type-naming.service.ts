@@ -16,6 +16,12 @@ const firstFallbackSuffix = 2;
 const typeStartPattern = /^[A-Za-z_$]/;
 
 /**
+ * The word `x-stainless-typescript-use-array-suffix` adds to an array item's name, as a snake_case
+ * word so the casing applies to it: `request` gives `RequestItem` (erratum 33-R2).
+ */
+const arraySuffixWord = '_item';
+
+/**
  * Names the inline objects nested in a named type (F7: nested types under their parent,
  * `<Parent><Property>`), never with a name that would clash.
  *
@@ -77,7 +83,8 @@ export class NestedTypeNamingService {
    * @param takenNames - the names the owner's other nested types already have, which this one joins.
    * @returns the type with each nested object's `nestedName` set. An array item is named after the
    *   property's singular (`scopes` gives `Scope`; UNCONFIRMED, D38, as OpenAI's
-   *   `ChatCompletion.Choice`). A name a sibling or an ancestor already has, or one a writer reserves
+   *   `ChatCompletion.Choice`), plus `Item` when the item's schema has
+   *   `x-stainless-typescript-use-array-suffix` (`Request.RequestItem`, erratum 33-R2). A name a sibling or an ancestor already has, or one a writer reserves
    *   for members (`scope.reservedTypeNames`), would make the nested type clash, be unreachable
    *   or hide the global, so the next free `<name><n>` from 2 is used, with `Name/Collision`. An
    *   inline object that is a union's variant is named after the variant (`Parent.Card`), as written
@@ -91,7 +98,9 @@ export class NestedTypeNamingService {
     takenNames: string[],
   ): TypeReference {
     if (type.kind === TypeReferenceKind.array) {
-      const itemName = this.modelNamingService.singularise(wireName, scope.casing);
+      const singular = this.modelNamingService.singularise(wireName, scope.casing);
+      const hasSuffix = type.items.kind === TypeReferenceKind.object && type.items.hasArraySuffix;
+      const itemName = hasSuffix ? `${singular}${arraySuffixWord}` : singular;
       return { ...type, items: this.nameNestedType(type.items, itemName, scope, takenNames) };
     }
     if (type.kind === TypeReferenceKind.union) {

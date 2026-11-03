@@ -51,6 +51,7 @@ const emptyObject: IObjectTypeReference = {
   isNullable: false,
   nestedName: null,
   namingOverrides: [],
+  hasArraySuffix: false,
 };
 
 /** Builds a property of the given type, required unless `isRequired` is `false`. */
@@ -146,7 +147,6 @@ describe('IndexSignatureService', () => {
       paramsModelName: null,
       excludedTargets: [],
       isForced: false,
-      hasArraySuffix: false,
       keepsGoParamsName: false,
       namingOverrides: [],
     };

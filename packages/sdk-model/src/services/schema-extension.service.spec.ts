@@ -110,6 +110,41 @@ function namingFindings(diagnostics: readonly IDiagnostic[]): Array<[string, str
     .map(({ code, severity, location }) => [code, severity, location.spec?.jsonPointer ?? '']);
 }
 
+describe('SchemaExtensionService: x-stainless-typescript-use-array-suffix (F21; erratum 33-R2)', () => {
+  it('marks the inline array item that carries it, with no Config/NotYetHonoured', async () => {
+    const spec = anthropicPlacementsSpec.replace(
+      '            oneOf: [{ type: string }, { type: integer }]\n',
+      [
+        '            type: object',
+        '            x-stainless-typescript-use-array-suffix: true',
+        '            properties: { tokens: { type: integer } }',
+        '',
+      ].join('\n'),
+    );
+    const { model, diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
+    expect(typeOf(model, 'usage')).toMatchObject({
+      kind: TypeReferenceKind.array,
+      items: { kind: TypeReferenceKind.object, hasArraySuffix: true },
+    });
+  });
+
+  it('is Config/NotYetHonoured on a declared model, whose name the config gives', async () => {
+    const spec = anthropicPlacementsSpec.replace(
+      '      x-stainless-naming: { go: { model_name: StartEvent } }\n',
+      '      x-stainless-typescript-use-array-suffix: true\n',
+    );
+    const { diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual(['/components/schemas/StartEvent/x-stainless-typescript-use-array-suffix']);
+  });
+});
+
 describe('SchemaExtensionService: x-stainless-naming on schemas (F7, F8; erratum 33-R1)', () => {
   it("the Anthropic spec's naming entries raise no Config/NotYetHonoured, each carried by its type, its union variant or its model", async () => {
     const { model, diagnostics } = await buildInlineSdkModel(anthropicPlacementsSpec, blocksConfig);

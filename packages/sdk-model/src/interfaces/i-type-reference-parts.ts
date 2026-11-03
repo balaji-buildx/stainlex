@@ -18,7 +18,7 @@ export interface ITypeReferenceParts {
   specPointerService: SpecPointerService;
   /** Raises the schema findings once per schema. */
   schemaDiagnosticService: SchemaDiagnosticService;
-  /** Hands each schema's naming overrides to the type built from it. */
+  /** Hands each schema's extensions, its naming overrides and array suffix, to its type. */
   schemaExtensionService: SchemaExtensionService;
   /** Types a `const` or an `enum`. */
   enumModelService: EnumModelService;

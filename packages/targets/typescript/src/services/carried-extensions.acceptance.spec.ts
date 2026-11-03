@@ -11,6 +11,7 @@ import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -45,6 +46,8 @@ interface ISpecExtensions {
   widgetTags?: string;
   /** Lines added to the `Widget.shape` union property, indented ten spaces. */
   widgetShape?: string;
+  /** More `Widget` properties, after `shape`, indented eight spaces. */
+  widgetProperties?: string;
   /** Lines added to the `Gadget` schema, a declared model no method uses, indented six spaces. */
   gadget?: string;
 }
@@ -81,7 +84,7 @@ ${extensions.widgetKind ?? ''}        tags:
           items: { type: string }
 ${extensions.widgetTags ?? ''}        shape:
           anyOf: [{ type: string }, { type: integer }]
-${extensions.widgetShape ?? ''}    Gadget:
+${extensions.widgetShape ?? ''}${extensions.widgetProperties ?? ''}    Gadget:
       type: object
 ${extensions.gadget ?? ''}      properties:
         id: { type: string }
@@ -222,6 +225,34 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
     expect(await typeScriptWriter.write(model, context)).toEqual(plain);
   });
 
+  it('the array suffix names an item its singular plus Item: Request.RequestItem, and the SDK compiles', async () => {
+    const model = await buildModel(
+      widgetSpec({
+        widgetProperties: [
+          '        request:',
+          '          type: object',
+          '          properties:',
+          '            requests:',
+          '              type: array',
+          '              items:',
+          '                type: object',
+          '                x-stainless-typescript-use-array-suffix: true',
+          '                properties: { url: { type: string } }',
+          '',
+        ].join('\n'),
+      }),
+    );
+    const files = await typeScriptWriter.write(model, context);
+    const widgets = files.find(({ path }) => path === 'src/resources/widgets.ts')?.content ?? '';
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(widgets).toContain('requests?: Array<Widget.Request.RequestItem>;');
+    expect(widgets).toMatch(
+      /export namespace Request \{\s+export interface RequestItem \{\s+url\?: string;/,
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
   it('lists nothing on a model TypeScript does not write', async () => {
     const plain = await writeWidgets({});
     const excluded = await writeWidgets({
@@ -257,12 +288,6 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
       { pageSize: '          x-stainless-useDefault: true\n', pageSizeSchema: ', default: 20' },
       UnwritableShapeKind.sentDefault,
       'F19 (M1b)',
-    ],
-    [
-      'the legacy array suffix',
-      { widget: '      x-stainless-typescript-use-array-suffix: true\n' },
-      UnwritableShapeKind.arraySuffix,
-      'F21 (M1b)',
     ],
     [
       'a media type kept from TypeScript',

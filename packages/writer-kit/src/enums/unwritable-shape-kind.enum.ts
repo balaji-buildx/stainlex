@@ -41,8 +41,6 @@ export enum UnwritableShapeKind {
   intersection = 'intersection',
   /** A declared model whose schema is another model: not an object and not a type alias. */
   nonObjectModel = 'nonObjectModel',
-  /** A model with the legacy array suffix (`x-stainless-typescript-use-array-suffix`). */
-  arraySuffix = 'arraySuffix',
   /** A nested type that would hide a model of the same name inside its namespace. */
   hiddenModel = 'hiddenModel',
   /** A written type that uses a model the target leaves out. */

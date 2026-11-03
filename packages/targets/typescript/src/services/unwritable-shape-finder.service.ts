@@ -229,27 +229,15 @@ export class UnwritableShapeFinderService {
   }
 
   /**
-   * Lists what a written model cannot be written with: the legacy array
-   * suffix (F21; UNCONFIRMED, D38: whether it renames a declared model is not documented, so any
-   * written one is listed), the TypeScript naming overrides TypeScript refuses (F7), and, for a
-   * model that is no alias, a schema that is another model or an empty object, what a type alias of
-   * an enum, constant, primitive, array or union cannot hold, the parts an interface would drop,
-   * and its properties' types.
+   * Lists what a written model cannot be written with: the TypeScript naming overrides TypeScript
+   * refuses (F7), and, for a model that is no alias, a schema that is another model or an empty
+   * object, what a type alias of an enum, constant, primitive, array or union cannot hold, the parts
+   * an interface would drop, and its properties' types.
    */
   private listModelShapes(definition: IModelDefinition, scope: ITypeScope): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
     const specPointer = definition.specPointer === '' ? null : definition.specPointer;
-    const carried: Array<[UnwritableShapeKind, boolean, string]> = [
-      [
-        UnwritableShapeKind.arraySuffix,
-        definition.hasArraySuffix,
-        'x-stainless-typescript-use-array-suffix',
-      ],
-    ];
     return [
-      ...carried.flatMap(([kind, isPresent, reason]) =>
-        isPresent ? [toUnwritableShape(kind, specPointer, `${subject}: ${reason}`)] : [],
-      ),
       ...this.parts.namingOverrideService.listModelShapes(definition),
       ...(definition.aliasOf === null
         ? this.listModelBodyShapes(definition, subject, specPointer, scope)

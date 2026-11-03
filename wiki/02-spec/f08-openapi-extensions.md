@@ -62,7 +62,7 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
 | `x-stainless-pagination-property` | Property in a pagination scheme | `{purpose, from_header?, is_top_level_array?, required?}` | Assigns a pagination purpose | [F13](f13-pagination.md) |
 | `x-stainless-useDefault` | Parameter (top-level) | bool | Sends the schema `default` when the caller omits the value | F19 |
 | `x-stainless-soft-required` | Parameter | bool | Required in the signature, not enforced on the wire | F6 |
-| `x-stainless-typescript-use-array-suffix` | Schema | `true` | Legacy: appends `Item` to a type used in an array | [F21](f21-typescript.md) |
+| `x-stainless-typescript-use-array-suffix` | Schema | `true` | Legacy: appends `Item` to a type used in an array (an inline item; on a declared model not honoured, erratum 33-R2) | [F21](f21-typescript.md) |
 | `x-stainless-go-rename-response-model` | Schema | `true` | Keeps a model's earlier Go name once it appears in responses; advised by `Go/AddedParamsSuffix` (S9) | [F23](f23-go.md) |
 | `x-stainless-only` | Media Type Object | language list | Restricts that content type to the listed languages | F8 |
 | `x-stainless-snippets` | Operation | language → snippet | Hand-written snippets override the generated docs examples | [F36](f36-code-samples.md) |
@@ -121,8 +121,11 @@ an SDK-model field, the config winning where both set one (`OAS/ExtensionOverrid
 `x-stainless-auth`, `Model/DuplicateDefinition` for a model, `Method/XStainlessAlreadyConfigured`
 for a method). The Go, Terraform, snippet and example fields are carried only ([D31](../06-decisions/decision-log-phase-1.md)).
 A field that would change TypeScript output before its owner lands is refused by the TypeScript
-writer: the auth keyword (F11), an empty object and a sent default (F19), the array suffix (F21),
-and a request media type `x-stainless-only` keeps from TypeScript. `x-stainless-naming` is read on
+writer: the auth keyword (F11), an empty object and a sent default (F19), and a request media type
+`x-stainless-only` keeps from TypeScript. The array suffix is read on any schema that is not a
+declared model's: an inline array item is named its property's singular plus `Item`
+(`Request.RequestItem`, erratum 33-R2, ruling R15). On a declared model, whose name the config
+gives, its effect is UNCONFIRMED, so it is `Config/NotYetHonoured`. `x-stainless-naming` is read on
 any schema and carried by the type, union variant or model built from it (M1b task 33). A
 `typescript` `type_name` on a declared model renames it in TypeScript; every other TypeScript
 override is refused, owner F7 (M2). An override nothing can carry, such as one on a string
@@ -156,8 +159,8 @@ Still to build:
 - acceptance 4, which needs the Go target ([F23](f23-go.md));
 - the behaviour each carried field triggers, on its owner's page (F11, F13, F19, F21, F23, F29, F36,
   F45), and the TypeScript naming overrides other than a model's `type_name` (F7, M2);
-- `x-stainless-only` on a response media type, and the array suffix and Go rename on a schema that
-  is not a declared model;
+- `x-stainless-only` on a response media type, the Go rename on a schema that is not a declared
+  model, and the array suffix on a declared model;
 - the operation placement of `x-stainless-deprecation-message`, the model extensions on a schema
   that is not a declared model, and `x-stainless-param` as `false` or on a parameter;
 - the `x-stainless-pagination-property` keys other than `purpose`, and request-body Terraform

@@ -64,11 +64,6 @@ export interface IModelDefinition {
   /** `force_generation: true`: the model is generated even when no endpoint uses it. */
   isForced: boolean;
   /**
-   * `x-stainless-typescript-use-array-suffix`: the legacy `Item` suffix where the model is an array
-   * element (F21, M1b).
-   */
-  hasArraySuffix: boolean;
-  /**
    * `x-stainless-go-rename-response-model`: the model keeps its earlier Go name once it appears in
    * responses (F23; D31: carried only).
    */

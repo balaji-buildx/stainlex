@@ -142,6 +142,7 @@ describe('TypeReferenceService', () => {
         },
       ],
       namingOverrides: [],
+      hasArraySuffix: false,
     });
   });
 
@@ -199,6 +200,7 @@ describe('TypeReferenceService', () => {
         },
       ],
       namingOverrides: [],
+      hasArraySuffix: false,
     });
     expect(context.collector.list().map(({ code, severity }) => [code, severity])).toEqual([
       ['Schema/RecursiveMustBeModel', DiagnosticSeverity.error],

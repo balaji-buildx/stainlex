@@ -378,7 +378,6 @@ describe('ModelDefinitionService', () => {
         paramsModelName: null,
         excludedTargets: [],
         isForced: false,
-        hasArraySuffix: false,
         keepsGoParamsName: false,
         namingOverrides: [],
         properties: [

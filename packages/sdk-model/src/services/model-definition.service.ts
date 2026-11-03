@@ -138,16 +138,15 @@ export class ModelDefinitionService {
   }
 
   /**
-   * Reads the extensions a declared model's schema hands on for later features (F8, D31): the
-   * legacy array suffix (F21), the Go name it keeps (F23) and its naming overrides (F7).
+   * Reads the extensions a declared model's schema hands on for later features (F8, D31): the Go
+   * name it keeps (F23) and its naming overrides (F7).
    */
   private readCarriedExtensions(
     declaredModel: IDeclaredModel,
     context: ISchemaContext,
-  ): Pick<IModelDefinition, 'hasArraySuffix' | 'keepsGoParamsName' | 'namingOverrides'> {
+  ): Pick<IModelDefinition, 'keepsGoParamsName' | 'namingOverrides'> {
     const { schema, reference } = declaredModel;
     return {
-      hasArraySuffix: schema?.['x-stainless-typescript-use-array-suffix'] === true,
       keepsGoParamsName: schema?.['x-stainless-go-rename-response-model'] === true,
       namingOverrides:
         reference === null || schema === null

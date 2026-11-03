@@ -62,7 +62,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     const walk = this.startWalk(location);
     if (node !== undefined && typeof node !== 'boolean' && node.$ref !== undefined) {
       const type = this.buildFromReference(node, context, walk, false);
-      return this.parts.schemaExtensionService.applyNamingOverrides(
+      return this.parts.schemaExtensionService.applySchemaExtensions(
         type,
         node,
         walk.jsonPointer,
@@ -215,7 +215,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       node.$ref === undefined
         ? this.buildFromSchema(node, context, walk)
         : this.buildFromReference(node, context, walk, true);
-    return this.parts.schemaExtensionService.applyNamingOverrides(
+    return this.parts.schemaExtensionService.applySchemaExtensions(
       type,
       node,
       walk.jsonPointer,

@@ -336,6 +336,7 @@ describe('EndpointTestFileService', () => {
       nestedName: null,
       isEmptyObject: false,
       namingOverrides: [],
+      hasArraySuffix: false,
     };
     const { model, resource } = buildThingsModel([
       buildMethod('make', [
@@ -386,7 +387,6 @@ describe('EndpointTestFileService', () => {
       paramsModelName: null,
       excludedTargets: [],
       isForced: false,
-      hasArraySuffix: false,
       keepsGoParamsName: false,
       namingOverrides: [],
       properties: [

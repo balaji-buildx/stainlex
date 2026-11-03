@@ -106,7 +106,6 @@ function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinit
     paramsModelName: null,
     excludedTargets: [],
     isForced: false,
-    hasArraySuffix: false,
     keepsGoParamsName: false,
     namingOverrides: [],
   };
@@ -122,6 +121,7 @@ const emptyObject: IObjectTypeReference = {
   isNullable: false,
   nestedName: null,
   namingOverrides: [],
+  hasArraySuffix: false,
 };
 
 /**

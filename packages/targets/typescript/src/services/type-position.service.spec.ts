@@ -77,7 +77,6 @@ function buildModel(
     paramsModelName,
     excludedTargets: [],
     isForced: false,
-    hasArraySuffix: false,
     keepsGoParamsName: false,
     namingOverrides: [],
   };
@@ -100,6 +99,7 @@ const inlineObject: IObjectTypeReference = {
   isNullable: false,
   nestedName: null,
   namingOverrides: [],
+  hasArraySuffix: false,
 };
 
 describe('TypePositionService and the types written in a position (F7, F21)', () => {

@@ -20,13 +20,15 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  *   and reads `x-stainless-auth` (config winning), and carries every other catalogued extension
  *   into a model field (D31: the Go, Terraform and docs fields are carried only, and a writer
  *   refuses a field that would change its output before its owner lands). `x-stainless-only` is
- *   carried on a request body's media types; `x-stainless-typescript-use-array-suffix` and
- *   `x-stainless-go-rename-response-model` on a declared model. Elsewhere those three stay not
- *   honoured, as do the operation placement of `x-stainless-deprecation-message`, the model
- *   extensions on a schema that is not a declared model, and `x-stainless-param` beyond a params
- *   type name.
+ *   carried on a request body's media types; `x-stainless-go-rename-response-model` on a declared
+ *   model. Elsewhere those two stay not honoured, as do the operation placement of
+ *   `x-stainless-deprecation-message`, the model extensions on a schema that is not a declared
+ *   model, and `x-stainless-param` beyond a params type name.
  * - Task 33 (F7) reads `x-stainless-naming` on any schema, where a type, a union variant or a model
- *   carries it (erratum 33-R1); the catalogue places it on schemas only.
+ *   carries it (erratum 33-R1); the catalogue places it on schemas only. It reads
+ *   `x-stainless-typescript-use-array-suffix` on any schema that is not a declared model's, where
+ *   it names an inline array item (erratum 33-R2). On a declared model, whose name the config
+ *   gives, its effect is UNCONFIRMED, so it stays not honoured there.
  */
 export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-any', scope: HonouredExtensionScope.anywhere },
@@ -51,7 +53,7 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-useDefault', scope: HonouredExtensionScope.anywhere },
   {
     name: 'x-stainless-typescript-use-array-suffix',
-    scope: HonouredExtensionScope.declaredModelSchema,
+    scope: HonouredExtensionScope.undeclaredSchema,
   },
   {
     name: 'x-stainless-go-rename-response-model',

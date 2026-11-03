@@ -73,6 +73,7 @@ function buildObject(properties: readonly IPropertyModel[]): IObjectTypeReferenc
     isNullable: false,
     nestedName: null,
     isEmptyObject: false,
+    hasArraySuffix: false,
   };
 }
 

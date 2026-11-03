@@ -60,7 +60,9 @@ implementation of the [target contract](f20-target-contract.md).
   `migrated_version` generate `MIGRATION.md` describing the move.
 - **Legacy naming.** The `x-stainless-typescript-use-array-suffix` extension, owned by
   [F8](f08-openapi-extensions.md), must be honoured exactly here, because SDKs that used it already
-  export those names.
+  export those names. M1b task 33 names an inline array item that carries it as its property's
+  singular plus `Item` (Cloudflare's `Request.RequestItem`; erratum 33-R2). On a declared model it
+  is `Config/NotYetHonoured`, because no source shows what it does to a name the config gives.
 - **MCP server.** `options.mcp_server` adds `packages/mcp-server`; it is specified by
   [F31](f31-mcp-server.md).
 

@@ -24,8 +24,8 @@ const unionVariantPointerPattern = /\/(?:oneOf|anyOf)\/\d+$/;
 const writtenTarget: keyof ITargetsConfig = 'typescript';
 
 /**
- * Reads the extensions any schema carries, wherever it sits (F7, F8): today `x-stainless-naming`,
- * the per-language name overrides.
+ * Reads the extensions any schema carries, wherever it sits (F7, F8, F21): `x-stainless-naming`, the
+ * per-language name overrides, and `x-stainless-typescript-use-array-suffix`.
  *
  * @remarks
  * - `x-stainless-naming` maps a language to a mapping of name category to name. A key that is not a
@@ -40,6 +40,11 @@ const writtenTarget: keyof ITargetsConfig = 'typescript';
  *   enum or array; else the union variant it is (a `$ref`, a constant or a scalar variant); else
  *   nothing, and they are `Config/NotYetHonoured`, never dropped (P1). The root of a declared
  *   model's type leaves them to the model.
+ * - `x-stainless-typescript-use-array-suffix` marks the object built from its schema, so as an
+ *   array's item it is named its property's singular plus `Item` (Cloudflare's `Request.RequestItem`;
+ *   erratum 33-R2, ruling R15). On another kind of schema nothing is named, so it changes nothing.
+ *   On a declared model's schema its effect is UNCONFIRMED, and the extension scan reports it as
+ *   not honoured there.
  */
 export class SchemaExtensionService {
   /**
@@ -85,6 +90,30 @@ export class SchemaExtensionService {
   }
 
   /**
+   * Hands a schema's extensions to the type built from it: its naming overrides, when that type
+   * carries them, and the array suffix, when it is an object.
+   *
+   * @param type - the type built from the schema.
+   * @param node - the schema as written; a `$ref` here names another schema's type.
+   * @param jsonPointer - where the schema is written.
+   * @param context - the schema context, whose `ownModelPointer` is a declared model's root.
+   * @returns the type, with what the schema's extensions say about it.
+   */
+  applySchemaExtensions(
+    type: TypeReference,
+    node: OpenApiSchemaNode,
+    jsonPointer: string,
+    context: ISchemaContext,
+  ): TypeReference {
+    const named = this.applyNamingOverrides(type, node, jsonPointer, context);
+    const hasArraySuffix =
+      typeof node === 'object' && node['x-stainless-typescript-use-array-suffix'] === true;
+    return hasArraySuffix && !this.isReference(node) && named.kind === TypeReferenceKind.object
+      ? { ...named, hasArraySuffix }
+      : named;
+  }
+
+  /**
    * Hands a schema's naming overrides to the type built from it, when that type carries them.
    *
    * @param type - the type built from the schema.
@@ -97,7 +126,7 @@ export class SchemaExtensionService {
    *   override nothing carries is `Config/NotYetHonoured`: an Error when it names TypeScript, whose
    *   output it would change, else a Note.
    */
-  applyNamingOverrides(
+  private applyNamingOverrides(
     type: TypeReference,
     node: OpenApiSchemaNode,
     jsonPointer: string,
