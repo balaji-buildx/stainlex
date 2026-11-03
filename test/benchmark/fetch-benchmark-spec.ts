@@ -11,7 +11,10 @@ import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import reference from './benchmark-reference.json' with { type: 'json' };
+import referenceJson from './benchmark-reference.json' with { type: 'json' };
+import type { IBenchmarkReference } from './interfaces/i-benchmark-reference.js';
+
+const reference: IBenchmarkReference = referenceJson;
 
 /** Where the spec is kept: git-ignored, because the spec is a third party's and is never committed. */
 const cacheDirectory = fileURLToPath(new URL('.cache/', import.meta.url));

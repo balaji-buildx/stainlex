@@ -26,6 +26,7 @@ export default defineConfig({
           include: [
             'tools/**/*.spec.ts',
             'test/support/**/*.spec.ts',
+            'test/benchmark/**/*.spec.ts',
             'packages/**/src/**/*.spec.ts',
             'apps/**/src/**/*.spec.ts',
           ],

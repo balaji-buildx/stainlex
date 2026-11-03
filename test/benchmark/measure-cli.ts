@@ -20,6 +20,13 @@ const runTimeoutMs = 1_800_000;
 const outputLimitChars = 1_000_000_000;
 
 /** The variable that tells the probe where to write the CLI process's peak memory. */
+/**
+ * The highest exit code that still means the CLI ran and reported: `0` is success and `1` is a run
+ * with findings at or above `--fail-on`, which the full spec always has. `2` (usage) and `3`
+ * (internal fault) mean nothing was measured, and a signal leaves no exit code at all.
+ */
+const highestReportingExitCode = 1;
+
 const rssFileVariable = 'STAINLEX_BENCHMARK_RSS_FILE';
 
 /**
@@ -39,7 +46,8 @@ const childProcessService = new ChildProcessService(new EnvService(), childProce
  * @param command - the CLI command, `lint` or `build`.
  * @param projectPath - the project directory holding `stainless.yml` and `.stainless/workspace.json`.
  * @returns the run's exit code, wall time, peak memory and output.
- * @throws Error when the CLI could not be started or ran past the time limit.
+ * @throws Error when the CLI could not be started, ran past the time limit, was killed by a signal,
+ *   or exited with a usage or internal-fault code.
  */
 export async function measureCliRun(command: string, projectPath: string): Promise<IMeasuredRun> {
   const probeDirectory = mkdtempSync(join(tmpdir(), 'stainlex-benchmark-'));
@@ -58,6 +66,16 @@ export async function measureCliRun(command: string, projectPath: string): Promi
     if (outcome.spawnError !== null || outcome.timedOut) {
       throw new Error(
         `stainlex ${command} did not finish: ${outcome.spawnError ?? 'it ran past the time limit'}.`,
+      );
+    }
+    if (outcome.exitCode === null || outcome.exitCode > highestReportingExitCode) {
+      const endedWith =
+        outcome.exitCode === null
+          ? `signal ${outcome.signal ?? 'unknown'}`
+          : `exit code ${String(outcome.exitCode)}`;
+      throw new Error(
+        `stainlex ${command} ended with ${endedWith}, so nothing was measured. It ended with:
+${outcome.output.slice(-2000)}`,
       );
     }
     return {

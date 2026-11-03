@@ -13,9 +13,10 @@ import { cpus, platform, release } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import reference from './benchmark-reference.json' with { type: 'json' };
+import referenceJson from './benchmark-reference.json' with { type: 'json' };
 import { deriveMethods, writeBenchmarkConfig } from './derive-benchmark-config.ts';
 import type { IBenchmarkCommandOutcome } from './interfaces/i-benchmark-command-outcome.js';
+import type { IBenchmarkReference } from './interfaces/i-benchmark-reference.js';
 import type { IBenchmarkReport } from './interfaces/i-benchmark-report.js';
 import type { IBenchmarkSpec } from './interfaces/i-benchmark-spec.js';
 import type { IBenchmarkSummary } from './interfaces/i-benchmark-summary.js';
@@ -26,6 +27,7 @@ import type { IPrunedProject } from './interfaces/i-pruned-project.js';
 import { measureCliRun } from './measure-cli.ts';
 import { pruneUnwritableMethods } from './prune-benchmark-methods.ts';
 
+const reference: IBenchmarkReference = referenceJson;
 const benchmarkDirectory = fileURLToPath(new URL('./', import.meta.url));
 const specPath = join(benchmarkDirectory, '.cache', reference.specCacheFile);
 const scratchDirectory = join(benchmarkDirectory, '.tmp');
@@ -193,7 +195,9 @@ async function benchmarkCommand(
   for (let run = 1; run < measuredRunCount; run += 1) {
     runs.push(await measureCliRun(command, projectPath));
   }
-  const report = parseReport(runs[runs.length - 1] ?? firstRun);
+  // Every run's report is parsed, so a run that printed none fails here, not silently.
+  const reports = runs.map((run) => parseReport(run));
+  const report = reports[reports.length - 1] ?? parseReport(firstRun);
   return {
     result: {
       command,

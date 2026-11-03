@@ -75,9 +75,30 @@ function findPartsReaching(spec: IBenchmarkSpec, flaggedParts: ReadonlySet<strin
 }
 
 /**
+ * Lists the reusable parts a method's operation refers to directly, including those its path's own
+ * `parameters` refer to, because every verb of the path inherits them.
+ *
+ * @param spec - the benchmark spec.
+ * @param method - the method.
+ * @returns each part as `kind/encodedName`.
+ */
+function findOperationRefs(spec: IBenchmarkSpec, method: IDerivedMethod): Set<string> {
+  const pathItem = spec.paths[method.path];
+  return new Set([
+    ...findComponentRefs(JSON.stringify(pathItem?.[method.verb] ?? null)),
+    ...findComponentRefs(JSON.stringify(pathItem?.parameters ?? null)),
+  ]);
+}
+
+/**
  * Prunes the methods whose operations cannot be built: those a diagnostic points at, and those
  * whose request or response reaches, through `$ref`s, a reusable part a diagnostic points at (a
  * nested type of a shared model fails every method that returns the model).
+ *
+ * @remarks
+ * A pointer into an operation (`/paths/<path>/<verb>/...`) prunes that one method. A pointer into a
+ * path but not into one verb (`/paths/<path>` or `/paths/<path>/parameters/...`) points at something
+ * every verb of the path shares, so it prunes every method of the path.
  *
  * @param spec - the benchmark spec.
  * @param methods - the methods to prune from.
@@ -104,13 +125,9 @@ export function pruneUnwritableMethods(
   }
   const reaching = findPartsReaching(spec, flaggedParts);
   return methods.filter((method) => {
-    if (
+    const isPointedAt =
       flaggedOperations.has(`${method.verb} ${method.path}`) ||
-      flaggedOperations.has(`* ${method.path}`)
-    ) {
-      return false;
-    }
-    const operationJson = JSON.stringify(spec.paths[method.path]?.[method.verb]);
-    return ![...findComponentRefs(operationJson)].some((ref) => reaching.has(ref));
+      flaggedOperations.has(`* ${method.path}`);
+    return !isPointedAt && ![...findOperationRefs(spec, method)].some((ref) => reaching.has(ref));
   });
 }

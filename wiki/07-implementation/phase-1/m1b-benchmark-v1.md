@@ -20,7 +20,7 @@ what the generator does, so a later regression or improvement can be seen.
 | Download URL | `https://raw.githubusercontent.com/cloudflare/api-schemas/37e7a4ae9c5123a2c58929a100c42cb4584edc57/openapi.json` |
 | SHA-256 | `c6c066c4360a21c4cb8d3e3dc9341e9a8538635e6f804ef6cc8d6700c1eee31a` |
 | Size | 26,672,955 bytes (OpenAPI 3.0.3; 3,645 operations, 577 distinct first tags) |
-| Licence | BSD-3-Clause, `Copyright (c) 2022, Cloudflare` (Q27, [Task 25 research](../../99-method/raw/09-m1b-research.md) row [CS]) |
+| Licence | BSD-3-Clause, `Copyright (c) 2022, Cloudflare`. Source: the repository's `LICENSE` at the pinned commit, https://raw.githubusercontent.com/cloudflare/api-schemas/37e7a4ae9c5123a2c58929a100c42cb4584edc57/LICENSE, retrieved 2026-11-03 (SHA-256 `592676df…65c9`). Cited in [Task 25 research §17](../../99-method/raw/09-m1b-research.md) (Q27, row [CS]) |
 
 **Third-party material.** The spec is Cloudflare's, not stainlex's. It is **never committed**: `pnpm
 benchmark:fetch` stores it in the git-ignored `test/benchmark/.cache/` beside the licence text
@@ -39,8 +39,10 @@ repository holds only the pin, `test/benchmark/benchmark-reference.json`.
 3. **`lint` runs on the whole derived config.**
 4. **`build` runs on the config pruned of what the TypeScript writer cannot write yet.** Every spec
    node an `Unsupported/NotYetWritten` diagnostic points at is found. A method is dropped when its
-   operation is pointed at, or when its operation reaches, through `$ref`s, a reusable part that is (a
-   nested type of a shared model fails every method that returns the model). The pruned config is linted
+   operation is pointed at, or when its operation (or its path's own `parameters`) reaches, through
+   `$ref`s, a reusable part that is (a nested type of a shared model fails every method that returns the
+   model). A pointer into a path but not into one verb (`/paths/<path>/parameters/...`) points at
+   something every verb shares, so it drops every method of that path. The pruned config is linted
    (not timed) until it reports no `Unsupported/NotYetWritten`; this took one round.
 5. Each command runs **three times** in a child process; the result is the **median** wall time and the
    median peak resident set size. The CLI process reports its own `process.resourceUsage().maxRSS` as it
@@ -54,7 +56,12 @@ Run it with `pnpm benchmark` (it builds first). It writes `test/benchmark/.tmp/r
 | Config | Resources | Methods |
 |---|---|---|
 | Full (linted) | 575 | 3,645 |
-| Pruned (built) | not counted | 1,627 |
+| Pruned (built) | not recorded | 1,627 |
+
+The 3,645 operations carry 577 distinct first-tag spellings but make 575 resources, because two pairs
+of tags are the same name in snake_case: `brand_protection` and `Brand Protection`, `webhooks` and
+`Webhooks`. Each pair is one resource, and a method name that clashes across the pair is numbered
+(`name_2`).
 
 The full config lost 2,018 methods to pruning. The count of `Endpoint/NotConfigured` notes in the build
 (2,018) agrees.
@@ -76,10 +83,17 @@ Diagnostics of the full lint include 3,323 `Unsupported/NotYetWritten` errors, 3
 
 ## Finding: the pruned build does not write its target
 
-The pruned build **fails at the TypeScript target's lint step** (`LinterCommandError`): the generated
-SDK's tests do not type-check, for example `Argument of type '{}' is not assignable to parameter of type
-'string'`. The generated tests fill a parameter with `{}` where the spec asks for a string. That is the
-test-value gap the [methods plan](m1b-methods-plan-v1.md) addresses with spec-respecting test values.
+The pruned build **fails at the TypeScript target's lint step** (`LinterCommandError`, no target
+written). tsc rejects 7 generated test files, for example
+`tests/api-resources/token-validation-token-rules.test.ts(11,86): error TS2345: Argument of type '{}' is not assignable to parameter of type 'string'`;
+that file is the generated test of `get /zones/{zone_id}/token_validation/rules`.
+
+**Cause: UNCONFIRMED.** The review of this task suspects `TestValueService` (the generated-test value
+writer in the TypeScript target): the failing operation's query parameters use the schema
+`api-shield_uuid-2`, an `allOf` whose parts are all strings, and the writer treats a composition as an
+object and writes `{}`. Nobody has run a test to confirm it. It is tracked as a separate fix on the main
+line and is not part of this benchmark.
+
 The benchmark records the failure (`buildFailedTargets` in `results.json`) instead of gating on it, so
 the build time above is the time to that failure, **not** the time of a build that passes its checks.
-Re-run after the test values are fixed to measure the full build.
+Re-run once that fix has landed to measure a build that passes its checks.
