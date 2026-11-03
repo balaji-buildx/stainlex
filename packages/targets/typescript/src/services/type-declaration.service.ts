@@ -401,10 +401,20 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
 
   /** {@inheritDoc ITypeMemberWriter.buildMembers} */
   buildMembers(source: IComposedTypeSource, scope: ITypeScope): ITypeScriptMember[] {
-    const signature = this.parts.indexSignatureService.buildIndexSignature(source, scope, this);
+    const { additionalProperties } = source;
+    const { composedTypeService, indexSignatureService } = this.parts;
     return [
       ...source.properties.map((property) => this.buildPropertyMember(property, scope)),
-      ...(signature === null ? [] : [signature]),
+      ...(additionalProperties === null
+        ? []
+        : [
+            indexSignatureService.buildIndexSignature(
+              additionalProperties,
+              scope,
+              composedTypeService.listPartMembers(source, scope),
+              this,
+            ),
+          ]),
     ];
   }
 

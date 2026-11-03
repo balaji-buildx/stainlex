@@ -19,6 +19,24 @@ const testGlobals = [
   '',
 ].join('\n');
 
+/** The compiler options the strict compile sets on top of the runtime's own. */
+interface ITsconfigCompilerOptions {
+  /** Where the compiler finds the Node types. */
+  typeRoots?: string[];
+  /** The base of `paths`. */
+  baseUrl?: string;
+  /** Resolves the SDK's package name to its entry point, for the generated tests. */
+  paths?: Readonly<Record<string, string[]>>;
+}
+
+/** The part of a tsconfig the strict compile reads and rewrites. */
+interface ITsconfig {
+  /** The compiler options: the runtime's own, plus the ones above. */
+  compilerOptions: ITsconfigCompilerOptions;
+  /** The files to check. */
+  include?: string[];
+}
+
 /** The outcome of one compile of a generated SDK. */
 export interface ICompileOutcome {
   /** tsc's exit status: `0` when the SDK compiles. */
@@ -52,29 +70,27 @@ export function compileStrictly(
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, file.content);
   }
-  const runtimeConfig = readFileSync(
-    join(repositoryRoot, 'packages/targets/typescript/runtime/tsconfig.json'),
-    'utf8',
-  );
-  const typedConfig = runtimeConfig.replace(
-    '"types": ["node"],',
-    `"types": ["node"], "typeRoots": [${JSON.stringify(join(repositoryRoot, 'node_modules/@types'))}],`,
-  );
+  const runtimeConfig = JSON.parse(
+    readFileSync(join(repositoryRoot, 'packages/targets/typescript/runtime/tsconfig.json'), 'utf8'),
+  ) as ITsconfig;
+  const typeRoots = [join(repositoryRoot, 'node_modules/@types')];
   if (testedPackageName !== null) {
     mkdirSync(join(directory, 'tests'), { recursive: true });
     writeFileSync(join(directory, 'tests/globals.d.ts'), testGlobals);
   }
-  writeFileSync(
-    join(directory, 'tsconfig.json'),
+  const config: ITsconfig =
     testedPackageName === null
-      ? typedConfig
-      : typedConfig
-          .replace(
-            '"compilerOptions": {',
-            `"compilerOptions": { "baseUrl": ".", "paths": { ${JSON.stringify(testedPackageName)}: ["src/index.ts"] },`,
-          )
-          .replace('"include": ["src/**/*.ts"]', '"include": ["src/**/*.ts", "tests/**/*.ts"]'),
-  );
+      ? { ...runtimeConfig, compilerOptions: { ...runtimeConfig.compilerOptions, typeRoots } }
+      : {
+          compilerOptions: {
+            ...runtimeConfig.compilerOptions,
+            typeRoots,
+            baseUrl: '.',
+            paths: { [testedPackageName]: ['src/index.ts'] },
+          },
+          include: ['src/**/*.ts', 'tests/**/*.ts'],
+        };
+  writeFileSync(join(directory, 'tsconfig.json'), JSON.stringify(config));
   const run = spawnSync(
     process.execPath,
     [join(repositoryRoot, 'node_modules/typescript/bin/tsc'), '-p', directory],

@@ -51,14 +51,14 @@ const typeDeclarationService = new TypeDeclarationService({
   typeScriptNamingService,
   nestedTypeDeclarationService,
   literalTypeService: new LiteralTypeService(),
-  composedTypeService: new ComposedTypeService(typePositionService),
+  composedTypeService: new ComposedTypeService(typePositionService, new IndexSignatureService()),
   indexSignatureService: new IndexSignatureService(),
   typePositionService,
 });
 const typeShapeService = new TypeShapeService(
   typeDeclarationService,
   nestedTypeDeclarationService,
-  new ComposedTypeService(typePositionService),
+  new ComposedTypeService(typePositionService, new IndexSignatureService()),
   typePositionService,
 );
 /** A response scope over no declared models, for a declaration that composes none. */

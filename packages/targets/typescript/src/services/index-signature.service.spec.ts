@@ -6,6 +6,7 @@ import {
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
   type IPropertyModel,
+  type TypeReference,
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
@@ -27,7 +28,7 @@ const renderer = new TypeDeclarationService({
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
   literalTypeService: new LiteralTypeService(),
-  composedTypeService: new ComposedTypeService(typePositionService),
+  composedTypeService: new ComposedTypeService(typePositionService, indexSignatureService),
   indexSignatureService,
   typePositionService,
 });
@@ -68,16 +69,15 @@ function buildProperty(
   };
 }
 
-/** Builds the signature of an object with the given properties beside string extras. */
+/** Builds the signature of an object with the given properties beside the given extras. */
 function buildSignatureCode(
   properties: readonly IPropertyModel[],
-  additionalProperties: IObjectTypeReference['additionalProperties'] = text,
-): string | undefined {
-  return indexSignatureService.buildIndexSignature(
-    { ...emptyObject, properties, additionalProperties },
-    scope,
-    renderer,
-  )?.code;
+  extras: TypeReference = text,
+): string {
+  const parts = [
+    { label: 'its own properties', properties, additionalProperties: extras, typeScope: scope },
+  ];
+  return indexSignatureService.buildIndexSignature(extras, scope, parts, renderer).code;
 }
 
 describe('IndexSignatureService', () => {
@@ -108,26 +108,13 @@ describe('IndexSignatureService', () => {
     );
   });
 
-  it('writes unknown beside a composed model, whose inherited properties are not listed', () => {
-    const composed = {
-      ...emptyObject,
-      additionalProperties: text,
-      composedModels: [{ kind: TypeReferenceKind.model as const, name: 'Base', isNullable: false }],
-    };
-
-    expect(indexSignatureService.buildIndexSignature(composed, scope, renderer)?.code).toBe(
-      '[k: string]: unknown;',
-    );
-  });
-
   it('writes no signature without extras, which is additionalProperties: false or absent', () => {
     expect(
-      indexSignatureService.buildIndexSignature(
+      renderer.buildMembers(
         { ...emptyObject, properties: [buildProperty('count', integer, true)] },
         scope,
-        renderer,
       ),
-    ).toBeNull();
+    ).toEqual([{ docComment: null, code: 'count: number;' }]);
   });
 
   it('calls only an object with extras and nothing else a map', () => {

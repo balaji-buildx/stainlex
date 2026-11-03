@@ -14,6 +14,16 @@ resources:
       audited: Audited
       card: { openapi_uri: '#/components/schemas/Card', param_model: things.card_param }
       card_param: CardParam
+      indexed_base: IndexedBase
+      derived: Derived
+      tag_child: TagChild
+      plain_child: PlainChild
+      num_base: NumBase
+      audited_num: AuditedNum
+      open: Open
+      any_extras: AnyExtras
+      closed: Closed
+      holder: Holder
     methods:
       create: post /things
       retrieve: get /things/{thing_id}

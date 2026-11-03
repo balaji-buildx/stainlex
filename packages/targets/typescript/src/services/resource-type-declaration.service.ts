@@ -198,6 +198,7 @@ export class ResourceTypeDeclarationService {
     return [
       ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
       ...definition.composedModels.map(({ name }) => name),
+      ...this.typePositionService.listInheritedPropertyModelNames(definition, responseScope),
       ...definition.unmergedTypes.flatMap((type) =>
         this.typePositionService.listModelNames(type, responseScope),
       ),

@@ -1,6 +1,7 @@
 import type { IObjectTypeReference, TypeReference } from '@stainlex/sdk-model';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 
+import type { IComposedTypeSource } from './i-composed-type-source.js';
 import type { ITypeScope } from './i-type-scope.js';
 
 /**
@@ -23,6 +24,20 @@ export interface ITypeShapeLister {
   listObjectShapes(
     subject: string,
     reference: Pick<IObjectTypeReference, 'isEmptyObject'>,
+    specPointer: string | null,
+  ): IUnwritableShape[];
+  /**
+   * Lists what the types of an object's members cannot hold: its properties' types, then its extra
+   * properties' type.
+   *
+   * @param subject - what holds the object, for the descriptions.
+   * @param members - the object, or the model.
+   * @param specPointer - the spec node that locates a finding on the extras' type, or `null`.
+   * @returns the shapes, property by property.
+   */
+  listMemberTypeShapes(
+    subject: string,
+    members: Pick<IComposedTypeSource, 'properties' | 'additionalProperties'>,
     specPointer: string | null,
   ): IUnwritableShape[];
   /**

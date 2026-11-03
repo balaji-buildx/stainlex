@@ -8,7 +8,7 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IOutputFile, IUnwritableShape } from '@stainlex/writer-kit';
+import { type IOutputFile, type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -38,14 +38,17 @@ afterAll(() => {
 });
 
 /**
- * Builds the index-signatures fixture and writes its TypeScript SDK.
+ * Builds the index-signatures fixture with one of its configs and writes its TypeScript SDK.
  *
+ * @param configName - the config's file name.
  * @returns the unwritable shapes and the written files.
  */
-async function buildIndexSignatureFixture(): Promise<IIndexSignatureBuild> {
+async function buildIndexSignatureFixture(
+  configName = 'stainless.yml',
+): Promise<IIndexSignatureBuild> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(fixtureRoot, 'stainless.yml'),
+    join(fixtureRoot, configName),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -166,16 +169,74 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
     );
   });
 
-  it('writes an allOf beside additionalProperties as the composed form plus the signature', async () => {
+  it('keeps the declared extras type when composing, widened over inherited properties', async () => {
+    const { unwritableShapes, files } = await buildIndexSignatureFixture();
+    const things = readWritten(files, 'src/resources/things.ts');
+
+    expect(unwritableShapes).toEqual([]);
+    expect(things).toContain(
+      'export interface Audited extends Base {\n  id: number;\n\n  [k: string]: string | number;\n}',
+    );
+    expect(things).toContain(
+      'export interface AuditedNum extends NumBase {\n  id: number;\n\n  [k: string]: string | number;\n}',
+    );
+    expect(things).toContain(
+      'export type ThingListExtrasResponse = Base & {\n  [k: string]: string;\n};',
+    );
+  });
+
+  it('extends a base with its own index signature, the child index no wider than the base', async () => {
     const { files } = await buildIndexSignatureFixture();
     const things = readWritten(files, 'src/resources/things.ts');
 
     expect(things).toContain(
-      'export interface Audited extends Base {\n  id: number;\n\n  [k: string]: unknown;\n}',
+      'export interface Derived extends IndexedBase {\n  note?: string;\n\n  [k: string]: string;\n}',
+    );
+    expect(things).toContain('export interface TagChild extends Tags {\n  id: string;\n}');
+    expect(things).toContain('export interface PlainChild extends IndexedBase {\n  id: string;\n}');
+  });
+
+  it('writes additionalProperties true and {} as unknown, false as none, an inline map as Record', async () => {
+    const { files } = await buildIndexSignatureFixture();
+    const things = readWritten(files, 'src/resources/things.ts');
+
+    expect(things).toContain(
+      'export interface Open {\n  name: string;\n\n  [k: string]: unknown;\n}',
     );
     expect(things).toContain(
-      'export type ThingListExtrasResponse = Base & {\n  [k: string]: unknown;\n};',
+      'export interface AnyExtras {\n  name: string;\n\n  [k: string]: unknown;\n}',
     );
+    expect(things).toContain('export interface Closed {\n  name: string;\n}');
+    expect(things).toContain('export interface Holder {\n  labels: Record<string, string>;\n}');
+  });
+
+  it('lists a composed child whose property or extras do not fit its base index, naming the base', async () => {
+    const { unwritableShapes, files } = await buildIndexSignatureFixture(
+      'contradiction.stainless.yml',
+    );
+    const describeShape = (specPointer: string, description: string): IUnwritableShape => ({
+      kind: UnwritableShapeKind.intersection,
+      specPointer,
+      configKeyPath: null,
+      owner: 'F21 (M2)',
+      description,
+    });
+
+    expect(files).toEqual([]);
+    expect(unwritableShapes).toEqual([
+      describeShape(
+        '/components/schemas/NumDerived',
+        'model NumDerived: its extra properties (number | string) does not fit the index signature [k: string]: string declared by IndexedBase',
+      ),
+      describeShape(
+        '/components/schemas/NumPlainChild',
+        'model NumPlainChild: property id (number) does not fit the index signature [k: string]: string declared by IndexedBase',
+      ),
+      describeShape(
+        '/components/schemas/NumTagChild',
+        'model NumTagChild: property id (number) does not fit the index signature [k: string]: string declared by Tags',
+      ),
+    ]);
   });
 
   it('sends no extra keys in the generated tests', async () => {
@@ -195,6 +256,9 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
         "import Extras from './index';",
         'import type {',
         '  Audited,',
+        '  AuditedNum,',
+        '  Derived,',
+        '  Open,',
         '  Metadata,',
         '  Tags,',
         '  ThingCreateParams,',
@@ -204,9 +268,12 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
         "const client = new Extras({ apiKey: 'key' });",
         "const metadata: Metadata = { label: null, source: 's', revision: 1, other: 'x' };",
         "const missing: string | number | null | undefined = metadata['other'];",
-        "const audited: Audited = { name: 'n', id: 1, free: true };",
-        "const extras: ThingListExtrasResponse = { name: 'n', free: 1 };",
+        "const audited: Audited = { name: 'n', id: 1, free: 'x' };",
+        "const extras: ThingListExtrasResponse = { name: 'n', free: 'x' };",
         "const tags: Tags = { a: 'b' };",
+        "const derived: Derived = { name: 'n', note: 'x', other: 'y' };",
+        "const auditedNum: AuditedNum = { count: 1, id: 2, free: 'x', more: 3 };",
+        "const open: Open = { name: 'n', anything: [1] };",
         'const settings: ThingCreateParams.Settings = {',
         "  card: { token: 't' },",
         '  retries: 1,',
@@ -214,7 +281,7 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
         "  other: 'x',",
         '};',
         "void client.things.create({ name: 'n', metadata, settings });",
-        'void [missing, audited, extras, tags];',
+        'void [missing, audited, extras, tags, derived, auditedNum, open];',
         '',
       ].join('\n'),
     };

@@ -136,9 +136,20 @@ export class TypeShapeService implements ITypeShapeLister {
     subject: string,
     specPointer: string | null,
   ): IUnwritableShape[] {
-    const { additionalProperties, properties } = reference;
     return [
       ...this.listObjectShapes(`${subject}, an inline object`, reference, specPointer),
+      ...this.listMemberTypeShapes(subject, reference, specPointer),
+    ];
+  }
+
+  /** {@inheritDoc ITypeShapeLister.listMemberTypeShapes} */
+  listMemberTypeShapes(
+    subject: string,
+    members: Pick<IComposedTypeSource, 'properties' | 'additionalProperties'>,
+    specPointer: string | null,
+  ): IUnwritableShape[] {
+    const { additionalProperties, properties } = members;
+    return [
       ...properties.flatMap((property) =>
         this.listTypeShapes(property.type, subject, property.specPointer),
       ),

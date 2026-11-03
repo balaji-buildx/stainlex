@@ -1,7 +1,7 @@
 ---
 title: Open questions
 count: 0
-status: Q11–Q29 closed by the Task 25 research, 2026-11-02; Q30 open (Task 27)
+status: Q11–Q29 closed by the Task 25 research, 2026-11-02; Q30 open (Task 27); Q31 open (Task 29); Q32 open (Task 30)
 ---
 
 # Open questions
@@ -116,6 +116,7 @@ is closed the same way.
 | Q29 | `param_model` in TypeScript | **Partly.** Documented as generating conversion utilities from the response model to its param model. No TypeScript use was found, and the Anthropic SDK has no such helper | the T29 fallback stands | none (29-R1 inactive) |
 | Q30 | Plural initialisms in union variant titles | **Open.** The editions reference shows one example, the title `CustomerPOBox` written `CustomerPoBox`, so a capital run before a lower-case letter splits. No source shows a title with a plural initialism (`URLs`, `APIs`, `iOS`, `Card3DS`) | stainlex writes `UrLs`, `ApIs`, `IOs`, `Card3Ds` (`ModelNamingService.resolveTitleName`, pinned by a test; UNCONFIRMED, D38) | a variant member named differently from Stainless; fixable with `x-stainless-variantName` |
 | Q31 | Do a params model's own fields map their models to params models? | **Open.** No source shows how Stainless writes the fields of a `param_model` target. A model-typed field of a params model (`CardParam.holder`) may name the model its schema names, or that model's own params model | stainlex writes a declared model as its spec authors it, in every position, so `CardParam.holder` is `Person` even when `Person` has a params model; only a reference a request position names is swapped (`TypePositionService`; UNCONFIRMED, D38; pinned by a test) | a request field typed by a params model's own field that Stainless writes differently; fixable by swapping inside params models |
+| Q32 | How does Stainless write an index signature that a property or a composed base's index breaks? | **Open.** `additionalProperties: true` beside properties gives `[k: string]: unknown` (Q19, confirmed). No source shows a typed index that a property, an inherited property or a composed model's own index does not fit | stainlex widens the signature to `T` plus each uncovered property type of the object and of the models it composes, plus `null` and `undefined` as the members allow (`undefined` is left out when a composed model's index lacks it); a property or extras no widening fits under a composed model's index is listed as `intersection`, owner F21 (M2) (`IndexSignatureService`; UNCONFIRMED, D38; pinned by tests) | an index signature Stainless writes narrower, wider or differently; fixable by changing the widening or the refusal |
 
 **Recording the supersessions.** The superseded rulings, M14, M24, M30 in part, M55 and M76 in part,
 plus the task 23 and T39 fallbacks, are recorded here. The controller records them in the progress ledger,

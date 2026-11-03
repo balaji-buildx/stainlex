@@ -206,16 +206,7 @@ export class UnwritableShapeFinderService {
     const declared = `response type ${responseTypeName}`;
     return [
       ...typeShapeService.listObjectShapes(declared, responseType, specPointer),
-      ...responseType.properties.flatMap((property) =>
-        typeShapeService.listTypeShapes(property.type, declared, property.specPointer),
-      ),
-      ...(responseType.additionalProperties === null
-        ? []
-        : typeShapeService.listTypeShapes(
-            responseType.additionalProperties,
-            declared,
-            specPointer,
-          )),
+      ...typeShapeService.listMemberTypeShapes(declared, responseType, specPointer),
       ...nestedShapes,
     ];
   }
@@ -322,15 +313,8 @@ export class UnwritableShapeFinderService {
   ): IUnwritableShape[] {
     const { typeShapeService } = this.parts;
     return [
-      // A model with an empty-object schema has it as its nonObjectType, listed above.
-      ...typeShapeService.listObjectShapes(subject, { isEmptyObject: false }, specPointer),
       ...typeShapeService.listConflictShapes(subject, definition, scope, specPointer),
-      ...definition.properties.flatMap((property) =>
-        typeShapeService.listTypeShapes(property.type, subject, property.specPointer),
-      ),
-      ...(definition.additionalProperties === null
-        ? []
-        : typeShapeService.listTypeShapes(definition.additionalProperties, subject, specPointer)),
+      ...typeShapeService.listMemberTypeShapes(subject, definition, specPointer),
       ...definition.unmergedTypes.flatMap((type) =>
         typeShapeService.listTypeShapes(type, subject, specPointer),
       ),

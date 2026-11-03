@@ -9,11 +9,13 @@ import type { IComposedPropertyDeclaration } from '../interfaces/i-composed-prop
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { IndexSignatureService } from './index-signature.service.js';
 import type { TypePositionService } from './type-position.service.js';
 
 /**
- * Writes `allOf` compositions and intersections as TypeScript (F7, F21), and lists the one
- * composition it cannot write: a property two parts declare with different types.
+ * Writes `allOf` compositions and intersections as TypeScript (F7, F21), and lists the ones it
+ * cannot write: a property two parts declare with different types, and an index signature a
+ * composed model's own index does not admit (`IndexSignatureService`).
  *
  * @remarks
  * A declared model whose composed models are all declared as interfaces, and whose parts agree on
@@ -34,8 +36,12 @@ import type { TypePositionService } from './type-position.service.js';
 export class ComposedTypeService {
   /**
    * @param typePositionService - names the model a composed model is written as in a position.
+   * @param indexSignatureService - lists the index signatures a composition cannot satisfy.
    */
-  constructor(private readonly typePositionService: TypePositionService) {}
+  constructor(
+    private readonly typePositionService: TypePositionService,
+    private readonly indexSignatureService: IndexSignatureService,
+  ) {}
 
   /**
    * Names what an interface extends when a composition can be written as `interface X extends A, B`:
@@ -202,13 +208,32 @@ export class ComposedTypeService {
           isInlineObject: property.type.kind === TypeReferenceKind.object,
         })),
     );
-    const conflicts = [...new Set(declarations.map(({ wireName }) => wireName))].flatMap(
-      (wireName) => this.describeConflict(subject, wireName, declarations, specPointer),
-    );
+    const conflicts = [
+      ...[...new Set(declarations.map(({ wireName }) => wireName))].flatMap((wireName) =>
+        this.describeConflict(subject, wireName, declarations, specPointer),
+      ),
+      ...this.indexSignatureService.listConflictShapes(
+        { subject, source: written, parts: this.listParts(written, typeScope), specPointer },
+        renderer,
+      ),
+    ];
     const inner = [...root.properties.map(({ type }) => type), ...root.unmergedTypes].flatMap(
       (type) => this.listTypeConflictShapes(subject, type, scope, specPointer),
     );
     return [...conflicts, ...inner];
+  }
+
+  /**
+   * Lists the parts of a composition as it is written: the parts of each model it composes (in a
+   * request position, its params models), then its own properties, last.
+   *
+   * @param source - the composed type.
+   * @param scope - where the type is written.
+   * @returns the parts, each with the properties and index type it declares and the scope they are
+   *   written in.
+   */
+  listPartMembers(source: IComposedTypeSource, scope: ITypeScope): IComposedPart[] {
+    return this.listParts(this.resolveSource(source, scope), scope);
   }
 
   /**
@@ -220,7 +245,12 @@ export class ComposedTypeService {
       ...source.composedModels.flatMap(({ name }) =>
         this.listModelParts(name, modelScope, new Set()),
       ),
-      { label: 'its own properties', properties: source.properties, typeScope: scope },
+      {
+        label: 'its own properties',
+        properties: source.properties,
+        additionalProperties: source.additionalProperties,
+        typeScope: scope,
+      },
     ];
   }
 
@@ -304,7 +334,12 @@ export class ComposedTypeService {
       ...definition.composedModels.flatMap((composed) =>
         this.listModelParts(composed.name, modelScope, visited),
       ),
-      { label: name, properties: definition.properties, typeScope: modelScope },
+      {
+        label: name,
+        properties: definition.properties,
+        additionalProperties: definition.additionalProperties,
+        typeScope: modelScope,
+      },
     ];
   }
 }

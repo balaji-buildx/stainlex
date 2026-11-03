@@ -144,3 +144,107 @@ components:
       properties:
         token:
           type: string
+    IndexedBase:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+      additionalProperties:
+        type: string
+    Derived:
+      allOf:
+        - $ref: '#/components/schemas/IndexedBase'
+        - type: object
+          properties:
+            note:
+              type: string
+          additionalProperties:
+            type: string
+    TagChild:
+      allOf:
+        - $ref: '#/components/schemas/Tags'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+    PlainChild:
+      allOf:
+        - $ref: '#/components/schemas/IndexedBase'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+    NumDerived:
+      allOf:
+        - $ref: '#/components/schemas/IndexedBase'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: integer
+          additionalProperties:
+            type: integer
+    NumPlainChild:
+      allOf:
+        - $ref: '#/components/schemas/IndexedBase'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: integer
+    NumTagChild:
+      allOf:
+        - $ref: '#/components/schemas/Tags'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: integer
+    AuditedNum:
+      allOf:
+        - $ref: '#/components/schemas/NumBase'
+        - type: object
+          required: [id]
+          properties:
+            id:
+              type: integer
+          additionalProperties:
+            type: string
+    NumBase:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+    Open:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+      additionalProperties: true
+    AnyExtras:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+      additionalProperties: {}
+    Closed:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+      additionalProperties: false
+    Holder:
+      type: object
+      required: [labels]
+      properties:
+        labels:
+          type: object
+          additionalProperties:
+            type: string

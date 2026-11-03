@@ -26,7 +26,7 @@ const typeDeclarationService = new TypeDeclarationService({
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   nestedTypeDeclarationService: new NestedTypeDeclarationService(new SourceFileRendererService()),
   literalTypeService: new LiteralTypeService(),
-  composedTypeService: new ComposedTypeService(typePositionService),
+  composedTypeService: new ComposedTypeService(typePositionService, new IndexSignatureService()),
   indexSignatureService: new IndexSignatureService(),
   typePositionService,
 });

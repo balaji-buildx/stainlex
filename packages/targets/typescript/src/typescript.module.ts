@@ -161,13 +161,14 @@ function createTypeServices(
 ): [TypeDeclarationService, TestValueService, TypeShapeService, TypePositionService] {
   const literalTypeService = new LiteralTypeService();
   const typePositionService = new TypePositionService();
-  const composedTypeService = new ComposedTypeService(typePositionService);
+  const indexSignatureService = new IndexSignatureService();
+  const composedTypeService = new ComposedTypeService(typePositionService, indexSignatureService);
   const typeDeclarationService = new TypeDeclarationService({
     typeScriptNamingService,
     nestedTypeDeclarationService,
     literalTypeService,
     composedTypeService,
-    indexSignatureService: new IndexSignatureService(),
+    indexSignatureService,
     typePositionService,
   });
   return [

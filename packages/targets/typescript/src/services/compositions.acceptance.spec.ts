@@ -200,13 +200,13 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     ]);
   });
 
-  it('writes an allOf beside additionalProperties as Base & { [k: string]: unknown }, and compiles', async () => {
+  it('writes an allOf beside additionalProperties as Base & { [k: string]: string }, and compiles', async () => {
     const { unwritableShapes, files } = await buildCompositionFixture('additional.stainless.yml');
     const accounts = readWritten(files, 'src/resources/accounts.ts');
 
     expect(unwritableShapes).toEqual([]);
     expect(accounts).toContain(
-      'export type AccountListExtrasResponse = Base & {\n  [k: string]: unknown;\n};',
+      'export type AccountListExtrasResponse = Base & {\n  [k: string]: string;\n};',
     );
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });

@@ -1,4 +1,4 @@
-import type { IPropertyModel } from '@stainlex/sdk-model';
+import type { IPropertyModel, TypeReference } from '@stainlex/sdk-model';
 
 import type { ITypeScope } from './i-type-scope.js';
 
@@ -11,6 +11,8 @@ export interface IComposedPart {
   label: string;
   /** The properties the part declares. */
   properties: readonly IPropertyModel[];
+  /** The type of the part's extra properties (its index signature), or `null` when it has none. */
+  additionalProperties: TypeReference | null;
   /**
    * Where the part's properties are written: a declared model's as its spec authors it, the
    * composed type's own in the composed type's position.

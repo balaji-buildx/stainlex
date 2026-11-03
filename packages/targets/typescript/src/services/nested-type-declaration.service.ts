@@ -165,12 +165,7 @@ export class NestedTypeDeclarationService {
             ]
           : []),
         ...lister.listObjectShapes(subject, object, specPointer),
-        ...object.properties.flatMap((property) =>
-          lister.listTypeShapes(property.type, subject, property.specPointer),
-        ),
-        ...(object.additionalProperties === null
-          ? []
-          : lister.listTypeShapes(object.additionalProperties, subject, specPointer)),
+        ...lister.listMemberTypeShapes(subject, object, specPointer),
       ];
     });
   }

@@ -7,6 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 
 /**
@@ -125,12 +126,70 @@ export class TypePositionService {
   }
 
   /**
+   * Lists the models the properties of an object's composed models use, when the object has extra
+   * properties: its index signature is widened over them, so the file writing it names them.
+   *
+   * @param source - the object, or the model.
+   * @param scope - where the object is written; the composed models' properties are written as
+   *   their spec authors them.
+   * @returns the model names, possibly repeated; none when the object has no extra properties.
+   */
+  listInheritedPropertyModelNames(
+    source: Pick<IComposedTypeSource, 'additionalProperties' | 'composedModels'>,
+    scope: ITypeScope,
+  ): string[] {
+    if (source.additionalProperties === null) {
+      return [];
+    }
+    const composedNames = this.resolveComposedModels(source.composedModels, scope).map(
+      ({ name }) => name,
+    );
+    return this.listModelPropertyNames(
+      composedNames,
+      this.changePosition(scope, TypePosition.response),
+      new Set(),
+    );
+  }
+
+  /**
+   * Lists the models the properties of some declared models use, through the models they alias or
+   * compose; a model met twice, or on a cycle, counts once.
+   */
+  private listModelPropertyNames(
+    names: readonly string[],
+    modelScope: ITypeScope,
+    visited: Set<string>,
+  ): string[] {
+    return names.flatMap((name) => {
+      const definition = modelScope.definitions.get(name);
+      if (definition === undefined || visited.has(name)) {
+        return [];
+      }
+      visited.add(name);
+      if (definition.aliasOf !== null) {
+        return this.listModelPropertyNames([definition.aliasOf], modelScope, visited);
+      }
+      return [
+        ...this.listModelPropertyNames(
+          definition.composedModels.map((composed) => composed.name),
+          modelScope,
+          visited,
+        ),
+        ...definition.properties.flatMap((property) =>
+          this.listModelNames(property.type, modelScope),
+        ),
+      ];
+    });
+  }
+
+  /**
    * Lists the declared models an inline object uses: those it composes, those its unmerged parts
    * use, then its properties' and its extra properties'.
    */
   private listObjectModelNames(reference: IObjectTypeReference, scope: ITypeScope): string[] {
     return [
       ...this.resolveComposedModels(reference.composedModels, scope).map(({ name }) => name),
+      ...this.listInheritedPropertyModelNames(reference, scope),
       ...reference.unmergedTypes.flatMap((type) => this.listModelNames(type, scope)),
       ...reference.properties.flatMap((property) => this.listModelNames(property.type, scope)),
       ...(reference.additionalProperties === null
