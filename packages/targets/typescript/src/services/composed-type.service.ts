@@ -199,21 +199,21 @@ export class ComposedTypeService {
   ): IUnwritableShape[] {
     const { typeScope, renderer } = scope;
     const written = this.resolveSource(root, typeScope);
-    const declarations = this.listParts(written, typeScope).flatMap(
-      ({ label, properties, typeScope: partScope }) =>
-        properties.map((property): IComposedPropertyDeclaration => ({
-          wireName: property.wireName,
-          label,
-          typeText: renderer.renderType(property.type, partScope),
-          isInlineObject: property.type.kind === TypeReferenceKind.object,
-        })),
+    const parts = this.listParts(written, typeScope);
+    const declarations = parts.flatMap(({ label, properties, typeScope: partScope }) =>
+      properties.map((property): IComposedPropertyDeclaration => ({
+        wireName: property.wireName,
+        label,
+        typeText: renderer.renderType(property.type, partScope),
+        isInlineObject: property.type.kind === TypeReferenceKind.object,
+      })),
     );
     const conflicts = [
       ...[...new Set(declarations.map(({ wireName }) => wireName))].flatMap((wireName) =>
         this.describeConflict(subject, wireName, declarations, specPointer),
       ),
       ...this.indexSignatureService.listConflictShapes(
-        { subject, source: written, parts: this.listParts(written, typeScope), specPointer },
+        { subject, source: written, parts, specPointer },
         renderer,
       ),
     ];

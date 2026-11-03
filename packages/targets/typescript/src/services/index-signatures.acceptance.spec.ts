@@ -91,6 +91,45 @@ function readWritten(files: readonly IOutputFile[], path: string): string {
   return found.content;
 }
 
+/** Builds a caller that assigns values with extra keys to the generated types. */
+function buildUsageFile(): IOutputFile {
+  return {
+    path: 'src/usage.ts',
+    content: [
+      "import Extras from './index';",
+      'import type {',
+      '  Audited,',
+      '  AuditedNum,',
+      '  Derived,',
+      '  Open,',
+      '  Metadata,',
+      '  Tags,',
+      '  ThingCreateParams,',
+      '  ThingListExtrasResponse,',
+      "} from './resources/things';",
+      '',
+      "const client = new Extras({ apiKey: 'key' });",
+      "const metadata: Metadata = { label: null, source: 's', revision: 1, other: 'x' };",
+      "const missing: string | number | null | undefined = metadata['other'];",
+      "const audited: Audited = { name: 'n', id: 1, free: 'x' };",
+      "const extras: ThingListExtrasResponse = { name: 'n', free: 'x' };",
+      "const tags: Tags = { a: 'b' };",
+      "const derived: Derived = { name: 'n', note: 'x', other: 'y' };",
+      "const auditedNum: AuditedNum = { count: 1, id: 2, free: 'x', more: 3 };",
+      "const open: Open = { name: 'n', anything: [1] };",
+      'const settings: ThingCreateParams.Settings = {',
+      "  card: { token: 't' },",
+      '  retries: 1,',
+      '  note: null,',
+      "  other: 'x',",
+      '};',
+      "void client.things.create({ name: 'n', metadata, settings });",
+      'void [missing, audited, extras, tags, derived, auditedNum, open];',
+      '',
+    ].join('\n'),
+  };
+}
+
 describe('objects with properties beside additionalProperties (F7, D41)', () => {
   it('writes a model as its properties then one index signature widened over them', async () => {
     const { unwritableShapes, files } = await buildIndexSignatureFixture();
@@ -190,7 +229,7 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
     const things = readWritten(files, 'src/resources/things.ts');
 
     expect(things).toContain(
-      'export interface Derived extends IndexedBase {\n  note?: string;\n\n  [k: string]: string;\n}',
+      'export interface Derived extends IndexedBase {\n  note: string;\n\n  [k: string]: string;\n}',
     );
     expect(things).toContain('export interface TagChild extends Tags {\n  id: string;\n}');
     expect(things).toContain('export interface PlainChild extends IndexedBase {\n  id: string;\n}');
@@ -236,6 +275,18 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
         '/components/schemas/NumTagChild',
         'model NumTagChild: property id (number) does not fit the index signature [k: string]: string declared by Tags',
       ),
+      describeShape(
+        '/components/schemas/OptDerived',
+        'model OptDerived: its extra properties (string | undefined) does not fit the index signature [k: string]: string declared by IndexedBase',
+      ),
+      describeShape(
+        '/components/schemas/OptChild',
+        'model OptChild: property id (string | undefined) does not fit the index signature [k: string]: string declared by IndexedBase',
+      ),
+      describeShape(
+        '/components/schemas/UnmergedExtras',
+        'model UnmergedExtras: extra properties beside an allOf part no object can merge',
+      ),
     ]);
   });
 
@@ -250,45 +301,18 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
 
   it('compiles strictly, with its generated tests and a caller using the extras', async () => {
     const { files } = await buildIndexSignatureFixture();
-    const usage = {
-      path: 'src/usage.ts',
-      content: [
-        "import Extras from './index';",
-        'import type {',
-        '  Audited,',
-        '  AuditedNum,',
-        '  Derived,',
-        '  Open,',
-        '  Metadata,',
-        '  Tags,',
-        '  ThingCreateParams,',
-        '  ThingListExtrasResponse,',
-        "} from './resources/things';",
-        '',
-        "const client = new Extras({ apiKey: 'key' });",
-        "const metadata: Metadata = { label: null, source: 's', revision: 1, other: 'x' };",
-        "const missing: string | number | null | undefined = metadata['other'];",
-        "const audited: Audited = { name: 'n', id: 1, free: 'x' };",
-        "const extras: ThingListExtrasResponse = { name: 'n', free: 'x' };",
-        "const tags: Tags = { a: 'b' };",
-        "const derived: Derived = { name: 'n', note: 'x', other: 'y' };",
-        "const auditedNum: AuditedNum = { count: 1, id: 2, free: 'x', more: 3 };",
-        "const open: Open = { name: 'n', anything: [1] };",
-        'const settings: ThingCreateParams.Settings = {',
-        "  card: { token: 't' },",
-        '  retries: 1,',
-        '  note: null,',
-        "  other: 'x',",
-        '};',
-        "void client.things.create({ name: 'n', metadata, settings });",
-        'void [missing, audited, extras, tags, derived, auditedNum, open];',
-        '',
-      ].join('\n'),
-    };
 
-    expect(compileStrictly([...files, usage], temporaryDirectory, 'extras')).toEqual({
+    expect(compileStrictly([...files, buildUsageFile()], temporaryDirectory, 'extras')).toEqual({
       status: 0,
       output: '',
     });
-  });
+  }, 30_000);
+
+  it('compiles for a consumer whose tsconfig sets only strict, declarations checked', async () => {
+    const { files } = await buildIndexSignatureFixture();
+
+    expect(
+      compileStrictly([...files, buildUsageFile()], temporaryDirectory, 'extras', true),
+    ).toEqual({ status: 0, output: '' });
+  }, 30_000);
 });

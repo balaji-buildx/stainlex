@@ -19,6 +19,10 @@ resources:
       num_derived: NumDerived
       num_plain_child: NumPlainChild
       num_tag_child: NumTagChild
+      opt_derived: OptDerived
+      opt_child: OptChild
+      unmerged_extras: UnmergedExtras
+      closed: Closed
     methods:
       create: post /things
       retrieve: get /things/{thing_id}

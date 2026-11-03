@@ -156,6 +156,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/IndexedBase'
         - type: object
+          required: [note]
           properties:
             note:
               type: string
@@ -248,3 +249,29 @@ components:
           type: object
           additionalProperties:
             type: string
+    OptDerived:
+      allOf:
+        - $ref: '#/components/schemas/IndexedBase'
+        - type: object
+          properties:
+            note:
+              type: string
+          additionalProperties:
+            type: string
+    OptChild:
+      allOf:
+        - $ref: '#/components/schemas/IndexedBase'
+        - type: object
+          properties:
+            id:
+              type: string
+    UnmergedExtras:
+      type: object
+      properties:
+        name:
+          type: string
+      additionalProperties:
+        type: string
+      oneOf:
+        - $ref: '#/components/schemas/Card'
+        - $ref: '#/components/schemas/Closed'

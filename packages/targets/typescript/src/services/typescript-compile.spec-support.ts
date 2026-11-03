@@ -23,6 +23,18 @@ const testGlobals = [
 interface ITsconfigCompilerOptions {
   /** Where the compiler finds the Node types. */
   typeRoots?: string[];
+  /** `false` for the plain consumer, which sets none of the SDK's extra strictness flags. */
+  exactOptionalPropertyTypes?: boolean;
+  /** As above. */
+  noUncheckedIndexedAccess?: boolean;
+  /** As above. */
+  noPropertyAccessFromIndexSignature?: boolean;
+  /** As above. */
+  noImplicitReturns?: boolean;
+  /** As above. */
+  noImplicitOverride?: boolean;
+  /** `false` for the plain consumer, which type-checks the SDK's declarations too. */
+  skipLibCheck?: boolean;
   /** The base of `paths`. */
   baseUrl?: string;
   /** Resolves the SDK's package name to its entry point, for the generated tests. */
@@ -46,20 +58,55 @@ export interface ICompileOutcome {
 }
 
 /**
+ * Builds the tsconfig of one strict compile: the runtime's own options, or a plain-`strict`
+ * consumer's, with the generated tests and the package-name mapping when tests are checked.
+ */
+function buildTsconfig(testedPackageName: string | null, isPlainStrict: boolean): ITsconfig {
+  const runtimeConfig = JSON.parse(
+    readFileSync(join(repositoryRoot, 'packages/targets/typescript/runtime/tsconfig.json'), 'utf8'),
+  ) as ITsconfig;
+  const typeRoots = [join(repositoryRoot, 'node_modules/@types')];
+  const flags: ITsconfigCompilerOptions = isPlainStrict
+    ? {
+        exactOptionalPropertyTypes: false,
+        noUncheckedIndexedAccess: false,
+        noPropertyAccessFromIndexSignature: false,
+        noImplicitReturns: false,
+        noImplicitOverride: false,
+        skipLibCheck: false,
+      }
+    : {};
+  const compilerOptions = { ...runtimeConfig.compilerOptions, ...flags, typeRoots };
+  return testedPackageName === null
+    ? { ...runtimeConfig, compilerOptions }
+    : {
+        compilerOptions: {
+          ...compilerOptions,
+          baseUrl: '.',
+          paths: { [testedPackageName]: ['src/index.ts'] },
+        },
+        include: ['src/**/*.ts', 'tests/**/*.ts'],
+      };
+}
+
+/**
  * Writes a generated SDK's `src/` to a fresh directory and type-checks it with `tsc` under the
  * flags a Stainless-shaped SDK uses: the runtime's own (`strict`, `exactOptionalPropertyTypes`,
- * `noUncheckedIndexedAccess`, ...).
+ * `noUncheckedIndexedAccess`, ...), or, with `isPlainStrict`, as a consumer whose tsconfig sets only
+ * `strict`: none of those extra flags, and `skipLibCheck` off.
  *
  * @param files - the writer's output.
  * @param parentDirectory - the directory to create the SDK's directory in.
  * @param testedPackageName - the SDK's package name, which its generated tests import: when given,
  *   `tests/` is type-checked too, with the package name resolved to the SDK's `src/index.ts`.
+ * @param isPlainStrict - check as a plain-`strict` consumer instead of under the SDK's own flags.
  * @returns tsc's exit status and its output, which is empty on success.
  */
 export function compileStrictly(
   files: readonly IOutputFile[],
   parentDirectory: string,
   testedPackageName: string | null = null,
+  isPlainStrict = false,
 ): ICompileOutcome {
   const directory = mkdtempSync(join(parentDirectory, 'sdk-'));
   const writtenRoots = testedPackageName === null ? ['src/'] : ['src/', 'tests/'];
@@ -70,27 +117,14 @@ export function compileStrictly(
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, file.content);
   }
-  const runtimeConfig = JSON.parse(
-    readFileSync(join(repositoryRoot, 'packages/targets/typescript/runtime/tsconfig.json'), 'utf8'),
-  ) as ITsconfig;
-  const typeRoots = [join(repositoryRoot, 'node_modules/@types')];
   if (testedPackageName !== null) {
     mkdirSync(join(directory, 'tests'), { recursive: true });
     writeFileSync(join(directory, 'tests/globals.d.ts'), testGlobals);
   }
-  const config: ITsconfig =
-    testedPackageName === null
-      ? { ...runtimeConfig, compilerOptions: { ...runtimeConfig.compilerOptions, typeRoots } }
-      : {
-          compilerOptions: {
-            ...runtimeConfig.compilerOptions,
-            typeRoots,
-            baseUrl: '.',
-            paths: { [testedPackageName]: ['src/index.ts'] },
-          },
-          include: ['src/**/*.ts', 'tests/**/*.ts'],
-        };
-  writeFileSync(join(directory, 'tsconfig.json'), JSON.stringify(config));
+  writeFileSync(
+    join(directory, 'tsconfig.json'),
+    JSON.stringify(buildTsconfig(testedPackageName, isPlainStrict)),
+  );
   const run = spawnSync(
     process.execPath,
     [join(repositoryRoot, 'node_modules/typescript/bin/tsc'), '-p', directory],

@@ -22,10 +22,10 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  * part of the object: `T | <each property type T does not already cover>`, plus `| undefined` when
  * a property is optional and `| null` when a property or the extras' type is nullable. `unknown`
  * covers all, so it stands alone. A composed object widens over its composed models' properties
- * too, and keeps its declared extras type. `undefined` is left out when a composed model's own
- * index lacks it: an optional property then fits that index under `exactOptionalPropertyTypes`,
- * which the generated SDK's compiler options set, and the child's index stays no wider than the
- * base's.
+ * too, and keeps its declared extras type. `undefined` is always a member when a property is
+ * optional, so the declarations compile for a consumer with plain `strict` (no
+ * `exactOptionalPropertyTypes`, `skipLibCheck` off) as well as under the SDK's own flags; a child
+ * that then cannot fit a composed model's index is listed.
  *
  * Confirmed from the reference SDK (T25): `additionalProperties: true` beside properties is
  * `[k: string]: unknown`. UNCONFIRMED (D38, Q32): the widening of a typed index that a property
@@ -77,15 +77,7 @@ export class IndexSignatureService {
     parts: readonly IComposedPart[],
     renderer: ITypeRenderer,
   ): ITypeScriptMember {
-    const inheritedIndexes = this.describeInheritedIndexes(parts, renderer);
-    const isUndefinedKept = inheritedIndexes.every(
-      (members) => members.includes('unknown') || members.includes('undefined'),
-    );
-    const members = this.describeMembers(
-      this.listWidenedSources(extras, scope, parts),
-      renderer,
-      isUndefinedKept,
-    );
+    const members = this.describeMembers(this.listWidenedSources(extras, scope, parts), renderer);
     return { docComment: null, code: `[k: string]: ${members.join(' | ')};` };
   }
 
@@ -114,7 +106,6 @@ export class IndexSignatureService {
               members: this.describeMembers(
                 [{ type: property.type, typeScope, isOptional: !property.isRequired }],
                 renderer,
-                false,
               ),
             })),
           )
@@ -124,7 +115,6 @@ export class IndexSignatureService {
               members: this.describeMembers(
                 this.listWidenedSources(additionalProperties, own.typeScope, parts),
                 renderer,
-                false,
               ),
             },
           ];
@@ -135,7 +125,6 @@ export class IndexSignatureService {
       const indexMembers = this.describeMembers(
         [{ type: index, typeScope, isOptional: false }],
         renderer,
-        false,
       );
       return checks
         .filter(({ members }) => !this.covers(indexMembers, members))
@@ -168,36 +157,12 @@ export class IndexSignatureService {
   }
 
   /**
-   * Writes the index types the composed models declare, each as the members of one union.
-   */
-  private describeInheritedIndexes(
-    parts: readonly IComposedPart[],
-    renderer: ITypeRenderer,
-  ): string[][] {
-    return parts
-      .slice(0, -1)
-      .flatMap(({ additionalProperties, typeScope }) =>
-        additionalProperties === null
-          ? []
-          : [
-              this.describeMembers(
-                [{ type: additionalProperties, typeScope, isOptional: false }],
-                renderer,
-                false,
-              ),
-            ],
-      );
-  }
-
-  /**
    * Writes the distinct types some sources have, as the members of one union: the types, then
-   * `null` when a source is nullable, then `undefined` when one is optional and `isUndefinedKept`.
-   * `unknown` stands alone.
+   * `null` when a source is nullable, then `undefined` when one is optional. `unknown` stands alone.
    */
   private describeMembers(
     sources: readonly IIndexMemberSource[],
     renderer: ITypeRenderer,
-    isUndefinedKept: boolean,
   ): string[] {
     const types = new Set(
       sources.map(({ type, typeScope }) =>
@@ -210,7 +175,7 @@ export class IndexSignatureService {
     return [
       ...types,
       ...(sources.some(({ type }) => type.isNullable) ? ['null'] : []),
-      ...(isUndefinedKept && sources.some(({ isOptional }) => isOptional) ? ['undefined'] : []),
+      ...(sources.some(({ isOptional }) => isOptional) ? ['undefined'] : []),
     ];
   }
 
