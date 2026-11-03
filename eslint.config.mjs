@@ -170,6 +170,8 @@ export default tseslint.config(
       'packages/**/*.ts',
       'tools/**/*.ts',
       'test/**/*.ts',
+      // Test helpers shared across packages, written as `.mts` so every package can import them.
+      'test/**/*.mts',
       'vitest.config.ts',
     ],
     extends: [tseslint.configs.recommendedTypeChecked, tseslint.configs.stylisticTypeChecked],
