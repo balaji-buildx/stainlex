@@ -134,6 +134,7 @@ describe('SdkModelBuilderService', () => {
         defaultValue: null,
         isDefaultSent: false,
         paginationPurpose: null,
+        deprecation: null,
         isSoftRequired: false,
       },
     ]);
@@ -194,6 +195,7 @@ describe('SdkModelBuilderService', () => {
         isRequired: true,
         description: null,
         paginationPurpose: null,
+        deprecation: null,
         terraform: null,
       },
       {
@@ -203,6 +205,7 @@ describe('SdkModelBuilderService', () => {
         isRequired: true,
         description: null,
         paginationPurpose: null,
+        deprecation: null,
         terraform: null,
       },
       {
@@ -212,6 +215,7 @@ describe('SdkModelBuilderService', () => {
         isRequired: true,
         description: null,
         paginationPurpose: null,
+        deprecation: null,
         terraform: null,
       },
     ]);

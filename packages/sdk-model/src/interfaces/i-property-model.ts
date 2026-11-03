@@ -1,3 +1,4 @@
+import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { ITerraformPropertyModel } from './i-terraform-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
@@ -23,6 +24,12 @@ export interface IPropertyModel {
    * `next_cursor_field`; `null` when it has none. Pagination itself is F13's (M1b).
    */
   paginationPurpose: string | null;
+  /**
+   * Its deprecation, from the schema's `deprecated` and `x-stainless-deprecation-message`, or `null`
+   * when it is not deprecated. A property written as a `$ref` is not deprecated by the model it
+   * names (F8).
+   */
+  deprecation: IDeprecationModel | null;
   /** What its Terraform extensions say, or `null` when it has none (D31: carried only). */
   terraform: ITerraformPropertyModel | null;
 }

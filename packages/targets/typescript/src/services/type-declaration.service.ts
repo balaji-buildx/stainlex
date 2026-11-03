@@ -1,4 +1,5 @@
 import {
+  type IDeprecationModel,
   type IModelDefinition,
   type IModelTypeReference,
   type IObjectTypeReference,
@@ -86,7 +87,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    *   object, which the unwritable-shape finder lists first.
    */
   buildModelDeclaration(model: IModelDefinition, scope: ITypeScope): ITypeScriptDeclaration {
-    const docComment = this.buildModelDocComment(model);
+    const docComment = this.buildDocComment(model.description, model.deprecation);
     const { aliasOf, nonObjectType } = model;
     if (aliasOf !== null) {
       return this.buildTypeAlias(model.name, docComment, aliasOf);
@@ -276,7 +277,8 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
 
   /**
    * Reads a params type's fields as the properties of its interface: each required when the
-   * signature requires it (`isRequiredInSignature`), undocumented, with no Terraform data.
+   * signature requires it (`isRequiredInSignature`), undocumented but for its deprecation, with no
+   * Terraform data.
    *
    * @param parameters - the non-positional parameters, in SDK model order.
    * @returns one property per parameter, in the same order.
@@ -289,6 +291,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       isRequired: this.isRequiredInSignature(parameter),
       description: null,
       paginationPurpose: parameter.paginationPurpose,
+      deprecation: parameter.deprecation,
       terraform: null,
     }));
   }
@@ -398,7 +401,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
     const optionalMarker = property.isRequired ? '' : '?';
     return {
-      docComment: property.description,
+      docComment: this.buildDocComment(property.description, property.deprecation),
       code: `${key}${optionalMarker}: ${this.renderType(property.type, scope)};`,
     };
   }
@@ -423,15 +426,27 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Writes a model's doc comment: its description, then `@deprecated` with any message.
+   * Writes the doc comment of a model, a property, a method or a resource: its description, then
+   * `@deprecated` with the message for TypeScript.
+   *
+   * @param description - the docstring, or `null`.
+   * @param deprecation - the deprecation, or `null`.
+   * @returns the comment text, or `null` when there is nothing to say. The message is the
+   *   `typescript` entry, else the default; a deprecation with neither does not reach TypeScript
+   *   (F6, F7, F8). A union variant and an enum member write no comment, as the reference SDK
+   *   writes none.
    */
-  private buildModelDocComment(model: IModelDefinition): string | null {
-    if (model.deprecation === null) {
-      return model.description;
-    }
-    const deprecated =
-      model.deprecation === '' ? '@deprecated' : `@deprecated ${model.deprecation}`;
-    return model.description === null ? deprecated : `${model.description}\n\n${deprecated}`;
+  buildDocComment(
+    description: string | null,
+    deprecation: IDeprecationModel | null,
+  ): string | null {
+    const message =
+      deprecation?.byTarget.find(({ target }) => target === typescriptTarget)?.message ??
+      deprecation?.defaultMessage ??
+      null;
+    const deprecatedTag = message === null ? null : `@deprecated ${message}`.trimEnd();
+    const parts = [description, deprecatedTag].filter((part) => part !== null);
+    return parts.length === 0 ? null : parts.join('\n\n');
   }
 
   /**

@@ -80,7 +80,12 @@ const text: IPrimitiveTypeReference = {
   isNullable: false,
 };
 /** A property's pointer and carried extensions, when neither matters to the test. */
-const carriedNone = { specPointer: '', paginationPurpose: null, terraform: null };
+const carriedNone = {
+  specPointer: '',
+  paginationPurpose: null,
+  deprecation: null,
+  terraform: null,
+};
 
 /**
  * Builds a string enum, in the given member order.
@@ -313,6 +318,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
             defaultValue: null,
             isDefaultSent: false,
             paginationPurpose: null,
+            deprecation: null,
           },
         ],
         paramsTypeName: 'ThingCreateParams',
@@ -368,6 +374,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           name: 'Plain',
           type: text,
           discriminatorValue: null,
+          deprecation: null,
           reference: null,
           namingOverrides: [],
         },
@@ -375,6 +382,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           name: 'Mixed',
           type: emptyVariant,
           discriminatorValue: null,
+          deprecation: null,
           reference: null,
           namingOverrides: [],
         },
@@ -415,6 +423,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           name: 'Text',
           type: text,
           discriminatorValue: null,
+          deprecation: null,
           reference: null,
           namingOverrides: [],
         },
@@ -422,6 +431,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           name: 'Count',
           type: { ...text, primitive: PrimitiveKind.integer },
           discriminatorValue: null,
+          deprecation: null,
           reference: null,
           namingOverrides: [],
         },

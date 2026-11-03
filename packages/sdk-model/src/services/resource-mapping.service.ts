@@ -129,21 +129,25 @@ export class ResourceMappingService {
       context,
     );
     const endpoint = this.resolveEndpoint(declaration, location, context);
-    return endpoint === null
-      ? null
-      : {
-          ...this.methodBindingService.bindMethod(
-            {
-              typePrefix: scope.typePrefix,
-              methodTokens,
-              declaration,
-              annotationPointer: method.annotationPointer,
-            },
-            endpoint,
-            context,
-          ),
-          ...this.readAttributes(scope, declaration, location, context),
-        };
+    if (endpoint === null) {
+      return null;
+    }
+    const boundMethod = this.methodBindingService.bindMethod(
+      {
+        typePrefix: scope.typePrefix,
+        methodTokens,
+        declaration,
+        annotationPointer: method.annotationPointer,
+      },
+      endpoint,
+      context,
+    );
+    const attributes = this.readAttributes(scope, declaration, location, context);
+    return {
+      ...boundMethod,
+      ...attributes,
+      deprecation: attributes.deprecation ?? boundMethod.deprecation,
+    };
   }
 
   /**

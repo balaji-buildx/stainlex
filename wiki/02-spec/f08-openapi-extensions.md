@@ -133,6 +133,12 @@ property, is `Config/NotYetHonoured`: an Error for a `typescript` entry, else a 
 operation it is `OAS/ExtensionMisplaced`, because no source places it there (erratum 33-R1,
 ruling R14). A `type_name` is PascalCased with the SDK's casing, so
 `custom_casings` and the initialisms win (UNCONFIRMED, M76).
+`x-stainless-deprecation-message` is read on an operation, a declared model's schema, a property and
+a union variant (M1b task 34, ruling R24); on an array item or a parameter's schema it is
+`Config/NotYetHonoured`. At each placement a message beside no `deprecated: true` is
+`Schema/DeprecationMessageWithoutDeprecation` (Warning) and ignored. On an operation the method's
+`deprecated` config wins over the spec; an alias keeps only its own config's deprecation, because how
+Stainless treats an alias of a deprecated operation is UNCONFIRMED.
 A pagination purpose has no effect until F13 paginates a method. Decided under D38 (UNCONFIRMED):
 - `x-stainless-method` must name a resource the config has (else `Method/XStainlessInvalid`, as for
   a model); its object form may not set `endpoint`, `to` or a `type` other than `http`;
@@ -162,8 +168,8 @@ Still to build:
   F45), and the TypeScript naming overrides other than a model's `type_name` (F7, M2);
 - `x-stainless-only` on a response media type, the Go rename on a schema that is not a declared
   model, and the array suffix on a declared model;
-- the operation placement of `x-stainless-deprecation-message`, the model extensions on a schema
-  that is not a declared model, and `x-stainless-param` as `false` or on a parameter;
+- the model extensions on a schema that is not a declared model, and `x-stainless-param` as `false`
+  or on a parameter;
 - the `x-stainless-pagination-property` keys other than `purpose`, and request-body Terraform
   attributes (F13, F29).
 

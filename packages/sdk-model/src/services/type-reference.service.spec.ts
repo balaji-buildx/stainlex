@@ -41,7 +41,7 @@ const stringType = {
 };
 
 /** A property's carried extensions when its schema sets none. */
-const carriedNone = { paginationPurpose: null, terraform: null };
+const carriedNone = { paginationPurpose: null, deprecation: null, terraform: null };
 
 /**
  * Loads a spec fixture into a schema context with the given declared models.

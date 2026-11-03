@@ -9,6 +9,11 @@ export enum HonouredExtensionScope {
   componentSchema = 'componentSchema',
   /** On the schema of a declared model, which it configures. */
   declaredModelSchema = 'declaredModelSchema',
+  /**
+   * On an operation, a declared model's schema, a property or a union variant, which carry a
+   * deprecation.
+   */
+  deprecationPlacement = 'deprecationPlacement',
   /** On a request body's schema, as a string naming its params type. */
   paramsTypeName = 'paramsTypeName',
   /** On a media type of a request body, which a method's request media types carry. */

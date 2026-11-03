@@ -52,7 +52,7 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     objectModelService: new ObjectModelService(
       schemaDiagnosticService,
       normalizerService,
-      new PropertyExtensionService(schemaDiagnosticService),
+      new PropertyExtensionService(schemaDiagnosticService, schemaExtensionService),
     ),
     normalizerService,
     primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),

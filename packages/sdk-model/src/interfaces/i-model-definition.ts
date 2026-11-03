@@ -1,3 +1,4 @@
+import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { INamingOverrideModel } from './i-naming-override-model.js';
 import type { IPropertyModel } from './i-property-model.js';
@@ -48,11 +49,11 @@ export interface IModelDefinition {
    */
   aliasOf: string | null;
   /**
-   * The deprecation message, `''` for a model deprecated without one, or `null` when it is not
-   * deprecated: from `deprecated` in the config, else the schema's `deprecated` and
-   * `x-stainless-deprecation-message`.
+   * Its deprecation, or `null` when it is not deprecated: from `deprecated` in the config, a message
+   * or a per-language map, else the schema's `deprecated` and `x-stainless-deprecation-message`
+   * (`defaultMessage` is `''` for a deprecation without a message).
    */
-  deprecation: string | null;
+  deprecation: IDeprecationModel | null;
   /** The type name of the model's params counterpart, from `param_model`, or `null`. */
   paramsModelName: string | null;
   /**

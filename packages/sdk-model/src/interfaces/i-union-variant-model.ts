@@ -21,6 +21,12 @@ export interface IUnionVariantModel {
    */
   reference: string | null;
   /**
+   * The variant's deprecation, as an enum member's: the message, an empty string for `deprecated:
+   * true` without one, or `null` when it is not deprecated. The reference SDK writes nothing for it
+   * (F8).
+   */
+  deprecation: string | null;
+  /**
    * The `x-stainless-naming` overrides of the variant's own schema when its type cannot carry them:
    * a variant that is a `$ref` (Anthropic's Go `variant_constructor`), a constant or a scalar.
    * Empty when its type, an object, union, enum or array, carries them (F7, F8; erratum 33-R1).

@@ -1,6 +1,7 @@
 import type { JsonValue } from '@stainlex/config';
 
 import type { ParameterLocation } from '../enums/parameter-location.enum.js';
+import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
 /**
@@ -48,4 +49,9 @@ export interface IParameterModel {
    * `null` (F13).
    */
   paginationPurpose: string | null;
+  /**
+   * A body field's deprecation, as {@link IPropertyModel.deprecation}. `null` for every other
+   * parameter: a parameter's own `deprecated` is not read yet.
+   */
+  deprecation: IDeprecationModel | null;
 }

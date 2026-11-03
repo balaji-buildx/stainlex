@@ -3,10 +3,11 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
+import type { IDeprecationModel } from '../interfaces/i-deprecation-model.js';
 import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
-import type { ModelNamingService } from './model-naming.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { SchemaExtensionService } from './schema-extension.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
 
 /**
@@ -14,10 +15,10 @@ import type { TargetAttributeService } from './target-attribute.service.js';
  * targets it is not a named type in (F7, F8).
  *
  * @remarks
- * - Deprecation: the config's `deprecated` message wins; else the schema's `deprecated: true`, with
- *   its `x-stainless-deprecation-message` or `''`. A message on a schema that is not deprecated is
- *   `Schema/DeprecationMessageWithoutDeprecation`. A per-language `deprecated` map is not honoured
- *   yet, so it is `Config/NotYetHonoured` rather than dropped.
+ * - Deprecation: the config's `deprecated`, a message or a per-language map, wins; else the schema's
+ *   `deprecated: true`, with its `x-stainless-deprecation-message` or `''`. A message on a schema
+ *   that is not deprecated is `Schema/DeprecationMessageWithoutDeprecation`, raised even when the
+ *   config wins.
  * - Excluded targets: `skip` (`true` is every target), `only` (every other target), and the schema's
  *   `x-stainless-skip`, `x-stainless-model-skip` and `x-stainless-model-only` read the same way, in
  *   the config reference's language order with `node` read as `typescript`. A malformed extension
@@ -26,12 +27,13 @@ import type { TargetAttributeService } from './target-attribute.service.js';
 export class ModelAttributeService {
   /**
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
-   * @param targetAttributeService - reads `skip` and `only` lists, as resources and methods do.
+   * @param targetAttributeService - reads `skip`, `only` and `deprecated`, as resources and methods do.
+   * @param schemaExtensionService - reads the schema's deprecation.
    */
   constructor(
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly targetAttributeService: TargetAttributeService,
-    private readonly modelNamingService: ModelNamingService,
+    private readonly schemaExtensionService: SchemaExtensionService,
   ) {}
 
   /**
@@ -41,28 +43,23 @@ export class ModelAttributeService {
    * @param schema - the model's schema, or `null` for an alias.
    * @param schemaPointer - the schema's JSON pointer, where its findings are located.
    * @param context - the spec and the collector.
-   * @returns the message, `''` for a deprecation without one, or `null` when not deprecated.
+   * @returns the deprecation, or `null` when the model is not deprecated.
    */
   resolveDeprecation(
     source: IModelDeclarationSource,
     schema: IOpenApiSchema | null,
     schemaPointer: string,
     context: ISpecContext,
-  ): string | null {
-    const configured = source.modelConfig.deprecated;
-    if (typeof configured === 'object') {
-      context.collector.add({
-        code: 'Config/NotYetHonoured',
-        severity: DiagnosticSeverity.error,
-        message: `The deprecated map of model ${this.modelNamingService.formatModelLink(source.resourcePath, source.configName)} is not honoured yet (F7); only a message string is.`,
-        location: source.location,
-        target: null,
-        fix: 'Write one deprecation message for every language.',
-      });
-    }
-    const schemaDeprecation =
-      schema === null ? null : this.resolveSchemaDeprecation(schema, schemaPointer, context);
-    return typeof configured === 'string' ? configured : schemaDeprecation;
+  ): IDeprecationModel | null {
+    const schemaDeprecation = this.schemaExtensionService.readDeprecation(
+      schema ?? undefined,
+      schemaPointer,
+      context,
+    );
+    return (
+      this.targetAttributeService.resolveDeprecation(source.modelConfig.deprecated) ??
+      schemaDeprecation
+    );
   }
 
   /**
@@ -106,30 +103,6 @@ export class ModelAttributeService {
       jsonPointer,
       fix: null,
     });
-  }
-
-  /** Reads the schema's own `deprecated` and `x-stainless-deprecation-message`. */
-  private resolveSchemaDeprecation(
-    schema: IOpenApiSchema,
-    schemaPointer: string,
-    context: ISpecContext,
-  ): string | null {
-    const message = schema['x-stainless-deprecation-message'];
-    const hasMessage = typeof message === 'string';
-    if (schema.deprecated === true) {
-      return hasMessage ? message : '';
-    }
-    if (hasMessage) {
-      this.schemaDiagnosticService.report(context, {
-        code: 'Schema/DeprecationMessageWithoutDeprecation',
-        severity: DiagnosticSeverity.warning,
-        message:
-          'x-stainless-deprecation-message is set but the schema is not deprecated, so it is ignored.',
-        jsonPointer: `${schemaPointer}/x-stainless-deprecation-message`,
-        fix: 'Add deprecated: true to the schema, or remove the message.',
-      });
-    }
-    return null;
   }
 
   /** Reads a `true`-or-language-list extension of the model's schema. */

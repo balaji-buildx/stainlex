@@ -93,7 +93,10 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
   {
     name: 'x-stainless-deprecation-message',
     assertField: (model): void => {
-      expect(findWidget(model).deprecation).toBe('Use the gadget instead.');
+      expect(findWidget(model).deprecation).toEqual({
+        defaultMessage: 'Use the gadget instead.',
+        byTarget: [],
+      });
     },
   },
   {

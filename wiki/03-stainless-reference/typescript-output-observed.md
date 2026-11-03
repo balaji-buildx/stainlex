@@ -63,6 +63,8 @@ Retrieved 2026-11-02.
 | An object with `x-stainless-empty-object: true` and no properties | A named empty interface (`export interface Everyone {}`), in the response model and in its `…Param` form alike | CF |
 | `allOf` of a model `$ref` and an inline object | `interface X extends Model { … }` | O7, and the requirements page |
 | `allOf` with no model entry | Flattened into one object (requirements page). No `&` intersection was observed | — |
+| A deprecated property of a request body (`temperature`, `top_k`, `top_p` of the message params) | The doc comment is a `@deprecated` tag followed by the spec's `x-stainless-deprecation-message`, and the observed comments carry no description beside it. Whether a description is dropped when a property is deprecated is UNCONFIRMED. A deprecated model or method is not seen in the files read, so the tag's form there follows the property's and is UNCONFIRMED | AN |
+| A deprecated `anyOf` variant (`Model`, whose `claude-3-haiku-20240307` is `deprecated: true` with a message) | The literal is written like its siblings, with no tag and no comment | AN |
 | A model used in requests and responses | Two types, `X` and `XParam` (`TextBlock` and `TextBlockParam`, `EveryoneRule` and `EveryoneRuleParam`). Which key or rule produces the pair is UNCONFIRMED | AN, CF |
 
 ## Methods

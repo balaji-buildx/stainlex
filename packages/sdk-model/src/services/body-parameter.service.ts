@@ -97,6 +97,7 @@ export class BodyParameterService {
       defaultValue: null,
       isDefaultSent: false,
       paginationPurpose: null,
+      deprecation: null,
     };
   }
 
@@ -138,6 +139,7 @@ export class BodyParameterService {
       defaultValue: null,
       isDefaultSent: false,
       paginationPurpose: property.paginationPurpose,
+      deprecation: property.deprecation,
     }));
     return { parameters, bodyParameterName: null, composedModels: body.composedModels };
   }

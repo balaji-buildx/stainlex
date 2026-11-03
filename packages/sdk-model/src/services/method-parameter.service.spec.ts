@@ -22,6 +22,7 @@ import { BodyParameterService } from './body-parameter.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SchemaExtensionService } from './schema-extension.service.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
@@ -33,8 +34,10 @@ const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocum
 const configModule = createConfigModule(yamlSourceService);
 const keyPathService = new KeyPathService();
 const typeReferenceService = createTypeReferenceService(openapiModule);
+const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const propertyExtensionService = new PropertyExtensionService(
-  new SchemaDiagnosticService(openapiModule.specPointerService),
+  schemaDiagnosticService,
+  new SchemaExtensionService(schemaDiagnosticService),
 );
 const methodParameterService = new MethodParameterService({
   typeReferenceService,

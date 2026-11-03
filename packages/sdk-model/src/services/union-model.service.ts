@@ -228,6 +228,11 @@ export class UnionModelService {
           ? null
           : this.resolveDiscriminatorValue(schema, variant, discriminatorProperty),
       reference: variant.modelName === null ? (this.readReference(variant) ?? null) : null,
+      deprecation: this.schemaExtensionService.readDeprecationMessage(
+        typeof variant.written === 'boolean' ? undefined : variant.written,
+        variant.jsonPointer,
+        context,
+      ),
       namingOverrides: this.schemaExtensionService.readVariantNamingOverrides(
         variant.type,
         variant.written,

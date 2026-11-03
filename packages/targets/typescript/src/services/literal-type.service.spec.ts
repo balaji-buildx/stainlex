@@ -51,6 +51,7 @@ function buildUnion(...types: readonly TypeReference[]): IUnionTypeReference {
       name: `Variant${String(index)}`,
       type,
       discriminatorValue: null,
+      deprecation: null,
       reference: null,
       namingOverrides: [],
     })),

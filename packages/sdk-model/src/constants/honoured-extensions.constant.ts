@@ -11,8 +11,8 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  * - Task 15 (F7) reads the union variant name, the enum member extensions, `x-stainless-const` and
  *   `x-stainless-any` into the SDK model.
  * - Task 16 (F7) reads `x-stainless-model` on a component schema; `x-stainless-skip`,
- *   `x-stainless-model-skip`, `x-stainless-model-only` and `x-stainless-deprecation-message` on a
- *   declared model's schema (the last on an operation stays F6's); and `x-stainless-param` as a
+ *   `x-stainless-model-skip` and `x-stainless-model-only` on a declared model's schema; and
+ *   `x-stainless-param` as a
  *   params type name on a request body's schema (its `false` form, and its parameter placement,
  *   are not honoured yet).
  * - Task 19 (F6) reads `x-stainless-soft-required` on a parameter, its only placement.
@@ -21,9 +21,11 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  *   into a model field (D31: the Go, Terraform and docs fields are carried only, and a writer
  *   refuses a field that would change its output before its owner lands). `x-stainless-only` is
  *   carried on a request body's media types; `x-stainless-go-rename-response-model` on a declared
- *   model. Elsewhere those two stay not honoured, as do the operation placement of
- *   `x-stainless-deprecation-message`, the model extensions on a schema that is not a declared
- *   model, and `x-stainless-param` beyond a params type name.
+ *   model. Elsewhere those two stay not honoured, as do the model extensions on a schema that is not a
+ *   declared model, and `x-stainless-param` beyond a params type name.
+ * - Task 34 (F6, F7, F8) reads `x-stainless-deprecation-message` on an operation, a declared model's
+ *   schema, a property and a union variant. On any other schema (an array item, a parameter's
+ *   schema) it stays not honoured.
  * - Task 33 (F7) reads `x-stainless-naming` on any schema, where a type, a union variant or a model
  *   carries it (erratum 33-R1); the catalogue places it on schemas only. It reads
  *   `x-stainless-typescript-use-array-suffix` on any schema that is not a declared model's, where
@@ -41,7 +43,7 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-skip', scope: HonouredExtensionScope.declaredModelSchema },
   { name: 'x-stainless-model-skip', scope: HonouredExtensionScope.declaredModelSchema },
   { name: 'x-stainless-model-only', scope: HonouredExtensionScope.declaredModelSchema },
-  { name: 'x-stainless-deprecation-message', scope: HonouredExtensionScope.declaredModelSchema },
+  { name: 'x-stainless-deprecation-message', scope: HonouredExtensionScope.deprecationPlacement },
   { name: 'x-stainless-param', scope: HonouredExtensionScope.paramsTypeName },
   { name: 'x-stainless-soft-required', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-method', scope: HonouredExtensionScope.anywhere },

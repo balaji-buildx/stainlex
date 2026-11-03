@@ -23,6 +23,13 @@ const stainlessExtensionPrefix = 'x-stainless-';
 /** A component schema's pointer: `/components/schemas/<name>`, and nothing beneath it. */
 const componentSchemaPointerPattern = /^\/components\/schemas\/[^/]+$/;
 
+/** The nodes, beside a declared model's schema, whose deprecation the SDK model reads (F6, F8). */
+const deprecationSiteKinds: readonly SpecNodeKind[] = [
+  SpecNodeKind.operation,
+  SpecNodeKind.property,
+  SpecNodeKind.unionVariant,
+];
+
 /**
  * Reads every `x-stainless-*` extension of a spec and checks it against F8's catalogue: where it
  * sits, what shape its value has, and whether stainlex acts on it yet (P1).
@@ -285,6 +292,8 @@ export class ExtensionScanService {
         return componentSchemaPointerPattern.test(schemaPointer);
       case HonouredExtensionScope.declaredModelSchema:
         return isDeclaredModelSchema;
+      case HonouredExtensionScope.deprecationPlacement:
+        return this.isDeprecationSite(site, isDeclaredModelSchema);
       case HonouredExtensionScope.paramsTypeName:
         return this.isParamsTypeName(site, placements);
       case HonouredExtensionScope.requestMediaType:
@@ -292,6 +301,11 @@ export class ExtensionScanService {
       case HonouredExtensionScope.undeclaredSchema:
         return !isDeclaredModelSchema;
     }
+  }
+
+  /** Whether a node reads a deprecation: a declared model's schema, an operation, a property or a variant. */
+  private isDeprecationSite(site: IExtensionSite, isDeclaredModelSchema: boolean): boolean {
+    return isDeclaredModelSchema || deprecationSiteKinds.includes(site.kind);
   }
 
   /** Whether an extension is a string on a request body's schema: a params type name. */

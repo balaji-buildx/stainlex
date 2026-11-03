@@ -5,6 +5,8 @@ import type { OpenApiSchemaNode } from '@stainlex/openapi';
 import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
+import type { IDeprecatableNode } from '../interfaces/i-deprecatable-node.js';
+import type { IDeprecationModel } from '../interfaces/i-deprecation-model.js';
 import type { IEnumTypeReference } from '../interfaces/i-enum-type-reference.js';
 import type { INamingOverrideModel } from '../interfaces/i-naming-override-model.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
@@ -25,9 +27,14 @@ const writtenTarget: keyof ITargetsConfig = 'typescript';
 
 /**
  * Reads the extensions any schema carries, wherever it sits (F7, F8, F21): `x-stainless-naming`, the
- * per-language name overrides, and `x-stainless-typescript-use-array-suffix`.
+ * per-language name overrides, `x-stainless-typescript-use-array-suffix` and the deprecation of a
+ * schema or an operation.
  *
  * @remarks
+ * - A deprecation is `deprecated: true`, with its `x-stainless-deprecation-message` or `''`. A
+ *   message beside no `deprecated: true` is `Schema/DeprecationMessageWithoutDeprecation` (Warning)
+ *   and ignored, at every placement that reads one: a declared model, a property, a union variant
+ *   and an operation (ruling R24).
  * - `x-stainless-naming` maps a language to a mapping of name category to name. A key that is not a
  *   language, a category that is not a snake_case name (the categories are UNCONFIRMED, D38), or a
  *   name that is not a string, is `OAS/ExtensionShapeInvalid` (Warning) and skipped; so no key is
@@ -87,6 +94,55 @@ export class SchemaExtensionService {
         return [{ target: nodeTargetSynonyms[language] ?? language, category, name }];
       });
     });
+  }
+
+  /**
+   * Reads the deprecation message of a schema or an operation.
+   *
+   * @param node - the schema or operation as written, if there is one.
+   * @param jsonPointer - where it is written; a message with no `deprecated: true` is reported
+   *   under `/x-stainless-deprecation-message` there.
+   * @param context - the spec and the collector.
+   * @returns the message, `''` for a deprecation without one, or `null` when it is not deprecated.
+   */
+  readDeprecationMessage(
+    node: IDeprecatableNode | undefined,
+    jsonPointer: string,
+    context: ISpecContext,
+  ): string | null {
+    const message = node?.['x-stainless-deprecation-message'];
+    const hasMessage = typeof message === 'string';
+    if (node?.deprecated === true) {
+      return hasMessage ? message : '';
+    }
+    if (hasMessage) {
+      this.schemaDiagnosticService.report(context, {
+        code: 'Schema/DeprecationMessageWithoutDeprecation',
+        severity: DiagnosticSeverity.warning,
+        message:
+          'x-stainless-deprecation-message is set but deprecated is not true, so it is ignored.',
+        jsonPointer: `${jsonPointer}/x-stainless-deprecation-message`,
+        fix: 'Add deprecated: true, or remove the message.',
+      });
+    }
+    return null;
+  }
+
+  /**
+   * Reads the deprecation of a schema or an operation as the message every target shares.
+   *
+   * @param node - the schema or operation as written, if there is one.
+   * @param jsonPointer - where it is written.
+   * @param context - the spec and the collector.
+   * @returns the deprecation, or `null` when it is not deprecated.
+   */
+  readDeprecation(
+    node: IDeprecatableNode | undefined,
+    jsonPointer: string,
+    context: ISpecContext,
+  ): IDeprecationModel | null {
+    const message = this.readDeprecationMessage(node, jsonPointer, context);
+    return message === null ? null : { defaultMessage: message, byTarget: [] };
   }
 
   /**

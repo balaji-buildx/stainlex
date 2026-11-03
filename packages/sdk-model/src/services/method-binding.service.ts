@@ -39,7 +39,9 @@ export class MethodBindingService {
    * @param endpoint - the endpoint it calls.
    * @param context - the build context, whose claimed type names its type names join.
    * @returns the method, with the attributes the config gives it at their neutral values: no alias,
-   *   no excluded target, no deprecation, documented. The caller sets them from the method's config.
+   *   no excluded target, documented. The caller sets them from the method's config. Its
+   *   deprecation is the operation's own (`deprecated` and `x-stainless-deprecation-message`); the
+   *   method's `deprecated` config wins over it.
    */
   bindMethod(
     source: IMethodBindingSource,
@@ -88,7 +90,11 @@ export class MethodBindingService {
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
       unmodelledShapes: this.listUnmodelledShapes(endpoint, parameters, composedModels),
       excludedTargets: [],
-      deprecation: null,
+      deprecation: this.methodParts.schemaExtensionService.readDeprecation(
+        endpoint.operation,
+        endpoint.specPointer,
+        context,
+      ),
       isDocumented: true,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };

@@ -1,6 +1,8 @@
 import type { IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
+import type { IDeprecationModel } from './i-deprecation-model.js';
+
 /**
  * A model declared under `resources.<r>.models` or by `x-stainless-model`, with the schema its
  * reference resolved to and the attributes its declaration gives.
@@ -27,7 +29,7 @@ export interface IDeclaredModel {
   /** The `param_model` as written, spelled as `aliasTarget` is, or `null`. */
   paramsModelTarget: string | null;
   /** As `IModelDefinition.deprecation`. */
-  deprecation: string | null;
+  deprecation: IDeprecationModel | null;
   /** As `IModelDefinition.excludedTargets`. */
   excludedTargets: readonly string[];
   /** As `IModelDefinition.isForced`. */

@@ -530,12 +530,55 @@ describe('ExtensionScanService', () => {
     });
 
     expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
-      ['Config/NotYetHonoured', '/paths/~1accounts/get/x-stainless-deprecation-message'],
       [
         'Config/NotYetHonoured',
         '/paths/~1accounts/get/responses/200/content/application~1json/schema/x-stainless-model',
       ],
       ['Config/NotYetHonoured', '/components/schemas/Nested/x-stainless-skip'],
+    ]);
+  });
+
+  it('honours x-stainless-deprecation-message on an operation, a declared model, a property and a union variant, and nowhere else', async () => {
+    const diagnostics = await scan(
+      [
+        'paths:',
+        '  /accounts:',
+        '    get:',
+        '      x-stainless-deprecation-message: Gone.',
+        '      deprecated: true',
+        '      parameters:',
+        '        - name: limit',
+        '          in: query',
+        '          schema: { type: integer, deprecated: true, x-stainless-deprecation-message: Parameter. }',
+        '      responses: { "200": { description: ok } }',
+        'components:',
+        '  schemas:',
+        '    Account:',
+        '      type: object',
+        '      deprecated: true',
+        '      x-stainless-deprecation-message: Model.',
+        '      properties:',
+        '        old: { type: string, deprecated: true, x-stainless-deprecation-message: Property. }',
+        '        tags:',
+        '          type: array',
+        '          items: { type: string, deprecated: true, x-stainless-deprecation-message: Item. }',
+        '        shape:',
+        '          anyOf:',
+        '            - { type: string }',
+        '            - { type: integer, deprecated: true, x-stainless-deprecation-message: Variant. }',
+      ],
+      { writtenModels: ['Account'], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        '/paths/~1accounts/get/parameters/0/schema/x-stainless-deprecation-message',
+      ],
+      [
+        'Config/NotYetHonoured',
+        '/components/schemas/Account/properties/tags/items/x-stainless-deprecation-message',
+      ],
     ]);
   });
 });

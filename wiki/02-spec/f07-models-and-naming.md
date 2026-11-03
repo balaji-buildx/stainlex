@@ -29,6 +29,12 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
   - Alternatively, the value is a model object with `openapi_uri` (required), `deduplicate`,
     `force_generation` (default false), `force_params_generation`, `param_model`, `skip`, `only` and
     `deprecated`.
+  - `deprecated` is a message or a per-language map; the map's `default` is the message of every
+    language it does not list, and a map with no `default` deprecates only the languages it lists
+    (UNCONFIRMED, D38). The config wins over the schema's `deprecated: true` and its
+    `x-stainless-deprecation-message`. The same schema keys deprecate a property and a union
+    variant. TypeScript writes `@deprecated <message>` on a deprecated model and property, with the
+    `typescript` entry's message, else the default; a union variant writes nothing (M1b task 34).
   - `$shared` models are for types used across resources ([F6](f06-resources-and-methods.md)).
   - A declared model covers only the `$ref`s to its schema. An inline copy of the schema is an inline
     type with its inferred name, unless the model's `deduplicate` lists it (erratum 33-R3(1), ruling

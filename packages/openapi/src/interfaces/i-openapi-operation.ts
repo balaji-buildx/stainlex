@@ -23,6 +23,11 @@ export interface IOpenApiOperation {
    * it is read; so are the extensions below.
    */
   'x-stainless-method'?: JsonValue;
+  /**
+   * The message shown with `deprecated: true` (F8, F6). Plain JSON, because its kind is checked where
+   * it is read.
+   */
+  'x-stainless-deprecation-message'?: JsonValue;
   /** Hand-written snippets for the API docs, by language (F8, F36). */
   'x-stainless-snippets'?: JsonValue;
   /** Custom examples: a title, per-language requests and a response, or a list of them (F8, F45). */

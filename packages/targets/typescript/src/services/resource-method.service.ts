@@ -126,25 +126,18 @@ export class ResourceMethodService {
   }
 
   /**
-   * Writes the doc comment of a resource class or a method: its description, then `@deprecated`
-   * with the message for TypeScript.
+   * Writes the doc comment of a resource class or a method: its description, then `@deprecated`.
    *
    * @param description - the docstring, or `null`.
    * @param deprecation - the deprecation, or `null`.
-   * @returns the comment text, or `null` when there is nothing to say. The message is the
-   *   `typescript` entry, else the default; a deprecation with neither does not reach TypeScript.
+   * @returns the comment text, or `null` when there is nothing to say; see
+   *   {@link TypeDeclarationService.buildDocComment}.
    */
   buildDocComment(
     description: string | null,
     deprecation: IDeprecationModel | null,
   ): string | null {
-    const message =
-      deprecation?.byTarget.find(({ target }) => target === typescriptTarget)?.message ??
-      deprecation?.defaultMessage ??
-      null;
-    const deprecatedTag = message === null ? null : `@deprecated ${message}`.trimEnd();
-    const parts = [description, deprecatedTag].filter((part) => part !== null);
-    return parts.length === 0 ? null : parts.join('\n\n');
+    return this.typeDeclarationService.buildDocComment(description, deprecation);
   }
 
   /**

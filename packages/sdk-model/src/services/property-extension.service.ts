@@ -10,6 +10,7 @@ import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { ITerraformPropertyModel } from '../interfaces/i-terraform-property-model.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { SchemaExtensionService } from './schema-extension.service.js';
 
 /** The values `x-stainless-terraform-configurability` takes, and its code for any other (F29). */
 const configurabilityRule: IExtensionChoiceRule = {
@@ -28,9 +29,12 @@ const computedConfigurabilities: readonly string[] = ['computed', 'computed_opti
 
 /**
  * Reads the extensions a property's (or a parameter's) schema hands to the SDK model for a later
- * feature to act on (F8, D31): its pagination purpose (F13) and its Terraform attribute (F29).
+ * feature to act on (F8, D31): its pagination purpose (F13) and its Terraform attribute (F29); and a
+ * property's deprecation.
  *
  * @remarks
+ * - A property's deprecation is read from the schema as written, so a `$ref` property is not
+ *   deprecated by the model it names; `SchemaExtensionService` reads it.
  * - `x-stainless-pagination-property` is read for its `purpose`; one without a documented `purpose`
  *   is `OAS/ExtensionShapeInvalid` (Warning). Its other keys belong to F13 and are reported as
  *   `Config/NotYetHonoured` (Note: nothing paginates before F13).
@@ -44,8 +48,12 @@ const computedConfigurabilities: readonly string[] = ['computed', 'computed_opti
 export class PropertyExtensionService {
   /**
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
+   * @param schemaExtensionService - reads a property's deprecation.
    */
-  constructor(private readonly schemaDiagnosticService: SchemaDiagnosticService) {}
+  constructor(
+    private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly schemaExtensionService: SchemaExtensionService,
+  ) {}
 
   /**
    * Reads a property schema's carried extensions.
@@ -53,15 +61,20 @@ export class PropertyExtensionService {
    * @param node - the property's schema.
    * @param jsonPointer - the schema's pointer, where its findings are located.
    * @param context - the spec and the collector.
-   * @returns its pagination purpose and Terraform attribute.
+   * @returns its pagination purpose, deprecation and Terraform attribute.
    */
   readPropertyExtensions(
     node: OpenApiSchemaNode,
     jsonPointer: string,
     context: ISpecContext,
-  ): Pick<IPropertyModel, 'paginationPurpose' | 'terraform'> {
+  ): Pick<IPropertyModel, 'paginationPurpose' | 'deprecation' | 'terraform'> {
     return {
       paginationPurpose: this.readPaginationPurpose(node, jsonPointer, context),
+      deprecation: this.schemaExtensionService.readDeprecation(
+        typeof node === 'boolean' ? undefined : node,
+        jsonPointer,
+        context,
+      ),
       terraform: typeof node === 'boolean' ? null : this.readTerraform(node, jsonPointer, context),
     };
   }

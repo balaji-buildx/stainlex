@@ -112,7 +112,10 @@ function createSharedServices(
     schemaDiagnosticService,
     schemaExtensionService,
   );
-  const propertyExtensionService = new PropertyExtensionService(schemaDiagnosticService);
+  const propertyExtensionService = new PropertyExtensionService(
+    schemaDiagnosticService,
+    schemaExtensionService,
+  );
   const targetAttributeService = new TargetAttributeService();
   const normalizerService = new NormalizerService({
     schemaDiagnosticService,
@@ -220,6 +223,7 @@ function createResourceTreeService(
       shared.nestedTypeNamingService,
     ),
     carriedExtensionService: shared.carriedExtensionService,
+    schemaExtensionService: shared.schemaExtensionService,
     endpointShapeReportService: new EndpointShapeReportService(
       specPointerService,
       shared.schemaDiagnosticService,
@@ -258,7 +262,7 @@ function createModelParts(
   const modelAttributeService = new ModelAttributeService(
     schemaDiagnosticService,
     targetAttributeService,
-    shared.modelNamingService,
+    shared.schemaExtensionService,
   );
   return {
     modelDeclarationService: new ModelDeclarationService({

@@ -72,6 +72,7 @@ function buildProperty(
     description: null,
     specPointer: '',
     paginationPurpose: null,
+    deprecation: null,
     terraform: null,
   };
 }

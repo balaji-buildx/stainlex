@@ -106,7 +106,12 @@ const text: IPrimitiveTypeReference = {
   isNullable: false,
 };
 /** A property's pointer and carried extensions, when neither matters to the test. */
-const carriedNone = { specPointer: '', paginationPurpose: null, terraform: null };
+const carriedNone = {
+  specPointer: '',
+  paginationPurpose: null,
+  deprecation: null,
+  terraform: null,
+};
 
 const roleEnum: IEnumTypeReference = {
   kind: TypeReferenceKind.enum,
@@ -175,6 +180,7 @@ describe('TestValueService', () => {
       name,
       discriminatorValue,
       reference: null,
+      deprecation: null,
       type: {
         kind: TypeReferenceKind.object,
         properties: [
@@ -219,6 +225,7 @@ describe('TestValueService', () => {
           name: 'Self',
           type: { kind: TypeReferenceKind.model, name: 'Node', isNullable: false },
           discriminatorValue: null,
+          deprecation: null,
           reference: null,
           namingOverrides: [],
         },
@@ -226,6 +233,7 @@ describe('TestValueService', () => {
           name: 'Text',
           type: text,
           discriminatorValue: null,
+          deprecation: null,
           reference: null,
           namingOverrides: [],
         },
@@ -313,6 +321,7 @@ describe('TestValueService', () => {
             name: 'Body',
             type: variant,
             discriminatorValue: null,
+            deprecation: null,
             reference: null,
             namingOverrides: [],
           },
@@ -406,6 +415,7 @@ describe('TestValueService', () => {
           name: 'Variant',
           type,
           discriminatorValue: null,
+          deprecation: null,
           reference: null,
           namingOverrides: [],
         });

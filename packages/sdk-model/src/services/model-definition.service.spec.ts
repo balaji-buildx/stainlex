@@ -38,10 +38,11 @@ const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const modelNamingService = new ModelNamingService();
+const schemaExtensionService = new SchemaExtensionService(schemaDiagnosticService);
 const modelAttributeService = new ModelAttributeService(
   schemaDiagnosticService,
   new TargetAttributeService(),
-  modelNamingService,
+  schemaExtensionService,
 );
 const modelDeclarationService = new ModelDeclarationService({
   specPointerService: openapiModule.specPointerService,
@@ -63,7 +64,7 @@ const modelDefinitionService = new ModelDefinitionService({
   specPointerService: openapiModule.specPointerService,
   typeReferenceService,
   nestedTypeNamingService: new NestedTypeNamingService(new ModelNamingService()),
-  schemaExtensionService: new SchemaExtensionService(schemaDiagnosticService),
+  schemaExtensionService,
   modelNamingService,
 });
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
@@ -182,7 +183,7 @@ describe('ModelDefinitionService', () => {
         excludedTargets,
       ]),
     ).toEqual([
-      ['Account', true, 'Use Ledger.', ['go']],
+      ['Account', true, { defaultMessage: 'Use Ledger.', byTarget: [] }, ['go']],
       [
         'LegacyAccount',
         false,
@@ -347,7 +348,7 @@ describe('ModelDefinitionService', () => {
         isForced,
       ]),
     ).toEqual([
-      ['Card', ['accounts'], 'Use Account.', false],
+      ['Card', ['accounts'], { defaultMessage: 'Use Account.', byTarget: [] }, false],
       ['SharedThing', ['$shared'], null, true],
     ]);
     expect(diagnostics.map(({ code }) => code)).toEqual([
@@ -394,6 +395,7 @@ describe('ModelDefinitionService', () => {
             isRequired: true,
             description: null,
             paginationPurpose: null,
+            deprecation: null,
             terraform: null,
           },
         ],
