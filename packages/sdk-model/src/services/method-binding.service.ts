@@ -63,7 +63,7 @@ export class MethodBindingService {
       responseEnvelopeService.buildResponseType(source, endpoint, context);
     const paramsTypeName = hasParamsObject
       ? methodTypeNamingService.claimParamsTypeName(source, endpoint, context)
-      : null;
+      : this.reportUnusedParamsName(endpoint, context);
     const responseTypeName = this.nameResponseType(responseType, source, context);
     return {
       name: methodTokens.at(-1) ?? '',
@@ -102,6 +102,23 @@ export class MethodBindingService {
       pagination: null,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
+  }
+
+  /**
+   * Reports an `x-stainless-param` name on the request body's schema when no params type takes it:
+   * the body is sent whole and nothing else is a params field (P1).
+   *
+   * @returns `null`, the params type name of a method with no params object.
+   */
+  private reportUnusedParamsName(endpoint: IEndpoint, context: ISdkModelBuildContext): null {
+    const pointer = this.methodParts.methodTypeNamingService.locateParamsExtension(
+      endpoint,
+      context,
+    );
+    if (pointer !== null) {
+      this.methodParts.endpointShapeReportService.reportUnusedParamsName(pointer, context);
+    }
+    return null;
   }
 
   /**

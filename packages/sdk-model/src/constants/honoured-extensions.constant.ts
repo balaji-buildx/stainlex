@@ -35,8 +35,8 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  *   it names an inline array item (erratum 33-R2). On a declared model, whose name the config
  *   gives, its effect is UNCONFIRMED, so it stays not honoured there.
  * - Task 40 (F6, F8) reads a string `x-stainless-param` on a parameter and on a parameter's own
- *   schema as the parameter's SDK name (erratum 40-R1), and no longer on a request body's schema
- *   typed other than an object, which no params type holds when the body is sent whole. Its
+ *   schema as the parameter's SDK name (erratum 40-R1). On the schema of a body sent whole with no
+ *   params type, the name names nothing, so `MethodBindingService` reports it not honoured. Its
  *   `false` form stays not honoured. It reads `x-stainless-only` on the media types of an
  *   operation's success response too.
  */

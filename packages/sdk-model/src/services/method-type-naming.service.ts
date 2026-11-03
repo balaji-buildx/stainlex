@@ -197,6 +197,25 @@ export class MethodTypeNamingService {
     return typeof name === 'string' && name !== '' ? name : null;
   }
 
+  /**
+   * Locates the `x-stainless-param` name string that would name a method's params type: on the JSON
+   * request body's schema, or on the component schema it is a `$ref` to.
+   *
+   * @param endpoint - the endpoint, whose request body may name the type.
+   * @param context - the build context, whose spec holds the component schemas.
+   * @returns the key's JSON pointer, or `null` when no name string is set.
+   */
+  locateParamsExtension(endpoint: IEndpoint, context: ISdkModelBuildContext): string | null {
+    const reference = this.findRequestBodySchema(endpoint)?.$ref;
+    const schemaPointer =
+      reference === undefined
+        ? this.specPointerService.format(endpoint.requestBody?.schemaLocation ?? [])
+        : reference.slice(reference.indexOf('#') + 1);
+    return this.readParamsExtension(endpoint, context) === null
+      ? null
+      : `${schemaPointer}/x-stainless-param`;
+  }
+
   /** The JSON request body's schema, as written, its `$ref` into `requestBodies` followed. */
   private findRequestBodySchema(endpoint: IEndpoint): IOpenApiSchema | undefined {
     return endpoint.requestBody?.jsonSchema ?? undefined;

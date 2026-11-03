@@ -114,13 +114,8 @@ export class ExtensionValueService {
       : null;
   }
 
-  /**
-   * Whether a schema's `type` is absent or object, a 3.1 type list naming `object` included.
-   *
-   * @param type - the schema's `type`.
-   * @returns `true` for an object or untyped schema.
-   */
-  isObjectOrUntyped(type: JsonValue | undefined): boolean {
+  /** Whether a schema's `type` is absent or object, a 3.1 type list naming `object` included. */
+  private isObjectOrUntyped(type: JsonValue | undefined): boolean {
     return (
       type === undefined || type === 'object' || (Array.isArray(type) && type.includes('object'))
     );

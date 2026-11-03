@@ -50,7 +50,7 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
 | `x-stainless-model-skip` | Schema | bool or language list | No named model; the type is still generated inline | F7 |
 | `x-stainless-model-only` | Schema | language list | Generates the named model only in the listed languages | F7 |
 | `x-stainless-override-schema` | Schema | Schema Object | Replaces the schema for generation only | F8 |
-| `x-stainless-param` | Request-body schema, Parameter, a parameter's schema | `false` or a name string | `false`: no named params type; string: names it, or renames the parameter | F7 |
+| `x-stainless-param` | Request-body schema, Parameter, a parameter's schema (erratum 40-R1) | `false` or a name string | `false`: no named params type; string: names it, or renames the parameter | F7 |
 | `x-stainless-empty-object` | Schema, Parameter | bool | An empty object, not an unknown type | [F19](f19-serialisation-and-presence.md) |
 | `x-stainless-any` | Schema | `true` | Accepts any JSON; silences the bare-`{}` note | F7 |
 | `x-stainless-naming` | Schema (any, inline variants and array `items` included; erratum 33-R1) | language → category (e.g. `type_name`) → name | Per-language name override | F7 |
@@ -184,8 +184,9 @@ names the argument `betas` (erratum 40-R1, evidence AN). So the placement "a par
 added beside the Parameter Object. The Parameter Object's name wins over its schema's (UNCONFIRMED,
 D38). The rename holds in the SDK model for every location; the TypeScript writer names the params field
 or argument by it and sends the value under the wire name. Header parameters stay refused. A string on
-a request body's schema typed other than an object names nothing (the body is sent whole, with no params
-type), so it is `Config/NotYetHonoured`, as `x-stainless-param: false` is everywhere.
+the schema of a request body sent whole, when no other parameter makes a params object, names nothing,
+so the SDK model reports it `Config/NotYetHonoured` (Error, owner F8 (M2)), as `x-stainless-param: false`
+is everywhere.
 
 Still to build:
 - acceptance 4, which needs the Go target ([F23](f23-go.md));

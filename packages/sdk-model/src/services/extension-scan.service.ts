@@ -347,19 +347,18 @@ export class ExtensionScanService {
   }
 
   /**
-   * Whether an extension is a string the SDK model reads as a name: on a request body's schema that
-   * is an object or untyped, its params type's; on a parameter or its own schema, the parameter's.
+   * Whether an extension is a string the SDK model reads as a name: on a request body's schema, its
+   * params type's (a body sent whole with no params type reports it, `MethodBindingService`); on a
+   * parameter or its own schema, the parameter's.
    */
   private isParamName(site: IExtensionSite, walk: IExtensionWalk): boolean {
-    const { extensionValueService } = this.parts;
-    const placements = extensionValueService.listNodePlacements(site, walk);
-    const isParameterName =
-      placements.includes(ExtensionPlacement.parameter) ||
-      placements.includes(ExtensionPlacement.parameterSchema);
-    const isParamsTypeName =
-      placements.includes(ExtensionPlacement.requestBodySchema) &&
-      extensionValueService.isObjectOrUntyped(site.node.type);
-    return typeof site.node[site.name] === 'string' && (isParameterName || isParamsTypeName);
+    const placements = this.parts.extensionValueService.listNodePlacements(site, walk);
+    const isNamePlacement = [
+      ExtensionPlacement.requestBodySchema,
+      ExtensionPlacement.parameter,
+      ExtensionPlacement.parameterSchema,
+    ].some((placement) => placements.includes(placement));
+    return typeof site.node[site.name] === 'string' && isNamePlacement;
   }
 
   /** Whether an extension sits on a media type of an operation's success response. */

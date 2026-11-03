@@ -91,6 +91,36 @@ const specYaml = [
   '      requestBody:',
   '        content: { application/json: { schema: { type: array, items: { type: string } } } }',
   "      responses: { '204': { description: ok } }",
+  '  /items/map:',
+  '    post:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, additionalProperties: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/union:',
+  '    post:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              type: object',
+  '              properties: { note: { type: string } }',
+  "              oneOf: [{ $ref: '#/components/schemas/Item' }, { type: object, properties: { code: { type: string } } }]",
+  "      responses: { '204': { description: ok } }",
+  '  /items/notes:',
+  '    get:',
+  '      parameters:',
+  '        - { name: since, in: query, schema: { type: string } }',
+  '        - { name: topic, in: query, required: true, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /cache/{key}:',
+  '    delete:',
+  '      parameters:',
+  '        - { name: key, in: path, required: true, schema: { type: string } }',
+  "      responses: { '200': { description: Purged., content: { application/json: {} } } }",
   'components:',
   '  schemas:',
   '    Item:',
@@ -106,10 +136,16 @@ const configLines = [
   'targets:',
   `  typescript: { package_name: ${packageName} }`,
   'resources:',
+  '  $client:',
+  '    methods:',
+  '      purge: delete /cache/{key}',
   '  items:',
   '    models: { item: Item }',
   '    methods:',
   '      create_batch: { endpoint: post /items/batch, body_param_name: items }',
+  '      create_map: post /items/map',
+  '      create_union: post /items/union',
+  '      list_notes: { endpoint: get /items/notes, positional_params: [since] }',
   '      list: { endpoint: get /items, positional_params: [cursor] }',
   '      search: get /items/search',
   '      tag: { endpoint: post /items/tags, positional_params: [name] }',
@@ -213,6 +249,24 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
       status: 0,
       output: '',
     });
+  });
+
+  it('writes a map and a union body whole, an optional positional before required params as T | undefined, and a $client DELETE', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(items).toContain(
+      'createMap(body: Record<string, string>, options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(items).toMatch(
+      /createUnion\(\s*body: \{ note\?: string \} & \(Item \| \{ code\?: string \}\),/,
+    );
+    expect(items).toMatch(
+      /listNotes\(\s*since: string \| undefined,\s*query: ItemListNotesParams,/,
+    );
+    expect(client).toContain("import { buildHeaders } from './internal/headers';");
+    expect(client).toContain('purge(key: string, options?: RequestOptions): APIPromise<void> {');
   });
 
   it('an array body writes createBatch(items: Array<Item>) and sends the array', async () => {

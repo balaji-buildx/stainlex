@@ -59,7 +59,7 @@ paths:
   /items/free:
     post:
       requestBody:
-        content: { application/json: { schema: { type: object, additionalProperties: { type: string } } } }
+        content: { application/json: { schema: { type: object, x-stainless-param: ItemMap, additionalProperties: { type: string } } } }
       responses: { '204': { description: ok } }
   /items/union:
     post:
@@ -144,6 +144,10 @@ describe('request placement in the SDK model (F6, F8, F19)', () => {
       [
         'Config/NotYetHonoured',
         '/paths/~1items/post/requestBody/content/application~1json/schema/x-stainless-param',
+      ],
+      [
+        'Config/NotYetHonoured',
+        '/paths/~1items~1free/post/requestBody/content/application~1json/schema/x-stainless-param',
       ],
     ]);
   });

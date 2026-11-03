@@ -20,8 +20,8 @@ export enum HonouredExtensionScope {
    */
   targetInclusionPlacement = 'targetInclusionPlacement',
   /**
-   * As a string: on a request body's schema that is an object or untyped, naming its params type;
-   * on a parameter or its own schema, renaming the parameter (erratum 40-R1).
+   * As a string: on a request body's schema, naming its params type; on a parameter or its own
+   * schema, renaming the parameter (erratum 40-R1).
    */
   paramName = 'paramName',
   /**
