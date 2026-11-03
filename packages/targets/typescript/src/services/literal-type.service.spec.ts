@@ -1,9 +1,48 @@
-import { PrimitiveKind, TypeReferenceKind, type IEnumTypeReference } from '@stainlex/sdk-model';
+import {
+  ModelNamingService,
+  PrimitiveKind,
+  TypeReferenceKind,
+  type IEnumTypeReference,
+  type IPrimitiveTypeReference,
+  type IUnionTypeReference,
+  type TypeReference,
+} from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { LiteralTypeService } from './literal-type.service.js';
+import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
+import { SourceFileRendererService } from './source-file-renderer.service.js';
+import { TypeDeclarationService } from './type-declaration.service.js';
+import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const service = new LiteralTypeService();
+const renderer = new TypeDeclarationService(
+  new TypeScriptNamingService(new ModelNamingService()),
+  new NestedTypeDeclarationService(new SourceFileRendererService()),
+  service,
+);
+const primitive = (kind: PrimitiveKind): IPrimitiveTypeReference => ({
+  kind: TypeReferenceKind.primitive,
+  primitive: kind,
+  format: null,
+  constraints: null,
+  isNullable: false,
+});
+
+/** Builds a union of the types, each its own variant, in the order given. */
+function buildUnion(...types: readonly TypeReference[]): IUnionTypeReference {
+  return {
+    kind: TypeReferenceKind.union,
+    variants: types.map((type, index) => ({
+      name: `Variant${String(index)}`,
+      type,
+      discriminatorValue: null,
+      reference: null,
+    })),
+    discriminatorProperty: null,
+    isNullable: false,
+  };
+}
 
 /**
  * Builds an enum of the given scalar values, whose members carry a name, a description and a
@@ -54,5 +93,57 @@ describe('LiteralTypeService', () => {
     expect(service.renderConstant({ ...constant, value: 'model' })).toBe("'model'");
     expect(service.renderConstant({ ...constant, value: 3 })).toBe('3');
     expect(service.renderConstant({ ...constant, value: true })).toBe('true');
+  });
+
+  it("anyOf [string, enum] writes 'a' | 'b' | (string & {}), the literals first and the string last", () => {
+    const union = buildUnion(primitive(PrimitiveKind.string), {
+      ...buildEnum(PrimitiveKind.string, ['a', 'b']),
+      isNullable: false,
+    });
+
+    expect(service.renderUnion(union, renderer)).toBe("'a' | 'b' | (string & {})");
+  });
+
+  it('a union of string constants and the string primitive is widened, other variants in spec order between', () => {
+    const constant = (value: string): TypeReference => ({
+      kind: TypeReferenceKind.constant,
+      value,
+      isNullable: false,
+      isNominal: false,
+    });
+    const union = buildUnion(
+      primitive(PrimitiveKind.string),
+      primitive(PrimitiveKind.boolean),
+      constant('on'),
+      constant('off'),
+    );
+
+    expect(service.renderUnion(union, renderer)).toBe("'on' | 'off' | boolean | (string & {})");
+  });
+
+  it('a plain enum, and a union of an enum and a number, are not widened', () => {
+    const letters: IEnumTypeReference = {
+      ...buildEnum(PrimitiveKind.string, ['a']),
+      isNullable: false,
+    };
+
+    expect(service.renderUnion(buildUnion(letters), renderer)).toBe("'a'");
+    expect(
+      service.renderUnion(buildUnion(primitive(PrimitiveKind.integer), letters), renderer),
+    ).toBe("number | 'a'");
+  });
+
+  it('writes the variants of any other union in spec order, joined by | and without its own null', () => {
+    const union = buildUnion(
+      { kind: TypeReferenceKind.model, name: 'TextBlock', isNullable: false },
+      { kind: TypeReferenceKind.model, name: 'ToolUseBlock', isNullable: false },
+    );
+
+    expect(service.renderUnion({ ...union, isNullable: true }, renderer)).toBe(
+      'TextBlock | ToolUseBlock',
+    );
+    expect(renderer.renderType({ ...union, isNullable: true })).toBe(
+      'TextBlock | ToolUseBlock | null',
+    );
   });
 });

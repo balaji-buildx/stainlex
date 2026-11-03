@@ -200,6 +200,7 @@ export class UnionModelService {
         discriminatorProperty === null
           ? null
           : this.resolveDiscriminatorValue(schema, variant, discriminatorProperty),
+      reference: variant.modelName === null ? (this.readReference(variant) ?? null) : null,
     };
   }
 
@@ -234,7 +235,7 @@ export class UnionModelService {
   ): string | null {
     const title = variant.target?.title;
     const titleName =
-      title === undefined ? null : this.modelNamingService.resolveTypeName(title, context.casing);
+      title === undefined ? null : this.modelNamingService.resolveTitleName(title, context.casing);
     const componentName = this.readComponentName(variant);
     const referenceName =
       componentName === undefined

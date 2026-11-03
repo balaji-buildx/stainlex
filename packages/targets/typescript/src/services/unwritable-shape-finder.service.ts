@@ -128,9 +128,12 @@ export class UnwritableShapeFinderService {
         this.listResponseMemberTypes(responseType),
         specPointer,
       ),
-      ...(responseTypeName !== null && responseType.kind === TypeReferenceKind.object
-        ? typeShapeService.listNestedShapes(responseTypeName, responseType.properties)
-        : []),
+      ...(responseTypeName === null
+        ? []
+        : typeShapeService.listNestedShapes(
+            responseTypeName,
+            typeDeclarationService.toResponseHolders(responseType, specPointer),
+          )),
     ];
     if (responseTypeName === null || !typeDeclarationService.isInterfaceResponse(responseType)) {
       return [
@@ -166,9 +169,9 @@ export class UnwritableShapeFinderService {
    * Lists what a written model cannot be written with: a params model link (F21), the legacy array
    * suffix (F21; UNCONFIRMED, D38: whether it renames a declared model is not documented, so any
    * written one is listed), a TypeScript naming override (F7), and, for a model that is no alias, a
-   * schema that is a union, another model or an empty object, what a type alias of an enum,
-   * constant, primitive or array cannot hold, the parts an interface would drop, and its
-   * properties' types.
+   * schema that is another model or an empty object, what a type alias of an enum, constant,
+   * primitive, array or union cannot hold, the parts an interface would drop, and its properties'
+   * types.
    */
   private listModelShapes(definition: IModelDefinition): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
@@ -202,7 +205,7 @@ export class UnwritableShapeFinderService {
 
   /**
    * Lists what a model's interface cannot hold, what its type alias cannot hold when its schema is
-   * an enum, constant, primitive or array, or a model whose schema is neither.
+   * an enum, constant, primitive, array or union, or a model whose schema is none of them.
    */
   private listModelBodyShapes(
     definition: IModelDefinition,
@@ -217,6 +220,9 @@ export class UnwritableShapeFinderService {
     ) {
       return [
         ...typeShapeService.listTypeShapes(nonObjectType, subject, specPointer),
+        ...typeShapeService.listNestedShapes(definition.name, [
+          { type: nonObjectType, specPointer },
+        ]),
         ...typeShapeService.listNestingShapes(subject, [nonObjectType], specPointer),
       ];
     }

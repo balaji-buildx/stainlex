@@ -1,9 +1,4 @@
-import {
-  type IMethodModel,
-  type IModelDefinition,
-  type ISdkModel,
-  TypeReferenceKind,
-} from '@stainlex/sdk-model';
+import { type IMethodModel, type IModelDefinition, type ISdkModel } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
@@ -66,7 +61,9 @@ export class ResourceTypeDeclarationService {
         this.typeDeclarationService.buildModelDeclaration(definition),
         ...this.typeDeclarationService.buildNestedNamespaces(
           definition.name,
-          definition.properties,
+          definition.nonObjectType === null
+            ? definition.properties
+            : [{ type: definition.nonObjectType, specPointer: definition.specPointer }],
         ),
       ]);
   }
@@ -200,12 +197,10 @@ export class ResourceTypeDeclarationService {
     }
     return [
       this.typeDeclarationService.buildResponseDeclaration(responseTypeName, responseType),
-      ...(responseType.kind === TypeReferenceKind.object
-        ? this.typeDeclarationService.buildNestedNamespaces(
-            responseTypeName,
-            responseType.properties,
-          )
-        : []),
+      ...this.typeDeclarationService.buildNestedNamespaces(
+        responseTypeName,
+        this.typeDeclarationService.toResponseHolders(responseType, null),
+      ),
     ];
   }
 

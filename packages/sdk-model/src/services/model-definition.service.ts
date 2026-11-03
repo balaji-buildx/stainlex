@@ -122,19 +122,26 @@ export class ModelDefinitionService {
       { ...context, ownModelPointer },
       this.specPointerService.parse(ownModelPointer) ?? [],
     );
+    const scope = this.nestedTypeNamingService.createNestedScope(
+      declaredModel.name,
+      context.casing,
+      declaredModel.location,
+      context.collector,
+    );
+    if (type.kind === TypeReferenceKind.union) {
+      const nonObjectType = this.nestedTypeNamingService.nameNestedType(
+        type,
+        declaredModel.name,
+        scope,
+        [],
+      );
+      return { ...noObjectFields, nonObjectType };
+    }
     if (type.kind !== TypeReferenceKind.object || type.isEmptyObject) {
       return { ...noObjectFields, nonObjectType: type };
     }
     const { additionalProperties, composedModels, unmergedTypes } = type;
-    const properties = this.nestedTypeNamingService.nameNestedProperties(
-      type.properties,
-      this.nestedTypeNamingService.createNestedScope(
-        declaredModel.name,
-        context.casing,
-        declaredModel.location,
-        context.collector,
-      ),
-    );
+    const properties = this.nestedTypeNamingService.nameNestedProperties(type.properties, scope);
     return { properties, additionalProperties, composedModels, unmergedTypes, nonObjectType: null };
   }
 

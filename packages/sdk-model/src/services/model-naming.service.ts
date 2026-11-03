@@ -8,6 +8,9 @@ import type { ICustomCasingModel } from '../interfaces/i-custom-casing-model.js'
 /** Splits a config name into words: snake_case, kebab-case or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
 
+/** A hump of a camelCase title: a run of capitals before a capitalised word, or one word. */
+const humpPattern = /[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+/g;
+
 /** Endings that look plural but are already singular (`status`, `business`, `analysis`). */
 const singularEndingPattern = /(?:ss|us|is)$/;
 
@@ -123,6 +126,19 @@ export class ModelNamingService {
    */
   resolveTypeName(configName: string, casing: ICasingModel): string {
     return this.toPascalCase(configName, casing);
+  }
+
+  /**
+   * Names a type after a schema title, re-casing every hump of a camelCase title as a word.
+   *
+   * @param title - a schema's `title`, for example `card payment` or `CustomerPOBox`.
+   * @param casing - the SDK's casing.
+   * @returns the name in PascalCase: `CardPayment`; `CustomerPOBox` is `CustomerPoBox`, as the
+   *   `2026-02-23` edition's example shows (ruling M8).
+   */
+  resolveTitleName(title: string, casing: ICasingModel): string {
+    const words = (title.match(humpPattern) ?? []).map((hump) => hump.toLowerCase());
+    return this.toPascalCase(words.join(' '), casing);
   }
 
   /**

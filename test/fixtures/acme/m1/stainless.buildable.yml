@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://app.stainless.com/config.schema.json
-# stainless.yml without the three methods TypeScript cannot write yet (M1a e2e, model plan task 24):
+# stainless.yml without the two methods TypeScript cannot write yet (M1a e2e, model plan task 24):
 # their endpoints are left unbound, so they are Endpoint/NotConfigured Notes and the build writes.
 organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }
 environments: { production: https://api.acme.example }
@@ -23,6 +23,9 @@ resources:
     methods:
       issue: post /cards
       retrieve: get /cards/{card_id}
+  payment_sources:
+    methods:
+      retrieve: get /payment_sources/{source_id}
   api_keys:
     methods:
       create: post /api_keys

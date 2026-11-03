@@ -177,7 +177,7 @@ describe('NormalizerService.isV2', () => {
 });
 
 describe('normalizerDifferences', () => {
-  it('lists the six documented v1 bugs, two of them pinned', () => {
+  it('lists the six documented v1 bugs, three of them pinned', () => {
     expect(normalizerDifferences.map(({ kind }) => kind)).toEqual([
       NormalizerDifferenceKind.changedMeaning,
       NormalizerDifferenceKind.inconsistentSimplification,
@@ -189,6 +189,7 @@ describe('normalizerDifferences', () => {
     expect(
       normalizerDifferences.filter(({ isPinned }) => isPinned).map(({ kind }) => kind),
     ).toEqual([
+      NormalizerDifferenceKind.inconsistentSimplification,
       NormalizerDifferenceKind.duplicatedInlinedTypes,
       NormalizerDifferenceKind.genericMetadataWins,
     ]);

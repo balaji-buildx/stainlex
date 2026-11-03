@@ -87,6 +87,14 @@ function buildCasing(customCasings: IStainlessConfig['custom_casings']): ICasing
 }
 
 describe('ModelNamingService', () => {
+  it('resolveTitleName re-cases CustomerPOBox as CustomerPoBox and spaced titles as words (ruling M8)', () => {
+    expect(modelNamingService.resolveTitleName('CustomerPOBox', defaultCasing)).toBe(
+      'CustomerPoBox',
+    );
+    expect(modelNamingService.resolveTitleName('card payment', defaultCasing)).toBe('CardPayment');
+    expect(modelNamingService.resolveTitleName('APIKeyAuth', defaultCasing)).toBe('APIKeyAuth');
+  });
+
   it("resolveParamsTypeName('Account','create') is AccountCreateParams", () => {
     expect(modelNamingService.resolveParamsTypeName('Account', 'create', defaultCasing)).toBe(
       'AccountCreateParams',

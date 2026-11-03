@@ -10,6 +10,7 @@ import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
+import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js';
 import type { ModelNamingService } from './model-naming.service.js';
 
 /** The first suffix a clashing nested name gets: `Scope2` (UNCONFIRMED, D38). */
@@ -76,7 +77,10 @@ export class NestedTypeNamingService {
    *   property's singular (`scopes` gives `Scope`; UNCONFIRMED, D38, as OpenAI's
    *   `ChatCompletion.Choice`). A name a sibling or an ancestor already has, or a global type a writer
    *   names in members (`writerGlobalTypeNames`), would make the nested type clash, be unreachable
-   *   or hide the global, so the next free `<name><n>` from 2 is used, with `Name/Collision`. A map, a union and a name that cannot start a type stay unnamed.
+   *   or hide the global, so the next free `<name><n>` from 2 is used, with `Name/Collision`. An
+   *   inline object that is a union's variant is named after the variant (`Parent.Card`), as written
+   *   (`x-stainless-variantName`, title, component name, `UnionVariant<n>`; UNCONFIRMED, D38). A map
+   *   and a name that cannot start a type stay unnamed.
    */
   nameNestedType(
     type: TypeReference,
@@ -88,7 +92,48 @@ export class NestedTypeNamingService {
       const itemName = this.modelNamingService.singularise(wireName, scope.casing);
       return { ...type, items: this.nameNestedType(type.items, itemName, scope, takenNames) };
     }
-    const name = this.modelNamingService.toPascalCase(wireName, scope.casing);
+    if (type.kind === TypeReferenceKind.union) {
+      return {
+        ...type,
+        variants: type.variants.map((variant) => ({
+          ...variant,
+          type: this.nameVariantType(variant, scope, takenNames),
+        })),
+      };
+    }
+    return this.nameNestedObject(
+      type,
+      this.modelNamingService.toPascalCase(wireName, scope.casing),
+      scope,
+      takenNames,
+    );
+  }
+
+  /**
+   * Names the inline object a union variant is, or the objects it holds, under the variant's own name
+   * (F7: `Parent.Card`, as OpenAI's `Custom.Text`).
+   */
+  private nameVariantType(
+    variant: IUnionVariantModel,
+    scope: INestedNamingScope,
+    takenNames: string[],
+  ): TypeReference {
+    if (variant.type.kind === TypeReferenceKind.object) {
+      return this.nameNestedObject(variant.type, variant.name, scope, takenNames);
+    }
+    return this.nameNestedType(variant.type, variant.name, scope, takenNames);
+  }
+
+  /**
+   * Gives an inline object the name, or the next free `<name><n>`, and names the objects nested in
+   * its properties under it. A map and a name that cannot start a type stay unnamed.
+   */
+  private nameNestedObject(
+    type: TypeReference,
+    name: string,
+    scope: INestedNamingScope,
+    takenNames: string[],
+  ): TypeReference {
     const isMap = type.kind === TypeReferenceKind.object && type.properties.length === 0;
     if (type.kind !== TypeReferenceKind.object || isMap || !typeStartPattern.test(name)) {
       return type;

@@ -14,7 +14,9 @@ import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
+import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';
+import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
@@ -35,7 +37,7 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * - a declared model that is an enum, a constant, a primitive or an array is a type alias
  *   (`export type StopReason = …;`);
  * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`;
- * - a union, an `allOf` composing declared models, a part no object can merge (`unmergedTypes`) and
+ * - an `allOf` composing declared models, a part no object can merge (`unmergedTypes`) and
  *   properties beside `additionalProperties` (D41) are never widened to `unknown` or emptied:
  *   `TypeShapeService` lists them for `UnwritableShapeFinderService`, and a
  *   target with any is not written. The writing methods guard against them with
@@ -44,7 +46,7 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * F8's carried fields, by the same rule: an `x-stainless-empty-object` object (F19) is listed too.
  * The Go, Terraform and pagination fields change nothing here.
  */
-export class TypeDeclarationService implements ITypeMemberWriter {
+export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer {
   /**
    * @param typeScriptNamingService - writes wire names as property keys.
    * @param nestedTypeDeclarationService - declares the namespaces of nested types.
@@ -61,8 +63,6 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    *
    * @param reference - the type to write.
    * @returns the expression, for example `string`, `Account | null` or `Array<string>`.
-   * @throws UnwritableSdkModelException for a union, which `TypeShapeService.listTypeShapes` lists
-   *   first.
    */
   renderType(reference: TypeReference): string {
     const type = this.renderNonNullableType(reference);
@@ -114,8 +114,8 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    *
    * @param model - the declared model.
    * @returns the declaration, one member per property in spec order.
-   * @throws UnwritableSdkModelException for a model whose schema is a union, another model or an
-   *   empty object, which the unwritable-shape finder lists first.
+   * @throws UnwritableSdkModelException for a model whose schema is another model or an empty
+   *   object, which the unwritable-shape finder lists first.
    */
   buildModelDeclaration(model: IModelDefinition): ITypeScriptDeclaration {
     const docComment = this.buildModelDocComment(model);
@@ -142,7 +142,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
 
   /**
    * Whether a declared model whose schema is not an object is written as a type alias: an enum, a
-   * constant, a primitive or an array. A union, another model and an empty object are not, and the
+   * constant, a primitive, an array or a union. Another model and an empty object are not, and the
    * unwritable-shape finder lists them.
    *
    * @param type - the model's `nonObjectType`.
@@ -153,7 +153,8 @@ export class TypeDeclarationService implements ITypeMemberWriter {
       type.kind === TypeReferenceKind.enum ||
       type.kind === TypeReferenceKind.constant ||
       type.kind === TypeReferenceKind.primitive ||
-      type.kind === TypeReferenceKind.array
+      type.kind === TypeReferenceKind.array ||
+      type.kind === TypeReferenceKind.union
     );
   }
 
@@ -186,16 +187,35 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    * `AccountCreateParams.Address` (F7).
    *
    * @param rootName - the named type, for example `AccountCreateParams`.
-   * @param properties - its properties, whose named inline objects are declared, at every depth.
-   * @returns the namespace, or nothing when no property holds a named object. A nested object an
+   * @param holders - the properties, or the union, whose named inline objects are declared, at every
+   *   depth.
+   * @returns the namespace, or nothing when none holds a named object. A nested object an
    *   interface cannot hold, or one named like a model it uses, is listed by
    *   `TypeShapeService.listNestedShapes` first.
    */
   buildNestedNamespaces(
     rootName: string,
-    properties: readonly IPropertyModel[],
+    holders: readonly INestedTypeHolder[],
   ): ITypeScriptDeclaration[] {
-    return this.nestedTypeDeclarationService.buildNestedNamespaces(rootName, properties, this);
+    return this.nestedTypeDeclarationService.buildNestedNamespaces(rootName, holders, this);
+  }
+
+  /**
+   * Reads a method's response type as what holds the inline objects its namespace declares: an
+   * object's properties, or a union itself (its inline object variants are nested types).
+   *
+   * @param responseType - the response type.
+   * @param specPointer - the method's pointer, which locates a union's findings.
+   * @returns the holders; none for any other type.
+   */
+  toResponseHolders(
+    responseType: TypeReference,
+    specPointer: string | null,
+  ): readonly INestedTypeHolder[] {
+    if (responseType.kind === TypeReferenceKind.union) {
+      return [{ type: responseType, specPointer }];
+    }
+    return responseType.kind === TypeReferenceKind.object ? responseType.properties : [];
   }
 
   /**
@@ -265,11 +285,7 @@ export class TypeDeclarationService implements ITypeMemberWriter {
       case TypeReferenceKind.constant:
         return this.literalTypeService.renderConstant(reference);
       case TypeReferenceKind.union:
-        throw new UnwritableSdkModelException(
-          typescriptTarget,
-          `a union of ${reference.variants.map(({ name }) => name).join(', ')}`,
-          'union types are listed by TypeShapeService.listTypeShapes',
-        );
+        return this.literalTypeService.renderUnion(reference, this);
     }
   }
 

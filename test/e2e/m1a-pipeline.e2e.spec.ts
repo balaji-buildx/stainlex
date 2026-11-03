@@ -25,9 +25,9 @@ import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
  * cannot write yet fails only with `Unsupported/NotYetWritten` naming its M1b owner, and a config
  * over the same spec that avoids those shapes builds an SDK whose own tests pass.
  *
- * The fixture's `stainless.yml` binds three methods with four shapes TypeScript cannot write yet: two
- * path parameters, query and body together, properties beside `additionalProperties`, and a union
- * response.
+ * The fixture's `stainless.yml` binds two methods with three shapes TypeScript cannot write yet: two
+ * path parameters, query and body together, and properties beside `additionalProperties`. Its union
+ * response, `payment_sources.retrieve`, is written.
  * `stainless.buildable.yml` is the same config without them, so those endpoints are only
  * `Endpoint/NotConfigured` Notes.
  *
@@ -91,17 +91,16 @@ function withoutCheckCommandFindings(result: IJsonReport): IJsonReport['diagnost
 
 /**
  * The endpoints `stainless.buildable.yml` leaves unbound, each an `Endpoint/NotConfigured` Note: the
- * three methods TypeScript cannot write yet, and `get /internal/health`, which the fixture leaves
+ * two methods TypeScript cannot write yet, and `get /internal/health`, which the fixture leaves
  * unbound on purpose, as the M0 fixture does.
  */
 const buildableUnboundPointers = [
   '/paths/~1accounts~1{account_id}~1cards~1{card_id}/get',
   '/paths/~1cards~1{card_id}~1freeze/post',
-  '/paths/~1payment_sources~1{source_id}/get',
   '/paths/~1internal~1health/get',
 ];
 
-/** The four refusals of the main config's build, in report order, each with its M1b owner. */
+/** The three refusals of the main config's build, in report order, each with its M1b owner. */
 const expectedRefusals: readonly IExpectedRefusal[] = [
   { jsonPointer: '/paths/~1accounts~1{account_id}~1cards~1{card_id}/get', owner: 'F6, F21 (M1b)' },
   { jsonPointer: '/paths/~1cards~1{card_id}~1freeze/post', owner: 'F19 (M1b)' },
@@ -110,11 +109,10 @@ const expectedRefusals: readonly IExpectedRefusal[] = [
       '/paths/~1cards~1{card_id}~1freeze/post/requestBody/content/application~1json/schema/properties/metadata',
     owner: 'F7 (M1b)',
   },
-  { jsonPointer: '/paths/~1payment_sources~1{source_id}/get', owner: 'F21 (M1b)' },
 ];
 
 /**
- * The lines `stainless.buildable.yml` leaves out of `stainless.yml`: the three methods TypeScript
+ * The lines `stainless.buildable.yml` leaves out of `stainless.yml`: the two methods TypeScript
  * cannot write yet, and the keys that only hold them.
  */
 const buildableOmittedLines = [
@@ -123,9 +121,6 @@ const buildableOmittedLines = [
   '        methods:',
   '          retrieve: get /accounts/{account_id}/cards/{card_id}',
   '      freeze: post /cards/{card_id}/freeze',
-  '  payment_sources:',
-  '    methods:',
-  '      retrieve: get /payment_sources/{source_id}',
 ];
 
 /** Reads a config's lines without its comments, which differ between the two on purpose. */
@@ -136,7 +131,7 @@ function readConfigLines(fileName: string): string[] {
 }
 
 describe('the acme M1 buildable config (triage #15)', () => {
-  it('is stainless.yml without exactly the three unwritable methods, so the two cannot drift', () => {
+  it('is stainless.yml without exactly the two unwritable methods, so the two cannot drift', () => {
     const buildableLines = readConfigLines(buildableConfigPath);
     const omittedLines: string[] = [];
     let matched = 0;
@@ -285,8 +280,8 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
       expect(run.exitCode).toBe(0);
       expect(report).toMatchObject({
         success: true,
-        numTotalTests: 12,
-        numPassedTests: 12,
+        numTotalTests: 14,
+        numPassedTests: 14,
         numFailedTests: 0,
       });
     },

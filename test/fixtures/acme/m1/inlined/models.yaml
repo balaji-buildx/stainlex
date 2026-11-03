@@ -146,6 +146,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Card'
+  /payment_sources/{source_id}:
+    get:
+      operationId: getPaymentSource
+      parameters:
+        - name: source_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A card or a bank account.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Card'
+                  - $ref: '#/components/schemas/BankAccount'
   /api_keys:
     post:
       operationId: createApiKey
@@ -225,6 +243,16 @@ components:
         - active
         - frozen
         - closed
+    BankAccount:
+      type: object
+      required:
+        - id
+        - sort_code
+      properties:
+        id:
+          type: string
+        sort_code:
+          type: string
     Merchant:
       x-stainless-model: cards.merchant
       type: object

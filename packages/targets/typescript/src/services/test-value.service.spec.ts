@@ -8,7 +8,9 @@ import {
   createSdkModelModule,
   type IConstantTypeReference,
   type IEnumTypeReference,
+  type IPrimitiveTypeReference,
   type IUnionTypeReference,
+  type IUnionVariantModel,
   ModelNamingService,
   PrimitiveKind,
   TypeReferenceKind,
@@ -70,6 +72,16 @@ async function buildContext(): Promise<ITestValueContext> {
   return { includesOptional: true, model, modelsInProgress: [] };
 }
 
+const text: IPrimitiveTypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
+  isNullable: false,
+};
+/** A property's pointer and carried extensions, when neither matters to the test. */
+const carriedNone = { specPointer: '', paginationPurpose: null, terraform: null };
+
 const roleEnum: IEnumTypeReference = {
   kind: TypeReferenceKind.enum,
   primitive: PrimitiveKind.string,
@@ -121,15 +133,73 @@ describe('TestValueService', () => {
     ).toBe("'active'");
   });
 
-  it('refuses a union, which the unwritable-shape finder lists first', () => {
+  it('the union test value is the first variant with its discriminator set', () => {
+    const kindEnum: IEnumTypeReference = {
+      ...roleEnum,
+      isNullable: false,
+      members: ['text', 'image'].map((value) => ({
+        value,
+        name: null,
+        description: null,
+        deprecation: null,
+      })),
+    };
+    const variant = (name: string, discriminatorValue: string): IUnionVariantModel => ({
+      name,
+      discriminatorValue,
+      reference: null,
+      type: {
+        kind: TypeReferenceKind.object,
+        properties: [
+          {
+            wireName: 'kind',
+            type: kindEnum,
+            isRequired: false,
+            description: null,
+            ...carriedNone,
+          },
+          { wireName: 'body', type: text, isRequired: true, description: null, ...carriedNone },
+        ],
+        additionalProperties: null,
+        composedModels: [],
+        unmergedTypes: [],
+        isEmptyObject: false,
+        nestedName: null,
+        isNullable: false,
+      },
+    });
     const union: IUnionTypeReference = {
       kind: TypeReferenceKind.union,
-      variants: [],
+      variants: [variant('Image', 'image'), variant('Text', 'text')],
+      discriminatorProperty: 'kind',
+      isNullable: false,
+    };
+
+    expect(service.renderValue(union, 'block', { ...context, includesOptional: false })).toBe(
+      "{ kind: 'image', body: 'body' }",
+    );
+  });
+
+  it('the union test value skips a variant with no value of its own', () => {
+    const union: IUnionTypeReference = {
+      kind: TypeReferenceKind.union,
+      variants: [
+        {
+          name: 'Self',
+          type: { kind: TypeReferenceKind.model, name: 'Node', isNullable: false },
+          discriminatorValue: null,
+          reference: null,
+        },
+        { name: 'Text', type: text, discriminatorValue: null, reference: null },
+      ],
       discriminatorProperty: null,
       isNullable: false,
     };
 
-    expect(() => service.renderValue(union, 'method', context)).toThrow(/a test value for method/);
+    expect(service.renderValue(union, 'node', { ...context, modelsInProgress: ['Node'] })).toBe(
+      "'node'",
+    );
+    expect(service.renderValue({ ...union, variants: [] }, 'node', context)).toBeNull();
   });
 
   it('refuses an enum with no member rather than leaving its property out', () => {

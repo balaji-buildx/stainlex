@@ -8,6 +8,7 @@ export interface INestedTypeDeclaration {
   path: string;
   /** The nested object, whose `nestedName` is set. */
   object: IObjectTypeReference;
-  /** The pointer of the property that holds it, which locates findings about it. */
-  specPointer: string;
+  /** The pointer of the property that holds it, or `null` when there is none, which locates findings
+   * about it. */
+  specPointer: string | null;
 }

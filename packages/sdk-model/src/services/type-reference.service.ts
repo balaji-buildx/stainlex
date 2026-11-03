@@ -299,7 +299,11 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       return valueListType;
     }
     if (this.isPureUnion(schema)) {
-      return this.parts.unionModelService.buildUnion(schema, context, walk, this);
+      return this.parts.normalizerService.mergeReferencedUnion(
+        this.parts.unionModelService.buildUnion(schema, context, walk, this),
+        context,
+        walk.jsonPointer,
+      );
     }
     if (this.isLoneAllOf(schema)) {
       const entry = this.buildType(schema.allOf?.[0], context, this.enterChild(walk, 'allOf', '0'));

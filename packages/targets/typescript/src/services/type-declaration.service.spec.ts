@@ -12,6 +12,7 @@ import {
   type IModelDefinition,
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
+  type IPropertyModel,
   type ISdkModel,
   ParameterLocation,
   PrimitiveKind,
@@ -150,18 +151,6 @@ async function buildShapesModel(configFile: string): Promise<ISdkModel> {
 
 describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
   const { typeScriptWriter } = createTypescriptModule();
-
-  it('the TS writer lists a union, located at its schema', async () => {
-    const model = await buildShapesModel('stainless.yml');
-
-    const shape = requireShape(
-      typeScriptWriter.findUnwritableShapes(model),
-      UnwritableShapeKind.union,
-    );
-
-    expect(shape.owner).toBe('F21 (M1b)');
-    expect(shape.description).toMatch(/a union of/);
-  });
 
   it("ModelInfo writes type: 'model' and capabilities: ModelCapabilities | null", async () => {
     const model = await buildShapesModel('model-info.stainless.yml');
@@ -324,13 +313,46 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     ]);
   });
 
-  it('lists a declared model whose schema is a union rather than writing an empty interface', async () => {
+  it('writes a declared model whose schema is a union as a type alias, its inline variants as members', async () => {
     const model = await buildShapesModel('declared-union.stainless.yml');
 
+    const files = await typeScriptWriter.write(model, context);
+    const models = files.find(({ path }) => path === 'src/resources/models.ts')?.content ?? '';
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(models).toContain(
+      'export type PaymentMethod = PaymentMethod.CardPayment | PaymentMethod.BankPayment;',
+    );
+    expect(models).toContain('export namespace PaymentMethod {');
+    expect(models).toContain('export interface CardPayment {');
+  });
+
+  it('lists what a union variant cannot hold, rather than listing the union', () => {
+    const union: TypeReference = {
+      kind: TypeReferenceKind.union,
+      variants: [
+        { name: 'Plain', type: text, discriminatorValue: null, reference: null },
+        {
+          name: 'Merged',
+          type: { ...emptyObject, unmergedTypes: [text] },
+          discriminatorValue: null,
+          reference: null,
+        },
+      ],
+      discriminatorProperty: null,
+      isNullable: false,
+    };
+
     expect(
-      requireShape(typeScriptWriter.findUnwritableShapes(model), UnwritableShapeKind.nonObjectModel)
-        .description,
-    ).toMatch(/model PaymentMethod.*a declared model whose schema is a union/);
+      typeShapeService
+        .listTypeShapes(union, 'model Thing', null)
+        .map(({ kind, description }) => [kind, description]),
+    ).toEqual([
+      [
+        UnwritableShapeKind.intersection,
+        'model Thing, an inline object: an intersection with a primitive (allOf, or oneOf/anyOf beside properties)',
+      ],
+    ]);
   });
 
   it('lists a request body with properties beside a oneOf rather than sending the fields alone', async () => {
@@ -422,16 +444,16 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       nestedName: { parentNames: ['Card'], name: 'Merchant' },
     };
 
-    const shapes = typeShapeService.listNestedShapes('Card', [
-      {
-        wireName: 'merchant',
-        type: merchant,
-        isRequired: false,
-        description: null,
-        ...carriedNone,
-        specPointer: '/components/schemas/Card/properties/merchant',
-      },
-    ]);
+    const merchantProperty: IPropertyModel = {
+      wireName: 'merchant',
+      type: merchant,
+      isRequired: false,
+      description: null,
+      ...carriedNone,
+      specPointer: '/components/schemas/Card/properties/merchant',
+    };
+
+    const shapes = typeShapeService.listNestedShapes('Card', [merchantProperty]);
     const shape = requireShape(shapes, UnwritableShapeKind.hiddenModel);
 
     expect(shapes).toHaveLength(1);

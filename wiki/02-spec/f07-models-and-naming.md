@@ -64,8 +64,18 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
     `Schema/DiscriminatedUnionVariantMissingProperty` (Warning).
   - `allOf` flattens into one object unless an entry is a `$ref` model, in which case that model is used
     for composition.
-  - Variant names come from `x-stainless-variantName`, then (from edition `2026-02-23`) the schema
-    `title`, then the ref name.
+  - Variant names come from the declared model's name, then `x-stainless-variantName`, then (from
+    edition `2026-02-23`) the schema `title`, then the components name, then `UnionVariant<n>` from 0
+    (the order is confirmed by the editions reference; the spelling of a derived name is UNCONFIRMED).
+    A title is PascalCased word by word, so `CustomerPOBox` is `CustomerPoBox`.
+  - A union variant that is an inline object is declared as a member of its parent's namespace, named
+    for the variant: `Parent.Card | Parent.Bank`, as openai-node's `Custom.Text | Custom.Grammar`. It
+    is not written in place (preflight ruling R13, erratum 27-R2). A variant that is a `$ref` is
+    written as its model or inline type. A union of string literals and the string primitive writes
+    the literals first and `(string & {})` last.
+  - Under normalizer V1 a variant that `$ref`s a union contributes that union's variants to the
+    enclosing union, and `Schema/NormalizerV1Difference` names V2, which keeps the reference. The
+    difference kind is `inconsistentSimplification`, pinned and UNCONFIRMED (M75).
   - Top-level `prefer_title_over_refnames: false` restores ref-name-first. The same key under
     `settings` is honoured too, with `Migration/AmbiguousPlacement` (Note), because the Stainless docs
     never stated its section; the top-level value wins if both are set.

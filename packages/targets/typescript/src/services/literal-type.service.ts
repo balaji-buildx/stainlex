@@ -1,4 +1,16 @@
-import type { IConstantTypeReference, IEnumTypeReference } from '@stainlex/sdk-model';
+import {
+  type IConstantTypeReference,
+  type IEnumTypeReference,
+  type IUnionTypeReference,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+
+import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
+
+/** The open string a union of string literals ends with, so an editor still offers the literals. */
+const openStringType = '(string & {})';
 
 /**
  * Writes the literal types of the SDK model's enums and constants as TypeScript (F21, F19).
@@ -7,8 +19,9 @@ import type { IConstantTypeReference, IEnumTypeReference } from '@stainlex/sdk-m
  * An enum is a union of its members' literals in spec order and a constant is one literal, as the
  * reference SDK writes them (`StopReason`, `type: 'message'`). A member's `name`, `description` and
  * `deprecation` change no output: the reference SDK writes none on literals. Neither type is
- * widened with `(string & {})` here; that belongs to a union of an enum and its open primitive.
- * Both methods write the type without `| null`, which `TypeDeclarationService.renderType` adds.
+ * widened with `(string & {})` on its own; that belongs to a union of string literals and the
+ * string primitive, written by `renderUnion` (`Model` in the reference SDK). All three methods write
+ * the type without `| null`, which `TypeDeclarationService.renderType` adds.
  */
 export class LiteralTypeService {
   /**
@@ -40,5 +53,47 @@ export class LiteralTypeService {
    */
   renderConstant(reference: IConstantTypeReference): string {
     return this.renderLiteral(reference.value);
+  }
+
+  /**
+   * Writes a union as its variants' types joined by ` | `, in spec order.
+   *
+   * @remarks
+   * A union of string literals (an enum of strings, or string constants) and the string primitive
+   * writes the literals first and `(string & {})` last, where the spec lists the string, as the
+   * reference SDK writes `Model`; the other variants keep their spec order between them. A plain enum
+   * is never widened. Only the string primitive is widened: no source shows another (UNCONFIRMED,
+   * D38).
+   *
+   * @param reference - the union.
+   * @param renderer - writes each variant's type.
+   * @returns the union without its own `| null`, for example `'a' | 'b' | (string & {})`.
+   */
+  renderUnion(reference: IUnionTypeReference, renderer: ITypeRenderer): string {
+    const types = reference.variants.map(({ type }) => type);
+    const literals = types.filter((type) => this.isStringLiteral(type));
+    const openStrings = types.filter((type) => this.isOpenString(type));
+    if (literals.length === 0 || openStrings.length === 0) {
+      return types.map((type) => renderer.renderType(type)).join(' | ');
+    }
+    const others = types.filter((type) => !literals.includes(type) && !openStrings.includes(type));
+    const isOpenStringNullable = openStrings.some((type) => type.isNullable);
+    return [
+      ...[...literals, ...others].map((type) => renderer.renderType(type)),
+      isOpenStringNullable ? `${openStringType} | null` : openStringType,
+    ].join(' | ');
+  }
+
+  /** Whether a type is an enum of strings or a string constant. */
+  private isStringLiteral(type: TypeReference): boolean {
+    return (
+      (type.kind === TypeReferenceKind.enum && type.primitive === PrimitiveKind.string) ||
+      (type.kind === TypeReferenceKind.constant && typeof type.value === 'string')
+    );
+  }
+
+  /** Whether a type is the string primitive, the open type a string literal union widens to. */
+  private isOpenString(type: TypeReference): boolean {
+    return type.kind === TypeReferenceKind.primitive && type.primitive === PrimitiveKind.string;
   }
 }

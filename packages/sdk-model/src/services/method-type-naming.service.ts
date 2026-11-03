@@ -122,7 +122,8 @@ export class MethodTypeNamingService {
 
   /**
    * Names the inline objects nested in a method's response type, when it is written as an
-   * interface: an object with named properties, not nullable and with no extra properties.
+   * interface (an object with named properties, not nullable and with no extra properties) or as a
+   * union, whose inline object variants are named after the variants.
    *
    * @param responseType - the response type, or `null`.
    * @param responseTypeName - its inferred name, or `null` when it is a model or absent.
@@ -136,25 +137,31 @@ export class MethodTypeNamingService {
     source: IMethodBindingSource,
     context: ISdkModelBuildContext,
   ): TypeReference | null {
-    const isInterface =
-      responseType?.kind === TypeReferenceKind.object &&
-      !responseType.isNullable &&
-      responseType.additionalProperties === null;
-    if (!isInterface || responseTypeName === null) {
+    if (responseType === null || responseTypeName === null) {
       return responseType;
     }
-    return {
-      ...responseType,
-      properties: this.nestedTypeNamingService.nameNestedProperties(
-        responseType.properties,
-        this.nestedTypeNamingService.createNestedScope(
-          responseTypeName,
-          context.casing,
-          this.locateMethod(source, context),
-          context.collector,
-        ),
-      ),
-    };
+    const scope = this.nestedTypeNamingService.createNestedScope(
+      responseTypeName,
+      context.casing,
+      this.locateMethod(source, context),
+      context.collector,
+    );
+    if (responseType.kind === TypeReferenceKind.union) {
+      return this.nestedTypeNamingService.nameNestedType(responseType, responseTypeName, scope, []);
+    }
+    const isInterface =
+      responseType.kind === TypeReferenceKind.object &&
+      !responseType.isNullable &&
+      responseType.additionalProperties === null;
+    return isInterface
+      ? {
+          ...responseType,
+          properties: this.nestedTypeNamingService.nameNestedProperties(
+            responseType.properties,
+            scope,
+          ),
+        }
+      : responseType;
   }
 
   /** Locates a method's findings at its config key, or at its `x-stainless-method` (F8). */

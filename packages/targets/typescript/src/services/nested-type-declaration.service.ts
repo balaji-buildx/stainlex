@@ -8,6 +8,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { INestedTypeDeclaration } from '../interfaces/i-nested-type-declaration.js';
 import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';
 import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
@@ -36,16 +37,17 @@ export class NestedTypeDeclarationService {
    * Declares the namespace of a named type's nested types.
    *
    * @param rootName - the named type, for example `AccountCreateParams`.
-   * @param properties - its properties, whose named inline objects are declared, at every depth.
+   * @param holders - its properties, or the union it is, whose named inline objects are declared, at
+   *   every depth.
    * @param writer - writes each property.
-   * @returns the namespace, or nothing when no property holds a named object.
+   * @returns the namespace, or nothing when none holds a named object.
    */
   buildNestedNamespaces(
     rootName: string,
-    properties: readonly IPropertyModel[],
+    holders: readonly INestedTypeHolder[],
     writer: ITypeMemberWriter,
   ): ITypeScriptDeclaration[] {
-    const members = this.buildNestedMembers(rootName, properties, writer);
+    const members = this.buildNestedMembers(rootName, holders, writer);
     if (members.length === 0) {
       return [];
     }
@@ -68,10 +70,10 @@ export class NestedTypeDeclarationService {
    */
   private buildNestedMembers(
     parentPath: string,
-    properties: readonly IPropertyModel[],
+    holders: readonly INestedTypeHolder[],
     writer: ITypeMemberWriter,
   ): ITypeScriptMember[] {
-    return this.listNestedObjects(properties).flatMap((object) => {
+    return this.listNestedObjects(holders).flatMap((object) => {
       const name = object.nestedName?.name ?? '';
       const path = `${parentPath}.${name}`;
       const inner = this.buildNestedMembers(path, object.properties, writer);
@@ -104,16 +106,17 @@ export class NestedTypeDeclarationService {
    * like a model a nested type uses, which TypeScript would silently resolve to the nested type.
    *
    * @param rootName - the named type, for example `AccountCreateParams`.
-   * @param properties - its properties, whose named inline objects are declared, at every depth.
+   * @param holders - its properties, or the union it is, whose named inline objects are declared, at
+   *   every depth.
    * @param lister - lists what each nested object and member type cannot hold.
    * @returns the shapes, nested type by nested type, depth first.
    */
   listNestedShapes(
     rootName: string,
-    properties: readonly IPropertyModel[],
+    holders: readonly INestedTypeHolder[],
     lister: ITypeShapeLister,
   ): IUnwritableShape[] {
-    const nestedTypes = this.listNestedTypes(rootName, properties);
+    const nestedTypes = this.listNestedTypes(rootName, holders);
     const usedModelNames = nestedTypes.flatMap(({ object }) =>
       object.properties.flatMap((property) => lister.listModelNames(property.type)),
     );
@@ -144,9 +147,9 @@ export class NestedTypeDeclarationService {
    */
   private listNestedTypes(
     parentPath: string,
-    properties: readonly IPropertyModel[],
+    holders: readonly INestedTypeHolder[],
   ): INestedTypeDeclaration[] {
-    return properties.flatMap(({ type, specPointer }) =>
+    return holders.flatMap(({ type, specPointer }) =>
       this.findNestedObject(type).flatMap((object) => {
         const path = `${parentPath}.${object.nestedName?.name ?? ''}`;
         return [{ path, object, specPointer }, ...this.listNestedTypes(path, object.properties)];
@@ -154,15 +157,18 @@ export class NestedTypeDeclarationService {
     );
   }
 
-  /** Lists the named objects the properties hold, directly or as array items, in order. */
-  private listNestedObjects(properties: readonly IPropertyModel[]): IObjectTypeReference[] {
-    return properties.flatMap(({ type }) => this.findNestedObject(type));
+  /** Lists the named objects the holders hold, directly, as array items or as union variants, in order. */
+  private listNestedObjects(holders: readonly INestedTypeHolder[]): IObjectTypeReference[] {
+    return holders.flatMap(({ type }) => this.findNestedObject(type));
   }
 
-  /** The named object a property's type is, or holds as an array's item. */
+  /** The named object a type is, or holds as an array's item or as a union's variants. */
   private findNestedObject(type: TypeReference): IObjectTypeReference[] {
     if (type.kind === TypeReferenceKind.array) {
       return this.findNestedObject(type.items);
+    }
+    if (type.kind === TypeReferenceKind.union) {
+      return type.variants.flatMap((variant) => this.findNestedObject(variant.type));
     }
     return type.kind === TypeReferenceKind.object && type.nestedName !== null ? [type] : [];
   }

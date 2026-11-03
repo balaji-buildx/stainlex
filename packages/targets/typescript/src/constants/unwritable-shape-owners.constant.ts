@@ -25,7 +25,6 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.nonPositionalPathParameter]: 'F6, F21 (M1b)',
   [UnwritableShapeKind.paramsLocation]: 'F19 (M1b)',
   [UnwritableShapeKind.unnamedParams]: 'F7 (M1b)',
-  [UnwritableShapeKind.union]: 'F21 (M1b)',
   [UnwritableShapeKind.emptyObject]: 'F19 (M1b)',
   [UnwritableShapeKind.intersection]: 'F21 (M1b)',
   [UnwritableShapeKind.composition]: 'F21 (M1b)',

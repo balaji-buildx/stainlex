@@ -35,8 +35,6 @@ export enum UnwritableShapeKind {
   paramsLocation = 'paramsLocation',
   /** Non-positional parameters with no params type name. */
   unnamedParams = 'unnamedParams',
-  /** A union type. */
-  union = 'union',
   /** An `x-stainless-empty-object` object or model. */
   emptyObject = 'emptyObject',
   /** An object merged with a type no object can merge (`allOf`, or `oneOf`/`anyOf` beside properties). */
@@ -47,7 +45,7 @@ export enum UnwritableShapeKind {
   propertiesWithAdditionalProperties = 'propertiesWithAdditionalProperties',
   /** A model linked to a params model (`param_model`). */
   paramsModel = 'paramsModel',
-  /** A declared model whose schema is a union or another model: not an object and not a type alias. */
+  /** A declared model whose schema is another model: not an object and not a type alias. */
   nonObjectModel = 'nonObjectModel',
   /** A model with the legacy array suffix (`x-stainless-typescript-use-array-suffix`). */
   arraySuffix = 'arraySuffix',

@@ -1,6 +1,5 @@
 import {
   type IObjectTypeReference,
-  type IPropertyModel,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -8,6 +7,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
 import type { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
@@ -18,7 +18,7 @@ import type { TypeDeclarationService } from './type-declaration.service.js';
  *
  * @remarks
  * Kept beside `TypeDeclarationService`, which writes the types, and walks them as it writes them:
- * a union is listed rather than written, an inline object is checked as written in place, a named
+ * a union is listed through its variants, an inline object is checked as written in place, a named
  * nested object as an interface in its namespace.
  */
 export class TypeShapeService implements ITypeShapeLister {
@@ -41,11 +41,12 @@ export class TypeShapeService implements ITypeShapeLister {
    * `buildNestedNamespaces` would declare it.
    *
    * @param rootName - the named type, for example `AccountCreateParams`.
-   * @param properties - its properties, whose named inline objects are declared, at every depth.
+   * @param holders - its properties, or the union it is, whose named inline objects are declared, at
+   *   every depth.
    * @returns the shapes, nested type by nested type, depth first.
    */
-  listNestedShapes(rootName: string, properties: readonly IPropertyModel[]): IUnwritableShape[] {
-    return this.nestedTypeDeclarationService.listNestedShapes(rootName, properties, this);
+  listNestedShapes(rootName: string, holders: readonly INestedTypeHolder[]): IUnwritableShape[] {
+    return this.nestedTypeDeclarationService.listNestedShapes(rootName, holders, this);
   }
 
   /** {@inheritDoc ITypeShapeLister.listTypeShapes} */
@@ -55,14 +56,9 @@ export class TypeShapeService implements ITypeShapeLister {
     specPointer: string | null,
   ): IUnwritableShape[] {
     if (reference.kind === TypeReferenceKind.union) {
-      const variantNames = reference.variants.map(({ name }) => name).join(', ');
-      return [
-        toUnwritableShape(
-          UnwritableShapeKind.union,
-          specPointer,
-          `${subject}: a union of ${variantNames}`,
-        ),
-      ];
+      return reference.variants.flatMap((variant) =>
+        this.listTypeShapes(variant.type, subject, specPointer),
+      );
     }
     if (reference.kind === TypeReferenceKind.array) {
       return this.listTypeShapes(reference.items, subject, specPointer);
@@ -124,12 +120,15 @@ export class TypeShapeService implements ITypeShapeLister {
   }
 
   /**
-   * How many object levels a type holds: an object counts one, plus its deepest member. A model
-   * is declared on its own, and a union is refused before it is written, so neither counts.
+   * How many object levels a type holds: an object counts one, plus its deepest member. A model is
+   * declared on its own, so it does not count; a union is as deep as its deepest variant.
    */
   private measureNesting(reference: TypeReference): number {
     if (reference.kind === TypeReferenceKind.array) {
       return this.measureNesting(reference.items);
+    }
+    if (reference.kind === TypeReferenceKind.union) {
+      return this.measureDeepest(reference.variants.map(({ type }) => type));
     }
     if (reference.kind !== TypeReferenceKind.object) {
       return 0;
