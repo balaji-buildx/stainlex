@@ -10,6 +10,7 @@ export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.cons
 export { HttpMethod } from './enums/http-method.enum.js';
 export { ParameterLocation } from './enums/parameter-location.enum.js';
 export { PrimitiveKind } from './enums/primitive-kind.enum.js';
+export { CredentialRole } from './enums/credential-role.enum.js';
 export { SecuritySchemeKind } from './enums/security-scheme-kind.enum.js';
 export { TypeReferenceKind } from './enums/type-reference-kind.enum.js';
 export { UnmodelledShapeKind } from './enums/unmodelled-shape-kind.enum.js';

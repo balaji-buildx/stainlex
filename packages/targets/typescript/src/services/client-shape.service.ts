@@ -2,6 +2,7 @@ import {
   type IClientModel,
   type ISdkModel,
   type ISecuritySchemeModel,
+  ParameterLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -31,11 +32,18 @@ export class ClientShapeService {
   ) {}
 
   /**
-   * Lists what about the client M0 cannot write: no environment, so no default base URL (F10);
-   * more than one security scheme, each of which would set `Authorization`; a scheme that is not a
-   * bearer token read from an option, or one with an `x-stainless-auth` `scheme_keyword` (F11); and
-   * a client method named, once cased, like an option, a resource property or another member,
-   * which it would replace.
+   * Lists what about the client the writer cannot write: no environment, so no default base URL
+   * (F10); more than one security scheme under per-endpoint security, which sends only the
+   * credentials each operation's own `security` lists; a scheme that is not a bearer token, basic
+   * credentials or an API key in a header (F11); two schemes that write one header; and a client method named, once cased, like an
+   * option, a resource property or another member, which it would replace.
+   *
+   * @remarks
+   * With one scheme, per-endpoint security would send its credential on every request, which differs
+   * from the contract only for an operation that declares its own `security`. That is safe today
+   * only because the edition switch `perEndpointSecurity` is not honoured and raises an Error
+   * (`Config/NotYetHonoured`), so such a config never reaches the writer: when the switch is
+   * honoured, this method must start listing it.
    *
    * @param model - the SDK model.
    * @returns the shapes, in that order.
@@ -54,46 +62,100 @@ export class ClientShapeService {
             ),
           ]
         : []),
-      ...(client.securitySchemes.length > 1
+      ...(client.isPerEndpointSecurity && client.securitySchemes.length > 1
         ? [
             toUnwritableShape(
               UnwritableShapeKind.multipleSecuritySchemes,
               null,
-              `${subject}: ${client.securitySchemes.length} security schemes would each set the Authorization header`,
+              `${subject}: ${client.securitySchemes.length} security schemes under per-endpoint security, which sends each operation only the credentials its own security lists`,
             ),
           ]
         : []),
-      ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(client, scheme)),
+      ...this.listHeaderCollisionShapes(client),
+      ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(scheme)),
       ...this.listMethodNameShapes(model),
     ];
   }
 
-  /** Lists what about one security scheme M0 cannot send. */
-  private listSchemeShapes(client: IClientModel, scheme: ISecuritySchemeModel): IUnwritableShape[] {
-    const subject = `security scheme ${scheme.name}`;
-    const hasOption = client.options.some(
-      (candidate) => candidate.securitySchemeName === scheme.name,
-    );
+  /**
+   * Lists what about one security scheme the writer cannot send: OAuth2 credentials, an API key
+   * outside a header, and an `x-stainless-auth` key that applies to a kind of scheme it does not
+   * (`scheme_keyword` on an API key, `disable_base64` beside anything but basic), which would be
+   * dropped. An API key in the query is documented, but no TypeScript output was found to follow,
+   * so it stays refused (UNCONFIRMED, D38). A digest scheme is skipped, with
+   * `Security/DigestAuthNotSupported`, so it is not listed.
+   */
+  private listSchemeShapes(scheme: ISecuritySchemeModel): IUnwritableShape[] {
+    if (scheme.kind === SecuritySchemeKind.digest) {
+      return [];
+    }
+    const isHeaderKey =
+      scheme.kind === SecuritySchemeKind.apiKey &&
+      scheme.apiKeyLocation === ParameterLocation.header;
+    const isWritten =
+      scheme.kind === SecuritySchemeKind.bearer ||
+      scheme.kind === SecuritySchemeKind.basic ||
+      isHeaderKey;
+    const credentials =
+      scheme.kind === SecuritySchemeKind.apiKey
+        ? `apiKey credentials in the ${scheme.apiKeyLocation}`
+        : `${scheme.kind} credentials`;
     return [
-      ...(scheme.kind === SecuritySchemeKind.bearer && hasOption
+      ...(isWritten
         ? []
-        : [
-            toUnwritableShape(
-              UnwritableShapeKind.securityScheme,
-              scheme.specPointer,
-              `${subject}: ${scheme.kind} credentials; M0 writes bearer tokens only`,
-            ),
-          ]),
-      ...(scheme.authKeyword === null
-        ? []
-        : [
-            toUnwritableShape(
-              UnwritableShapeKind.authKeyword,
-              scheme.specPointer,
-              `${subject}: the x-stainless-auth scheme_keyword ${scheme.authKeyword}`,
-            ),
-          ]),
+        : [`${credentials}; only bearer, basic and header API-key credentials are written`]),
+      ...this.listMisplacedAuthKeys(scheme),
+    ].map((reason) =>
+      toUnwritableShape(
+        UnwritableShapeKind.securityScheme,
+        scheme.specPointer,
+        `security scheme ${scheme.name}: ${reason}`,
+      ),
+    );
+  }
+
+  /**
+   * Names an `x-stainless-auth` key that applies to a kind of scheme it does not, which would be
+   * dropped: `scheme_keyword` on an API key, or `disable_base64` beside anything but basic.
+   */
+  private listMisplacedAuthKeys(scheme: ISecuritySchemeModel): string[] {
+    const isKeywordMisplaced =
+      scheme.kind === SecuritySchemeKind.apiKey && scheme.authKeyword !== null;
+    const isBase64Misplaced = scheme.kind !== SecuritySchemeKind.basic && scheme.isBase64Disabled;
+    return isKeywordMisplaced || isBase64Misplaced
+      ? [
+          'x-stainless-auth applies to http schemes only (scheme_keyword) and to basic only (disable_base64)',
+        ]
+      : [];
+  }
+
+  /**
+   * Lists two schemes that write the same header, compared case-insensitively whatever the
+   * edition: bearer and basic both write `Authorization`, and an API key may name any header. One
+   * entry would replace the other, or the object literal would repeat a key, so a credential would
+   * be lost silently (F11 contract 4: every supplied credential is sent).
+   */
+  private listHeaderCollisionShapes(client: IClientModel): IUnwritableShape[] {
+    const headerNames = client.securitySchemes.flatMap((scheme) => {
+      if (scheme.kind === SecuritySchemeKind.bearer || scheme.kind === SecuritySchemeKind.basic) {
+        return ['authorization'];
+      }
+      const isHeaderKey =
+        scheme.kind === SecuritySchemeKind.apiKey &&
+        scheme.apiKeyLocation === ParameterLocation.header &&
+        scheme.apiKeyName !== null;
+      return isHeaderKey ? [scheme.apiKeyName?.toLowerCase() ?? ''] : [];
+    });
+    const repeated = [
+      ...new Set(headerNames.filter((name, index) => headerNames.indexOf(name) !== index)),
     ];
+    return repeated.map((name) =>
+      toUnwritableShape(
+        UnwritableShapeKind.multipleSecuritySchemes,
+        null,
+        `client ${client.className}: more than one security scheme writes the same header, ${name}`,
+      ),
+    );
   }
 
   /** Lists each client method named, once cased, like another member of the client. */

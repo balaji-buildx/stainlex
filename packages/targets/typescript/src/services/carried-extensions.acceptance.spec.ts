@@ -295,12 +295,6 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
 
   it.each([
     [
-      'an auth scheme keyword',
-      { scheme: '      x-stainless-auth: { scheme_keyword: Token }\n' },
-      UnwritableShapeKind.authKeyword,
-      'F11 (M1b)',
-    ],
-    [
       'an empty-object model',
       { widget: '      x-stainless-empty-object: true\n' },
       UnwritableShapeKind.emptyObject,

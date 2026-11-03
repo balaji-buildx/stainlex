@@ -1,8 +1,9 @@
-import type {
-  ICasingModel,
-  IClientModel,
-  IClientOptionModel,
-  ISdkModel,
+import {
+  type ICasingModel,
+  type IClientModel,
+  type IClientOptionModel,
+  type ISdkModel,
+  SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
@@ -47,11 +48,17 @@ export class ClientFileService {
    */
   buildClientFile(model: ISdkModel): ITypeScriptSourceFile {
     const { client } = model;
+    const isBase64Written = client.securitySchemes.some(
+      ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && !isBase64Disabled,
+    );
     return {
       path: 'src/client.ts',
       imports: [
         this.sourceFileRendererService.buildNamespaceImport('./core/error', 'Errors'),
         this.sourceFileRendererService.buildNamedImport('./core/api-promise', ['APIPromise']),
+        ...(isBase64Written
+          ? [this.sourceFileRendererService.buildNamedImport('./internal/base64', ['toBase64'])]
+          : []),
         this.sourceFileRendererService.buildNamedImport('./internal/env', ['readEnv']),
         this.sourceFileRendererService.buildNamedImport('./internal/headers', ['type HeadersLike']),
         this.sourceFileRendererService.buildNamedImport('./internal/request-options', [

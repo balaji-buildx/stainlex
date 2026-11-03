@@ -51,12 +51,10 @@ export enum UnwritableShapeKind {
   filePathCollision = 'filePathCollision',
   /** A client method named like another member of the client. */
   clientMemberCollision = 'clientMemberCollision',
-  /** A security scheme the target cannot send. */
+  /** A security scheme the target cannot send: OAuth2, digest, or an API key outside a header. */
   securityScheme = 'securityScheme',
-  /** More than one security scheme. */
+  /** More than one security scheme under per-endpoint security. */
   multipleSecuritySchemes = 'multipleSecuritySchemes',
-  /** An `x-stainless-auth` `scheme_keyword`. */
-  authKeyword = 'authKeyword',
   /** A client with no environment, so no default base URL. */
   noEnvironment = 'noEnvironment',
   /** No package name for the target, which its own tests import. */
