@@ -24,6 +24,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
+import { replaceOnce } from '../../../../../test/support/replace-once.mjs';
 import { createTypescriptModule } from '../typescript.module.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -95,7 +96,8 @@ async function buildDeeplyNestedModel(depth: number): Promise<ISdkModel> {
   });
   const leafIndent = ' '.repeat(8 + depth * 4);
   const nested = [...levels.flat(), `${leafIndent}leaf:`, `${leafIndent}  type: string`];
-  const spec = readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8').replace(
+  const spec = replaceOnce(
+    readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
     '          nullable: true\n',
     ['          nullable: true', ...nested, ''].join('\n'),
   );

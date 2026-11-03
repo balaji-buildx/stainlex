@@ -137,7 +137,7 @@ describe('PrismMockServer', () => {
   );
 
   it(
-    'PrismMockServer rejects with MockServerStartException when 4010 is taken, within 10 s',
+    'PrismMockServer rejects with MockServerStartException when the port is taken, before starting Prism',
     { timeout: integrationTimeoutMs },
     async () => {
       // A bare TCP server accepts the connection and never answers, which is the worst case for a

@@ -90,14 +90,19 @@ export class SpecReachabilityService {
     return false;
   }
 
-  /**
-   * The JSON pointer a local `$ref` names: its fragment, percent-decoded as a URI fragment is. A
-   * fragment that does not decode (`#/a/100%`) is kept as written, so it names what it spells.
-   */
+  /** The JSON pointer a canonical model reference names, as written: it is built, not encoded. */
   private toPointer(reference: string): string {
-    const fragment = reference.startsWith(localReferencePrefix)
+    return reference.startsWith(localReferencePrefix)
       ? reference.slice(localReferencePrefix.length)
       : reference;
+  }
+
+  /**
+   * The JSON pointer a `$ref` read from the document names: its fragment, percent-decoded as a URI
+   * fragment is. A fragment that does not decode (`#/a/100%`) is kept as written.
+   */
+  private toDocumentPointer(reference: string): string {
+    const fragment = this.toPointer(reference);
     try {
       return decodeURIComponent(fragment);
     } catch {
@@ -124,7 +129,7 @@ export class SpecReachabilityService {
     }
     return Object.entries(node).flatMap(([key, child]) =>
       key === '$ref' && typeof child === 'string' && child.startsWith('#/')
-        ? [this.toPointer(child)]
+        ? [this.toDocumentPointer(child)]
         : this.listReferencePointers(child),
     );
   }

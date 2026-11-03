@@ -36,7 +36,7 @@ const missingParameterSchema: IOpenApiSchema = { type: 'string' };
  *   `x-stainless-empty-object` applies to its schema.
  * - A parameter, request body or response written as a `$ref` into `components` is read as the
  *   component it names (ruling S6). A parameter with no valid `in` or no `name` is left out, and one
- *   with no schema is typed `string`; `EndpointAccountingService.reportSpecShapes` reports each
+ *   with no schema is typed `string`; `EndpointShapeReportService.reportSpecShapes` reports each
  *   (P12). A body is JSON when `isJsonMediaType` says so, parameters and case included.
  * - A JSON object body that composes a declared model through `allOf`, has a part no object can
  *   merge (a `oneOf` beside its `properties`, a union `allOf` entry), or has

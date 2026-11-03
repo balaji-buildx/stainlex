@@ -394,6 +394,25 @@ describe('ExtensionScanService', () => {
     ).toEqual([[DiagnosticSeverity.error, '/components/schemas/Used Account/x-stainless-skip']]);
   });
 
+  it('keeps a declared model whose name holds a literal %41 as written, without decoding it', async () => {
+    const lines = [
+      'paths: {}',
+      'components:',
+      '  schemas:',
+      '    Odd%41: { type: object, x-stainless-skip: true }',
+      '    OddA: { type: object, x-stainless-skip: true }',
+    ];
+
+    const diagnostics = await scan(lines, { writtenModels: ['Odd%41'] });
+
+    expect(
+      diagnostics.map(({ severity, location }) => [severity, location.spec?.jsonPointer]),
+    ).toEqual([
+      [DiagnosticSeverity.error, '/components/schemas/Odd%41/x-stainless-skip'],
+      [DiagnosticSeverity.note, '/components/schemas/OddA/x-stainless-skip'],
+    ]);
+  });
+
   it('an extension on an operation no method binds is a Note; a declared model makes its schema written', async () => {
     const lines = [
       'paths:',

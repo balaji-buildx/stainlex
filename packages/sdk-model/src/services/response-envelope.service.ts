@@ -21,7 +21,7 @@ const responseAsItIs: IResponseEnvelopeOutcome = {
 
 /**
  * The type of a JSON success response with no schema: `unknown`, which
- * `EndpointAccountingService.reportSpecShapes` reports as `Schema/TypeMissing` (P12).
+ * `EndpointShapeReportService.reportSpecShapes` reports as `Schema/TypeMissing` (P12).
  */
 const untypedJsonResponse: IResponseEnvelopeOutcome = {
   ...responseAsItIs,

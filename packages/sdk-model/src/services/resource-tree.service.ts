@@ -36,6 +36,8 @@ import type { TargetAttributeService } from './target-attribute.service.js';
  * - A conflicting method is left out before mapping, so it claims no type name and raises nothing
  *   of its own, and an alias of it is left out too.
  * - Each resource's excluded targets include its ancestors', and its methods' include its own.
+ *
+ * `ResourceTreeReportService` words and locates these findings; this service decides what is built.
  */
 export class ResourceTreeService {
   /**
