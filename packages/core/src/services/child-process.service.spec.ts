@@ -101,6 +101,19 @@ describe('ChildProcessService', () => {
 
     expect(outcome.isOutputCut).toBe(isCut);
     expect(outcome.output.startsWith('first line\n')).toBe(!isCut);
+    expect(outcome.outputChars).toBe(length);
+  });
+
+  it('keeps the head of the combined output as well as its tail, and counts every character', async () => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const script = "process.stdout.write('begin ' + 'x'.repeat(5000) + ' end');";
+
+    const outcome = await service.run(nodeScript(script, '', { outputLimitChars: 100 }));
+
+    expect(outcome.outputHead).toHaveLength(100);
+    expect(outcome.outputHead.startsWith('begin ')).toBe(true);
+    expect(outcome.output.endsWith(' end')).toBe(true);
+    expect(outcome.outputChars).toBe(5010);
   });
 
   it('keeps only a bounded tail of each stream, never splitting a character', async () => {

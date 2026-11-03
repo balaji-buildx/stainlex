@@ -1,0 +1,38 @@
+openapi: 3.1.0
+info:
+  title: Path parameter types API
+  version: 1.0.0
+paths:
+  /things/{kind}:
+    get:
+      operationId: retrieveThing
+      parameters:
+        - { name: kind, in: path, required: true, schema: { $ref: '#/components/schemas/Kind' } }
+      responses:
+        '204':
+          description: Retrieved.
+  /things/{kind}/items/{ref}:
+    get:
+      operationId: fetchItem
+      parameters:
+        - { name: kind, in: path, required: true, schema: { $ref: '#/components/schemas/Kind' } }
+        - { name: ref, in: path, required: true, schema: { $ref: '#/components/schemas/Untyped' } }
+      responses:
+        '204':
+          description: Fetched.
+  /previews/{ref}:
+    get:
+      operationId: getPreview
+      parameters:
+        - { name: ref, in: path, required: true, schema: { $ref: '#/components/schemas/Untyped' } }
+      responses:
+        '204':
+          description: Fetched.
+components:
+  schemas:
+    Kind:
+      type: string
+      enum: [alpha, beta]
+      nullable: true
+    Untyped:
+      example: abc
