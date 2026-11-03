@@ -14,6 +14,9 @@ import { NamingOverrideService } from './services/naming-override.service.js';
 import { NamingOverrideShapeService } from './services/naming-override-shape.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
+import { PageFieldService } from './services/page-field.service.js';
+import { PageNavigationService } from './services/page-navigation.service.js';
+import { PaginationFileService } from './services/pagination-file.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceIndexFileService } from './services/resource-index-file.service.js';
@@ -51,30 +54,26 @@ export function createTypescriptModule(): ITypescriptModule {
       sourceFileRendererService,
     );
   const prettierFormatter = new PrettierFormatter();
-  const [
-    resourceLayoutService,
-    resourceMethodService,
-    resourceTypeDeclarationService,
-    resourceFileService,
-  ] = createResourceServices(
+  const resourceServices = createResourceServices(
     typeScriptNamingService,
     sourceFileRendererService,
     typeDeclarationService,
     typePositionService,
   );
+  const [resourceLayoutService, , resourceTypeDeclarationService, resourceFileService] =
+    resourceServices;
   const typeScriptWriter = new TypeScriptWriter({
-    clientFileService: new ClientFileService(
+    clientFileService: createClientFileService(
       typeScriptNamingService,
-      new ClientClassService(
-        typeScriptNamingService,
-        typeDeclarationService,
-        resourceLayoutService,
-        resourceMethodService,
-      ),
       sourceFileRendererService,
-      resourceFileService,
+      typeDeclarationService,
+      resourceServices,
     ),
     endpointTestFileService,
+    paginationFileService: createPaginationFileService(
+      typeScriptNamingService,
+      sourceFileRendererService,
+    ),
     resourceFileService,
     resourceIndexFileService: new ResourceIndexFileService(
       resourceLayoutService,
@@ -100,6 +99,62 @@ export function createTypescriptModule(): ITypescriptModule {
     memberExclusionService: new MemberExclusionService(),
   });
   return { typeScriptWriter, prettierFormatter };
+}
+
+/**
+ * Wires the client file writer around the client class writer, which reads the resource layout and
+ * writes each resource's methods on the client.
+ *
+ * @param typeScriptNamingService - cases the client's names.
+ * @param sourceFileRendererService - renders the client file's declarations.
+ * @param typeDeclarationService - declares and writes the types the client names.
+ * @param resourceServices - the layout, method, type declaration and resource file services, in
+ *   the order `createResourceServices` returns them.
+ * @returns the client file service.
+ */
+function createClientFileService(
+  typeScriptNamingService: TypeScriptNamingService,
+  sourceFileRendererService: SourceFileRendererService,
+  typeDeclarationService: TypeDeclarationService,
+  resourceServices: [
+    ResourceLayoutService,
+    ResourceMethodService,
+    ResourceTypeDeclarationService,
+    ResourceFileService,
+  ],
+): ClientFileService {
+  const [resourceLayoutService, resourceMethodService, , resourceFileService] = resourceServices;
+  return new ClientFileService(
+    typeScriptNamingService,
+    new ClientClassService(
+      typeScriptNamingService,
+      typeDeclarationService,
+      resourceLayoutService,
+      resourceMethodService,
+    ),
+    sourceFileRendererService,
+    resourceFileService,
+  );
+}
+
+/**
+ * Wires the services that write the page classes (F13) around one shared field-access writer.
+ *
+ * @param typeScriptNamingService - names the classes and writes property keys.
+ * @param sourceFileRendererService - describes the import statements.
+ * @returns the pagination file service.
+ */
+function createPaginationFileService(
+  typeScriptNamingService: TypeScriptNamingService,
+  sourceFileRendererService: SourceFileRendererService,
+): PaginationFileService {
+  const pageNavigationService = new PageNavigationService(typeScriptNamingService);
+  return new PaginationFileService(
+    typeScriptNamingService,
+    new PageFieldService(typeScriptNamingService, pageNavigationService),
+    pageNavigationService,
+    sourceFileRendererService,
+  );
 }
 
 /**

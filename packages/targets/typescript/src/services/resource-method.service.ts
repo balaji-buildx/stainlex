@@ -1,4 +1,5 @@
 import {
+  HttpMethod,
   type ICasingModel,
   type IMethodModel,
   type ISdkModel,
@@ -90,15 +91,74 @@ export class ResourceMethodService {
     const requestOptions =
       paramsArgument === null ? 'options' : `{ ${paramsArgument}, ...options }`;
     const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
-    const request = `${this.renderPath(method.path, casing)}, ${requestOptions}`;
+    const path = this.renderPath(method.path, casing);
+    const request = `${path}, ${requestOptions}`;
+    const [returnType, listCall] =
+      method.pagination === null
+        ? [`APIPromise<${this.renderResponseType(method, responseScope)}>`, null]
+        : this.renderListCall(method, path, paramsArgument, model);
+    const call =
+      listCall === null
+        ? this.renderRequestCall(clientReference, method, request, responseScope)
+        : `${clientReference}.${listCall}`;
     return {
       docComment: this.sourceFileRendererService.buildDocComment(null, method.deprecation),
       code: [
-        `${methodName}(${signature.join(', ')}): APIPromise<${this.renderResponseType(method, responseScope)}> {`,
-        `return ${this.renderRequestCall(clientReference, method, request, responseScope)};`,
+        `${methodName}(${signature.join(', ')}): ${returnType} {`,
+        `return ${call};`,
         '}',
       ].join('\n'),
     };
+  }
+
+  /**
+   * Names the page classes paginated methods return (F13): each scheme's name, PascalCased.
+   *
+   * @param methods - the methods of one file.
+   * @param model - the SDK model, whose casing applies.
+   * @returns the class names, each once, in method order; empty when none is paginated.
+   */
+  listPageClassNames(methods: readonly IMethodModel[], model: ISdkModel): string[] {
+    const names = methods.flatMap(({ pagination }) =>
+      pagination === null
+        ? []
+        : [this.typeScriptNamingService.toPascalCase(pagination.schemeName, model.casing)],
+    );
+    return [...new Set(names)];
+  }
+
+  /**
+   * Writes a paginated method's return type and call (F13): it returns
+   * `PagePromise<CursorPage<Card>, Card>` and asks the client for the page class, as the reference
+   * SDK does: `getAPIList(path, CursorPage<Card>, options)` for a `GET`, else
+   * `requestAPIList(CursorPage<Card>, { method, path, ...options })`.
+   *
+   * @param method - a paginated method.
+   * @param path - the written path.
+   * @param paramsArgument - the params argument's name, or `null` when there is none.
+   * @param model - the SDK model, whose casing names the page class.
+   * @returns the return type, then the call, which the caller sends through the client.
+   */
+  private renderListCall(
+    method: IMethodModel,
+    path: string,
+    paramsArgument: string | null,
+    model: ISdkModel,
+  ): [string, string] {
+    const { pagination } = method;
+    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    const itemType =
+      pagination === null
+        ? 'unknown'
+        : this.typeDeclarationService.renderType(pagination.itemType, responseScope);
+    const [pageClass] = this.listPageClassNames([method], model);
+    const page = `${pageClass ?? ''}<${itemType}>`;
+    const fields = paramsArgument === null ? [] : [paramsArgument];
+    const call =
+      method.httpMethod === HttpMethod.get
+        ? `getAPIList(${path}, ${page}, ${fields.length === 0 ? 'options' : `{ ${fields.join(', ')}, ...options }`})`
+        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...fields, '...options'].join(', ')} })`;
+    return [`PagePromise<${page}, ${itemType}>`, call];
   }
 
   /**

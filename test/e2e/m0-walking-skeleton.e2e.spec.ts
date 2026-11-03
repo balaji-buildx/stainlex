@@ -264,10 +264,15 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   );
 
   it(
-    '5. adding `pagination: []` exits 1 with Config/NotYetHonoured at error severity naming F13',
+    '5. adding an unhonoured streaming block exits 1 with Config/NotYetHonoured at error severity naming F14',
     async () => {
-      const directory = copyFixture('pagination');
-      editConfig(directory, (text) => `${text}pagination: []\n`);
+      // M0 used `pagination: []`; F13 honours pagination since M1b task 43, so a key still
+      // unhonoured in phase 1 stands in for it.
+      const directory = copyFixture('streaming');
+      editConfig(
+        directory,
+        (text) => `${text}streaming:\n  on_event:\n    - { kind: fallthrough, handle: yield }\n`,
+      );
       const run = await runCli(directory, ['build', '--format', 'json']);
       expect(run.exitCode).toBe(1);
       const report: unknown = JSON.parse(run.stdout);
@@ -276,13 +281,13 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
           expect.objectContaining({
             code: 'Config/NotYetHonoured',
             severity: 'error',
-            message: expect.stringContaining('F13') as unknown,
+            message: expect.stringContaining('F14') as unknown,
           }),
         ]) as unknown,
         failedTargets: [],
         error: null,
       });
-      // The exit comes from the F13 finding alone: both check steps passed.
+      // The exit comes from the F14 finding alone: both check steps passed.
       expect(run.stdout).not.toMatch(/"code": "(LinterCommandError|TestCommandError)"/);
     },
     testTimeoutMs,

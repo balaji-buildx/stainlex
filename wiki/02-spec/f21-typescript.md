@@ -145,6 +145,21 @@ implementation of the [target contract](f20-target-contract.md).
   `// File generated from our OpenAPI spec by stainlex <version>.`, has no cited source and awaits the
   user's confirmation of its wording.
 
+**M1b status** (2026-11-03, task 43, pagination). Departures from the reference SDK's public
+surface (`@anthropic-ai/sdk@0.85.0`), each forced by stainlex's own runtime:
+- `<pkg>/core/pagination` holds `AbstractPage`, `PagePromise` and `PageRequestOptions` but not the
+  per-scheme page classes, which the reference keeps there. The runtime owns that file (ruling R25),
+  so the classes are generated into `src/pagination.ts`, which re-exports `./core/pagination`:
+  `<pkg>/pagination` matches the reference's (ruling T43-b).
+- `core/pagination.ts` also exports `PageConstructor`, the constructor type of a page class, which
+  the reference spells `new (...args: any[]) => PageClass` inline.
+- `APIResponseProps`, `sendRequest` and `defaultParseResponse(props)` live in
+  `internal/request-options.ts`, where the reference keeps `defaultParseResponse(client, props)` in
+  `internal/parse.ts`; stainlex has no `parse.ts` yet.
+- A generated page constructor takes `body: unknown` and casts it; `PagePromise` sets
+  `Symbol.species` to `Promise`, because the runtime's `APIPromise` is executor-based; `has_next_page`
+  is checked in `nextPageRequestOptions()`, so `getNextPage()` raises on the last page (F13 contract 4).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

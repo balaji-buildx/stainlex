@@ -6,9 +6,14 @@ pagination:
     request:
       page:
         type: integer
+        x-stainless-pagination-property:
+          purpose: offset_count_param
     response:
       data:
         type: array
+        x-stainless-pagination-property:
+          purpose: items
+    page_size: 10
 targets:
   typescript:
     package_name: acme-sdk

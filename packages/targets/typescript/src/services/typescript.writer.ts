@@ -20,8 +20,8 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * model alone (F21).
  *
  * @remarks
- * Only the client, the entry point and the resource files are generated in `src/`; everything else
- * there is a runtime file copied from `runtime/src/`. Each resource also gets an endpoint test file
+ * Only the client, the entry point, the resource files and the page classes are generated in
+ * `src/`; everything else there is a runtime file copied from `runtime/src/`. Each resource also gets an endpoint test file
  * under `tests/api-resources/` (F35). Every file is stamped with the generator version and
  * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
  *
@@ -94,6 +94,7 @@ export class TypeScriptWriter implements ITargetWriter {
     } = this.parts;
     const locations = this.parts.resourceLayoutService.listWrittenResources(model);
     const topLevelFile = resourceFileService.buildTopLevelFile(model);
+    const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
     const generatedFiles = [
       clientFileService.buildClientFile(model),
       clientFileService.buildIndexFile(model),
@@ -103,10 +104,12 @@ export class TypeScriptWriter implements ITargetWriter {
       ...resourceIndexFileService.buildSubresourceIndexFiles(locations, model),
       ...resourceFileService.buildModelOnlyFiles(model),
       ...(topLevelFile === null ? [] : [topLevelFile]),
+      ...(pagesFile === null ? [] : [pagesFile]),
       resourceIndexFileService.buildResourceIndexFile(locations, model),
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
     const runtimeFiles = await this.parts.runtimeFilesService.readRuntimeFiles(
       model.client.className,
+      model.paginationSchemes.length > 0,
     );
     const header = `// File generated from our OpenAPI spec by stainlex ${context.generatorVersion}.\n\n`;
     return Promise.all(

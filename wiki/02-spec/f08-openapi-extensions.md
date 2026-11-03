@@ -142,7 +142,9 @@ Stainless treats an alias of a deprecated operation is UNCONFIRMED. The placemen
 operation and property node, including an operation no method binds and a property nothing reaches;
 those are never read, so a message without `deprecated: true` there raises no warning, and no output
 depends on them.
-A pagination purpose has no effect until F13 paginates a method. Decided under D38 (UNCONFIRMED):
+F13 (M1b task 43) reads `x-stainless-pagination-property` in a pagination scheme's `request` and
+`response`: `purpose`, `from_header`, `is_top_level_array` and `required`. Decided under D38
+(UNCONFIRMED):
 - `x-stainless-method` must name a resource the config has (else `Method/XStainlessInvalid`, as for
   a model); its object form may not set `endpoint`, `to` or a `type` other than `http`;
 - a config `x-stainless-auth` replaces the spec's as a whole block, not key by key;
@@ -158,9 +160,10 @@ A pagination purpose has no effect until F13 paginates a method. Decided under D
   extensions are checked and honoured as if they stood on its owner; an extension beside it, or
   anywhere beneath the schema it replaces, is `OAS/ExtensionMisplaced` (generation never reads
   it), and an override that is not a schema object is `OAS/ExtensionShapeInvalid` and ignored;
-- a `x-stainless-pagination-property` purpose must be one of the documented purposes; its other
-  keys are `Config/NotYetHonoured` (Note: nothing paginates before F13); a component schema a
-  parameter's schema `$ref`s holds the placement, as the parameter's own schema does;
+- a `x-stainless-pagination-property` purpose must be one of the documented purposes; on a spec
+  schema its other keys are `Config/NotYetHonoured` (Note), because stainlex reads them only in a
+  pagination scheme; a component schema a parameter's schema `$ref`s holds the placement, as the
+  parameter's own schema does;
 - the Terraform extensions of an inline request-body property, which a body parameter cannot
   carry, are `Config/NotYetHonoured` (ruling M52);
 - an `x-stainless-naming` category must be a snake_case name.
@@ -173,8 +176,8 @@ Still to build:
   model, and the array suffix on a declared model;
 - the model extensions on a schema that is not a declared model, and `x-stainless-param` as `false`
   or on a parameter;
-- the `x-stainless-pagination-property` keys other than `purpose`, and request-body Terraform
-  attributes (F13, F29).
+- the `x-stainless-pagination-property` keys other than `purpose` on a spec schema, and
+  request-body Terraform attributes (F13, F29).
 
 ---
 

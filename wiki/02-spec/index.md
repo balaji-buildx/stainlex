@@ -62,7 +62,7 @@ documented key at exactly one owning feature.
 | **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | in-progress |
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | in-progress |
-| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | specified |
+| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | in-progress |
 | **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | specified |
 | **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | specified |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
