@@ -71,4 +71,6 @@ export enum UnwritableShapeKind {
   noEnvironment = 'noEnvironment',
   /** No package name for the target, which its own tests import. */
   noPackageName = 'noPackageName',
+  /** Object types nested deeper than the writer's formatter can format. */
+  nestingDepth = 'nestingDepth',
 }

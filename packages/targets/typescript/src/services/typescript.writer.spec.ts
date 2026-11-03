@@ -1,3 +1,5 @@
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,35 +21,44 @@ import {
   type IUnwritableShape,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { createTypescriptModule } from '../typescript.module.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 const context = { generatorVersion: '0.0.0-test' };
+/** The 300-level fixture runs the whole spec stage on a large nested schema, which takes seconds. */
+const deepBuildTimeoutMs = 30_000;
+const deepFixtureDirectory = mkdtempSync(join(tmpdir(), 'stainlex-deep-nesting-'));
+
+afterAll(() => {
+  rmSync(deepFixtureDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
 
 /**
  * Builds the SDK model of the acme M0 fixture through the real pipeline, so the writer is tested
  * against the wire names, positional flags and params type names the SDK model really produces.
  *
+ * @param directory - the fixture's directory, holding `openapi.yml` and `stainless.yml`.
  * @returns the fixture's SDK model.
  */
-async function buildFixtureModel(): Promise<ISdkModel> {
+async function buildFixtureModel(directory: string = fixtureDirectory): Promise<ISdkModel> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(fixtureDirectory, 'stainless.yml'),
+    join(directory, 'stainless.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
     {
-      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      specPaths: [join(directory, 'openapi.yml')],
       allowRemoteRefs: false,
       readPaths: [],
       transforms: [],
@@ -68,6 +79,30 @@ async function buildFixtureModel(): Promise<ISdkModel> {
     },
     collector,
   );
+}
+
+/**
+ * Builds the acme M0 fixture with an object property nested `depth` levels deep in the `Account`
+ * model, each level an inline object the writer declares as a nested type.
+ *
+ * @param depth - how many object levels to nest.
+ * @returns the variant's SDK model.
+ */
+async function buildDeeplyNestedModel(depth: number): Promise<ISdkModel> {
+  const levels = Array.from({ length: depth }, (_, level) => {
+    const indent = ' '.repeat(8 + level * 4);
+    return [`${indent}level${String(level)}:`, `${indent}  type: object`, `${indent}  properties:`];
+  });
+  const leafIndent = ' '.repeat(8 + depth * 4);
+  const nested = [...levels.flat(), `${leafIndent}leaf:`, `${leafIndent}  type: string`];
+  const spec = readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8').replace(
+    '          nullable: true\n',
+    ['          nullable: true', ...nested, ''].join('\n'),
+  );
+  const directory = mkdtempSync(join(deepFixtureDirectory, `depth-${String(depth)}-`));
+  writeFileSync(join(directory, 'openapi.yml'), spec);
+  copyFileSync(join(fixtureDirectory, 'stainless.yml'), join(directory, 'stainless.yml'));
+  return buildFixtureModel(directory);
 }
 
 /**
@@ -245,6 +280,30 @@ describe('TypeScriptWriter', () => {
       })),
     };
   }
+
+  it(
+    'refuses a model nested 300 levels deep, which would exhaust the formatter, located at the model',
+    async () => {
+      const deepModel = await buildDeeplyNestedModel(300);
+
+      expect(findShapes(deepModel)).toEqual([
+        {
+          kind: UnwritableShapeKind.nestingDepth,
+          specPointer: '/components/schemas/Account',
+          configKeyPath: null,
+          owner: 'F21 (M2)',
+          description: `model Account: types nested 301 levels deep, deeper than the ${String(typeNestingLimit)} levels it formats`,
+        },
+      ]);
+    },
+    deepBuildTimeoutMs,
+  );
+
+  it('writes a model nested exactly to the limit', async () => {
+    const limitModel = await buildDeeplyNestedModel(typeNestingLimit - 1);
+
+    expect(findShapes(limitModel)).toEqual([]);
+  });
 
   it('lists a security scheme it cannot write rather than dropping the credential', () => {
     const basicModel: ISdkModel = {

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -119,6 +119,23 @@ describe('SpecLoaderService', () => {
       toPosixPath(join(temporaryDirectory, 'reads-missing.yaml')),
       toPosixPath(broken),
     ]);
+  });
+
+  it('stops on an alias bomb with a fatal at its first alias, never an internal error', async () => {
+    const aliasBomb = readFileSync(fixturePath('../yaml/alias-bomb.yaml'), 'utf8');
+    const root = writeText(
+      'alias-bomb.yaml',
+      ['openapi: 3.1.0', 'info: { title: t, version: "1" }', 'paths: {}', aliasBomb].join('\n'),
+    );
+
+    const outcome = await load(root);
+
+    expect(outcome.stopped).toBeInstanceOf(PipelineStoppedException);
+    expect(outcome.stopped?.diagnostic).toMatchObject({
+      code: 'OpenAPISpecFatalError',
+      location: { spec: { file: toPosixPath(root), line: 8, column: 10, jsonPointer: '' } },
+    });
+    expect(outcome.stopped?.diagnostic.message).toContain('Excessive alias count');
   });
 
   it('loads YAML and JSON specs identically', async () => {

@@ -8,6 +8,7 @@ import {
   LineCounter,
   type Pair,
   parseDocument,
+  visit,
   type YAMLMap,
   type YAMLSeq,
 } from 'yaml';
@@ -37,13 +38,16 @@ export class YamlSourceService {
    * @param rawBytes - the file exactly as read. It is decoded here and never modified, so a caller
    *   can still hash the bytes on disk, BOM included.
    * @returns the data, positions, repeated keys and source-ordered entries.
-   * @throws YamlSyntaxException when the text is not a single well-formed YAML document.
+   * @throws YamlSyntaxException when the text is not a single well-formed YAML document, or when its
+   *   aliases expand past the parser's limit (an alias bomb), located at its first alias.
    * @remarks
    * - `TextDecoder` drops a leading UTF-8 BOM, so the first character is column 1.
    * - `LineCounter` counts lines by `\n` alone, so a CRLF file reports the same line and column as
    *   its LF twin.
    * - `uniqueKeys: false` lets a repeated key through as data, so the caller can report it as its
    *   own coded finding with a position instead of losing the whole file to a parse error.
+   * - The data is built before the positions are indexed: building it refuses an alias bomb at
+   *   once, whereas the index, which follows aliases, would first walk every expansion.
    */
   parse(path: string, rawBytes: Uint8Array): IParsedYaml {
     const lineCounter = new LineCounter();
@@ -52,13 +56,14 @@ export class YamlSourceService {
       uniqueKeys: false,
     });
     this.assertWellFormed(path, document);
+    const data = this.toPlainData(path, document, lineCounter);
     const index = new YamlNodeIndex(path, document, lineCounter);
     index.addNode(document.contents, []);
     const positionsBySegments = new Map(
       index.entries.map((entry) => [JSON.stringify(entry.segments), entry.position]),
     );
     return {
-      data: document.toJS(),
+      data,
       positionOf: (segments) => positionsBySegments.get(JSON.stringify(segments)) ?? null,
       // A mapping's repeats are found before its children are walked, so restore source order.
       duplicateKeys: index.duplicateKeys.toSorted((left, right) =>
@@ -68,6 +73,29 @@ export class YamlSourceService {
       ),
       entries: index.entries,
     };
+  }
+
+  /**
+   * Builds a parsed document's plain data, turning the parser's refusal of an alias bomb ("Excessive
+   * alias count…", a plain error) into a syntax error at the document's first alias.
+   */
+  private toPlainData(file: string, document: Document, lineCounter: LineCounter): unknown {
+    try {
+      return document.toJS();
+    } catch (error) {
+      if (!(error instanceof Error)) {
+        throw error;
+      }
+      let offset = 0;
+      visit(document, {
+        Alias: (_key, alias) => {
+          offset = alias.range?.[0] ?? 0;
+          return visit.BREAK;
+        },
+      });
+      const { line, col } = lineCounter.linePos(offset);
+      throw new YamlSyntaxException({ file, line, column: col }, error.message);
+    }
   }
 
   /**

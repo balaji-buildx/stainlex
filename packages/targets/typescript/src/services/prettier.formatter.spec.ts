@@ -1,3 +1,4 @@
+import { OutputWriteFailedException } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { PrettierFormatter } from './prettier.formatter.js';
@@ -28,5 +29,23 @@ describe('PrettierFormatter', () => {
     expect(formatted.content).toContain(
       '  list(query: ThingListParams | null | undefined = {}, options?: RequestOptions, extra?: string) {',
     );
+  });
+
+  it('turns a formatter that runs out of stack into OutputWriteFailedException naming the file, never an internal error', async () => {
+    const depth = 2000;
+    const content = `${'export namespace A { '.repeat(depth)}${'} '.repeat(depth)}`;
+    const formatting = formatter.format({ path: 'src/resources/deep.ts', content });
+
+    await expect(formatting).rejects.toBeInstanceOf(OutputWriteFailedException);
+    await expect(formatting).rejects.toMatchObject({
+      outputPath: 'src/resources/deep.ts',
+      exitCode: 1,
+    });
+  });
+
+  it('lets any other formatter failure through: invalid generated code is a stainlex fault', async () => {
+    const formatting = formatter.format({ path: 'src/resources/broken.ts', content: 'const = ;' });
+
+    await expect(formatting).rejects.toBeInstanceOf(SyntaxError);
   });
 });

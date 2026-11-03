@@ -6,6 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
 import type { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
@@ -88,6 +89,59 @@ export class TypeShapeService implements ITypeShapeLister {
           )
         : this.listTypeShapes(additionalProperties, subject, specPointer)),
     ];
+  }
+
+  /**
+   * Lists a declared type whose object types nest deeper than `typeNestingLimit`, which the
+   * formatter could not format.
+   *
+   * @param subject - the declared type, for example `model Account`.
+   * @param memberTypes - the types it is made of: its properties' types, or the one type it
+   *   aliases. The declared type itself is the first level.
+   * @param specPointer - the spec node that locates the finding, or `null`.
+   * @returns one shape when it is too deep, else none.
+   */
+  listNestingShapes(
+    subject: string,
+    memberTypes: readonly TypeReference[],
+    specPointer: string | null,
+  ): IUnwritableShape[] {
+    const depth = 1 + this.measureDeepest(memberTypes);
+    return depth > typeNestingLimit
+      ? [
+          toUnwritableShape(
+            UnwritableShapeKind.nestingDepth,
+            specPointer,
+            `${subject}: types nested ${String(depth)} levels deep, deeper than the ${String(typeNestingLimit)} levels it formats`,
+          ),
+        ]
+      : [];
+  }
+
+  /** How many object levels the deepest of some types holds. */
+  private measureDeepest(references: readonly TypeReference[]): number {
+    return Math.max(0, ...references.map((reference) => this.measureNesting(reference)));
+  }
+
+  /**
+   * How many object levels a type holds: an object counts one, plus its deepest member. A model
+   * is declared on its own, and a union is refused before it is written, so neither counts.
+   */
+  private measureNesting(reference: TypeReference): number {
+    if (reference.kind === TypeReferenceKind.array) {
+      return this.measureNesting(reference.items);
+    }
+    if (reference.kind !== TypeReferenceKind.object) {
+      return 0;
+    }
+    const { additionalProperties, properties } = reference;
+    const memberTypes = properties.map(({ type }) => type);
+    return (
+      1 +
+      this.measureDeepest(
+        additionalProperties === null ? memberTypes : [...memberTypes, additionalProperties],
+      )
+    );
   }
 
   /** {@inheritDoc ITypeShapeLister.listObjectShapes} */

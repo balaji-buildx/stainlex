@@ -93,6 +93,11 @@ export class UnwritableShapeFinderService {
     const fields = method.parameters.filter(({ isPositional }) => !isPositional);
     return [
       ...methodShapeService.listMethodShapes(ownerPath, method),
+      ...typeShapeService.listNestingShapes(
+        subject,
+        typeDeclarationService.toParamsProperties(fields).map(({ type }) => type),
+        method.specPointer,
+      ),
       ...method.parameters.flatMap(({ type, wireName, specPointer }) =>
         typeShapeService.listTypeShapes(type, `parameter ${wireName} of ${subject}`, specPointer),
       ),
@@ -117,10 +122,18 @@ export class UnwritableShapeFinderService {
     if (responseType === null) {
       return [];
     }
-    const nestedShapes =
-      responseTypeName !== null && responseType.kind === TypeReferenceKind.object
+    const nestedShapes = [
+      ...typeShapeService.listNestingShapes(
+        `the response of ${subject}`,
+        responseType.kind === TypeReferenceKind.object
+          ? responseType.properties.map(({ type }) => type)
+          : [responseType],
+        specPointer,
+      ),
+      ...(responseTypeName !== null && responseType.kind === TypeReferenceKind.object
         ? typeShapeService.listNestedShapes(responseTypeName, responseType.properties)
-        : [];
+        : []),
+    ];
     if (responseTypeName === null || !typeDeclarationService.isInterfaceResponse(responseType)) {
       return [
         ...typeShapeService.listTypeShapes(responseType, `the response of ${subject}`, specPointer),
@@ -208,6 +221,11 @@ export class UnwritableShapeFinderService {
         typeShapeService.listTypeShapes(property.type, subject, property.specPointer),
       ),
       ...typeShapeService.listNestedShapes(definition.name, definition.properties),
+      ...typeShapeService.listNestingShapes(
+        subject,
+        definition.properties.map(({ type }) => type),
+        specPointer,
+      ),
     ];
   }
 }
