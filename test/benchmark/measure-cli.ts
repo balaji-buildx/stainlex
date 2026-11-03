@@ -19,7 +19,6 @@ const runTimeoutMs = 1_800_000;
  */
 const outputLimitChars = 1_000_000_000;
 
-/** The variable that tells the probe where to write the CLI process's peak memory. */
 /**
  * The highest exit code that still means the CLI ran and reported: `0` is success and `1` is a run
  * with findings at or above `--fail-on`, which the full spec always has. `2` (usage) and `3`
@@ -27,6 +26,7 @@ const outputLimitChars = 1_000_000_000;
  */
 const highestReportingExitCode = 1;
 
+/** The variable that tells the probe where to write the CLI process's peak memory. */
 const rssFileVariable = 'STAINLEX_BENCHMARK_RSS_FILE';
 
 /**
