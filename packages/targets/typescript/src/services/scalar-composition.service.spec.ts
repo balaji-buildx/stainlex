@@ -1,9 +1,12 @@
 import {
+  type IArrayTypeReference,
   type IConstantTypeReference,
   type IEnumTypeReference,
+  type IModelTypeReference,
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
   type IPropertyModel,
+  type IUnionTypeReference,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -89,7 +92,111 @@ const part = (
 describe('ScalarCompositionService', () => {
   it('has no outcome for a composition with no scalar part, which is an object as usual', () => {
     expect(service.resolveScalarComposition([part([])])).toBeNull();
-    expect(service.resolveScalarComposition([part([arrayOfString])])).toBeNull();
+  });
+
+  describe('of lists only (an allOf of arrays)', () => {
+    const listOf = (
+      items: TypeReference,
+      minItems: number | null,
+      maxItems: number | null,
+    ): IArrayTypeReference => ({ ...arrayOfString, items, minItems, maxItems });
+
+    it('is the one list of the parts, with the largest minItems and the smallest maxItems', () => {
+      const string = primitive(PrimitiveKind.string);
+      const composed = service.resolveScalarComposition([
+        part([listOf(string, null, 10), listOf(string, 1, null), listOf(string, 2, 5)]),
+      ]);
+
+      expect(composed).toEqual({ valueType: listOf(string, 2, 5), refusal: null });
+    });
+
+    it('narrows the items of the parts to the one scalar they share', () => {
+      const composed = service.resolveScalarComposition([
+        part([listOf(enumOf('a', 'b'), null, null), listOf(enumOf('b', 'c'), null, null)]),
+      ]);
+
+      expect(composed?.valueType).toEqual(listOf(constantOf('b'), null, null));
+    });
+
+    it('refuses lists whose items share no value, or are not scalars', () => {
+      const disjoint = service.resolveScalarComposition([
+        part([listOf(enumOf('a'), null, null), listOf(enumOf('b'), null, null)]),
+      ]);
+      const nested = service.resolveScalarComposition([
+        part([arrayOfString, listOf(arrayOfString, null, null)]),
+      ]);
+
+      expect(disjoint).toEqual({
+        valueType: null,
+        refusal: "its list parts' items conflict: its enums and constants share no value",
+      });
+      expect(nested).toEqual({
+        valueType: null,
+        refusal: 'its list parts have items that are not all scalars',
+      });
+    });
+
+    it('ignores an empty object beside the lists, which says nothing about a value', () => {
+      const composed = service.resolveScalarComposition([part([arrayOfString, emptyObject])]);
+
+      expect(composed).toEqual({ valueType: arrayOfString, refusal: null });
+    });
+
+    it('refuses a list beside own properties, which no object literal satisfies', () => {
+      expect(service.resolveScalarComposition([part([arrayOfString], [idProperty])])).toEqual({
+        valueType: null,
+        refusal: 'a list is composed with own properties',
+      });
+    });
+  });
+
+  describe('of parts that are neither all lists nor all scalars', () => {
+    const unionOf = (...types: TypeReference[]): IUnionTypeReference => ({
+      kind: TypeReferenceKind.union,
+      variants: types.map((type) => ({
+        name: 'Variant',
+        type,
+        discriminatorValue: null,
+        deprecation: null,
+        reference: null,
+        excludedTargets: [],
+        namingOverrides: [],
+      })),
+      discriminatorProperty: null,
+      isNullable: false,
+      namingOverrides: [],
+    });
+    const notAllObjects = 'its parts are not all objects, lists or scalars';
+    const string = primitive(PrimitiveKind.string);
+
+    it('refuses two unions of non-objects, and a list beside a union', () => {
+      const textOrCount = unionOf(string, primitive(PrimitiveKind.integer));
+
+      expect(service.resolveScalarComposition([part([textOrCount, unionOf(string)])])).toEqual({
+        valueType: null,
+        refusal: notAllObjects,
+      });
+      expect(service.resolveScalarComposition([part([arrayOfString, textOrCount])])).toEqual({
+        valueType: null,
+        refusal: notAllObjects,
+      });
+    });
+
+    it('has no outcome for a model reference, which may be an alias of an object model', () => {
+      const model: IModelTypeReference = {
+        kind: TypeReferenceKind.model,
+        name: 'Base',
+        isNullable: false,
+        isEmptyObject: false,
+      };
+
+      expect(service.resolveScalarComposition([part([model])])).toBeNull();
+      expect(service.resolveScalarComposition([part([unionOf(model, emptyObject)])])).toBeNull();
+    });
+
+    it('has no outcome for a union of objects, which spreads into the object literal', () => {
+      expect(service.resolveScalarComposition([part([unionOf(emptyObject)])])).toBeNull();
+    });
   });
 
   it('is the primitive itself when every scalar part is the same primitive kind', () => {

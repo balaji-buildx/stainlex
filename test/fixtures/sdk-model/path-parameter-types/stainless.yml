@@ -1,0 +1,19 @@
+# Methods whose path parameters are a nullable enum and a schema with no type (F10, F35).
+edition: 2026-05-06
+organization: { name: pathtypes }
+environments: { production: https://api.pathtypes.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: PATHTYPES_API_KEY }
+resources:
+  things:
+    models:
+      mode: Mode
+    methods:
+      by_mode: get /modes/{mode}
+      by_count: get /counts/{count}
+      retrieve: get /things/{kind}
+      fetch_item: get /things/{kind}/items/{ref}
+      preview: get /previews/{ref}
+targets:
+  typescript: { package_name: pathtypes }

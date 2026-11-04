@@ -109,6 +109,9 @@ reaches the `generated` branch unnoticed.
   - **Lists:** `max(minItems, 1)` copies of the item's value, cut to `maxItems`; `maxItems: 0` gives `[]`.
   - **Compositions of scalars:** the primitive parts take the strictest bounds and lengths of them all, and
     their format (an integer part makes the value an integer).
+  - **Compositions of lists** (an `allOf` of arrays, written `A[] & B[]`): one list whose items are the
+    compositions of the parts' scalar items, with the largest `minItems` and the smallest `maxItems` of the
+    parts. Items that share no value, or that are not all scalars, are refused as `scalarComposition`.
   - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
     located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
     lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
@@ -137,6 +140,8 @@ owner F35: the shapes refused as `scalarComposition` and `testValue` (M2); test 
 value with no finding (M2); a scalar composition that only a request body composes (M2); and the
 array test value the pruned benchmark build writes as `{}`, whose fix is in progress (ruling P9;
 [pending work](../05-roadmap/pending-work.md) §1).
+
+**M1b composition refusals** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). The test-value rule for an `allOf` is stainlex's own, since no Stainless source gives one. Besides scalars, a composition of lists only is one list (merged items, largest `minItems`, smallest `maxItems`); and a composition no object literal can satisfy is refused, never written as `{}`: a list beside own properties, two unions of non-objects, a list beside a union, lists whose items share no value or are not all scalars. All are recorded as `scalarComposition` (owner F35 (M2)), a name that now covers more than scalars and is to be renamed once the user picks one.
 
 ---
 

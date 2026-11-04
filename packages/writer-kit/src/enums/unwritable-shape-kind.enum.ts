@@ -33,6 +33,8 @@ export enum UnwritableShapeKind {
   excludedModelUsed = 'excludedModelUsed',
   /** A query parameter serialised with `content` (a JSON string) instead of `style`. */
   contentSerialisedQuery = 'contentSerialisedQuery',
+  /** A path parameter that is a list or an object, which no URL segment carries without a serialisation. */
+  pathParameterType = 'pathParameterType',
   /** A `custom: true` resource. */
   customResource = 'customResource',
   /** Two things the target would write to one file. */

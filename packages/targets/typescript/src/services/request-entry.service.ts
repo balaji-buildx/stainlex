@@ -4,6 +4,8 @@ import {
   type IParameterModel,
   isParameterFilledBySdk,
   ParameterLocation,
+  PrimitiveKind,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
 import {
@@ -98,7 +100,9 @@ export class RequestEntryService {
 
   /**
    * Writes the path: a string literal, or a template that percent-encodes each path parameter, the
-   * value the SDK fills in for a constant path parameter included.
+   * value the SDK fills in for a constant path parameter included. A path parameter whose schema has
+   * no type is `unknown`, which `encodeURIComponent` does not take, so it is encoded as its text,
+   * `String(value)` (UNCONFIRMED: no Stainless source says how an untyped path parameter is written).
    *
    * @param method - the method.
    * @param casing - the casing of the locals the template reads.
@@ -115,9 +119,7 @@ export class RequestEntryService {
         .filter(({ location }) => location === ParameterLocation.path)
         .map((parameter) => [
           parameter.wireName,
-          isParameterFilledBySdk(parameter)
-            ? this.renderFillValue(parameter, requestScope)
-            : this.toLocal(parameter, casing),
+          this.renderPathValue(parameter, casing, requestScope),
         ]),
     );
     const template = path.replace(
@@ -236,6 +238,25 @@ export class RequestEntryService {
         (parameter) =>
           `${this.typeScriptNamingService.toPropertyKey(parameter.wireName)}: ${this.renderFillValue(parameter, requestScope)}`,
       );
+  }
+
+  /**
+   * Writes the value one path parameter contributes to the path: the literal of a constant the SDK
+   * fills in, the local of the caller's argument, or `String(local)` for an untyped parameter.
+   */
+  private renderPathValue(
+    parameter: IParameterModel,
+    casing: ICasingModel,
+    requestScope: ITypeScope,
+  ): string {
+    if (isParameterFilledBySdk(parameter)) {
+      return this.renderFillValue(parameter, requestScope);
+    }
+    const local = this.toLocal(parameter, casing);
+    const isUntyped =
+      parameter.type.kind === TypeReferenceKind.primitive &&
+      parameter.type.primitive === PrimitiveKind.unknown;
+    return isUntyped ? `String(${local})` : local;
   }
 
   /** Writes the literal an SDK-filled constant is sent as, without `| null`. */

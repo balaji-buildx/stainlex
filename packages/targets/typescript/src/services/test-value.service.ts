@@ -253,7 +253,8 @@ export class TestValueService {
     discriminator: IDiscriminatorSetting | null,
   ): string {
     const entries = [...this.collectEntries(source, context, discriminator).values()];
-    if (entries.length > 0) {
+    const isPlainObject = source.unmergedTypes.length === 0 && source.composedModels.length === 0;
+    if (entries.length > 0 && isPlainObject) {
       return `{ ${entries.join(', ')} }`;
     }
     const scalar = this.parts.composedTypeService.resolveScalarComposition(
@@ -261,7 +262,7 @@ export class TestValueService {
       context.typeScope,
     );
     if (scalar === null) {
-      return '{}';
+      return entries.length > 0 ? `{ ${entries.join(', ')} }` : '{}';
     }
     if (scalar.valueType === null) {
       return this.parts.testValueFindingService.recordScalarRefusal(

@@ -172,6 +172,11 @@ and a path parameter serialised with `content`, which is neither reported nor re
 type; and sent defaults on declared-model and composed types, which are not checked against the
 model.
 
+**M1b path parameter typing** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). No Stainless source says how a path parameter that is nullable, has no type, or is a list or an object is typed and written, so stainlex chose, and each choice is its own:
+- A path parameter's `nullable` is dropped, in the signature and the params type: a path parameter is always in the path and `null` cannot be encoded in a URL.
+- A path parameter whose schema has no type stays `unknown` in the signature and is encoded as its text, `encodeURIComponent(String(value))`.
+- A path parameter that is a list or an object is refused (`pathParameterType`, owner F19 (M2)), because a URL segment is one scalar and no source gives a serialisation. Proposed name for the kind, to confirm: `pathParameterType`.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F7](f07-models-and-naming.md), [F8](f08-openapi-extensions.md),

@@ -20,8 +20,12 @@ const failureCodeByStep: Record<TargetCheckStep, string> = {
   [TargetCheckStep.test]: 'TestCommandError',
 };
 
-/** How much of a failing command's output is put in the diagnostic: the end, where the cause is. */
-const outputTailChars = 2000;
+/**
+ * How much of a failing command's output is kept at each end: the diagnostic holds the first and the
+ * last `outputEndChars` characters, so a tool that lists errors in order keeps its first errors and
+ * its summary.
+ */
+const outputEndChars = 2000;
 
 /** A line break as Windows, old Mac or POSIX tools write it. */
 const lineBreakPattern = /\r\n?/g;
@@ -91,7 +95,7 @@ export class CheckCommandRunnerService {
         cwd: request.workingDirectory,
         environment: { ...plainOutputEnvironment, ...request.environment },
         timeoutMs: this.timeoutMs,
-        outputLimitChars: outputTailChars,
+        outputLimitChars: outputEndChars,
       }),
     );
     if (outcome.succeeded) {
@@ -100,7 +104,7 @@ export class CheckCommandRunnerService {
     collector.add({
       code: failureCodeByStep[step],
       severity: DiagnosticSeverity.error,
-      message: `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}\n${outcome.outputTail}`,
+      message: `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}\n${outcome.outputExcerpt}`,
       location: { spec: null, config: null },
       target,
       fix: null,
@@ -137,22 +141,39 @@ export class CheckCommandRunnerService {
   }
 
   /**
-   * Says how a command ended, keeping the tail of everything it printed.
+   * Says how a command ended, keeping the head and the tail of everything it printed.
    *
    * @remarks
-   * The tail is LF only, so a diagnostic reads the same from every platform's tools, and when the
-   * output was cut to fit, it starts at the first whole line rather than mid-word.
+   * The excerpt is LF only, so a diagnostic reads the same from every platform's tools. Output that
+   * fits in both ends is kept whole; longer output keeps its first whole lines, a marker saying how
+   * much was left out, and its last whole lines (a cut end never starts or stops mid-word).
    */
   private toCheckCommandOutcome(childOutcome: IChildProcessOutcome): ICheckCommandOutcome {
-    const output = childOutcome.output.replace(lineBreakPattern, '\n');
     return {
       succeeded: childOutcome.exitCode === 0 && !childOutcome.timedOut,
       summary: this.describeEnding(childOutcome),
-      outputTail: (childOutcome.isOutputCut
-        ? output.slice(output.indexOf('\n') + 1)
-        : output
-      ).trim(),
+      outputExcerpt: this.excerptOutput(childOutcome),
     };
+  }
+
+  /**
+   * Joins the head and the tail of a command's output: all of it when the two ends cover it, else
+   * the head's whole lines, a marker and the tail's whole lines.
+   */
+  private excerptOutput(childOutcome: IChildProcessOutcome): string {
+    const { outputHead, output, outputChars, isOutputCut } = childOutcome;
+    const unseenChars = outputChars - outputHead.length - output.length;
+    if (!isOutputCut || unseenChars <= 0) {
+      const whole = isOutputCut
+        ? outputHead + output.slice(output.length - (outputChars - outputHead.length))
+        : output;
+      return whole.replace(lineBreakPattern, '\n').trim();
+    }
+    const head = outputHead.replace(lineBreakPattern, '\n');
+    const tail = output.replace(lineBreakPattern, '\n');
+    const headLines = head.slice(0, head.lastIndexOf('\n') + 1);
+    const tailLines = tail.slice(tail.indexOf('\n') + 1);
+    return `${headLines}[... ${String(unseenChars)} characters of output left out ...]\n${tailLines}`.trim();
   }
 
   /**

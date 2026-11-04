@@ -105,6 +105,7 @@ describe('test values that respect the spec (F35, D41)', () => {
         "tags: ['tags', 'tags'],",
         'nothing: [],',
         "composed: 'user@example.com',",
+        "composed_list: ['!'],",
       ]
         .map((line) => `      ${line}`)
         .join('\n'),
@@ -139,6 +140,34 @@ describe('test values that respect the spec (F35, D41)', () => {
       refused(
         '/paths/~1items/get/parameters/2',
         'parameter crossed_bounds of method items.list: crossed_bounds is a schema of type integer whose bounds leave no value a test can send',
+      ),
+      {
+        kind: UnwritableShapeKind.scalarComposition,
+        specPointer: '/paths/~1items/get/parameters/3',
+        configKeyPath: null,
+        owner: 'F35 (M2)',
+        description:
+          "parameter disjoint_lists of method items.list: its list parts' items conflict: its enums and constants share no value, so no test value satisfies every part",
+      },
+      {
+        kind: UnwritableShapeKind.scalarComposition,
+        specPointer: '/paths/~1items/get/parameters/4',
+        configKeyPath: null,
+        owner: 'F35 (M2)',
+        description:
+          'parameter list_with_fields of method items.list: a list is composed with own properties, so no test value satisfies every part',
+      },
+      {
+        kind: UnwritableShapeKind.scalarComposition,
+        specPointer: '/paths/~1items/get/parameters/5',
+        configKeyPath: null,
+        owner: 'F35 (M2)',
+        description:
+          'parameter crossed_unions of method items.list: its parts are not all objects, lists or scalars, so no test value satisfies every part',
+      },
+      refused(
+        '/paths/~1items/get/parameters/6',
+        'parameter crossed_list_counts of method items.list: crossed_list_counts is a list of at least 3 items and at most 2',
       ),
       refused(
         '/paths/~1items/post/requestBody/content/application~1json/schema/properties/code',

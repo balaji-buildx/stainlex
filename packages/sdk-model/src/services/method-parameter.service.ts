@@ -279,10 +279,13 @@ export class MethodParameterService {
     const { propertyExtensionService } = this.parts;
     const schemaLocation = this.locateParameterSchema(specPointer, contentMediaType);
     const schemaPointer = this.parts.specPointerService.format(schemaLocation);
-    const type = this.parts.typeReferenceService.buildTypeReference(
-      propertyExtensionService.applyParameterEmptyObject(parameter, resolved, context),
-      context,
-      schemaLocation,
+    const type = this.dropPathNull(
+      this.parts.typeReferenceService.buildTypeReference(
+        propertyExtensionService.applyParameterEmptyObject(parameter, resolved, context),
+        context,
+        schemaLocation,
+      ),
+      location,
     );
     const extensions = propertyExtensionService.readParameterExtensions(
       parameter,
@@ -313,6 +316,19 @@ export class MethodParameterService {
         ),
       },
     ];
+  }
+
+  /**
+   * Makes a path parameter's type non-nullable. A path parameter is always present in the path, so
+   * `nullable` has no value to add, and a `null` cannot be encoded into a URL (UNCONFIRMED: no
+   * Stainless source says how a nullable path parameter is typed).
+   *
+   * @param type - the parameter's type.
+   * @param location - where the parameter travels.
+   * @returns the type, with `isNullable` cleared for a path parameter.
+   */
+  private dropPathNull(type: TypeReference, location: ParameterLocation): TypeReference {
+    return location === ParameterLocation.path ? { ...type, isNullable: false } : type;
   }
 
   /**
