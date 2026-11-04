@@ -87,6 +87,7 @@ decision log.
 | `TypeReferenceService.findUncarriedPointer` (replaces `isDeclaredModelSchema`) | sdk-model | Row 15: a body's uncarried overrides are located at the component its `$ref` names. |
 | `ISchemaContext.generatedTargets` | sdk-model | M7: the generated targets choose the severity of an uncarried override. |
 | `buildKindGuard` (was `kindGuard`) | openapi | M14: verb first. The other proposal was `requireKindKey`; `require…` is kept for helpers that narrow and return. |
+| `listBoundFields`, `listParamsLocations`, `isParamsDestructured` in the new function file `constants/params-argument.constant.ts` (the last two were `TypeDeclarationService` methods; `MethodShapeService.listBoundFields` is gone) | target-typescript | M4: one rule for the locals a destructured `params` argument binds, read by the local-name refusal and the request writer. |
 
 ## 3. UNCONFIRMED register
 

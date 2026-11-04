@@ -147,8 +147,7 @@ later is in §2 and on each feature page's **M1b status** note.
 - [ ] Watch the line caps (counted lines exclude blanks and comments; M1b final review M13, measured
   2026-11-04, then the fix wave). Within 5 of the 300-line cap: `sdk-model.module.ts` (296),
   `client-class.service.ts` (295), `type-reference.service.ts` (298 after the fix wave),
-  `test-value.service.ts` (about 299 after the fix wave), `type-declaration.service.ts` (292),
-  `extension-scan.service.ts` (291) and
+  `test-value.service.ts` (about 299 after the fix wave), `extension-scan.service.ts` (291) and
   `method-shape.service.ts` (288). Within 5 of the 60-line function cap: `createStainlexCore` (59),
   `SdkModelBuilderService.build` (57), `createOpenapiModule`, `createSharedServices` and
   `createTypescriptModule` (56). The next counted line added to any of these splits it first (ruling
@@ -162,10 +161,6 @@ later is in §2 and on each feature page's **M1b status** note.
   than honoured; reported, not silent (Task 35).
 - [ ] F21 (row 44): the client methods `open`, `ping` and `close` are checked by text assertions only;
   add type-level or wire tests in a test-hardening pass (Task 40).
-- [ ] F7/F19 (M1b final review M4): the rule for which params fields a destructured `params` argument
-  binds to locals is derived twice, in `MethodShapeService.listBoundFields` and
-  `RequestEntryService.renderMixedEntries`. They agree today because body parameters are never
-  renamed. One `listBoundFields` read by both needs `type-declaration.service.ts` split first (R33).
 - [ ] Composition root (M1b final review M17, predates M1b): `TransformTargetService` is built twice in
   `openapi.module.ts`, and `typescript.module.ts` and `artefacts.module.ts` each build a
   `ModelNamingService` apart from `sdk-model.module.ts`'s. Share one instance each.
