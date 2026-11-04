@@ -75,4 +75,18 @@ describe('writeBenchmarkConfig', () => {
     );
     expect(config).toContain('typescript:');
   });
+
+  it('binds one non-nullable client option to each credential scheme, so tests send a credential', () => {
+    const config = writeBenchmarkConfig(deriveMethods(spec));
+
+    for (const name of ['api_token', 'api_key', 'api_email']) {
+      expect(config).toContain(
+        `    ${name}:
+      type: string
+      auth:
+        security_scheme: ${name}`,
+      );
+    }
+    expect(config).not.toContain('nullable');
+  });
 });

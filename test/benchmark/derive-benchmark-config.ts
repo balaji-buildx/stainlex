@@ -59,7 +59,14 @@ export function deriveMethods(spec: IBenchmarkSpec): IDerivedMethod[] {
 }
 
 /**
- * Writes the `stainless.yml` that declares the given methods and one TypeScript target.
+ * The spec's header credential schemes (`components.securitySchemes`), each given a non-nullable
+ * client option of the same name, so the generated test client sends every credential an
+ * operation's security alternatives need (the AND pair `api_email` + `api_key`, or `api_token`).
+ */
+const credentialSchemeNames: readonly string[] = ['api_token', 'api_key', 'api_email'];
+
+/**
+ * Writes the `stainless.yml` that declares the given methods, one option per credential scheme and one TypeScript target.
  *
  * @param methods - the methods to declare, grouped under their resources in first-seen order.
  * @returns the config's text.
@@ -68,6 +75,14 @@ export function writeBenchmarkConfig(methods: readonly IDerivedMethod[]): string
   const config = new Document({
     organization: { name: 'cloudflare' },
     environments: { production: 'https://api.cloudflare.com/client/v4' },
+    client_settings: {
+      opts: Object.fromEntries(
+        credentialSchemeNames.map((name) => [
+          name,
+          { type: 'string', auth: { security_scheme: name } },
+        ]),
+      ),
+    },
     targets: { typescript: { package_name: 'cloudflare-benchmark' } },
   });
   for (const method of methods) {

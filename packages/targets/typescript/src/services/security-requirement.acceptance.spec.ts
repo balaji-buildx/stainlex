@@ -1,0 +1,214 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { typeScriptWriter } = createTypescriptModule();
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-security-requirement-'));
+
+/** One build of the one-operation spec the security requirement specs share. */
+interface IRequirementVariant {
+  /** The spec's root `security` line, or `undefined` for none. */
+  rootSecurity?: string;
+  /** The operation's own `security` line, or `undefined` to inherit the root list. */
+  operationSecurity?: string;
+  /** The `client_settings.opts` entries, each indented four spaces. */
+  options: readonly string[];
+}
+
+const tokenOption = '    token: { type: string, auth: { security_scheme: BearerAuth } }';
+const keyOption = '    key: { type: string, auth: { security_scheme: KeyAuth } }';
+const emailOption = '    email: { type: string, auth: { security_scheme: EmailAuth } }';
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/**
+ * Builds the SDK model of a one-method spec with three header schemes and a variant's security
+ * lists and options, through the real pipeline.
+ *
+ * @param variant - the security lists and the options.
+ * @returns the SDK model.
+ */
+async function buildModel(variant: IRequirementVariant): Promise<ISdkModel> {
+  const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
+  const specPath = join(directory, 'openapi.yml');
+  const configPath = join(directory, 'stainless.yml');
+  writeFileSync(
+    specPath,
+    [
+      'openapi: 3.0.3',
+      'info: { title: Pings, version: 1.0.0 }',
+      'components:',
+      '  securitySchemes:',
+      '    BearerAuth: { type: http, scheme: bearer }',
+      '    KeyAuth: { type: apiKey, in: header, name: X-Api-Key }',
+      '    EmailAuth: { type: apiKey, in: header, name: X-Auth-Email }',
+      ...(variant.rootSecurity === undefined ? [] : [`security: ${variant.rootSecurity}`]),
+      'paths:',
+      '  /pings:',
+      '    get:',
+      ...(variant.operationSecurity === undefined
+        ? []
+        : [`      security: ${variant.operationSecurity}`]),
+      '      responses: { "204": { description: Pong. } }',
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(
+    configPath,
+    [
+      'organization: { name: acme }',
+      'environments: { production: https://api.acme.example }',
+      ...(variant.options.length === 0 ? [] : ['client_settings:', '  opts:', ...variant.options]),
+      'targets:',
+      '  typescript: { package_name: acme }',
+      'resources:',
+      '  pings:',
+      '    methods:',
+      '      list: get /pings',
+      '',
+    ].join('\n'),
+  );
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [specPath],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the security requirement fixture did not load');
+  }
+  return sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
+    },
+    collector,
+  );
+}
+
+/**
+ * Lists the security shapes the TypeScript writer refuses a model with.
+ *
+ * @param model - the SDK model.
+ * @returns the `securityScheme` shapes.
+ */
+function listSecurityShapes(model: ISdkModel): IUnwritableShape[] {
+  return typeScriptWriter
+    .findUnwritableShapes(model)
+    .filter(({ kind }) => kind === UnwritableShapeKind.securityScheme);
+}
+
+describe('a client that supplies no credential an operation requires (F11)', () => {
+  it('refuses a spec requiring bearer when no option is bound, naming the operation and the scheme', async () => {
+    const model = await buildModel({ rootSecurity: '[{ BearerAuth: [] }]', options: [] });
+
+    const [shape, ...others] = listSecurityShapes(model);
+
+    expect(others).toEqual([]);
+    expect(shape?.owner).toBe('F11 (M2)');
+    expect(shape?.description).toContain('pings.list');
+    expect(shape?.description).toContain('BearerAuth');
+    expect(shape?.description).toContain('security_scheme');
+  });
+
+  it('builds the same spec once an option is bound to the scheme', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ BearerAuth: [] }]',
+      options: [tokenOption],
+    });
+
+    expect(listSecurityShapes(model)).toEqual([]);
+  });
+
+  it('refuses an operation whose own security replaces a root list the options satisfy', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ BearerAuth: [] }]',
+      operationSecurity: '[{ KeyAuth: [] }]',
+      options: [tokenOption],
+    });
+
+    expect(listSecurityShapes(model)[0]?.description).toContain('KeyAuth');
+  });
+
+  it('does not refuse an operation that lists no authentication as an alternative', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ BearerAuth: [] }]',
+      operationSecurity: '[{ BearerAuth: [] }, {}]',
+      options: [],
+    });
+
+    expect(listSecurityShapes(model)).toEqual([]);
+  });
+
+  it('does not refuse an operation whose own security is an empty list', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ BearerAuth: [] }]',
+      operationSecurity: '[]',
+      options: [],
+    });
+
+    expect(listSecurityShapes(model)).toEqual([]);
+  });
+
+  it('refuses an AND pair when only one half is bound, naming the missing half', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ KeyAuth: [], EmailAuth: [] }]',
+      options: [keyOption],
+    });
+
+    const [shape] = listSecurityShapes(model);
+
+    expect(shape?.description).toContain('EmailAuth');
+  });
+
+  it('builds an AND pair once both halves are bound', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ KeyAuth: [], EmailAuth: [] }]',
+      options: [keyOption, emailOption],
+    });
+
+    expect(listSecurityShapes(model)).toEqual([]);
+  });
+
+  it('builds when one alternative of several is fully bound', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ KeyAuth: [], EmailAuth: [] }, { BearerAuth: [] }]',
+      options: [tokenOption],
+    });
+
+    expect(listSecurityShapes(model)).toEqual([]);
+  });
+
+  it('does not refuse a spec that declares no security', async () => {
+    const model = await buildModel({ options: [] });
+
+    expect(listSecurityShapes(model)).toEqual([]);
+  });
+});

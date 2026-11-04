@@ -139,6 +139,14 @@ export interface IMethodModel {
    */
   responseMediaTypes: readonly IMediaTypeModel[];
   /**
+   * The alternatives of the operation's effective security, each the scheme names it requires
+   * together (an AND set): the operation's own `security`, else the document's. An empty
+   * alternative is `{}`, no authentication. Empty when no security applies. A scheme name the spec's
+   * `components.securitySchemes` does not define is left out of its alternative, since no client
+   * option can supply it (UNCONFIRMED against Stainless, D38).
+   */
+  securityAlternatives: ReadonlyArray<readonly string[]>;
+  /**
    * The page the method returns, or `null` when it is not paginated (F13). An alias carries its
    * target's. A paginated method resolves to a page of {@link IMethodPaginationModel.itemType}
    * rather than to {@link responseType}, which still describes one page's body.

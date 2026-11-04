@@ -157,6 +157,7 @@ function buildMethod(
     deprecation: null,
     isDocumented: true,
     snippets: [],
+    securityAlternatives: [],
     examples: [],
     requestMediaTypes: [],
     responseMediaTypes: [],

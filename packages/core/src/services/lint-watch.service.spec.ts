@@ -98,9 +98,12 @@ const fixtureDirectory = fileURLToPath(
 const invalidPackageName = (text: string): string =>
   replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }');
 
-/** A config edit that leaves one more Warning, `Config/UndocumentedKey`. */
+/**
+ * A config edit that leaves one more Warning, `Config/UndocumentedKey`: a misspelt `client_setings`
+ * beside the real block, which keeps the API-key option.
+ */
 const misspellClientSettings = (text: string): string =>
-  replaceOnce(text, 'client_settings:', 'client_setings:');
+  replaceOnce(text, 'client_settings:', 'client_setings: {}\nclient_settings:');
 
 /** The fixture's config unchanged. */
 const keepConfig = (text: string): string => text;

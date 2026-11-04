@@ -125,6 +125,15 @@ later is in §2 and on each feature page's **M1b status** note.
 - [ ] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2, an API key
   outside a header, and per-endpoint security, refused as `securityScheme` or
   `multipleSecuritySchemes`; F11 acceptance 2–5.
+- [ ] F11 (M2, ruling P12-b): a config that binds no option to a scheme some configured operation requires
+  (its own `security`, else the root list, unless `{}` is an alternative) is refused as `securityScheme`,
+  because the client would send no credential. Stainless may build it as a credential-less SDK
+  (UNCONFIRMED, D38). Reading the `security` lists in full (choosing an option set per operation,
+  `ClientOpt/UnnecessarilyRequired`) stays here.
+- [ ] F11, F20 (M2, ruling P12-c): generated test clients set only required options, so a client whose
+  credential options are all `nullable: true` sends nothing in its tests and every authenticated operation
+  fails against the mock. Either fill one satisfiable alternative's options in the tests, as Stainless
+  appears to (UNCONFIRMED), or refuse an all-nullable credential set.
 - [ ] F6 (moved from M1b): a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema,
   is not read (`IParameterModel.deprecation` is `null` for path, query and header parameters). The
   TypeScript form is F21's; how Stainless marks a deprecated query or header parameter is UNCONFIRMED.

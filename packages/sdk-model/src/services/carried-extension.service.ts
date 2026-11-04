@@ -19,7 +19,7 @@ import type { TargetAttributeService } from './target-attribute.service.js';
 
 /**
  * Reads the extensions an operation hands to the SDK model for a later feature to act on (F8, D31):
- * snippets, examples, and request and success response media types.
+ * snippets, examples, request and success response media types, and effective security.
  *
  * @remarks
  * - `x-stainless-snippets` maps a language to code. A key that is not a language, or a value that is
@@ -50,12 +50,16 @@ export class CarriedExtensionService {
    *
    * @param endpoint - the endpoint a method is bound to.
    * @param context - the spec and the collector.
-   * @returns the method's snippets, examples, and request and success response media types.
+   * @returns the method's snippets, examples, request and success response media types, and
+   *   effective security alternatives.
    */
   readOperationExtensions(
     endpoint: IEndpoint,
     context: ISpecContext,
-  ): Pick<IMethodModel, 'snippets' | 'examples' | 'requestMediaTypes' | 'responseMediaTypes'> {
+  ): Pick<
+    IMethodModel,
+    'snippets' | 'examples' | 'requestMediaTypes' | 'responseMediaTypes' | 'securityAlternatives'
+  > {
     const { operation } = endpoint;
     const pointerOf = (name: string): string =>
       this.specPointerService.format(['paths', endpoint.path, endpoint.httpMethod, name]);
@@ -72,7 +76,20 @@ export class CarriedExtensionService {
       ),
       requestMediaTypes: this.listMediaTypes(endpoint.requestBody?.content ?? null),
       responseMediaTypes: this.listMediaTypes(endpoint.successResponse?.content ?? null),
+      securityAlternatives: this.listSecurityAlternatives(endpoint, context),
     };
+  }
+
+  /**
+   * Lists the alternatives of an operation's effective security: its own `security`, else the
+   * document's. A scheme name the spec does not define is left out of its alternative.
+   */
+  private listSecurityAlternatives(endpoint: IEndpoint, context: ISpecContext): string[][] {
+    const { document } = context.spec;
+    const definedNames = Object.keys(document.components?.securitySchemes ?? {});
+    return (endpoint.operation.security ?? document.security ?? []).map((requirement) =>
+      Object.keys(requirement).filter((name) => definedNames.includes(name)),
+    );
   }
 
   /** Reads a mapping of language to code: `x-stainless-snippets`, or an example's `request`. */

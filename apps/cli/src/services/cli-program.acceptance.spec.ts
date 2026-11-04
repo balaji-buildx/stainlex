@@ -18,9 +18,12 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
-/** A config edit that leaves the acme config with exactly one Warning, `Config/UndocumentedKey`. */
+/**
+ * A config edit that leaves the acme config with exactly one Warning, `Config/UndocumentedKey`: a
+ * misspelt `client_setings` beside the real block, which keeps the API-key option.
+ */
 const misspellClientSettings = (text: string): string =>
-  replaceOnce(text, 'client_settings:', 'client_setings:');
+  replaceOnce(text, 'client_settings:', 'client_setings: {}\nclient_settings:');
 
 /** A transform that removes `Account.nickname` from the acme spec. */
 const removeNicknameTransform = [
