@@ -134,6 +134,10 @@ later is in §2 and on each feature page's **M1b status** note.
   credential options are all `nullable: true` sends nothing in its tests and every authenticated operation
   fails against the mock. Either fill one satisfiable alternative's options in the tests, as Stainless
   appears to (UNCONFIRMED), or refuse an all-nullable credential set.
+  E2E case 4b (`test/e2e/m0-walking-skeleton.e2e.spec.ts`, a build whose test step fails) relies on this gap
+  (it binds a nullable key so that lint passes and the tests send no credential): when this is fixed it needs
+  a new trigger, such as a spec constraint Prism rejects (for example a `pattern` the placeholder test
+  value cannot meet, once checked to lint clean).
 - [ ] F6 (moved from M1b): a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema,
   is not read (`IParameterModel.deprecation` is `null` for path, query and header parameters). The
   TypeScript form is F21's; how Stainless marks a deprecated query or header parameter is UNCONFIRMED.

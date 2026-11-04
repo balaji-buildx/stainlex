@@ -89,7 +89,9 @@ export class ClientShapeService {
    * @remarks
    * An operation's alternatives are its own `security`, else the document's. It needs no option when
    * none apply or `{}` is one of them. An option counts as supplying a scheme when it names it,
-   * nullable or not. Stainless may build such a config as a credential-less SDK (UNCONFIRMED, D38).
+   * nullable or not, and whatever the scheme's kind (a digest scheme, skipped for TypeScript, still
+   * counts as supplied; only its own Warning reports it). Stainless may build such a config as a
+   * credential-less SDK (UNCONFIRMED, D38).
    * Reading the lists fully (option selection per operation) stays F11 (M2).
    */
   private listUnsatisfiedSecurityShapes(model: ISdkModel): IUnwritableShape[] {

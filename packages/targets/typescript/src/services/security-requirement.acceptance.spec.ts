@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  DiagnosticSeverity,
+  type IDiagnostic,
+  diagnosticCatalogue,
+} from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -27,6 +32,14 @@ interface IRequirementVariant {
   operationSecurity?: string;
   /** The `client_settings.opts` entries, each indented four spaces. */
   options: readonly string[];
+  /** Whether the method sits on the client (`$client`) rather than in a resource. */
+  isClientMethod?: boolean;
+}
+
+/** One build: its SDK model and the diagnostics the build raised. */
+interface IRequirementBuild {
+  model: ISdkModel;
+  diagnostics: readonly IDiagnostic[];
 }
 
 const tokenOption = '    token: { type: string, auth: { security_scheme: BearerAuth } }';
@@ -45,6 +58,16 @@ afterAll(() => {
  * @returns the SDK model.
  */
 async function buildModel(variant: IRequirementVariant): Promise<ISdkModel> {
+  return (await buildWithDiagnostics(variant)).model;
+}
+
+/**
+ * Builds the SDK model of a variant and keeps the diagnostics the build raised.
+ *
+ * @param variant - the security lists and the options.
+ * @returns the SDK model and the diagnostics.
+ */
+async function buildWithDiagnostics(variant: IRequirementVariant): Promise<IRequirementBuild> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
@@ -78,9 +101,9 @@ async function buildModel(variant: IRequirementVariant): Promise<ISdkModel> {
       'targets:',
       '  typescript: { package_name: acme }',
       'resources:',
-      '  pings:',
-      '    methods:',
-      '      list: get /pings',
+      ...(variant.isClientMethod === true
+        ? ['  $client:', '    methods:', '      ping: get /pings']
+        : ['  pings:', '    methods:', '      list: get /pings']),
       '',
     ].join('\n'),
   );
@@ -100,7 +123,7 @@ async function buildModel(variant: IRequirementVariant): Promise<ISdkModel> {
   if (config === null || spec === null) {
     throw new Error('the security requirement fixture did not load');
   }
-  return sdkModelBuilderService.build(
+  const model = sdkModelBuilderService.build(
     {
       spec,
       configDocument,
@@ -111,6 +134,7 @@ async function buildModel(variant: IRequirementVariant): Promise<ISdkModel> {
     },
     collector,
   );
+  return { model, diagnostics: collector.list() };
 }
 
 /**
@@ -136,6 +160,18 @@ describe('a client that supplies no credential an operation requires (F11)', () 
     expect(shape?.description).toContain('pings.list');
     expect(shape?.description).toContain('BearerAuth');
     expect(shape?.description).toContain('security_scheme');
+    expect(shape?.description).toContain('1 operation(s)');
+    expect(shape?.specPointer).toBe('/paths/~1pings/get');
+  });
+
+  it('refuses a method on the client the same way', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ BearerAuth: [] }]',
+      options: [],
+      isClientMethod: true,
+    });
+
+    expect(listSecurityShapes(model)[0]?.description).toContain('client.ping');
   });
 
   it('builds the same spec once an option is bound to the scheme', async () => {
@@ -204,6 +240,54 @@ describe('a client that supplies no credential an operation requires (F11)', () 
     });
 
     expect(listSecurityShapes(model)).toEqual([]);
+  });
+
+  it('refuses [{BearerAuth}, {Undefined}] when no option is bound: an undefined scheme is not no authentication', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ BearerAuth: [] }, { Undefined: [] }]',
+      options: [],
+    });
+
+    const [shape] = listSecurityShapes(model);
+
+    expect(shape?.description).toContain('Undefined');
+  });
+
+  it('raises Security/SchemeNotFound at the security list that names an undefined scheme', async () => {
+    const { diagnostics } = await buildWithDiagnostics({
+      operationSecurity: '[{ BearerAuth: [] }, { Undefined: [] }]',
+      options: [tokenOption],
+    });
+
+    const found = diagnostics.filter(({ code }) => code === 'Security/SchemeNotFound');
+
+    expect(found).toHaveLength(1);
+    expect(found[0]?.severity).toBe(DiagnosticSeverity.error);
+    expect(found[0]?.message).toContain('Undefined');
+    expect(found[0]?.location.spec?.jsonPointer).toContain('/paths/~1pings/get/security');
+  });
+
+  it('raises Security/SchemeNotFound once for a root list that many operations inherit', async () => {
+    const { diagnostics } = await buildWithDiagnostics({
+      rootSecurity: '[{ Undefined: [] }]',
+      options: [],
+    });
+
+    expect(diagnostics.filter(({ code }) => code === 'Security/SchemeNotFound')).toHaveLength(1);
+  });
+
+  it('builds [{BearerAuth}, {Undefined}] once BearerAuth is bound, apart from the SchemeNotFound error', async () => {
+    const { model, diagnostics } = await buildWithDiagnostics({
+      rootSecurity: '[{ BearerAuth: [] }, { Undefined: [] }]',
+      options: [tokenOption],
+    });
+
+    expect(listSecurityShapes(model)).toEqual([]);
+    expect(
+      diagnostics
+        .filter(({ severity }) => severity === DiagnosticSeverity.error)
+        .map(({ code }) => code),
+    ).toEqual(['Security/SchemeNotFound']);
   });
 
   it('does not refuse a spec that declares no security', async () => {

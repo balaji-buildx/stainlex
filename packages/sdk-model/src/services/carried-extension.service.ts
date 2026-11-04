@@ -82,13 +82,38 @@ export class CarriedExtensionService {
 
   /**
    * Lists the alternatives of an operation's effective security: its own `security`, else the
-   * document's. A scheme name the spec does not define is left out of its alternative.
+   * document's, and raises `Security/SchemeNotFound` for each scheme name the spec does not define.
+   *
+   * @remarks
+   * An undefined name stays in its alternative, which no client option can satisfy (an option that
+   * names it raises the same finding), so it is never read as no authentication. The finding sits
+   * at the name inside the list that holds it, so a root list that many operations inherit is
+   * reported once.
    */
   private listSecurityAlternatives(endpoint: IEndpoint, context: ISpecContext): string[][] {
     const { document } = context.spec;
     const definedNames = Object.keys(document.components?.securitySchemes ?? {});
-    return (endpoint.operation.security ?? document.security ?? []).map((requirement) =>
-      Object.keys(requirement).filter((name) => definedNames.includes(name)),
+    const listSegments =
+      endpoint.operation.security === undefined
+        ? ['security']
+        : ['paths', endpoint.path, endpoint.httpMethod, 'security'];
+    const requirements = endpoint.operation.security ?? document.security ?? [];
+    return requirements.map((requirement, index) =>
+      Object.keys(requirement).map((name) => {
+        if (!definedNames.includes(name)) {
+          this.schemaDiagnosticService.report(context, {
+            code: 'Security/SchemeNotFound',
+            severity: DiagnosticSeverity.error,
+            message: `The security requirement names ${name}, which components.securitySchemes does not define, so no client option can satisfy it.`,
+            jsonPointer: this.specPointerService.format([...listSegments, String(index), name]),
+            fix:
+              definedNames.length === 0
+                ? 'Define the scheme under components.securitySchemes in the spec.'
+                : `Name one of the schemes the spec defines: ${definedNames.join(', ')}.`,
+          });
+        }
+        return name;
+      }),
     );
   }
 

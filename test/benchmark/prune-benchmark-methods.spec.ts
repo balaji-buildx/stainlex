@@ -70,6 +70,11 @@ describe('pruneUnwritableMethods', () => {
     ]);
   });
 
+  it('prunes the one method whose security names an undefined scheme (a Security/SchemeNotFound pointer)', () => {
+    expect(pruneToNames('/paths/~1clean/get/security/0/Undefined')).not.toContain('clean');
+    expect(pruneToNames('/paths/~1clean/get/security/0/Undefined')).toContain('clean_post');
+  });
+
   it('prunes the methods that reach a flagged schema directly, through another schema, or from their path parameters', () => {
     expect(pruneToNames('/components/schemas/leaf/type')).toEqual(['clean', 'clean_post']);
   });

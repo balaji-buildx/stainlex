@@ -38,8 +38,12 @@ const measuredRunCount = 3;
 /** How many times the methods are pruned before the benchmark gives up on a build that works. */
 const maxPruneRounds = 5;
 
-/** The diagnostic that says the TypeScript writer cannot write a shape yet, which blocks a build. */
-const unwritableShapeCode = 'Unsupported/NotYetWritten';
+/**
+ * The diagnostics that block a build and point at a spec node whose methods the harness prunes: a
+ * shape the TypeScript writer cannot write yet, and a security requirement that names a scheme the
+ * spec does not define (the generator reports both and refuses to build; it absorbs neither).
+ */
+const prunableCodes: readonly string[] = ['Unsupported/NotYetWritten', 'Security/SchemeNotFound'];
 
 /**
  * Reads the cached spec, refusing a missing one or one whose SHA-256 is not the pinned one.
@@ -156,14 +160,15 @@ function countDiagnostics(report: IBenchmarkReport): IDiagnosticCount[] {
 }
 
 /**
- * Lists the spec nodes the writer's `Unsupported/NotYetWritten` diagnostics point at.
+ * Lists the spec nodes the prunable diagnostics (`Unsupported/NotYetWritten`,
+ * `Security/SchemeNotFound`) point at.
  *
  * @param report - the report.
  * @returns their JSON Pointers.
  */
 function listUnwritablePointers(report: IBenchmarkReport): string[] {
   return report.diagnostics
-    .filter((diagnostic) => diagnostic.code === unwritableShapeCode)
+    .filter((diagnostic) => prunableCodes.includes(diagnostic.code))
     .flatMap((diagnostic) => diagnostic.location.spec?.jsonPointer ?? []);
 }
 

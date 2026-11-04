@@ -102,7 +102,7 @@ const invalidPackageName = (text: string): string =>
  * A config edit that leaves one more Warning, `Config/UndocumentedKey`: a misspelt `client_setings`
  * beside the real block, which keeps the API-key option.
  */
-const misspellClientSettings = (text: string): string =>
+const addMisspeltClientSettings = (text: string): string =>
   replaceOnce(text, 'client_settings:', 'client_setings: {}\nclient_settings:');
 
 /** The fixture's config unchanged. */
@@ -274,7 +274,7 @@ describe('watchLint through the composition root', () => {
     const burst: Array<[(text: string) => string, number]> = [
       [invalidPackageName, 25],
       [keepConfig, 25],
-      [misspellClientSettings, watchDebounceMs - 1],
+      [addMisspeltClientSettings, watchDebounceMs - 1],
     ];
     for (const [edit, gapMs] of burst) {
       writeConfig(request, edit);

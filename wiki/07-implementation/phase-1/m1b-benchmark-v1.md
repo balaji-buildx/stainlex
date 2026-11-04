@@ -111,3 +111,10 @@ header schemes the operations' security alternatives use (`user_service_key` is 
 over the cached spec finds all 3645 operations satisfiable by those three. The generator now refuses the general
 case (ruling P12-b, [pending work](../../05-roadmap/pending-work.md) §2), so a config without them fails at
 lint as `Unsupported/NotYetWritten`. Re-run the benchmark for the numbers of a build that passes its tests.
+
+**Appended 2026-11-04 (ruling P12-d).** The earlier count of 3645 satisfiable operations assumed the generator
+dropped scheme names the spec does not define. It no longer does: such a name stays in its alternative and raises
+`Security/SchemeNotFound` (Error) at the operation's `security`. The 3 operations on the undefined
+`pages_upload_token` therefore fail lint. The harness prunes the methods located by `Security/SchemeNotFound` the
+same way it prunes `Unsupported/NotYetWritten`, so the pruned method count falls by those 3 (the generator absorbs
+nothing).
