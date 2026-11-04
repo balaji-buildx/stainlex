@@ -10,10 +10,13 @@ resources:
     models:
       record: Record
       records: Records
+      choice: Choice
     methods:
       by_ids: get /things/{ids}
       by_filter: get /filters/{filter}
       by_record: get /records/{record}
       by_records: get /record-lists/{records}
+      by_either: get /eithers/{either}
+      by_choice: get /choices/{choice}
 targets:
   typescript: { package_name: refusedpaths }

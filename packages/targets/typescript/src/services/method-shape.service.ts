@@ -240,6 +240,13 @@ export class MethodShapeService {
     if (type.kind === TypeReferenceKind.object) {
       return 'an object';
     }
+    if (type.kind === TypeReferenceKind.union) {
+      return (
+        type.variants
+          .map((variant) => this.describeNonScalarType(variant.type, definitions, new Set(visited)))
+          .find((described) => described !== null) ?? null
+      );
+    }
     return type.kind === TypeReferenceKind.model
       ? this.describeNonScalarModel(type.name, definitions, visited)
       : null;

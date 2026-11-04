@@ -11,6 +11,7 @@ resources:
       mode: Mode
     methods:
       by_mode: get /modes/{mode}
+      by_count: get /counts/{count}
       retrieve: get /things/{kind}
       fetch_item: get /things/{kind}/items/{ref}
       preview: get /previews/{ref}

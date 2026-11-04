@@ -77,6 +77,7 @@ describe('path parameters that are nullable or have no type (F10)', () => {
     expect(resource).toContain("kind: 'alpha' | 'beta';");
     expect(resource).toContain('byMode(mode: Mode,');
     expect(resource).toContain('encodeURIComponent(mode)');
+    expect(resource).toContain('encodeURIComponent(count)');
     expect(resource).toContain('encodeURIComponent(String(ref))');
     expect(resource).not.toContain('| null');
     expect(compileStrictly(files, temporaryDirectory, 'pathtypes')).toEqual({
@@ -122,6 +123,22 @@ describe('path parameters that are an array or an object (F19)', () => {
         owner: 'F19 (M2)',
         description:
           'method things.by_records: path parameter records is a list, which no URL segment carries without a serialisation Stainless does not document',
+      },
+      {
+        kind: UnwritableShapeKind.pathParameterType,
+        specPointer: '/paths/~1eithers~1{either}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method things.by_either: path parameter either is an object, which no URL segment carries without a serialisation Stainless does not document',
+      },
+      {
+        kind: UnwritableShapeKind.pathParameterType,
+        specPointer: '/paths/~1choices~1{choice}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method things.by_choice: path parameter choice is an object, which no URL segment carries without a serialisation Stainless does not document',
       },
     ]);
   });

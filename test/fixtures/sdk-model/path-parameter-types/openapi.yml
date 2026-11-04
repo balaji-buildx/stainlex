@@ -20,6 +20,20 @@ paths:
       responses:
         '204':
           description: Fetched.
+  /counts/{count}:
+    get:
+      operationId: getByCount
+      parameters:
+        - name: count
+          in: path
+          required: true
+          schema:
+            oneOf:
+              - { type: string }
+              - { type: integer }
+      responses:
+        '204':
+          description: Fetched.
   /modes/{mode}:
     get:
       operationId: getByMode

@@ -41,8 +41,34 @@ paths:
       responses:
         '204':
           description: Fetched.
+  /eithers/{either}:
+    get:
+      operationId: getByEither
+      parameters:
+        - name: either
+          in: path
+          required: true
+          schema:
+            oneOf:
+              - { type: string }
+              - { type: object, properties: { name: { type: string } } }
+      responses:
+        '204':
+          description: Fetched.
+  /choices/{choice}:
+    get:
+      operationId: getByChoice
+      parameters:
+        - { name: choice, in: path, required: true, schema: { $ref: '#/components/schemas/Choice' } }
+      responses:
+        '204':
+          description: Fetched.
 components:
   schemas:
+    Choice:
+      oneOf:
+        - { $ref: '#/components/schemas/Record' }
+        - { type: string }
     Record:
       type: object
       properties:
