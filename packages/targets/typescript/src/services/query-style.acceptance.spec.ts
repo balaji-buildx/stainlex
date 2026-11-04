@@ -75,6 +75,29 @@ const contentSpecYaml = [
   "      responses: { '204': { description: ok } }",
 ].join('\n');
 
+/** A spec whose one path parameter is serialised with `content` rather than `style`. */
+const contentPathSpecYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Query API, version: 1.0.0 }',
+  'paths:',
+  '  /items/{filter}:',
+  '    get:',
+  '      parameters:',
+  '        - name: filter',
+  '          in: path',
+  '          required: true',
+  '          content:',
+  '            application/json:',
+  '              schema: { type: string }',
+  "      responses: { '204': { description: ok } }",
+].join('\n');
+
+/** The config that binds `items.retrieve` to the content-serialised path parameter's endpoint. */
+const contentPathConfigYaml = configYaml.replace(
+  'list: get /items',
+  'retrieve: get /items/{filter}',
+);
+
 /** The params the wire tests pass to `items.list`. */
 interface IListParams {
   metadata?: Record<string, string>;
@@ -89,12 +112,12 @@ interface IGeneratedClientModule {
 }
 
 /** Builds the spec's SDK model through the real pipeline. */
-async function buildModel(specText = specYaml): Promise<ISdkModel> {
+async function buildModel(specText = specYaml, configText = configYaml): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
   writeFileSync(specPath, specText);
-  writeFileSync(configPath, configYaml);
+  writeFileSync(configPath, configText);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -163,12 +186,27 @@ describe('query style in TypeScript (F19, D41)', () => {
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
       {
-        kind: UnwritableShapeKind.contentSerialisedQuery,
+        kind: UnwritableShapeKind.contentSerialisedParameter,
         specPointer: '/paths/~1items/get/parameters/0',
         configKeyPath: null,
         owner: 'F19 (M2)',
         description:
           'method items.list: query parameter filter is serialised with content (application/json), not style',
+      },
+    ]);
+  });
+
+  it('refuses a path parameter serialised with content rather than sending it percent-encoded (I5)', async () => {
+    const model = await buildModel(contentPathSpecYaml, contentPathConfigYaml);
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
+      {
+        kind: UnwritableShapeKind.contentSerialisedParameter,
+        specPointer: '/paths/~1items~1{filter}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method items.retrieve: path parameter filter is serialised with content (application/json), not style',
       },
     ]);
   });

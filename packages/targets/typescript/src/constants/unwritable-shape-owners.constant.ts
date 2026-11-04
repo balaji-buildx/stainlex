@@ -24,7 +24,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.aliasCycle]: 'F21 (M2)',
   [UnwritableShapeKind.hiddenModel]: 'F21 (M2)',
   [UnwritableShapeKind.excludedModelUsed]: 'F21 (M2)',
-  [UnwritableShapeKind.contentSerialisedQuery]: 'F19 (M2)',
+  [UnwritableShapeKind.contentSerialisedParameter]: 'F19 (M2)',
   [UnwritableShapeKind.pathParameterType]: 'F19 (M2)',
   [UnwritableShapeKind.customResource]: 'F37 (phase 2)',
   [UnwritableShapeKind.filePathCollision]: 'F21 (M2)',

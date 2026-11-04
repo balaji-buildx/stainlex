@@ -33,8 +33,8 @@ export enum UnwritableShapeKind {
   hiddenModel = 'hiddenModel',
   /** A written type that uses a model the target leaves out. */
   excludedModelUsed = 'excludedModelUsed',
-  /** A query parameter serialised with `content` (a JSON string) instead of `style`. */
-  contentSerialisedQuery = 'contentSerialisedQuery',
+  /** A query or path parameter serialised with `content` (a JSON string) instead of `style`. */
+  contentSerialisedParameter = 'contentSerialisedParameter',
   /** A path parameter that is a list or an object, which no URL segment carries without a serialisation. */
   pathParameterType = 'pathParameterType',
   /** A `custom: true` resource. */

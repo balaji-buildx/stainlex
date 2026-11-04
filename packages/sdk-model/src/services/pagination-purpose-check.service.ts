@@ -3,6 +3,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import {
   commonPaginationPurposes,
+  emptyPageStopPurposes,
   kindPaginationPurposes,
   requiredKindPaginationPurposes,
 } from '../constants/pagination-purposes.constant.js';
@@ -33,7 +34,9 @@ const paginationPropertyKey = 'x-stainless-pagination-property';
  * - `items` that is not an array: `Pagination/UnsupportedItemsSchemaType`;
  * - `has_next_page` that is not a boolean: `Pagination/ExpectedHasNextPageToBeBoolean`;
  * - no `items`, or none of what fetches the kind's next page: `Config/NotYetHonoured`, because
- *   stainlex does not infer an untagged field's purpose (UNCONFIRMED, D38).
+ *   stainlex does not infer an untagged field's purpose (UNCONFIRMED, D38);
+ * - `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field:
+ *   `Config/NotYetHonoured`, listed apart by `checkEmptyPageStop`, because the scheme still pages.
  *
  * It raises nothing itself: `PaginationSchemeService` locates and raises what it lists.
  */
@@ -67,6 +70,39 @@ export class PaginationPurposeCheckService {
       }
     }
     return [...findings, ...this.checkRequiredPurposes(scheme, tokens, seen)];
+  }
+
+  /**
+   * Checks that a scheme which steps past an empty page can still stop: an `offset` or
+   * `page_number` scheme with `continue_on_empty_items` needs a `has_next_page` field or the total
+   * the response states, or the generated SDK would page forever.
+   *
+   * @param scheme - the scheme, its fields read.
+   * @param tokens - the scheme's config key.
+   * @returns a `Config/NotYetHonoured` Error at `continue_on_empty_items`, owner F13, or `null` when
+   *   the scheme can stop or does not step past an empty page.
+   */
+  checkEmptyPageStop(
+    scheme: IPaginationSchemeModel,
+    tokens: readonly string[],
+  ): IConfigFinding | null {
+    const stopPurposes = emptyPageStopPurposes.get(scheme.kind);
+    if (!scheme.continuesOnEmptyItems || stopPurposes === undefined) {
+      return null;
+    }
+    const hasStop = [...scheme.requestProperties, ...scheme.responseProperties].some(
+      ({ paginationPurpose }) =>
+        paginationPurpose !== null && stopPurposes.includes(paginationPurpose),
+    );
+    return hasStop
+      ? null
+      : {
+          code: 'Config/NotYetHonoured',
+          severity: DiagnosticSeverity.error,
+          message: `The ${scheme.kind} scheme ${scheme.name} continues past empty pages but tags no field with ${stopPurposes.join(' or ')}, so paging would never stop; continue_on_empty_items without a stop field is not honoured yet (F13), and an empty page stops paging.`,
+          keyTokens: [...tokens, 'continue_on_empty_items'],
+          fix: `Tag a response field with x-stainless-pagination-property: { purpose: ${stopPurposes[0] ?? ''} }, or remove continue_on_empty_items.`,
+        };
   }
 
   /** Checks one purposed field. */

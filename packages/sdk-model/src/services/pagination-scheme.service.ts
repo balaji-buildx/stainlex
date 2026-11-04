@@ -55,7 +55,9 @@ const unknownType: IPrimitiveTypeReference = {
  * - A second scheme of a name already taken is `Pagination/DuplicateName` (Warning) and ignored. A
  *   scheme with no valid `type`, or no `name` in the list form, is `Config/SchemaViolation`. A
  *   scheme whose purposes fail a `PaginationPurposeCheckService` check is reported and left out,
- *   so no method pages by a scheme that cannot page.
+ *   so no method pages by a scheme that cannot page. A scheme that would page forever past empty
+ *   pages keeps paging, but with `continue_on_empty_items` refused
+ *   (`PaginationPurposeCheckService.checkEmptyPageStop`).
  */
 export class PaginationSchemeService {
   /**
@@ -136,7 +138,15 @@ export class PaginationSchemeService {
     findings.forEach((finding) => {
       this.report(context, finding);
     });
-    return findings.length === 0 ? scheme : null;
+    if (findings.length > 0) {
+      return null;
+    }
+    const emptyPageFinding = this.paginationPurposeCheckService.checkEmptyPageStop(scheme, tokens);
+    if (emptyPageFinding === null) {
+      return scheme;
+    }
+    this.report(context, emptyPageFinding);
+    return { ...scheme, continuesOnEmptyItems: false };
   }
 
   /**

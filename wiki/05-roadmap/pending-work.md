@@ -118,10 +118,10 @@ later is in §2 and on each feature page's **M1b status** note.
   normalizer-V2 shared type used on both sides of the wire (M1a fix wave, I4); and sent defaults
   (`x-stainless-useDefault`) on declared-model and composed types are not checked against the model,
   so an enum model's default is sent unchecked.
-- [ ] F19: a path parameter serialised with `content` is neither reported nor refused; the
-  `contentSerialisedQuery` refusal covers query parameters only (Task 38 re-review). A header
-  parameter is refused whatever its serialisation (owner F10, F19 (M2)), so its `content` matters only
-  once header parameters are written.
+- [x] F19: a path parameter serialised with `content` is refused since the M1b final fix wave
+  (I5): the refusal, renamed `contentSerialisedParameter`, covers query and path parameters. A
+  header parameter is refused whatever its serialisation (owner F10, F19 (M2)), so its `content`
+  matters only once header parameters are written.
 - [ ] F19 (M2, ruling P10-a): a path parameter that is a list, an object, a list or object model, or a
   union with such a variant, refused as `pathParameterType`.
 - [ ] F21: no resource type reaches the root `src/index.ts` (ruling T31-c, Task 31); the reference
@@ -160,8 +160,9 @@ later is in §2 and on each feature page's **M1b status** note.
 - [ ] F13 (moved from M1b; task 43 paginates TypeScript): `x-stainless-pagination-property` keys other
   than `purpose` on a spec schema (`Config/NotYetHonoured`, Note); a method a scheme would page but
   whose response is unwrapped (`Config/NotYetHonoured`, ruling T43-a); the per-item `<Items>Page`
-  alias; and an `offset` or `page_number` scheme with `continue_on_empty_items` and no stop field,
-  which keeps requesting after the last item (Task 43).
+  alias; and `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field,
+  refused with `Config/NotYetHonoured` (Error) at the key since the M1b final fix wave (I1), so an
+  empty page stops paging instead of the SDK requesting forever.
 - [ ] F7 (moved from M1b): the TypeScript naming overrides other than a declared model's `type_name`
   (`namingOverride`); a union all of whose variants TypeScript omits (`emptyUnion`); `param_model`'s
   conversion helpers ([Q29](../06-decisions/open-questions.md)); and a params form for
@@ -170,7 +171,7 @@ later is in §2 and on each feature page's **M1b status** note.
   render (P5 fix, round 3).
 - [ ] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
   `Config/NotYetHonoured` since M1b task 38; and a query parameter serialised with `content` instead of `style`,
-  refused as `contentSerialisedQuery`. Since M1b task 40: a JSON body with no schema, or with properties or
+  refused as `contentSerialisedParameter` (a path parameter too, since the M1b final fix wave). Since M1b task 40: a JSON body with no schema, or with properties or
   composed models beside `additionalProperties` (ruling R34), refused as `jsonBodyWithoutFields`; and the
   whole-body and positional forms themselves, which are UNCONFIRMED (ruling M48).
 - [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media

@@ -211,6 +211,69 @@ describe('PaginationService: schemes (F13)', () => {
     ]);
   });
 
+  it.each([
+    [
+      'offset',
+      [
+        '      offset: { type: integer, x-stainless-pagination-property: { purpose: offset_count_param } }',
+        '      limit: { type: integer, x-stainless-pagination-property: { purpose: max_per_page } }',
+      ],
+    ],
+    [
+      'page_number',
+      [
+        '      page: { type: integer, x-stainless-pagination-property: { purpose: page_number_param } }',
+      ],
+    ],
+  ])(
+    'raises Config/NotYetHonoured at continue_on_empty_items for a %s scheme with no stop field, and does not honour it',
+    async (kind, request) => {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        cardsSpec,
+        cardsConfig(
+          ['list_cards: get /cards'],
+          [
+            '  - name: counted_page',
+            `    type: ${kind}`,
+            '    continue_on_empty_items: true',
+            '    request:',
+            ...request,
+            '    response:',
+            '      data: { type: array, x-stainless-pagination-property: { purpose: items } }',
+          ],
+        ),
+      );
+
+      expect(findingsOf(diagnostics, paginationFindings)).toEqual([
+        ['Config/NotYetHonoured', 'error', 'pagination[0].continue_on_empty_items'],
+      ]);
+      expect(model.paginationSchemes).toHaveLength(1);
+      expect(model.paginationSchemes[0]?.continuesOnEmptyItems).toBe(false);
+    },
+  );
+
+  it('honours continue_on_empty_items on an offset scheme whose response states a total', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        ['list_cards: get /cards'],
+        [
+          '  - name: counted_page',
+          '    type: offset',
+          '    continue_on_empty_items: true',
+          '    request:',
+          '      offset: { type: integer, x-stainless-pagination-property: { purpose: offset_count_param } }',
+          '    response:',
+          '      data: { type: array, x-stainless-pagination-property: { purpose: items } }',
+          '      total: { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }',
+        ],
+      ),
+    );
+
+    expect(findingsOf(diagnostics, paginationFindings)).toEqual([]);
+    expect(model.paginationSchemes[0]?.continuesOnEmptyItems).toBe(true);
+  });
+
   it('declares the six page kinds the config schema accepts, in the same order', () => {
     expect(Object.values(PaginationKind)).toEqual(paginationTypes);
   });

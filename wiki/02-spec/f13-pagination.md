@@ -164,7 +164,8 @@ the user can iterate item by item across every page, or step through by hand.
   (UNCONFIRMED). The single scheme of the one-scheme form is named `page` when it sets no name
   (UNCONFIRMED). `required` only drops the `?` from the field's declaration (UNCONFIRMED).
 - An `offset` page that is empty under `continue_on_empty_items` advances by the requested page size
-  (its `max_per_page` parameter); with none known, paging stops (UNCONFIRMED, ruling T43-c).
+  (its `max_per_page` parameter); with none known, paging stops (UNCONFIRMED, ruling T43-c). This
+  applies only to a scheme with a stop field: without one, `continue_on_empty_items` is refused (I1).
 - A `cursor_url` next URL is requested as given, absolute URLs included, so the client's
   authentication headers go to whatever host the field or `Link` header names. The reference SDK's
   absolute-URL handling does the same.
@@ -177,8 +178,10 @@ each list method; `max_per_page` in docs.
 ([F22](f22-python.md), [F23](f23-go.md), phase 2). Left for M2, owner F13 ([pending work](../05-roadmap/pending-work.md) §2): the per-item
 `<Items>Page` alias and `max_per_page` in docs; a method a scheme would page but whose response is
 unwrapped (ruling T43-a); the `x-stainless-pagination-property` keys other than `purpose` on a spec
-schema; and an `offset` or `page_number` scheme with `continue_on_empty_items` and no stop field,
-which keeps requesting after the last item.
+schema; and `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field
+(`has_next_page`, or the total or page count), which is refused with `Config/NotYetHonoured` (Error)
+at the key since the M1b final fix wave (I1): the scheme still pages, and an empty page stops it, so
+the SDK never requests forever.
 
 ---
 

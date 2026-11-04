@@ -86,7 +86,7 @@ export class MethodShapeService {
       ...this.listCarriedFieldShapes(method, shape),
       ...this.listBodyShapes(method, shape),
       ...this.listParameterShapes(method, shape),
-      ...this.listContentQueryShapes(method, shape),
+      ...this.listContentParameterShapes(method, shape),
       ...this.listPathTypeShapes(method, shape, scope),
       ...this.listLocalNameShapes(method, casing, shape),
       ...this.listDuplicateFieldShapes(method, shape),
@@ -171,23 +171,26 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists the query parameters written with `content` instead of `style`, which OpenAPI sends as one
-   * string of that media type; the runtime writes a query object as bracketed keys, so sending one
-   * would be a silent mis-encoding (P1, F19).
+   * Lists the query and path parameters written with `content` instead of `style`, which OpenAPI
+   * sends as one string of that media type; the runtime writes a query object as bracketed keys
+   * and a path parameter through `encodeURIComponent`, so sending one would be a silent
+   * mis-encoding (P1, F19). A header parameter is refused whatever its serialisation
+   * (`paramsLocation`).
    */
-  private listContentQueryShapes(
+  private listContentParameterShapes(
     method: IMethodModel,
     shape: MethodShapeFactory,
   ): IUnwritableShape[] {
     return method.parameters
       .filter(
         ({ location, contentMediaType }) =>
-          location === ParameterLocation.query && contentMediaType !== null,
+          (location === ParameterLocation.query || location === ParameterLocation.path) &&
+          contentMediaType !== null,
       )
-      .map(({ wireName, contentMediaType, specPointer }) =>
+      .map(({ location, wireName, contentMediaType, specPointer }) =>
         shape(
-          UnwritableShapeKind.contentSerialisedQuery,
-          `query parameter ${wireName} is serialised with content (${contentMediaType ?? ''}), not style`,
+          UnwritableShapeKind.contentSerialisedParameter,
+          `${location} parameter ${wireName} is serialised with content (${contentMediaType ?? ''}), not style`,
           specPointer,
         ),
       );
