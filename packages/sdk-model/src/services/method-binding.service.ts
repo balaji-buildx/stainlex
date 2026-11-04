@@ -1,4 +1,4 @@
-import { isParameterFilledBySdk } from '../constants/parameter-presence.constant.js';
+import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
@@ -133,10 +133,7 @@ export class MethodBindingService {
 
   /** Whether a method has a params object: a params field, or a composed model its body inherits. */
   private hasParamsObject({ parameters, composedModels }: IMethodParameters): boolean {
-    return (
-      composedModels.length > 0 ||
-      parameters.some((parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter))
-    );
+    return composedModels.length > 0 || parameters.some(isParamsField);
   }
 
   /**

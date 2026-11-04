@@ -27,3 +27,27 @@ export const isParameterFilledBySdk = (
   parameter.type.kind === TypeReferenceKind.constant &&
   parameter.type.isAutoFilled &&
   isParameterRequiredInSignature(parameter);
+
+/**
+ * Whether a parameter is a field of the method's params object: not positional, and not a constant
+ * the SDK fills in (F6, F19). The one rule the signature, the params type, the generated tests, the
+ * README example and the method binding share.
+ *
+ * @param parameter - the parameter.
+ * @returns whether the caller passes it inside the params object.
+ */
+export const isParamsField = (
+  parameter: Pick<IParameterModel, 'type' | 'isRequired' | 'isSoftRequired' | 'isPositional'>,
+): boolean => !parameter.isPositional && !isParameterFilledBySdk(parameter);
+
+/**
+ * Whether a parameter is a positional argument of the method: positional, and not a constant the
+ * SDK fills in (F6, F19). The companion of `isParamsField`; a parameter is one, the other, or
+ * filled by the SDK.
+ *
+ * @param parameter - the parameter.
+ * @returns whether the caller passes it as its own argument.
+ */
+export const isPositionalArgument = (
+  parameter: Pick<IParameterModel, 'type' | 'isRequired' | 'isSoftRequired' | 'isPositional'>,
+): boolean => parameter.isPositional && !isParameterFilledBySdk(parameter);

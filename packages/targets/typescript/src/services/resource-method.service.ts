@@ -2,7 +2,7 @@ import {
   HttpMethod,
   type ICasingModel,
   type IMethodModel,
-  isParameterFilledBySdk,
+  isPositionalArgument,
   isParameterRequiredInSignature,
   type ISdkModel,
   ParameterLocation,
@@ -155,9 +155,7 @@ export class ResourceMethodService {
     requestScope: ITypeScope,
     isParamsRequired: boolean,
   ): string[] {
-    const positional = method.parameters.filter(
-      (parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter),
-    );
+    const positional = method.parameters.filter(isPositionalArgument);
     return positional.map((parameter, index) => {
       const name = this.parts.typeScriptNamingService.toCamelCase(parameter.name, casing);
       const type = this.parts.typeDeclarationService.renderType(parameter.type, requestScope);

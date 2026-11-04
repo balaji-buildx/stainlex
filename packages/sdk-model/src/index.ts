@@ -9,6 +9,8 @@ export { isJsonMediaType, jsonMediaType } from './constants/openapi.constant.js'
 export {
   isParameterFilledBySdk,
   isParameterRequiredInSignature,
+  isParamsField,
+  isPositionalArgument,
 } from './constants/parameter-presence.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';

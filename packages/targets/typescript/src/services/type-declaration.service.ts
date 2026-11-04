@@ -4,7 +4,7 @@ import {
   type IObjectTypeReference,
   type IParameterModel,
   type IPropertyModel,
-  isParameterFilledBySdk,
+  isParamsField,
   isParameterRequiredInSignature,
   ParameterLocation,
   PrimitiveKind,
@@ -250,9 +250,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * @returns the params fields, in SDK model order.
    */
   listParamsFields(parameters: readonly IParameterModel[]): IParameterModel[] {
-    return parameters.filter(
-      (parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter),
-    );
+    return parameters.filter(isParamsField);
   }
 
   /**

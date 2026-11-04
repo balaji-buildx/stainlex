@@ -4,7 +4,7 @@ import {
   type IReadmeExampleModel,
   type IResourceModel,
   type ISdkModel,
-  isParameterFilledBySdk,
+  isParamsField,
 } from '@stainlex/sdk-model';
 import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 
@@ -92,24 +92,19 @@ export class ReadmeExampleCallService {
    *   method has no params object.
    */
   private buildFields(method: IMethodModel, example: IReadmeExampleModel): string | null {
-    const fields = method.parameters
-      .filter((parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter))
-      .flatMap((parameter) => {
-        const value = example.params[parameter.wireName];
-        return value === undefined
-          ? []
-          : [
-              `${this.typeScriptNamingService.toPropertyKey(parameter.name)}: ${this.toLiteral(value)}`,
-            ];
-      });
+    const fields = method.parameters.filter(isParamsField).flatMap((parameter) => {
+      const value = example.params[parameter.wireName];
+      return value === undefined
+        ? []
+        : [
+            `${this.typeScriptNamingService.toPropertyKey(parameter.name)}: ${this.toLiteral(value)}`,
+          ];
+    });
     if (fields.length > 0) {
       return `{ ${fields.join(', ')} }`;
     }
     const hasParamsObject =
-      method.paramsComposedModels.length > 0 ||
-      method.parameters.some(
-        (parameter) => !parameter.isPositional && !isParameterFilledBySdk(parameter),
-      );
+      method.paramsComposedModels.length > 0 || method.parameters.some(isParamsField);
     return hasParamsObject ? '{}' : null;
   }
 

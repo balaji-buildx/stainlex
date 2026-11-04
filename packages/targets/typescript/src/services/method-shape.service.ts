@@ -5,7 +5,8 @@ import {
   type IModelDefinition,
   type IParameterModel,
   isJsonMediaType,
-  isParameterFilledBySdk,
+  isParamsField,
+  isPositionalArgument,
   ParameterLocation,
   type TypeReference,
   TypeReferenceKind,
@@ -291,7 +292,7 @@ export class MethodShapeService {
     const sentLocations = [
       ...this.typeDeclarationService.listParamsLocations(parameters, method.paramsComposedModels),
       ...parameters
-        .filter((parameter) => isParameterFilledBySdk(parameter) || parameter.isPositional)
+        .filter((parameter) => !isParamsField(parameter))
         .map(({ location }) => location),
     ];
     const unplacedLocations = [...new Set(sentLocations)].filter(
@@ -320,9 +321,7 @@ export class MethodShapeService {
     casing: ICasingModel,
     shape: MethodShapeFactory,
   ): IUnwritableShape[] {
-    const positional = method.parameters.filter(
-      (parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter),
-    );
+    const positional = method.parameters.filter(isPositionalArgument);
     const freeNames = this.listFreeArgumentNames(method);
     const takenNames = new Set<string>();
     const shapes: IUnwritableShape[] = [];

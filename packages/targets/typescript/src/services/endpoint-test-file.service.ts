@@ -2,7 +2,7 @@ import {
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
-  isParameterFilledBySdk,
+  isPositionalArgument,
   isParameterRequiredInSignature,
   mockServerBaseUrl,
   testBaseUrlVariable,
@@ -183,7 +183,7 @@ export class EndpointTestFileService {
    */
   private buildArguments(method: IMethodModel, context: ITestValueContext): string[] {
     const positional = method.parameters
-      .filter((parameter) => parameter.isPositional && !isParameterFilledBySdk(parameter))
+      .filter(isPositionalArgument)
       .map((parameter) => this.renderParameterValue(parameter, context));
     const fields = this.typeDeclarationService
       .listParamsFields(method.parameters)

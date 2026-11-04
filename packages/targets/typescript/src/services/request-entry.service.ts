@@ -3,6 +3,7 @@ import {
   type IMethodModel,
   type IParameterModel,
   isParameterFilledBySdk,
+  isPositionalArgument,
   ParameterLocation,
   PrimitiveKind,
   TypeReferenceKind,
@@ -77,8 +78,7 @@ export class RequestEntryService {
         wireName === method.bodyParameterName,
     );
     const positional = method.parameters.filter(
-      (parameter) =>
-        parameter.isPositional && !isParameterFilledBySdk(parameter) && parameter !== wholeBody,
+      (parameter) => isPositionalArgument(parameter) && parameter !== wholeBody,
     );
     const placedAt = (location: ParameterLocation): IParameterModel[] =>
       positional.filter((parameter) => parameter.location === location);
