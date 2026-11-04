@@ -657,4 +657,25 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     );
     expectCompiles([...files, consumer]);
   });
+
+  it('writes no hasNextPage override for continue_on_empty_items without a stop field, and one with', async () => {
+    const continuing = (scheme: readonly string[]): string[] => [
+      ...scheme.slice(0, 2),
+      '    continue_on_empty_items: true',
+      ...scheme.slice(2),
+    ];
+    const unstoppable = await buildSdk(continuing(pageNumberScheme.slice(0, -1)), [
+      'list_cards: get /cards',
+    ]);
+    const stoppable = await buildSdk(continuing(pageNumberScheme), ['list_cards: get /cards']);
+    const pagesOf = async (built: IBuiltSdk): Promise<string> =>
+      (await typeScriptWriter.write(built.model, context)).find(
+        ({ path }) => path === 'src/pagination.ts',
+      )?.content ?? '';
+
+    expect(unstoppable.diagnostics.map(({ code }) => code)).toContain('Config/NotYetHonoured');
+    expect(await pagesOf(unstoppable)).toContain('class NumberedPage');
+    expect(await pagesOf(unstoppable)).not.toContain('override hasNextPage');
+    expect(await pagesOf(stoppable)).toContain('override hasNextPage');
+  });
 });

@@ -196,7 +196,7 @@ describe('query style in TypeScript (F19, D41)', () => {
     ]);
   });
 
-  it('refuses a path parameter serialised with content rather than sending it percent-encoded (I5)', async () => {
+  it('refuses a path parameter serialised with content rather than sending it percent-encoded', async () => {
     const model = await buildModel(contentPathSpecYaml, contentPathConfigYaml);
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([

@@ -2,6 +2,8 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type ISdkModel,
+  isParamsField,
+  isPositionalArgument,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -107,7 +109,7 @@ export class UnwritableShapeFinderService {
       this.parts;
     const requestScope = typePositionService.changePosition(responseScope, TypePosition.request);
     const subject = `method ${ownerPath}.${method.name}`;
-    const fields = typeDeclarationService.listParamsFields(method.parameters);
+    const fields = method.parameters.filter(isParamsField);
     return [
       ...methodShapeService.listMethodShapes(ownerPath, method, model.casing, responseScope),
       ...typeShapeService.listNestingShapes(
@@ -145,7 +147,7 @@ export class UnwritableShapeFinderService {
     const { typeDeclarationService, typeShapeService, typePositionService } = this.parts;
     const responseScope = typePositionService.changePosition(requestScope, TypePosition.response);
     const { specPointer, responseType, paramsTypeName, paramsComposedModels } = method;
-    const fields = typeDeclarationService.listParamsFields(method.parameters);
+    const fields = method.parameters.filter(isParamsField);
     const paramsSource = {
       properties: typeDeclarationService.toParamsProperties(fields),
       additionalProperties: null,
@@ -160,7 +162,7 @@ export class UnwritableShapeFinderService {
         specPointer,
       ),
       ...method.parameters
-        .filter(({ isPositional }) => isPositional)
+        .filter(isPositionalArgument)
         .flatMap(({ type }) =>
           typeShapeService.listTypeConflictShapes(subject, type, requestScope, specPointer),
         ),

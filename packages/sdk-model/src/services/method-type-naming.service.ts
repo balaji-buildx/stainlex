@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
+import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
@@ -90,7 +91,7 @@ export class MethodTypeNamingService {
    * @param paramsTypeName - the params type's name, or `null` when there is none.
    * @param source - the method, where a collision is located.
    * @param context - the build context: the casing and the collector.
-   * @returns the parameters, the non-positional ones with their nested objects named.
+   * @returns the parameters, the params fields (`isParamsField`) with their nested objects named.
    */
   nameNestedParams(
     parameters: readonly IParameterModel[],
@@ -108,9 +109,8 @@ export class MethodTypeNamingService {
     );
     const takenNames: string[] = [];
     return parameters.map((parameter) =>
-      parameter.isPositional
-        ? parameter
-        : {
+      isParamsField(parameter)
+        ? {
             ...parameter,
             type: this.nestedTypeNamingService.nameNestedType(
               parameter.type,
@@ -118,7 +118,8 @@ export class MethodTypeNamingService {
               scope,
               takenNames,
             ),
-          },
+          }
+        : parameter,
     );
   }
 

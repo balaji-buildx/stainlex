@@ -30,7 +30,7 @@ const filled: Parameters<typeof isParamsField>[0] = {
   },
 };
 
-describe('isParamsField and isPositionalArgument (I2)', () => {
+describe('isParamsField and isPositionalArgument', () => {
   it('puts a non-positional parameter in the params object, not among the arguments', () => {
     expect(isParamsField(plain)).toBe(true);
     expect(isPositionalArgument(plain)).toBe(false);

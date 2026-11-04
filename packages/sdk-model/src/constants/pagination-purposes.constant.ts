@@ -63,7 +63,8 @@ export const requiredKindPaginationPurposes: ReadonlyMap<PaginationKind, readonl
  * The purposes that stop a counted page kind past its last page, for `continue_on_empty_items`
  * (F13): `has_next_page`, or the total the response states. An offset or page-number scheme that
  * steps past an empty page with neither never stops, so its `continue_on_empty_items` is refused
- * (I1 of the M1b final review). The other kinds stop on a missing cursor or URL.
+ * with `Config/NotYetHonoured` rather than written as an SDK that never stops paging. The other
+ * kinds stop on a missing cursor or URL.
  */
 export const emptyPageStopPurposes: ReadonlyMap<PaginationKind, readonly string[]> = new Map([
   [PaginationKind.offset, ['has_next_page', 'offset_total_count_field']],

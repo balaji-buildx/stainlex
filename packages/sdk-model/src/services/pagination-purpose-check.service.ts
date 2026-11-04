@@ -79,8 +79,8 @@ export class PaginationPurposeCheckService {
    *
    * @param scheme - the scheme, its fields read.
    * @param tokens - the scheme's config key.
-   * @returns a `Config/NotYetHonoured` Error at `continue_on_empty_items`, owner F13, or `null` when
-   *   the scheme can stop or does not step past an empty page.
+   * @returns a `Config/NotYetHonoured` Error at `continue_on_empty_items`, owner F13, or `null`
+   *   when the scheme can stop or does not step past an empty page.
    */
   checkEmptyPageStop(
     scheme: IPaginationSchemeModel,

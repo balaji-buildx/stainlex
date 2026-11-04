@@ -45,7 +45,7 @@ export const isParamsDestructured = (
 /**
  * Lists the params fields a destructured `params` argument binds to locals: each path field, each
  * query field beside a body, and each renamed field. The one rule both the local-name refusal and
- * the request writer read (M1b final review M4).
+ * the request writer read, so the locals the refusal checks are the locals the method declares.
  *
  * @param method - the method.
  * @returns the bound fields, in SDK model order; none when the argument is not destructured.

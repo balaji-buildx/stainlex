@@ -2,9 +2,10 @@ import {
   HttpMethod,
   type ICasingModel,
   type IMethodModel,
-  isPositionalArgument,
-  isParameterRequiredInSignature,
   type ISdkModel,
+  isParameterRequiredInSignature,
+  isParamsField,
+  isPositionalArgument,
   ParameterLocation,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -290,7 +291,7 @@ export class ResourceMethodService {
       (candidate) =>
         candidate !== ParameterLocation.path && !paramsArgumentByLocation.has(candidate),
     );
-    const fields = this.parts.typeDeclarationService.listParamsFields(method.parameters);
+    const fields = method.parameters.filter(isParamsField);
     const argument = isParamsDestructured(locations, fields)
       ? mixedParamsArgument
       : paramsArgumentByLocation.get(location);
@@ -314,8 +315,8 @@ export class ResourceMethodService {
         method.paramsComposedModels,
         requestScope,
       ) ||
-      this.parts.typeDeclarationService
-        .listParamsFields(method.parameters)
+      method.parameters
+        .filter(isParamsField)
         .some((parameter) => isParameterRequiredInSignature(parameter))
     );
   }

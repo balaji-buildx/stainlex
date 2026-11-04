@@ -1,4 +1,9 @@
-import { type IMethodModel, type IModelDefinition, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IModelDefinition,
+  type ISdkModel,
+  isParamsField,
+} from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
@@ -260,7 +265,7 @@ export class ResourceTypeDeclarationService {
     if (paramsTypeName === null) {
       return [];
     }
-    const fields = this.typeDeclarationService.listParamsFields(parameters);
+    const fields = parameters.filter(isParamsField);
     return [
       this.typeDeclarationService.buildParamsDeclaration(
         paramsTypeName,

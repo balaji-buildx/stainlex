@@ -4,7 +4,6 @@ import {
   type IObjectTypeReference,
   type IParameterModel,
   type IPropertyModel,
-  isParamsField,
   isParameterRequiredInSignature,
   PrimitiveKind,
   type TypeReference,
@@ -240,17 +239,6 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     scope: ITypeScope,
   ): boolean {
     return this.parts.composedTypeService.hasRequiredProperty({ composedModels }, scope);
-  }
-
-  /**
-   * Lists the parameters the caller passes in the params object: the non-positional ones the SDK
-   * does not fill in. The one rule every params type, argument and generated test follows.
-   *
-   * @param parameters - the method's parameters.
-   * @returns the params fields, in SDK model order.
-   */
-  listParamsFields(parameters: readonly IParameterModel[]): IParameterModel[] {
-    return parameters.filter(isParamsField);
   }
 
   /**

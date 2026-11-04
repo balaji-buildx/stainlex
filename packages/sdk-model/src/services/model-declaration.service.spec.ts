@@ -185,7 +185,7 @@ describe('model keys: deduplicate and force_params_generation (F7)', () => {
   });
 
   it.each([["'#/components/schemas/Legacy%2525'"], ["'Legacy%25'"]])(
-    'a deduplicate entry %s for a schema named Legacy%25 is percent-decoded once, so it matches (T36 N1)',
+    'a deduplicate entry %s for a schema named Legacy%25 is percent-decoded once, so it matches',
     async (entry) => {
       const { model, diagnostics } = await buildInlineSdkModel(
         specYaml.replaceAll('LegacyAccount', 'Legacy%25'),
@@ -206,7 +206,7 @@ describe('model keys: deduplicate and force_params_generation (F7)', () => {
     },
   );
 
-  it('a deduplicate entry at a response that is a $ref is Model/NotFound, and its fix names no schema (T36 N2)', async () => {
+  it('a deduplicate entry at a response that is a $ref is Model/NotFound, and its fix names no schema', async () => {
     const { diagnostics } = await buildInlineSdkModel(
       specYaml.replace(
         'components:\n',

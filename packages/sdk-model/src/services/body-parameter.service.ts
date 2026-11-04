@@ -36,8 +36,9 @@ export const fallbackBodyParameterName = 'body';
  *   the whole body, typed by its schema and named by `body_param_name`, else `body` (F6, F19): a
  *   body that is not an object (an array, a union, a scalar), a map (only
  *   `additionalProperties`), an object with a part no object can merge (`unmergedTypes`, such as a
- *   `oneOf` beside its properties), and an object with no property. A bare `{type: object}` is free-form, so it is
- *   typed as a map of `unknown`; an `x-stainless-empty-object` body, or one closed by
+ *   `oneOf` beside its properties), and an object with no property. A bare `{type: object}` is
+ *   free-form, so it is typed as a map of `unknown`; an `x-stainless-empty-object` body, or one
+ *   closed by
  *   `additionalProperties: false`, is an empty object (`isEmptyObject`), which the method binding
  *   names (ruling T40-a, T40-b). How Stainless writes a whole body is UNCONFIRMED (D38, ruling
  *   M48: none was observed).

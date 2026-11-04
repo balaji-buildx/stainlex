@@ -288,6 +288,33 @@ describe('SchemaExtensionService: x-stainless-naming on schemas (F7, F8; erratum
     ]);
   });
 
+  it('reports an uncarried typescript override as a Note when typescript is not a generated target', async () => {
+    const spec = anthropicPlacementsSpec.replace(
+      '    Turns: { type: object, properties: { value: { type: integer } } }\n',
+      [
+        '    Turns:',
+        '      type: object',
+        '      properties:',
+        '        label: { type: string, x-stainless-naming: { typescript: { type_name: Label } } }',
+        '',
+      ].join('\n'),
+    );
+    const generated = await buildInlineSdkModel(spec, blocksConfig);
+    const notGenerated = await buildInlineSdkModel(spec, blocksConfig, []);
+    const pointer = '/components/schemas/Turns/properties/label/x-stainless-naming';
+
+    expect(namingFindings(generated.diagnostics)).toContainEqual([
+      'Config/NotYetHonoured',
+      'error',
+      pointer,
+    ]);
+    expect(namingFindings(notGenerated.diagnostics)).toContainEqual([
+      'Config/NotYetHonoured',
+      'note',
+      pointer,
+    ]);
+  });
+
   it("reports the overrides a normalizer V1 merge drops: the union's own at its schema, each entry's at the entry", async () => {
     const spec = anthropicPlacementsSpec.replace(
       '    Turns: { type: object, properties: { value: { type: integer } } }\n',

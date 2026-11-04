@@ -3,6 +3,7 @@ import {
   type IMethodModel,
   type IParameterModel,
   isParameterFilledBySdk,
+  isParamsField,
   isPositionalArgument,
   ParameterLocation,
   PrimitiveKind,
@@ -70,7 +71,7 @@ export class RequestEntryService {
     paramsArgument: string | null,
     context: IRequestEntryContext,
   ): [string[], string[]] {
-    const fields = this.typeDeclarationService.listParamsFields(method.parameters);
+    const fields = method.parameters.filter(isParamsField);
     const { casing, requestScope } = context;
     const wholeBody = method.parameters.find(
       ({ isPositional, location, wireName }) =>
@@ -157,10 +158,10 @@ export class RequestEntryService {
   }
 
   /**
-   * Writes the destructuring and the options of a `params` argument. The fields bound to locals are
-   * `listBoundFields`, the rule the local-name refusal reads: with a body the query fields are bound
-   * and go in `query`, and the rest is the `body`; without one the renamed query fields are bound
-   * and the rest is the `query`.
+   * Writes the destructuring and the options of a `params` argument. The fields bound to locals
+   * are `listBoundFields`, the rule the local-name refusal reads: with a body the query fields are
+   * bound and go in `query`, and the rest is the `body`; without one the renamed query fields are
+   * bound and the rest is the `query`.
    */
   private renderMixedEntries(
     method: IMethodModel,

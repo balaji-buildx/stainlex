@@ -176,7 +176,7 @@ describe('a client that supplies no credential an operation requires (F11)', () 
     expect(shape?.configKeyPath).toBe('client_settings.opts');
   });
 
-  it('counts every operation but names only the first three as examples (M16)', async () => {
+  it('counts every operation but names only the first three as examples', async () => {
     const model = await buildModel({
       rootSecurity: '[{ BearerAuth: [] }]',
       options: [],
@@ -193,7 +193,7 @@ describe('a client that supplies no credential an operation requires (F11)', () 
     expect(shape?.description).not.toContain('pings.list4');
   });
 
-  it('names each scheme with no option once across many operations (M16)', async () => {
+  it('names each scheme with no option once across many operations', async () => {
     const model = await buildModel({
       rootSecurity: '[{ KeyAuth: [], EmailAuth: [] }, { BearerAuth: [] }]',
       options: [],

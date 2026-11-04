@@ -2,8 +2,9 @@ import {
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
-  isPositionalArgument,
   isParameterRequiredInSignature,
+  isParamsField,
+  isPositionalArgument,
   mockServerBaseUrl,
   testBaseUrlVariable,
 } from '@stainlex/sdk-model';
@@ -185,8 +186,8 @@ export class EndpointTestFileService {
     const positional = method.parameters
       .filter(isPositionalArgument)
       .map((parameter) => this.renderParameterValue(parameter, context));
-    const fields = this.typeDeclarationService
-      .listParamsFields(method.parameters)
+    const fields = method.parameters
+      .filter(isParamsField)
       .filter((parameter) => context.includesOptional || isParameterRequiredInSignature(parameter));
     const composedEntries = this.testValueService.renderComposedEntries(
       method.paramsComposedModels,

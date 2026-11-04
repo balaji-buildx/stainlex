@@ -351,7 +351,7 @@ export class MethodShapeService {
    * and `query` when the params argument is neither of them and is not destructured.
    */
   private listFreeArgumentNames(method: IMethodModel): string[] {
-    const fields = this.typeDeclarationService.listParamsFields(method.parameters);
+    const fields = method.parameters.filter(isParamsField);
     const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
     const [location] = locations;
     if (isParamsDestructured(locations, fields)) {
@@ -370,7 +370,7 @@ export class MethodShapeService {
     method: IMethodModel,
     shape: MethodShapeFactory,
   ): IUnwritableShape[] {
-    const fields = this.typeDeclarationService.listParamsFields(method.parameters);
+    const fields = method.parameters.filter(isParamsField);
     return fields.flatMap(({ name, wireName, specPointer }, index) => {
       const first = fields.find((other) => other.name === name);
       return first === undefined || fields.indexOf(first) === index
