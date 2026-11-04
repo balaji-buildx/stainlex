@@ -228,9 +228,12 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
       // Built and verified identical to the first build by 4a.
       const directory = join(scratchRoot, 'elsewhere/deeper/acme');
       const previousOutputPath = join(directory, outputRelativePath);
-      // Without client_settings the SDK has no API key, so Prism answers 401 to every generated
-      // test: the lint step passes and the test step fails.
-      editConfig(directory, (text) => text.replace('client_settings:', 'client_setings:'));
+      // A nullable API key is bound, so lint passes, but the generated tests set only required
+      // options (pending work, ruling P12-c): no credential is sent, Prism answers 401 to every
+      // test, and the test step fails.
+      editConfig(directory, (text) =>
+        text.replace('api_key: { type: string,', 'api_key: { type: string, nullable: true,'),
+      );
 
       const run = await runCli(directory, ['build', '--format', 'json']);
 
@@ -294,14 +297,15 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   );
 
   it(
-    '6. renaming client_settings to client_setings gives one Config/UndocumentedKey warning and exits 0',
+    '6. adding a misspelt client_setings beside client_settings gives one Config/UndocumentedKey warning and exits 0',
     async () => {
       const directory = copyFixture('misspelt-client-settings');
-      editConfig(directory, (text) => text.replace('client_settings:', 'client_setings:'));
-      // `lint`, not `build`: without client_settings the SDK has no API-key option, so the spec's
-      // bearer security makes Prism answer 401 and the generated tests fail (4b), a failed step
-      // that exits 1 whatever the diagnostics say. `lint` runs the same stages up to the SDK model,
-      // so the exit code here is the diagnostics' alone.
+      editConfig(directory, (text) =>
+        text.replace('client_settings:', 'client_setings: {}\nclient_settings:'),
+      );
+      // `lint`, not `build`: a build also runs the generated tests, whose outcome is not what this
+      // case checks. `lint` runs the same stages up to the SDK model, so the exit code here is the
+      // diagnostics' alone.
       const run = await runCli(directory, ['lint', '--format', 'json']);
       expect(run.exitCode).toBe(0);
       expect(run.stdout.match(/"code": "Config\/UndocumentedKey"/g)).toHaveLength(1);

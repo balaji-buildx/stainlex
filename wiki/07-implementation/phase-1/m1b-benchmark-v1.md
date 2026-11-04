@@ -101,3 +101,20 @@ and may have other causes: that happens at the serial benchmark re-run.
 The benchmark records the failure (`buildFailedTargets` in `results.json`) instead of gating on it, so
 the build time above is the time to that failure, **not** the time of a build that passes its checks.
 Re-run once that fix has landed to measure a build that passes its checks.
+
+**Appended 2026-11-04 (ruling P12-a): the benchmark config binds credentials.** The 401 failures at the test
+step were not a generator bug in the AND pair: the derived config had no `client_settings`, so the client had no
+option bound to any security scheme and sent no credential (stainlex builds credentials only from
+`client_settings.opts.*.auth`). `writeBenchmarkConfig` now declares three non-nullable string options,
+`api_token`, `api_key` and `api_email`, each with `auth: { security_scheme: <same name> }`, the three
+header schemes the operations' security alternatives use (`user_service_key` is never needed alone). A check
+over the cached spec finds all 3645 operations satisfiable by those three. The generator now refuses the general
+case (ruling P12-b, [pending work](../../05-roadmap/pending-work.md) §2), so a config without them fails at
+lint as `Unsupported/NotYetWritten`. Re-run the benchmark for the numbers of a build that passes its tests.
+
+**Appended 2026-11-04 (ruling P12-d).** The earlier count of 3645 satisfiable operations assumed the generator
+dropped scheme names the spec does not define. It no longer does: such a name stays in its alternative and raises
+`Security/SchemeNotFound` (Error) at the operation's `security`. The 3 operations on the undefined
+`pages_upload_token` therefore fail lint. The harness prunes the methods located by `Security/SchemeNotFound` the
+same way it prunes `Unsupported/NotYetWritten`, so the pruned method count falls by those 3 (the generator absorbs
+nothing).

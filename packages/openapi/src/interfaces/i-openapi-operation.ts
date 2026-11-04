@@ -3,6 +3,7 @@ import type { JsonValue } from '@stainlex/config';
 import type { IOpenApiParameter } from './i-openapi-parameter.js';
 import type { IOpenApiRequestBody } from './i-openapi-request-body.js';
 import type { IOpenApiResponse } from './i-openapi-response.js';
+import type { OpenApiSecurityRequirement } from './i-openapi-security-requirement.js';
 
 /**
  * One HTTP operation of a path item: the part of it the SDK model reads.
@@ -15,6 +16,11 @@ export interface IOpenApiOperation {
   deprecated?: boolean;
   parameters?: IOpenApiParameter[];
   requestBody?: IOpenApiRequestBody;
+  /**
+   * The operation's own security requirements, which replace the document's; an empty list means
+   * none apply (F11).
+   */
+  security?: OpenApiSecurityRequirement[];
   /** Keyed by status code or `default`. `x-` extension keys are dropped on read. */
   responses?: Record<string, IOpenApiResponse>;
   /**

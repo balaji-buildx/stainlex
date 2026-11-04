@@ -144,6 +144,10 @@ schemes that write the same header name are refused as `multipleSecuritySchemes`
 digest scheme raises `Security/DigestAuthNotSupported` (Warning) and is skipped for TypeScript
 (ruling T42-a). Left, owner F11 (M2): OAuth2, an API key outside a header and per-endpoint security,
 each refused as `securityScheme` or `multipleSecuritySchemes`, and acceptance 2–5 ([pending work](../05-roadmap/pending-work.md) §2).
+Ruling P12-b: a config in which no option supplies every scheme of any one alternative of some written
+operation's effective security (its own `security`, else the root list; `{}` or an empty list needs none)
+is refused as `securityScheme`, because the client would send no credential. A scheme name the spec does
+not define stays in its alternative and raises `Security/SchemeNotFound` at that list (ruling P12-d).
 
 ---
 

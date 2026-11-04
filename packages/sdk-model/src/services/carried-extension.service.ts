@@ -19,7 +19,7 @@ import type { TargetAttributeService } from './target-attribute.service.js';
 
 /**
  * Reads the extensions an operation hands to the SDK model for a later feature to act on (F8, D31):
- * snippets, examples, and request and success response media types.
+ * snippets, examples, request and success response media types, and effective security.
  *
  * @remarks
  * - `x-stainless-snippets` maps a language to code. A key that is not a language, or a value that is
@@ -50,12 +50,16 @@ export class CarriedExtensionService {
    *
    * @param endpoint - the endpoint a method is bound to.
    * @param context - the spec and the collector.
-   * @returns the method's snippets, examples, and request and success response media types.
+   * @returns the method's snippets, examples, request and success response media types, and
+   *   effective security alternatives.
    */
   readOperationExtensions(
     endpoint: IEndpoint,
     context: ISpecContext,
-  ): Pick<IMethodModel, 'snippets' | 'examples' | 'requestMediaTypes' | 'responseMediaTypes'> {
+  ): Pick<
+    IMethodModel,
+    'snippets' | 'examples' | 'requestMediaTypes' | 'responseMediaTypes' | 'securityAlternatives'
+  > {
     const { operation } = endpoint;
     const pointerOf = (name: string): string =>
       this.specPointerService.format(['paths', endpoint.path, endpoint.httpMethod, name]);
@@ -72,7 +76,45 @@ export class CarriedExtensionService {
       ),
       requestMediaTypes: this.listMediaTypes(endpoint.requestBody?.content ?? null),
       responseMediaTypes: this.listMediaTypes(endpoint.successResponse?.content ?? null),
+      securityAlternatives: this.listSecurityAlternatives(endpoint, context),
     };
+  }
+
+  /**
+   * Lists the alternatives of an operation's effective security: its own `security`, else the
+   * document's, and raises `Security/SchemeNotFound` for each scheme name the spec does not define.
+   *
+   * @remarks
+   * An undefined name stays in its alternative, which no client option can satisfy (an option that
+   * names it raises the same finding), so it is never read as no authentication. The finding sits
+   * at the name inside the list that holds it, so a root list that many operations inherit is
+   * reported once.
+   */
+  private listSecurityAlternatives(endpoint: IEndpoint, context: ISpecContext): string[][] {
+    const { document } = context.spec;
+    const definedNames = Object.keys(document.components?.securitySchemes ?? {});
+    const listSegments =
+      endpoint.operation.security === undefined
+        ? ['security']
+        : ['paths', endpoint.path, endpoint.httpMethod, 'security'];
+    const requirements = endpoint.operation.security ?? document.security ?? [];
+    return requirements.map((requirement, index) =>
+      Object.keys(requirement).map((name) => {
+        if (!definedNames.includes(name)) {
+          this.schemaDiagnosticService.report(context, {
+            code: 'Security/SchemeNotFound',
+            severity: DiagnosticSeverity.error,
+            message: `The security requirement names ${name}, which components.securitySchemes does not define, so no client option can satisfy it.`,
+            jsonPointer: this.specPointerService.format([...listSegments, String(index), name]),
+            fix:
+              definedNames.length === 0
+                ? 'Define the scheme under components.securitySchemes in the spec.'
+                : `Name one of the schemes the spec defines: ${definedNames.join(', ')}.`,
+          });
+        }
+        return name;
+      }),
+    );
   }
 
   /** Reads a mapping of language to code: `x-stainless-snippets`, or an example's `request`. */

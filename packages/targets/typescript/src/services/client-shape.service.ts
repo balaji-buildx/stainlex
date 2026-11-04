@@ -1,5 +1,6 @@
 import {
   type IClientModel,
+  type IMethodModel,
   type ISdkModel,
   type ISecuritySchemeModel,
   ParameterLocation,
@@ -9,6 +10,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { clientMemberNames } from '../constants/client-member-names.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import type { IOperationSecurity } from '../interfaces/i-operation-security.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -34,7 +36,8 @@ export class ClientShapeService {
   /**
    * Lists what about the client the writer cannot write: no environment, so no default base URL
    * (F10); more than one security scheme under per-endpoint security, which sends only the
-   * credentials each operation's own `security` lists; a scheme that is not a bearer token, basic
+   * credentials each operation's own `security` lists; written operations whose security no option
+   * can satisfy, which would send no credential at all (F11); a scheme that is not a bearer token, basic
    * credentials or an API key in a header (F11); two schemes that write one header; and a client method named, once cased, like an
    * option, a resource property or another member, which it would replace.
    *
@@ -73,8 +76,79 @@ export class ClientShapeService {
         : []),
       ...this.listHeaderCollisionShapes(client),
       ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(scheme)),
+      ...this.listUnsatisfiedSecurityShapes(model),
       ...this.listMethodNameShapes(model),
     ];
+  }
+
+  /**
+   * Lists, as one shape, the written operations that require authentication when no client option
+   * supplies every scheme of any one of their alternatives, so the client would send no credential
+   * they accept (F11).
+   *
+   * @remarks
+   * An operation's alternatives are its own `security`, else the document's. It needs no option when
+   * none apply or `{}` is one of them. An option counts as supplying a scheme when it names it,
+   * nullable or not, and whatever the scheme's kind (a digest scheme, skipped for TypeScript, still
+   * counts as supplied; only its own Warning reports it). Stainless may build such a config as a
+   * credential-less SDK (UNCONFIRMED, D38).
+   * Reading the lists fully (option selection per operation) stays F11 (M2).
+   */
+  private listUnsatisfiedSecurityShapes(model: ISdkModel): IUnwritableShape[] {
+    const { client } = model;
+    const suppliedSchemes = new Set(
+      client.options.flatMap((option) => option.securitySchemeName ?? []),
+    );
+    const operations = [
+      ...this.resourceLayoutService
+        .listWrittenResources(model)
+        .flatMap(({ names, resource }) =>
+          this.toSecurityOperations(names.join('.'), resource.methods),
+        ),
+      ...this.toSecurityOperations('client', client.methods),
+    ].filter(({ alternatives }) => {
+      const isRequired = alternatives.length > 0 && alternatives.every((names) => names.length > 0);
+      return (
+        isRequired &&
+        !alternatives.some((names) => names.every((name) => suppliedSchemes.has(name)))
+      );
+    });
+    const [first] = operations;
+    if (first === undefined) {
+      return [];
+    }
+    const missing = [
+      ...new Set(
+        operations.flatMap(({ alternatives }) =>
+          alternatives.flat().filter((name) => !suppliedSchemes.has(name)),
+        ),
+      ),
+    ];
+    const examples = operations
+      .slice(0, 3)
+      .map(
+        ({ subject, alternatives }) =>
+          `${subject} (one of: ${alternatives.map((names) => names.join(' + ')).join(' | ')})`,
+      );
+    return [
+      toUnwritableShape(
+        UnwritableShapeKind.securityScheme,
+        first.specPointer,
+        `client ${client.className}: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}. Schemes with no option: ${missing.join(', ')}. Bind a client option to each scheme of one alternative with client_settings.opts.<name>.auth: { security_scheme: <scheme> }`,
+      ),
+    ];
+  }
+
+  /** Maps written methods to what the security check reads, one entry each. */
+  private toSecurityOperations(
+    ownerPath: string,
+    methods: readonly IMethodModel[],
+  ): IOperationSecurity[] {
+    return this.resourceLayoutService.listWrittenMethods(methods).map((method) => ({
+      subject: `method ${ownerPath}.${method.name}`,
+      specPointer: method.specPointer,
+      alternatives: method.securityAlternatives,
+    }));
   }
 
   /**
