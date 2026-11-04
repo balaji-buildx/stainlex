@@ -259,35 +259,6 @@ export class ComposedTypeService {
   }
 
   /**
-   * Lists a composition of scalars that no one value is proved to satisfy, as it is written
-   * `A & B`: a generated test could not send a value that compiles. The caller asks only for a
-   * composition a test fills, so a composition the API only returns is written as it always was.
-   *
-   * @param subject - what the composition is, for example `model Rule`.
-   * @param source - the composed type.
-   * @param scope - where the type is written.
-   * @param specPointer - the spec node that locates a finding, or `null`.
-   * @returns one shape when the composition is refused, else none.
-   */
-  listScalarShapes(
-    subject: string,
-    source: IComposedTypeSource,
-    scope: ITypeScope,
-    specPointer: string | null,
-  ): IUnwritableShape[] {
-    const refusal = this.resolveScalarComposition(source, scope)?.refusal ?? null;
-    return refusal === null
-      ? []
-      : [
-          toUnwritableShape(
-            UnwritableShapeKind.scalarComposition,
-            specPointer,
-            `${subject}: ${refusal}, so no test value satisfies every part`,
-          ),
-        ];
-  }
-
-  /**
    * Lists the parts of a composition: the parts of each model it composes, then its own properties.
    */
   private listParts(source: IComposedTypeSource, scope: ITypeScope): IComposedPart[] {

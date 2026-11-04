@@ -239,7 +239,7 @@ describe('EndpointTestFileService', () => {
       ),
       typePositionService,
       composedTypeService,
-      testValueFindingService: new TestValueFindingService(composedTypeService),
+      testValueFindingService: new TestValueFindingService(),
     }),
     typePositionService,
   );

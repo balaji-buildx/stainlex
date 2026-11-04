@@ -265,6 +265,14 @@ export class ModelReferenceService {
   /**
    * Looks an entry's node up without following a `$ref` (ruling T36-a).
    *
+   * @remarks
+   * - The position is checked first, so a node that is no schema is `Model/NotFound` even when it
+   *   is a `$ref` (a response that refers to a shared response, say). The `$ref` refusal's fix
+   *   names the target only when the target is a schema.
+   * - The canonical reference is already percent-decoded (`toDuplicateReference`), and `lookUp`
+   *   decodes a fragment, so the reference is percent-encoded again for it: a `%` in a schema name
+   *   is decoded once, not twice.
+   *
    * @returns a refusal for a `$ref` node, or for a node that is missing or is not a schema; `null`
    *   for a schema node.
    */
@@ -272,17 +280,20 @@ export class ModelReferenceService {
     reference: string | null,
     context: IModelDeclarationContext,
   ): IDuplicateEntryRefusal | null {
-    const node =
-      reference === null ? null : this.referenceResolverService.lookUp(context.spec, reference);
+    if (reference === null || !this.isSchemaNode(reference)) {
+      return notFoundRefusal;
+    }
+    const node = this.referenceResolverService.lookUp(context.spec, encodeURI(reference));
     if (node?.$ref !== undefined) {
       return {
         code: 'Config/NotYetHonoured',
         reason: `is a $ref to ${node.$ref}, not a schema`,
-        fix: `List the schema it refers to, ${node.$ref}, in deduplicate.`,
+        fix: this.isSchemaNode(node.$ref)
+          ? `List the schema it refers to, ${node.$ref}, in deduplicate.`
+          : duplicateEntryFix,
       };
     }
-    const isSchema = node !== null && reference !== null && this.isSchemaNode(reference);
-    return isSchema ? null : notFoundRefusal;
+    return node === null ? notFoundRefusal : null;
   }
 
   /**

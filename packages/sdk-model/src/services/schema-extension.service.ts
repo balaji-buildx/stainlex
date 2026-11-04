@@ -1,10 +1,4 @@
-import {
-  isJsonArray,
-  isJsonObject,
-  type ITargetsConfig,
-  type JsonValue,
-  languageNames,
-} from '@stainlex/config';
+import { isJsonArray, isJsonObject, type JsonValue, languageNames } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { OpenApiSchemaNode } from '@stainlex/openapi';
 
@@ -33,9 +27,6 @@ const unionVariantPointerPattern = /\/(?:oneOf|anyOf)\/\d+$/;
 /** The extensions that skip a schema's placement, each `true` or a language list. */
 const skipExtensionNames = ['x-stainless-skip', 'x-stainless-model-skip'] as const;
 
-/** The target whose overrides would change generated output in phase 1: the one with a writer. */
-const writtenTarget: keyof ITargetsConfig = 'typescript';
-
 /**
  * Reads the extensions any schema carries, wherever it sits (F7, F8, F21): `x-stainless-naming`, the
  * per-language name overrides, `x-stainless-typescript-use-array-suffix`, the deprecation of a
@@ -57,7 +48,8 @@ const writtenTarget: keyof ITargetsConfig = 'typescript';
  * - Each schema's overrides have one carrier: the type built from it when that is an object, union,
  *   enum or array; else the union variant it is (a `$ref`, a constant or a scalar variant); else
  *   nothing, and they are `Config/NotYetHonoured`, never dropped (P1). The root of a declared
- *   model's type leaves them to the model.
+ *   model's type leaves them to the model. This single-carrier rule is UNCONFIRMED (D38): only
+ *   where an override may stand is researched (Q14), not which type takes it.
  * - `x-stainless-typescript-use-array-suffix` marks the object built from its schema, so as an
  *   array's item it is named its property's singular plus `Item` (Cloudflare's `Request.RequestItem`;
  *   erratum 33-R2, ruling R15). On another kind of schema nothing is named, so it changes nothing.
@@ -340,7 +332,7 @@ export class SchemaExtensionService {
     type: TypeReference,
     written: OpenApiSchemaNode,
     jsonPointer: string,
-    context: ISpecContext,
+    context: ISchemaContext,
   ): void {
     this.reportUncarried(
       this.readVariantNamingOverrides(type, written, jsonPointer, context),
@@ -360,7 +352,7 @@ export class SchemaExtensionService {
   reportUncarriedNamingOverrides(
     node: OpenApiSchemaNode,
     jsonPointer: string,
-    context: ISpecContext,
+    context: ISchemaContext,
   ): void {
     this.reportUncarried(
       this.readNamingOverrides(node, jsonPointer, context),
@@ -397,18 +389,19 @@ export class SchemaExtensionService {
   reportUncarried(
     overrides: readonly INamingOverrideModel[],
     jsonPointer: string,
-    context: ISpecContext,
+    context: ISchemaContext,
   ): void {
     if (overrides.length === 0) {
       return;
     }
-    const isWritten = overrides.some(({ target }) => target === writtenTarget);
+    const written = overrides.find(({ target }) => context.generatedTargets.includes(target));
     this.schemaDiagnosticService.report(context, {
       code: 'Config/NotYetHonoured',
-      severity: isWritten ? DiagnosticSeverity.error : DiagnosticSeverity.note,
-      message: isWritten
-        ? 'x-stainless-naming here is not honoured yet (F7): no type or union variant built from this schema takes a name, so the typescript override would be lost.'
-        : 'x-stainless-naming here is not honoured yet (F7): no type or union variant built from this schema takes a name, and no generated target reads these languages.',
+      severity: written === undefined ? DiagnosticSeverity.note : DiagnosticSeverity.error,
+      message:
+        written === undefined
+          ? 'x-stainless-naming here is not honoured yet (F7): no type or union variant built from this schema takes a name, and no generated target reads these languages.'
+          : `x-stainless-naming here is not honoured yet (F7): no type or union variant built from this schema takes a name, so the ${written.target} override would be lost.`,
       jsonPointer: `${jsonPointer}/x-stainless-naming`,
       fix: null,
     });

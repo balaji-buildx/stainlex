@@ -240,7 +240,15 @@ export class TypeShapeService implements ITypeShapeLister {
     );
   }
 
-  /** Names the model a declared model is written as an alias of: its config alias, or the model its schema collapses to. */
+  /**
+   * Names the model a declared model is written as a type alias of, one hop of the chain
+   * `listAliasCycleShapes` follows.
+   *
+   * @param definition - the declared model's definition.
+   * @returns its config alias (`aliasOf`) when it has one; else the model its schema collapses to,
+   *   a lone `$ref` written `type X = Y` (Q33); else `null`, because the model is written as its
+   *   own declaration and ends the chain.
+   */
   private findAliasedModelName({ aliasOf, nonObjectType }: IModelDefinition): string | null {
     if (aliasOf !== null) {
       return aliasOf;

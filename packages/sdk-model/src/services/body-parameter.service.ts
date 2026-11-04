@@ -34,9 +34,9 @@ export const fallbackBodyParameterName = 'body';
  *   build the params type, and tests with only the required parameters, from parameters alone.
  * - A JSON body whose fields cannot be named one by one becomes one positional parameter holding
  *   the whole body, typed by its schema and named by `body_param_name`, else `body` (F6, F19): a
- *   body that is not an object (an array, a union, a scalar), a map (only `additionalProperties`), an
- *   object with a part no object can merge (`unmergedTypes`, such as a `oneOf` beside its
- *   properties), and an object with no property. A bare `{type: object}` is free-form, so it is
+ *   body that is not an object (an array, a union, a scalar), a map (only
+ *   `additionalProperties`), an object with a part no object can merge (`unmergedTypes`, such as a
+ *   `oneOf` beside its properties), and an object with no property. A bare `{type: object}` is free-form, so it is
  *   typed as a map of `unknown`; an `x-stainless-empty-object` body, or one closed by
  *   `additionalProperties: false`, is an empty object (`isEmptyObject`), which the method binding
  *   names (ruling T40-a, T40-b). How Stainless writes a whole body is UNCONFIRMED (D38, ruling
@@ -44,8 +44,8 @@ export const fallbackBodyParameterName = 'body';
  * - A JSON object body that composes declared models through `allOf` yields its own properties as
  *   parameters and the models as `composedModels`, which the params type inherits (F7). One with
  *   properties or composed models beside `additionalProperties` yields no body parameter: no params
- *   object can carry the extra keys yet (ruling R34; F19, D41). A body property's Terraform extensions have no parameter field to
- *   land in: `Config/NotYetHonoured` (ruling M52).
+ *   object can carry the extra keys yet (ruling R34; F19, D41). A body property's Terraform
+ *   extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
  * - A body is typed as a request, so a `readOnly` property is left out at every depth (F19).
  */
 export class BodyParameterService {

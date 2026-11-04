@@ -227,6 +227,7 @@ export class SdkModelBuilderService {
       declaredModelNames,
       claimedTypeNames,
       reservedTypeNames: source.reservedTypeNames,
+      generatedTargets: source.extensionScanTargets.generatedTargets,
     };
   }
 

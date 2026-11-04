@@ -120,7 +120,8 @@ export class ReferenceResolverService {
   }
 
   /**
-   * Looks a reference up as the node `validate` accepts, and reports it when it points at nothing or at a node of another kind.
+   * Looks a reference up as the node `validate` accepts, and reports it when it points at nothing
+   * or at a node of another kind.
    */
   private resolveAs<TNode>(
     spec: ISpecDocument,

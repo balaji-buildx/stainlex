@@ -37,9 +37,10 @@ export class ClientShapeService {
    * Lists what about the client the writer cannot write: no environment, so no default base URL
    * (F10); more than one security scheme under per-endpoint security, which sends only the
    * credentials each operation's own `security` lists; written operations whose security no option
-   * can satisfy, which would send no credential at all (F11); a scheme that is not a bearer token, basic
-   * credentials or an API key in a header (F11); two schemes that write one header; and a client method named, once cased, like an
-   * option, a resource property or another member, which it would replace.
+   * can satisfy, which would send no credential at all (F11); a scheme that is not a bearer token,
+   * basic credentials or an API key in a header (F11); two schemes that write one header; and a
+   * client method named, once cased, like an option, a resource property or another member, which
+   * it would replace.
    *
    * @remarks
    * With one scheme, per-endpoint security would send its credential on every request, which differs
@@ -135,6 +136,7 @@ export class ClientShapeService {
         UnwritableShapeKind.securityScheme,
         first.specPointer,
         `client ${client.className}: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}. Schemes with no option: ${missing.join(', ')}. Bind a client option to each scheme of one alternative with client_settings.opts.<name>.auth: { security_scheme: <scheme> }`,
+        'client_settings.opts',
       ),
     ];
   }
@@ -191,6 +193,11 @@ export class ClientShapeService {
   /**
    * Names an `x-stainless-auth` key that applies to a kind of scheme it does not, which would be
    * dropped: `scheme_keyword` on an API key, or `disable_base64` beside anything but basic.
+   *
+   * @remarks
+   * Refusing `disable_base64` beside a bearer token or an API key is UNCONFIRMED (D38): no cited
+   * source says what Stainless does with it there. Refusing is the P1-safe reading, since writing
+   * the SDK would drop the key silently.
    */
   private listMisplacedAuthKeys(scheme: ISecuritySchemeModel): string[] {
     const isKeywordMisplaced =
@@ -214,11 +221,14 @@ export class ClientShapeService {
       if (scheme.kind === SecuritySchemeKind.bearer || scheme.kind === SecuritySchemeKind.basic) {
         return ['authorization'];
       }
-      const isHeaderKey =
+      if (
         scheme.kind === SecuritySchemeKind.apiKey &&
         scheme.apiKeyLocation === ParameterLocation.header &&
-        scheme.apiKeyName !== null;
-      return isHeaderKey ? [scheme.apiKeyName?.toLowerCase() ?? ''] : [];
+        scheme.apiKeyName !== null
+      ) {
+        return [scheme.apiKeyName.toLowerCase()];
+      }
+      return [];
     });
     const repeated = [
       ...new Set(headerNames.filter((name, index) => headerNames.indexOf(name) !== index)),

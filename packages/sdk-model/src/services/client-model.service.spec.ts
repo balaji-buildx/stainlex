@@ -130,6 +130,7 @@ async function buildClient(
       direction: null,
       casing: defaultCasing,
       reservedTypeNames: [],
+      generatedTargets: ['typescript'],
       declaredModelNames: new Set<string>(),
       claimedTypeNames: new Set<string>(),
       endpointsByKey: new Map(),

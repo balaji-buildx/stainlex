@@ -177,13 +177,16 @@ export class ReadmeExampleService {
     );
     const entries = Object.entries(request.params ?? {});
     for (const [name] of entries.filter(([candidate]) => !known.has(candidate))) {
-      const reason = filled.has(name)
+      const isFilled = filled.has(name);
+      const reason = isFilled
         ? `which the SDK fills in itself (x-stainless-const) and the caller does not pass`
         : `which is not a parameter of ${method.name}`;
       this.report(context, 'ReadmeExample/UnknownProperty', ['params', name], {
         severity: DiagnosticSeverity.note,
         message: `The README example passes ${name}, ${reason}, so it is left out of the call.`,
-        fix: `Remove ${name}, or name a parameter of ${method.name}.`,
+        fix: isFilled
+          ? `Remove ${name}; the SDK sends it.`
+          : `Remove ${name}, or name a parameter of ${method.name}.`,
         target: null,
       });
     }

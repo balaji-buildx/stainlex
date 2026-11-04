@@ -1,49 +1,81 @@
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
+import type { IPropertyModel } from '@stainlex/sdk-model';
+
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
-import type { ComposedTypeService } from './composed-type.service.js';
 
 /**
  * Records the values `TestValueService` cannot give as findings for the unwritable-shape finder,
  * which runs the same render the writer runs, and throws when a test is being written.
+ *
+ * @remarks
+ * Stateless: every method reads only what it is given.
  */
 export class TestValueFindingService {
   /**
-   * @param composedTypeService - lists the findings of a composition of scalars.
-   */
-  constructor(private readonly composedTypeService: ComposedTypeService) {}
-
-  /**
-   * Records a composition of scalars no one value satisfies as a finding when the finder runs this
-   * render, and writes `{}`, which no test uses. A test being written throws instead: the finder
-   * refuses the shape first, so reaching it there is a bug.
+   * Records a composition no one value satisfies as a `scalarComposition` finding when the finder
+   * runs this render, and writes `{}`, which no test uses. The caller has already resolved the
+   * composition (`ComposedTypeService.resolveScalarComposition`), so its refusal is used as given
+   * rather than resolved again. A test being written throws instead: the finder refuses the shape
+   * first, so reaching it there is a bug.
    *
+   * @param refusal - why no value is proved, as the resolution wrote it.
+   * @param context - the render's findings, or none when a test is being written.
+   * @returns `{}`.
    * @throws UnwritableSdkModelException when no finding is being collected.
    */
-  recordScalarRefusal(
-    source: IComposedTypeSource,
-    refusal: string | null,
-    context: ITestValueContext,
-  ): string {
+  recordScalarRefusal(refusal: string | null, context: ITestValueContext): string {
+    const reason = refusal ?? 'no value satisfies every part';
     const { findings } = context;
     if (findings === null) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         'a composition of scalars',
-        `${refusal ?? 'no value satisfies every part'}; the unwritable-shape finder refuses this before a test is written, so reaching it is a bug`,
+        `${reason}; the unwritable-shape finder refuses this before a test is written, so reaching it is a bug`,
       );
     }
     findings.shapes.push(
-      ...this.composedTypeService.listScalarShapes(
-        findings.subject,
-        source,
-        context.typeScope,
+      toUnwritableShape(
+        UnwritableShapeKind.scalarComposition,
         findings.specPointer,
+        `${findings.subject}: ${reason}, so no test value satisfies every part`,
       ),
     );
     return '{}';
+  }
+
+  /**
+   * Keeps a property's value, or records a required, non-nullable property that has no finite
+   * value (a model that contains itself, cut at its second appearance) as a `testValue` finding,
+   * unless rendering the value already recorded its own. Such a property cannot be left out, and
+   * leaving it out silently would surface only as an unlocated compile error (P1).
+   *
+   * @param property - the property.
+   * @param value - its value, or `null` when it has none.
+   * @param shapeCount - how many findings were recorded before the value was rendered.
+   * @param context - the render's findings, or none when a test is being written.
+   * @returns the value, or `null` when the property is left out.
+   * @throws UnwritableSdkModelException when such a property is met and no finding is being
+   *   collected.
+   */
+  recordUnfilledRequired(
+    property: IPropertyModel,
+    value: string | null,
+    shapeCount: number,
+    context: ITestValueContext,
+  ): string | null {
+    if (value !== null || !property.isRequired || property.type.isNullable) {
+      return value;
+    }
+    const isRecorded = (context.findings?.shapes.length ?? 0) > shapeCount;
+    return isRecorded
+      ? null
+      : this.recordValueRefusal(
+          property.wireName,
+          'a required value with no finite value, such as a model that contains itself',
+          context,
+        );
   }
 
   /**

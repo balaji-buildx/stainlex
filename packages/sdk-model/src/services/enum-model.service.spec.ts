@@ -66,6 +66,7 @@ async function typeSchema(schema: IOpenApiSchema): Promise<ITypedSchema> {
     direction: null,
     casing: defaultCasing,
     reservedTypeNames: [],
+    generatedTargets: ['typescript'],
   };
   const type = typeReferenceService.buildTypeReference(schema, context, [
     'components',

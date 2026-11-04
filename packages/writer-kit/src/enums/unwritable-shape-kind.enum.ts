@@ -27,7 +27,10 @@ export enum UnwritableShapeKind {
   unsafeLocalName = 'unsafeLocalName',
   /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',
-  /** Declared models written as type aliases of each other in a cycle, which no target can declare. */
+  /**
+   * Declared models written as type aliases of each other in a cycle, which TypeScript rejects
+   * (TS2456).
+   */
   aliasCycle = 'aliasCycle',
   /** A nested type that would hide a model of the same name inside its namespace. */
   hiddenModel = 'hiddenModel',
@@ -43,7 +46,12 @@ export enum UnwritableShapeKind {
   filePathCollision = 'filePathCollision',
   /** A client method named like another member of the client. */
   clientMemberCollision = 'clientMemberCollision',
-  /** A security scheme the target cannot send: OAuth2, digest, or an API key outside a header. */
+  /**
+   * A security scheme the target cannot send (OAuth2, or an API key outside a header), an
+   * `x-stainless-auth` key on a kind of scheme it does not apply to, or written operations whose
+   * required credentials no client option supplies (P12-b). A digest scheme is skipped with a
+   * Warning, not refused.
+   */
   securityScheme = 'securityScheme',
   /** More than one security scheme under per-endpoint security. */
   multipleSecuritySchemes = 'multipleSecuritySchemes',
@@ -53,10 +61,17 @@ export enum UnwritableShapeKind {
   noPackageName = 'noPackageName',
   /** Object types nested deeper than the writer's formatter can format. */
   nestingDepth = 'nestingDepth',
-  /** An `allOf` of scalars, or of a scalar and another part, that no one value satisfies. */
+  /**
+   * An `allOf` that no one test value satisfies: scalars with no common value, a scalar beside
+   * another part, lists whose items cannot be narrowed to one, a list beside own properties, or
+   * parts that are not all objects, lists or scalars.
+   */
   scalarComposition = 'scalarComposition',
   /** A union whose every variant the config or the spec excludes from the target. */
   emptyUnion = 'emptyUnion',
-  /** A scalar whose `pattern` or lengths no test value can be derived for (F35, D41). */
+  /**
+   * A value no test can send (F35, D41): a scalar whose `pattern` or lengths no value is derived
+   * for, a list whose bounds or items allow none, or a required property with no finite value.
+   */
   testValue = 'testValue',
 }

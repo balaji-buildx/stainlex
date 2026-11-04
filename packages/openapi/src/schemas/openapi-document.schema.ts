@@ -281,7 +281,7 @@ export const versionProbeSchema: SchemaObject = {
  * chain) passes, and any other node must satisfy `identifies`. The shared definitions stay open,
  * because an inline node that lacks its identifying key is a finding of its own, not a wrong target.
  */
-function kindGuard(definition: string, identifies: SchemaObject): SchemaObject {
+function buildKindGuard(definition: string, identifies: SchemaObject): SchemaObject {
   return {
     type: 'object',
     allOf: [{ $ref: `#/$defs/${definition}` }, { if: { required: ['$ref'] }, else: identifies }],
@@ -296,7 +296,7 @@ const schemaOnlyKeys = ['type', 'properties', 'items', 'allOf', 'oneOf', 'anyOf'
  * The JSON Schema for one parameter object, used as a type guard when a `$ref` is resolved: `in`
  * identifies a parameter, which no schema has.
  */
-export const openApiParameterObjectSchema: SchemaObject = kindGuard('parameter', {
+export const openApiParameterObjectSchema: SchemaObject = buildKindGuard('parameter', {
   required: ['in'],
 });
 
@@ -304,7 +304,7 @@ export const openApiParameterObjectSchema: SchemaObject = kindGuard('parameter',
  * The JSON Schema for one request body object, used as a type guard when a `$ref` is resolved:
  * `content` identifies a request body, which no schema has.
  */
-export const openApiRequestBodyObjectSchema: SchemaObject = kindGuard('requestBody', {
+export const openApiRequestBodyObjectSchema: SchemaObject = buildKindGuard('requestBody', {
   required: ['content'],
 });
 
@@ -312,7 +312,7 @@ export const openApiRequestBodyObjectSchema: SchemaObject = kindGuard('requestBo
  * The JSON Schema for one response object, used as a type guard when a `$ref` is resolved: `content`
  * or `description` and none of the keys only a schema has (a schema may carry a `description`).
  */
-export const openApiResponseObjectSchema: SchemaObject = kindGuard('response', {
+export const openApiResponseObjectSchema: SchemaObject = buildKindGuard('response', {
   anyOf: [{ required: ['content'] }, { required: ['description'] }],
   not: { anyOf: schemaOnlyKeys.map((key) => ({ required: [key] })) },
 });

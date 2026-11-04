@@ -359,7 +359,9 @@ describe('ModelNamingService', () => {
       .map(({ type }) => (type.kind === TypeReferenceKind.object ? type.nestedName?.name : null));
 
     expect(reservedNames).toEqual(['Widget2', 'Record']);
-    expect(reserved).toEqual(['Params.Widget -> Widget2 (a built-in type)']);
+    expect(reserved).toEqual([
+      'Params.Widget -> Widget2 (Widget, a type name a target writer reserves)',
+    ]);
     expect(unreservedNames).toEqual(['Widget', 'Record']);
     expect(unreserved).toEqual([]);
   });
@@ -376,6 +378,31 @@ describe('ModelNamingService', () => {
     );
 
     expect(property?.type).toMatchObject({ nestedName: { name: 'Record2' } });
-    expect(collisions).toEqual(['Params.Record -> Record2 (a built-in type)']);
+    expect(collisions).toEqual([
+      'Params.Record -> Record2 (Record, a type name a target writer reserves)',
+    ]);
   });
+});
+
+describe('ModelNamingService model links (T31-a, UNCONFIRMED nested form)', () => {
+  it.each([
+    [['accounts'], 'card', 'accounts.card'],
+    [['$shared'], 'address', '$shared.address'],
+    [['accounts', 'cards'], 'card', 'accounts.cards.card'],
+  ])('round-trips %j and %s through formatModelLink and parseModelLink', (path, name, link) => {
+    const written = modelNamingService.formatModelLink(path, name);
+
+    expect(written).toBe(link);
+    expect(modelNamingService.parseModelLink(written)).toEqual({
+      resourcePath: path,
+      configName: name,
+    });
+  });
+
+  it.each(['card', 'accounts.', '.card', 'accounts..card', 'accounts .card', ''])(
+    'parses %j as no model link, so a model with no resource never round-trips',
+    (link) => {
+      expect(modelNamingService.parseModelLink(link)).toBeNull();
+    },
+  );
 });

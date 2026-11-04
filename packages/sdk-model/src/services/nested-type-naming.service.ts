@@ -27,8 +27,8 @@ const arraySuffixWord = '_item';
  *
  * @remarks
  * A nested name a sibling or an ancestor already has, or a type name a writer reserves for members
- * (`ISdkModelSource.reservedTypeNames`, for example `Array`), gets the next free `<name><n>` from 2, with `Name/Collision` (Warning)
- * saying which it clashed with.
+ * (`ISdkModelSource.reservedTypeNames`), gets the next free `<name><n>` from 2, with
+ * `Name/Collision` (Warning) saying which it clashed with.
  */
 export class NestedTypeNamingService {
   /**
@@ -84,15 +84,17 @@ export class NestedTypeNamingService {
    * @returns the type with each nested object's `nestedName` set. An array item is named after the
    *   property's singular (`scopes` gives `Scope`; UNCONFIRMED, D38, as OpenAI's
    *   `ChatCompletion.Choice`), plus `Item` when the item's schema has
-   *   `x-stainless-typescript-use-array-suffix` (`Request.RequestItem`, erratum 33-R2). A name a sibling or an ancestor already has, or one a writer reserves
-   *   for members (`scope.reservedTypeNames`), would make the nested type clash, be unreachable
-   *   or hide the global, so the next free `<name><n>` from 2 is used, with `Name/Collision`. An
-   *   inline object that is a union's variant is named after the variant (`Parent.Card`), as written
+   *   `x-stainless-typescript-use-array-suffix` (`Request.RequestItem`, erratum 33-R2). A name a
+   *   sibling or an ancestor already has, or one a writer reserves for members
+   *   (`scope.reservedTypeNames`), would make the nested type clash, be unreachable or hide the
+   *   global, so the next free `<name><n>` from 2 is used, with `Name/Collision`. An inline object
+   *   that is a union's variant is named after the variant (`Parent.Card`), as written
    *   (`x-stainless-variantName`, title, component name, `UnionVariant<n>`; UNCONFIRMED, D38). An
-   *   `x-stainless-empty-object` object is named like any other (`EveryoneRule.Everyone`, erratum 39-R1;
-   *   evidence CF, `typescript-output-observed.md`: good evidence for the shape, compared with a
-   *   nearby public spec, `cloudflare/api-schemas` at 37e7a4ae; not for a name taken from a `title`), so it is a named empty interface; a map and a name that cannot
-   *   start a type stay unnamed.
+   *   `x-stainless-empty-object` object is named like any other (`EveryoneRule.Everyone`, erratum
+   *   39-R1; evidence CF, `typescript-output-observed.md`: good evidence for the shape, compared
+   *   with a nearby public spec, `cloudflare/api-schemas` at 37e7a4ae; not for a name taken from a
+   *   `title`), so it is a named empty interface; a map and a name that cannot start a type stay
+   *   unnamed.
    */
   nameNestedType(
     type: TypeReference,
@@ -217,7 +219,7 @@ export class NestedTypeNamingService {
 
   /**
    * Says what a nested name clashes with: a sibling, an ancestor, or a type name a writer reserves
-   * for members (`Array`, `Record`); `null` for none.
+   * for members, named; `null` for none.
    */
   private describeNameClash(
     name: string,
@@ -230,6 +232,8 @@ export class NestedTypeNamingService {
     if (parentNames.includes(name)) {
       return 'an ancestor';
     }
-    return reservedTypeNames.includes(name) ? 'a built-in type' : null;
+    return reservedTypeNames.includes(name)
+      ? `${name}, a type name a target writer reserves`
+      : null;
   }
 }

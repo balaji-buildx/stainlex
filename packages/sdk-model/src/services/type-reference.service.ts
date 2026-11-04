@@ -82,7 +82,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    * Only a request body's fields are read this way, so its type carries nothing. When the body is
    * a declared model's schema (a `$ref` to it, possibly through bare `$ref`s), the model carries the
    * schema's own `x-stainless-naming`; any other body's is reported as not honoured rather than
-   * dropped (P1).
+   * dropped (P1), at the component a `$ref` names.
    */
   buildObject(
     schema: IOpenApiSchema,
@@ -91,31 +91,41 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     written: IOpenApiSchema,
   ): IObjectTypeReference {
     const walk = this.startWalk(location);
-    if (!this.isDeclaredModelSchema(written, context)) {
-      this.parts.schemaExtensionService.reportUncarriedNamingOverrides(
-        schema,
-        walk.jsonPointer,
-        context,
-      );
+    const pointer = this.findUncarriedPointer(written, walk.jsonPointer, context);
+    if (pointer !== null) {
+      this.parts.schemaExtensionService.reportUncarriedNamingOverrides(schema, pointer, context);
     }
     return this.parts.objectModelService.buildObject(schema, context, walk, this);
   }
 
   /**
-   * Whether a schema is a declared model's: a `$ref` to it, possibly through a chain of bare `$ref`s
-   * (found without reporting, as `findSchema` reads).
+   * Finds where a body schema's uncarried `x-stainless-naming` is written, following its chain of
+   * bare `$ref`s without reporting, as `findSchema` reads.
+   *
+   * @param schema - the body schema as written.
+   * @param jsonPointer - where it is written.
+   * @param context - the spec and the declared models.
+   * @returns `null` when the chain reaches a declared model, which carries the overrides; else the
+   *   pointer of the component at the chain's end, which holds them, or `jsonPointer` when the
+   *   schema is no `$ref`, so the finding points at a node that exists.
    */
-  private isDeclaredModelSchema(schema: IOpenApiSchema, context: ISchemaContext): boolean {
+  private findUncarriedPointer(
+    schema: IOpenApiSchema,
+    jsonPointer: string,
+    context: ISchemaContext,
+  ): string | null {
     const followedReferences: string[] = [];
+    let pointer = jsonPointer;
     let current: IOpenApiSchema | null = schema;
     while (current?.$ref !== undefined && !followedReferences.includes(current.$ref)) {
       if (context.modelNamesByReference.has(current.$ref)) {
-        return true;
+        return null;
       }
       followedReferences.push(current.$ref);
+      pointer = this.parts.schemaDiagnosticService.toSchemaPointer(current.$ref);
       current = this.parts.referenceResolverService.lookUp(context.spec, current.$ref);
     }
-    return false;
+    return pointer;
   }
 
   /**

@@ -34,6 +34,8 @@ interface IRequirementVariant {
   options: readonly string[];
   /** Whether the method sits on the client (`$client`) rather than in a resource. */
   isClientMethod?: boolean;
+  /** How many like operations the `pings` resource has (`list`, `list2`, ...); 1 by default. */
+  operationCount?: number;
 }
 
 /** One build: its SDK model and the diagnostics the build raised. */
@@ -71,6 +73,9 @@ async function buildWithDiagnostics(variant: IRequirementVariant): Promise<IRequ
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
+  const suffixes = Array.from({ length: variant.operationCount ?? 1 }, (_, index) =>
+    index === 0 ? '' : String(index + 1),
+  );
   writeFileSync(
     specPath,
     [
@@ -83,12 +88,14 @@ async function buildWithDiagnostics(variant: IRequirementVariant): Promise<IRequ
       '    EmailAuth: { type: apiKey, in: header, name: X-Auth-Email }',
       ...(variant.rootSecurity === undefined ? [] : [`security: ${variant.rootSecurity}`]),
       'paths:',
-      '  /pings:',
-      '    get:',
-      ...(variant.operationSecurity === undefined
-        ? []
-        : [`      security: ${variant.operationSecurity}`]),
-      '      responses: { "204": { description: Pong. } }',
+      ...suffixes.flatMap((suffix) => [
+        `  /pings${suffix}:`,
+        '    get:',
+        ...(variant.operationSecurity === undefined
+          ? []
+          : [`      security: ${variant.operationSecurity}`]),
+        '      responses: { "204": { description: Pong. } }',
+      ]),
       '',
     ].join('\n'),
   );
@@ -103,7 +110,11 @@ async function buildWithDiagnostics(variant: IRequirementVariant): Promise<IRequ
       'resources:',
       ...(variant.isClientMethod === true
         ? ['  $client:', '    methods:', '      ping: get /pings']
-        : ['  pings:', '    methods:', '      list: get /pings']),
+        : [
+            '  pings:',
+            '    methods:',
+            ...suffixes.map((suffix) => `      list${suffix}: get /pings${suffix}`),
+          ]),
       '',
     ].join('\n'),
   );
@@ -162,6 +173,39 @@ describe('a client that supplies no credential an operation requires (F11)', () 
     expect(shape?.description).toContain('security_scheme');
     expect(shape?.description).toContain('1 operation(s)');
     expect(shape?.specPointer).toBe('/paths/~1pings/get');
+    expect(shape?.configKeyPath).toBe('client_settings.opts');
+  });
+
+  it('counts every operation but names only the first three as examples (M16)', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ BearerAuth: [] }]',
+      options: [],
+      operationCount: 5,
+    });
+
+    const [shape, ...others] = listSecurityShapes(model);
+
+    expect(others).toEqual([]);
+    expect(shape?.description).toContain('5 operation(s)');
+    expect(shape?.description).toContain(
+      'for example method pings.list (one of: BearerAuth); method pings.list2 (one of: BearerAuth); method pings.list3 (one of: BearerAuth).',
+    );
+    expect(shape?.description).not.toContain('pings.list4');
+  });
+
+  it('names each scheme with no option once across many operations (M16)', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ KeyAuth: [], EmailAuth: [] }, { BearerAuth: [] }]',
+      options: [],
+      operationCount: 4,
+    });
+
+    const [shape, ...others] = listSecurityShapes(model);
+
+    expect(others).toEqual([]);
+    expect(shape?.description).toContain(
+      'Schemes with no option: KeyAuth, EmailAuth, BearerAuth. Bind',
+    );
   });
 
   it('refuses a method on the client the same way', async () => {

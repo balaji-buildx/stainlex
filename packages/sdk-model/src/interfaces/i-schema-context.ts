@@ -49,6 +49,12 @@ export interface ISchemaContext extends ISpecContext {
    */
   reservedTypeNames: readonly string[];
   /**
+   * The enabled targets that have a writer (`IExtensionScanTargets.generatedTargets`): an
+   * `x-stainless-naming` override for one of them that nothing carries would change generated
+   * output, so it is an Error rather than a Note (F7).
+   */
+  generatedTargets: readonly string[];
+  /**
    * The schemas normalizer V2 shares as one type each, or `null` under normalizer V1, which inlines
    * them at each use and warns (edition `2026-05-06`'s `normalizerV2` switch, after
    * `settings.normalizer`; F3, F7, D34, D42).

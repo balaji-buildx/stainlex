@@ -59,7 +59,7 @@ const service = new TestValueService({
   ),
   typePositionService,
   composedTypeService,
-  testValueFindingService: new TestValueFindingService(composedTypeService),
+  testValueFindingService: new TestValueFindingService(),
 });
 
 /**
@@ -739,5 +739,75 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
     };
 
     expect(service.renderValue(composed, 'count', context)).toBe('1');
+  });
+});
+
+describe('TestValueService: required values with no finite value (T44)', () => {
+  let context: ITestValueContext;
+
+  beforeAll(async () => {
+    context = await buildContext();
+  });
+
+  it('records a required non-nullable self-reference as a testValue shape rather than dropping it (T44)', () => {
+    const shapes: IUnwritableShape[] = [];
+    const findings: ITestValueFindings = {
+      shapes,
+      subject: 'model Node',
+      specPointer: '/components/schemas/Node',
+    };
+    const node: IObjectTypeReference = {
+      kind: TypeReferenceKind.object,
+      properties: [
+        {
+          wireName: 'parent',
+          type: {
+            kind: TypeReferenceKind.model,
+            name: 'Node',
+            isNullable: false,
+            isEmptyObject: false,
+          },
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+        },
+        {
+          wireName: 'next',
+          type: {
+            kind: TypeReferenceKind.model,
+            name: 'Node',
+            isNullable: true,
+            isEmptyObject: false,
+          },
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+        },
+      ],
+      additionalProperties: null,
+      composedModels: [],
+      unmergedTypes: [],
+      isEmptyObject: false,
+      nestedName: null,
+      isNullable: false,
+      namingOverrides: [],
+      hasArraySuffix: false,
+    };
+    const inside = { ...context, findings, modelsInProgress: ['Node'] };
+
+    expect(service.renderValue(node, 'node', inside)).toBe('{ next: null }');
+    expect(shapes).toEqual([
+      {
+        kind: UnwritableShapeKind.testValue,
+        specPointer: '/components/schemas/Node',
+        configKeyPath: null,
+        owner: 'F35 (M2)',
+        description:
+          'model Node: parent is a required value with no finite value, such as a model that contains itself, so no test value satisfies the spec',
+      },
+    ]);
+    expect(() =>
+      service.renderValue(node, 'node', { ...context, modelsInProgress: ['Node'] }),
+    ).toThrow(/a test value for parent yet/);
   });
 });

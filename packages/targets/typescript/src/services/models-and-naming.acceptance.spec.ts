@@ -470,8 +470,8 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     ).toEqual([
       'The nested type Address.Address would have the name of an ancestor, so it is named Address2.',
       'The nested type AddressCreateParams.Scope would have the name of a sibling, so it is named Scope2.',
-      'The nested type AddressCreateParams.Record would have the name of a built-in type, so it is named Record2.',
-      'The nested type AddressCreateParams.Array would have the name of a built-in type, so it is named Array2.',
+      'The nested type AddressCreateParams.Record would have the name of Record, a type name a target writer reserves, so it is named Record2.',
+      'The nested type AddressCreateParams.Array would have the name of Array, a type name a target writer reserves, so it is named Array2.',
     ]);
     expect(addressesFile).toContain('address?: Address.Address2;');
     expect(addressesFile).toContain('geo?: Address.Address2.Geo;');

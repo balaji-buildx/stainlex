@@ -129,6 +129,7 @@ async function resolveModels(
     keyOrder: configKeyOrderService.index(document.positions),
     casing: defaultCasing,
     reservedTypeNames: [],
+    generatedTargets: ['typescript'],
   };
   const declaredModels = modelDeclarationService.resolveDeclaredModels(declarationContext);
   const definitions = modelDefinitionService.buildModelDefinitions(declaredModels, {

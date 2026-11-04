@@ -184,6 +184,67 @@ describe('model keys: deduplicate and force_params_generation (F7)', () => {
     ]);
   });
 
+  it.each([["'#/components/schemas/Legacy%2525'"], ["'Legacy%25'"]])(
+    'a deduplicate entry %s for a schema named Legacy%25 is percent-decoded once, so it matches (T36 N1)',
+    async (entry) => {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        specYaml.replaceAll('LegacyAccount', 'Legacy%25'),
+        [
+          'organization: { name: acme }',
+          'environments: { production: https://api.acme.example }',
+          'resources:',
+          '  accounts:',
+          `    models: { account: { openapi_uri: Account, deduplicate: [${entry}] } }`,
+          '    methods:',
+          '      legacy: get /legacy/{id}',
+          '',
+        ].join('\n'),
+      );
+
+      expect(listFindings(diagnostics, ['Model/NotFound', 'Config/NotYetHonoured'])).toEqual([]);
+      expect(findMethod(model, 'legacy')?.responseType).toEqual(accountReference);
+    },
+  );
+
+  it('a deduplicate entry at a response that is a $ref is Model/NotFound, and its fix names no schema (T36 N2)', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      specYaml.replace(
+        'components:\n',
+        [
+          '  /shared:',
+          '    get:',
+          "      responses: { '200': { $ref: '#/components/responses/Shared' } }",
+          'components:',
+          '  responses:',
+          '    Shared:',
+          '      description: A shared response.',
+          '',
+        ].join('\n'),
+      ),
+      [
+        'organization: { name: acme }',
+        'environments: { production: https://api.acme.example }',
+        'resources:',
+        '  accounts:',
+        "    models: { account: { openapi_uri: Account, deduplicate: ['#/paths/~1shared/get/responses/200'] } }",
+        '    methods:',
+        '      retrieve: get /accounts/{id}',
+        '',
+      ].join('\n'),
+    );
+
+    expect(
+      diagnostics
+        .filter(({ code }) => ['Config/NotYetHonoured', 'Model/NotFound'].includes(code))
+        .map(({ code, fix }) => [code, fix]),
+    ).toEqual([
+      [
+        'Model/NotFound',
+        'List the schema by its #/components/schemas reference, its bare name or the JSON pointer of the copy.',
+      ],
+    ]);
+  });
+
   it('a model whose own openapi_uri is an inline schema still covers only the $refs to it, so that inline response keeps its inferred type', async () => {
     const { model } = await buildWithAccountModel(`'${inlineResponseReference}'`);
 

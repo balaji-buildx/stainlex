@@ -256,7 +256,13 @@ describe('README examples and constants the SDK fills in (F34, F19)', () => {
     expect(
       diagnostics
         .filter(({ code }) => code.startsWith('ReadmeExample/'))
-        .map(({ code, severity }) => [code, severity]),
-    ).toEqual([['ReadmeExample/UnknownProperty', DiagnosticSeverity.note]]);
+        .map(({ code, severity, fix }) => [code, severity, fix]),
+    ).toEqual([
+      [
+        'ReadmeExample/UnknownProperty',
+        DiagnosticSeverity.note,
+        'Remove api_version; the SDK sends it.',
+      ],
+    ]);
   });
 });

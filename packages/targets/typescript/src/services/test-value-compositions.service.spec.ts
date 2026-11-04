@@ -47,7 +47,7 @@ const service = new TestValueService({
   ),
   typePositionService,
   composedTypeService,
-  testValueFindingService: new TestValueFindingService(composedTypeService),
+  testValueFindingService: new TestValueFindingService(),
 });
 
 /** Builds the SDK model of the test-values fixture, for a context that finds no shape. */

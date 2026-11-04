@@ -258,7 +258,7 @@ function createTypeServices(
         ),
         typePositionService,
         composedTypeService,
-        testValueFindingService: new TestValueFindingService(composedTypeService),
+        testValueFindingService: new TestValueFindingService(),
       }),
       typePositionService,
     ),

@@ -327,6 +327,34 @@ describe('SchemaExtensionService: x-stainless-naming on schemas (F7, F8; erratum
     ]);
   });
 
+  it('reports the overrides of a request body that $refs a component that is no model at that component, a node that exists', async () => {
+    const spec = anthropicPlacementsSpec
+      .replace(
+        "            schema: { $ref: '#/components/schemas/Block' }",
+        "            schema: { $ref: '#/components/schemas/StopEvent' }",
+      )
+      .replace(
+        '    StopEvent: { type: object, properties: { reason: { type: string } } }\n',
+        [
+          '    StopEvent:',
+          '      type: object',
+          '      x-stainless-naming: { typescript: { type_name: Halt } }',
+          '      properties: { reason: { type: string } }',
+          '',
+        ].join('\n'),
+      );
+    const { diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(namingFindings(diagnostics)).toContainEqual([
+      'Config/NotYetHonoured',
+      'error',
+      '/components/schemas/StopEvent/x-stainless-naming',
+    ]);
+    expect(
+      namingFindings(diagnostics).filter(([, , pointer]) => pointer.startsWith('/paths/')),
+    ).toEqual([]);
+  });
+
   it('a request body that $refs a bare $ref to a declared model leaves its overrides on the model', async () => {
     const spec = anthropicPlacementsSpec
       .replace(

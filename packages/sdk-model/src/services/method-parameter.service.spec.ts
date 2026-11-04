@@ -114,6 +114,7 @@ async function loadContext(
     direction: null,
     casing: defaultCasing,
     reservedTypeNames: [],
+    generatedTargets: ['typescript'],
   };
 }
 

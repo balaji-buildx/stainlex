@@ -4,6 +4,7 @@ import {
   type IModelDefinition,
   type IModelTypeReference,
   type IPrimitiveTypeReference,
+  type IPropertyModel,
   type ISdkModel,
   type IUnionTypeReference,
   type IUnionVariantModel,
@@ -265,11 +266,7 @@ export class TestValueService {
       return entries.length > 0 ? `{ ${entries.join(', ')} }` : '{}';
     }
     if (scalar.valueType === null) {
-      return this.parts.testValueFindingService.recordScalarRefusal(
-        source,
-        scalar.refusal,
-        context,
-      );
+      return this.parts.testValueFindingService.recordScalarRefusal(scalar.refusal, context);
     }
     return this.renderValue(scalar.valueType, name, context) ?? '{}';
   }
@@ -314,7 +311,7 @@ export class TestValueService {
       if (context.includesOptional || property.isRequired || isDiscriminator) {
         const value = isDiscriminator
           ? this.parts.scalarValueService.renderLiteral(discriminator.value)
-          : this.renderValue(property.type, property.wireName, context);
+          : this.renderPropertyValue(property, context);
         const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
         if (value !== null) {
           entries.set(key, `${key}: ${value}`);
@@ -322,6 +319,21 @@ export class TestValueService {
       }
     }
     return entries;
+  }
+
+  /**
+   * Writes one property's value, recording a required one that has none
+   * (`TestValueFindingService.recordUnfilledRequired`).
+   */
+  private renderPropertyValue(property: IPropertyModel, context: ITestValueContext): string | null {
+    const shapeCount = context.findings?.shapes.length ?? 0;
+    const value = this.renderValue(property.type, property.wireName, context);
+    return this.parts.testValueFindingService.recordUnfilledRequired(
+      property,
+      value,
+      shapeCount,
+      context,
+    );
   }
 
   /**
