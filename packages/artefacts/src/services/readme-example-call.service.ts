@@ -5,6 +5,7 @@ import {
   type IResourceModel,
   type ISdkModel,
   isParamsField,
+  isPositionalArgument,
 } from '@stainlex/sdk-model';
 import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 
@@ -40,7 +41,7 @@ export class ReadmeExampleCallService {
   build(model: ISdkModel, example: IReadmeExampleModel): IReadmeExampleCall {
     const method = this.requireMethod(model, example);
     const positionalArguments = method.parameters
-      .filter((parameter) => parameter.isPositional)
+      .filter(isPositionalArgument)
       .map(({ wireName }) => {
         const value = example.params[wireName];
         if (value === undefined) {

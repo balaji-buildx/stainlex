@@ -44,16 +44,23 @@ const specYaml = [
   '',
 ].join('\n');
 
+/** The same method with its filled constant in the path, where it would be positional. */
+const pathSpecYaml = specYaml
+  .replace('  /tokens:', '  /tokens/{api_version}:')
+  .replace('in: query, required: true', 'in: path, required: true');
+
 /**
  * Builds the SDK model of the spec with a README example that sets the given params.
  *
  * @param params - the example's params, as a flow mapping.
+ * @param isPathConstant - whether the filled constant is a path parameter.
  */
-async function buildModel(params: string): Promise<ISdkModel> {
+async function buildModel(params: string, isPathConstant = false): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
-  writeFileSync(specPath, specYaml);
+  writeFileSync(specPath, isPathConstant ? pathSpecYaml : specYaml);
+  const endpoint = isPathConstant ? 'post /tokens/{api_version}' : 'post /tokens';
   writeFileSync(
     configPath,
     [
@@ -62,10 +69,10 @@ async function buildModel(params: string): Promise<ISdkModel> {
       'resources:',
       '  tokens:',
       '    methods:',
-      '      create: post /tokens',
+      `      create: ${endpoint}`,
       'readme:',
       '  example_requests:',
-      `    default: { endpoint: post /tokens, params: ${params} }`,
+      `    default: { endpoint: '${endpoint}', params: ${params} }`,
       'targets:',
       '  typescript: { package_name: acme }',
       '',
@@ -102,12 +109,13 @@ async function buildModel(params: string): Promise<ISdkModel> {
 
 describe('the README example of a method with a filled constant (F34, F19)', () => {
   it.each([
-    ['leaves it out', '{ name: Jane }'],
-    ['sets it', '{ name: Jane, api_version: v1 }'],
+    ['leaves it out', '{ name: Jane }', false],
+    ['sets it', '{ name: Jane, api_version: v1 }', false],
+    ['leaves out a path constant', '{ name: Jane }', true],
   ])(
     'writes a call that type-checks against the SDK when the example %s',
-    async (_title, params) => {
-      const model = await buildModel(params);
+    async (_title, params, isPathConstant) => {
+      const model = await buildModel(params, isPathConstant);
       const readme = readmeFileService.build(model).content;
       const usage = /```ts\n([\s\S]*?)```/.exec(readme)?.[1] ?? '';
       const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
