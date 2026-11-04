@@ -1,7 +1,12 @@
 import type { IJsonObject, IReadmeExampleRequestConfig, KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
-import { isParameterFilledBySdk } from '../constants/parameter-presence.constant.js';
+import {
+  isParameterFilledBySdk,
+  isParameterRequiredInSignature,
+  isParamsField,
+  isPositionalArgument,
+} from '../constants/parameter-presence.constant.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IReadmeExampleModel } from '../interfaces/i-readme-example-model.js';
@@ -194,8 +199,9 @@ export class ReadmeExampleService {
   }
 
   /**
-   * Whether the example gives every positional and required param a value, reporting each it does
-   * not.
+   * Whether the example gives every param the signature needs a value, reporting each it does not:
+   * each positional argument, and each params field the signature requires, soft-required ones
+   * included. A constant the SDK fills in is neither.
    */
   private hasEveryNeededParam(
     params: IJsonObject,
@@ -204,8 +210,8 @@ export class ReadmeExampleService {
   ): boolean {
     const missing = method.parameters.filter(
       (parameter) =>
-        (parameter.isPositional || parameter.isRequired) &&
-        !isParameterFilledBySdk(parameter) &&
+        (isPositionalArgument(parameter) ||
+          (isParamsField(parameter) && isParameterRequiredInSignature(parameter))) &&
         params[parameter.wireName] === undefined,
     );
     for (const { wireName } of missing) {

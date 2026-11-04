@@ -266,3 +266,27 @@ describe('README examples and constants the SDK fills in (F34, F19)', () => {
     ]);
   });
 });
+
+describe('README examples and soft-required params (F34, F6)', () => {
+  it('reports a soft-required query param the example leaves out as MissingParam, and writes no example', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      tokensSpec.replace(
+        '        - { name: api_version,',
+        '        - { name: region, in: query, x-stainless-soft-required: true, schema: { type: string } }\n        - { name: api_version,',
+      ),
+      tokensConfig('{ endpoint: post /tokens, params: { name: Jane } }'),
+    );
+
+    expect(model.readmeExamples).toEqual([]);
+    expect(
+      diagnostics
+        .filter(({ code }) => code.startsWith('ReadmeExample/'))
+        .map(({ code, message }) => [code, message]),
+    ).toEqual([
+      [
+        'ReadmeExample/MissingParam',
+        'The README example gives no region, which create requires, so the README has no example call.',
+      ],
+    ]);
+  });
+});
