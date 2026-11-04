@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -38,18 +38,18 @@ afterAll(() => {
 });
 
 /**
- * Builds a fixture directory's spec with one of its configs and writes its TypeScript SDK.
+ * Builds a fixture directory's spec with one of its configs into the SDK model.
  *
  * @param directory - the fixture directory under `test/fixtures/sdk-model/`.
  * @param specName - the spec's file name.
  * @param configName - the config's file name.
- * @returns the unwritable shapes' kinds and the written files.
+ * @returns the SDK model.
  */
-async function buildUnionFixture(
+async function buildFixtureModel(
   directory: string,
   specName: string,
   configName: string,
-): Promise<IUnionBuild> {
+): Promise<ISdkModel> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
     join(fixtureRoot, directory, configName),
@@ -69,7 +69,7 @@ async function buildUnionFixture(
   if (config === null || spec === null) {
     throw new Error(`the ${directory} fixture did not load`);
   }
-  const model = sdkModelBuilderService.build(
+  return sdkModelBuilderService.build(
     {
       spec,
       configDocument,
@@ -80,6 +80,22 @@ async function buildUnionFixture(
     },
     collector,
   );
+}
+
+/**
+ * Builds a fixture directory's spec with one of its configs and writes its TypeScript SDK.
+ *
+ * @param directory - the fixture directory under `test/fixtures/sdk-model/`.
+ * @param specName - the spec's file name.
+ * @param configName - the config's file name.
+ * @returns the unwritable shapes' kinds and the written files.
+ */
+async function buildUnionFixture(
+  directory: string,
+  specName: string,
+  configName: string,
+): Promise<IUnionBuild> {
+  const model = await buildFixtureModel(directory, specName, configName);
   return {
     unwritableKinds: typeScriptWriter.findUnwritableShapes(model).map(({ kind }) => kind),
     files: await typeScriptWriter.write(model, context),
@@ -166,5 +182,22 @@ describe('unions, written (F21, F7)', () => {
       status: 0,
       output: '',
     });
+  });
+
+  it('refuses two declared models whose schemas collapse to each other, a type alias cycle', async () => {
+    const model = await buildFixtureModel(
+      'model-aliases',
+      'cycle-openapi.yml',
+      'cycle.stainless.yml',
+    );
+
+    expect(
+      typeScriptWriter
+        .findUnwritableShapes(model)
+        .map(({ kind, specPointer, owner }) => ({ kind, specPointer, owner })),
+    ).toEqual([
+      { kind: 'aliasCycle', specPointer: '/components/schemas/FrontCard', owner: 'F21 (M2)' },
+      { kind: 'aliasCycle', specPointer: '/components/schemas/BackCard', owner: 'F21 (M2)' },
+    ]);
   });
 });

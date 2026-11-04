@@ -20,9 +20,9 @@ const noObjectFields: Pick<
  * A model's fields come from its schema typed as a whole. An alias (`type: alias, to:
  * <resource>.<model>`) and a `param_model` name another declared model by resource and config name;
  * one that names no declared model is `Model/NotFound` (the alias is left out, the link dropped
- * with it). A model whose schema is an `x-stainless-empty-object` has that object as its
- * `nonObjectType`, so a writer that cannot write an empty object yet refuses it rather than writing
- * an interface without properties (F19, M1b).
+ * with it). A model whose schema is not an object (a union, an enum, a scalar, a list, or another
+ * declared model it collapses to) has no properties and its type in `nonObjectType`; an object,
+ * an `x-stainless-empty-object` included, keeps its properties there (none for an empty object).
  */
 export class ModelDefinitionService {
   /**

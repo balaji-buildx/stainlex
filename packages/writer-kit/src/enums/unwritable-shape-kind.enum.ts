@@ -27,6 +27,8 @@ export enum UnwritableShapeKind {
   unsafeLocalName = 'unsafeLocalName',
   /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',
+  /** Declared models written as type aliases of each other in a cycle, which no target can declare. */
+  aliasCycle = 'aliasCycle',
   /** A nested type that would hide a model of the same name inside its namespace. */
   hiddenModel = 'hiddenModel',
   /** A written type that uses a model the target leaves out. */

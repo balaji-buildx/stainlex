@@ -1,4 +1,4 @@
-import { type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
+import { type IModelDefinition, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
@@ -34,6 +34,40 @@ export class TypeShapeService implements ITypeShapeLister {
     private readonly composedTypeService: ComposedTypeService,
     private readonly typePositionService: TypePositionService,
   ) {}
+
+  /**
+   * Lists a declared model whose type alias leads back to itself through the models it aliases, as
+   * `type FrontCard = BackCard; type BackCard = FrontCard | null`, which TypeScript rejects (TS2456).
+   * How Stainless treats such a cycle is UNCONFIRMED (D38), so it is refused.
+   *
+   * @param definition - the declared model.
+   * @param subject - names it, for example `model FrontCard`.
+   * @param scope - holds every declared model by name.
+   * @returns one `aliasCycle` shape when the model is on a cycle, else nothing.
+   */
+  listAliasCycleShapes(
+    definition: IModelDefinition,
+    subject: string,
+    scope: ITypeScope,
+  ): IUnwritableShape[] {
+    const visited = new Set<string>([definition.name]);
+    let aliasedName = this.findAliasedModelName(definition);
+    while (aliasedName !== null && !visited.has(aliasedName)) {
+      visited.add(aliasedName);
+      const aliased = scope.definitions.get(aliasedName);
+      aliasedName = aliased === undefined ? null : this.findAliasedModelName(aliased);
+    }
+    if (aliasedName !== definition.name) {
+      return [];
+    }
+    return [
+      toUnwritableShape(
+        UnwritableShapeKind.aliasCycle,
+        definition.specPointer,
+        `${subject}: a type alias whose aliased models lead back to it`,
+      ),
+    ];
+  }
 
   /**
    * Lists the properties two parts of a composition declare with different types, in an object or
@@ -204,5 +238,13 @@ export class TypeShapeService implements ITypeShapeLister {
         additionalProperties === null ? memberTypes : [...memberTypes, additionalProperties],
       )
     );
+  }
+
+  /** Names the model a declared model is written as an alias of: its config alias, or the model its schema collapses to. */
+  private findAliasedModelName({ aliasOf, nonObjectType }: IModelDefinition): string | null {
+    if (aliasOf !== null) {
+      return aliasOf;
+    }
+    return nonObjectType?.kind === TypeReferenceKind.model ? nonObjectType.name : null;
   }
 }

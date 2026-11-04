@@ -3,21 +3,25 @@ import { describe, expect, it } from 'vitest';
 
 import { toUnwritableShape } from './unwritable-shape-owners.constant.js';
 
-const everyKind = Object.values(UnwritableShapeKind);
+/** The owner of every kind, read through `toUnwritableShape` as a finding carries it. */
+const ownerByKind = Object.values(UnwritableShapeKind).map((kind) => ({
+  kind,
+  owner: toUnwritableShape(kind, null, kind).owner,
+}));
+
+/**
+ * One or more feature pages and the later milestone or phase that writes the shape, for example
+ * `F21 (M2)`, `F14, F15 (M2)` or `F37 (phase 2)`.
+ */
+const laterOwner = /^F\d+(, F\d+)* \((M2|M3|phase \d)\)$/;
 
 describe('toUnwritableShape owners (ruling R29)', () => {
-  it('names an owner for every kind', () => {
-    const unowned = everyKind.filter((kind) => toUnwritableShape(kind, null, kind).owner === '');
-
-    expect(everyKind.length).toBeGreaterThan(0);
-    expect(unowned).toEqual([]);
+  it('names feature pages and a milestone after M1b for every kind', () => {
+    expect(ownerByKind.length).toBeGreaterThan(0);
+    expect(ownerByKind.filter(({ owner }) => !laterOwner.test(owner))).toEqual([]);
   });
 
   it('names no owner in M1b, which is closed (task 48)', () => {
-    const ownedByM1b = everyKind
-      .map((kind) => ({ kind, owner: toUnwritableShape(kind, null, kind).owner }))
-      .filter(({ owner }) => owner.includes('(M1b)'));
-
-    expect(ownedByM1b).toEqual([]);
+    expect(ownerByKind.filter(({ owner }) => owner.includes('(M1b)'))).toEqual([]);
   });
 });

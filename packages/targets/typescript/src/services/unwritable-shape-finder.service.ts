@@ -233,14 +233,16 @@ export class UnwritableShapeFinderService {
 
   /**
    * Lists what a written model cannot be written with: the TypeScript naming overrides TypeScript
-   * refuses (F7), and, for a model that is no alias, a schema that is another model, what a type alias of an enum, constant, primitive, array or union cannot hold, the parts
-   * an interface would drop, and its properties' types.
+   * refuses (F7), a type alias whose aliased models lead back to it, and, for a model that is no
+   * config alias, what its type alias cannot hold, the parts an interface would drop, and its
+   * properties' types.
    */
   private listModelShapes(definition: IModelDefinition, scope: ITypeScope): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
     const { specPointer } = definition;
     return [
       ...this.parts.namingOverrideShapeService.listModelShapes(definition),
+      ...this.parts.typeShapeService.listAliasCycleShapes(definition, subject, scope),
       ...(definition.aliasOf === null
         ? this.listModelBodyShapes(definition, subject, specPointer, scope)
         : []),

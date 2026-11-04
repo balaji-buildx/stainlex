@@ -103,7 +103,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
         throw new UnwritableSdkModelException(
           typescriptTarget,
           `model ${model.name}`,
-          `its schema is a ${nonObjectType.kind}, not an object or a type alias`,
+          'its non-object type is an inline object, which no model definition holds',
         );
       }
       return this.buildTypeAlias(model.name, docComment, this.renderType(nonObjectType, scope));
@@ -132,9 +132,12 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
    * Whether a declared model whose schema is not an object is written as a type alias: an enum, a
    * constant, a primitive, an array, a union, or another model. A schema that collapses to another
    * declared model (a lone `allOf` part, or an `anyOf` of the model and `null`) is written
-   * `export type OnlyCard = Card` (M1b task 48). Stainless's form for it is UNCONFIRMED (D38); the
-   * published Anthropic SDK writes a config alias model the same way (`MessageStreamEvent =
-   * RawMessageStreamEvent`).
+   * `export type OnlyCard = Card` (M1b task 48), one rule for both. Stainless's form is UNCONFIRMED
+   * (D38, open question Q33). For it: the published Anthropic SDK writes a config alias model so
+   * (`MessageStreamEvent = RawMessageStreamEvent`), and only an alias carries `| null`. Against it,
+   * for the lone `allOf`: an `allOf` with a model entry is observed as `interface X extends Model`
+   * (TypeScript output observed; Q28), so `interface OnlyCard extends Card {}` is the other candidate,
+   * for the user to choose.
    *
    * @param type - the model's `nonObjectType`.
    * @returns `true` for a type alias: every kind but an inline object.
