@@ -26,6 +26,7 @@ task plan once the one before it has proved its seams.
 | [M1b methods plan v1](m1b-methods-plan-v1.md) | Tasks 37–44 of M1b: parameters from several locations, query `style` and deepObject, presence extensions, whole bodies, `$ref`s outside `components`, authentication, pagination and spec-respecting test values. Approved (D52); amended by the pre-flight rulings. |
 | [M1b large-spec benchmark v1](m1b-benchmark-v1.md) | Task 47: `lint` on a config derived from Cloudflare's published OpenAPI spec (BSD-3-Clause, pinned, never committed) and `build` on the pruned config; method, licence, counts and provisional numbers. |
 | [M1b pre-flight rulings v1](m1b-preflight-rulings-v1.md) | R1–R35: the rulings from the conflict scan run before M1b coding, against the plans, D43–D55 and the code after the M1a fix wave. They override plan text and the Task 25 errata. |
+| [M1b names to confirm v1](m1b-names-to-confirm-v1.md) | Every name M1b introduced, by package, with the final fix wave's additions and renames; the UNCONFIRMED register of M1b's choices; and the decisions waiting on the user. Drawn from the M1b final review so nothing depends on the SDD ledgers. Awaiting review. |
 | [M0 generation plan v1](m0-generation-plan-v1.md) | Tasks 6–11: the SDK model, writer kit with atomic output, the TypeScript writer and its runtime files, artefacts, generated tests with Prism, and the core, CLI and M0 end-to-end test. |
 
 M0 has been executed. Each plan above keeps its v1 text and ends with an **Errata (M0 execution,

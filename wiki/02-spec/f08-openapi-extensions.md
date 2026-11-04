@@ -127,10 +127,14 @@ type needs a non-JSON encoder). The array suffix is read on any schema that is n
 declared model's: an inline array item is named its property's singular plus `Item`
 (`Request.RequestItem`, erratum 33-R2, ruling R15). On a declared model, whose name the config
 gives, its effect is UNCONFIRMED, so it is `Config/NotYetHonoured`. `x-stainless-naming` is read on
-any schema and carried by the type, union variant or model built from it (M1b task 33). A
+any schema and carried by the type, union variant or model built from it (M1b task 33). Each
+schema's overrides have one carrier: the type built from it, else the union variant it is, else
+none, and then they are `Config/NotYetHonoured`; this single-carrier rule is UNCONFIRMED (D38), since
+only where an override may stand is researched (Q14). A
 `typescript` `type_name` on a declared model renames it in TypeScript; every other TypeScript
 override is refused, owner F7 (M2). An override nothing can carry, such as one on a string
-property, is `Config/NotYetHonoured`: an Error for a `typescript` entry, else a Note. On an
+property, is `Config/NotYetHonoured`: an Error for an entry of a generated target (`typescript`
+today), else a Note. On an
 operation it is `OAS/ExtensionMisplaced`, because no source places it there (erratum 33-R1,
 ruling R14). A `type_name` is PascalCased with the SDK's casing, so
 `custom_casings` and the initialisms win (UNCONFIRMED, M76).

@@ -146,7 +146,8 @@ digest scheme raises `Security/DigestAuthNotSupported` (Warning) and is skipped 
 each refused as `securityScheme` or `multipleSecuritySchemes`, and acceptance 2–5 ([pending work](../05-roadmap/pending-work.md) §2).
 Ruling P12-b: a config in which no option supplies every scheme of any one alternative of some written
 operation's effective security (its own `security`, else the root list; `{}` or an empty list needs none)
-is refused as `securityScheme`, because the client would send no credential. A scheme name the spec does
+is refused as `securityScheme`, because the client would send no credential (UNCONFIRMED, D38: Stainless
+may build such a config as a credential-less SDK). A scheme name the spec does
 not define stays in its alternative and raises `Security/SchemeNotFound` at that list (ruling P12-d).
 
 **M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). Ruling P12, recorded
@@ -158,6 +159,12 @@ credential options are all `nullable` sends nothing in its tests (ruling P12-c).
 SDK's comment on a non-Latin-1 basic credential under `disable_base64` lacks its UNCONFIRMED label and
 has no generate-time diagnostic, and `disable_base64` on a bearer or API-key scheme is refused without
 a cited source (task 42; [pending work](../05-roadmap/pending-work.md) §2).
+
+**M1b final fix wave** (2026-11-04). The P12-b refusal shape is located at `client_settings.opts`,
+and its message's three-operation example cut and its once-per-scheme list are tested. Refusing
+`disable_base64` beside a bearer token or an API key is labelled UNCONFIRMED (D38) in code as well as
+here. The non-Latin-1 note under `disable_base64` keeps its UNCONFIRMED label on this page only: a
+label must not ship into a customer's SDK runtime file.
 
 ---
 

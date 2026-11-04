@@ -66,6 +66,20 @@ names the tasks it binds and says what it costs if it turns out wrong.
 | R34 | 40 | After Task 30: a request body with `properties` beside `additionalProperties` is still reported as `jsonBodyWithoutFields` (F19), because `buildParamsDeclaration` has no extras. Task 40 writes it with Task 30's `IndexSignatureService`, or keeps it reported. Task 40 also tests a model-typed positional parameter in the request scope (deferred from Task 29). | None. |
 | R35 | 31–48 | After Task 30: generated declarations must compile for a consumer whose tsconfig is only `{ "strict": true }` (so `skipLibCheck` is off and `exactOptionalPropertyTypes` is off), as well as under the SDK's own flags. Every acceptance and acme compile runs both. The published Anthropic 0.85.0 declarations meet this bar. The consumer keeps the `lib` the SDK runtime needs (its `Promise` and `Headers`), as any consumer of a fetch-based SDK must. | A form valid only under the SDK's flags is refused until M2. |
 
+## Amendments
+
+Dated record of the changes made to this page after its first version (2026-11-03, `77103c4`). The
+rows above are left as they stand; git keeps each version (M1b final review M11).
+
+| Date | Change | Commit |
+|---|---|---|
+| 2026-11-03 | R31 and R32 added, for the Task 27 interface changes. | `004d5a8` |
+| 2026-11-03 | R33 added, for the Task 28 hand-off to Tasks 29 and 30. | `76400ba` |
+| 2026-11-03 | R34 added, for request bodies with extra properties. | `2933412` |
+| 2026-11-03 | R35 added, the plain-strict consumer compile bar. | `d026fb6` |
+| 2026-11-03 | R35 clarified in place: the consumer keeps the `lib` the SDK runtime needs (its `Promise` and `Headers`). | `8570005` |
+| 2026-11-04 | R8 edited in place: Task 36 either uses the fingerprint or deletes it, with a dated note that it deleted `fingerprintSchema` and matches a listed schema by `$ref` and pointer, never by shape. | `f8c3cbe` |
+
 ## Related
 
 - [M1b types plan v1](m1b-types-plan-v1.md), [appendix](m1b-types-appendix-v1.md),

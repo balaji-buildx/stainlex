@@ -64,12 +64,13 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
     of an inline copy) or as a bare schema name; both forms are UNCONFIRMED (ruling R9). The schema it
     names renders as the model at every `$ref` to it and where it is written inline; a copy it does
     not list keeps its own type. An entry is looked up without following a `$ref`. A JSONPath or
-    JMESPath entry, an entry whose node is itself a `$ref` (its fix names the schema it refers to)
-    and an alias's entry are `Config/NotYetHonoured` (Error); an entry that names nothing, or a node
-    that is not a schema, is `Model/NotFound` (Error); none of them is read (M1b task 36, ruling
-    T36-a). Two
-    models that cover one schema, by their own reference or a `deduplicate` entry, are
-    `Model/DuplicateDefinition`, and the first holds the schema's uses.
+    JMESPath entry, a schema entry whose node is itself a `$ref` (its fix names the target when the
+    target is a schema) and an alias's entry are `Config/NotYetHonoured` (Error); an entry that names
+    nothing, or a node that is not at a schema's place even when it is a `$ref`, is `Model/NotFound`
+    (Error); none of them is read (M1b task 36, ruling T36-a). An entry's fragment is
+    percent-decoded once (M1b final fix wave). Two models that cover one schema, by their own
+    reference or a `deduplicate` entry, are `Model/DuplicateDefinition`, and the first holds the
+    schema's uses.
   - `force_generation` emits a model no endpoint uses.
   - `force_params_generation` does the same for the params form. It is read into the SDK model
     (`isParamsForced`); no target writes a params form of a model yet, so TypeScript output does not
@@ -254,9 +255,12 @@ TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
   wins"). Within one word only the first letter is re-cased (`iOSDevice` is `IOSDevice`);
 - models declared under a subresource are read (M1b task 31, superseding rulings M41 and M43), at any
   depth, named by their config key with no ancestor prefix. Only `<resource>.<model>` is cited for an
-  alias `to`, a `param_model` and an `x-stainless-model` path; the nested spelling
-  `<resource>.<subresource>.<model>` that stainlex accepts for all three is UNCONFIRMED (D38, ruling
-  T31-a/b);
+  alias `to`, a `param_model` and an `x-stainless-model` path: `$resource.$model` for `to` and
+  `param_model` in the [config reference for resources](../03-stainless-reference/config-reference-resources.md),
+  and a dotted `resource.model` for `x-stainless-model` in the
+  [extensions reference](../03-stainless-reference/openapi-extensions.md), each citing its Stainless
+  page with its retrieval date. The nested spelling `<resource>.<subresource>.<model>` that stainlex
+  accepts for all three appears in neither, so it is UNCONFIRMED (D38, ruling T31-a/b);
 - the four V1/V2 differences that no source pins yet (task 17's rulings above).
 
 **M1b status** (2026-11-04, task 48, `in-progress`, ruling M74). All five acceptance criteria pass, acceptance 5 the two
