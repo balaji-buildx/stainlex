@@ -278,6 +278,12 @@ an `anyOf` of the model and `null`) is written as a type alias of it, `export ty
 
 The four V1/V2 differences no source pins stay as task 17 ruled (Q11, M75).
 
+**M1b close, review** (2026-11-04, task 48 fix round 1). The alias form for a lone `allOf` part is a
+choice for the user ([Q33](../06-decisions/open-questions.md)): an `allOf` with a model entry is
+observed as `interface X extends Model`, so `interface OnlyCard extends Card {}` is the other
+candidate. An `anyOf` of a model and `null` stays `Card | null`. Two declared models whose aliases lead
+back to each other are refused as `aliasCycle`, owner F21 (M2).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F3](f03-editions.md), [F5](f05-openapi-transforms.md)

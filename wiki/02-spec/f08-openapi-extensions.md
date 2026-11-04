@@ -198,14 +198,16 @@ Still to build:
 - the `x-stainless-pagination-property` keys other than `purpose` on a spec schema, and
   request-body Terraform attributes (F13, F29).
 
-**M1b status** (2026-11-04, task 48, `in-progress`, ruling M74). Acceptance 2 and 3 pass, and so does
-acceptance 1's SDK-model half. Its output half now holds in TypeScript for the extensions whose owners
+**M1b status** (2026-11-04, task 48, `in-progress`, ruling M74). Acceptance 2 and 3 pass. Acceptance 4
+passes at the SDK-model level (`f8-acceptance-4`), the standard D31 sets for a criterion that needs
+Go and the one F6 acceptance 4 is held to; it is re-checked on Go output with F23.
+Acceptance 1's SDK-model half passes too. Its output half now holds in TypeScript for the extensions whose owners
 M1b built: the auth keyword (F11, task 42), the pagination property in a scheme (F13, task 43), the
 empty object, sent default and filled constant (F19, task 39), the array suffix on an inline item and
 `x-stainless-naming` `type_name` (F21 and F7, task 33), and the deprecation message (task 34). What
 holds F8 at `in-progress`, with its owner:
-- acceptance 4, which needs the Go target ([F23](f23-go.md), phase 2);
-- acceptance 1's output half for the carried-only extensions: Go (F23), Terraform
+- acceptance 1's output half for the carried-only extensions, proven at the SDK-model level (D31)
+  and re-checked on each target's output: Go ([F23](f23-go.md)), Terraform
   ([F29](f29-terraform.md)), snippets ([F36](f36-code-samples.md)) and examples
   ([F45](f45-docs-site.md));
 - `x-stainless-param: false`, and a string `x-stainless-param` that names nothing: F8 (M2);

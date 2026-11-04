@@ -191,6 +191,10 @@ is claimed yet; the shapes refused with owner F21 (M2) (`httpMethod`, `unsafeLoc
 `intersection`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`,
 `nestingDepth`); and parameter descriptions after the `Path param:` prefix ([pending work](../05-roadmap/pending-work.md) §2).
 
+**M1b close, review** (2026-11-04, task 48 fix round 1). A type alias cycle between declared models
+(`type A = B; type B = A | null`, TS2456) is refused as `aliasCycle`, owner F21 (M2), name to confirm.
+The lone-`allOf` alias form waits on the user's choice ([Q33](../06-decisions/open-questions.md)).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

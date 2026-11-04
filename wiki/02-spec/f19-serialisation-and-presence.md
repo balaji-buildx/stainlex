@@ -177,6 +177,15 @@ model.
 - A path parameter whose schema has no type stays `unknown` in the signature and is encoded as its text, `encodeURIComponent(String(value))`.
 - A path parameter that is a list or an object is refused (`pathParameterType`, owner F19 (M2)), because a URL segment is one scalar and no source gives a serialisation. Proposed name for the kind, to confirm: `pathParameterType`.
 
+**M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). The benchmark build's
+generated `src/` did not compile: the five errors were path parameters, a nullable enum and an untyped
+one, not query parameters (ruling P10). They are fixed, with the UNCONFIRMED choices the path-typing
+note above records, and a list, object, list or object model, or union with such a variant as a path
+parameter is refused as `pathParameterType`, owner F19 (M2) (ruling P10-a; merged as 01d2fd6). Add to
+what the Task 48 note leaves: `pathParameterType` (M2). A `content`-serialised path parameter is still
+neither reported nor refused; a header parameter is refused whatever its serialisation (owner F10,
+F19 (M2)) ([pending work](../05-roadmap/pending-work.md) §2).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F7](f07-models-and-naming.md), [F8](f08-openapi-extensions.md),

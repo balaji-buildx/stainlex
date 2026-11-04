@@ -149,6 +149,16 @@ operation's effective security (its own `security`, else the root list; `{}` or 
 is refused as `securityScheme`, because the client would send no credential. A scheme name the spec does
 not define stays in its alternative and raises `Security/SchemeNotFound` at that list (ruling P12-d).
 
+**M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). Ruling P12, recorded
+above, is merged (91cc376): a config whose options supply no alternative of a written operation's
+security is refused as `securityScheme`, and an undefined scheme name raises `Security/SchemeNotFound`.
+Parked for M2, owner F11 and F20: generated test clients set only required options, so a client whose
+credential options are all `nullable` sends nothing in its tests (ruling P12-c). The M0 end-to-end case
+4b relies on that gap and needs a new trigger once it is fixed (ruling P12-e). Also for M2: the shipped
+SDK's comment on a non-Latin-1 basic credential under `disable_base64` lacks its UNCONFIRMED label and
+has no generate-time diagnostic, and `disable_base64` on a bearer or API-key scheme is refused without
+a cited source (task 42; [pending work](../05-roadmap/pending-work.md) §2).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)

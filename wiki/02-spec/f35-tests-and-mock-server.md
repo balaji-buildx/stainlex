@@ -137,11 +137,17 @@ reaches the `generated` branch unnoticed.
 SDK's 18 generated tests pass against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). No `f35-acceptance-N` test exists yet. Left,
 owner F35: the shapes refused as `scalarComposition` and `testValue` (M2); test values from examples
 (M2); a required property that refers back to a model being filled, which is left out of the test
-value with no finding (M2); a scalar composition that only a request body composes (M2); and the
-array test value the pruned benchmark build writes as `{}`, whose fix is in progress (ruling P9;
-[pending work](../05-roadmap/pending-work.md) §1).
+value with no finding (M2); a scalar composition that only a request body composes (M2).
 
 **M1b composition refusals** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). The test-value rule for an `allOf` is stainlex's own, since no Stainless source gives one. Besides scalars, a composition of lists only is one list (merged items, largest `minItems`, smallest `maxItems`); and a composition no object literal can satisfy is refused, never written as `{}`: a list beside own properties, two unions of non-objects, a list beside a union, lists whose items share no value or are not all scalars. All are recorded as `scalarComposition` (owner F35 (M2)), a name that now covers more than scalars and is to be renamed once the user picks one.
+
+**M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). The array and composition
+test values the pruned benchmark build wrote as `{}` are fixed (rulings P9 and P9-a, merged as
+01d2fd6), as the composition note above records: a composition of lists is one list, and one no value
+satisfies is refused as `scalarComposition`. The benchmark's TypeScript lint step passes since. Still
+left for M2, owner F35: the kinds above, test values from examples, the required self-reference and
+the body-only scalar composition ([pending work](../05-roadmap/pending-work.md) §2); and, with F11 and F20, a client whose credential options
+are all `nullable` sends nothing in its generated tests (ruling P12-c, [pending work](../05-roadmap/pending-work.md) §2).
 
 ---
 

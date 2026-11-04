@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-04 (M1b close, task 48)
+status: living list, updated 2026-11-04 (M1b close, task 48 and its fix round 1)
 ---
 
 # Pending work by phase
@@ -35,8 +35,8 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - M75/M76: the shipped fallbacks.
 - [ ] Decide whether to push or merge `m1-pipeline`. It is local only.
 - [ ] At the M1b stop: the items the M1b ledgers flag for the user, among them the rewrite of F7
-  acceptance 2 (task 33), ruling T38-a (the plan's `queryEncoding` field removed) and each task's names
-  to confirm.
+  acceptance 2 (task 33), ruling T38-a (the plan's `queryEncoding` field removed), the form of a lone
+  `allOf` model ([Q33](../06-decisions/open-questions.md)) and each task's names to confirm.
 
 ### Engineering
 - [ ] The M1a final whole-branch review on the most capable model, then one fix wave and a scoped
@@ -102,10 +102,12 @@ M1b's items landed in tasks 25–48 on `m1-pipeline` (2026-11-02 to 2026-11-04);
 records where each one went. Its whole-branch final review is still to run (§0). What M1b left for
 later is in §2 and on each feature page's **M1b status** note.
 
-- [ ] The large-spec benchmark's final numbers. The harness is built (task 47) and its numbers are
-  provisional ([benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md)). The pruned build
-  still fails at the TypeScript lint step on array test values written as `{}`; that test-value fix
-  (ruling P9, F35) is in progress, and the numbers are re-run once it lands.
+- [ ] The large-spec benchmark's final numbers, which the controller fills in on the
+  [benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md) from a serial run. The fixes the
+  run waited on are merged: the array and composition test values (rulings P9 and P9-a, F35), the path
+  parameter typing and the lint diagnostic's head of the tsc output (P10 and P10-a, F19), both in
+  01d2fd6; and the refusal of a client that supplies no required credential, with undefined scheme
+  names (P12, F11), in 91cc376.
 
 ---
 
@@ -117,7 +119,18 @@ later is in §2 and on each feature page's **M1b status** note.
   (`x-stainless-useDefault`) on declared-model and composed types are not checked against the model,
   so an enum model's default is sent unchecked.
 - [ ] F19: a path parameter serialised with `content` is neither reported nor refused; the
-  `contentSerialisedQuery` refusal covers query parameters only (Task 38 re-review).
+  `contentSerialisedQuery` refusal covers query parameters only (Task 38 re-review). A header
+  parameter is refused whatever its serialisation (owner F10, F19 (M2)), so its `content` matters only
+  once header parameters are written.
+- [ ] F19 (M2, ruling P10-a): a path parameter that is a list, an object, a list or object model, or a
+  union with such a variant, refused as `pathParameterType`.
+- [ ] F21: no resource type reaches the root `src/index.ts` (ruling T31-c, Task 31); the reference
+  SDK's root exports are F21's public surface.
+- [ ] F11 (task 42): the shipped SDK's comment on a non-Latin-1 basic credential under
+  `disable_base64` lacks its UNCONFIRMED label and has no generate-time diagnostic; and
+  `disable_base64` on a bearer or API-key scheme is refused without a cited source.
+- [ ] F13: the `<pkg>/pagination` consumer test resolves the package through tsconfig `paths`, because
+  the writer emits no `package.json` for that fixture (Task 43).
 - [ ] F21 (moved from M1b): the SDK model carries no parameter descriptions, so a params field's doc
   comment is its `Path param:`, `Query param:` or `Body param:` prefix alone, where the reference SDK
   writes the description after it; and a rename rule for params fields whose local name is reserved
