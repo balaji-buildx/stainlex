@@ -3,7 +3,6 @@ import {
   type IMediaTypeModel,
   type IMethodModel,
   type IModelDefinition,
-  type IParameterModel,
   isJsonMediaType,
   isParamsField,
   isPositionalArgument,
@@ -15,6 +14,11 @@ import {
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
+import {
+  isParamsDestructured,
+  listBoundFields,
+  listParamsLocations,
+} from '../constants/params-argument.constant.js';
 import { paramsArgumentByLocation } from '../constants/params-argument-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
@@ -290,7 +294,7 @@ export class MethodShapeService {
   private listParameterShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
     const { parameters } = method;
     const sentLocations = [
-      ...this.typeDeclarationService.listParamsLocations(parameters, method.paramsComposedModels),
+      ...listParamsLocations(parameters, method.paramsComposedModels),
       ...parameters
         .filter((parameter) => !isParamsField(parameter))
         .map(({ location }) => location),
@@ -325,7 +329,7 @@ export class MethodShapeService {
     const freeNames = this.listFreeArgumentNames(method);
     const takenNames = new Set<string>();
     const shapes: IUnwritableShape[] = [];
-    for (const { name, specPointer } of [...positional, ...this.listBoundFields(method)]) {
+    for (const { name, specPointer } of [...positional, ...listBoundFields(method)]) {
       const local = this.typeScriptNamingService.toCamelCase(name, casing);
       const isReserved = reservedLocalNames.has(local) && !freeNames.includes(local);
       if (isReserved || takenNames.has(local)) {
@@ -343,39 +347,14 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists the params fields a destructured `params` argument binds to locals: each path field, each
-   * query field beside a body, and each renamed field. None when the argument is not destructured.
-   */
-  private listBoundFields(method: IMethodModel): IParameterModel[] {
-    const fields = this.typeDeclarationService.listParamsFields(method.parameters);
-    const locations = this.typeDeclarationService.listParamsLocations(
-      method.parameters,
-      method.paramsComposedModels,
-    );
-    if (!this.typeDeclarationService.isParamsDestructured(locations, fields)) {
-      return [];
-    }
-    const hasBody = locations.includes(ParameterLocation.body);
-    return fields.filter(
-      ({ location, name, wireName }) =>
-        location === ParameterLocation.path ||
-        (hasBody && location === ParameterLocation.query) ||
-        name !== wireName,
-    );
-  }
-
-  /**
    * Lists the names a method's own code would use that this method leaves free: `params`, `body`
    * and `query` when the params argument is neither of them and is not destructured.
    */
   private listFreeArgumentNames(method: IMethodModel): string[] {
     const fields = this.typeDeclarationService.listParamsFields(method.parameters);
-    const locations = this.typeDeclarationService.listParamsLocations(
-      method.parameters,
-      method.paramsComposedModels,
-    );
+    const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
     const [location] = locations;
-    if (this.typeDeclarationService.isParamsDestructured(locations, fields)) {
+    if (isParamsDestructured(locations, fields)) {
       return [];
     }
     const argument = location === undefined ? null : paramsArgumentByLocation.get(location);

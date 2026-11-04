@@ -13,6 +13,10 @@ import {
   mixedParamsArgument,
   paramsArgumentByLocation,
 } from '../constants/params-argument-names.constant.js';
+import {
+  isParamsDestructured,
+  listParamsLocations,
+} from '../constants/params-argument.constant.js';
 import { anyMediaHeaders, isJsonResponseIgnored } from '../constants/ignored-response.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
@@ -277,10 +281,7 @@ export class ResourceMethodService {
    * field travels there, else `params`, which the request destructures.
    */
   private resolveParamsArgument(subject: string, method: IMethodModel): string | null {
-    const locations = this.parts.typeDeclarationService.listParamsLocations(
-      method.parameters,
-      method.paramsComposedModels,
-    );
+    const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
     const [location] = locations;
     if (location === undefined) {
       return null;
@@ -290,7 +291,7 @@ export class ResourceMethodService {
         candidate !== ParameterLocation.path && !paramsArgumentByLocation.has(candidate),
     );
     const fields = this.parts.typeDeclarationService.listParamsFields(method.parameters);
-    const argument = this.parts.typeDeclarationService.isParamsDestructured(locations, fields)
+    const argument = isParamsDestructured(locations, fields)
       ? mixedParamsArgument
       : paramsArgumentByLocation.get(location);
     if (unplaced.length > 0 || argument === undefined) {

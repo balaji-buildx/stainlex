@@ -6,13 +6,13 @@ import {
   type IPropertyModel,
   isParamsField,
   isParameterRequiredInSignature,
-  ParameterLocation,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { listParamsLocations } from '../constants/params-argument.constant.js';
 import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
 import { arrayTypeName, mapTypeName } from '../constants/reserved-type-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
@@ -254,44 +254,6 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Lists where a params object's fields travel: the places of its params fields
-   * (`listParamsFields`), and the body when it composes models. The one place every writer rule
-   * about the params argument reads them from.
-   *
-   * @param parameters - the method's parameters; positional ones are not params fields.
-   * @param composedModels - the models the body composes, `IMethodModel.paramsComposedModels`.
-   * @returns each location once, in first-seen order; empty when there is no params object.
-   */
-  listParamsLocations(
-    parameters: readonly IParameterModel[],
-    composedModels: readonly IModelTypeReference[],
-  ): ParameterLocation[] {
-    return [
-      ...new Set([
-        ...this.listParamsFields(parameters).map(({ location }) => location),
-        ...(composedModels.length > 0 ? [ParameterLocation.body] : []),
-      ]),
-    ];
-  }
-
-  /**
-   * Whether the params argument is destructured in the method: its fields travel in more than one
-   * place, one of them builds the path, or one is renamed (`IParameterModel.name`), so it is sent
-   * under its wire name.
-   *
-   * @param locations - `listParamsLocations`.
-   * @param fields - `listParamsFields`.
-   * @returns `true` for a destructured `params` argument; `false` for `body` or `query`.
-   */
-  isParamsDestructured(
-    locations: readonly ParameterLocation[],
-    fields: readonly IParameterModel[],
-  ): boolean {
-    const isRenamed = fields.some(({ name, wireName }) => name !== wireName);
-    return locations.length > 1 || locations.includes(ParameterLocation.path) || isRenamed;
-  }
-
-  /**
    * Declares a method's params type as an exported interface, extending the models its body
    * composes, or as a type alias of the intersection when an interface cannot extend them.
    *
@@ -312,7 +274,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     const source = {
       properties: this.toParamsProperties(
         parameters,
-        this.listParamsLocations(parameters, composedModels).length > 1,
+        listParamsLocations(parameters, composedModels).length > 1,
       ),
       additionalProperties: null,
       composedModels,

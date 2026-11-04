@@ -14,6 +14,7 @@ import {
   mixedParamsArgument,
   queryArgument,
 } from '../constants/params-argument-names.constant.js';
+import { listBoundFields, listParamsLocations } from '../constants/params-argument.constant.js';
 import type { IRequestEntryContext } from '../interfaces/i-request-entry-context.js';
 import type { IRequestFills } from '../interfaces/i-request-fills.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
@@ -156,9 +157,10 @@ export class RequestEntryService {
   }
 
   /**
-   * Writes the destructuring and the options of a `params` argument: with a body the query fields
-   * are bound to locals and go in `query`, and the rest is the `body`; without one the renamed query
-   * fields are bound and the rest is the `query`.
+   * Writes the destructuring and the options of a `params` argument. The fields bound to locals are
+   * `listBoundFields`, the rule the local-name refusal reads: with a body the query fields are bound
+   * and go in `query`, and the rest is the `body`; without one the renamed query fields are bound
+   * and the rest is the `query`.
    */
   private renderMixedEntries(
     method: IMethodModel,
@@ -166,12 +168,14 @@ export class RequestEntryService {
     fills: IRequestFills,
     { casing, isParamsRequired }: IRequestEntryContext,
   ): [string[], string[]] {
-    const pathBindings = this.renderBindings(fields, ParameterLocation.path, casing);
-    const queryBindings = this.renderBindings(fields, ParameterLocation.query, casing);
+    const boundFields = listBoundFields(method);
+    const pathBindings = this.renderBindings(boundFields, ParameterLocation.path, casing);
+    const queryBindings = this.renderBindings(boundFields, ParameterLocation.query, casing);
     const queryFields = fields.filter(({ location }) => location === ParameterLocation.query);
-    const hasBody =
-      method.paramsComposedModels.length > 0 ||
-      fields.some(({ location }) => location === ParameterLocation.body);
+    const boundQueryFields = queryFields.filter((field) => boundFields.includes(field));
+    const hasBody = listParamsLocations(method.parameters, method.paramsComposedModels).includes(
+      ParameterLocation.body,
+    );
     const source = isParamsRequired ? 'params' : 'params ?? {}';
     const destructure = (names: readonly string[]): string[] => [
       `const { ${names.join(', ')} } = ${source};`,
@@ -181,7 +185,7 @@ export class RequestEntryService {
         destructure([...pathBindings, ...queryBindings, '...body']),
         [
           ...this.renderEntry(queryArgument, null, [
-            ...this.renderLocalEntries(queryFields, casing),
+            ...this.renderLocalEntries(boundQueryFields, casing),
             ...fills.query,
           ]),
           ...this.renderEntry(bodyArgument, bodyArgument, fills.body),
@@ -189,19 +193,17 @@ export class RequestEntryService {
       ];
     }
     const hasQuery = queryFields.length > 0;
-    const renamedFields = queryFields.filter(({ name, wireName }) => name !== wireName);
     const queryDefaults = this.renderDefaults(
-      queryFields.filter((field) => !renamedFields.includes(field)),
+      queryFields.filter((field) => !boundQueryFields.includes(field)),
       ({ name }) => this.renderMember(queryArgument, name, false),
     );
-    const renamedBindings = this.renderBindings(renamedFields, ParameterLocation.query, casing);
     return [
-      destructure(hasQuery ? [...pathBindings, ...renamedBindings, '...query'] : pathBindings),
+      destructure(hasQuery ? [...pathBindings, ...queryBindings, '...query'] : pathBindings),
       [
         ...this.renderEntry(queryArgument, hasQuery ? queryArgument : null, [
           ...fills.query,
           ...queryDefaults,
-          ...this.renderLocalEntries(renamedFields, casing),
+          ...this.renderLocalEntries(boundQueryFields, casing),
         ]),
         ...this.renderEntry(bodyArgument, fills.wholeBodyLocal, fills.body),
       ],
