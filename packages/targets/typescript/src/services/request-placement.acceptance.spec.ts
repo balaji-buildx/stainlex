@@ -490,7 +490,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(
       requireShape(
         typeScriptWriter.findUnwritableShapes(model),
-        UnwritableShapeKind.unsafeLocalName,
+        UnwritableShapeKind.duplicateParamsField,
       ),
     ).toMatchObject({
       owner: 'F21 (M2)',

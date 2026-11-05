@@ -279,7 +279,7 @@ export class MethodParameterService {
     const { propertyExtensionService } = this.parts;
     const schemaLocation = this.locateParameterSchema(specPointer, contentMediaType);
     const schemaPointer = this.parts.specPointerService.format(schemaLocation);
-    const type = this.dropPathNull(
+    const type = this.toNonNullablePathType(
       this.parts.typeReferenceService.buildTypeReference(
         propertyExtensionService.applyParameterEmptyObject(parameter, resolved, context),
         context,
@@ -327,7 +327,7 @@ export class MethodParameterService {
    * @param location - where the parameter travels.
    * @returns the type, with `isNullable` cleared for a path parameter.
    */
-  private dropPathNull(type: TypeReference, location: ParameterLocation): TypeReference {
+  private toNonNullablePathType(type: TypeReference, location: ParameterLocation): TypeReference {
     return location === ParameterLocation.path ? { ...type, isNullable: false } : type;
   }
 

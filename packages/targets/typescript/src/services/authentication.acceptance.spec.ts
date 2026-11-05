@@ -381,9 +381,12 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
     const shape = requireShape(
       typeScriptWriter.findUnwritableShapes(model),
-      UnwritableShapeKind.securityScheme,
+      UnwritableShapeKind.misplacedAuthKey,
     );
     expect(shape.description).toContain('x-stainless-auth');
+    expect(typeScriptWriter.findUnwritableShapes(model).map(({ kind }) => kind)).not.toContain(
+      UnwritableShapeKind.unsupportedSecurityScheme,
+    );
   });
 
   it.each([
@@ -405,7 +408,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
     const shape = requireShape(
       typeScriptWriter.findUnwritableShapes(model),
-      UnwritableShapeKind.securityScheme,
+      UnwritableShapeKind.unsupportedSecurityScheme,
     );
     expect(shape.owner).toBe('F11 (M2)');
   });

@@ -23,8 +23,10 @@ export enum UnwritableShapeKind {
   namingOverride = 'namingOverride',
   /** Params sent in a header or a cookie. */
   paramsLocation = 'paramsLocation',
-  /** A params field or argument whose local name is reserved, already used in the method or taken, or two params fields of one name. */
+  /** A params field or argument whose local name is reserved, or already used in the method or by another argument. */
   unsafeLocalName = 'unsafeLocalName',
+  /** Two params fields of one name, as a field renamed by `x-stainless-param` to another field's name. */
+  duplicateParamsField = 'duplicateParamsField',
   /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',
   /**
@@ -47,12 +49,21 @@ export enum UnwritableShapeKind {
   /** A client method named like another member of the client. */
   clientMemberCollision = 'clientMemberCollision',
   /**
-   * A security scheme the target cannot send (OAuth2, or an API key outside a header), an
-   * `x-stainless-auth` key on a kind of scheme it does not apply to, or written operations whose
-   * required credentials no client option supplies (P12-b). A digest scheme is skipped with a
-   * Warning, not refused.
+   * A security scheme whose credentials the target cannot send: only bearer, basic and header API
+   * keys are written (OAuth2 and an API key outside a header are refused). A digest scheme is
+   * skipped with a Warning, not refused.
    */
-  securityScheme = 'securityScheme',
+  unsupportedSecurityScheme = 'unsupportedSecurityScheme',
+  /**
+   * An `x-stainless-auth` key on a scheme it does not apply to (`scheme_keyword` beside an API key,
+   * `disable_base64` beside anything but basic), which the writer would drop silently.
+   */
+  misplacedAuthKey = 'misplacedAuthKey',
+  /**
+   * Written operations that need credentials no client option supplies (P12-b). A client option
+   * bound to a digest scheme does not count, since digest is not written for TypeScript.
+   */
+  missingCredentialOption = 'missingCredentialOption',
   /** More than one security scheme under per-endpoint security. */
   multipleSecuritySchemes = 'multipleSecuritySchemes',
   /** A client with no environment, so no default base URL. */
@@ -63,10 +74,11 @@ export enum UnwritableShapeKind {
   nestingDepth = 'nestingDepth',
   /**
    * An `allOf` that no one test value satisfies: scalars with no common value, a scalar beside
-   * another part, lists whose items cannot be narrowed to one, a list beside own properties, or
-   * parts that are not all objects, lists or scalars.
+   * another part, lists whose items cannot be narrowed to one, a list beside own properties, two
+   * unions of non-objects, or parts that are not all objects, lists or scalars. Its parts may be
+   * lists or non-object parts, not only scalars.
    */
-  scalarComposition = 'scalarComposition',
+  unsatisfiableComposition = 'unsatisfiableComposition',
   /** A union whose every variant the config or the spec excludes from the target. */
   emptyUnion = 'emptyUnion',
   /**

@@ -252,7 +252,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
       'refused-scalar-compositions',
     );
     const refused = (subject: string, specPointer: string, reason: string): IUnwritableShape => ({
-      kind: UnwritableShapeKind.scalarComposition,
+      kind: UnwritableShapeKind.unsatisfiableComposition,
       specPointer,
       configKeyPath: null,
       owner: 'F35 (M2)',

@@ -133,7 +133,7 @@ export class ClientShapeService {
       );
     return [
       toUnwritableShape(
-        UnwritableShapeKind.securityScheme,
+        UnwritableShapeKind.missingCredentialOption,
         first.specPointer,
         `client ${client.className}: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}. Schemes with no option: ${missing.join(', ')}. Bind a client option to each scheme of one alternative with client_settings.opts.<name>.auth: { security_scheme: <scheme> }`,
         'client_settings.opts',
@@ -154,12 +154,11 @@ export class ClientShapeService {
   }
 
   /**
-   * Lists what about one security scheme the writer cannot send: OAuth2 credentials, an API key
-   * outside a header, and an `x-stainless-auth` key that applies to a kind of scheme it does not
-   * (`scheme_keyword` on an API key, `disable_base64` beside anything but basic), which would be
-   * dropped. An API key in the query is documented, but no TypeScript output was found to follow,
-   * so it stays refused (UNCONFIRMED, D38). A digest scheme is skipped, with
-   * `Security/DigestAuthNotSupported`, so it is not listed.
+   * Lists what about one security scheme the writer cannot send: OAuth2 credentials and an API key
+   * outside a header (`unsupportedSecurityScheme`), and an `x-stainless-auth` key that applies to a
+   * kind of scheme it does not (`misplacedAuthKey`), which would be dropped. An API key in the query
+   * is documented, but no TypeScript output was found to follow, so it stays refused (UNCONFIRMED,
+   * D38). A digest scheme is skipped, with `Security/DigestAuthNotSupported`, so it is not listed.
    */
   private listSchemeShapes(scheme: ISecuritySchemeModel): IUnwritableShape[] {
     if (scheme.kind === SecuritySchemeKind.digest) {
@@ -179,15 +178,15 @@ export class ClientShapeService {
     return [
       ...(isWritten
         ? []
-        : [`${credentials}; only bearer, basic and header API-key credentials are written`]),
+        : [
+            toUnwritableShape(
+              UnwritableShapeKind.unsupportedSecurityScheme,
+              scheme.specPointer,
+              `security scheme ${scheme.name}: ${credentials}; only bearer, basic and header API-key credentials are written`,
+            ),
+          ]),
       ...this.listMisplacedAuthKeys(scheme),
-    ].map((reason) =>
-      toUnwritableShape(
-        UnwritableShapeKind.securityScheme,
-        scheme.specPointer,
-        `security scheme ${scheme.name}: ${reason}`,
-      ),
-    );
+    ];
   }
 
   /**
@@ -199,13 +198,17 @@ export class ClientShapeService {
    * source says what Stainless does with it there. Refusing is the P1-safe reading, since writing
    * the SDK would drop the key silently.
    */
-  private listMisplacedAuthKeys(scheme: ISecuritySchemeModel): string[] {
+  private listMisplacedAuthKeys(scheme: ISecuritySchemeModel): IUnwritableShape[] {
     const isKeywordMisplaced =
       scheme.kind === SecuritySchemeKind.apiKey && scheme.authKeyword !== null;
     const isBase64Misplaced = scheme.kind !== SecuritySchemeKind.basic && scheme.isBase64Disabled;
     return isKeywordMisplaced || isBase64Misplaced
       ? [
-          'x-stainless-auth applies to http schemes only (scheme_keyword) and to basic only (disable_base64)',
+          toUnwritableShape(
+            UnwritableShapeKind.misplacedAuthKey,
+            scheme.specPointer,
+            `security scheme ${scheme.name}: x-stainless-auth applies to http schemes only (scheme_keyword) and to basic only (disable_base64)`,
+          ),
         ]
       : [];
   }

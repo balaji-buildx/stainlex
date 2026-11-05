@@ -377,7 +377,7 @@ export class MethodShapeService {
         ? []
         : [
             shape(
-              UnwritableShapeKind.unsafeLocalName,
+              UnwritableShapeKind.duplicateParamsField,
               `parameters ${first.wireName} and ${wireName} would both be the params field '${name}'`,
               specPointer,
             ),

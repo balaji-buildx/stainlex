@@ -387,7 +387,7 @@ describe('TypeScriptWriter', () => {
 
     expect(findShapes(oauth2Model)).toEqual([
       {
-        kind: UnwritableShapeKind.securityScheme,
+        kind: UnwritableShapeKind.unsupportedSecurityScheme,
         specPointer: '/components/securitySchemes/BearerAuth',
         configKeyPath: null,
         owner: 'F11 (M2)',

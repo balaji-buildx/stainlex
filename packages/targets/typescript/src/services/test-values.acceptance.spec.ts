@@ -142,7 +142,7 @@ describe('test values that respect the spec (F35, D41)', () => {
         'parameter crossed_bounds of method items.list: crossed_bounds is a schema of type integer whose bounds leave no value a test can send',
       ),
       {
-        kind: UnwritableShapeKind.scalarComposition,
+        kind: UnwritableShapeKind.unsatisfiableComposition,
         specPointer: '/paths/~1items/get/parameters/3',
         configKeyPath: null,
         owner: 'F35 (M2)',
@@ -150,7 +150,7 @@ describe('test values that respect the spec (F35, D41)', () => {
           "parameter disjoint_lists of method items.list: its list parts' items conflict: its enums and constants share no value, so no test value satisfies every part",
       },
       {
-        kind: UnwritableShapeKind.scalarComposition,
+        kind: UnwritableShapeKind.unsatisfiableComposition,
         specPointer: '/paths/~1items/get/parameters/4',
         configKeyPath: null,
         owner: 'F35 (M2)',
@@ -158,7 +158,7 @@ describe('test values that respect the spec (F35, D41)', () => {
           'parameter list_with_fields of method items.list: a list is composed with own properties, so no test value satisfies every part',
       },
       {
-        kind: UnwritableShapeKind.scalarComposition,
+        kind: UnwritableShapeKind.unsatisfiableComposition,
         specPointer: '/paths/~1items/get/parameters/5',
         configKeyPath: null,
         owner: 'F35 (M2)',

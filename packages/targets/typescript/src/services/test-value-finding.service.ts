@@ -14,7 +14,7 @@ import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writ
  */
 export class TestValueFindingService {
   /**
-   * Records a composition no one value satisfies as a `scalarComposition` finding when the finder
+   * Records a composition no one value satisfies as an `unsatisfiableComposition` finding when the finder
    * runs this render, and writes `{}`, which no test uses. The caller has already resolved the
    * composition (`ComposedTypeService.resolveScalarComposition`), so its refusal is used as given
    * rather than resolved again. A test being written throws instead: the finder refuses the shape
@@ -37,7 +37,7 @@ export class TestValueFindingService {
     }
     findings.shapes.push(
       toUnwritableShape(
-        UnwritableShapeKind.scalarComposition,
+        UnwritableShapeKind.unsatisfiableComposition,
         findings.specPointer,
         `${findings.subject}: ${reason}, so no test value satisfies every part`,
       ),

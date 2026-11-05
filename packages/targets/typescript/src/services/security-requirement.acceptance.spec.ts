@@ -152,12 +152,12 @@ async function buildWithDiagnostics(variant: IRequirementVariant): Promise<IRequ
  * Lists the security shapes the TypeScript writer refuses a model with.
  *
  * @param model - the SDK model.
- * @returns the `securityScheme` shapes.
+ * @returns the `missingCredentialOption` shapes.
  */
 function listSecurityShapes(model: ISdkModel): IUnwritableShape[] {
   return typeScriptWriter
     .findUnwritableShapes(model)
-    .filter(({ kind }) => kind === UnwritableShapeKind.securityScheme);
+    .filter(({ kind }) => kind === UnwritableShapeKind.missingCredentialOption);
 }
 
 describe('a client that supplies no credential an operation requires (F11)', () => {
