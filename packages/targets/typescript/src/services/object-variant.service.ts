@@ -77,6 +77,7 @@ export class ObjectVariantService {
         undeclared.includes(property.wireName) ? { ...property, isRequired: true } : property,
       ),
       additionalProperties: source.additionalProperties,
+      isClosed: source.isClosed || variant.isClosed,
       composedModels: [...source.composedModels, ...variant.composedModels],
       unmergedTypes: [
         ...source.unmergedTypes.filter((_type, index) => index !== unionIndex),
@@ -108,6 +109,7 @@ export class ObjectVariantService {
       kind: TypeReferenceKind.object,
       properties: [],
       additionalProperties: null,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [own, variant],
       objectConstraints: null,

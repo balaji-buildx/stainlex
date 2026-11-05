@@ -78,6 +78,7 @@ function buildModel(
     resourcePath: ['cards'],
     properties,
     additionalProperties: null,
+    isClosed: false,
     composedModels: [],
     unmergedTypes: [],
     objectConstraints: null,
@@ -106,6 +107,7 @@ const inlineObject: IObjectTypeReference = {
   isEmptyObject: false,
   properties: [property('card', model('Card'), true)],
   additionalProperties: null,
+  isClosed: false,
   composedModels: [],
   unmergedTypes: [],
   objectConstraints: null,
@@ -183,6 +185,7 @@ describe('TypePositionService and the types written in a position (F7, F21)', ()
     const source = {
       properties: [],
       additionalProperties: null,
+      isClosed: false,
       composedModels: [model('Card')],
       unmergedTypes: [],
       objectConstraints: null,

@@ -32,6 +32,13 @@ export interface IModelDefinition {
    * when it is absent or `false` (D41).
    */
   additionalProperties: TypeReference | null;
+  /**
+   * Whether `additionalProperties: false` closes the model: on its own schema, or on an `allOf` entry
+   * merged into it, which closes the model to the names that entry declares and so, at least, to
+   * the names `properties` lists (D3 I3). Read so a target can tell whether a value with a property
+   * the object does not declare is refused; the written types do not change with it.
+   */
+  isClosed: boolean;
   /** The declared models the schema's `allOf` composes into it, in `allOf` order (F7). */
   composedModels: readonly IModelTypeReference[];
   /** The parts of the schema no object can merge, as `IObjectTypeReference.unmergedTypes` (F7). */

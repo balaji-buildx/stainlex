@@ -415,6 +415,26 @@ describe('object keywords carried for test values (T4, T5, T6)', () => {
     ]);
   });
 
+  it('marks an object closed by its own additionalProperties: false or a merged allOf entry’s, and not otherwise (D3 I3)', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, properties: { own: { $ref: '#/components/schemas/Own' }, merged: { $ref: '#/components/schemas/Merged' }, open: { $ref: '#/components/schemas/Open' } } }",
+        [
+          '    Own: { type: object, additionalProperties: false, properties: { a: { type: string } } }',
+          '    Merged: { allOf: [{ type: object, additionalProperties: false, properties: { a: { type: string } } }, { type: object, properties: { b: { type: string } } }] }',
+          '    Open: { type: object, properties: { a: { type: string } } }',
+        ],
+      ),
+      buildConfig(),
+    );
+
+    expect(['own', 'merged', 'open'].map((name) => findParameterType(build, name))).toMatchObject([
+      { isClosed: true },
+      { isClosed: true },
+      { isClosed: false },
+    ]);
+  });
+
   it('reads not: {required} as a forbidden set, on a variant and in an allOf entry', async () => {
     const build = await buildInlineSdkModel(
       buildSpec(

@@ -24,6 +24,7 @@ const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
   properties: [],
   additionalProperties: null,
+  isClosed: false,
   composedModels: [],
   unmergedTypes: [],
   objectConstraints: null,
@@ -125,6 +126,7 @@ export class ObjectModelService {
         ownAdditionalProperties ??
         parts.find((part) => part.additionalProperties !== null)?.additionalProperties ??
         null,
+      isClosed: schema.additionalProperties === false || parts.some((part) => part.isClosed),
       composedModels: parts.flatMap((part) => part.composedModels),
       unmergedTypes: parts.flatMap((part) => part.unmergedTypes),
       objectConstraints: this.objectConstraintService.buildConstraints(schema, context),

@@ -79,6 +79,7 @@ function buildObject(properties: readonly IPropertyModel[]): IObjectTypeReferenc
     kind: TypeReferenceKind.object,
     properties,
     additionalProperties: null,
+    isClosed: false,
     composedModels: [],
     unmergedTypes: [],
     objectConstraints: null,

@@ -213,6 +213,7 @@ describe('TestValueService', () => {
           { wireName: 'body', type: text, isRequired: true, description: null, ...carriedNone },
         ],
         additionalProperties: null,
+        isClosed: false,
         composedModels: [],
         unmergedTypes: [],
         objectConstraints: null,
@@ -313,6 +314,7 @@ describe('TestValueService', () => {
       kind: TypeReferenceKind.object,
       properties: [property('id', true)],
       additionalProperties: null,
+      isClosed: false,
       composedModels: [
         { kind: TypeReferenceKind.model, name: 'Base', isNullable: false, isEmptyObject: false },
       ],
@@ -622,6 +624,7 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
       kind: TypeReferenceKind.object,
       properties: [],
       additionalProperties: null,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [
         constrained(PrimitiveKind.string, 'email', {}),
@@ -726,6 +729,7 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
       kind: TypeReferenceKind.object,
       properties: [],
       additionalProperties: null,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [
         constrained(PrimitiveKind.number, null, { minimum: 0.5 }),
@@ -786,6 +790,7 @@ describe('TestValueService: required values with no finite value (T44)', () => {
         },
       ],
       additionalProperties: null,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [],
       objectConstraints: null,
@@ -833,6 +838,7 @@ describe('TestValueService: required values with no finite value (T44)', () => {
         },
       ],
       additionalProperties: null,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [],
       objectConstraints: null,

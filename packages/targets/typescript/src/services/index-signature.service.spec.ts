@@ -52,6 +52,7 @@ const emptyObject: IObjectTypeReference = {
   isEmptyObject: false,
   properties: [],
   additionalProperties: null,
+  isClosed: false,
   composedModels: [],
   unmergedTypes: [],
   objectConstraints: null,
@@ -91,6 +92,7 @@ function buildSignatureCode(
       label: 'its own properties',
       properties,
       additionalProperties: extras,
+      isClosed: false,
       valueTypes: [],
       typeScope: scope,
     },
@@ -142,6 +144,7 @@ describe('IndexSignatureService', () => {
         ...emptyObject,
         properties: [buildProperty('id', text, true)],
         additionalProperties: text,
+        isClosed: false,
       }),
     ).toBe(false);
     expect(indexSignatureService.isMap(emptyObject)).toBe(false);
@@ -154,6 +157,7 @@ describe('IndexSignatureService', () => {
       resourcePath: ['things'],
       properties: [],
       additionalProperties: text,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [],
       objectConstraints: null,

@@ -155,6 +155,7 @@ function mapOf(valueType: TypeReference): TypeReference {
     kind: TypeReferenceKind.object,
     properties: [],
     additionalProperties: valueType,
+    isClosed: false,
     composedModels: [],
     unmergedTypes: [],
     objectConstraints: null,

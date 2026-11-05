@@ -97,6 +97,7 @@ const objectOf = (
   composedModels: [],
   unmergedTypes: [],
   objectConstraints,
+  isClosed: false,
   isNullable: false,
   isEmptyObject: false,
   nestedName: null,
@@ -251,6 +252,13 @@ describe('TestValueMatchService (T8b)', () => {
       service.matches(objectValue('key'), objectOf([], primitive(PrimitiveKind.integer)), scope),
     ).toBe(false);
     expect(service.matches(objectValue('key'), objectOf([]), scope)).toBe(true);
+  });
+
+  it('refuses an entry a closed object does not declare (D3 I3)', () => {
+    const closed = { ...objectOf([property('name', true)]), isClosed: true };
+
+    expect(service.matches(objectValue('name', 'tag'), closed, scope)).toBe(false);
+    expect(service.matches(objectValue('name'), closed, scope)).toBe(true);
   });
 
   it('checks the object keywords: counts, alternatives one of which a oneOf takes, and forbidden sets', () => {

@@ -12,10 +12,16 @@ import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 /** The object fields of a declared model whose schema is not an object, or an alias: none. */
 const noObjectFields: Pick<
   IObjectTypeReference,
-  'properties' | 'additionalProperties' | 'composedModels' | 'unmergedTypes' | 'objectConstraints'
+  | 'properties'
+  | 'additionalProperties'
+  | 'isClosed'
+  | 'composedModels'
+  | 'unmergedTypes'
+  | 'objectConstraints'
 > = {
   properties: [],
   additionalProperties: null,
+  isClosed: false,
   composedModels: [],
   unmergedTypes: [],
   objectConstraints: null,
@@ -163,7 +169,8 @@ export class ModelDefinitionService {
         nonObjectType: aliased,
       };
     }
-    const { additionalProperties, composedModels, unmergedTypes, objectConstraints } = type;
+    const { additionalProperties, isClosed, composedModels, unmergedTypes, objectConstraints } =
+      type;
     const properties = this.parts.nestedTypeNamingService.nameNestedProperties(
       type.properties,
       scope,
@@ -171,6 +178,7 @@ export class ModelDefinitionService {
     return {
       properties,
       additionalProperties,
+      isClosed,
       composedModels,
       unmergedTypes,
       objectConstraints,

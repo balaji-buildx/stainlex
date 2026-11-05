@@ -126,6 +126,7 @@ const composedLists = (...lists: IArrayTypeReference[]): IObjectTypeReference =>
   kind: TypeReferenceKind.object,
   properties: [],
   additionalProperties: null,
+  isClosed: false,
   composedModels: [],
   unmergedTypes: lists,
   objectConstraints: null,

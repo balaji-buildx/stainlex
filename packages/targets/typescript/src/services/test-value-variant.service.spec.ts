@@ -115,6 +115,7 @@ const objectOf = (
   composedModels: [],
   unmergedTypes,
   objectConstraints: null,
+  isClosed: false,
   isNullable: false,
   isEmptyObject: false,
   nestedName: null,
@@ -193,6 +194,7 @@ const holding = (child: TypeReference): IObjectTypeReference => ({
     },
   ],
   additionalProperties: null,
+  isClosed: false,
   composedModels: [],
   unmergedTypes: [],
   objectConstraints: null,
@@ -352,6 +354,28 @@ describe('a oneOf test value matches one variant alone (T8b)', () => {
     ]);
 
     expect(render(body, 'configuration')).toBe("{ target: 'ip' }");
+  });
+
+  it('keeps a value a closed variant refuses, which an open one would also match (D3 I3)', () => {
+    const named = [property('name', text(), true)];
+    const union = unionOf(true, objectOf([...named, property('tag', text(), true)]), {
+      ...objectOf(named),
+      isClosed: true,
+    });
+
+    expect(render(union, 'value')).toBe("{ name: 'name', tag: 'tag' }");
+    expect(
+      render(
+        {
+          ...union,
+          variants: union.variants.map((variant) => ({
+            ...variant,
+            type: { ...variant.type, isClosed: false },
+          })),
+        },
+        'value',
+      ),
+    ).toBe("{ name: 'name' }");
   });
 
   it('judges a parameter as the text the mock coerces it from, so 0 matches a string too (D3 I2)', () => {

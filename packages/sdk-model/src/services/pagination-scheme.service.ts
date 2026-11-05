@@ -294,6 +294,7 @@ export class PaginationSchemeService {
         kind: TypeReferenceKind.object,
         properties,
         additionalProperties: null,
+        isClosed: false,
         composedModels: [],
         unmergedTypes: [],
         objectConstraints: null,

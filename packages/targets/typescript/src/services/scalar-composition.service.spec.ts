@@ -45,6 +45,7 @@ const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
   properties: [],
   additionalProperties: null,
+  isClosed: false,
   composedModels: [],
   unmergedTypes: [],
   objectConstraints: null,

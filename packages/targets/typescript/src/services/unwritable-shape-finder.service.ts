@@ -151,6 +151,7 @@ export class UnwritableShapeFinderService {
     const paramsSource = {
       properties: typeDeclarationService.toParamsProperties(fields),
       additionalProperties: null,
+      isClosed: false,
       composedModels: paramsComposedModels,
       unmergedTypes: [],
       objectConstraints: null,

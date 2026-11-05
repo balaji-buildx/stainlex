@@ -9,5 +9,10 @@ import type { IObjectTypeReference } from '@stainlex/sdk-model';
  */
 export type IComposedTypeSource = Pick<
   IObjectTypeReference,
-  'properties' | 'additionalProperties' | 'composedModels' | 'unmergedTypes' | 'objectConstraints'
+  | 'properties'
+  | 'additionalProperties'
+  | 'isClosed'
+  | 'composedModels'
+  | 'unmergedTypes'
+  | 'objectConstraints'
 >;

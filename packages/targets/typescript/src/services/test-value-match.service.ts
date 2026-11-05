@@ -28,7 +28,8 @@ import type { TypePositionService } from './type-position.service.js';
  * match one variant of a `oneOf` alone does. Whatever cannot be judged is accepted: an `unknown`, a
  * format of no known shape (`formatShapePatterns`), a pattern that does not compile, a model that is
  * not found or is entered again without the value going deeper, the typed extra properties of an
- * object that composes other parts, and a `oneOf` nested in a variant, read as an `anyOf`. A
+ * object that composes other parts, and a `oneOf` nested in a variant, read as an `anyOf`. A closed
+ * object (`isClosed`) refuses a property it does not declare. A
  * `readOnly` property is not required, because the mock spec drops it from `required` (T3). A
  * parameter is judged as the text the mock coerces (D3 I2). Stateless and deterministic (P3).
  * Stainlex's own reading, UNCONFIRMED against Stainless and against Steady.
@@ -161,8 +162,9 @@ export class TestValueMatchService {
   }
 
   /**
-   * Checks the entries no property declares against `additionalProperties`, only for an object that
-   * composes no other part, whose own properties are then all it declares.
+   * Checks the entries no property declares: none may be there when the object is closed (D3 I3),
+   * and each must satisfy a typed `additionalProperties`, only for an object that composes no other
+   * part, whose own properties are then all it declares.
    */
   private areExtrasHeld(
     value: ITestObjectValue,
@@ -170,14 +172,17 @@ export class TestValueMatchService {
     matchScope: ITestValueMatchScope,
   ): boolean {
     const { additionalProperties, properties } = source;
-    const isOwnOnly = source.composedModels.length === 0 && source.unmergedTypes.length === 0;
-    if (additionalProperties === null || !isOwnOnly) {
-      return true;
-    }
     const declared = properties.map(({ wireName }) => wireName);
-    return value.entries
-      .filter(({ wireName }) => !declared.includes(wireName))
-      .every((entry) => this.matches(entry.value, additionalProperties, matchScope));
+    const extras = value.entries.filter(({ wireName }) => !declared.includes(wireName));
+    const isOwnOnly = source.composedModels.length === 0 && source.unmergedTypes.length === 0;
+    if (source.isClosed) {
+      return extras.length === 0;
+    }
+    return (
+      additionalProperties === null ||
+      !isOwnOnly ||
+      extras.every((entry) => this.matches(entry.value, additionalProperties, matchScope))
+    );
   }
 
   /**

@@ -265,6 +265,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
         listParamsLocations(parameters, composedModels).length > 1,
       ),
       additionalProperties: null,
+      isClosed: false,
       composedModels,
       unmergedTypes: [],
       objectConstraints: null,

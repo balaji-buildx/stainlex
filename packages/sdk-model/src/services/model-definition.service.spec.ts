@@ -380,6 +380,7 @@ describe('ModelDefinitionService', () => {
         resourcePath: ['accounts'],
         description: null,
         additionalProperties: null,
+        isClosed: false,
         composedModels: [],
         unmergedTypes: [],
         objectConstraints: null,

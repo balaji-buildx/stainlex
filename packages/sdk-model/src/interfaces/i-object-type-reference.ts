@@ -25,6 +25,13 @@ export interface IObjectTypeReference {
    * for `true`, `null` when it is absent or `false`. With no `properties`, the object is a map.
    */
   additionalProperties: TypeReference | null;
+  /**
+   * Whether `additionalProperties: false` closes the object: on its own schema, or on an `allOf` entry
+   * merged into it, which closes the object to the names that entry declares and so, at least, to
+   * the names `properties` lists (D3 I3). Read so a target can tell whether a value with a property
+   * the object does not declare is refused; the written types do not change with it.
+   */
+  isClosed: boolean;
   /** The declared models an `allOf` composes into this object, in `allOf` order. */
   composedModels: readonly IModelTypeReference[];
   /**

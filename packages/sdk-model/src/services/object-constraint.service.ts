@@ -193,6 +193,7 @@ export class ObjectConstraintService {
       kind: TypeReferenceKind.object,
       properties: [],
       additionalProperties: null,
+      isClosed: false,
       composedModels: [{ ...type, isNullable: false }],
       unmergedTypes: [],
       objectConstraints: { ...noObjectConstraints, composedRequired: names },
