@@ -119,6 +119,7 @@ const unionOf = (...types: TypeReference[]): IUnionTypeReference => ({
   kind: TypeReferenceKind.union,
   variants: types.map(unionVariant),
   discriminatorProperty: null,
+  isExclusive: false,
   isNullable: false,
   namingOverrides: [],
 });
@@ -226,6 +227,7 @@ describe('TestValueService', () => {
       kind: TypeReferenceKind.union,
       variants: [variant('Image', 'image'), variant('Text', 'text')],
       discriminatorProperty: 'kind',
+      isExclusive: false,
       isNullable: false,
       namingOverrides: [],
     };
@@ -264,6 +266,7 @@ describe('TestValueService', () => {
         },
       ],
       discriminatorProperty: null,
+      isExclusive: false,
       isNullable: false,
       namingOverrides: [],
     };
@@ -357,6 +360,7 @@ describe('TestValueService', () => {
           },
         ],
         discriminatorProperty: null,
+        isExclusive: false,
         isNullable: false,
         namingOverrides: [],
       };
@@ -447,6 +451,7 @@ describe('TestValueService', () => {
           kind: TypeReferenceKind.union,
           variants,
           discriminatorProperty: null,
+          isExclusive: false,
           isNullable: false,
           namingOverrides: [],
         });
@@ -642,6 +647,7 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
       kind: TypeReferenceKind.union,
       variants: [],
       discriminatorProperty: null,
+      isExclusive: false,
       isNullable: false,
       namingOverrides: [],
     };

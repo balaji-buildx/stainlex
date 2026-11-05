@@ -140,6 +140,7 @@ export class UnionModelService {
         this.buildVariant(schema, variant, discriminatorProperty, context),
       ),
       discriminatorProperty,
+      isExclusive: schema.oneOf !== undefined,
       isNullable,
       namingOverrides: [],
     };

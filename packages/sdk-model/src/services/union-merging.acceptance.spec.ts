@@ -13,10 +13,13 @@ const fixtureDirectory = new URL(
 );
 
 /** Builds the union fixture's spec with one of its configs. */
-async function buildUnionFixture(configName: string): Promise<IInlineBuild> {
+async function buildUnionFixture(
+  configName: string,
+  rewriteSpec: (spec: string) => string = (spec) => spec,
+): Promise<IInlineBuild> {
   const read = (name: string): string =>
     readFileSync(fileURLToPath(new URL(name, fixtureDirectory)), 'utf8');
-  return buildInlineSdkModel(read('union-openapi.yml'), read(configName));
+  return buildInlineSdkModel(rewriteSpec(read('union-openapi.yml')), read(configName));
 }
 
 /** Finds the union a `Payment` property of the fixture is typed as. */
@@ -99,5 +102,16 @@ describe('normalizer v1 merges the variants of a $ref’d union (F7, D42)', () =
       { parentNames: ['Payment'], name: 'GooglePay' },
       { parentNames: ['Payment'], name: 'Voucher' },
     ]);
+  });
+
+  it('keeps a merged union exclusive when either union is a oneOf, the stricter reading (T8a)', async () => {
+    const anyOfOuter = await buildUnionFixture('union-v1.stainless.yml', (spec) =>
+      spec.replace(
+        'How the payment is made.\n      oneOf:',
+        'How the payment is made.\n      anyOf:',
+      ),
+    );
+
+    expect(findMethodUnion(anyOfOuter).isExclusive).toBe(true);
   });
 });

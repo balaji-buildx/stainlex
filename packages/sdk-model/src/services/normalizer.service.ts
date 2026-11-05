@@ -136,7 +136,7 @@ export class NormalizerService {
    * @param context - the schema context, whose `sharedTypes` is `null` under V1.
    * @param jsonPointer - the pointer of the union's schema, which locates the V1 finding.
    * @returns under V1, the union whose variants that `$ref` a union are replaced by that union's
-   *   variants, in place, nullable when any merged union was, after raising
+   *   variants, in place, nullable when any merged union was and exclusive when any is, after raising
    *   `Schema/NormalizerV1Difference` once at the union; under V2, or when no variant `$ref`s a union,
    *   the type unchanged. A merged variant keeps its discriminator value only when both unions are
    *   discriminated by the same property.
@@ -170,10 +170,12 @@ export class NormalizerService {
       this.reportMergedNamingOverrides(variant, variantPointers[index] ?? jsonPointer, context);
       return this.mergeVariants(variant.type, type.discriminatorProperty);
     });
-    const isNullable =
-      type.isNullable ||
-      type.variants.some((variant) => this.isReferencedUnion(variant) && variant.type.isNullable);
-    return { ...type, variants, isNullable };
+    const merged = type.variants.flatMap((variant) =>
+      this.isReferencedUnion(variant) ? [variant.type] : [],
+    );
+    const isNullable = type.isNullable || merged.some((union) => union.isNullable);
+    const isExclusive = type.isExclusive || merged.some((union) => union.isExclusive);
+    return { ...type, variants, isNullable, isExclusive };
   }
 
   /** Whether a variant `$ref`s a union, so V1 merges that union's variants into the enclosing one. */

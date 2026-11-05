@@ -312,6 +312,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       kind: TypeReferenceKind.union,
       variants: [],
       discriminatorProperty: null,
+      isExclusive: false,
       isNullable: false,
       namingOverrides: [],
     };
@@ -338,6 +339,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         },
       ],
       discriminatorProperty: null,
+      isExclusive: false,
       isNullable: false,
       namingOverrides: [],
     };
@@ -389,6 +391,7 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
         },
       ],
       discriminatorProperty: null,
+      isExclusive: false,
       isNullable: false,
       namingOverrides: [],
     };

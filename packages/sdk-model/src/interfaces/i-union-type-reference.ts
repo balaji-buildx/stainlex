@@ -16,6 +16,12 @@ export interface IUnionTypeReference {
   variants: readonly IUnionVariantModel[];
   /** The `discriminator.propertyName`, or `null` when the union has no discriminator. */
   discriminatorProperty: string | null;
+  /**
+   * Whether a value must match exactly one variant: `true` for a `oneOf`, `false` for an `anyOf`
+   * (T8a). A union normalizer V1 merges a `$ref`'d union into is exclusive when either union is, the
+   * stricter of the two readings, so a value that satisfies it satisfies the spec as written.
+   */
+  isExclusive: boolean;
   /** Whether `null` is also a valid value: the schema's own nullability, or a `null` variant. */
   isNullable: boolean;
   /**

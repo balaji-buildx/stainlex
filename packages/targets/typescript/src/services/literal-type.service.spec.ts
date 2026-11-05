@@ -58,6 +58,7 @@ function buildUnion(...types: readonly TypeReference[]): IUnionTypeReference {
       namingOverrides: [],
     })),
     discriminatorProperty: null,
+    isExclusive: false,
     isNullable: false,
     namingOverrides: [],
   };

@@ -165,6 +165,7 @@ describe('ScalarCompositionService', () => {
         namingOverrides: [],
       })),
       discriminatorProperty: null,
+      isExclusive: false,
       isNullable: false,
       namingOverrides: [],
     });

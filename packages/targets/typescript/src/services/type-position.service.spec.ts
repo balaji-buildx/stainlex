@@ -146,6 +146,7 @@ describe('TypePositionService and the types written in a position (F7, F21)', ()
         },
       ],
       discriminatorProperty: null,
+      isExclusive: false,
       isNullable: false,
       namingOverrides: [],
     };

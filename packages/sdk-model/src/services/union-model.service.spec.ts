@@ -181,6 +181,13 @@ describe('UnionModelService', () => {
     });
   });
 
+  it('marks a oneOf exclusive and an anyOf not, so a test value can match one variant only (T8a)', async () => {
+    const oneOf = await typeUnion({ oneOf: [{ type: 'string' }, { type: 'integer' }] });
+    const anyOf = await typeUnion({ anyOf: [{ type: 'string' }, { type: 'integer' }] });
+
+    expect([oneOf.type, anyOf.type]).toMatchObject([{ isExclusive: true }, { isExclusive: false }]);
+  });
+
   it('a variant that is itself a union raises no missing-property warning', async () => {
     const { findings } = await typeUnion({
       oneOf: [cardReference, { title: 'Either', oneOf: [cardReference, bankReference] }],
