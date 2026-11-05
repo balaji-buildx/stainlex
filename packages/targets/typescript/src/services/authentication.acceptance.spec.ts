@@ -348,12 +348,13 @@ describe('authentication in TypeScript (F11, F10)', () => {
   ])('lists %s for F11 (M2), whatever the edition', async (_label, schemes, options) => {
     const model = await buildModel({ schemes, options });
 
-    const shape = requireShape(
-      typeScriptWriter.findUnwritableShapes(model),
-      UnwritableShapeKind.multipleSecuritySchemes,
-    );
+    const shapes = typeScriptWriter.findUnwritableShapes(model);
+    const shape = requireShape(shapes, UnwritableShapeKind.duplicateAuthHeader);
     expect(shape.owner).toBe('F11 (M2)');
     expect(shape.description).toContain('same header');
+    expect(shapes.map(({ kind }) => kind)).not.toContain(
+      UnwritableShapeKind.multipleSecuritySchemes,
+    );
   });
 
   it('skips a digest scheme: no refusal, no header, and the SDK compiles', async () => {

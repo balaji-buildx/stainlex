@@ -32,7 +32,7 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  * breaks was never observed in a Stainless SDK; it is this writer's choice, the narrowest
  * signature that compiles.
  *
- * When no signature can compile, the composition is listed, not written, as an `intersection`
+ * When no signature can compile, the composition is listed, not written, as an `indexSignatureConflict`
  * (owner F21, M2): a composed model's own index that a property of the object does not fit (an
  * `allOf` of a base with string extras and an integer property), the object's widened signature
  * wider than a composed model's, and extras beside a part no object can merge, whose properties
@@ -86,14 +86,18 @@ export class IndexSignatureService {
    *
    * @param scope - the composition, its parts and where it is found.
    * @param renderer - writes the types.
-   * @returns one `intersection` shape per property or signature that does not fit an index a
+   * @returns one `indexSignatureConflict` shape per property or signature that does not fit an index a
    *   composed model declares, or one for extras beside a part no object can merge.
    */
   listConflictShapes(scope: IIndexConflictScope, renderer: ITypeRenderer): IUnwritableShape[] {
     const { subject, source, parts, specPointer } = scope;
     const { additionalProperties, unmergedTypes } = source;
     const toShape = (reason: string): IUnwritableShape =>
-      toUnwritableShape(UnwritableShapeKind.intersection, specPointer, `${subject}: ${reason}`);
+      toUnwritableShape(
+        UnwritableShapeKind.indexSignatureConflict,
+        specPointer,
+        `${subject}: ${reason}`,
+      );
     if (additionalProperties !== null && unmergedTypes.length > 0) {
       return [toShape('extra properties beside an allOf part no object can merge')];
     }

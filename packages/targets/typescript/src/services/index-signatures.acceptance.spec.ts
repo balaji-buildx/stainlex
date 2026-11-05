@@ -255,7 +255,7 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
       'contradiction.stainless.yml',
     );
     const describeShape = (specPointer: string, description: string): IUnwritableShape => ({
-      kind: UnwritableShapeKind.intersection,
+      kind: UnwritableShapeKind.indexSignatureConflict,
       specPointer,
       configKeyPath: null,
       owner: 'F21 (M2)',
@@ -289,6 +289,9 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
         'model UnmergedExtras: extra properties beside an allOf part no object can merge',
       ),
     ]);
+    expect(unwritableShapes.map(({ kind }) => kind)).not.toContain(
+      UnwritableShapeKind.intersection,
+    );
   });
 
   it('sends no extra keys in the generated tests', async () => {

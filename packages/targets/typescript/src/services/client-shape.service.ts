@@ -277,7 +277,7 @@ export class ClientShapeService {
     ];
     return repeated.map((name) =>
       toUnwritableShape(
-        UnwritableShapeKind.multipleSecuritySchemes,
+        UnwritableShapeKind.duplicateAuthHeader,
         null,
         `client ${client.className}: more than one security scheme writes the same header, ${name}`,
       ),

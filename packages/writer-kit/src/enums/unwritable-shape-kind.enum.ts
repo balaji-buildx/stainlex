@@ -30,6 +30,11 @@ export enum UnwritableShapeKind {
   /** An `allOf` composition whose parts declare one property with different types. */
   intersection = 'intersection',
   /**
+   * An index signature no widening can satisfy: a property or an index that does not fit the index
+   * signature a composed model declares, or extras beside an `allOf` part no object can merge.
+   */
+  indexSignatureConflict = 'indexSignatureConflict',
+  /**
    * Declared models written as type aliases of each other in a cycle, which TypeScript rejects
    * (TS2456).
    */
@@ -66,6 +71,11 @@ export enum UnwritableShapeKind {
   missingCredentialOption = 'missingCredentialOption',
   /** More than one security scheme under per-endpoint security. */
   multipleSecuritySchemes = 'multipleSecuritySchemes',
+  /**
+   * Two security schemes that would write the same HTTP header, compared case-insensitively (bearer
+   * and basic both write `Authorization`), so one credential would replace the other.
+   */
+  duplicateAuthHeader = 'duplicateAuthHeader',
   /** A client with no environment, so no default base URL. */
   noEnvironment = 'noEnvironment',
   /** No package name for the target, which its own tests import. */
