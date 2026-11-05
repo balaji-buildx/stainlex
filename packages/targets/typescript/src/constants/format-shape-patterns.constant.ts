@@ -14,7 +14,7 @@
 export const formatShapePatterns: ReadonlyMap<string, RegExp> = new Map([
   ['uuid', /^(?:urn:uuid:)?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i],
   ['date', /^\d{4}-\d{2}-\d{2}$/],
-  ['date-time', /^\d{4}-\d{2}-\d{2}[t ]\d{2}:\d{2}/i],
+  ['date-time', /^\d{4}-\d{2}-\d{2}[t\s]\d{2}:\d{2}/i],
   ['ipv4', /^\d{1,3}(?:\.\d{1,3}){3}$/],
   ['ipv6', /^[0-9a-f:.]*:[0-9a-f:.]*$/i],
   ['email', /^[^\s@]+@[^\s@]+$/],

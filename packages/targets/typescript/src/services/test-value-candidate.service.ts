@@ -18,12 +18,17 @@ import type { TypePositionService } from './type-position.service.js';
 
 /**
  * The characters appended to a string to take it outside another variant's pattern, in the order
- * tried: a space first, which a path carries as `%20`. None is `/`, `?`, `#` or `%`, which a URL
- * reads as structure. Stainlex's own list, UNCONFIRMED against Stainless.
+ * tried. A space comes last: a header value loses a trailing space on the way (D3 m1). None is `/`,
+ * `?`, `#` or `%`, which a URL reads as structure. Stainlex's own list, UNCONFIRMED against
+ * Stainless.
  */
-const outsideCharacters: readonly string[] = [' ', '-', '.', '_', '~', '0', 'a', 'A'];
+const outsideCharacters: readonly string[] = ['.', '~', '-', '_', '0', 'a', 'A', ' '];
 
-/** The key of the one entry a map is given so its value fits one variant alone. */
+/**
+ * The key of the one entry a map is given so its value fits one variant alone. Stainlex's own,
+ * UNCONFIRMED against Stainless. `propertyNames` is not modelled (`Unsupported/PropertyNames`), so on a
+ * map whose names have a pattern the key may be refused, which the matcher cannot see (D3 m3).
+ */
 const mapEntryKey = 'key';
 
 /**
@@ -114,7 +119,9 @@ export class TestValueCandidateService {
 
   /**
    * Lists a string variant's candidates: padded past each other variant's `maxLength`, then with a
-   * character appended that may fall outside each other variant's pattern.
+   * character appended that may fall outside each other variant's pattern, lengths counted by code
+   * point as a schema counts them (D3 m2). Only primitive variants are read as "other": a model that
+   * aliases a constrained string is not, and a value it also matches is left to U1.
    */
   private listTextCandidates(
     text: string,
@@ -131,16 +138,16 @@ export class TestValueCandidateService {
         ? [type.constraints ?? noValueConstraints]
         : [],
     );
+    const characters = Array.from(text);
     const padded = others.flatMap(({ maxLength }) =>
-      maxLength !== null && maxLength + 1 <= ownMaximum && text.length <= maxLength
-        ? [text.padEnd(maxLength + 1, 'x')]
+      maxLength !== null && maxLength + 1 <= ownMaximum && characters.length <= maxLength
+        ? [text + 'x'.repeat(maxLength + 1 - characters.length)]
         : [],
     );
     const hasOtherPattern = others.some(({ pattern }) => pattern !== null);
+    const kept = characters.length < ownMaximum ? text : characters.slice(0, -1).join('');
     const appended = hasOtherPattern
-      ? outsideCharacters.map((character) =>
-          text.length < ownMaximum ? `${text}${character}` : `${text.slice(0, -1)}${character}`,
-        )
+      ? outsideCharacters.map((character) => `${kept}${character}`)
       : [];
     return [...padded, ...appended].map((candidate) => ({
       kind: TestValueKind.scalar,
@@ -179,6 +186,11 @@ export class TestValueCandidateService {
   /**
    * Derives the one entry a map variant is given, its value the map's own, against a scratch
    * findings collector: `null` for a variant that is not a map, or whose value records a shape.
+   *
+   * @remarks
+   * This derives the map's item type once more than the m6 bound counts: a `oneOf` of maps whose
+   * item type is again a `oneOf` of maps costs two derivations per level (D3 m5). Rare, and left as
+   * is.
    */
   private deriveMapEntry(
     variantType: TypeReference,

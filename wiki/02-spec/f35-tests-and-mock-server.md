@@ -229,8 +229,9 @@ against Stainless (D41), and a fixed function of the schema in spec order (P3):
 stainlex's own, UNCONFIRMED against Stainless (D41), and a fixed function of the schema in spec order
 (P3):
 - **Structured values (T8a).** A test value is derived as structured JSON (scalar, list, object with
-  ordered entries keyed by wire name) and written as TypeScript last, so the written text is unchanged.
-  A part no object can merge whose value is an object is merged in by key rather than spread.
+  ordered entries keyed by wire name) and written as TypeScript last. The written text is unchanged,
+  except that a part no object can merge whose value is an object is merged in by key rather than
+  spread.
 - **One derivation per variant (m6).** Each variant of a union is derived once, against a scratch
   findings collector, and the chosen variant's findings are replayed rather than derived again, so
   nested unions whose variants all refuse cost one derivation per variant and level, not 2^depth.
@@ -252,3 +253,13 @@ stainlex's own, UNCONFIRMED against Stainless (D41), and a fixed function of the
 - **Untyped alternatives (D2-e).** An object whose `oneOf` or `anyOf` lists untyped `{required: [x]}`
   entries is filled as its properties with the first set (see the F7 note of the same date); it no
   longer blocks the target.
+- **Fix round 1 (D3 review).** A `oneOf` value merged into an object from a part (a union of declared
+  models beside the fields) keeps its entries when it is ambiguous, and the object carries its mark,
+  as does an object a declared model composes (I1, m4). A path, query, header or cookie parameter is
+  judged as the text the mock receives: Prism 5.16.0 validates parameters with ajv's `coerceTypes`
+  and bodies without it, so `0` for `oneOf[integer, string]` matches both and the string variant's
+  value is taken instead (I2); Steady's coercion is UNCONFIRMED. A closed object
+  (`additionalProperties: false`, F7 `isClosed`) refuses a property it does not declare, so a value
+  a closed variant refuses can be exclusive (I3). The character appended to leave another variant's
+  pattern is now a dot first and a space last (a header loses a trailing space), and lengths are
+  counted by code point.

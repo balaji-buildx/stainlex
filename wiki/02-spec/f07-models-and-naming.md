@@ -313,3 +313,9 @@ its properties and its type has no `& (unknown | unknown)`; the sets are carried
 variant and merged, so no written type changes. Both are stainlex's own readings, UNCONFIRMED against
 Stainless. The types change no written output; before D2-e such an object blocked the target as an
 `unsatisfiableComposition`.
+
+**2026-11-05 (D3 fix round 1, I3): closed objects.** An object type and a model definition carry
+`isClosed`: `true` when `additionalProperties: false` is on its own schema or on an `allOf` entry merged
+into it. Such an entry closes the object to its own names, so at least to the names `properties`
+lists, which is the reading a test value is judged by. No written type changes. Stainlex's own reading,
+UNCONFIRMED against Stainless; the name `isClosed` is provisional.

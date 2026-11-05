@@ -19,7 +19,9 @@ export interface IUnionTypeReference {
   /**
    * Whether a value must match exactly one variant: `true` for a `oneOf`, `false` for an `anyOf`
    * (T8a). A union normalizer V1 merges a `$ref`'d union into is exclusive when either union is, the
-   * stricter of the two readings, so a value that satisfies it satisfies the spec as written.
+   * stricter of the two readings, so a value that satisfies it satisfies the spec as written. It
+   * over-marks: of `oneOf[A, $ref anyOf[B, C]]`, a value matching B and C alone is valid but has no
+   * exclusive variant once flattened, so it is marked ambiguous (D3 m6).
    */
   isExclusive: boolean;
   /** Whether `null` is also a valid value: the schema's own nullability, or a `null` variant. */

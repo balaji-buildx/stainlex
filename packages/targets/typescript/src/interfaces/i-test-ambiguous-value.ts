@@ -18,7 +18,11 @@ export interface ITestAmbiguousValue {
   value: TestValue;
   /** The property or parameter the union's value is for. */
   name: string;
-  /** The variants `value` matches, by `IUnionVariantModel.name`, in spec order. */
+  /**
+   * The variants `value` may match, by `IUnionVariantModel.name`, in spec order: the matcher says
+   * "may" for what it cannot judge (an unknown format, a nested `oneOf`, a pattern that does not
+   * compile), so the mark means "not proven exclusive" (D3 m9).
+   */
   variantNames: readonly string[];
   /** What the value is for, as the findings name it (a parameter, a model), or `null` when none are collected. */
   subject: string | null;

@@ -312,10 +312,10 @@ describe('a oneOf test value matches one variant alone (T8b)', () => {
     expect(render({ ...appId, isExclusive: false }, 'app_id')).toBe("'app_id'");
   });
 
-  it('appends a character another variant’s pattern refuses, a space first (d1 database_id)', () => {
+  it('appends a character another variant’s pattern refuses, a dot first (d1 database_id, m1)', () => {
     const databaseId = unionOf(true, text(), text(null, '^[a-zA-Z0-9][a-zA-Z0-9_-]*$'));
 
-    expect(render(databaseId, 'database_id')).toBe("'database_id '");
+    expect(render(databaseId, 'database_id')).toBe("'database_id.'");
   });
 
   it('leaves out the optional entries that let another variant match too (dlp)', () => {
