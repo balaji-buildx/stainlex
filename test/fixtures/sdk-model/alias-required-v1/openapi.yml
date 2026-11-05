@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info: { title: Alias required API, version: 1.0.0 }
+paths:
+  /posts:
+    post:
+      operationId: createPost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [post, maybe]
+              properties:
+                post: { $ref: '#/components/schemas/CreatePost' }
+                maybe: { $ref: '#/components/schemas/NullablePost' }
+      responses:
+        '204': { description: Done. }
+components:
+  schemas:
+    CreatePost:
+      allOf:
+        - $ref: '#/components/schemas/Post'
+      required: [title]
+    NullablePost:
+      allOf:
+        - $ref: '#/components/schemas/Post'
+      nullable: true
+      required: [note]
+    Post:
+      type: object
+      properties:
+        title: { type: string }
+        note: { type: string }

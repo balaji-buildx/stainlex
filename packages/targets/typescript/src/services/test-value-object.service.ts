@@ -91,7 +91,8 @@ export class TestValueObjectService {
 
   /**
    * Writes a declared model, or its params model in a request scope: an object literal of its
-   * properties, or the value of the enum, constant, primitive or array it is a type alias of. A model already being filled further out
+   * properties, or the value of the enum, constant, primitive or array it is a type alias of
+   * (`renderDefinition`). A model already being filled further out
    * cannot be written again, so it is `null` (the value) when the reference allows that, else left
    * out.
    *
@@ -129,9 +130,28 @@ export class TestValueObjectService {
       modelsInProgress: [...scope.modelsInProgress, name],
       findings: this.locateFindings(scope.findings, definition),
     };
-    return definition.nonObjectType === null
+    return this.renderDefinition(definition, valueName, insideModel, discriminator);
+  }
+
+  /**
+   * Writes a declared model being filled: its object, the value of the type it aliases, or, for an
+   * alias of a model that requires names of it (`objectConstraints.composedRequired`, D2 N1), that
+   * model with those names required.
+   */
+  private renderDefinition(
+    definition: IModelDefinition,
+    valueName: string,
+    insideModel: ITestValueScope,
+    discriminator: IDiscriminatorSetting | null,
+  ): string | null {
+    const { nonObjectType } = definition;
+    if (nonObjectType?.kind === TypeReferenceKind.model && definition.objectConstraints !== null) {
+      const composing = { ...definition, composedModels: [nonObjectType] };
+      return this.renderObject(composing, valueName, insideModel, discriminator);
+    }
+    return nonObjectType === null
       ? this.renderObject(definition, valueName, insideModel, discriminator)
-      : scope.renderer.renderValue(definition.nonObjectType, valueName, insideModel);
+      : insideModel.renderer.renderValue(nonObjectType, valueName, insideModel);
   }
 
   /**

@@ -213,3 +213,27 @@ describe('keywords beside a lone allOf or a union of shared types, under normali
     expect(resource).toContain('target: ByHost | ByURL;');
   });
 });
+
+describe('a declared model that is a lone allOf of another model with a required beside it (D2 N1)', () => {
+  it.each(['alias-required-v1', 'alias-required-v2'])(
+    '%s: stays the alias D56 writes, nullable when the schema is, and its test value fills the required names',
+    async (directory) => {
+      const { unwritableShapes, files } = await buildFixture(directory);
+      const resource = files.find((file) => file.path === 'src/resources/posts.ts')?.content;
+      const test = files.find((file) => file.path === 'tests/api-resources/posts.test.ts')?.content;
+
+      expect(unwritableShapes).toEqual([]);
+      expect(resource).toContain('export type CreatePost = Post;');
+      expect(resource).toContain('export type NullablePost = Post | null;');
+      expect(test).toContain(
+        "await client.posts.create({ post: { title: 'title' }, maybe: { note: 'note' } });",
+      );
+    },
+  );
+
+  it('still refuses two such models that alias each other as aliasCycle', async () => {
+    const { unwritableShapes } = await buildFixture('alias-required-cycle');
+
+    expect(unwritableShapes.map(({ kind }) => kind)).toContain(UnwritableShapeKind.aliasCycle);
+  });
+});

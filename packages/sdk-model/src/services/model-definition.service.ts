@@ -3,8 +3,10 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
+import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { IModelDefinitionParts } from '../interfaces/i-model-definition-parts.js';
+import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 
 /** The object fields of a declared model whose schema is not an object, or an alias: none. */
@@ -105,6 +107,12 @@ export class ModelDefinitionService {
   /**
    * Builds a model's fields from its schema typed as a whole: an object's fields, or the type of a
    * schema that is not an object, which a writer must refuse rather than write as an empty model.
+   *
+   * @remarks
+   * A schema that is a lone `allOf` of another model with a `required` beside it is typed as an
+   * object composing that model (`ObjectConstraintService.requireProperties`). At a declared model's
+   * root it stays the alias D56 writes (`type X = Model`, `| null` when nullable), and the names it
+   * requires stay in `objectConstraints.composedRequired` for its test values (D2 N1).
    */
   private buildFields(
     declaredModel: IDeclaredModel,
@@ -136,6 +144,25 @@ export class ModelDefinitionService {
     if (type.kind !== TypeReferenceKind.object) {
       return { ...noObjectFields, nonObjectType: type };
     }
+    return this.buildObjectFields(type, scope);
+  }
+
+  /**
+   * Builds the fields of a declared model whose schema is an object, or keeps the alias of one that
+   * only composes a model to require names of it (`findRequiringAlias`).
+   */
+  private buildObjectFields(
+    type: IObjectTypeReference,
+    scope: INestedNamingScope,
+  ): Pick<IModelDefinition, keyof typeof noObjectFields | 'nonObjectType'> {
+    const aliased = this.findRequiringAlias(type);
+    if (aliased !== null) {
+      return {
+        ...noObjectFields,
+        objectConstraints: type.objectConstraints,
+        nonObjectType: aliased,
+      };
+    }
     const { additionalProperties, composedModels, unmergedTypes, objectConstraints } = type;
     const properties = this.parts.nestedTypeNamingService.nameNestedProperties(
       type.properties,
@@ -149,6 +176,30 @@ export class ModelDefinitionService {
       objectConstraints,
       nonObjectType: null,
     };
+  }
+
+  /**
+   * Finds the model an object only composes to require names of it (`composedRequired`): such an
+   * object at a declared model's root stays the alias D56 writes, nullable as the object is.
+   *
+   * @returns the model reference, or `null` for any other object.
+   */
+  private findRequiringAlias(type: IObjectTypeReference): IModelTypeReference | null {
+    const [onlyModel] = type.composedModels;
+    const required = type.objectConstraints?.composedRequired ?? [];
+    return onlyModel === undefined || !this.isOnlyComposition(type) || required.length === 0
+      ? null
+      : { ...onlyModel, isNullable: type.isNullable };
+  }
+
+  /** Whether an object is one composed model and nothing else: no field, no other part. */
+  private isOnlyComposition(type: IObjectTypeReference): boolean {
+    return (
+      type.composedModels.length === 1 &&
+      type.properties.length === 0 &&
+      type.additionalProperties === null &&
+      type.unmergedTypes.length === 0
+    );
   }
 
   /**
