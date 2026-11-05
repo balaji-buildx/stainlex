@@ -229,6 +229,22 @@ const nestRefusingUnions = (depth: number, isExclusive: boolean): TypeReference 
         namingOverrides: [],
       } satisfies IUnionTypeReference);
 
+/**
+ * An object nested `depth` deep, each level composing a union of two object variants that both
+ * refuse: one holding the next level down, which ends in a string no value matches, and one whose
+ * required property is that string (the union an object merges in, T7).
+ */
+const nestRefusingObjectUnions = (depth: number, isExclusive: boolean): TypeReference =>
+  depth === 0
+    ? refusedText
+    : objectOf([], null, [
+        unionOf(
+          isExclusive,
+          objectOf([property('child', nestRefusingObjectUnions(depth - 1, isExclusive), true)]),
+          objectOf([property('bad', refusedText, true)]),
+        ),
+      ]);
+
 describe('the cost of choosing a union variant (m6)', () => {
   let model: ISdkModel;
 
@@ -252,6 +268,22 @@ describe('the cost of choosing a union variant (m6)', () => {
       const refusals = vi.spyOn(testValueParts.testValueFindingService, 'recordValueRefusal');
 
       testValueService.renderValue(nestRefusingUnions(depth, isExclusive), 'value', context);
+
+      expect(refusals).toHaveBeenCalledTimes(depth + 1);
+    },
+  );
+
+  it.each([false, true])(
+    'derives each variant an object merges in once per level, so the cost is linear there too (exclusive: %s)',
+    (isExclusive) => {
+      const depth = 10;
+      const context: ITestValueContext = {
+        ...buildRequestContext(model, false),
+        findings: { shapes: [], subject: 'method things.create', specPointer: null },
+      };
+      const refusals = vi.spyOn(testValueParts.testValueFindingService, 'recordValueRefusal');
+
+      testValueService.renderValue(nestRefusingObjectUnions(depth, isExclusive), 'value', context);
 
       expect(refusals).toHaveBeenCalledTimes(depth + 1);
     },
