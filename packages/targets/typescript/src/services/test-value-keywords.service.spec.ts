@@ -191,6 +191,16 @@ describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
     ]);
   });
 
+  it('writes a lone allOf with a length beside it at that length (T2)', async () => {
+    const { text } = await renderBodyValue(
+      ["allOf: [{ $ref: '#/components/schemas/Identifier' }]", 'minLength: 32'],
+      false,
+      ['    Identifier: { type: string, maxLength: 32 }'],
+    );
+
+    expect(text).toBe(`'${'value'.padEnd(32, 'x')}'`);
+  });
+
   it('takes the next variant of a union whose first variant requires a name it does not declare (T2)', async () => {
     const { text, refusals } = await renderBodyValue(
       [
