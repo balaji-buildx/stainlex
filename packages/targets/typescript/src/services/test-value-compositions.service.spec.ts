@@ -17,6 +17,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
@@ -26,6 +27,7 @@ import { PatternValueService } from './pattern-value.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
 import { ScalarValueService } from './scalar-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
+import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -39,7 +41,7 @@ const composedTypeService = new ComposedTypeService(
   new IndexSignatureService(),
   new ScalarCompositionService(),
 );
-const service = new TestValueService({
+const parts: ITestValueParts = {
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   scalarValueService: new ScalarValueService(
     new LiteralTypeService(),
@@ -48,7 +50,8 @@ const service = new TestValueService({
   typePositionService,
   composedTypeService,
   testValueFindingService: new TestValueFindingService(),
-});
+};
+const service = new TestValueService(parts, new TestValueObjectService(parts));
 
 /** Builds the SDK model of the test-values fixture, for a context that finds no shape. */
 async function buildContext(): Promise<ITestValueContext> {

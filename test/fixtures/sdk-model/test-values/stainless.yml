@@ -9,5 +9,6 @@ resources:
   items:
     methods:
       list: get /items
+      retrieve: get /items/{blob_id}
 targets:
   typescript: { package_name: testvalues }

@@ -31,6 +31,8 @@ describe('PatternValueService', () => {
     expect(service.generate('^[a-z]{0,3}$', null, null)).toBe('a');
     expect(service.generate('^[a-z]*$', null, 0)).toBe('');
     expect(service.generate('^$', null, null)).toBe('');
+    // The walk takes the first alternative, so an empty first alternative stays empty.
+    expect(service.generate('^(|[a-z]+)$', null, null)).toBe('');
   });
 
   it('says whether a text matches the pattern and the lengths (T9)', () => {

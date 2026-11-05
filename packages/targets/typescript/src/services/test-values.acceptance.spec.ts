@@ -114,6 +114,7 @@ describe('test values that respect the spec (F35, D41)', () => {
         .map((line) => `      ${line}`)
         .join('\n'),
     );
+    expect(test).toContain("client.items.retrieve('AAAA')");
     expect(compileStrictly(files, temporaryDirectory, 'testvalues')).toEqual({
       status: 0,
       output: '',

@@ -100,20 +100,30 @@ reaches the `generated` branch unnoticed.
     exclusive bound plus 1 for an integer, the midpoint for a number (the bound plus 1 with one bound).
   - **Strings:** the parameter name, padded with `x` to `minLength` and cut to `maxLength`. A `format` of
     `uri`, `email`, `uuid`, `date` or `date-time` gives `https://example.com`, `user@example.com`,
-    `00000000-0000-4000-8000-000000000000`, `2024-01-01` or `2024-01-01T00:00:00Z`; a format of `hostname`, `ipv4`, `ipv6` or `byte` is covered below; any other format falls
-    back to the name. A `pattern` wins over a format: when the pattern accepts the name within the lengths the
-    value is the name (T9), else the generator takes the first alternative, the first
-    member of each class (a negated class gives the first printable ASCII outside it) and each quantifier's
-    minimum, then raises the first unbounded quantifier until `minLength` holds (when the pattern has none,
-    the bounded quantifiers toward their maximum, in order), and keeps the value only if the pattern itself
-    accepts it. A match that would be empty is raised once instead, so a path parameter is never `''`
-    (T9; kept when the pattern accepts nothing longer or `maxLength` is `0`).
-  - **Unions:** the first variant that can be filled without a `testValue` refusal (T10, stainlex's own rule,
-    UNCONFIRMED against Stainless). A variant that needs a value none can be given, such as a required list
-    whose item is a declared model already being filled, is skipped for the next variant, which may be the leaf a
-    recursive group ends in. When no variant is clean, the first with a value is written and records the
+    `00000000-0000-4000-8000-000000000000`, `2024-01-01` or `2024-01-01T00:00:00Z`; a format of `hostname`,
+    `ipv4`, `ipv6` or `byte` is covered below; any other format falls back to the name. A `pattern` wins
+    over a format, with two rules that are stainlex's own, UNCONFIRMED against Stainless (T9):
+    - When the format is one stainlex fills and the pattern accepts its value, the value is the format's, so
+      a sibling `format` is never broken. When the format has no value of ours (or none the pattern accepts),
+      the pattern's match is used.
+    - When the schema has no such format and the pattern accepts the name within the lengths, the value is the
+      name. Otherwise the generator takes the first alternative, the first member of each class (a negated
+      class gives the first printable ASCII outside it) and each quantifier's minimum, then raises the first
+      unbounded quantifier until `minLength` holds (when the pattern has none, the bounded quantifiers toward
+      their maximum, in order), and keeps the value only if the pattern itself accepts it.
+    - A match that would be empty is raised once instead, so a path parameter is not empty. It stays `''`
+      when that raise gives nothing longer that the pattern accepts, when `maxLength` is `0`, or when the
+      pattern's first alternative is empty (`^(|[a-z]+)$`), because the walk never leaves the first
+      alternative.
+  - **Unions:** the first variant that can be filled without a `testValue` refusal (T10, stainlex's own
+    rule, UNCONFIRMED against Stainless). A variant that records any `testValue` refusal is skipped for the
+    next variant, not only one that needs a model already being filled: a required list of such a model, a
+    pattern no value can match, or lengths that cross. For a recursive group the next variant may be the leaf
+    the recursion ends in. When no variant is clean, the first with a value is written and records the
     refusal. A recursive schema that is not a declared model is typed `unknown` by the SDK model
-    (`Schema/RecursiveMustBeModel`), and its slot still takes the property name: declare it as a model.
+    (`Schema/RecursiveMustBeModel`), and its slot still takes the property name. The ruling (D1-a) is that
+    such a slot becomes a no-derivable-value case, handled like the other T11 cases in batch D4; users are
+    not asked to declare the model.
   - **Lists:** `max(minItems, 1)` copies of the item's value, cut to `maxItems`; `maxItems: 0` gives `[]`.
   - **Compositions of scalars:** the primitive parts take the strictest bounds and lengths of them all, and
     their format (an integer part makes the value an integer).
@@ -126,6 +136,9 @@ reaches the `generated` branch unnoticed.
     bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
     lengths; and a list that needs items whose item has no finite value (a required recursive list). A
     composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, M2).
+  - **2026-11-05 (D1, T9):** the pattern refusals above no longer apply when the property's name matches the
+    pattern, because the name is tried first (the `u`-flag `RegExp` accepts a lookaround, so a name can match
+    one the generator cannot walk). They still apply when the name does not match.
   - **Not modelled:** `multipleOf`, `uniqueItems` and `examples`. A spec using the first two can make the
     mock reject a generated test, so `build` fails with `TestCommandError`, never silently. When examples
     reach test values is UNCONFIRMED. A format outside the five above and the four below falls back to the name, and a

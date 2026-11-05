@@ -5,6 +5,9 @@ import type { ITestValueContext } from './i-test-value-context.js';
 /**
  * Gives a value to any type: the entry point `TestValueObjectService` recurses through for each
  * property it fills, implemented by `TestValueService`.
+ *
+ * @remarks
+ * Travels per call, in `ITestValueScope`, so the object service never holds the service that uses it.
  */
 export interface ITestValueRenderer {
   /**

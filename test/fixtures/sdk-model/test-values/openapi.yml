@@ -47,3 +47,11 @@ paths:
       responses:
         '204':
           description: Listed.
+  /items/{blob_id}:
+    get:
+      operationId: retrieveItem
+      parameters:
+        - { name: blob_id, in: path, required: true, schema: { type: string, format: byte } }
+      responses:
+        '204':
+          description: Retrieved.

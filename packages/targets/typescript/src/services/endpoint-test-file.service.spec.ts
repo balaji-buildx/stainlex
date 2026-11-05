@@ -23,6 +23,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
+import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
@@ -34,6 +35,7 @@ import { ScalarValueService } from './scalar-value.service.js';
 import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
+import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
@@ -218,6 +220,16 @@ describe('EndpointTestFileService', () => {
     new IndexSignatureService(),
     new ScalarCompositionService(),
   );
+  const testValueParts: ITestValueParts = {
+    typeScriptNamingService,
+    scalarValueService: new ScalarValueService(
+      new LiteralTypeService(),
+      new PatternValueService(new PatternCharacterService()),
+    ),
+    typePositionService,
+    composedTypeService,
+    testValueFindingService: new TestValueFindingService(),
+  };
   const service = new EndpointTestFileService(
     typeScriptNamingService,
     new TypeDeclarationService({
@@ -231,16 +243,7 @@ describe('EndpointTestFileService', () => {
       indexSignatureService: new IndexSignatureService(),
       typePositionService,
     }),
-    new TestValueService({
-      typeScriptNamingService,
-      scalarValueService: new ScalarValueService(
-        new LiteralTypeService(),
-        new PatternValueService(new PatternCharacterService()),
-      ),
-      typePositionService,
-      composedTypeService,
-      testValueFindingService: new TestValueFindingService(),
-    }),
+    new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
     typePositionService,
   );
   const [accounts] = acme.resources;

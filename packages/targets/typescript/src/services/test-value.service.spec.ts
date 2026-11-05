@@ -28,6 +28,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { noValueConstraints } from '../constants/no-value-constraints.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import { ComposedTypeService } from './composed-type.service.js';
@@ -38,6 +39,7 @@ import { PatternCharacterService } from './pattern-character.service.js';
 import { PatternValueService } from './pattern-value.service.js';
 import { ScalarValueService } from './scalar-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
+import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -51,7 +53,7 @@ const composedTypeService = new ComposedTypeService(
   new IndexSignatureService(),
   new ScalarCompositionService(),
 );
-const service = new TestValueService({
+const parts: ITestValueParts = {
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   scalarValueService: new ScalarValueService(
     new LiteralTypeService(),
@@ -60,7 +62,8 @@ const service = new TestValueService({
   typePositionService,
   composedTypeService,
   testValueFindingService: new TestValueFindingService(),
-});
+};
+const service = new TestValueService(parts, new TestValueObjectService(parts));
 
 /**
  * Builds the SDK model of the acme M1 fixture through the real pipeline, so the declared
@@ -134,6 +137,15 @@ const unionVariant = (type: TypeReference): IUnionVariantModel => ({
   deprecation: null,
   reference: null,
   excludedTargets: [],
+  namingOverrides: [],
+});
+
+/** A union of the given types, none discriminated, when nothing else about it matters to the test. */
+const unionOf = (...types: TypeReference[]): IUnionTypeReference => ({
+  kind: TypeReferenceKind.union,
+  variants: types.map(unionVariant),
+  discriminatorProperty: null,
+  isNullable: false,
   namingOverrides: [],
 });
 
@@ -841,13 +853,7 @@ describe('TestValueService: required values with no finite value (T44)', () => {
       namingOverrides: [],
       hasArraySuffix: false,
     };
-    const union: IUnionTypeReference = {
-      kind: TypeReferenceKind.union,
-      variants: [unionVariant(group), unionVariant(text)],
-      discriminatorProperty: null,
-      isNullable: false,
-      namingOverrides: [],
-    };
+    const union = unionOf(group, text);
     const inside = { ...context, modelsInProgress: ['Node'] };
 
     expect(service.renderValue(union, 'leaf', { ...inside, findings })).toBe("'leaf'");
@@ -860,5 +866,16 @@ describe('TestValueService: required values with no finite value (T44)', () => {
       }),
     ).toBe('{}');
     expect(shapes).toHaveLength(1);
+  });
+
+  it('skips a union variant on any testValue refusal, not only recursion, and records nothing (T10)', () => {
+    const shapes: IUnwritableShape[] = [];
+    const findings: ITestValueFindings = { shapes, subject: 'parameter id', specPointer: null };
+    const lookahead = { ...text, constraints: { ...noValueConstraints, pattern: '(?=a)b' } };
+    const union = unionOf(lookahead, { ...text, primitive: PrimitiveKind.integer });
+
+    expect(service.renderValue(union, 'id', { ...context, findings })).toBe('0');
+    expect(shapes).toEqual([]);
+    expect(service.renderValue(union, 'id', context)).toBe('0');
   });
 });

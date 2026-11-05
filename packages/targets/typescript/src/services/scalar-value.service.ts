@@ -129,22 +129,46 @@ export class ScalarValueService {
   }
 
   /**
-   * Derives a string: the name when the pattern accepts it (T9), else the pattern's match, which
-   * wins over a format, else the format's value, else the name, each held to the schema's lengths.
+   * Derives a string held to the schema's lengths.
+   *
+   * @remarks
+   * With a pattern, a format's value that the pattern accepts wins, so a sibling `format` is never
+   * broken. Otherwise, a string with no format of ours takes its own name when the pattern accepts it,
+   * else the pattern's match. Both name-first and the format-first order are stainlex's own rules,
+   * UNCONFIRMED against Stainless (T9). Without a pattern: the format's value, else the name.
    */
   private deriveString(type: IPrimitiveTypeReference, name: string): string | null {
     const { pattern, minLength, maxLength } = type.constraints ?? noValueConstraints;
-    if (pattern !== null) {
-      return this.patternValueService.accepts(pattern, name, minLength, maxLength)
-        ? name
-        : this.patternValueService.generate(pattern, minLength, maxLength);
+    const formatValue = this.deriveFormatValue(type.format, minLength, maxLength);
+    const hasFormatValue = type.format === 'byte' || formatValues.has(type.format ?? '');
+    if (pattern === null) {
+      return hasFormatValue ? formatValue : this.fitName(name, minLength, maxLength);
     }
-    if (type.format === 'byte') {
+    const candidates = hasFormatValue ? [formatValue] : [name];
+    const accepted = candidates.find(
+      (candidate) =>
+        candidate !== null &&
+        this.patternValueService.accepts(pattern, candidate, minLength, maxLength),
+    );
+    return accepted ?? this.patternValueService.generate(pattern, minLength, maxLength);
+  }
+
+  /**
+   * Derives the value of a format stainlex fills, held to the lengths.
+   *
+   * @returns the value, or `null` for a format it has no value for or one outside the lengths.
+   */
+  private deriveFormatValue(
+    format: string | null,
+    minLength: number | null,
+    maxLength: number | null,
+  ): string | null {
+    if (format === 'byte') {
       return this.fitByteValue(minLength, maxLength);
     }
-    const formatValue = formatValues.get(type.format ?? '');
+    const formatValue = formatValues.get(format ?? '');
     return formatValue === undefined
-      ? this.fitName(name, minLength, maxLength)
+      ? null
       : this.fitFormatValue(formatValue, minLength, maxLength);
   }
 

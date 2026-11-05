@@ -16,8 +16,9 @@ import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueRenderer } from '../interfaces/i-test-value-renderer.js';
+import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
 
-import { TestValueObjectService } from './test-value-object.service.js';
+import type { TestValueObjectService } from './test-value-object.service.js';
 
 /**
  * Derives the values the generated endpoint tests send, from the type alone (F35).
@@ -35,20 +36,16 @@ import { TestValueObjectService } from './test-value-object.service.js';
  * model (F7, F21), and the params model's own fields are filled as its spec authors them.
  */
 export class TestValueService implements ITestValueRenderer {
-  /** Fills objects and declared models; calls back into `renderValue` for each property. */
-  private readonly objectService: TestValueObjectService;
-
   /**
    * @param parts - the services that case keys, derive scalar values, name models, decide a
    *   composition of scalars and record what no value satisfies.
-   * @remarks
-   * Builds its `TestValueObjectService` itself, because the two are one mutually recursive unit:
-   * the object service needs this service as its renderer, so neither can be handed to the other
-   * through a constructor from outside. Callers still see one `TestValueService(parts)`.
+   * @param testValueObjectService - fills objects and declared models, calling back into this
+   *   service for each property through the scope.
    */
-  constructor(private readonly parts: ITestValueParts) {
-    this.objectService = new TestValueObjectService(parts, this);
-  }
+  constructor(
+    private readonly parts: ITestValueParts,
+    private readonly testValueObjectService: TestValueObjectService,
+  ) {}
 
   /**
    * Derives a value for a type.
@@ -67,9 +64,9 @@ export class TestValueService implements ITestValueRenderer {
       case TypeReferenceKind.array:
         return this.renderArrayValue(type, name, context);
       case TypeReferenceKind.object:
-        return this.objectService.renderObject(type, name, context, null);
+        return this.testValueObjectService.renderObject(type, name, this.toScope(context), null);
       case TypeReferenceKind.model:
-        return this.objectService.renderModel(type, name, context, null);
+        return this.testValueObjectService.renderModel(type, name, this.toScope(context), null);
       case TypeReferenceKind.enum:
         return this.parts.scalarValueService.renderEnumValue(type);
       case TypeReferenceKind.constant:
@@ -107,7 +104,11 @@ export class TestValueService implements ITestValueRenderer {
     ownWireNames: readonly string[],
     context: ITestValueContext,
   ): string[] {
-    return this.objectService.renderComposedEntries(composedModels, ownWireNames, context);
+    return this.testValueObjectService.renderComposedEntries(
+      composedModels,
+      ownWireNames,
+      this.toScope(context),
+    );
   }
 
   /**
@@ -209,6 +210,8 @@ export class TestValueService implements ITestValueRenderer {
    * being filled, as a recursive group's children are) is skipped for the next variant, which may be
    * the leaf the recursion ends in. Each variant is probed against a scratch findings collector, which
    * never throws and records nothing real, so the finder and the writer pick the same variant (P3).
+   * Any `testValue` refusal skips a variant (a pattern no value can match, lengths that cross, a model
+   * in progress), not only recursion; this is stainlex's own rule, UNCONFIRMED against Stainless.
    * Only a `testValue` refusal skips a variant: a composition of scalars that has no value
    * (`unsatisfiableComposition`) is still recorded by the first variant, as before. When no variant is
    * clean, the first that has a value is written as before and records the refusal.
@@ -285,11 +288,28 @@ export class TestValueService implements ITestValueRenderer {
         ? null
         : { propertyName: discriminatorProperty, value: discriminatorValue };
     if (type.kind === TypeReferenceKind.object) {
-      return this.objectService.renderObject(type, name, context, discriminator);
+      return this.testValueObjectService.renderObject(
+        type,
+        name,
+        this.toScope(context),
+        discriminator,
+      );
     }
     if (type.kind === TypeReferenceKind.model) {
-      return this.objectService.renderModel(type, name, context, discriminator);
+      return this.testValueObjectService.renderModel(
+        type,
+        name,
+        this.toScope(context),
+        discriminator,
+      );
     }
     return this.renderValue(type, name, context);
+  }
+
+  /**
+   * Adds this service as the writer of each property, so the object service can call back into it.
+   */
+  private toScope(context: ITestValueContext): ITestValueScope {
+    return { ...context, renderer: this };
   }
 }

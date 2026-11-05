@@ -67,6 +67,10 @@ export class PatternValueService {
    * Walks the pattern at its minimum, raising the first unbounded quantifier and then the bounded
    * ones until `required` holds.
    *
+   * @param pattern - the regular expression.
+   * @param required - the shortest the string may be.
+   * @param maxLength - the longest the string may be, or `null`.
+   * @param matcher - the compiled pattern.
    * @returns the string, or `null` when no raise reaches the length or the result is rejected.
    */
   private generateMinimal(
@@ -90,8 +94,18 @@ export class PatternValueService {
 
   /**
    * Replaces an empty match with one that has a character, by raising the first unbounded quantifier
-   * (else the bounded ones) once, so a path parameter is never `''` (T9). Keeps `''` when the
-   * pattern accepts nothing longer, or the schema's maximum is `0`.
+   * (else the bounded ones) once, so a path parameter is not empty (T9, stainlex's own rule,
+   * UNCONFIRMED against Stainless). Keeps `''` when that raise gives nothing longer that the pattern
+   * accepts, or the schema's maximum is `0`.
+   *
+   * @remarks
+   * The walk takes the first alternative, so a pattern whose first alternative is empty, such as
+   * `^(|[a-z]+)$`, keeps `''`: raising a quantifier never leaves that branch.
+   *
+   * @param pattern - the regular expression.
+   * @param maxLength - the longest the string may be, or `null`.
+   * @param matcher - the compiled pattern.
+   * @returns the non-empty match, or `''`.
    */
   private raiseEmpty(pattern: string, maxLength: number | null, matcher: RegExp): string {
     for (const candidate of [this.walk(pattern, 1, 0), this.walk(pattern, 0, 1)]) {

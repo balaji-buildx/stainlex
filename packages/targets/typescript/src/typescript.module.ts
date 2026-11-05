@@ -1,5 +1,6 @@
 import { ModelNamingService } from '@stainlex/sdk-model';
 
+import type { ITestValueParts } from './interfaces/i-test-value-parts.js';
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
 import { ClientClassService } from './services/client-class.service.js';
@@ -30,6 +31,7 @@ import { PatternValueService } from './services/pattern-value.service.js';
 import { ScalarCompositionService } from './services/scalar-composition.service.js';
 import { ScalarValueService } from './services/scalar-value.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
+import { TestValueObjectService } from './services/test-value-object.service.js';
 import { TestValueService } from './services/test-value.service.js';
 import { TestValueFindingService } from './services/test-value-finding.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
@@ -245,21 +247,22 @@ function createTypeServices(
     typePositionService,
     sourceFileRendererService,
   });
+  const testValueParts: ITestValueParts = {
+    typeScriptNamingService,
+    scalarValueService: new ScalarValueService(
+      literalTypeService,
+      new PatternValueService(new PatternCharacterService()),
+    ),
+    typePositionService,
+    composedTypeService,
+    testValueFindingService: new TestValueFindingService(),
+  };
   return [
     typeDeclarationService,
     new EndpointTestFileService(
       typeScriptNamingService,
       typeDeclarationService,
-      new TestValueService({
-        typeScriptNamingService,
-        scalarValueService: new ScalarValueService(
-          literalTypeService,
-          new PatternValueService(new PatternCharacterService()),
-        ),
-        typePositionService,
-        composedTypeService,
-        testValueFindingService: new TestValueFindingService(),
-      }),
+      new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
       typePositionService,
     ),
     new TypeShapeService(

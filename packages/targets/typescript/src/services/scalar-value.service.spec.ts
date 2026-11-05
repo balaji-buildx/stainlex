@@ -193,6 +193,22 @@ describe('ScalarValueService', () => {
       ).toBe("'aaaaaaaa'");
     });
 
+    it('keeps a sibling format: the format value that the pattern accepts wins over the name (T9)', () => {
+      const base64 = '^[A-Za-z0-9+/]*={0,2}$';
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, 'byte', { pattern: base64 }),
+          'content',
+        ),
+      ).toBe("'AAAA'");
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, 'email', { pattern: '^[a-z]+@example[.]com$' }),
+          'contact',
+        ),
+      ).toBe("'user@example.com'");
+    });
+
     it('lets a pattern win over a format, and holds it to the lengths', () => {
       expect(
         service.renderPrimitive(
