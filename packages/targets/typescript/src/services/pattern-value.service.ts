@@ -35,7 +35,46 @@ export class PatternValueService {
     if (matcher === null) {
       return null;
     }
-    const required = minLength ?? 0;
+    const minimal = this.generateMinimal(pattern, minLength ?? 0, maxLength, matcher);
+    return minimal === '' ? this.raiseEmpty(pattern, maxLength, matcher) : minimal;
+  }
+
+  /**
+   * Whether a text matches a pattern and the length bounds, which is how a test value takes its own
+   * name when the schema allows it (T9).
+   *
+   * @param pattern - the regular expression, matched with the `u` flag.
+   * @param text - the candidate.
+   * @param minLength - the shortest the string may be, or `null`.
+   * @param maxLength - the longest the string may be, or `null`.
+   * @returns whether the text is a valid value; `false` for a pattern that does not compile.
+   */
+  accepts(
+    pattern: string,
+    text: string,
+    minLength: number | null,
+    maxLength: number | null,
+  ): boolean {
+    const matcher = this.compile(pattern);
+    return (
+      matcher !== null &&
+      this.measure(text) >= (minLength ?? 0) &&
+      this.isAccepted(text, matcher, maxLength)
+    );
+  }
+
+  /**
+   * Walks the pattern at its minimum, raising the first unbounded quantifier and then the bounded
+   * ones until `required` holds.
+   *
+   * @returns the string, or `null` when no raise reaches the length or the result is rejected.
+   */
+  private generateMinimal(
+    pattern: string,
+    required: number,
+    maxLength: number | null,
+    matcher: RegExp,
+  ): string | null {
     const raises = [
       (extra: number): string | null => this.walk(pattern, extra, 0),
       (extra: number): string | null => this.walk(pattern, 0, extra),
@@ -47,6 +86,24 @@ export class PatternValueService {
       }
     }
     return null;
+  }
+
+  /**
+   * Replaces an empty match with one that has a character, by raising the first unbounded quantifier
+   * (else the bounded ones) once, so a path parameter is never `''` (T9). Keeps `''` when the
+   * pattern accepts nothing longer, or the schema's maximum is `0`.
+   */
+  private raiseEmpty(pattern: string, maxLength: number | null, matcher: RegExp): string {
+    for (const candidate of [this.walk(pattern, 1, 0), this.walk(pattern, 0, 1)]) {
+      if (
+        candidate !== null &&
+        candidate !== '' &&
+        this.isAccepted(candidate, matcher, maxLength)
+      ) {
+        return candidate;
+      }
+    }
+    return '';
   }
 
   /**

@@ -105,7 +105,11 @@ describe('test values that respect the spec (F35, D41)', () => {
         "tags: ['tags', 'tags'],",
         'nothing: [],',
         "composed: 'user@example.com',",
-        "composed_list: ['!'],",
+        "composed_list: ['composed_list'],",
+        "blob: 'AAAAAAAA',",
+        "host: 'example.com',",
+        "address: '192.0.2.1',",
+        "address6: '2001:db8::1',",
       ]
         .map((line) => `      ${line}`)
         .join('\n'),

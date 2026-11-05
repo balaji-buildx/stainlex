@@ -13,7 +13,9 @@ import type { PatternValueService } from './pattern-value.service.js';
 
 /**
  * The values the generated tests send for a string with a format, which are stainlex's own: a test
- * literal is not public surface (D15).
+ * literal is not public surface (D15). `hostname`, `ipv4` and `ipv6` are UNCONFIRMED against
+ * Stainless: `ipv4` is in TEST-NET-1 (RFC 5737) and `ipv6` in the documentation prefix (RFC 3849).
+ * `byte` is not here, because its value grows with `minLength` (`fitByteValue`).
  */
 const formatValues: ReadonlyMap<string, string> = new Map([
   ['uri', 'https://example.com'],
@@ -21,6 +23,9 @@ const formatValues: ReadonlyMap<string, string> = new Map([
   ['uuid', '00000000-0000-4000-8000-000000000000'],
   ['date', '2024-01-01'],
   ['date-time', '2024-01-01T00:00:00Z'],
+  ['hostname', 'example.com'],
+  ['ipv4', '192.0.2.1'],
+  ['ipv6', '2001:db8::1'],
 ]);
 
 /**
@@ -124,13 +129,18 @@ export class ScalarValueService {
   }
 
   /**
-   * Derives a string: the pattern's match, which wins over a format, else the format's value, else
-   * the name, each held to the schema's lengths.
+   * Derives a string: the name when the pattern accepts it (T9), else the pattern's match, which
+   * wins over a format, else the format's value, else the name, each held to the schema's lengths.
    */
   private deriveString(type: IPrimitiveTypeReference, name: string): string | null {
     const { pattern, minLength, maxLength } = type.constraints ?? noValueConstraints;
     if (pattern !== null) {
-      return this.patternValueService.generate(pattern, minLength, maxLength);
+      return this.patternValueService.accepts(pattern, name, minLength, maxLength)
+        ? name
+        : this.patternValueService.generate(pattern, minLength, maxLength);
+    }
+    if (type.format === 'byte') {
+      return this.fitByteValue(minLength, maxLength);
     }
     const formatValue = formatValues.get(type.format ?? '');
     return formatValue === undefined
@@ -148,6 +158,17 @@ export class ScalarValueService {
       return null;
     }
     return name.padEnd(minLength ?? 0, 'x').slice(0, maxLength ?? undefined);
+  }
+
+  /**
+   * Writes a `byte` (base64) value: `A` repeated to whole groups of four, at least one group and at
+   * least `minLength` characters, so it stays valid base64 (UNCONFIRMED against Stainless).
+   *
+   * @returns the value, or `null` when `maxLength` is below its length.
+   */
+  private fitByteValue(minLength: number | null, maxLength: number | null): string | null {
+    const groups = Math.max(Math.ceil((minLength ?? 0) / 4), 1);
+    return this.fitFormatValue('A'.repeat(groups * 4), minLength, maxLength);
   }
 
   /**

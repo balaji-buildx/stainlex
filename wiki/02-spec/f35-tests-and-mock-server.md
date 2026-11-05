@@ -100,12 +100,14 @@ reaches the `generated` branch unnoticed.
     exclusive bound plus 1 for an integer, the midpoint for a number (the bound plus 1 with one bound).
   - **Strings:** the parameter name, padded with `x` to `minLength` and cut to `maxLength`. A `format` of
     `uri`, `email`, `uuid`, `date` or `date-time` gives `https://example.com`, `user@example.com`,
-    `00000000-0000-4000-8000-000000000000`, `2024-01-01` or `2024-01-01T00:00:00Z`; any other format falls
-    back to the name. A `pattern` wins over a format: the generator takes the first alternative, the first
+    `00000000-0000-4000-8000-000000000000`, `2024-01-01` or `2024-01-01T00:00:00Z`; a format of `hostname`, `ipv4`, `ipv6` or `byte` is covered below; any other format falls
+    back to the name. A `pattern` wins over a format: when the pattern accepts the name within the lengths the
+    value is the name (T9), else the generator takes the first alternative, the first
     member of each class (a negated class gives the first printable ASCII outside it) and each quantifier's
     minimum, then raises the first unbounded quantifier until `minLength` holds (when the pattern has none,
     the bounded quantifiers toward their maximum, in order), and keeps the value only if the pattern itself
-    accepts it.
+    accepts it. A match that would be empty is raised once instead, so a path parameter is never `''`
+    (T9; kept when the pattern accepts nothing longer or `maxLength` is `0`).
   - **Lists:** `max(minItems, 1)` copies of the item's value, cut to `maxItems`; `maxItems: 0` gives `[]`.
   - **Compositions of scalars:** the primitive parts take the strictest bounds and lengths of them all, and
     their format (an integer part makes the value an integer).
@@ -120,9 +122,14 @@ reaches the `generated` branch unnoticed.
     composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, M2).
   - **Not modelled:** `multipleOf`, `uniqueItems` and `examples`. A spec using the first two can make the
     mock reject a generated test, so `build` fails with `TestCommandError`, never silently. When examples
-    reach test values is UNCONFIRMED. A format outside the five above falls back to the name, and a
+    reach test values is UNCONFIRMED. A format outside the five above and the four below falls back to the name, and a
     `uri` or `email` with lengths its value is outside is refused although a longer or shorter one exists.
-    Whether Prism validates formats such as `ipv4`, `hostname` or `time` on requests is UNCONFIRMED. An
+    The values are stainlex's own, UNCONFIRMED against Stainless: `hostname` is `example.com`, `ipv4` is
+    `192.0.2.1` (TEST-NET-1, RFC 5737), `ipv6` is `2001:db8::1` (RFC 3849), and `byte` is `A` repeated to whole
+    groups of four, at least one group and at least `minLength` long, so it is valid base64. A `byte` whose
+    `maxLength` is below its length is refused. Prism validates `byte`, `hostname`, `ipv4`, `ipv6` and `uri` on
+    path, query and body (confirmed against the benchmark spec, 2026-11-05); whether it validates `time` is
+    still UNCONFIRMED. A union of formatted strings (`anyOf` of `ipv4` and `ipv6`) takes its first variant. An
     enum or constant part of a composition ignores a sibling primitive's bounds and pattern.
 - **The build's own test step** runs Prism on an OS-assigned free port, so it never collides with a
   mock already running. The generated SDK's own scripts keep `127.0.0.1:4010` (G36).

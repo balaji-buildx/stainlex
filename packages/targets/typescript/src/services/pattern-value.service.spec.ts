@@ -26,6 +26,21 @@ describe('PatternValueService', () => {
     expect(service.generate('^a{1,2}b{1,2}$', 4, null)).toBe('aabb');
   });
 
+  it('never writes an empty value for a pattern that can match more, so a path parameter is not empty (T9)', () => {
+    expect(service.generate('^[^,&]*$', null, null)).toBe(' ');
+    expect(service.generate('^[a-z]{0,3}$', null, null)).toBe('a');
+    expect(service.generate('^[a-z]*$', null, 0)).toBe('');
+    expect(service.generate('^$', null, null)).toBe('');
+  });
+
+  it('says whether a text matches the pattern and the lengths (T9)', () => {
+    expect(service.accepts('^[^,&]*$', 'tag', null, null)).toBe(true);
+    expect(service.accepts('^[^,&]*$', 'a,b', null, null)).toBe(false);
+    expect(service.accepts('^[a-z]+$', 'slug', 8, null)).toBe(false);
+    expect(service.accepts('^[a-z]+$', 'slug', null, 3)).toBe(false);
+    expect(service.accepts('(', 'x', null, null)).toBe(false);
+  });
+
   it('takes the first alternative, and a group as its first alternative', () => {
     expect(service.generate('^(cat|dog)-(?:x|y)$', null, null)).toBe('cat-x');
   });

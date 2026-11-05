@@ -129,6 +129,31 @@ describe('ScalarValueService', () => {
       );
     });
 
+    // The literals are stainlex's own, UNCONFIRMED against Stainless: hostname example.com, ipv4 in
+    // TEST-NET-1 (RFC 5737), ipv6 in the documentation prefix (RFC 3849), and base64 of zero bytes.
+    it.each([
+      ['hostname', "'example.com'"],
+      ['ipv4', "'192.0.2.1'"],
+      ['ipv6', "'2001:db8::1'"],
+      ['byte', "'AAAA'"],
+    ])('gives a %s format its value (C1)', (format, expected) => {
+      expect(service.renderPrimitive(primitive(PrimitiveKind.string, format, null), 'any')).toBe(
+        expected,
+      );
+    });
+
+    it('pads a byte value with A to whole groups of four for the minimum length, and refuses a maximum below it', () => {
+      expect(
+        service.renderPrimitive(primitive(PrimitiveKind.string, 'byte', { minLength: 5 }), 'x'),
+      ).toBe("'AAAAAAAA'");
+      expect(
+        service.renderPrimitive(primitive(PrimitiveKind.string, 'byte', { minLength: 8 }), 'x'),
+      ).toBe("'AAAAAAAA'");
+      expect(
+        service.renderPrimitive(primitive(PrimitiveKind.string, 'byte', { maxLength: 3 }), 'x'),
+      ).toBeNull();
+    });
+
     it('gives the name for a format it has no value for', () => {
       expect(service.renderPrimitive(primitive(PrimitiveKind.string, 'binary', null), 'file')).toBe(
         "'file'",
@@ -145,6 +170,27 @@ describe('ScalarValueService', () => {
       expect(
         service.renderPrimitive(primitive(PrimitiveKind.string, null, { maxLength: 3 }), 'label'),
       ).toBe("'lab'");
+    });
+
+    it('takes its own name when the pattern accepts it within the lengths, else generates one (T9)', () => {
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, null, { pattern: '^[^,&]*$' }),
+          'tag',
+        ),
+      ).toBe("'tag'");
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, null, { pattern: '^[^,&]*$' }),
+          'a,b',
+        ),
+      ).toBe("' '");
+      expect(
+        service.renderPrimitive(
+          primitive(PrimitiveKind.string, null, { pattern: '^[a-z]+$', minLength: 8 }),
+          'slug',
+        ),
+      ).toBe("'aaaaaaaa'");
     });
 
     it('lets a pattern win over a format, and holds it to the lengths', () => {
