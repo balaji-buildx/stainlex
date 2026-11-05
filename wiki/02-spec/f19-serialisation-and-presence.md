@@ -194,8 +194,8 @@ F19 (M2)) ([pending work](../05-roadmap/pending-work.md) §2).
 
 **2026-11-05 (D2, T3; fix round 1, ruling 2026-11-05): `readOnly` beside a `$ref` leaves request types.**
 Rule 7 above was applied only when `readOnly: true` sat on the property's own schema. It is now also
-read on an inline `allOf` entry written beside the property's `$ref` (`allOf: [{$ref: Id}, {readOnly:
-true}]`), so a request body's params type and its nested inline types leave such a property out.
+read on the property's `allOf` entries, which write it beside the `$ref` (`allOf: [{$ref: Id},
+{readOnly: true}]`, or `allOf: [{$ref: Id, readOnly: true}]`), so a request body's params type and its nested inline types leave such a property out.
 Before, the benchmark's rulesets params types had `id: string & string` and `version: string & string`
 as required fields from that form. A `readOnly` reached only through a `$ref`'s target is **not** read
 (user ruling 2026-11-05): a reused component such as `tunnel_tunnel_id` marked `readOnly` for its

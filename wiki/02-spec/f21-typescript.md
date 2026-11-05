@@ -225,4 +225,6 @@ from the SDK model:
   to), or in a `$ref`'d `allOf` entry while another entry declares the property. A `required` name no
   entry declares adds no property (ruling 2026-11-05). Both readings are stainlex's own, UNCONFIRMED
   against Stainless. When the entry or a variant is a declared model or a shared type (normalizer V2),
-  its type is unchanged (`Model`); only the test value requires the names of it (fix round 1, I4).
+  its type is unchanged: a use is written `Model`, and a declared model that is such an `allOf` stays
+  D56's alias `type X = Model` (`| null` when nullable). Only the test value requires the names of it
+  (fix rounds 1 and 2, I4 and N1).

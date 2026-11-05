@@ -292,3 +292,13 @@ back to each other are refused as `aliasCycle`, owner F21 (M2).
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F3](f03-editions.md), [F5](f05-openapi-transforms.md)
 **Applies:** [P2, P3, P6, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-05 (D2, T2 and fix rounds 1 and 2): keywords beside a lone `allOf`.** The scalar keywords
+beside a lone `allOf` entry apply to the entry's type, the strictest of each bound winning
+(`mergeStrictestConstraints`, the one copy of that rule). A `pattern` or `format` beside an entry that
+has a different one, and a scalar keyword beside a declared model or shared type, are not applied and
+raise the stainlex-only Warning `Schema/SiblingKeywordNotApplied` ([F4](f04-diagnostics.md), owner F7).
+A `required` beside a lone `allOf` of a declared model leaves a declared model that is that `allOf`
+the alias of D56 (`type X = Model`, `type X = Model | null` when nullable, `aliasCycle` as before); only
+its generated test values fill the required names. All are stainlex's own readings, UNCONFIRMED
+against Stainless.
