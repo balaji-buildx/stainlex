@@ -302,3 +302,14 @@ A `required` beside a lone `allOf` of a declared model leaves a declared model t
 the alias of D56 (`type X = Model`, `type X = Model | null` when nullable, `aliasCycle` as before); only
 its generated test values fill the required names. All are stainlex's own readings, UNCONFIRMED
 against Stainless.
+
+**2026-11-05 (D3, T8a and D2-e): union exclusivity and required-only alternatives.** A union carries
+`isExclusive`: `true` for a `oneOf`, `false` for an `anyOf`. A union normalizer V1 merges a `$ref`'d
+union into is exclusive when either union is, the stricter reading, so a value that satisfies it
+satisfies the spec as written. A `oneOf` or `anyOf` whose every entry is an untyped `{required: [...]}`
+(no `type`), beside an object's fields or as an `allOf` entry, adds no union part: the object keeps
+its properties and its type has no `& (unknown | unknown)`; the sets are carried as
+`objectConstraints.requiredAlternatives` (T5). An entry with `type: object` is still typed as an object
+variant and merged, so no written type changes. Both are stainlex's own readings, UNCONFIRMED against
+Stainless. The types change no written output; before D2-e such an object blocked the target as an
+`unsatisfiableComposition`.

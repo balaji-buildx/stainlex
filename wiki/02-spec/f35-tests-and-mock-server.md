@@ -224,3 +224,31 @@ against Stainless (D41), and a fixed function of the schema in spec order (P3):
   object literal, no longer a spread of the variant (`{ ...{ url: 'url' } }`). A composed declared
   model's entry is likewise replaced by an own property of the same key even when that property is
   optional.
+
+**2026-11-05 (D3, T8a, T8b, D2-e, m6): structured test values and exclusive unions.** Each rule is
+stainlex's own, UNCONFIRMED against Stainless (D41), and a fixed function of the schema in spec order
+(P3):
+- **Structured values (T8a).** A test value is derived as structured JSON (scalar, list, object with
+  ordered entries keyed by wire name) and written as TypeScript last, so the written text is unchanged.
+  A part no object can merge whose value is an object is merged in by key rather than spread.
+- **One derivation per variant (m6).** Each variant of a union is derived once, against a scratch
+  findings collector, and the chosen variant's findings are replayed rather than derived again, so
+  nested unions whose variants all refuse cost one derivation per variant and level, not 2^depth.
+- **`oneOf` (T8b).** A `oneOf`'s value must match exactly one variant, as the mock validates it. Of its
+  variants in spec order, the value is the first candidate that may match its own variant (and the
+  object it is merged into) and certainly matches no other. The candidates of a variant are its value
+  as derived (so a value already exclusive is unchanged), then: an object's required entries only;
+  those plus one optional enum or constant property; for a map, one entry `key`; for a string, padded
+  with `x` to one past another variant's `maxLength`; for a string, one character appended that may fall
+  outside another variant's pattern (a space first, never `/`, `?`, `#` or `%`). The check is
+  structural and ignores `discriminator`, as Prism does. It only calls a value refused when it certainly
+  is: an unknown format, a pattern that does not compile, a model not found and a nested `oneOf` (read
+  as an `anyOf`) all accept; `additionalProperties: false` reads as open, because the SDK model does not
+  carry it; a `readOnly` property is not required, as in the mock spec (T3). An `anyOf` is unchanged.
+- **No exclusive value (U1).** When no candidate matches one variant alone, the value is the one an
+  `anyOf` would take, marked ambiguous (the variants it matches, and where it is) and never refused;
+  D4 turns the mark into `Test/ValueOmitted`, leaving the property out or skipping the test. Whether
+  Steady refuses such a value is UNCONFIRMED; Prism does.
+- **Untyped alternatives (D2-e).** An object whose `oneOf` or `anyOf` lists untyped `{required: [x]}`
+  entries is filled as its properties with the first set (see the F7 note of the same date); it no
+  longer blocks the target.
