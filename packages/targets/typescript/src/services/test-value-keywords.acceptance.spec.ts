@@ -390,6 +390,52 @@ describe('a oneOf value that matches one variant alone, through the pipeline (T8
     expect([oneOf.text, anyOf.text]).toEqual([`'${'value'.padEnd(33, 'x')}'`, "'value'"]);
   });
 
+  it('takes the variant whose required fields another variant lacks, its readOnly ids left out (spectrum, m8)', async () => {
+    const ids =
+      '{ type: object, required: [id], properties: { id: { type: string, readOnly: true } } }';
+    const { text, refusals } = await renderBodyValue(
+      [
+        'oneOf:',
+        `  - allOf: [${ids}, { type: object, required: [protocol, traffic_type], properties: { protocol: { type: string }, traffic_type: { type: string, enum: [direct, http] } } }]`,
+        `  - allOf: [${ids}, { type: object, required: [protocol], properties: { protocol: { type: string } } }]`,
+      ],
+      false,
+    );
+
+    expect(text).toBe("{ protocol: 'protocol' }");
+    expect(refusals).toEqual([]);
+  });
+
+  it('takes the first of many credential variants whose required fields no other variant’s value matches (posture config, m8)', async () => {
+    const credentials = (required: string, properties: string): string =>
+      `  - { type: object, required: [${required}], properties: { ${properties} } }`;
+    const { text } = await renderBodyValue(
+      [
+        'type: object',
+        'oneOf:',
+        credentials(
+          'api_url, auth_url, client_id, client_secret',
+          'api_url: { type: string }, auth_url: { type: string }, client_id: { type: string }, client_secret: { type: string }',
+        ),
+        credentials(
+          'customer_id, client_id, client_secret',
+          'customer_id: { type: string }, client_id: { type: string }, client_secret: { type: string }',
+        ),
+        credentials(
+          'client_id, client_secret',
+          'client_id: { type: string }, client_secret: { type: string }',
+        ),
+        credentials(
+          'api_url, client_secret',
+          'api_url: { type: string }, client_secret: { type: string }',
+        ),
+      ],
+      false,
+    );
+
+    expect(text).toBe("{ client_id: 'client_id', client_secret: 'client_secret' }");
+  });
+
   it('gives an object with a oneOf of object variants the enum only its variant allows (configuration)', async () => {
     const { text, refusals } = await renderBodyValue(
       [
