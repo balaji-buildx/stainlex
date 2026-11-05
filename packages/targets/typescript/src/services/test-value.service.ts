@@ -4,6 +4,7 @@ import {
   type IModelTypeReference,
   type IObjectConstraintsModel,
   type IParameterModel,
+  isParameterRequiredInSignature,
   type IPrimitiveTypeReference,
   type ISdkModel,
   type IUnionTypeReference,
@@ -92,24 +93,37 @@ export class TestValueService implements ITestValueRenderer {
   }
 
   /**
-   * Selects the body fields of a params object a test fills
-   * (`TestValueObjectService.selectParamsFields`, T4).
+   * Selects the body fields of a params object a test fills, by the body's object keywords
+   * (`FieldSelectionService`, T4), recording a body no selection satisfies.
    *
    * @param fields - the params object's body fields, in spec order.
-   * @param constraints - what the body says of its fields as a whole.
+   * @param constraints - what the body says of its fields as a whole, `IMethodModel.paramsObjectConstraints`.
    * @param context - whether optional fields are filled, and where a refusal is recorded.
    * @returns the fields to fill, in the order given.
+   * @throws UnwritableSdkModelException when no selection satisfies the body and no finding is
+   *   being collected.
    */
   selectParamsFields(
     fields: readonly IParameterModel[],
     constraints: IObjectConstraintsModel | null,
     context: ITestValueContext,
   ): IParameterModel[] {
-    return this.testValueObjectService.selectParamsFields(
-      fields,
+    const testFields = fields.map((parameter) => ({
+      wireName: parameter.wireName,
+      isRequired: isParameterRequiredInSignature(parameter),
+      isReadOnly: false,
+    }));
+    const selection = this.parts.fieldSelectionService.selectFields(
+      testFields,
       constraints,
-      this.toScope(context),
+      context.includesOptional,
+      [],
     );
+    if (selection.refusal !== null) {
+      this.parts.testValueFindingService.recordValueRefusal('params', selection.refusal, context);
+    }
+    const names = selection.fields.map(({ wireName }) => wireName);
+    return fields.filter(({ wireName }) => names.includes(wireName));
   }
 
   /**

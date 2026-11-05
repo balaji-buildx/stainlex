@@ -23,6 +23,7 @@ const noObjectConstraints: IObjectConstraintsModel = {
   undeclaredRequired: [],
   requiredAlternatives: [],
   forbiddenSets: [],
+  composedRequired: [],
 };
 
 /** Every keyword whose entries compose a schema, whose properties a `required` may name. */
@@ -89,6 +90,7 @@ export class ObjectConstraintService {
       forbiddenSets: merged.flatMap(({ not }) =>
         not !== undefined && isForbiddenPropertySet(not) ? [not.required ?? []] : [],
       ),
+      composedRequired: [],
     });
   }
 
@@ -115,8 +117,9 @@ export class ObjectConstraintService {
    * @param context - the spec, to find the names its entries declare.
    * @returns the type with those properties required. A name the entry, or a variant's own entry
    *   (its properties and `allOf` chain), does not declare is added to that object's
-   *   `undeclaredRequired`, so a union takes another variant (I3). A declared model, and any type that
-   *   is not an object or a union, is returned as it is.
+   *   `undeclaredRequired`, so a union takes another variant (I3). A declared model or shared type
+   *   becomes an object that composes it and requires the names of it (I4); any other type is
+   *   returned as it is.
    */
   requireProperties(
     type: TypeReference,
@@ -124,29 +127,55 @@ export class ObjectConstraintService {
     context: ISchemaContext,
   ): TypeReference {
     const names = schema.required ?? [];
-    if (
-      names.length === 0 ||
-      (type.kind !== TypeReferenceKind.object && type.kind !== TypeReferenceKind.union)
-    ) {
+    if (names.length === 0) {
       return type;
     }
     const declared = this.listDeclaredNames(schema, context, compositionKeys);
-    if (type.kind === TypeReferenceKind.object) {
-      return this.requireObjectProperties(type, names, declared);
+    if (type.kind !== TypeReferenceKind.union) {
+      return this.requireTypeProperties(type, names, declared);
     }
     const entries = this.listVariantEntries(schema, context);
     const isMatched = entries.length === type.variants.length;
     const variants = type.variants.map((variant, index) => {
-      const entry = isMatched ? entries[index] : null;
+      const entry = isMatched ? entries[index] : undefined;
       const variantDeclared =
-        entry === null || entry === undefined
-          ? declared
-          : this.listDeclaredNames(entry, context, ['allOf']);
-      return variant.type.kind === TypeReferenceKind.object
-        ? { ...variant, type: this.requireObjectProperties(variant.type, names, variantDeclared) }
-        : variant;
+        entry === undefined ? declared : this.listDeclaredNames(entry, context, ['allOf']);
+      return { ...variant, type: this.requireTypeProperties(variant.type, names, variantDeclared) };
     });
     return { ...type, variants };
+  }
+
+  /**
+   * Requires the given names of one type: an object's properties, or, for a declared model or a
+   * shared type, of that model's fields through an object that composes it (`composedRequired`),
+   * since the model's one definition cannot change for this use. Any other type is returned as it
+   * is.
+   */
+  private requireTypeProperties(
+    type: TypeReference,
+    names: readonly string[],
+    declared: readonly string[],
+  ): TypeReference {
+    if (type.kind === TypeReferenceKind.object) {
+      return this.requireObjectProperties(type, names, declared);
+    }
+    if (type.kind !== TypeReferenceKind.model) {
+      return type;
+    }
+    const composing: IObjectTypeReference = {
+      kind: TypeReferenceKind.object,
+      properties: [],
+      additionalProperties: null,
+      composedModels: [{ ...type, isNullable: false }],
+      unmergedTypes: [],
+      objectConstraints: { ...noObjectConstraints, composedRequired: names },
+      isNullable: type.isNullable,
+      isEmptyObject: false,
+      nestedName: null,
+      namingOverrides: [],
+      hasArraySuffix: false,
+    };
+    return this.requireObjectProperties(composing, names, declared);
   }
 
   /**
@@ -192,7 +221,8 @@ export class ObjectConstraintService {
       constraints.maxProperties === null &&
       constraints.undeclaredRequired.length === 0 &&
       constraints.requiredAlternatives.length === 0 &&
-      constraints.forbiddenSets.length === 0;
+      constraints.forbiddenSets.length === 0 &&
+      constraints.composedRequired.length === 0;
     return isEmpty ? null : constraints;
   }
 

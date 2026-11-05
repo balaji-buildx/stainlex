@@ -1,10 +1,7 @@
 import {
   type IModelDefinition,
   type IModelTypeReference,
-  type IObjectConstraintsModel,
-  type IParameterModel,
   type IPropertyModel,
-  isParameterRequiredInSignature,
   type IUnionTypeReference,
   type TypeReference,
   TypeReferenceKind,
@@ -60,43 +57,9 @@ export class TestValueObjectService {
     const ownKeys = ownWireNames.map((name) =>
       this.parts.typeScriptNamingService.toPropertyKey(name),
     );
-    return [...this.collectModelEntries(composedModels, scope)]
+    return [...this.collectModelEntries(composedModels, scope, [])]
       .filter(([key]) => !ownKeys.includes(key))
       .map(([, entry]) => entry);
-  }
-
-  /**
-   * Selects the body fields of a params object a test fills, by the body's object keywords
-   * (`FieldSelectionService`), recording a body no selection satisfies.
-   *
-   * @param fields - the params object's body fields, in spec order.
-   * @param constraints - what the body says of its fields as a whole, `IMethodModel.paramsObjectConstraints`.
-   * @param scope - whether optional fields are filled, and where a refusal is recorded.
-   * @returns the fields to fill, in the order given.
-   * @throws UnwritableSdkModelException when no selection satisfies the body and no finding is
-   *   being collected.
-   */
-  selectParamsFields(
-    fields: readonly IParameterModel[],
-    constraints: IObjectConstraintsModel | null,
-    scope: ITestValueScope,
-  ): IParameterModel[] {
-    const testFields = fields.map((parameter) => ({
-      wireName: parameter.wireName,
-      isRequired: isParameterRequiredInSignature(parameter),
-      isReadOnly: false,
-    }));
-    const selection = this.parts.fieldSelectionService.selectFields(
-      testFields,
-      constraints,
-      scope.includesOptional,
-      [],
-    );
-    if (selection.refusal !== null) {
-      this.parts.testValueFindingService.recordValueRefusal('params', selection.refusal, scope);
-    }
-    const names = selection.fields.map(({ wireName }) => wireName);
-    return fields.filter(({ wireName }) => names.includes(wireName));
   }
 
   /**
@@ -211,13 +174,7 @@ export class TestValueObjectService {
     if (union?.kind === TypeReferenceKind.union) {
       return this.collectVariantEntries({ source, unionIndex, union }, name, scope, discriminator);
     }
-    const entries = this.collectModelEntries(source.composedModels, scope);
-    source.unmergedTypes.forEach((type, index) => {
-      const value = scope.renderer.renderValue(type, 'unmerged', scope);
-      if (value?.startsWith('{') === true) {
-        entries.set(`...${String(index)}`, `...${value}`);
-      }
-    });
+    const entries = this.collectPartEntries(source, scope);
     const presetNames = source.properties
       .map(({ wireName }) => wireName)
       .filter((wireName) =>
@@ -232,9 +189,29 @@ export class TestValueObjectService {
     if (selection.refusal !== null) {
       this.parts.testValueFindingService.recordValueRefusal(name, selection.refusal, scope);
     }
-    this.collectOwnEntries(selection.fields, scope, discriminator).forEach((entry, key) =>
-      entries.set(key, entry),
+    this.applyOwnEntries(entries, selection.fields, scope, discriminator);
+    return entries;
+  }
+
+  /**
+   * Collects the entries of an object's composed models, with the names `composedRequired` lists
+   * required of them, and of each part no object can merge as the spread of its value.
+   */
+  private collectPartEntries(
+    source: IComposedTypeSource,
+    scope: ITestValueScope,
+  ): Map<string, string> {
+    const entries = this.collectModelEntries(
+      source.composedModels,
+      scope,
+      source.objectConstraints?.composedRequired ?? [],
     );
+    source.unmergedTypes.forEach((type, index) => {
+      const value = scope.renderer.renderValue(type, 'unmerged', scope);
+      if (value?.startsWith('{') === true) {
+        entries.set(`...${String(index)}`, `...${value}`);
+      }
+    });
     return entries;
   }
 
@@ -312,26 +289,36 @@ export class TestValueObjectService {
   }
 
   /**
-   * Writes the entries of the selected own properties, by key: the discriminator's value for the
-   * discriminator property, else the property's own.
+   * Sets the entries of the selected own properties, by key: the discriminator's value for the
+   * discriminator property, else the property's own. The discriminator's value also replaces a
+   * composed model's entry of its key, so a model variant an object composes keeps its variant's
+   * value (I4).
    */
-  private collectOwnEntries(
+  private applyOwnEntries(
+    entries: Map<string, string>,
     properties: readonly IPropertyModel[],
     scope: ITestValueScope,
     discriminator: IDiscriminatorSetting | null,
-  ): Map<string, string> {
-    const entries = new Map<string, string>();
+  ): void {
+    const discriminatorKey =
+      discriminator === null
+        ? null
+        : this.parts.typeScriptNamingService.toPropertyKey(discriminator.propertyName);
+    const discriminatorValue =
+      discriminator === null
+        ? null
+        : this.parts.scalarValueService.renderLiteral(discriminator.value);
     for (const property of properties) {
-      const value =
-        property.wireName === discriminator?.propertyName
-          ? this.parts.scalarValueService.renderLiteral(discriminator.value)
-          : this.renderPropertyValue(property, scope);
       const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
+      const value =
+        key === discriminatorKey ? discriminatorValue : this.renderPropertyValue(property, scope);
       if (value !== null) {
         entries.set(key, `${key}: ${value}`);
       }
     }
-    return entries;
+    if (discriminatorKey !== null && entries.has(discriminatorKey)) {
+      entries.set(discriminatorKey, `${discriminatorKey}: ${String(discriminatorValue)}`);
+    }
   }
 
   /**
@@ -351,11 +338,14 @@ export class TestValueObjectService {
 
   /**
    * Collects the entries of composed declared models, flattened. A model already being filled
-   * further out, one that is not found and one that is not an object add none.
+   * further out, one that is not found and one that is not an object add none. The names in
+   * `requiredNames` (`IObjectConstraintsModel.composedRequired`) are filled as required fields of
+   * each model, for this use only (I4).
    */
   private collectModelEntries(
     composedModels: readonly IModelTypeReference[],
     scope: ITestValueScope,
+    requiredNames: readonly string[],
   ): Map<string, string> {
     const entries = new Map<string, string>();
     const authoredScope = this.parts.typePositionService.changePosition(
@@ -374,9 +364,17 @@ export class TestValueObjectService {
           modelsInProgress: [...scope.modelsInProgress, name],
           findings: this.locateFindings(scope.findings, definition),
         };
+        const required = {
+          ...definition,
+          properties: definition.properties.map((property) =>
+            requiredNames.includes(property.wireName)
+              ? { ...property, isRequired: true }
+              : property,
+          ),
+        };
         const own =
           definition.aliasOf === null
-            ? this.collectEntries(definition, definition.name, insideModel, null)
+            ? this.collectEntries(required, definition.name, insideModel, null)
             : this.collectModelEntries(
                 [
                   {
@@ -387,6 +385,7 @@ export class TestValueObjectService {
                   },
                 ],
                 insideModel,
+                requiredNames,
               );
         own.forEach((entry, key) => entries.set(key, entry));
       }

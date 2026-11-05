@@ -115,6 +115,7 @@ export class ObjectVariantService {
       undeclaredRequired: [...first.undeclaredRequired, ...second.undeclaredRequired],
       requiredAlternatives: [...first.requiredAlternatives, ...second.requiredAlternatives],
       forbiddenSets: [...first.forbiddenSets, ...second.forbiddenSets],
+      composedRequired: [...first.composedRequired, ...second.composedRequired],
     };
   }
 

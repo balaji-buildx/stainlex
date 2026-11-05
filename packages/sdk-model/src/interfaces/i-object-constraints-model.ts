@@ -25,4 +25,10 @@ export interface IObjectConstraintsModel {
    * order (T6).
    */
   forbiddenSets: ReadonlyArray<readonly string[]>;
+  /**
+   * The names a `required` beside a lone `allOf` entry or a union requires of the declared model or
+   * shared type this object composes, whose one definition every use shares, so a writer requires
+   * them of that model's fields here only (T2, I4).
+   */
+  composedRequired: readonly string[];
 }

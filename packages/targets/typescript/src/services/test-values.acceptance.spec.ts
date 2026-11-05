@@ -198,3 +198,18 @@ describe('test values that respect the spec (F35, D41)', () => {
     expect(test).not.toContain("'filters'");
   });
 });
+
+describe('keywords beside a lone allOf or a union of shared types, under normalizer V2 (T2, D2 I4)', () => {
+  it('requires the sibling required names of a shared type or a declared model variant, and keeps their types', async () => {
+    const { unwritableShapes, files } = await buildFixture('sibling-required-v2');
+    const test = files.find((file) => file.path === 'tests/api-resources/posts.test.ts')?.content;
+    const resource = files.find((file) => file.path === 'src/resources/posts.ts')?.content;
+
+    expect(unwritableShapes).toEqual([]);
+    expect(test).toContain(
+      "await client.posts.create({ posts: [{ title: 'title' }], target: { url: 'url' } });",
+    );
+    expect(resource).toContain('posts: Array<Post>;');
+    expect(resource).toContain('target: ByHost | ByURL;');
+  });
+});
