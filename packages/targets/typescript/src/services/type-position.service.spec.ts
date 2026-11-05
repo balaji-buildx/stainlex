@@ -80,6 +80,7 @@ function buildModel(
     additionalProperties: null,
     composedModels: [],
     unmergedTypes: [],
+    objectConstraints: null,
     nonObjectType: null,
     description: null,
     aliasOf: null,
@@ -107,6 +108,7 @@ const inlineObject: IObjectTypeReference = {
   additionalProperties: null,
   composedModels: [],
   unmergedTypes: [],
+  objectConstraints: null,
   isNullable: false,
   nestedName: null,
   namingOverrides: [],
@@ -182,6 +184,7 @@ describe('TypePositionService and the types written in a position (F7, F21)', ()
       additionalProperties: null,
       composedModels: [model('Card')],
       unmergedTypes: [],
+      objectConstraints: null,
     };
 
     expect(typeDeclarationService.renderComposedObject(source, requestScope)).toBe('CardParam');

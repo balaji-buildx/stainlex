@@ -32,6 +32,9 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     schemaDiagnosticService,
     new TargetAttributeService(),
   );
+  const objectConstraintService = new ObjectConstraintService(
+    openapiModule.referenceResolverService,
+  );
   const unionModelService = new UnionModelService(
     modelNamingService,
     schemaDiagnosticService,
@@ -58,10 +61,11 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
       schemaDiagnosticService,
       normalizerService,
       new PropertyExtensionService(schemaDiagnosticService, schemaExtensionService),
-      new ObjectConstraintService(openapiModule.referenceResolverService),
+      objectConstraintService,
     ),
     normalizerService,
     primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
+    objectConstraintService,
   });
 }
 

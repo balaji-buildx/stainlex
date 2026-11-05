@@ -1,0 +1,17 @@
+openapi: 3.0.3
+info: { title: Not API, version: 1.0.0 }
+paths: {}
+components:
+  schemas:
+    Modelled:
+      type: object
+      properties:
+        html: { type: string }
+        url: { type: string }
+      not: { type: object, properties: { html: { type: string } }, required: [html] }
+    Colour:
+      type: string
+      not: { enum: [red] }
+    Mixed:
+      type: object
+      not: { required: [a], minProperties: 2 }

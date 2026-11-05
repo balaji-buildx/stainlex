@@ -114,3 +114,198 @@ describe('readOnly through $ref and allOf (T3, F19)', () => {
     ]);
   });
 });
+
+/** The type of `things.create`'s parameter of a wire name. */
+function findParameterType(build: IInlineBuild, wireName: string): TypeReference | undefined {
+  return findCreate(build).parameters.find((parameter) => parameter.wireName === wireName)?.type;
+}
+
+/** Lists each property of an object type as its name and whether it is required. */
+function listRequiredFlags(
+  type: TypeReference | undefined,
+): ReadonlyArray<readonly [string, boolean]> {
+  return type?.kind === TypeReferenceKind.object
+    ? type.properties.map(({ wireName, isRequired }) => [wireName, isRequired] as const)
+    : [];
+}
+
+describe('keywords beside compositions (T2)', () => {
+  it('a lone allOf keeps the scalar keywords beside it, the strictest winning', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, required: [account], properties: { account: { $ref: '#/components/schemas/AccountId' } } }",
+        [
+          "    AccountId: { allOf: [{ $ref: '#/components/schemas/Identifier' }], minLength: 32 }",
+          '    Identifier: { type: string, maxLength: 32, minLength: 1 }',
+        ],
+      ),
+      buildConfig(),
+    );
+
+    expect(findParameterType(build, 'account')).toMatchObject({
+      kind: TypeReferenceKind.primitive,
+      constraints: { minLength: 32, maxLength: 32 },
+    });
+  });
+
+  it('a required beside a lone allOf requires the entry properties', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, properties: { posts: { type: array, items: { $ref: '#/components/schemas/CreatePost' } } } }",
+        [
+          "    CreatePost: { allOf: [{ $ref: '#/components/schemas/Post' }], required: [title] }",
+          '    Post: { type: object, properties: { title: { type: string }, note: { type: string } } }',
+        ],
+      ),
+      buildConfig(),
+    );
+    const posts = findParameterType(build, 'posts');
+
+    expect(
+      listRequiredFlags(posts?.kind === TypeReferenceKind.array ? posts.items : undefined),
+    ).toEqual([
+      ['title', true],
+      ['note', false],
+    ]);
+  });
+
+  it('a required beside a oneOf requires every object variant and the one entry it collapses to', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, properties: { pair: { $ref: '#/components/schemas/Pair' }, single: { $ref: '#/components/schemas/Single' } } }",
+        [
+          "    Pair: { oneOf: [{ $ref: '#/components/schemas/Url' }, { $ref: '#/components/schemas/Host' }], required: [target] }",
+          "    Single: { oneOf: [{ $ref: '#/components/schemas/Url' }], required: [target] }",
+          '    Url: { type: object, title: Url, properties: { target: { type: string }, url: { type: string } } }',
+          '    Host: { type: object, title: Host, properties: { target: { type: string }, host: { type: string } } }',
+        ],
+      ),
+      buildConfig(),
+    );
+    const pair = findParameterType(build, 'pair');
+
+    expect(
+      pair?.kind === TypeReferenceKind.union
+        ? pair.variants.map(({ type }) => listRequiredFlags(type))
+        : [],
+    ).toEqual([
+      [
+        ['target', true],
+        ['url', false],
+      ],
+      [
+        ['target', true],
+        ['host', false],
+      ],
+    ]);
+    expect(listRequiredFlags(findParameterType(build, 'single'))).toEqual([
+      ['target', true],
+      ['url', false],
+    ]);
+  });
+
+  it('a name one referenced allOf entry requires and another entry declares is required', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec("{ $ref: '#/components/schemas/Config' }", [
+        "    Config: { allOf: [{ $ref: '#/components/schemas/Base' }, { type: object, properties: { tools: { type: object, additionalProperties: true } } }] }",
+        '    Base: { type: object, required: [name, tools], properties: { name: { type: string } } }',
+      ]),
+      buildConfig(),
+    );
+
+    expect(
+      findCreate(build).parameters.map(({ wireName, isRequired }) => [wireName, isRequired]),
+    ).toEqual([
+      ['name', true],
+      ['tools', true],
+    ]);
+  });
+
+  it('records a required name no property declares, and adds no property', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        '{ type: object, properties: { endpoint: { type: object, required: [name, ips], properties: { name: { type: string } } } } }',
+        ['    Unused: { type: string }'],
+      ),
+      buildConfig(),
+    );
+    const endpoint = findParameterType(build, 'endpoint');
+
+    expect(listPropertyNames(endpoint)).toEqual(['name']);
+    expect(endpoint).toMatchObject({ objectConstraints: { undeclaredRequired: ['ips'] } });
+  });
+});
+
+describe('object keywords carried for test values (T4, T5, T6)', () => {
+  it('carries minProperties and maxProperties, on a nested object and on the body params', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        '{ type: object, minProperties: 1, properties: { repo: { type: object, minProperties: 1, maxProperties: 2, properties: { branch: { type: string } } } } }',
+        ['    Unused: { type: string }'],
+      ),
+      buildConfig(),
+    );
+
+    expect(findCreate(build).paramsObjectConstraints).toMatchObject({
+      minProperties: 1,
+      maxProperties: null,
+    });
+    expect(findParameterType(build, 'repo')).toMatchObject({
+      objectConstraints: { minProperties: 1, maxProperties: 2 },
+    });
+  });
+
+  it('reads a oneOf or anyOf of entries that only list required names as alternative required sets', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec("{ type: object, properties: { mail: { $ref: '#/components/schemas/Mail' } } }", [
+        '    Mail:',
+        '      type: object',
+        '      properties: { to: { type: string }, cc: { type: string }, text: { type: string }, html: { type: string } }',
+        '      allOf:',
+        '        - anyOf: [{ type: object, required: [to] }, { type: object, required: [cc] }]',
+        '        - oneOf: [{ required: [text] }, { required: [html] }]',
+      ]),
+      buildConfig(),
+    );
+
+    expect(findParameterType(build, 'mail')).toMatchObject({
+      objectConstraints: {
+        requiredAlternatives: [
+          { alternatives: [['to'], ['cc']], isExclusive: false },
+          { alternatives: [['text'], ['html']], isExclusive: true },
+        ],
+      },
+    });
+  });
+
+  it('reads not: {required} as a forbidden set, on a variant and in an allOf entry', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, properties: { page: { $ref: '#/components/schemas/Page' }, origin: { $ref: '#/components/schemas/Origin' } } }",
+        [
+          '    Page:',
+          '      oneOf:',
+          '        - { type: object, title: ByUrl, required: [url], properties: { url: { type: string }, html: { type: string } }, not: { type: object, required: [html] } }',
+          '        - { type: object, title: ByHtml, required: [html], properties: { url: { type: string }, html: { type: string } }, not: { required: [url] } }',
+          '    Origin:',
+          '      allOf:',
+          '        - { type: object, properties: { name: { type: string } } }',
+          '        - { type: object, properties: { integration: { type: object, additionalProperties: true } }, not: { required: [integration, name] } }',
+        ],
+      ),
+      buildConfig(),
+    );
+    const page = findParameterType(build, 'page');
+
+    expect(
+      page?.kind === TypeReferenceKind.union
+        ? page.variants.map(({ type }) =>
+            type.kind === TypeReferenceKind.object ? type.objectConstraints?.forbiddenSets : null,
+          )
+        : [],
+    ).toEqual([[['html']], [['url']]]);
+    expect(findParameterType(build, 'origin')).toMatchObject({
+      objectConstraints: { forbiddenSets: [['integration', 'name']] },
+    });
+  });
+});

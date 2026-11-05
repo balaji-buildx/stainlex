@@ -5,6 +5,7 @@ import type { IMediaTypeModel } from './i-media-type-model.js';
 import type { IMethodExampleModel } from './i-method-example-model.js';
 import type { IMethodPaginationModel } from './i-method-pagination-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
+import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IParameterModel } from './i-parameter-model.js';
 import type { TypeReference } from './i-type-reference.js';
 import type { IUnmodelledShape } from './i-unmodelled-shape.js';
@@ -52,6 +53,12 @@ export interface IMethodModel {
    * as the body, so the fields of these models travel with {@link parameters} (F7).
    */
   paramsComposedModels: readonly IModelTypeReference[];
+  /**
+   * What the object request body whose fields are {@link parameters} says of its properties as a
+   * whole (`minProperties`, `not`, …), for the values a generated test sends; `null` for any other
+   * body, or one that says nothing (T4).
+   */
+  paramsObjectConstraints: IObjectConstraintsModel | null;
   /**
    * The name of the one positional parameter that holds a request body sent whole, from
    * `body_param_name`, else `body`: a body that is not an object, a map, or an object with a part no

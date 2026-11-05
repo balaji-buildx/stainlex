@@ -34,6 +34,7 @@ const emptyObject: IObjectTypeReference = {
   additionalProperties: null,
   composedModels: [],
   unmergedTypes: [],
+  objectConstraints: null,
   isNullable: false,
   nestedName: null,
   isEmptyObject: false,
@@ -48,7 +49,11 @@ const emptyObject: IObjectTypeReference = {
  * - The `allOf` entries' properties come first, in `allOf` order, then the schema's own. A later
  *   property of the same name replaces the earlier one in its place, and is required when either is.
  *   The schema's own `required` applies to every merged property. Merge order and replacement are
- *   UNCONFIRMED (D38): no source states them.
+ *   UNCONFIRMED (D38): no source states them. A name any merged entry requires is required,
+ *   whichever entry declares it, `$ref`'d entries included (T2).
+ * - What the schema says of its properties as a whole (`minProperties`, `maxProperties`, `not`,
+ *   alternative required sets, required names no entry declares) is `objectConstraints`
+ *   (`ObjectConstraintService`).
  * - Each entry is typed as a whole. An object entry, inline or behind an undeclared `$ref`, is merged.
  *   A declared model is composed, not merged: it goes to `composedModels`, so the model stays one
  *   shared type. Any other entry (a union, an enum, a constant, a scalar, an array) goes to
@@ -71,7 +76,8 @@ export class ObjectModelService {
    * @param schemaDiagnosticService - reports a property name collision, once per pointer.
    * @param normalizerService - reads each property's description as the normalizer in force does.
    * @param propertyExtensionService - reads each property's pagination and Terraform extensions.
-   * @param objectConstraintService - tells which property the server sets.
+   * @param objectConstraintService - tells which property the server sets, and reads the keywords
+   *   that constrain the object's properties as a whole.
    */
   constructor(
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
@@ -106,7 +112,7 @@ export class ObjectModelService {
       ),
       ...this.buildSiblingUnion(schema, context, walk, builder),
     ];
-    const required = this.listRequired(schema);
+    const required = this.objectConstraintService.listRequired(schema, context);
     const properties = this.mergeProperties([
       ...parts.flatMap((part) => part.properties),
       ...this.buildOwnProperties(schema, context, walk, builder),
@@ -129,6 +135,7 @@ export class ObjectModelService {
         null,
       composedModels: parts.flatMap((part) => part.composedModels),
       unmergedTypes: parts.flatMap((part) => part.unmergedTypes),
+      objectConstraints: this.objectConstraintService.buildConstraints(schema, context),
       isNullable: schema.nullable === true,
       nestedName: null,
       isEmptyObject: schema['x-stainless-empty-object'] === true,
@@ -190,17 +197,6 @@ export class ObjectModelService {
       return { ...emptyObject, composedModels: [{ ...type, isNullable: false }] };
     }
     return { ...emptyObject, unmergedTypes: [type] };
-  }
-
-  /**
-   * Lists the required names: the schema's own, and those its inline `allOf` entries require of
-   * properties another entry defines.
-   */
-  private listRequired(schema: IOpenApiSchema): string[] {
-    const entryRequired = (schema.allOf ?? []).flatMap((entry) =>
-      typeof entry === 'boolean' || entry.$ref !== undefined ? [] : (entry.required ?? []),
-    );
-    return [...(schema.required ?? []), ...entryRequired];
   }
 
   /** Whether an `allOf` entry has no type of its own: no `$ref` and none of the typing keys. */

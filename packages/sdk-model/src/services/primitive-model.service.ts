@@ -7,6 +7,7 @@ import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IPrimitiveTypeReference } from '../interfaces/i-primitive-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IValueConstraintsModel } from '../interfaces/i-value-constraints-model.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 
@@ -19,6 +20,8 @@ import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
  * - A schema with no type information at all is `unknown` with `Schema/ObjectHasNoProperties`.
  * - A 3.1 numeric `exclusiveMinimum` is the bound itself and wins over `minimum`; a 3.0 boolean
  *   only marks `minimum` exclusive.
+ * - A lone `allOf` entry keeps the scalar keywords written beside it, the strictest of each bound
+ *   winning (`applySiblingConstraints`, T2).
  */
 export class PrimitiveModelService {
   /**
@@ -83,6 +86,99 @@ export class PrimitiveModelService {
    *
    * @returns the constraints, or `null` when the schema states none.
    */
+  /**
+   * Applies the keywords written beside a lone `allOf` entry to the entry's type: `nullable`, and,
+   * for a scalar, the `format` it lacks and the bounds, lengths and pattern beside it, the strictest
+   * of each winning (T2), so `{allOf: [{maxLength: 32}], minLength: 32}` is a string of exactly 32.
+   *
+   * @param type - the entry's type.
+   * @param schema - the schema holding the lone `allOf`.
+   * @returns the type with those keywords applied; any type but a scalar only takes `nullable`.
+   * @remarks
+   * The entry's own `pattern` wins over one beside it, because one pattern cannot hold both; this
+   * is stainlex's own reading, UNCONFIRMED against Stainless. The same strictest-wins rule is
+   * `ScalarCompositionService.mergeConstraints` in the TypeScript target, for an `allOf` of scalars.
+   */
+  applySiblingConstraints(type: TypeReference, schema: IOpenApiSchema): TypeReference {
+    const nullableType = schema.nullable === true ? { ...type, isNullable: true } : type;
+    const sibling = this.buildConstraints(schema);
+    const hasSiblingKeywords = sibling !== null || schema.format !== undefined;
+    if (nullableType.kind !== TypeReferenceKind.primitive || !hasSiblingKeywords) {
+      return nullableType;
+    }
+    return {
+      ...nullableType,
+      format: nullableType.format ?? schema.format ?? null,
+      constraints: this.mergeStrictest(nullableType.constraints, sibling),
+    };
+  }
+
+  /**
+   * Takes the strictest of each bound and length of two constraints, and the first's pattern; the
+   * one stated when only one is.
+   */
+  private mergeStrictest(
+    own: IValueConstraintsModel | null,
+    sibling: IValueConstraintsModel | null,
+  ): IValueConstraintsModel | null {
+    return own === null || sibling === null ? (own ?? sibling) : this.mergeBoth(own, sibling);
+  }
+
+  /** Takes the strictest of each bound and length of two constraints, and the first's pattern. */
+  private mergeBoth(
+    first: IValueConstraintsModel,
+    second: IValueConstraintsModel,
+  ): IValueConstraintsModel {
+    const lower = this.isStricterMinimum(second, first) ? second : first;
+    const upper = this.isStricterMaximum(second, first) ? second : first;
+    return {
+      minimum: lower.minimum,
+      isMinimumExclusive: lower.isMinimumExclusive,
+      maximum: upper.maximum,
+      isMaximumExclusive: upper.isMaximumExclusive,
+      minLength: this.pickLength(first.minLength, second.minLength, Math.max),
+      maxLength: this.pickLength(first.maxLength, second.maxLength, Math.min),
+      pattern: first.pattern ?? second.pattern,
+    };
+  }
+
+  /** Whether one lower bound is stricter than another: larger, or as large and exclusive. */
+  private isStricterMinimum(
+    candidate: IValueConstraintsModel,
+    current: IValueConstraintsModel,
+  ): boolean {
+    if (candidate.minimum === null || current.minimum === null) {
+      return current.minimum === null && candidate.minimum !== null;
+    }
+    return (
+      candidate.minimum > current.minimum ||
+      (candidate.minimum === current.minimum && candidate.isMinimumExclusive)
+    );
+  }
+
+  /** Whether one upper bound is stricter than another: smaller, or as small and exclusive. */
+  private isStricterMaximum(
+    candidate: IValueConstraintsModel,
+    current: IValueConstraintsModel,
+  ): boolean {
+    if (candidate.maximum === null || current.maximum === null) {
+      return current.maximum === null && candidate.maximum !== null;
+    }
+    return (
+      candidate.maximum < current.maximum ||
+      (candidate.maximum === current.maximum && candidate.isMaximumExclusive)
+    );
+  }
+
+  /** Picks one of two lengths with `pick`, or the one stated when only one is. */
+  private pickLength(
+    first: number | null,
+    second: number | null,
+    pick: (left: number, right: number) => number,
+  ): number | null {
+    return first === null || second === null ? (first ?? second) : pick(first, second);
+  }
+
   private buildConstraints(schema: IOpenApiSchema): IValueConstraintsModel | null {
     const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength } = schema;
     const stated = [minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength];

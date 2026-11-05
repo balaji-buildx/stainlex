@@ -70,6 +70,7 @@ export class MethodBindingService {
       parameters: this.nameParameters(source, methodParameters, paramsTypeName, context),
       paramsTypeName,
       paramsComposedModels: composedModels,
+      paramsObjectConstraints: methodParameters.objectConstraints,
       bodyParameterName,
       requestMediaType: endpoint.requestBody?.mediaType ?? null,
       responseType: methodTypeNamingService.nameNestedResponse(

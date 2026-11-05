@@ -1,6 +1,7 @@
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { INamingOverrideModel } from './i-naming-override-model.js';
+import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IPropertyModel } from './i-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
@@ -35,6 +36,8 @@ export interface IModelDefinition {
   composedModels: readonly IModelTypeReference[];
   /** The parts of the schema no object can merge, as `IObjectTypeReference.unmergedTypes` (F7). */
   unmergedTypes: readonly TypeReference[];
+  /** What the schema says of its properties as a whole, as `IObjectTypeReference.objectConstraints`. */
+  objectConstraints: IObjectConstraintsModel | null;
   /**
    * The model's type when its schema is not an object (a union, an enum, a constant, a scalar, an
    * array or another model), or `null` for an object model, whose type is its properties. An

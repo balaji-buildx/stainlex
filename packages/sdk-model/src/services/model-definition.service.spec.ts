@@ -382,6 +382,7 @@ describe('ModelDefinitionService', () => {
         additionalProperties: null,
         composedModels: [],
         unmergedTypes: [],
+        objectConstraints: null,
         nonObjectType: null,
         aliasOf: null,
         deprecation: null,

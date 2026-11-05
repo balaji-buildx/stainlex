@@ -2,6 +2,7 @@ import type { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { INamingOverrideModel } from './i-naming-override-model.js';
 import type { INestedTypeNameModel } from './i-nested-type-name-model.js';
+import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IPropertyModel } from './i-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
@@ -32,6 +33,11 @@ export interface IObjectTypeReference {
    * own fields. A writer that cannot express the intersection refuses them, so none is dropped.
    */
   unmergedTypes: readonly TypeReference[];
+  /**
+   * What its schema says of its properties as a whole (`minProperties`, `not`, required names no
+   * property declares, alternative required sets), or `null` when it says none of them.
+   */
+  objectConstraints: IObjectConstraintsModel | null;
   /** Whether `null` is also a valid value. */
   isNullable: boolean;
   /**

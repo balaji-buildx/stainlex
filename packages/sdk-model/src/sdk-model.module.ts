@@ -134,6 +134,7 @@ function createSharedServices(
   const modelNamingService = new ModelNamingService();
   const schemaDiagnosticService = new SchemaDiagnosticService(specPointerService);
   const targetAttributeService = new TargetAttributeService();
+  const objectConstraintService = new ObjectConstraintService(referenceResolverService);
   const { schemaExtensionService, unionModelService, propertyExtensionService } =
     createSchemaReaders(schemaDiagnosticService, targetAttributeService, modelNamingService);
   const normalizerService = new NormalizerService({
@@ -157,9 +158,10 @@ function createSharedServices(
       schemaDiagnosticService,
       normalizerService,
       propertyExtensionService,
-      new ObjectConstraintService(referenceResolverService),
+      objectConstraintService,
     ),
     primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
+    objectConstraintService,
   });
   return {
     keyPathService: new KeyPathService(),

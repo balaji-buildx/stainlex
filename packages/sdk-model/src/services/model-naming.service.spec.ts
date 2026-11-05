@@ -81,6 +81,7 @@ function buildObject(properties: readonly IPropertyModel[]): IObjectTypeReferenc
     additionalProperties: null,
     composedModels: [],
     unmergedTypes: [],
+    objectConstraints: null,
     isNullable: false,
     nestedName: null,
     isEmptyObject: false,

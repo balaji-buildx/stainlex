@@ -89,6 +89,7 @@ export class MethodParameterService {
       parameters: this.applyPositionalNames(parameters, source, endpoint, context),
       bodyParameterName: body.bodyParameterName,
       composedModels: body.composedModels,
+      objectConstraints: body.objectConstraints,
     };
   }
 

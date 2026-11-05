@@ -296,6 +296,7 @@ export class PaginationSchemeService {
         additionalProperties: null,
         composedModels: [],
         unmergedTypes: [],
+        objectConstraints: null,
         isNullable: false,
         isEmptyObject: false,
         nestedName: null,

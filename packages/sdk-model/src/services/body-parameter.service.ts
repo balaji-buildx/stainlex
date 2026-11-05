@@ -79,11 +79,21 @@ export class BodyParameterService {
     const { requestBody } = endpoint;
     const bodySchema = requestBody?.jsonSchema ?? null;
     if (requestBody === null || bodySchema === null) {
-      return { parameters: [], bodyParameterName: null, composedModels: [] };
+      return {
+        parameters: [],
+        bodyParameterName: null,
+        composedModels: [],
+        objectConstraints: null,
+      };
     }
     const schema = this.typeReferenceService.resolveSchema(bodySchema, context);
     if (schema === null) {
-      return { parameters: [], bodyParameterName: null, composedModels: [] };
+      return {
+        parameters: [],
+        bodyParameterName: null,
+        composedModels: [],
+        objectConstraints: null,
+      };
     }
     const fields = this.typeReferenceService.isObjectSchema(schema)
       ? this.buildBodyFields(requestBody, schema, bodySchema, requestContext)
@@ -123,7 +133,12 @@ export class BodyParameterService {
       deprecation: null,
       excludedTargets: [],
     };
-    return { parameters: [parameter], bodyParameterName, composedModels: [] };
+    return {
+      parameters: [parameter],
+      bodyParameterName,
+      composedModels: [],
+      objectConstraints: null,
+    };
   }
 
   /**
@@ -180,7 +195,12 @@ export class BodyParameterService {
       return null;
     }
     if (body.additionalProperties !== null) {
-      return { parameters: [], bodyParameterName: null, composedModels: [] };
+      return {
+        parameters: [],
+        bodyParameterName: null,
+        composedModels: [],
+        objectConstraints: null,
+      };
     }
     this.propertyExtensionService.reportUncarriedTerraform(
       body.properties,
@@ -203,6 +223,11 @@ export class BodyParameterService {
       deprecation: property.deprecation,
       excludedTargets: property.excludedTargets,
     }));
-    return { parameters, bodyParameterName: null, composedModels: body.composedModels };
+    return {
+      parameters,
+      bodyParameterName: null,
+      composedModels: body.composedModels,
+      objectConstraints: body.objectConstraints,
+    };
   }
 }

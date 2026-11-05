@@ -165,6 +165,7 @@ function buildMethod(
     requestMediaTypes: [],
     responseMediaTypes: [],
     paramsComposedModels: [],
+    paramsObjectConstraints: null,
     pagination: null,
   };
 }
@@ -368,6 +369,7 @@ describe('EndpointTestFileService', () => {
       additionalProperties: null,
       composedModels: [],
       unmergedTypes: [],
+      objectConstraints: null,
       isNullable: true,
       nestedName: null,
       isEmptyObject: false,
@@ -417,6 +419,7 @@ describe('EndpointTestFileService', () => {
       additionalProperties: null,
       composedModels: [],
       unmergedTypes: [],
+      objectConstraints: null,
       nonObjectType: null,
       aliasOf: null,
       deprecation: null,

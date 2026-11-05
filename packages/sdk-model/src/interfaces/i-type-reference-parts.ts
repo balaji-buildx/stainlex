@@ -2,6 +2,7 @@ import type { ReferenceResolverService, SpecPointerService } from '@stainlex/ope
 
 import type { EnumModelService } from '../services/enum-model.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
+import type { ObjectConstraintService } from '../services/object-constraint.service.js';
 import type { ObjectModelService } from '../services/object-model.service.js';
 import type { PrimitiveModelService } from '../services/primitive-model.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
@@ -28,6 +29,8 @@ export interface ITypeReferenceParts {
   objectModelService: ObjectModelService;
   /** Shares a `$ref`'d schema under normalizer V2, or warns of its inlining under V1. */
   normalizerService: NormalizerService;
-  /** Types a scalar, and builds the `unknown` type. */
+  /** Types a scalar, builds `unknown`, and applies the scalar keywords beside a lone `allOf`. */
   primitiveModelService: PrimitiveModelService;
+  /** Applies the `required` written beside a lone `allOf` or a union to its entry or variants. */
+  objectConstraintService: ObjectConstraintService;
 }

@@ -29,7 +29,9 @@ import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.j
  *   `UnionModelService`; an object and its `allOf` by `ObjectModelService`. Those take this service
  *   as their `ISchemaTypeBuilder` per call, so none of them depends on it.
  * - A single `allOf` entry with no properties beside it is that entry's type, made nullable by the
- *   outer schema (UNCONFIRMED, D38: the common "`$ref` with a description" wrapper).
+ *   outer schema (UNCONFIRMED, D38: the common "`$ref` with a description" wrapper). The scalar
+ *   keywords and the `required` beside it apply to that type (T2). A `required` beside a `oneOf` or
+ *   `anyOf` applies to every object variant, or to the one entry it collapses to (T2).
  * - Under normalizer V2 a `$ref`'d object schema that is not a model is one shared type, named by
  *   `NormalizerService` at each use; under V1 it is expanded at each use, with
  *   `Schema/NormalizerV1Difference` (D34, D42). The root of a method's or model's type and an
@@ -318,8 +320,9 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       return valueListType;
     }
     if (this.isPureUnion(schema)) {
+      const union = this.parts.unionModelService.buildUnion(schema, context, walk, this);
       return this.parts.normalizerService.mergeReferencedUnion(
-        this.parts.unionModelService.buildUnion(schema, context, walk, this),
+        this.parts.objectConstraintService.requireProperties(union, schema, context),
         schema,
         context,
         walk.jsonPointer,
@@ -327,7 +330,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     }
     if (this.isLoneAllOf(schema)) {
       const entry = this.buildType(schema.allOf?.[0], context, this.enterChild(walk, 'allOf', '0'));
-      return schema.nullable === true ? { ...entry, isNullable: true } : entry;
+      const constrained = this.parts.primitiveModelService.applySiblingConstraints(entry, schema);
+      return this.parts.objectConstraintService.requireProperties(constrained, schema, context);
     }
     return this.buildStructuredType(schema, context, walk);
   }

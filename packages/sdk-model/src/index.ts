@@ -46,7 +46,9 @@ export type { IPackageConstantModel } from './interfaces/i-package-constant-mode
 export type { IReadmeExampleModel } from './interfaces/i-readme-example-model.js';
 export type { IParameterModel } from './interfaces/i-parameter-model.js';
 export type { IPrimitiveTypeReference } from './interfaces/i-primitive-type-reference.js';
+export type { IObjectConstraintsModel } from './interfaces/i-object-constraints-model.js';
 export type { IPropertyModel } from './interfaces/i-property-model.js';
+export type { IRequiredAlternativesModel } from './interfaces/i-required-alternatives-model.js';
 export type { IResourceModel } from './interfaces/i-resource-model.js';
 export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';
 export type { ISdkModel } from './interfaces/i-sdk-model.js';

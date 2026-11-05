@@ -68,6 +68,21 @@ describe('SpecConstructReportService', () => {
     expect(empty.every(({ severity }) => severity === DiagnosticSeverity.warning)).toBe(true);
   });
 
+  it('a not other than {required: [...]} raises Unsupported/NotKeyword at it; the modelled form raises nothing (T6)', async () => {
+    const diagnostics = await loadDiagnostics('not-keyword.yaml');
+
+    expect(
+      diagnostics.map(({ code, severity, location }) => [
+        code,
+        severity,
+        location.spec?.jsonPointer,
+      ]),
+    ).toEqual([
+      ['Unsupported/NotKeyword', DiagnosticSeverity.warning, '/components/schemas/Colour/not'],
+      ['Unsupported/NotKeyword', DiagnosticSeverity.warning, '/components/schemas/Mixed/not'],
+    ]);
+  });
+
   it('reports each schema node once and does not follow a $ref cycle', async () => {
     const diagnostics = await loadDiagnostics('unsupported-constructs.yaml');
 

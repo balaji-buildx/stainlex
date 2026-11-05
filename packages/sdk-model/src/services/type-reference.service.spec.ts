@@ -127,6 +127,7 @@ describe('TypeReferenceService', () => {
       additionalProperties: null,
       composedModels: [],
       unmergedTypes: [],
+      objectConstraints: null,
       isEmptyObject: false,
       properties: [
         {
@@ -201,6 +202,7 @@ describe('TypeReferenceService', () => {
       additionalProperties: null,
       composedModels: [],
       unmergedTypes: [],
+      objectConstraints: null,
       isEmptyObject: false,
       properties: [
         {

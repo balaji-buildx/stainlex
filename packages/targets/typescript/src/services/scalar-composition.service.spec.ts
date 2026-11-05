@@ -47,6 +47,7 @@ const emptyObject: IObjectTypeReference = {
   additionalProperties: null,
   composedModels: [],
   unmergedTypes: [],
+  objectConstraints: null,
   isEmptyObject: true,
   nestedName: null,
   isNullable: false,
