@@ -29,6 +29,10 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * with Node, so checking an SDK needs no network and no shell. They run from a directory holding
  * check-only configs that point them at the output (ruling G42), so `tsconfig.json` and Jest's
  * config there are those configs, not the SDK's own.
+ *
+ * Jest runs at most 4 workers: each ts-jest worker type-checks the whole SDK, about 830 MB for
+ * Cloudflare's 3,400 methods, and Jest's default of one worker per core took 11 GB on the benchmark.
+ * The cap bounds the check's memory on any machine; it changes nothing the SDK ships.
  */
 export class TypeScriptWriter implements ITargetWriter {
   readonly target = typescriptTarget;
@@ -41,7 +45,7 @@ export class TypeScriptWriter implements ITargetWriter {
       command: 'typescript/bin/tsc',
       args: ['--noEmit', '-p', 'tsconfig.json'],
     },
-    { step: TargetCheckStep.test, command: 'jest/bin/jest.js', args: ['--ci'] },
+    { step: TargetCheckStep.test, command: 'jest/bin/jest.js', args: ['--ci', '--maxWorkers=4'] },
   ];
 
   /**

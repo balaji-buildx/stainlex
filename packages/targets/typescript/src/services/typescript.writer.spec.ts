@@ -178,14 +178,14 @@ describe('TypeScriptWriter', () => {
     expect(typeScriptWriter.target).toBe('typescript');
   });
 
-  it('declares tsc as the lint step and jest as the test step, as package bin specifiers', () => {
+  it('declares tsc as the lint step and jest as the test step, as package bin specifiers, with jest held to 4 workers', () => {
     expect(typeScriptWriter.checkCommands).toEqual([
       {
         step: TargetCheckStep.lint,
         command: 'typescript/bin/tsc',
         args: ['--noEmit', '-p', 'tsconfig.json'],
       },
-      { step: TargetCheckStep.test, command: 'jest/bin/jest.js', args: ['--ci'] },
+      { step: TargetCheckStep.test, command: 'jest/bin/jest.js', args: ['--ci', '--maxWorkers=4'] },
     ]);
   });
 
