@@ -379,6 +379,42 @@ describe('object keywords carried for test values (T4, T5, T6)', () => {
     });
   });
 
+  it('adds no union part for a oneOf or anyOf of untyped required-only entries, beside the fields or in an allOf entry (D2-e)', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, properties: { build: { $ref: '#/components/schemas/Build' }, mail: { $ref: '#/components/schemas/Mail' } } }",
+        [
+          '    Build:',
+          '      type: object',
+          '      properties: { branch: { type: string }, commit_hash: { type: string } }',
+          '      anyOf: [{ required: [commit_hash] }, { required: [branch] }]',
+          '    Mail:',
+          '      type: object',
+          '      properties: { text: { type: string }, html: { type: string } }',
+          '      allOf: [{ oneOf: [{ required: [text] }, { required: [html] }] }]',
+        ],
+      ),
+      buildConfig(),
+    );
+
+    expect([findParameterType(build, 'build'), findParameterType(build, 'mail')]).toMatchObject([
+      {
+        unmergedTypes: [],
+        objectConstraints: {
+          requiredAlternatives: [
+            { alternatives: [['commit_hash'], ['branch']], isExclusive: false },
+          ],
+        },
+      },
+      {
+        unmergedTypes: [],
+        objectConstraints: {
+          requiredAlternatives: [{ alternatives: [['text'], ['html']], isExclusive: true }],
+        },
+      },
+    ]);
+  });
+
   it('reads not: {required} as a forbidden set, on a variant and in an allOf entry', async () => {
     const build = await buildInlineSdkModel(
       buildSpec(

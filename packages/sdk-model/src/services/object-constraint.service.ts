@@ -110,6 +110,32 @@ export class ObjectConstraintService {
   }
 
   /**
+   * Whether a schema's `oneOf` and `anyOf` list only untyped entries that name `required`
+   * properties, so the union types nothing beyond the alternative required sets
+   * `buildConstraints` reads (D2-e). An entry `{required: [x]}` has no `type`, so typed as a union
+   * variant it is `unknown`: an object holding that union is the intersection of its fields and
+   * `unknown | unknown`, which no test value can be derived for. Stainlex's own reading, UNCONFIRMED
+   * against Stainless.
+   *
+   * @param schema - the schema holding the `oneOf` or `anyOf`, already resolved if it was a `$ref`.
+   * @param context - the spec, to follow an entry's `$ref`.
+   * @returns `true` when it has a `oneOf` or an `anyOf` and every entry of each is such an entry;
+   *   `false` for an entry with `type: object`, which is typed as an object variant and merged.
+   */
+  hasOnlyUntypedAlternatives(schema: IOpenApiSchema, context: ISchemaContext): boolean {
+    const lists = unionKeys.flatMap((key) => (schema[key] === undefined ? [] : [schema[key]]));
+    return (
+      lists.length > 0 &&
+      lists.every((entries) =>
+        entries.every((entry) => {
+          const target = this.resolve(entry, context, []);
+          return target !== null && target.type === undefined && this.isRequiredOnly(target);
+        }),
+      )
+    );
+  }
+
+  /**
    * Applies a `required` written beside a lone `allOf` entry or a `oneOf` / `anyOf` to the type the
    * schema is typed as: the entry's object, or every object variant of the union (T2).
    *

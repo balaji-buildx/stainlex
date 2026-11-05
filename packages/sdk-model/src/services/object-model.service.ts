@@ -231,8 +231,10 @@ export class ObjectModelService {
   /**
    * Builds one `allOf` entry as a part to merge: the entry typed as a whole, so a union, enum,
    * constant or scalar entry is kept as an unmerged type rather than lost. A fragment with no type
-   * of its own (only `required` or documentation) adds no fields. An undeclared `$ref` entry is
-   * expanded here, never named as a type normalizer V2 shares, because its fields are merged.
+   * of its own (only `required` or documentation) adds no fields, nor does a `oneOf` or `anyOf` of
+   * untyped required-only entries, whose sets `objectConstraints` carries (D2-e). An undeclared
+   * `$ref` entry is expanded here, never named as a type normalizer V2 shares, because its fields
+   * are merged.
    */
   private buildAllOfEntry(
     entry: OpenApiSchemaNode,
@@ -240,7 +242,11 @@ export class ObjectModelService {
     walk: ISchemaWalk,
     builder: ISchemaTypeBuilder,
   ): IObjectTypeReference {
-    if (typeof entry === 'boolean' || this.isFragment(entry)) {
+    if (
+      typeof entry === 'boolean' ||
+      this.isFragment(entry) ||
+      this.objectConstraintService.hasOnlyUntypedAlternatives(entry, context)
+    ) {
       return emptyObject;
     }
     if (entry.$ref !== undefined && !context.modelNamesByReference.has(entry.$ref)) {
@@ -253,8 +259,10 @@ export class ObjectModelService {
 
   /**
    * Types a `oneOf` or `anyOf` written beside the object's own fields or `allOf`, as one more part:
-   * the object is then the intersection of its fields and the union. A name the object requires that
-   * only the variants declare is required of each variant (I3).
+   * the object is then the intersection of its fields and the union. A union of untyped
+   * required-only entries adds no part: its sets are `objectConstraints.requiredAlternatives`
+   * (D2-e). A name the object requires that only the variants declare is required of each variant
+   * (I3).
    */
   private buildSiblingUnion(
     schema: IOpenApiSchema,
@@ -262,7 +270,8 @@ export class ObjectModelService {
     walk: ISchemaWalk,
     builder: ISchemaTypeBuilder,
   ): IObjectTypeReference[] {
-    if (schema.oneOf === undefined && schema.anyOf === undefined) {
+    const hasUnion = schema.oneOf !== undefined || schema.anyOf !== undefined;
+    if (!hasUnion || this.objectConstraintService.hasOnlyUntypedAlternatives(schema, context)) {
       return [];
     }
     const { oneOf, anyOf, discriminator } = schema;

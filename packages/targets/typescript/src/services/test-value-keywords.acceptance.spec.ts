@@ -10,6 +10,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { createTypescriptModule } from '../typescript.module.js';
 import { buildRequestContext, findMethod, testValueService } from './test-value.spec-support.js';
 
 /** A test value as written, and the descriptions of the shapes its render refused. */
@@ -333,6 +334,36 @@ describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
 
     expect(requiredOnly.text).toBe("{ url: 'https://example.com' }");
     expect(allParams.text).toBe("{ url: 'https://example.com', timeout: 0 }");
+  });
+});
+
+describe('an object whose oneOf or anyOf lists untyped required-only entries (D2-e)', () => {
+  const build = [
+    'type: object',
+    'properties: { branch: { type: string }, commit_hash: { type: string }, seed: { type: string } }',
+    'anyOf: [{ required: [commit_hash] }, { required: [branch] }]',
+  ];
+
+  it('keeps its properties and fills the first alternative, with nothing refused', async () => {
+    const requiredOnly = await renderBodyValue(build, false);
+    const allParams = await renderBodyValue(build, true);
+
+    expect([requiredOnly.text, allParams.text]).toEqual([
+      "{ commit_hash: 'commit_hash' }",
+      "{ branch: 'branch', commit_hash: 'commit_hash', seed: 'seed' }",
+    ]);
+    expect([...requiredOnly.refusals, ...allParams.refusals]).toEqual([]);
+  });
+
+  it('is written as its properties, and the writer refuses no shape', async () => {
+    const model = await buildInlineModel(buildValueSpec(build, []), plainConfigYaml);
+    const { typeScriptWriter } = createTypescriptModule();
+    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const things = files.find(({ path }) => path === 'src/resources/things.ts')?.content ?? '';
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(things).toContain('commit_hash?: string;');
+    expect(things).not.toContain('unknown');
   });
 });
 
