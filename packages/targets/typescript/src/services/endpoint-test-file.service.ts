@@ -71,6 +71,7 @@ export class EndpointTestFileService {
       includesOptional: false,
       model,
       typeScope: this.typePositionService.buildScope(TypePosition.request, model.models),
+      isCoerced: false,
       modelsInProgress: [],
       findings: null,
     };
@@ -120,6 +121,7 @@ export class EndpointTestFileService {
         includesOptional,
         model,
         typeScope,
+        isCoerced: false,
         modelsInProgress: [],
         findings: {
           shapes,
@@ -215,15 +217,20 @@ export class EndpointTestFileService {
   }
 
   /**
-   * Writes a parameter's value, named after the parameter's SDK name.
+   * Writes a parameter's value, named after the parameter's SDK name. Any parameter but a body field
+   * reaches the mock as text, which it coerces before validating (`isCoerced`, D3 I2).
    */
   private renderParameterValue(parameter: IParameterModel, context: ITestValueContext): string {
     const { findings } = context;
+    const coercedContext: ITestValueContext = {
+      ...context,
+      isCoerced: parameter.location !== ParameterLocation.body,
+    };
     const parameterContext: ITestValueContext =
       findings === null
-        ? context
+        ? coercedContext
         : {
-            ...context,
+            ...coercedContext,
             findings: {
               ...findings,
               subject: `parameter ${parameter.wireName} of ${findings.subject}`,

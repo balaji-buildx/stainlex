@@ -354,6 +354,17 @@ describe('a oneOf test value matches one variant alone (T8b)', () => {
     expect(render(body, 'configuration')).toBe("{ target: 'ip' }");
   });
 
+  it('judges a parameter as the text the mock coerces it from, so 0 matches a string too (D3 I2)', () => {
+    const id = unionOf(true, integer, text(36));
+    const parameterContext: ITestValueContext = {
+      ...buildRequestContext(model, false),
+      isCoerced: true,
+    };
+
+    expect(testValueService.renderValue(id, 'id', parameterContext)).toBe("'id'");
+    expect(render(id, 'id')).toBe('0');
+  });
+
   it('marks a value no candidate makes exclusive, writes it as before and refuses nothing (U1)', () => {
     const shapes: IUnwritableShape[] = [];
     const context: ITestValueContext = {

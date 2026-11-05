@@ -14,18 +14,24 @@ import { describe, expect, it } from 'vitest';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
+import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 import { PatternCharacterService } from './pattern-character.service.js';
 import { PatternValueService } from './pattern-value.service.js';
+import { ScalarMatchService } from './scalar-match.service.js';
 import { TestValueMatchService } from './test-value-match.service.js';
 import { TypePositionService } from './type-position.service.js';
 
 const typePositionService = new TypePositionService();
 const service = new TestValueMatchService(
   typePositionService,
-  new PatternValueService(new PatternCharacterService()),
+  new ScalarMatchService(new PatternValueService(new PatternCharacterService())),
 );
-const scope = typePositionService.buildScope(TypePosition.request, []);
+const scope: ITestValueMatchScope = {
+  typeScope: typePositionService.buildScope(TypePosition.request, []),
+  enteredModels: [],
+  isCoerced: false,
+};
 
 /** A scalar value. */
 const scalar = (value: string | number | boolean | null): TestValue => ({
@@ -118,6 +124,17 @@ describe('TestValueMatchService (T8b)', () => {
     expect(service.matches(scalar('a'), primitive(PrimitiveKind.integer), scope)).toBe(false);
     expect(service.matches(scalar(0.5), primitive(PrimitiveKind.integer), scope)).toBe(false);
     expect(service.matches(objectValue('a'), primitive(PrimitiveKind.unknown), scope)).toBe(true);
+  });
+
+  it('judges a parameter as text coerced to each type, as Prism does for path, query and header (D3 I2)', () => {
+    const coerced: ITestValueMatchScope = { ...scope, isCoerced: true };
+
+    expect([
+      service.matches(scalar(0), text, coerced),
+      service.matches(scalar('12'), primitive(PrimitiveKind.integer), coerced),
+      service.matches(scalar('true'), primitive(PrimitiveKind.boolean), coerced),
+      service.matches(scalar('id'), primitive(PrimitiveKind.integer), coerced),
+    ]).toEqual([true, true, true, false]);
   });
 
   it('accepts null only where the type allows it', () => {
@@ -308,7 +325,10 @@ describe('TestValueMatchService (T8b)', () => {
       keepsGoParamsName: false,
       namingOverrides: [],
     };
-    const thingScope = typePositionService.buildScope(TypePosition.request, [definition]);
+    const thingScope: ITestValueMatchScope = {
+      ...scope,
+      typeScope: typePositionService.buildScope(TypePosition.request, [definition]),
+    };
     const reference = (name: string): TypeReference => ({
       kind: TypeReferenceKind.model,
       name,

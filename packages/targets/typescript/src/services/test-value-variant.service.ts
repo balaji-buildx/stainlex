@@ -4,6 +4,7 @@ import { UnwritableShapeKind } from '@stainlex/writer-kit';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
+import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 import type { IVariantChoice } from '../interfaces/i-variant-choice.js';
@@ -154,7 +155,9 @@ export class TestValueVariantService {
       return null;
     }
     const variantNames = choice.union.variants
-      .filter(({ type }) => this.testValueMatchService.matches(value, type, scope.typeScope))
+      .filter(({ type }) =>
+        this.testValueMatchService.matches(value, type, this.toMatchScope(scope)),
+      )
       .map((variant) => variant.name);
     return variantNames.length < 2
       ? value
@@ -178,18 +181,23 @@ export class TestValueVariantService {
     choice: IVariantChoice,
     scope: ITestValueScope,
   ): boolean {
-    const { typeScope } = scope;
+    const matchScope = this.toMatchScope(scope);
     const { holder } = choice;
     const isHolderHeld =
-      holder === null || this.testValueMatchService.matchesSource(candidate, holder, typeScope);
+      holder === null || this.testValueMatchService.matchesSource(candidate, holder, matchScope);
     return (
       isHolderHeld &&
       choice.union.variants.every(
         ({ type }, index) =>
-          this.testValueMatchService.matches(candidate, type, typeScope) ===
+          this.testValueMatchService.matches(candidate, type, matchScope) ===
           (index === variantIndex),
       )
     );
+  }
+
+  /** Builds the scope a value is matched in: where it is written, and whether the mock coerces it. */
+  private toMatchScope(scope: ITestValueScope): ITestValueMatchScope {
+    return { typeScope: scope.typeScope, enteredModels: [], isCoerced: scope.isCoerced };
   }
 
   /** Derives one option against a scratch findings collector that records nothing real. */

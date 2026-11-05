@@ -81,6 +81,7 @@ async function buildContext(): Promise<ITestValueContext> {
     includesOptional: true,
     model,
     typeScope: typePositionService.buildScope(TypePosition.request, model.models),
+    isCoerced: false,
     modelsInProgress: [],
     findings: null,
   };

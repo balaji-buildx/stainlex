@@ -18,6 +18,12 @@ export interface ITestValueContext {
    * model is filled from the params model; inside a declared model the position is its authored one.
    */
   typeScope: ITypeScope;
+  /**
+   * Whether the value is a path, query, header or cookie parameter, which the mock receives as text
+   * and coerces to each type before validating, so a `oneOf` value is judged as that text (D3 I2);
+   * `false` for a body value.
+   */
+  isCoerced: boolean;
   /** The models being filled, outermost first, which ends a model that contains itself. */
   modelsInProgress: readonly string[];
   /**

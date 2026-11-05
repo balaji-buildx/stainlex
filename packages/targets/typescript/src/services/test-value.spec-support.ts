@@ -17,6 +17,7 @@ import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueVariantService } from './test-value-variant.service.js';
 import { TestValueEntryService } from './test-value-entry.service.js';
 import { TestValueMatchService } from './test-value-match.service.js';
+import { ScalarMatchService } from './scalar-match.service.js';
 import { TestValueCandidateService } from './test-value-candidate.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TypePositionService } from './type-position.service.js';
@@ -44,7 +45,7 @@ export const testValueParts: ITestValueParts = {
   objectVariantService: new ObjectVariantService(),
   testValueEntryService: new TestValueEntryService(testValueFindingService),
   testValueVariantService: new TestValueVariantService(
-    new TestValueMatchService(testTypePositionService, patternValueService),
+    new TestValueMatchService(testTypePositionService, new ScalarMatchService(patternValueService)),
     new TestValueCandidateService(scalarValueService, testTypePositionService),
   ),
 };
@@ -70,6 +71,7 @@ export function buildRequestContext(
     includesOptional,
     model,
     typeScope: testTypePositionService.buildScope(TypePosition.request, model.models),
+    isCoerced: false,
     modelsInProgress: [],
     findings: null,
   };
