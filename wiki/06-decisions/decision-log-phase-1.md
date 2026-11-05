@@ -258,3 +258,8 @@ Decided by the user on 2026-11-05 on the [M1b names page](../07-implementation/p
 - The large-spec benchmark is restarted (the controller runs it), and the agent worktrees are removed.
 - The UNCONFIRMED register rows 1, 2, 7 and 9 are accepted. They stay labelled UNCONFIRMED, because the
   user's acceptance is not a Stainless source.
+- **Addendum (2026-11-05):** the user also split the last two kinds that carried two refusals.
+  `multipleSecuritySchemes` keeps more than one security scheme under per-endpoint security, and the new
+  `duplicateAuthHeader` takes two schemes that would write the same HTTP header (owner F11 (M2) each).
+  `intersection` keeps an `allOf` whose parts declare one property with different types, and the new
+  `indexSignatureConflict` takes the index-signature cases (owner F21 (M2) each).

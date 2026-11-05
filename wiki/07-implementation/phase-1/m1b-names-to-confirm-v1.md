@@ -223,6 +223,22 @@ so neither was changed:
 `unsatisfiableComposition` and `testValue` each list several reasons, but each is one refusal: no test value
 can be derived.
 
+### Second split (2026-11-05)
+
+The user split the two kinds listed under "Found while applying the splits" above, keeping the rule "one
+kind per distinct refusal". That earlier note is a record of the moment and is not rewritten: as of this
+dated line, **no kind carries two distinct refusals for those two**.
+
+| Was | Becomes | Raised for | Owner |
+|---|---|---|---|
+| `multipleSecuritySchemes` | `multipleSecuritySchemes` (kept) | more than one security scheme under per-endpoint security | F11 (M2) |
+| | `duplicateAuthHeader` | two security schemes that would write the same HTTP header | F11 (M2) |
+| `intersection` | `intersection` (kept) | an `allOf` whose parts declare one property with different types | F21 (M2) |
+| | `indexSignatureConflict` | a property or an index signature that does not fit the index a composed model declares, or extras beside an `allOf` part no object can merge | F21 (M2) |
+
+Each new kind has the owner of the kind it split from, an enum member with JSDoc, and a test that asserts
+the new kind in its case and the old kind in the remaining case.
+
 ## Related
 
 - [M1a names to confirm v1](m1a-names-to-confirm-v1.md), the page this one follows.
