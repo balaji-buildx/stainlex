@@ -25,12 +25,12 @@ export interface ITypeReferenceParts {
   enumModelService: EnumModelService;
   /** Types a `oneOf` or `anyOf`: names and discriminates its entries. */
   unionModelService: UnionModelService;
-  /** Types an object and merges its `allOf`. */
+  /** Types an object and merges its `allOf`, and a lone `allOf` with the keywords beside it. */
   objectModelService: ObjectModelService;
   /** Shares a `$ref`'d schema under normalizer V2, or warns of its inlining under V1. */
   normalizerService: NormalizerService;
-  /** Types a scalar, builds `unknown`, and applies the scalar keywords beside a lone `allOf`. */
+  /** Types a scalar, and builds the `unknown` type. */
   primitiveModelService: PrimitiveModelService;
-  /** Applies the `required` written beside a lone `allOf` or a union to its entry or variants. */
+  /** Applies the `required` written beside a union to its variants. */
   objectConstraintService: ObjectConstraintService;
 }

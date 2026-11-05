@@ -30,7 +30,7 @@ import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.j
  *   as their `ISchemaTypeBuilder` per call, so none of them depends on it.
  * - A single `allOf` entry with no properties beside it is that entry's type, made nullable by the
  *   outer schema (UNCONFIRMED, D38: the common "`$ref` with a description" wrapper). The scalar
- *   keywords and the `required` beside it apply to that type (T2). A `required` beside a `oneOf` or
+ *   keywords and the `required` beside it apply to that type (T2, `ObjectModelService.buildLoneAllOf`). A `required` beside a `oneOf` or
  *   `anyOf` applies to every object variant, or to the one entry it collapses to (T2).
  * - Under normalizer V2 a `$ref`'d object schema that is not a model is one shared type, named by
  *   `NormalizerService` at each use; under V1 it is expanded at each use, with
@@ -329,9 +329,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       );
     }
     if (this.isLoneAllOf(schema)) {
-      const entry = this.buildType(schema.allOf?.[0], context, this.enterChild(walk, 'allOf', '0'));
-      const constrained = this.parts.primitiveModelService.applySiblingConstraints(entry, schema);
-      return this.parts.objectConstraintService.requireProperties(constrained, schema, context);
+      return this.parts.objectModelService.buildLoneAllOf(schema, context, walk, this);
     }
     return this.buildStructuredType(schema, context, walk);
   }

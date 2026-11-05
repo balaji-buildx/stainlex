@@ -139,6 +139,7 @@ code, except at Fatal severity.
 | `Unsupported/EmptyAdditionalProperties` | Warning | A schema uses `additionalProperties: {}` | [F1](f01-openapi-ingestion.md) |
 | `Unsupported/PropertyNames` | Warning | A schema uses `propertyNames` | [F1](f01-openapi-ingestion.md) |
 | `Unsupported/NotKeyword` | Warning | A schema uses a `not` other than `{required: [...]}`, the one form generated test values honour (T6, 2026-11-05) | [F35](f35-tests-and-mock-server.md) |
+| `Schema/SiblingKeywordNotApplied` | Warning | A keyword beside a lone `allOf` entry is one the entry's type cannot take: a `pattern` or `format` beside an entry with a different one, or a scalar keyword beside a declared model or shared type (T2, 2026-11-05) | [F7](f07-models-and-naming.md) |
 | `Schema/NormalizerV1Difference` | Warning | Normalizer V1 is on and one of its documented bugs changes the output at this schema; V2 would not ([D42](../06-decisions/decision-log-phase-1.md)) | [F7](f07-models-and-naming.md) |
 | `Config/SchemaViolation` | Error | A config value fails the bundled JSON schema | [F2](f02-config-file.md) |
 | `Config/DuplicateKey` | Error | A mapping key appears twice in the config | [F2](f02-config-file.md) |

@@ -180,6 +180,28 @@ describe('keywords beside compositions (T2)', () => {
     });
   });
 
+  it('reports a pattern beside a lone allOf entry with a different one, keeping the entry pattern (I1)', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, required: [account], properties: { account: { $ref: '#/components/schemas/AccountId' } } }",
+        [
+          "    AccountId: { allOf: [{ $ref: '#/components/schemas/Identifier' }], pattern: '^[a-f]+$' }",
+          "    Identifier: { type: string, pattern: '^[0-9]+$' }",
+        ],
+      ),
+      buildConfig(),
+    );
+
+    expect(findParameterType(build, 'account')).toMatchObject({
+      constraints: { pattern: '^[0-9]+$' },
+    });
+    expect(
+      build.diagnostics
+        .filter(({ code }) => code === 'Schema/SiblingKeywordNotApplied')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual(['/components/schemas/AccountId']);
+  });
+
   it('a required beside a lone allOf requires the entry properties', async () => {
     const build = await buildInlineSdkModel(
       buildSpec(

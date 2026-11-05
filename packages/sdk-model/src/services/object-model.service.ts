@@ -2,9 +2,12 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { type IOpenApiSchema, isRequestReadOnly, type OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
+import { mergeStrictestConstraints } from '../constants/value-constraint-merge.constant.js';
+import { readValueConstraints } from '../constants/value-constraint-read.constant.js';
 import { SchemaDirection } from '../enums/schema-direction.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
+import type { IPrimitiveTypeReference } from '../interfaces/i-primitive-type-reference.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js';
@@ -142,6 +145,97 @@ export class ObjectModelService {
       namingOverrides: [],
       hasArraySuffix: false,
     };
+  }
+
+  /**
+   * Types a schema that is one `allOf` entry and nothing that would add fields beside it as that
+   * entry's type, with the keywords beside it applied (T2): `nullable`; for a scalar entry, the
+   * `format` it lacks and the bounds and lengths beside it, the strictest of each winning
+   * (`mergeStrictestConstraints`), so `{allOf: [{maxLength: 32}], minLength: 32}` is exactly 32 long;
+   * and a `required` beside it (`ObjectConstraintService.requireProperties`).
+   *
+   * @param schema - the schema holding the lone `allOf`.
+   * @param context - the build's schema context.
+   * @param walk - where the schema sits.
+   * @param builder - types the entry.
+   * @returns the entry's type with those keywords applied.
+   * @remarks
+   * A keyword the entry's type cannot take is reported as `Schema/SiblingKeywordNotApplied`
+   * (stainlex-only, Warning), never dropped silently: a `pattern` or `format` beside an entry that
+   * has a different one (one pattern cannot hold both), and a scalar keyword beside a declared
+   * model or a shared type, whose one definition every use shares. Both readings are stainlex's own,
+   * UNCONFIRMED against Stainless.
+   */
+  buildLoneAllOf(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+    builder: ISchemaTypeBuilder,
+  ): TypeReference {
+    const entry = builder.buildType(
+      schema.allOf?.[0],
+      context,
+      builder.enterChild(walk, 'allOf', '0'),
+    );
+    const nullableEntry = schema.nullable === true ? { ...entry, isNullable: true } : entry;
+    const sibling = readValueConstraints(schema);
+    const hasScalarKeywords = sibling !== null || schema.format !== undefined;
+    const constrained =
+      hasScalarKeywords && nullableEntry.kind === TypeReferenceKind.primitive
+        ? this.applySiblingScalarKeywords(nullableEntry, schema, context, walk)
+        : nullableEntry;
+    if (hasScalarKeywords && nullableEntry.kind === TypeReferenceKind.model) {
+      this.reportSiblingKeyword(
+        context,
+        walk,
+        'a scalar keyword beside a model, whose one type every use shares',
+      );
+    }
+    return this.objectConstraintService.requireProperties(constrained, schema, context);
+  }
+
+  /**
+   * Applies a lone `allOf` entry's sibling scalar keywords to the entry's scalar type: the strictest
+   * bounds and lengths, the `format` and `pattern` it lacks; a different one is reported and the
+   * entry's own kept.
+   */
+  private applySiblingScalarKeywords(
+    entry: IPrimitiveTypeReference,
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): IPrimitiveTypeReference {
+    const sibling = readValueConstraints(schema);
+    const patterns = [entry.constraints?.pattern, sibling?.pattern].flatMap((pattern) =>
+      pattern === null || pattern === undefined ? [] : [pattern],
+    );
+    const formats = [entry.format, schema.format].flatMap((format) =>
+      format === null || format === undefined ? [] : [format],
+    );
+    if (new Set(patterns).size > 1 || new Set(formats).size > 1) {
+      this.reportSiblingKeyword(
+        context,
+        walk,
+        'a pattern or format beside an entry that has a different one',
+      );
+    }
+    const parts = [entry.constraints, sibling].flatMap((part) => (part === null ? [] : [part]));
+    return {
+      ...entry,
+      format: formats[0] ?? null,
+      constraints: mergeStrictestConstraints(parts, patterns[0] ?? null),
+    };
+  }
+
+  /** Reports a keyword beside a lone `allOf` entry that the entry's type cannot take. */
+  private reportSiblingKeyword(context: ISchemaContext, walk: ISchemaWalk, what: string): void {
+    this.schemaDiagnosticService.report(context, {
+      code: 'Schema/SiblingKeywordNotApplied',
+      severity: DiagnosticSeverity.warning,
+      message: `The schema writes ${what}, so stainlex does not apply that keyword to the type or its test values.`,
+      jsonPointer: walk.jsonPointer,
+      fix: 'Move the keyword into the allOf entry, or write the constraint once.',
+    });
   }
 
   /**

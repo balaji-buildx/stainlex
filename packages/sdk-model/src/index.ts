@@ -12,6 +12,7 @@ export {
   isParamsField,
   isPositionalArgument,
 } from './constants/parameter-presence.constant.js';
+export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { PaginationKind } from './enums/pagination-kind.enum.js';
