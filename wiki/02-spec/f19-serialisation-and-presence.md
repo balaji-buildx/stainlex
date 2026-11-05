@@ -192,17 +192,21 @@ F19 (M2)) ([pending work](../05-roadmap/pending-work.md) §2).
 [F16](f16-errors.md)
 **Applies:** [P2, P3, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
-**2026-11-05 (D2, T3): `readOnly` properties are no longer in request types.** Rule 7 above was applied
-only when `readOnly: true` sat on the property's own schema. It is now read through the property's `$ref`
-(hop by hop) and its `allOf` entries too, so a request body's params type and its nested inline types
-leave such a property out. Before, the benchmark's rulesets params types had `id: string & string` and
-`version: string & string` as required fields, from `allOf: [{$ref}, {readOnly: true, type: string}]`,
-and `categories` from a `$ref` to a `readOnly` schema. This is a public-surface (P2) change to request
-types: those fields leave the params types. Reading the marker through `$ref` and `allOf` is
-stainlex's own reading, UNCONFIRMED against Stainless. A declared model and a normalizer-V2 shared type
-still keep the property, typed for both sides, and now mark it `IPropertyModel.isReadOnly`; a generated
-test leaves an optional one out of what it sends, and keeps one the model's type requires, because the
-test would not compile without it (left for later: such a value can still be refused by a mock that
-closes the object with `additionalProperties: false`). The mock spec (`scripts/mock-spec.json`) drops
-`readOnly` names from each `required` list whose sibling `properties` mark them, following OpenAPI
-3.0's reading that such a requirement holds for responses only; Stainless's equivalent is UNCONFIRMED.
+**2026-11-05 (D2, T3; fix round 1, ruling 2026-11-05): `readOnly` beside a `$ref` leaves request types.**
+Rule 7 above was applied only when `readOnly: true` sat on the property's own schema. It is now also
+read on an inline `allOf` entry written beside the property's `$ref` (`allOf: [{$ref: Id}, {readOnly:
+true}]`), so a request body's params type and its nested inline types leave such a property out.
+Before, the benchmark's rulesets params types had `id: string & string` and `version: string & string`
+as required fields from that form. A `readOnly` reached only through a `$ref`'s target is **not** read
+(user ruling 2026-11-05): a reused component such as `tunnel_tunnel_id` marked `readOnly` for its
+responses keeps `tunnel_id` in `POST …/teamnet/routes` and the 30 other benchmark operations that need
+such an id. This is a public-surface (P2) change to request types: the fields marked beside their
+`$ref` leave the params types. The reading is stainlex's own, UNCONFIRMED against Stainless. A
+declared model and a normalizer-V2 shared type still keep the property, typed for both sides, and mark
+it `IPropertyModel.isReadOnly`; a generated test leaves an optional one out of what it sends, and keeps
+one the model's type requires, because the test would not compile without it (left for later: such a
+value can still be refused by a mock that closes the object with `additionalProperties: false`). The
+mock spec (`scripts/mock-spec.json`) drops from each `required` list the names its sibling
+`properties` mark `readOnly` by the same reading (`isRequestReadOnly`, one predicate for both),
+following OpenAPI 3.0's reading that such a requirement holds for responses only; Stainless's
+equivalent is UNCONFIRMED. Example values are copied as written.

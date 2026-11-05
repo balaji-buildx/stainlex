@@ -188,24 +188,31 @@ lists and non-object parts too (owner F35 (M2), unchanged).
 **2026-11-05 (D2, T2 to T7): object keywords in test values.** Each rule is stainlex's own, UNCONFIRMED
 against Stainless (D41), and a fixed function of the schema in spec order (P3):
 - **Keywords beside compositions (T2).** A lone `allOf` entry keeps the scalar keywords beside it, the
-  strictest of each bound winning (`{allOf: [{maxLength: 32}], minLength: 32}` is 32 characters); the
-  entry's own `pattern` wins over one beside it. A `required` beside a lone `allOf`, a `oneOf` or an
-  `anyOf`, or in any `allOf` entry, makes the property required. A `required` name no entry declares adds
-  no property: the object's value is refused as `testValue` (an Error until T11), and a union takes its
-  next variant instead, as for any `testValue` refusal.
-- **`readOnly` (T3).** A request value leaves out an optional `readOnly` property; see the F19 note of the
-  same date for the type and the mock-spec change.
+  strictest of each bound winning (`{allOf: [{maxLength: 32}], minLength: 32}` is 32 characters), by the
+  one strictest-wins rule `mergeStrictestConstraints` that an `allOf` of scalars also uses. A `pattern`
+  or `format` beside an entry with a different one, and a scalar keyword beside a declared model, are
+  not applied and raise `Schema/SiblingKeywordNotApplied` (stainlex-only Warning, F7). A `required`
+  beside a lone `allOf`, a `oneOf` or an `anyOf`, or in any `allOf` entry, makes the property required,
+  of a declared model or shared type too (through the test value only). A `required` name no entry
+  declares adds no property: the object's value is refused as `testValue` (an Error until T11), and a
+  union takes its next variant instead, as for any `testValue` refusal. Whether a union variant
+  declares a name is decided from that variant's own entry, so a variant that lacks it is skipped
+  (fix round 1, I3).
+- **`readOnly` (T3).** A request value leaves out an optional property marked `readOnly` on itself or
+  beside its `$ref`, never through it; see the F19 note of the same date for the type and the mock-spec
+  change.
 - **`minProperties` / `maxProperties` (T4).** Below the minimum, unfilled properties are added in spec
   order, skipping a `readOnly` one and one that would complete a forbidden set; above the maximum,
   optional ones are left out from the last. Too few properties, or more required ones than the maximum,
   is refused as `testValue`. The rule also applies to a request body whose fields are params fields.
   Only an object's own properties are counted, not its composed models' entries.
 - **Alternative required sets (T5).** A `oneOf` or `anyOf` whose entries only list `required` names
-  (model field `requiredAlternatives`) fills the first set whose properties exist; for a `oneOf`, each
-  other set becomes a forbidden set.
+  (model field `requiredAlternatives`) fills the first set whose properties exist and, for a `oneOf`,
+  that does not complete another set; each other set of a `oneOf` becomes a forbidden set.
 - **`not` (T6).** Only `not: {required: [...]}` is modelled (beside at most `type: object`, `properties`,
   `description` and `title`): when the value would hold every listed property, the last optional one in
-  spec order is left out; a set of required properties alone is refused. Any other `not` raises
+  spec order is left out; a set of required properties alone is refused. The reading is conservative:
+  the `not`'s `properties` may forbid less than all the names being present. Any other `not` raises
   `Unsupported/NotKeyword`, a stainlex-only Warning owned by F35 ([F4](f04-diagnostics.md)), and is not
   applied, so a generated test may still match it.
 - **Own property wins (T7).** A union of objects an object composes beside its own fields is merged into

@@ -215,12 +215,14 @@ list also gains `indexSignatureConflict`.
 
 **2026-11-05 (D2, T2 and T3): request types.** Two changes to the TypeScript public surface (P2), both
 from the SDK model:
-- A params type, and the inline types nested in a request body, leave out a `readOnly` property whose
-  marker is on its `$ref`'s schema or in an `allOf` entry, as [F19](f19-serialisation-and-presence.md)
-  rule 7 says; before, such a field was a required member (`id: string & string`). See the F19 note of
-  the same date.
+- A params type, and the inline types nested in a request body, leave out a property marked `readOnly`
+  in an inline `allOf` entry beside its `$ref`, as [F19](f19-serialisation-and-presence.md) rule 7 says;
+  before, such a field was a required member (`id: string & string`). A `readOnly` reached only through
+  a `$ref`'s target does not remove the field (ruling 2026-11-05, fix round 1). See the F19 note of the
+  same date.
 - A property a `required` names is now required (`?` dropped) when the `required` sits beside a lone
   `allOf` entry, beside a `oneOf` or `anyOf` (on every object variant, or the one entry it collapses
   to), or in a `$ref`'d `allOf` entry while another entry declares the property. A `required` name no
   entry declares adds no property (ruling 2026-11-05). Both readings are stainlex's own, UNCONFIRMED
-  against Stainless.
+  against Stainless. When the entry or a variant is a declared model or a shared type (normalizer V2),
+  its type is unchanged (`Model`); only the test value requires the names of it (fix round 1, I4).
