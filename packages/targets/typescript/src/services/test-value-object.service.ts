@@ -1,7 +1,6 @@
 import {
   type IModelDefinition,
   type IModelTypeReference,
-  type IPropertyModel,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
@@ -226,7 +225,12 @@ export class TestValueObjectService {
     if (selection.refusal !== null) {
       this.parts.testValueFindingService.recordValueRefusal(name, selection.refusal, scope);
     }
-    this.applyOwnEntries(entries, selection.fields, scope, discriminator);
+    this.parts.testValueEntryService.applyOwnEntries(
+      entries,
+      selection.fields,
+      scope,
+      discriminator,
+    );
     return entries;
   }
 
@@ -286,63 +290,6 @@ export class TestValueObjectService {
     return testValueVariantService.chooseValue(
       { union: part.union, options, holder: part.source },
       name,
-      scope,
-    );
-  }
-
-  /**
-   * Sets the entries of the selected own properties, by wire name: the discriminator's value for
-   * the discriminator property, else the property's own. The discriminator's value also replaces a
-   * composed model's entry of its key, so a model variant an object composes keeps its variant's
-   * value (I4).
-   */
-  private applyOwnEntries(
-    entries: Map<string, ITestValueEntry>,
-    properties: readonly IPropertyModel[],
-    scope: ITestValueScope,
-    discriminator: IDiscriminatorSetting | null,
-  ): void {
-    const discriminatorEntry = this.toDiscriminatorEntry(discriminator);
-    for (const property of properties) {
-      const { wireName } = property;
-      const value =
-        wireName === discriminatorEntry?.wireName
-          ? discriminatorEntry.value
-          : this.derivePropertyValue(property, scope);
-      if (value !== null) {
-        const isOptional = scope.includesOptional && !property.isRequired;
-        entries.set(wireName, { wireName, value, isOptional });
-      }
-    }
-    if (discriminatorEntry !== null && entries.has(discriminatorEntry.wireName)) {
-      entries.set(discriminatorEntry.wireName, discriminatorEntry);
-    }
-  }
-
-  /** Builds the entry a discriminator setting writes, or `null` when none is set. */
-  private toDiscriminatorEntry(
-    discriminator: IDiscriminatorSetting | null,
-  ): ITestValueEntry | null {
-    return discriminator === null
-      ? null
-      : {
-          wireName: discriminator.propertyName,
-          value: { kind: TestValueKind.scalar, value: discriminator.value },
-          isOptional: false,
-        };
-  }
-
-  /**
-   * Derives one property's value, recording a required one that has none
-   * (`TestValueFindingService.recordUnfilledRequired`).
-   */
-  private derivePropertyValue(property: IPropertyModel, scope: ITestValueScope): TestValue | null {
-    const shapeCount = scope.findings?.shapes.length ?? 0;
-    const value = scope.renderer.deriveValue(property.type, property.wireName, scope);
-    return this.parts.testValueFindingService.recordUnfilledRequired(
-      property,
-      value,
-      shapeCount,
       scope,
     );
   }

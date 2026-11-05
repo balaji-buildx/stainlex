@@ -235,6 +235,7 @@ describe('EndpointTestFileService', () => {
     testValueFindingService: new TestValueFindingService(),
     fieldSelectionService: new FieldSelectionService(),
     objectVariantService: new ObjectVariantService(),
+    testValueEntryService: sharedTestValueParts.testValueEntryService,
     testValueVariantService: sharedTestValueParts.testValueVariantService,
   };
   const service = new EndpointTestFileService(

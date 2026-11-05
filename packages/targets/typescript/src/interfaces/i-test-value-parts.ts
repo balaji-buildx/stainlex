@@ -2,6 +2,7 @@ import type { ComposedTypeService } from '../services/composed-type.service.js';
 import type { FieldSelectionService } from '../services/field-selection.service.js';
 import type { ObjectVariantService } from '../services/object-variant.service.js';
 import type { ScalarValueService } from '../services/scalar-value.service.js';
+import type { TestValueEntryService } from '../services/test-value-entry.service.js';
 import type { TestValueFindingService } from '../services/test-value-finding.service.js';
 import type { TestValueVariantService } from '../services/test-value-variant.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
@@ -28,6 +29,8 @@ export interface ITestValueParts {
   fieldSelectionService: FieldSelectionService;
   /** Merges the object variant a test value takes of a union an object composes. */
   objectVariantService: ObjectVariantService;
+  /** Gives an object's selected own properties their entries. */
+  testValueEntryService: TestValueEntryService;
   /** Chooses the variant of a union a test value takes. */
   testValueVariantService: TestValueVariantService;
 }
