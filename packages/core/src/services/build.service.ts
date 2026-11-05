@@ -177,6 +177,7 @@ export class BuildService {
         enabledTargets: sources.enabledTargets,
         blockedTargets,
         targetOutputPaths: sources.workspace.targetOutputPaths,
+        isTestStepSkipped: request.isTestStepSkipped,
       },
       collector,
     );

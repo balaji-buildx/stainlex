@@ -191,6 +191,7 @@ function prepareFixture(): IBuildRequest {
     isVerbose: false,
     allowRemoteRefs: false,
     failOn: FailOnThreshold.error,
+    isTestStepSkipped: false,
   };
 }
 

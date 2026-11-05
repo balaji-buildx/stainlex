@@ -191,9 +191,25 @@ describe('CliProgramService', () => {
         isVerbose: false,
         allowRemoteRefs: false,
         failOn: FailOnThreshold.warning,
+        isTestStepSkipped: false,
       },
     ]);
   });
+
+  it.each([
+    ['build --skip-tests', ['build', '--skip-tests'], true],
+    ['build alone', ['build'], false],
+    ['lint', ['lint'], false],
+  ])(
+    'passes isTestStepSkipped to the pipeline: %s',
+    async (_name, args: string[], expectedIsTestStepSkipped) => {
+      const { requests } = await runCli(args);
+
+      expect(requests).toEqual([
+        expect.objectContaining({ isTestStepSkipped: expectedIsTestStepSkipped }),
+      ]);
+    },
+  );
 
   it('passes every --spec in order, --verbose and --allow-remote-refs to the pipeline', async () => {
     const { exitCode, requests } = await runCli([

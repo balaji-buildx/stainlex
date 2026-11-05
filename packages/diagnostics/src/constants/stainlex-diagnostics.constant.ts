@@ -70,4 +70,5 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Method/RequestBodyWithoutContent', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
   { code: 'Response/OnlyDefaultResponse', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
   { code: 'Parameter/StyleNotHonoured', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F19' },
+  { code: 'Build/TestsSkipped', allowedSeverities: [DiagnosticSeverity.note], owner: 'F42' },
 ];

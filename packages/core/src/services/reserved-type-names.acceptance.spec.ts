@@ -71,6 +71,7 @@ describe('the reserved type names core passes to the SDK model', () => {
       isVerbose: false,
       allowRemoteRefs: false,
       failOn: FailOnThreshold.error,
+      isTestStepSkipped: false,
     };
   }
 
@@ -136,6 +137,7 @@ describe('BuildSourceService reserved type names', () => {
         isVerbose: false,
         allowRemoteRefs: false,
         failOn: FailOnThreshold.error,
+        isTestStepSkipped: false,
       },
       run,
     );
