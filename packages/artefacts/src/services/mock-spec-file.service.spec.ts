@@ -56,7 +56,7 @@ describe('MockSpecFileService', () => {
     expect(content).toContain('"x-enum-descriptions"');
   });
 
-  it('drops readOnly property names from required, through a $ref and an allOf entry (T3)', () => {
+  it('drops a name readOnly on the property or beside its $ref from required, and keeps one readOnly only through its $ref (T3)', () => {
     const components: IJsonObject = {
       schemas: {
         Rule: {
@@ -78,7 +78,7 @@ describe('MockSpecFileService', () => {
     const { content } = service.build(decorated);
 
     expect(JSON.parse(content)).toMatchObject({
-      components: { schemas: { Rule: { required: ['name', 'missing'] } } },
+      components: { schemas: { Rule: { required: ['version', 'name', 'missing'] } } },
     });
   });
 

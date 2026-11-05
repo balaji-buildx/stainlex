@@ -18,10 +18,10 @@ export interface IPropertyModel {
   /** Whether the schema lists the property under `required`. Independent of `type.isNullable`. */
   isRequired: boolean;
   /**
-   * Whether the server sets it (`readOnly: true`), on the property's schema, on the schema its
-   * `$ref` names, or on any of its `allOf` entries (F19). A request type leaves such a property
-   * out; a declared model, typed for both sides, keeps it with this marker, so a writer can leave
-   * it out of what a request sends.
+   * Whether the server sets it: `readOnly: true` on the property's own schema or on an inline `allOf`
+   * entry beside it, never through a `$ref` (F19, `isRequestReadOnly`, ruling 2026-11-05). A request
+   * type leaves such a property out; a declared model, typed for both sides, keeps it with this
+   * marker, so a writer can leave it out of what a request sends.
    */
   isReadOnly: boolean;
   /** The schema's `description`, or `null` when it has none. */

@@ -30,9 +30,8 @@ const requiredOnlyKeys: readonly string[] = ['required', 'type', 'description', 
 
 /**
  * Reads the keywords of an object schema that constrain its properties beyond their own types
- * (F7, F19, F35): which property the server sets (`readOnly`), which names are required, how many
- * properties it may have, which required sets it offers as alternatives, and which sets a `not`
- * forbids.
+ * (F7, F35): which names are required, how many properties it may have, which required sets it
+ * offers as alternatives, and which sets a `not` forbids.
  *
  * @remarks
  * - Reads the schema as written, following each `$ref` without reporting it: the type build that
@@ -40,35 +39,14 @@ const requiredOnlyKeys: readonly string[] = ['required', 'type', 'description', 
  *   not followed twice, so a cycle ends.
  * - The schemas merged into an object are the schema and its `allOf` entries, at any depth, through
  *   a `$ref` that is not a declared model (a declared model is composed, and carries its own).
- * - Every reading below the `readOnly` one is stainlex's own, for generated test values (T2, T4, T5,
- *   T6), UNCONFIRMED against Stainless: no source says how Stainless reads these keywords.
+ * - Every reading is stainlex's own, for generated test values (T2, T4, T5, T6), UNCONFIRMED against
+ *   Stainless: no source says how Stainless reads these keywords.
  */
 export class ObjectConstraintService {
   /**
    * @param referenceResolverService - looks a `$ref` up without reporting it.
    */
   constructor(private readonly referenceResolverService: ReferenceResolverService) {}
-
-  /**
-   * Tells whether a property's schema marks it `readOnly`: on the schema itself, on the schema its
-   * `$ref` names (hop by hop), or on any of its `allOf` entries, at any depth.
-   *
-   * @param node - the property's schema as written.
-   * @param context - the spec the references resolve in.
-   * @returns `true` when any of them says `readOnly: true`; a declared model's schema is read too.
-   * @remarks
-   * OpenAPI puts the marker on the property's own schema. A spec that writes
-   * `allOf: [{$ref}, {readOnly: true}]` or a `$ref` to a `readOnly` component means the same, so
-   * all three are read alike; how Stainless reads the last two is UNCONFIRMED.
-   */
-  isReadOnly(node: OpenApiSchemaNode, context: ISchemaContext): boolean {
-    if (typeof node === 'boolean') {
-      return false;
-    }
-    return this.listLinkedSchemas(node, context, ['allOf'], true).some(
-      ({ readOnly }) => readOnly === true,
-    );
-  }
 
   /**
    * Lists the names an object requires: its own `required` and those of every schema merged into

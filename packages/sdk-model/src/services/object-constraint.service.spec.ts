@@ -68,7 +68,10 @@ function listPropertyNames(type: TypeReference | undefined): readonly string[] {
     : [];
 }
 
-/** The components of a `Thing` whose `id` is read-only three ways. */
+/**
+ * The components of a `Thing` whose `id` is read-only by an `allOf` entry beside its `$ref`, and whose
+ * `version` and `child.key` name a shared `readOnly` component.
+ */
 const readOnlyComponents = [
   '    Thing:',
   '      type: object',
@@ -86,20 +89,20 @@ const readOnlyComponents = [
   '    Version: { type: string, readOnly: true }',
 ];
 
-describe('readOnly through $ref and allOf (T3, F19)', () => {
-  it('leaves a readOnly property behind an allOf entry or a $ref out of a request body, at every depth', async () => {
+describe('readOnly on the property or beside its $ref, never through it (T3, ruling 2026-11-05)', () => {
+  it('leaves out a property readOnly beside its $ref, and keeps one whose $ref target alone is readOnly, at every depth', async () => {
     const build = await buildInlineSdkModel(
       buildSpec("{ $ref: '#/components/schemas/Thing' }", readOnlyComponents),
       buildConfig(),
     );
     const create = findCreate(build);
 
-    expect(create.parameters.map(({ wireName }) => wireName)).toEqual(['name', 'child']);
+    expect(create.parameters.map(({ wireName }) => wireName)).toEqual(['version', 'name', 'child']);
     const child = create.parameters.find(({ wireName }) => wireName === 'child');
-    expect(listPropertyNames(child?.type)).toEqual(['note']);
+    expect(listPropertyNames(child?.type)).toEqual(['key', 'note']);
   });
 
-  it('keeps them in a declared model, marked isReadOnly, and marks no other property', async () => {
+  it('keeps them in a declared model, and marks only the one readOnly beside its $ref', async () => {
     const build = await buildInlineSdkModel(
       buildSpec("{ $ref: '#/components/schemas/Thing' }", readOnlyComponents),
       buildConfig('thing: Thing'),
@@ -108,7 +111,7 @@ describe('readOnly through $ref and allOf (T3, F19)', () => {
 
     expect(thing.properties.map(({ wireName, isReadOnly }) => [wireName, isReadOnly])).toEqual([
       ['id', true],
-      ['version', true],
+      ['version', false],
       ['name', false],
       ['child', false],
     ]);
@@ -128,6 +131,35 @@ function listRequiredFlags(
     ? type.properties.map(({ wireName, isRequired }) => [wireName, isRequired] as const)
     : [];
 }
+
+describe('readOnly in a response (T3)', () => {
+  it('keeps a property readOnly beside its $ref in a response type', async () => {
+    const spec = [
+      ...specHeader,
+      'paths:',
+      '  /things:',
+      '    get:',
+      '      responses:',
+      "        '200':",
+      '          description: The thing.',
+      '          content:',
+      '            application/json:',
+      '              schema:',
+      '                type: object',
+      "                properties: { id: { allOf: [{ $ref: '#/components/schemas/Id' }, { readOnly: true }] }, name: { type: string } }",
+      'components:',
+      '  schemas:',
+      '    Id: { type: string }',
+    ].join('\n');
+    const build = await buildInlineSdkModel(
+      spec,
+      buildConfig().replace('create: post /things', 'list: get /things'),
+    );
+    const list = build.model.resources[0]?.methods.find(({ name }) => name === 'list');
+
+    expect(listPropertyNames(list?.responseType ?? undefined)).toEqual(['id', 'name']);
+  });
+});
 
 describe('keywords beside compositions (T2)', () => {
   it('a lone allOf keeps the scalar keywords beside it, the strictest winning', async () => {

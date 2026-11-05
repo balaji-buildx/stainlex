@@ -95,9 +95,9 @@ const specYaml = [
   '      required: [version, name]',
   '      properties:',
   '        id: { type: string, readOnly: true }',
-  "        version: { $ref: '#/components/schemas/Version' }",
+  "        version: { allOf: [{ $ref: '#/components/schemas/Version' }, { readOnly: true }] }",
   '        name: { type: string }',
-  '    Version: { type: string, readOnly: true }',
+  '    Version: { type: string }',
 ].join('\n');
 
 const configYaml = [

@@ -1,9 +1,12 @@
-import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
-import type { ISpecDocument } from '@stainlex/openapi';
+import { isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
+import { isRequestReadOnly, type ISpecDocument } from '@stainlex/openapi';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 /** Every Stainless extension starts with this; the mock has no use for one. */
 const stainlessExtensionPrefix = 'x-stainless-';
+
+/** The keywords whose value is an example, copied as written. */
+const exampleKeys: readonly string[] = ['example', 'examples'];
 
 /** Where the mock's spec sits in an SDK repository, and where `scripts/mock` looks for it. */
 const mockSpecPath = 'scripts/mock-spec.json';
@@ -38,9 +41,8 @@ export class MockSpecFileService {
    * A `required` list drops the names of its `readOnly` properties (`dropReadOnlyRequirements`).
    */
   build(spec: ISpecDocument): IOutputFile {
-    const document = spec.bundledDocument;
     const content = JSON.stringify(
-      this.dropReadOnlyRequirements(document, document),
+      this.dropReadOnlyRequirements(spec.bundledDocument, false),
       (key, value: JsonValue) => (key.startsWith(stainlessExtensionPrefix) ? undefined : value),
       2,
     );
@@ -48,74 +50,44 @@ export class MockSpecFileService {
   }
 
   /**
-   * Copies a JSON value, dropping from every `required` list the names its sibling `properties`
-   * mark `readOnly`, on the property's schema, through its `$ref` or in its `allOf` entries.
+   * Copies a JSON value, dropping from every `required` list the names its sibling `properties` mark
+   * `readOnly` for a request (`isRequestReadOnly`: on the property's own schema or an inline `allOf`
+   * entry beside it, never through a `$ref`), the same reading the SDK model's request types use.
    *
+   * @param value - the value to copy.
+   * @param isPropertyMap - whether `value` is a `properties` map, whose keys are property names, so a
+   *   property named `example` is still walked.
    * @remarks
    * OpenAPI 3.0 says a `readOnly` property that is `required` is required in responses only. Prism
    * applies such a requirement to requests as well when it sits inside a composition, so the
-   * generated tests, which never send a `readOnly` property (T3), would be refused. Dropping the
-   * names makes the mock follow the 3.0 reading. A name only a sibling `allOf` entry declares is
-   * not looked up. Stainless's equivalent is UNCONFIRMED.
+   * generated tests, which do not send such a property (T3), would be refused. Dropping the names
+   * makes the mock follow the 3.0 reading; response schemas lose the requirement too, which Prism does
+   * not need. An `example` or `examples` value is copied as written, never rewritten. A name only a
+   * sibling `allOf` entry declares is not looked up. Stainless's equivalent is UNCONFIRMED.
    */
-  private dropReadOnlyRequirements(value: JsonValue, document: IJsonObject): JsonValue {
+  private dropReadOnlyRequirements(value: JsonValue, isPropertyMap: boolean): JsonValue {
     if (isJsonArray(value)) {
-      return value.map((entry) => this.dropReadOnlyRequirements(entry, document));
+      return value.map((entry) => this.dropReadOnlyRequirements(entry, false));
     }
     if (!isJsonObject(value)) {
       return value;
     }
     const copy = Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [
-        key,
-        this.dropReadOnlyRequirements(entry, document),
-      ]),
+      Object.entries(value).map(([key, entry]) => {
+        const isExample = !isPropertyMap && exampleKeys.includes(key);
+        return [
+          key,
+          isExample ? entry : this.dropReadOnlyRequirements(entry, key === 'properties'),
+        ];
+      }),
     );
     const { required, properties } = value;
-    if (!isJsonArray(required) || !isJsonObject(properties)) {
+    if (isPropertyMap || !isJsonArray(required) || !isJsonObject(properties)) {
       return copy;
     }
     const kept = required.filter(
-      (name) =>
-        typeof name !== 'string' || !this.isReadOnly(properties[name] ?? null, document, []),
+      (name) => typeof name !== 'string' || !isRequestReadOnly(properties[name]),
     );
     return { ...copy, required: kept };
-  }
-
-  /**
-   * Tells whether a property's schema says `readOnly: true`: itself, through its `$ref` (a local
-   * pointer, each followed once), or in an `allOf` entry.
-   */
-  private isReadOnly(
-    node: JsonValue,
-    document: IJsonObject,
-    seenReferences: readonly string[],
-  ): boolean {
-    if (!isJsonObject(node)) {
-      return false;
-    }
-    if (node.readOnly === true) {
-      return true;
-    }
-    const reference = node.$ref;
-    if (typeof reference === 'string') {
-      const target = seenReferences.includes(reference) ? null : this.lookUp(reference, document);
-      return this.isReadOnly(target, document, [...seenReferences, reference]);
-    }
-    const { allOf } = node;
-    return (
-      isJsonArray(allOf) && allOf.some((entry) => this.isReadOnly(entry, document, seenReferences))
-    );
-  }
-
-  /** Follows a local `$ref` (`#/a/b`) through the document; `null` when it points at nothing. */
-  private lookUp(reference: string, document: IJsonObject): JsonValue {
-    const segments = reference.startsWith('#/') ? reference.slice('#/'.length).split('/') : [];
-    let node: JsonValue = segments.length === 0 ? null : document;
-    for (const segment of segments) {
-      const key = segment.replaceAll('~1', '/').replaceAll('~0', '~');
-      node = isJsonObject(node) ? (node[key] ?? null) : null;
-    }
-    return node;
   }
 }

@@ -1,5 +1,5 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
+import { type IOpenApiSchema, isRequestReadOnly, type OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
 import { SchemaDirection } from '../enums/schema-direction.enum.js';
@@ -76,8 +76,8 @@ export class ObjectModelService {
    * @param schemaDiagnosticService - reports a property name collision, once per pointer.
    * @param normalizerService - reads each property's description as the normalizer in force does.
    * @param propertyExtensionService - reads each property's pagination and Terraform extensions.
-   * @param objectConstraintService - tells which property the server sets, and reads the keywords
-   *   that constrain the object's properties as a whole.
+   * @param objectConstraintService - reads the keywords that constrain the object's properties as a
+   *   whole.
    */
   constructor(
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
@@ -214,7 +214,7 @@ export class ObjectModelService {
     const entries = Object.entries(schema.properties ?? {}).map(([wireName, node]) => ({
       wireName,
       node,
-      isReadOnly: this.objectConstraintService.isReadOnly(node, context),
+      isReadOnly: isRequestReadOnly(node),
     }));
     return entries
       .filter(({ node, isReadOnly }) => !this.isOmitted(node, isReadOnly, context.direction))
@@ -242,8 +242,9 @@ export class ObjectModelService {
 
   /**
    * Whether a property is left out on this side of the wire: a `readOnly` one from a request, a
-   * `writeOnly` one from a response (F19). `readOnly` is read through the property's `$ref` and
-   * `allOf` (`ObjectConstraintService.isReadOnly`); `writeOnly` where the property is written.
+   * `writeOnly` one from a response (F19). `readOnly` is read on the property's own schema and its
+   * inline `allOf` entries, never through a `$ref` (`isRequestReadOnly`, ruling 2026-11-05);
+   * `writeOnly` where the property is written.
    */
   private isOmitted(
     node: OpenApiSchemaNode,
