@@ -207,4 +207,8 @@ The lone-`allOf` alias form waits on the user's choice ([Q33](../06-decisions/op
 **Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind
 `unsafeLocalName` is split: it keeps a reserved or already used local name, and the new
 `duplicateParamsField` takes two params fields of one name. Both are owned by F21 (M2), so the list of
-F21 (M2) shapes above gains `duplicateParamsField`.
+F21 (M2) shapes above gains `duplicateParamsField`. In the second split the same day, `intersection`
+keeps `allOf` parts that declare one property with different types, and the new
+`indexSignatureConflict` takes a property or signature that does not fit a composed model's index
+signature, and extra properties beside a part no object can merge. It is owned by F21 (M2), so the
+list also gains `indexSignatureConflict`.
