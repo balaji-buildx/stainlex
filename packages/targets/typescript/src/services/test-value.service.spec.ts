@@ -341,7 +341,7 @@ describe('TestValueService', () => {
       );
     });
 
-    it('spreads the first variant of a union no object can merge', () => {
+    it('merges the first object variant of a union no object can merge into its entries (T7)', () => {
       const variant = composedObject({ properties: [property('body', true)], composedModels: [] });
       const union: IUnionTypeReference = {
         kind: TypeReferenceKind.union,
@@ -363,7 +363,7 @@ describe('TestValueService', () => {
       const composed = composedObject({ composedModels: [], unmergedTypes: [union] });
 
       expect(service.renderValue(composed, 'account', { ...base(), includesOptional: false })).toBe(
-        "{ ...{ body: 'body' }, id: 'id' }",
+        "{ body: 'body', id: 'id' }",
       );
     });
 

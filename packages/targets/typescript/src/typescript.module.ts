@@ -35,6 +35,7 @@ import { TestValueObjectService } from './services/test-value-object.service.js'
 import { TestValueService } from './services/test-value.service.js';
 import { TestValueFindingService } from './services/test-value-finding.service.js';
 import { FieldSelectionService } from './services/field-selection.service.js';
+import { ObjectVariantService } from './services/object-variant.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
 import { TypePositionService } from './services/type-position.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
@@ -258,6 +259,7 @@ function createTypeServices(
     composedTypeService,
     testValueFindingService: new TestValueFindingService(),
     fieldSelectionService: new FieldSelectionService(),
+    objectVariantService: new ObjectVariantService(),
   };
   return [
     typeDeclarationService,

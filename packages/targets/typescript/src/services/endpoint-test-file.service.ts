@@ -6,6 +6,7 @@ import {
   isParamsField,
   isPositionalArgument,
   mockServerBaseUrl,
+  ParameterLocation,
   testBaseUrlVariable,
 } from '@stainlex/sdk-model';
 import {
@@ -180,15 +181,24 @@ export class EndpointTestFileService {
   /**
    * Builds the call's arguments: every positional parameter, then the params object when it has any
    * field to send. A params object with no required or soft-required field is left out of the first
-   * test, as a caller would leave it out.
+   * test, as a caller would leave it out. Its body fields are the ones the body's object keywords
+   * allow (`TestValueService.selectParamsFields`, T4).
    */
   private buildArguments(method: IMethodModel, context: ITestValueContext): string[] {
     const positional = method.parameters
       .filter(isPositionalArgument)
       .map((parameter) => this.renderParameterValue(parameter, context));
-    const fields = method.parameters
-      .filter(isParamsField)
-      .filter((parameter) => context.includesOptional || isParameterRequiredInSignature(parameter));
+    const paramsFields = method.parameters.filter(isParamsField);
+    const bodyFields = this.testValueService.selectParamsFields(
+      paramsFields.filter(({ location }) => location === ParameterLocation.body),
+      method.paramsObjectConstraints,
+      context,
+    );
+    const fields = paramsFields.filter((parameter) =>
+      parameter.location === ParameterLocation.body
+        ? bodyFields.includes(parameter)
+        : context.includesOptional || isParameterRequiredInSignature(parameter),
+    );
     const composedEntries = this.testValueService.renderComposedEntries(
       method.paramsComposedModels,
       fields.map(({ name }) => name),

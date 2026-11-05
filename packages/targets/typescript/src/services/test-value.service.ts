@@ -2,6 +2,8 @@ import {
   type IArrayTypeReference,
   type IClientOptionModel,
   type IModelTypeReference,
+  type IObjectConstraintsModel,
+  type IParameterModel,
   type IPrimitiveTypeReference,
   type ISdkModel,
   type IUnionTypeReference,
@@ -87,6 +89,27 @@ export class TestValueService implements ITestValueRenderer {
     return option.type === PrimitiveKind.string || option.type === PrimitiveKind.unknown
       ? `'My ${this.parts.typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
       : this.parts.scalarValueService.renderUnconstrained(option.type, option.name);
+  }
+
+  /**
+   * Selects the body fields of a params object a test fills
+   * (`TestValueObjectService.selectParamsFields`, T4).
+   *
+   * @param fields - the params object's body fields, in spec order.
+   * @param constraints - what the body says of its fields as a whole.
+   * @param context - whether optional fields are filled, and where a refusal is recorded.
+   * @returns the fields to fill, in the order given.
+   */
+  selectParamsFields(
+    fields: readonly IParameterModel[],
+    constraints: IObjectConstraintsModel | null,
+    context: ITestValueContext,
+  ): IParameterModel[] {
+    return this.testValueObjectService.selectParamsFields(
+      fields,
+      constraints,
+      this.toScope(context),
+    );
   }
 
   /**

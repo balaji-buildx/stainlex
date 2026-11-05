@@ -7,9 +7,18 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
+import type { IUnwritableShape } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { buildRequestContext, findMethod, testValueService } from './test-value.spec-support.js';
+
+/** A test value as written, and the descriptions of the shapes its render refused. */
+interface IRenderedValue {
+  /** The value as TypeScript, or `null`. */
+  text: string | null;
+  /** Each refused shape's description, in the order recorded. */
+  refusals: readonly string[];
+}
 
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -115,5 +124,201 @@ describe('readOnly properties in request values (T3)', () => {
     expect(
       testValueService.renderValue(thing.type, 'thing', buildRequestContext(model, true)),
     ).toBe("{ version: 'version', name: 'name' }");
+  });
+});
+
+/** A config of one resource whose `create` posts to `/things`, with no declared model. */
+const plainConfigYaml = configYaml.replace('    models: { thing: Thing }\n', '');
+
+/** A spec whose `POST /things` body has one property, `value`, of the schema given. */
+function buildValueSpec(valueSchema: readonly string[], components: readonly string[]): string {
+  return [
+    'openapi: 3.0.3',
+    'info: { title: Things API, version: 1.0.0 }',
+    'paths:',
+    '  /things:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [value]',
+    '              properties:',
+    '                value:',
+    ...valueSchema.map((line) => `                  ${line}`),
+    "      responses: { '204': { description: Done. } }",
+    'components:',
+    '  schemas:',
+    '    Unused: { type: string }',
+    ...components,
+  ].join('\n');
+}
+
+/** Writes the value of `things.create`'s `value` parameter, collecting the shapes refused. */
+async function renderBodyValue(
+  valueSchema: readonly string[],
+  includesOptional: boolean,
+  components: readonly string[] = [],
+): Promise<IRenderedValue> {
+  const model = await buildInlineModel(buildValueSpec(valueSchema, components), plainConfigYaml);
+  const value = findMethod(model, 'create').parameters.find(({ name }) => name === 'value');
+  if (value === undefined) {
+    throw new Error('the value parameter was not built');
+  }
+  const shapes: IUnwritableShape[] = [];
+  const context = {
+    ...buildRequestContext(model, includesOptional),
+    findings: { shapes, subject: 'method things.create', specPointer: null },
+  };
+  return {
+    text: testValueService.renderValue(value.type, 'value', context),
+    refusals: shapes.map(({ description }) => description),
+  };
+}
+
+describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
+  it('refuses an object whose required name no property declares, and adds no key (T2)', async () => {
+    const { text, refusals } = await renderBodyValue(
+      ['type: object', 'required: [name, ips]', 'properties: { name: { type: string } }'],
+      false,
+    );
+
+    expect(text).toBe("{ name: 'name' }");
+    expect(refusals).toEqual([
+      'method things.create: value is an object whose required ips no property declares, so no test value satisfies the spec',
+    ]);
+  });
+
+  it('takes the next variant of a union whose first variant requires a name it does not declare (T2)', async () => {
+    const { text, refusals } = await renderBodyValue(
+      [
+        'type: object',
+        'properties: { kind: { type: string, enum: [ip, identity] } }',
+        'discriminator: { propertyName: kind }',
+        'oneOf:',
+        "  - $ref: '#/components/schemas/Ip'",
+        "  - $ref: '#/components/schemas/Identity'",
+      ],
+      false,
+      [
+        '    Ip: { type: object, required: [name, ips], properties: { kind: { type: string, enum: [ip] }, name: { type: string } } }',
+        '    Identity: { type: object, required: [kind, name], properties: { kind: { type: string, enum: [identity] }, name: { type: string } } }',
+      ],
+    );
+
+    expect(text).toBe("{ kind: 'identity', name: 'name' }");
+    expect(refusals).toEqual([]);
+  });
+
+  it('fills optional fields up to minProperties and leaves them out down to maxProperties (T4)', async () => {
+    const atLeastOne = await renderBodyValue(
+      [
+        'type: object',
+        'minProperties: 1',
+        'properties: { branch: { type: string }, tag: { type: string } }',
+      ],
+      false,
+    );
+    const atMostOne = await renderBodyValue(
+      [
+        'type: object',
+        'maxProperties: 1',
+        'properties: { branch: { type: string }, tag: { type: string } }',
+      ],
+      true,
+    );
+
+    expect([atLeastOne.text, atMostOne.text]).toEqual([
+      "{ branch: 'branch' }",
+      "{ branch: 'branch' }",
+    ]);
+    expect([...atLeastOne.refusals, ...atMostOne.refusals]).toEqual([]);
+  });
+
+  it('refuses minProperties above the properties an object has (T4)', async () => {
+    const { refusals } = await renderBodyValue(
+      ['type: object', 'minProperties: 2', 'properties: { branch: { type: string } }'],
+      false,
+    );
+
+    expect(refusals).toEqual([
+      'method things.create: value is an object of at least 2 properties, more than it can be given, so no test value satisfies the spec',
+    ]);
+  });
+
+  it('fills the first of each set of alternative required names, and for a oneOf leaves the others out (T5)', async () => {
+    const mail = [
+      'type: object',
+      'required: [from]',
+      'properties: { from: { type: string }, to: { type: string }, cc: { type: string }, text: { type: string }, html: { type: string } }',
+      'allOf:',
+      '  - anyOf: [{ type: object, required: [to] }, { type: object, required: [cc] }]',
+      '  - oneOf: [{ type: object, required: [text] }, { type: object, required: [html] }]',
+    ];
+    const requiredOnly = await renderBodyValue(mail, false);
+    const allParams = await renderBodyValue(mail, true);
+
+    expect(requiredOnly.text).toBe("{ from: 'from', to: 'to', text: 'text' }");
+    expect(allParams.text).toBe("{ from: 'from', to: 'to', cc: 'cc', text: 'text' }");
+  });
+
+  it('leaves out the last optional property that completes a not: {required} set (T6)', async () => {
+    const { text } = await renderBodyValue(
+      [
+        'type: object',
+        'properties: { name: { type: string }, origin: { type: string }, integration: { type: string } }',
+        'not: { type: object, required: [origin, integration] }',
+      ],
+      true,
+    );
+
+    expect(text).toBe("{ name: 'name', origin: 'origin' }");
+  });
+
+  it('writes an own property over a variant entry of the same key, constrained by both, and applies the variant’s not (T6, T7)', async () => {
+    const page = [
+      'type: object',
+      'properties: { timeout: { type: number }, html: { type: string, minLength: 1 }, url: { type: string, format: uri } }',
+      'oneOf:',
+      '  - { type: object, required: [url], properties: { html: { type: string }, url: { type: string } }, not: { required: [html] } }',
+      '  - { type: object, required: [html], properties: { html: { type: string }, url: { type: string } }, not: { required: [url] } }',
+    ];
+    const requiredOnly = await renderBodyValue(page, false);
+    const allParams = await renderBodyValue(page, true);
+
+    expect(requiredOnly.text).toBe("{ url: 'https://example.com' }");
+    expect(allParams.text).toBe("{ url: 'https://example.com', timeout: 0 }");
+  });
+});
+
+describe('a params object body with minProperties (T4)', () => {
+  it('fills an optional body field in the required-only test when the body needs one', async () => {
+    const specYaml = [
+      'openapi: 3.0.3',
+      'info: { title: Things API, version: 1.0.0 }',
+      'paths:',
+      '  /things:',
+      '    post:',
+      '      requestBody:',
+      '        required: true',
+      '        content:',
+      '          application/json:',
+      '            schema: { type: object, minProperties: 1, properties: { branch: { type: string }, tag: { type: string } } }',
+      "      responses: { '204': { description: Done. } }",
+    ].join('\n');
+    const model = await buildInlineModel(specYaml, plainConfigYaml);
+    const method = findMethod(model, 'create');
+
+    expect(
+      testValueService
+        .selectParamsFields(
+          method.parameters,
+          method.paramsObjectConstraints,
+          buildRequestContext(model, false),
+        )
+        .map(({ wireName }) => wireName),
+    ).toEqual(['branch']);
   });
 });

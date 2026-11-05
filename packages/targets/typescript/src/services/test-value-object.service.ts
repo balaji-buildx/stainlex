@@ -1,9 +1,15 @@
 import {
   type IModelDefinition,
   type IModelTypeReference,
+  type IObjectConstraintsModel,
+  type IParameterModel,
   type IPropertyModel,
+  isParameterRequiredInSignature,
+  type IUnionTypeReference,
+  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
@@ -11,6 +17,8 @@ import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-settin
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
+import type { IUnionPart } from '../interfaces/i-union-part.js';
+import type { IVariantCandidate } from '../interfaces/i-variant-candidate.js';
 
 /**
  * Fills the objects and declared models of a test value: the entries of a type's properties, of
@@ -58,6 +66,40 @@ export class TestValueObjectService {
   }
 
   /**
+   * Selects the body fields of a params object a test fills, by the body's object keywords
+   * (`FieldSelectionService`), recording a body no selection satisfies.
+   *
+   * @param fields - the params object's body fields, in spec order.
+   * @param constraints - what the body says of its fields as a whole, `IMethodModel.paramsObjectConstraints`.
+   * @param scope - whether optional fields are filled, and where a refusal is recorded.
+   * @returns the fields to fill, in the order given.
+   * @throws UnwritableSdkModelException when no selection satisfies the body and no finding is
+   *   being collected.
+   */
+  selectParamsFields(
+    fields: readonly IParameterModel[],
+    constraints: IObjectConstraintsModel | null,
+    scope: ITestValueScope,
+  ): IParameterModel[] {
+    const testFields = fields.map((parameter) => ({
+      wireName: parameter.wireName,
+      isRequired: isParameterRequiredInSignature(parameter),
+      isReadOnly: false,
+    }));
+    const selection = this.parts.fieldSelectionService.selectFields(
+      testFields,
+      constraints,
+      scope.includesOptional,
+      [],
+    );
+    if (selection.refusal !== null) {
+      this.parts.testValueFindingService.recordValueRefusal('params', selection.refusal, scope);
+    }
+    const names = selection.fields.map(({ wireName }) => wireName);
+    return fields.filter(({ wireName }) => names.includes(wireName));
+  }
+
+  /**
    * Writes an object literal of the properties that are required, or all of them, the values of
    * the models it composes, and the discriminator property when one is set. A composition that adds
    * no entry and whose parts are scalars is written as the type is, the intersection of those
@@ -69,7 +111,7 @@ export class TestValueObjectService {
     scope: ITestValueScope,
     discriminator: IDiscriminatorSetting | null,
   ): string {
-    const entries = [...this.collectEntries(source, scope, discriminator).values()];
+    const entries = [...this.collectEntries(source, name, scope, discriminator).values()];
     const isPlainObject = source.unmergedTypes.length === 0 && source.composedModels.length === 0;
     if (entries.length > 0 && isPlainObject) {
       return `{ ${entries.join(', ')} }`;
@@ -148,14 +190,27 @@ export class TestValueObjectService {
 
   /**
    * Collects an object's entries by property key: the composed models' first, then a part no object
-   * can merge as the spread of its value, then the object's own properties, which replace a
-   * composed model's entry of the same key, so no key is written twice.
+   * can merge as the spread of its value, then the object's own properties that
+   * `FieldSelectionService` selects. An own property replaces a composed model's entry of the same
+   * key, even when it is optional (T7), so no key is written twice. A union of objects among the
+   * parts is merged in as one variant first (`collectVariantEntries`).
+   *
+   * @remarks
+   * A selection the object's keywords refuse (a required name no property declares, too few
+   * properties) is recorded as a `testValue` finding, which makes a union take its next variant
+   * (T2).
    */
   private collectEntries(
     source: IComposedTypeSource,
+    name: string,
     scope: ITestValueScope,
     discriminator: IDiscriminatorSetting | null,
   ): Map<string, string> {
+    const unionIndex = source.unmergedTypes.findIndex((type) => this.isObjectUnion(type));
+    const union = source.unmergedTypes[unionIndex];
+    if (union?.kind === TypeReferenceKind.union) {
+      return this.collectVariantEntries({ source, unionIndex, union }, name, scope, discriminator);
+    }
     const entries = this.collectModelEntries(source.composedModels, scope);
     source.unmergedTypes.forEach((type, index) => {
       const value = scope.renderer.renderValue(type, 'unmerged', scope);
@@ -163,15 +218,102 @@ export class TestValueObjectService {
         entries.set(`...${String(index)}`, `...${value}`);
       }
     });
-    this.collectOwnEntries(source.properties, scope, discriminator).forEach((entry, key) =>
+    const presetNames = source.properties
+      .map(({ wireName }) => wireName)
+      .filter((wireName) =>
+        entries.has(this.parts.typeScriptNamingService.toPropertyKey(wireName)),
+      );
+    const selection = this.parts.fieldSelectionService.selectFields(
+      source.properties,
+      source.objectConstraints,
+      scope.includesOptional,
+      discriminator === null ? presetNames : [discriminator.propertyName, ...presetNames],
+    );
+    if (selection.refusal !== null) {
+      this.parts.testValueFindingService.recordValueRefusal(name, selection.refusal, scope);
+    }
+    this.collectOwnEntries(selection.fields, scope, discriminator).forEach((entry, key) =>
       entries.set(key, entry),
     );
     return entries;
   }
 
   /**
-   * Collects the entries of an object's own properties, by key, for the fields
-   * `FieldSelectionService` selects.
+   * Collects the entries of an object one of whose parts is a union of objects, with the union
+   * replaced by one object variant (`ObjectVariantService.mergeVariant`): the first whose entries
+   * record no `testValue` refusal, probed against a scratch findings collector as
+   * `TestValueService` probes a union's variants, else the first. A discriminated union sets the
+   * variant's discriminator value, unless the object already sets one.
+   */
+  private collectVariantEntries(
+    part: IUnionPart,
+    name: string,
+    scope: ITestValueScope,
+    discriminator: IDiscriminatorSetting | null,
+  ): Map<string, string> {
+    const candidates = part.union.variants.flatMap((variant) =>
+      variant.type.kind === TypeReferenceKind.object
+        ? [
+            {
+              source: this.parts.objectVariantService.mergeVariant(
+                part.source,
+                part.unionIndex,
+                variant.type,
+              ),
+              discriminator:
+                discriminator ?? this.toDiscriminator(part.union, variant.discriminatorValue),
+            },
+          ]
+        : [],
+    );
+    const chosen =
+      candidates.find((candidate) => this.isClean(candidate, name, scope)) ?? candidates[0];
+    return chosen === undefined
+      ? new Map<string, string>()
+      : this.collectEntries(chosen.source, name, scope, chosen.discriminator);
+  }
+
+  /**
+   * Whether an object's entries can be collected with no `testValue` refusal, probed against a
+   * scratch findings collector that records nothing real.
+   */
+  private isClean(candidate: IVariantCandidate, name: string, scope: ITestValueScope): boolean {
+    const probe: ITestValueFindings = {
+      shapes: [],
+      subject: scope.findings?.subject ?? name,
+      specPointer: scope.findings?.specPointer ?? null,
+    };
+    this.collectEntries(
+      candidate.source,
+      name,
+      { ...scope, findings: probe },
+      candidate.discriminator,
+    );
+    return !probe.shapes.some(({ kind }) => kind === UnwritableShapeKind.testValue);
+  }
+
+  /** Builds the discriminator setting of a union's variant, or `null` when it has none. */
+  private toDiscriminator(
+    union: IUnionTypeReference,
+    value: string | null,
+  ): IDiscriminatorSetting | null {
+    const { discriminatorProperty } = union;
+    return discriminatorProperty === null || value === null
+      ? null
+      : { propertyName: discriminatorProperty, value };
+  }
+
+  /** Whether a part no object can merge is a union with an object variant, which is merged in. */
+  private isObjectUnion(type: TypeReference): boolean {
+    return (
+      type.kind === TypeReferenceKind.union &&
+      type.variants.some((variant) => variant.type.kind === TypeReferenceKind.object)
+    );
+  }
+
+  /**
+   * Writes the entries of the selected own properties, by key: the discriminator's value for the
+   * discriminator property, else the property's own.
    */
   private collectOwnEntries(
     properties: readonly IPropertyModel[],
@@ -179,12 +321,7 @@ export class TestValueObjectService {
     discriminator: IDiscriminatorSetting | null,
   ): Map<string, string> {
     const entries = new Map<string, string>();
-    const { fields } = this.parts.fieldSelectionService.selectFields(
-      properties,
-      scope.includesOptional,
-      discriminator?.propertyName ?? null,
-    );
-    for (const property of fields) {
+    for (const property of properties) {
       const value =
         property.wireName === discriminator?.propertyName
           ? this.parts.scalarValueService.renderLiteral(discriminator.value)
@@ -239,7 +376,7 @@ export class TestValueObjectService {
         };
         const own =
           definition.aliasOf === null
-            ? this.collectEntries(definition, insideModel, null)
+            ? this.collectEntries(definition, definition.name, insideModel, null)
             : this.collectModelEntries(
                 [
                   {

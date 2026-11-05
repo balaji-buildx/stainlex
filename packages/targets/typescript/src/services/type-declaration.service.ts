@@ -267,6 +267,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       additionalProperties: null,
       composedModels,
       unmergedTypes: [],
+      objectConstraints: null,
     };
     return this.buildObjectDeclaration(name, null, source, scope);
   }

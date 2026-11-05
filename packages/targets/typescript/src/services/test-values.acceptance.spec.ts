@@ -192,7 +192,7 @@ describe('test values that respect the spec (F35, D41)', () => {
 
     expect(unwritableShapes).toEqual([]);
     expect(test).toContain(
-      "filters: [{ ...{ kind: 'group', filters: [{ key: 'key', kind: 'filter' }] } }],",
+      "filters: [{ kind: 'group', filters: [{ key: 'key', kind: 'filter' }] }]",
     );
     expect(test).not.toContain("filters: ['filters']");
     expect(test).not.toContain("'filters'");

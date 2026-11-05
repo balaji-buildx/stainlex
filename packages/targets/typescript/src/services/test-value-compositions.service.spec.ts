@@ -28,6 +28,7 @@ import { ScalarCompositionService } from './scalar-composition.service.js';
 import { ScalarValueService } from './scalar-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
+import { ObjectVariantService } from './object-variant.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TypePositionService } from './type-position.service.js';
@@ -52,6 +53,7 @@ const parts: ITestValueParts = {
   composedTypeService,
   testValueFindingService: new TestValueFindingService(),
   fieldSelectionService: new FieldSelectionService(),
+  objectVariantService: new ObjectVariantService(),
 };
 const service = new TestValueService(parts, new TestValueObjectService(parts));
 

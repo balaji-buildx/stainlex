@@ -39,6 +39,7 @@ import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
+import { ObjectVariantService } from './object-variant.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -232,6 +233,7 @@ describe('EndpointTestFileService', () => {
     composedTypeService,
     testValueFindingService: new TestValueFindingService(),
     fieldSelectionService: new FieldSelectionService(),
+    objectVariantService: new ObjectVariantService(),
   };
   const service = new EndpointTestFileService(
     typeScriptNamingService,

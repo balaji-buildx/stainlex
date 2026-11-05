@@ -153,6 +153,7 @@ export class UnwritableShapeFinderService {
       additionalProperties: null,
       composedModels: paramsComposedModels,
       unmergedTypes: [],
+      objectConstraints: null,
     };
     return [
       ...typeShapeService.listConflictShapes(
