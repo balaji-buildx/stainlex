@@ -164,7 +164,8 @@ export class ObjectModelService {
    * (stainlex-only, Warning), never dropped silently: a `pattern` or `format` beside an entry that
    * has a different one (one pattern cannot hold both), and a scalar keyword beside a declared
    * model or a shared type, whose one definition every use shares. Both readings are stainlex's own,
-   * UNCONFIRMED against Stainless.
+   * UNCONFIRMED against Stainless. A scalar keyword beside an enum, union or inline object entry is
+   * neither applied nor reported (D2 n4, left for later): rare, and mostly harmless.
    */
   buildLoneAllOf(
     schema: IOpenApiSchema,

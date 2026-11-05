@@ -15,10 +15,11 @@ const isEntryList = (
 
 /**
  * Whether a property's schema marks it `readOnly` for a request (T3, ruling 2026-11-05): `readOnly:
- * true` on the property's own schema, or on an inline `allOf` entry written beside it (one with no
- * `$ref`), as `allOf: [{$ref: Id}, {readOnly: true}]` writes it. A `readOnly` reached only through a
- * `$ref`'s target is not read: a reused component (an `*_identifier` schema) marked `readOnly` for its
- * responses must not take a field out of every request that names it.
+ * true` written on the property's own schema (`{$ref: Id, readOnly: true}` included) or on one of its
+ * `allOf` entries (`allOf: [{$ref: Id}, {readOnly: true}]`, or `allOf: [{$ref: Id, readOnly: true}]`):
+ * wherever it is written beside the `$ref`. A `readOnly` reached only through a `$ref`'s target is not
+ * read: a reused component (an `*_identifier` schema) marked `readOnly` for its responses must not
+ * take a field out of every request that names it.
  *
  * @param node - the property's schema as written: a typed schema, or the bundled document's JSON.
  * @returns the reading the SDK model's request types and the mock spec's `required` lists share.
@@ -30,8 +31,6 @@ export const isRequestReadOnly = (node: OpenApiSchemaNode | JsonValue | undefine
     return false;
   }
   const entries = isEntryList(node.allOf) ? node.allOf : [];
-  const isMarkedBeside = entries.some(
-    (entry) => isSchemaObject(entry) && entry.$ref === undefined && entry.readOnly === true,
-  );
+  const isMarkedBeside = entries.some((entry) => isSchemaObject(entry) && entry.readOnly === true);
   return node.readOnly === true || isMarkedBeside;
 };

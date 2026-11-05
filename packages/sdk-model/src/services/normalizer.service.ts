@@ -2,6 +2,7 @@ import { EditionSwitch, type IResolvedEditions, type IStainlessConfig } from '@s
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import { isNullSchema } from '../constants/null-schema.constant.js';
 import { normalizerDifferences } from '../constants/normalizer-differences.constant.js';
 import { NormalizerDifferenceKind } from '../enums/normalizer-difference-kind.enum.js';
 import type { IReferencedUnionVariant } from '../interfaces/i-referenced-union-variant.js';
@@ -346,9 +347,7 @@ export class NormalizerService {
     const references = entries.flatMap((entry) =>
       typeof entry !== 'boolean' && entry.$ref !== undefined ? [entry.$ref] : [],
     );
-    const nullCount = entries.filter((entry) =>
-      this.parts.unionModelService.isNullSchema(entry),
-    ).length;
+    const nullCount = entries.filter((entry) => isNullSchema(entry)).length;
     const [reference] = references;
     return entries.length === 2 && nullCount === 1 && reference !== undefined ? reference : null;
   }

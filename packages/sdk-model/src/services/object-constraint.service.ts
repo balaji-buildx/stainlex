@@ -5,6 +5,7 @@ import {
   type ReferenceResolverService,
 } from '@stainlex/openapi';
 
+import { isNullSchema } from '../constants/null-schema.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IObjectConstraintsModel } from '../interfaces/i-object-constraints-model.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
@@ -180,16 +181,13 @@ export class ObjectConstraintService {
 
   /**
    * Lists a union schema's non-null `oneOf`, or else `anyOf`, entries, each resolved, in the order
-   * `UnionModelService` types them as variants (`UnionModelService.isNullSchema` reads null alike). A
+   * `UnionModelService` types them as variants (`isNullSchema`). A
    * boolean entry is left out, so the count no longer matches and the caller falls back.
    */
   private listVariantEntries(schema: IOpenApiSchema, context: ISchemaContext): IOpenApiSchema[] {
     return (schema.oneOf ?? schema.anyOf ?? []).flatMap((entry) => {
-      const type = typeof entry === 'boolean' || entry.$ref !== undefined ? undefined : entry.type;
-      const isNull =
-        type === 'null' || (Array.isArray(type) && type.length === 1 && type[0] === 'null');
-      const resolved = this.resolve(entry, context, []);
-      return resolved === null || isNull ? [] : [resolved];
+      const resolved = isNullSchema(entry) ? null : this.resolve(entry, context, []);
+      return resolved === null ? [] : [resolved];
     });
   }
 

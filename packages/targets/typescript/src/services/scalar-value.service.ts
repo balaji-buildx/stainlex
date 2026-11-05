@@ -3,10 +3,10 @@ import {
   type IPrimitiveTypeReference,
   type IValueConstraintsModel,
   PrimitiveKind,
+  noValueConstraints,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { noValueConstraints } from '../constants/no-value-constraints.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { PatternValueService } from './pattern-value.service.js';

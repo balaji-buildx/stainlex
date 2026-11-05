@@ -132,6 +132,20 @@ function listRequiredFlags(
     : [];
 }
 
+describe('readOnly written on an allOf entry that holds the $ref (D2 n5)', () => {
+  it('leaves the property out of a request, as readOnly on its own node beside the $ref does', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, properties: { a: { allOf: [{ $ref: '#/components/schemas/Id', readOnly: true }] }, b: { $ref: '#/components/schemas/Id', readOnly: true }, c: { type: string } } }",
+        ['    Id: { type: string }'],
+      ),
+      buildConfig(),
+    );
+
+    expect(findCreate(build).parameters.map(({ wireName }) => wireName)).toEqual(['c']);
+  });
+});
+
 describe('readOnly in a response (T3)', () => {
   it('keeps a property readOnly beside its $ref in a response type', async () => {
     const spec = [

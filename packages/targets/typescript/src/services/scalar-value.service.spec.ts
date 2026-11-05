@@ -3,10 +3,10 @@ import {
   type IValueConstraintsModel,
   PrimitiveKind,
   TypeReferenceKind,
+  noValueConstraints,
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
-import { noValueConstraints } from '../constants/no-value-constraints.constant.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { PatternCharacterService } from './pattern-character.service.js';
 import { PatternValueService } from './pattern-value.service.js';

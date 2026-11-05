@@ -1,6 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiEnumMember, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import { isNullSchema } from '../constants/null-schema.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -100,7 +101,7 @@ export class UnionModelService {
   listVariantPointers(schema: IOpenApiSchema, jsonPointer: string): string[] {
     const listKey = schema.oneOf === undefined ? 'anyOf' : 'oneOf';
     return (schema[listKey] ?? []).flatMap((entry, index) =>
-      this.isNullSchema(entry) ? [] : [`${jsonPointer}/${listKey}/${String(index)}`],
+      isNullSchema(entry) ? [] : [`${jsonPointer}/${listKey}/${String(index)}`],
     );
   }
 
@@ -115,7 +116,7 @@ export class UnionModelService {
   ): IUnionVariantSource[] {
     const listKey = schema.oneOf === undefined ? 'anyOf' : 'oneOf';
     return (schema[listKey] ?? []).flatMap((entry, index) => {
-      if (this.isNullSchema(entry)) {
+      if (isNullSchema(entry)) {
         return [];
       }
       const entryWalk = builder.enterChild(walk, listKey, String(index));
@@ -188,21 +189,6 @@ export class UnionModelService {
       type: isNullable ? { ...type, isNullable } : type,
       jsonPointer,
     };
-  }
-
-  /**
-   * Tells whether a union entry is `{type: 'null'}`, or 3.1's `{type: ['null']}`: it makes the union
-   * nullable.
-   *
-   * @param entry - one `oneOf` or `anyOf` entry, as written.
-   * @returns `true` for a null entry; a `$ref` never is one.
-   */
-  isNullSchema(entry: OpenApiSchemaNode): boolean {
-    if (typeof entry === 'boolean' || entry.$ref !== undefined) {
-      return false;
-    }
-    const { type } = entry;
-    return type === 'null' || (Array.isArray(type) && type.length === 1 && type[0] === 'null');
   }
 
   private buildVariant(

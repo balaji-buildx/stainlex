@@ -20,12 +20,12 @@ import {
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
+  noValueConstraints,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { noValueConstraints } from '../constants/no-value-constraints.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';

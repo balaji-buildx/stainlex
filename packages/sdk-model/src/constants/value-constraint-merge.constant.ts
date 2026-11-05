@@ -1,4 +1,5 @@
 import type { IValueConstraintsModel } from '../interfaces/i-value-constraints-model.js';
+import { noValueConstraints } from './no-value-constraints.constant.js';
 
 /** Whether a lower bound is stricter than another: larger, or as large and exclusive. */
 const isStricterMinimum = (
@@ -27,17 +28,6 @@ const pickStated = (
 ): number | null => {
   const stated = values.flatMap((value) => (value === null ? [] : [value]));
   return stated.length === 0 ? null : pick(...stated);
-};
-
-/** The bounds of constraints that state none. */
-const unbounded: IValueConstraintsModel = {
-  minimum: null,
-  maximum: null,
-  isMinimumExclusive: false,
-  isMaximumExclusive: false,
-  minLength: null,
-  maxLength: null,
-  pattern: null,
 };
 
 /** Picks the constraint whose bound of `key` is the strictest, the first at a full tie; `null` when none states it. */
@@ -74,8 +64,8 @@ export const mergeStrictestConstraints = (
   if (constraints.length === 0) {
     return null;
   }
-  const lower = pickStrictest(constraints, 'minimum', isStricterMinimum) ?? unbounded;
-  const upper = pickStrictest(constraints, 'maximum', isStricterMaximum) ?? unbounded;
+  const lower = pickStrictest(constraints, 'minimum', isStricterMinimum) ?? noValueConstraints;
+  const upper = pickStrictest(constraints, 'maximum', isStricterMaximum) ?? noValueConstraints;
   return {
     minimum: lower.minimum,
     isMinimumExclusive: lower.isMinimumExclusive,
