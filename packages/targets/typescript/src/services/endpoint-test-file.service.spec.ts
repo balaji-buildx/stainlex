@@ -36,6 +36,7 @@ import { NestedTypeDeclarationService } from './nested-type-declaration.service.
 import { ResourceLayoutService } from './resource-layout.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
+import { TestValueVariantService } from './test-value-variant.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
@@ -234,6 +235,7 @@ describe('EndpointTestFileService', () => {
     testValueFindingService: new TestValueFindingService(),
     fieldSelectionService: new FieldSelectionService(),
     objectVariantService: new ObjectVariantService(),
+    testValueVariantService: new TestValueVariantService(),
   };
   const service = new EndpointTestFileService(
     typeScriptNamingService,

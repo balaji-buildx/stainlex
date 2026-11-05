@@ -1,6 +1,7 @@
 import type { TypeReference } from '@stainlex/sdk-model';
 
 import type { ITestValueContext } from './i-test-value-context.js';
+import type { TestValue } from './i-test-value.js';
 
 /**
  * Gives a value to any type: the entry point `TestValueObjectService` recurses through for each
@@ -11,12 +12,12 @@ import type { ITestValueContext } from './i-test-value-context.js';
  */
 export interface ITestValueRenderer {
   /**
-   * Derives a value for a type.
+   * Derives a value for a type, as a structured value (T8a).
    *
    * @param type - the type to give a value.
    * @param name - the property or parameter the value is for, which a string takes as its text.
    * @param context - whether optional fields are filled, the SDK model, and the models in progress.
-   * @returns the value as TypeScript, or `null` when the type cannot hold a finite value.
+   * @returns the value, or `null` when the type cannot hold a finite value.
    */
-  renderValue(type: TypeReference, name: string, context: ITestValueContext): string | null;
+  deriveValue(type: TypeReference, name: string, context: ITestValueContext): TestValue | null;
 }

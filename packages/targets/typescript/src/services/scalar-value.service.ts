@@ -53,21 +53,20 @@ export class ScalarValueService {
    *
    * @param type - the primitive.
    * @param name - the property or parameter the value is for, which a string takes as its text.
-   * @returns the value as TypeScript, or `null` when no value satisfies the schema.
+   * @returns the value, or `null` when no value satisfies the schema.
    */
-  renderPrimitive(type: IPrimitiveTypeReference, name: string): string | null {
+  derivePrimitive(type: IPrimitiveTypeReference, name: string): string | number | boolean | null {
     const { primitive } = type;
     if (primitive === PrimitiveKind.integer || primitive === PrimitiveKind.number) {
-      return this.renderNumber(
+      return this.deriveNumber(
         primitive === PrimitiveKind.integer,
         type.constraints ?? noValueConstraints,
       );
     }
     if (primitive === PrimitiveKind.string) {
-      const text = this.deriveString(type, name);
-      return text === null ? null : this.literalTypeService.renderLiteral(text);
+      return this.deriveString(type, name);
     }
-    return this.renderUnconstrained(primitive, name);
+    return this.deriveUnconstrained(primitive, name);
   }
 
   /**
@@ -75,25 +74,25 @@ export class ScalarValueService {
    *
    * @param primitive - the primitive kind.
    * @param name - the property, parameter or option the value is for, which a string takes as its text.
-   * @returns the value as TypeScript.
+   * @returns the value.
    */
-  renderUnconstrained(primitive: PrimitiveKind, name: string): string {
+  deriveUnconstrained(primitive: PrimitiveKind, name: string): string | number | boolean {
     switch (primitive) {
       case PrimitiveKind.integer:
       case PrimitiveKind.number:
-        return '0';
+        return 0;
       case PrimitiveKind.boolean:
-        return 'true';
+        return true;
       case PrimitiveKind.string:
       case PrimitiveKind.unknown:
-        return this.literalTypeService.renderLiteral(name);
+        return name;
     }
   }
 
   /**
    * Says why no value satisfies a primitive, for a finding.
    *
-   * @param type - the primitive `renderPrimitive` gave `null` for.
+   * @param type - the primitive `derivePrimitive` gave `null` for.
    * @returns the reason, naming the pattern when there is one.
    */
   describeUnsatisfiable(type: IPrimitiveTypeReference): string {
@@ -104,12 +103,12 @@ export class ScalarValueService {
   }
 
   /**
-   * Writes an enum's first member, which is never `null`, as its literal.
+   * Derives an enum's first member, which is never `null`.
    *
    * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never
    *   builds; a property is never silently left out.
    */
-  renderEnumValue(type: IEnumTypeReference): string {
+  deriveEnumValue(type: IEnumTypeReference): string | number | boolean {
     const [firstMember] = type.members;
     if (firstMember === undefined) {
       throw new UnwritableSdkModelException(
@@ -118,14 +117,14 @@ export class ScalarValueService {
         'it has no member to use as a test value',
       );
     }
-    return this.literalTypeService.renderLiteral(firstMember.value);
+    return firstMember.value;
   }
 
   /**
-   * Writes a value as its TypeScript literal: a constant's, or a discriminator's.
+   * Writes a scalar test value as its TypeScript literal: a string single-quoted, `null` as `null`.
    */
-  renderLiteral(value: string | number | boolean): string {
-    return this.literalTypeService.renderLiteral(value);
+  renderLiteral(value: string | number | boolean | null): string {
+    return value === null ? 'null' : this.literalTypeService.renderLiteral(value);
   }
 
   /**
@@ -211,13 +210,13 @@ export class ScalarValueService {
   }
 
   /**
-   * Writes `0` when the bounds allow it, else the nearest value that satisfies them: an inclusive
+   * Derives `0` when the bounds allow it, else the nearest value that satisfies them: an inclusive
    * bound itself, an exclusive bound plus one for an integer, or for a number the midpoint of both
    * bounds (the bound plus one when only one is set).
    *
    * @returns the number, or `null` when the bounds leave none.
    */
-  private renderNumber(isInteger: boolean, constraints: IValueConstraintsModel): string | null {
+  private deriveNumber(isInteger: boolean, constraints: IValueConstraintsModel): number | null {
     const { minimum, maximum } = constraints;
     const candidates: number[] = [];
     if (minimum !== null) {
@@ -230,7 +229,7 @@ export class ScalarValueService {
     const value = [0, ...nearestFirst].find((candidate) =>
       this.isInBounds(candidate, isInteger, constraints),
     );
-    return value === undefined ? null : String(value);
+    return value ?? null;
   }
 
   /**

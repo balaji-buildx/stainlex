@@ -1,6 +1,8 @@
 import type { IPropertyModel } from '@stainlex/sdk-model';
 
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -15,17 +17,17 @@ import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writ
 export class TestValueFindingService {
   /**
    * Records a composition no one value satisfies as an `unsatisfiableComposition` finding when the finder
-   * runs this render, and writes `{}`, which no test uses. The caller has already resolved the
+   * runs this render, and gives `{}`, which no test uses. The caller has already resolved the
    * composition (`ComposedTypeService.resolveScalarComposition`), so its refusal is used as given
    * rather than resolved again. A test being written throws instead: the finder refuses the shape
    * first, so reaching it there is a bug.
    *
    * @param refusal - why no value is proved, as the resolution wrote it.
    * @param context - the render's findings, or none when a test is being written.
-   * @returns `{}`.
+   * @returns `{}`, an object with no entry.
    * @throws UnwritableSdkModelException when no finding is being collected.
    */
-  recordScalarRefusal(refusal: string | null, context: ITestValueContext): string {
+  recordScalarRefusal(refusal: string | null, context: ITestValueContext): TestValue {
     const reason = refusal ?? 'no value satisfies every part';
     const { findings } = context;
     if (findings === null) {
@@ -42,7 +44,7 @@ export class TestValueFindingService {
         `${findings.subject}: ${reason}, so no test value satisfies every part`,
       ),
     );
-    return '{}';
+    return { kind: TestValueKind.object, entries: [] };
   }
 
   /**
@@ -61,10 +63,10 @@ export class TestValueFindingService {
    */
   recordUnfilledRequired(
     property: IPropertyModel,
-    value: string | null,
+    value: TestValue | null,
     shapeCount: number,
     context: ITestValueContext,
-  ): string | null {
+  ): TestValue | null {
     if (value !== null || !property.isRequired || property.type.isNullable) {
       return value;
     }

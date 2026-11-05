@@ -13,13 +13,13 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
-import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueRenderer } from '../interfaces/i-test-value-renderer.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
 
 import type { TestValueObjectService } from './test-value-object.service.js';
 
@@ -37,11 +37,14 @@ import type { TestValueObjectService } from './test-value-object.service.js';
  *
  * A test sends a request, so a reference to a model with a params model is filled from the params
  * model (F7, F21), and the params model's own fields are filled as its spec authors them.
+ *
+ * Every value is derived as a structured value (`TestValue`) and written as TypeScript last
+ * (`renderValue`), so a union's value can be checked against its variants before it is chosen (T8a).
  */
 export class TestValueService implements ITestValueRenderer {
   /**
    * @param parts - the services that case keys, derive scalar values, name models, decide a
-   *   composition of scalars and record what no value satisfies.
+   *   composition of scalars, choose a union's variant and record what no value satisfies.
    * @param testValueObjectService - fills objects and declared models, calling back into this
    *   service for each property through the scope.
    */
@@ -51,7 +54,7 @@ export class TestValueService implements ITestValueRenderer {
   ) {}
 
   /**
-   * Derives a value for a type.
+   * Derives a value for a type and writes it as TypeScript.
    *
    * @param type - the type to give a value.
    * @param name - the property or parameter the value is for, which a string takes as its text.
@@ -61,21 +64,35 @@ export class TestValueService implements ITestValueRenderer {
    * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
    */
   renderValue(type: TypeReference, name: string, context: ITestValueContext): string | null {
+    const value = this.deriveValue(type, name, context);
+    return value === null ? null : this.writeValue(value);
+  }
+
+  /**
+   * Derives a value for a type, as a structured value (T8a).
+   *
+   * @param type - the type to give a value.
+   * @param name - the property or parameter the value is for, which a string takes as its text.
+   * @param context - whether optional fields are filled, the SDK model, and the models in progress.
+   * @returns the value, or `null` when the type cannot hold a finite value.
+   * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
+   */
+  deriveValue(type: TypeReference, name: string, context: ITestValueContext): TestValue | null {
     switch (type.kind) {
       case TypeReferenceKind.primitive:
-        return this.renderPrimitiveValue(type, name, context);
+        return this.derivePrimitiveValue(type, name, context);
       case TypeReferenceKind.array:
-        return this.renderArrayValue(type, name, context);
+        return this.deriveArrayValue(type, name, context);
       case TypeReferenceKind.object:
-        return this.testValueObjectService.renderObject(type, name, this.toScope(context), null);
+        return this.testValueObjectService.deriveObject(type, name, this.toScope(context), null);
       case TypeReferenceKind.model:
-        return this.testValueObjectService.renderModel(type, name, this.toScope(context), null);
+        return this.testValueObjectService.deriveModel(type, name, this.toScope(context), null);
       case TypeReferenceKind.enum:
-        return this.parts.scalarValueService.renderEnumValue(type);
+        return this.toScalar(this.parts.scalarValueService.deriveEnumValue(type));
       case TypeReferenceKind.constant:
-        return this.parts.scalarValueService.renderLiteral(type.value);
+        return this.toScalar(type.value);
       case TypeReferenceKind.union:
-        return this.renderUnionValue(type, name, context);
+        return this.deriveUnionValue(type, name, context);
     }
   }
 
@@ -87,9 +104,12 @@ export class TestValueService implements ITestValueRenderer {
    * @returns the value as TypeScript.
    */
   renderOptionValue(option: IClientOptionModel, model: ISdkModel): string {
+    const { scalarValueService, typeScriptNamingService } = this.parts;
     return option.type === PrimitiveKind.string || option.type === PrimitiveKind.unknown
-      ? `'My ${this.parts.typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
-      : this.parts.scalarValueService.renderUnconstrained(option.type, option.name);
+      ? `'My ${typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
+      : scalarValueService.renderLiteral(
+          scalarValueService.deriveUnconstrained(option.type, option.name),
+        );
   }
 
   /**
@@ -128,7 +148,7 @@ export class TestValueService implements ITestValueRenderer {
 
   /**
    * Writes the entries a params object sends for the declared models its body composes
-   * (`TestValueObjectService.renderComposedEntries`).
+   * (`TestValueObjectService.collectComposedEntries`).
    *
    * @param composedModels - the models, `IMethodModel.paramsComposedModels`.
    * @param ownWireNames - the params object's own fields, which a composed model's field of the
@@ -141,27 +161,52 @@ export class TestValueService implements ITestValueRenderer {
     ownWireNames: readonly string[],
     context: ITestValueContext,
   ): string[] {
-    return this.testValueObjectService.renderComposedEntries(
-      composedModels,
-      ownWireNames,
-      this.toScope(context),
-    );
+    const { typeScriptNamingService } = this.parts;
+    const ownKeys = ownWireNames.map((name) => typeScriptNamingService.toPropertyKey(name));
+    return this.testValueObjectService
+      .collectComposedEntries(composedModels, this.toScope(context))
+      .map(({ wireName, value }) => ({
+        key: typeScriptNamingService.toPropertyKey(wireName),
+        value,
+      }))
+      .filter(({ key }) => !ownKeys.includes(key))
+      .map(({ key, value }) => `${key}: ${this.writeValue(value)}`);
   }
 
   /**
-   * Writes a list of `max(minItems, 1)` elements, cut to `maxItems`, each the element's value, and
-   * `[]` for `maxItems` of `0`.
+   * Writes a structured value as TypeScript: a scalar as its literal, a list as `[a, b]`, an object
+   * as `{ key: value, … }` with each wire name cased as a property key, and `{}` with no entry.
+   */
+  private writeValue(value: TestValue): string {
+    switch (value.kind) {
+      case TestValueKind.scalar:
+        return this.parts.scalarValueService.renderLiteral(value.value);
+      case TestValueKind.list:
+        return `[${value.items.map((item) => this.writeValue(item)).join(', ')}]`;
+      case TestValueKind.object: {
+        const entries = value.entries.map(
+          (entry) =>
+            `${this.parts.typeScriptNamingService.toPropertyKey(entry.wireName)}: ${this.writeValue(entry.value)}`,
+        );
+        return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
+      }
+    }
+  }
+
+  /**
+   * Gives a list `max(minItems, 1)` elements, cut to `maxItems`, each the element's value, and none
+   * for `maxItems` of `0`.
    *
    * @returns the list, or `null` when the schema asks for elements that no value can be given: a
    *   `minItems` above `maxItems`, or an element with no finite value. Either is recorded as a finding
    *   for the finder (once, when the element already recorded its own).
    * @throws UnwritableSdkModelException when such a list is met and no finding is being collected.
    */
-  private renderArrayValue(
+  private deriveArrayValue(
     type: IArrayTypeReference,
     name: string,
     context: ITestValueContext,
-  ): string | null {
+  ): TestValue | null {
     const { minItems, maxItems } = type;
     if (minItems !== null && maxItems !== null && minItems > maxItems) {
       return this.parts.testValueFindingService.recordValueRefusal(
@@ -171,23 +216,25 @@ export class TestValueService implements ITestValueRenderer {
       );
     }
     const count = Math.min(Math.max(minItems ?? 0, 1), maxItems ?? Infinity);
-    return count === 0 ? '[]' : this.renderListItems(type, count, name, context);
+    return count === 0
+      ? { kind: TestValueKind.list, items: [] }
+      : this.deriveListItems(type, count, name, context);
   }
 
   /**
-   * Writes a list of `count` copies of the element's value. An element with no finite value gives
-   * an empty list when the list may be empty, else a refusal.
+   * Gives a list `count` copies of the element's value. An element with no finite value gives an
+   * empty list when the list may be empty, else a refusal.
    */
-  private renderListItems(
+  private deriveListItems(
     type: IArrayTypeReference,
     count: number,
     name: string,
     context: ITestValueContext,
-  ): string | null {
+  ): TestValue | null {
     const shapeCount = context.findings?.shapes.length ?? 0;
-    const item = this.renderValue(type.items, name, context);
+    const item = this.deriveValue(type.items, name, context);
     if (item !== null) {
-      return `[${Array<string>(count).fill(item).join(', ')}]`;
+      return { kind: TestValueKind.list, items: Array<TestValue>(count).fill(item) };
     }
     return this.refuseValuelessItems(type, name, shapeCount, context);
   }
@@ -201,10 +248,10 @@ export class TestValueService implements ITestValueRenderer {
     name: string,
     shapeCount: number,
     context: ITestValueContext,
-  ): string | null {
+  ): TestValue | null {
     const minItems = type.minItems ?? 0;
     if (minItems === 0) {
-      return '[]';
+      return { kind: TestValueKind.list, items: [] };
     }
     const isItemRecorded = (context.findings?.shapes.length ?? 0) > shapeCount;
     return isItemRecorded
@@ -217,130 +264,71 @@ export class TestValueService implements ITestValueRenderer {
   }
 
   /**
-   * Writes a primitive's value (`ScalarValueService`). When no value satisfies the schema it is
+   * Derives a primitive's value (`ScalarValueService`). When no value satisfies the schema it is
    * recorded as a finding and the value is `null`.
    *
    * @throws UnwritableSdkModelException when no finding is being collected.
    */
-  private renderPrimitiveValue(
+  private derivePrimitiveValue(
     type: IPrimitiveTypeReference,
     name: string,
     context: ITestValueContext,
-  ): string | null {
-    const value = this.parts.scalarValueService.renderPrimitive(type, name);
-    return (
-      value ??
-      this.parts.testValueFindingService.recordValueRefusal(
-        name,
-        this.parts.scalarValueService.describeUnsatisfiable(type),
-        context,
-      )
-    );
+  ): TestValue | null {
+    const value = this.parts.scalarValueService.derivePrimitive(type, name);
+    return value === null
+      ? this.parts.testValueFindingService.recordValueRefusal(
+          name,
+          this.parts.scalarValueService.describeUnsatisfiable(type),
+          context,
+        )
+      : this.toScalar(value);
   }
 
   /**
-   * Writes the value of a union: the first variant that can be filled with no refusal, which for a
-   * variant of a discriminated union selects that variant (T10).
-   *
-   * @remarks
-   * A variant that needs a value no test can give (a required list whose item is a model already
-   * being filled, as a recursive group's children are) is skipped for the next variant, which may be
-   * the leaf the recursion ends in. Each variant is probed against a scratch findings collector, which
-   * never throws and records nothing real, so the finder and the writer pick the same variant (P3).
-   * Any `testValue` refusal skips a variant (a pattern no value can match, lengths that cross, a model
-   * in progress), not only recursion; this is stainlex's own rule, UNCONFIRMED against Stainless.
-   * Only a `testValue` refusal skips a variant: a composition of scalars that has no value
-   * (`unsatisfiableComposition`) is still recorded by the first variant, as before. When no variant is
-   * clean, the first that has a value is written as before and records the refusal.
+   * Derives the value of a union: the variant `TestValueVariantService.chooseValue` chooses, which
+   * for a variant of a discriminated union sets that variant's discriminator value (T10).
    *
    * @returns the value, or `null` when no variant can hold a finite value.
    */
-  private renderUnionValue(
+  private deriveUnionValue(
     union: IUnionTypeReference,
     name: string,
     context: ITestValueContext,
-  ): string | null {
-    for (const variant of union.variants) {
-      const value = this.probeVariantValue(variant, union.discriminatorProperty, name, context);
-      if (value !== null) {
-        return value;
-      }
-    }
-    for (const variant of union.variants) {
-      const value = this.renderVariantValue(variant, union.discriminatorProperty, name, context);
-      if (value !== null) {
-        return value;
-      }
-    }
-    return null;
+  ): TestValue | null {
+    const options = union.variants.map((variant) => ({
+      derive: (scope: ITestValueScope): TestValue | null =>
+        this.deriveVariantValue(union, variant, name, scope),
+    }));
+    return this.parts.testValueVariantService.chooseValue(options, name, this.toScope(context));
   }
 
   /**
-   * Writes one variant's value against a scratch findings collector, and keeps it only when nothing
-   * `testValue` was refused on the way, so a variant that needs a value no test can give is skipped.
-   * Any other refusal is written again against the real collector, so it is recorded (or thrown) as
-   * it always was.
-   *
-   * @returns the value, or `null` when the variant has none or needs a refused `testValue`.
-   */
-  private probeVariantValue(
-    variant: IUnionVariantModel,
-    discriminatorProperty: string | null,
-    name: string,
-    context: ITestValueContext,
-  ): string | null {
-    const probeFindings: ITestValueFindings = {
-      shapes: [],
-      subject: context.findings?.subject ?? name,
-      specPointer: context.findings?.specPointer ?? null,
-    };
-    const value = this.renderVariantValue(variant, discriminatorProperty, name, {
-      ...context,
-      findings: probeFindings,
-    });
-    const isValueless = probeFindings.shapes.some(
-      (shape) => shape.kind === UnwritableShapeKind.testValue,
-    );
-    if (isValueless) {
-      return null;
-    }
-    return probeFindings.shapes.length === 0
-      ? value
-      : this.renderVariantValue(variant, discriminatorProperty, name, context);
-  }
-
-  /**
-   * Writes one variant's value, with the discriminator property set to the variant's discriminator
+   * Derives one variant's value, with the discriminator property set to the variant's discriminator
    * value when the union has one and the variant is an object or a model.
    */
-  private renderVariantValue(
+  private deriveVariantValue(
+    union: IUnionTypeReference,
     variant: IUnionVariantModel,
-    discriminatorProperty: string | null,
     name: string,
-    context: ITestValueContext,
-  ): string | null {
-    const { type, discriminatorValue } = variant;
-    const discriminator =
-      discriminatorProperty === null || discriminatorValue === null
-        ? null
-        : { propertyName: discriminatorProperty, value: discriminatorValue };
+    scope: ITestValueScope,
+  ): TestValue | null {
+    const { type } = variant;
+    const discriminator = this.parts.testValueVariantService.toDiscriminator(
+      union,
+      variant.discriminatorValue,
+    );
     if (type.kind === TypeReferenceKind.object) {
-      return this.testValueObjectService.renderObject(
-        type,
-        name,
-        this.toScope(context),
-        discriminator,
-      );
+      return this.testValueObjectService.deriveObject(type, name, scope, discriminator);
     }
     if (type.kind === TypeReferenceKind.model) {
-      return this.testValueObjectService.renderModel(
-        type,
-        name,
-        this.toScope(context),
-        discriminator,
-      );
+      return this.testValueObjectService.deriveModel(type, name, scope, discriminator);
     }
-    return this.renderValue(type, name, context);
+    return this.deriveValue(type, name, scope);
+  }
+
+  /** Wraps a scalar as a structured value. */
+  private toScalar(value: string | number | boolean): TestValue {
+    return { kind: TestValueKind.scalar, value };
   }
 
   /**
