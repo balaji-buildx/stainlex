@@ -34,6 +34,7 @@ import { SourceFileRendererService } from './services/source-file-renderer.servi
 import { TestValueObjectService } from './services/test-value-object.service.js';
 import { TestValueService } from './services/test-value.service.js';
 import { TestValueFindingService } from './services/test-value-finding.service.js';
+import { FieldSelectionService } from './services/field-selection.service.js';
 import { TypeDeclarationService } from './services/type-declaration.service.js';
 import { TypePositionService } from './services/type-position.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
@@ -256,6 +257,7 @@ function createTypeServices(
     typePositionService,
     composedTypeService,
     testValueFindingService: new TestValueFindingService(),
+    fieldSelectionService: new FieldSelectionService(),
   };
   return [
     typeDeclarationService,

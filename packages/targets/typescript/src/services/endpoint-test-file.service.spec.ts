@@ -38,6 +38,7 @@ import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
+import { FieldSelectionService } from './field-selection.service.js';
 import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -229,6 +230,7 @@ describe('EndpointTestFileService', () => {
     typePositionService,
     composedTypeService,
     testValueFindingService: new TestValueFindingService(),
+    fieldSelectionService: new FieldSelectionService(),
   };
   const service = new EndpointTestFileService(
     typeScriptNamingService,
@@ -348,6 +350,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          isReadOnly: false,
         },
         {
           wireName: 'zip',
@@ -359,6 +362,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          isReadOnly: false,
         },
       ],
       additionalProperties: null,
@@ -433,6 +437,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          isReadOnly: false,
         },
         {
           wireName: 'parent',
@@ -444,6 +449,7 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          isReadOnly: false,
         },
       ],
     };

@@ -408,6 +408,7 @@ describe('ModelDefinitionService', () => {
             excludedTargets: [],
             deprecation: null,
             terraform: null,
+            isReadOnly: false,
           },
         ],
       },

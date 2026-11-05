@@ -1,4 +1,5 @@
 import type { ComposedTypeService } from '../services/composed-type.service.js';
+import type { FieldSelectionService } from '../services/field-selection.service.js';
 import type { ScalarValueService } from '../services/scalar-value.service.js';
 import type { TestValueFindingService } from '../services/test-value-finding.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
@@ -21,4 +22,6 @@ export interface ITestValueParts {
   composedTypeService: ComposedTypeService;
   /** Records a value no test can send, for the finder. */
   testValueFindingService: TestValueFindingService;
+  /** Decides which fields of an object a test fills. */
+  fieldSelectionService: FieldSelectionService;
 }

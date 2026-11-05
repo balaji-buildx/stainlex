@@ -84,6 +84,7 @@ const carriedNone = {
   excludedTargets: [],
   deprecation: null,
   terraform: null,
+  isReadOnly: false,
 };
 
 /**

@@ -76,6 +76,7 @@ function buildProperty(
     excludedTargets: [],
     deprecation: null,
     terraform: null,
+    isReadOnly: false,
   };
 }
 

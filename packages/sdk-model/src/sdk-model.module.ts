@@ -27,6 +27,7 @@ import { ModelNamingService } from './services/model-naming.service.js';
 import { ModelRecommendationService } from './services/model-recommendation.service.js';
 import { NestedTypeNamingService } from './services/nested-type-naming.service.js';
 import { NormalizerService } from './services/normalizer.service.js';
+import { ObjectConstraintService } from './services/object-constraint.service.js';
 import { ObjectModelService } from './services/object-model.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
 import { ParameterSerialisationService } from './services/parameter-serialisation.service.js';
@@ -156,6 +157,7 @@ function createSharedServices(
       schemaDiagnosticService,
       normalizerService,
       propertyExtensionService,
+      new ObjectConstraintService(referenceResolverService),
     ),
     primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
   });

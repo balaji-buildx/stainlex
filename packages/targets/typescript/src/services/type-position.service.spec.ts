@@ -63,6 +63,7 @@ const property = (wireName: string, type: TypeReference, isRequired: boolean): I
   excludedTargets: [],
   deprecation: null,
   terraform: null,
+  isReadOnly: false,
 });
 
 /** A declared object model, with the given fields and an optional params model. */

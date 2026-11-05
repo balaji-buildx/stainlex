@@ -8,6 +8,7 @@ import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import { EnumModelService } from './enum-model.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { NormalizerService } from './normalizer.service.js';
+import { ObjectConstraintService } from './object-constraint.service.js';
 import { ObjectModelService } from './object-model.service.js';
 import { PrimitiveModelService } from './primitive-model.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
@@ -57,6 +58,7 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
       schemaDiagnosticService,
       normalizerService,
       new PropertyExtensionService(schemaDiagnosticService, schemaExtensionService),
+      new ObjectConstraintService(openapiModule.referenceResolverService),
     ),
     normalizerService,
     primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),

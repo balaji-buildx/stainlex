@@ -206,6 +206,7 @@ describe('SdkModelBuilderService', () => {
         excludedTargets: [],
         deprecation: null,
         terraform: null,
+        isReadOnly: false,
       },
       {
         wireName: 'name',
@@ -217,6 +218,7 @@ describe('SdkModelBuilderService', () => {
         excludedTargets: [],
         deprecation: null,
         terraform: null,
+        isReadOnly: false,
       },
       {
         wireName: 'nickname',
@@ -228,6 +230,7 @@ describe('SdkModelBuilderService', () => {
         excludedTargets: [],
         deprecation: null,
         terraform: null,
+        isReadOnly: false,
       },
     ]);
   });

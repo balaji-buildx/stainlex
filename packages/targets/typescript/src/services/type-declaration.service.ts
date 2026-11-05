@@ -287,6 +287,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       specPointer: parameter.specPointer,
       type: parameter.type,
       isRequired: isParameterRequiredInSignature(parameter),
+      isReadOnly: false,
       description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
       paginationPurpose: parameter.paginationPurpose,
       deprecation: parameter.deprecation,

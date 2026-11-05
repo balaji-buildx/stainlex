@@ -207,6 +207,7 @@ export class PaginationSchemeService {
         terraform: null,
         deprecation: null,
         excludedTargets: [],
+        isReadOnly: false,
         path,
         isItemField: scope.isItemField,
         ...this.readBlock(fragment, tokens, context),

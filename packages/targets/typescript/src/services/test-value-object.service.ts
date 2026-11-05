@@ -163,17 +163,35 @@ export class TestValueObjectService {
         entries.set(`...${String(index)}`, `...${value}`);
       }
     });
-    for (const property of source.properties) {
-      const isDiscriminator =
-        discriminator !== null && property.wireName === discriminator.propertyName;
-      if (scope.includesOptional || property.isRequired || isDiscriminator) {
-        const value = isDiscriminator
+    this.collectOwnEntries(source.properties, scope, discriminator).forEach((entry, key) =>
+      entries.set(key, entry),
+    );
+    return entries;
+  }
+
+  /**
+   * Collects the entries of an object's own properties, by key, for the fields
+   * `FieldSelectionService` selects.
+   */
+  private collectOwnEntries(
+    properties: readonly IPropertyModel[],
+    scope: ITestValueScope,
+    discriminator: IDiscriminatorSetting | null,
+  ): Map<string, string> {
+    const entries = new Map<string, string>();
+    const { fields } = this.parts.fieldSelectionService.selectFields(
+      properties,
+      scope.includesOptional,
+      discriminator?.propertyName ?? null,
+    );
+    for (const property of fields) {
+      const value =
+        property.wireName === discriminator?.propertyName
           ? this.parts.scalarValueService.renderLiteral(discriminator.value)
           : this.renderPropertyValue(property, scope);
-        const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
-        if (value !== null) {
-          entries.set(key, `${key}: ${value}`);
-        }
+      const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
+      if (value !== null) {
+        entries.set(key, `${key}: ${value}`);
       }
     }
     return entries;

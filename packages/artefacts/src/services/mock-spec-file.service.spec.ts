@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { IJsonObject } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -53,6 +54,32 @@ describe('MockSpecFileService', () => {
 
     expect(content).not.toContain('x-stainless-');
     expect(content).toContain('"x-enum-descriptions"');
+  });
+
+  it('drops readOnly property names from required, through a $ref and an allOf entry (T3)', () => {
+    const components: IJsonObject = {
+      schemas: {
+        Rule: {
+          type: 'object',
+          required: ['id', 'version', 'stamp', 'name', 'missing'],
+          properties: {
+            id: { allOf: [{ $ref: '#/components/schemas/Id' }, { readOnly: true }] },
+            version: { $ref: '#/components/schemas/Version' },
+            stamp: { type: 'string', readOnly: true },
+            name: { type: 'string' },
+          },
+        },
+        Id: { type: 'string' },
+        Version: { type: 'string', readOnly: true },
+      },
+    };
+    const decorated = { ...spec, bundledDocument: { ...spec.bundledDocument, components } };
+
+    const { content } = service.build(decorated);
+
+    expect(JSON.parse(content)).toMatchObject({
+      components: { schemas: { Rule: { required: ['name', 'missing'] } } },
+    });
   });
 
   it('writes the same bytes on a second run', () => {

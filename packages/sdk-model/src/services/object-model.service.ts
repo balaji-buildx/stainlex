@@ -11,6 +11,7 @@ import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js'
 import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { NormalizerService } from './normalizer.service.js';
+import type { ObjectConstraintService } from './object-constraint.service.js';
 import type { PropertyExtensionService } from './property-extension.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 
@@ -70,11 +71,13 @@ export class ObjectModelService {
    * @param schemaDiagnosticService - reports a property name collision, once per pointer.
    * @param normalizerService - reads each property's description as the normalizer in force does.
    * @param propertyExtensionService - reads each property's pagination and Terraform extensions.
+   * @param objectConstraintService - tells which property the server sets.
    */
   constructor(
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly normalizerService: NormalizerService,
     private readonly propertyExtensionService: PropertyExtensionService,
+    private readonly objectConstraintService: ObjectConstraintService,
   ) {}
 
   /**
@@ -212,16 +215,21 @@ export class ObjectModelService {
     builder: ISchemaTypeBuilder,
   ): IPropertyModel[] {
     const required = schema.required ?? [];
-    const entries = Object.entries(schema.properties ?? {});
+    const entries = Object.entries(schema.properties ?? {}).map(([wireName, node]) => ({
+      wireName,
+      node,
+      isReadOnly: this.objectConstraintService.isReadOnly(node, context),
+    }));
     return entries
-      .filter(([, node]) => !this.isOmitted(node, context.direction))
-      .map(([wireName, node]) => {
+      .filter(({ node, isReadOnly }) => !this.isOmitted(node, isReadOnly, context.direction))
+      .map(({ wireName, node, isReadOnly }) => {
         const propertyWalk = builder.enterChild(walk, 'properties', wireName);
         return {
           wireName,
           specPointer: propertyWalk.jsonPointer,
           type: builder.buildType(node, context, propertyWalk),
           isRequired: required.includes(wireName),
+          isReadOnly,
           description: this.normalizerService.resolvePropertyDescription(
             node,
             context,
@@ -238,13 +246,18 @@ export class ObjectModelService {
 
   /**
    * Whether a property is left out on this side of the wire: a `readOnly` one from a request, a
-   * `writeOnly` one from a response (F19). The marker is read where the property is written.
+   * `writeOnly` one from a response (F19). `readOnly` is read through the property's `$ref` and
+   * `allOf` (`ObjectConstraintService.isReadOnly`); `writeOnly` where the property is written.
    */
-  private isOmitted(node: OpenApiSchemaNode, direction: SchemaDirection | null): boolean {
+  private isOmitted(
+    node: OpenApiSchemaNode,
+    isReadOnly: boolean,
+    direction: SchemaDirection | null,
+  ): boolean {
     if (typeof node === 'boolean') {
       return false;
     }
-    const isReadOnlyInRequest = direction === SchemaDirection.request && node.readOnly === true;
+    const isReadOnlyInRequest = direction === SchemaDirection.request && isReadOnly;
     const isWriteOnlyInResponse = direction === SchemaDirection.response && node.writeOnly === true;
     return isReadOnlyInRequest || isWriteOnlyInResponse;
   }
