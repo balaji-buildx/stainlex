@@ -10,8 +10,10 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueRenderer } from '../interfaces/i-test-value-renderer.js';
 
@@ -199,8 +201,17 @@ export class TestValueService implements ITestValueRenderer {
   }
 
   /**
-   * Writes the value of a union: the first variant's value that exists, which for a variant of a
-   * discriminated union selects that variant.
+   * Writes the value of a union: the first variant that can be filled with no refusal, which for a
+   * variant of a discriminated union selects that variant (T10).
+   *
+   * @remarks
+   * A variant that needs a value no test can give (a required list whose item is a model already
+   * being filled, as a recursive group's children are) is skipped for the next variant, which may be
+   * the leaf the recursion ends in. Each variant is probed against a scratch findings collector, which
+   * never throws and records nothing real, so the finder and the writer pick the same variant (P3).
+   * Only a `testValue` refusal skips a variant: a composition of scalars that has no value
+   * (`unsatisfiableComposition`) is still recorded by the first variant, as before. When no variant is
+   * clean, the first that has a value is written as before and records the refusal.
    *
    * @returns the value, or `null` when no variant can hold a finite value.
    */
@@ -210,12 +221,52 @@ export class TestValueService implements ITestValueRenderer {
     context: ITestValueContext,
   ): string | null {
     for (const variant of union.variants) {
+      const value = this.probeVariantValue(variant, union.discriminatorProperty, name, context);
+      if (value !== null) {
+        return value;
+      }
+    }
+    for (const variant of union.variants) {
       const value = this.renderVariantValue(variant, union.discriminatorProperty, name, context);
       if (value !== null) {
         return value;
       }
     }
     return null;
+  }
+
+  /**
+   * Writes one variant's value against a scratch findings collector, and keeps it only when nothing
+   * `testValue` was refused on the way, so a variant that needs a value no test can give is skipped.
+   * Any other refusal is written again against the real collector, so it is recorded (or thrown) as
+   * it always was.
+   *
+   * @returns the value, or `null` when the variant has none or needs a refused `testValue`.
+   */
+  private probeVariantValue(
+    variant: IUnionVariantModel,
+    discriminatorProperty: string | null,
+    name: string,
+    context: ITestValueContext,
+  ): string | null {
+    const probeFindings: ITestValueFindings = {
+      shapes: [],
+      subject: context.findings?.subject ?? name,
+      specPointer: context.findings?.specPointer ?? null,
+    };
+    const value = this.renderVariantValue(variant, discriminatorProperty, name, {
+      ...context,
+      findings: probeFindings,
+    });
+    const isValueless = probeFindings.shapes.some(
+      (shape) => shape.kind === UnwritableShapeKind.testValue,
+    );
+    if (isValueless) {
+      return null;
+    }
+    return probeFindings.shapes.length === 0
+      ? value
+      : this.renderVariantValue(variant, discriminatorProperty, name, context);
   }
 
   /**

@@ -108,6 +108,12 @@ reaches the `generated` branch unnoticed.
     the bounded quantifiers toward their maximum, in order), and keeps the value only if the pattern itself
     accepts it. A match that would be empty is raised once instead, so a path parameter is never `''`
     (T9; kept when the pattern accepts nothing longer or `maxLength` is `0`).
+  - **Unions:** the first variant that can be filled without a `testValue` refusal (T10, stainlex's own rule,
+    UNCONFIRMED against Stainless). A variant that needs a value none can be given, such as a required list
+    whose item is a declared model already being filled, is skipped for the next variant, which may be the leaf a
+    recursive group ends in. When no variant is clean, the first with a value is written and records the
+    refusal. A recursive schema that is not a declared model is typed `unknown` by the SDK model
+    (`Schema/RecursiveMustBeModel`), and its slot still takes the property name: declare it as a model.
   - **Lists:** `max(minItems, 1)` copies of the item's value, cut to `maxItems`; `maxItems: 0` gives `[]`.
   - **Compositions of scalars:** the primitive parts take the strictest bounds and lengths of them all, and
     their format (an integer part makes the value an integer).

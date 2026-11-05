@@ -126,6 +126,17 @@ const carriedNone = {
   terraform: null,
 };
 
+/** A union variant of a type, when nothing else about the variant matters to the test. */
+const unionVariant = (type: TypeReference): IUnionVariantModel => ({
+  name: 'Variant',
+  type,
+  discriminatorValue: null,
+  deprecation: null,
+  reference: null,
+  excludedTargets: [],
+  namingOverrides: [],
+});
+
 const roleEnum: IEnumTypeReference = {
   kind: TypeReferenceKind.enum,
   primitive: PrimitiveKind.string,
@@ -442,15 +453,6 @@ describe('TestValueService', () => {
           [],
           [text, { ...text, primitive: PrimitiveKind.integer }],
         );
-        const variant = (type: TypeReference): IUnionVariantModel => ({
-          name: 'Variant',
-          type,
-          discriminatorValue: null,
-          deprecation: null,
-          reference: null,
-          excludedTargets: [],
-          namingOverrides: [],
-        });
         const union = (variants: IUnionVariantModel[]): IUnionTypeReference => ({
           kind: TypeReferenceKind.union,
           variants,
@@ -467,12 +469,12 @@ describe('TestValueService', () => {
         const first: IUnwritableShape[] = [];
 
         expect(
-          service.renderValue(union([variant(text), variant(refused)]), 'id', {
+          service.renderValue(union([unionVariant(text), unionVariant(refused)]), 'id', {
             ...scalarModels(),
             findings: findings(later),
           }),
         ).toBe("'id'");
-        service.renderValue(union([variant(refused), variant(text)]), 'id', {
+        service.renderValue(union([unionVariant(refused), unionVariant(text)]), 'id', {
           ...scalarModels(),
           findings: findings(first),
         });
@@ -809,5 +811,54 @@ describe('TestValueService: required values with no finite value (T44)', () => {
     expect(() =>
       service.renderValue(node, 'node', { ...context, modelsInProgress: ['Node'] }),
     ).toThrow(/a test value for parent yet/);
+  });
+
+  it('skips a union variant that needs a model already being filled, for the next variant, and records nothing (T10)', () => {
+    const shapes: IUnwritableShape[] = [];
+    const findings: ITestValueFindings = { shapes, subject: 'model Node', specPointer: null };
+    const group: IObjectTypeReference = {
+      kind: TypeReferenceKind.object,
+      properties: [
+        {
+          wireName: 'parent',
+          type: {
+            kind: TypeReferenceKind.model,
+            name: 'Node',
+            isNullable: false,
+            isEmptyObject: false,
+          },
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+        },
+      ],
+      additionalProperties: null,
+      composedModels: [],
+      unmergedTypes: [],
+      isEmptyObject: false,
+      nestedName: null,
+      isNullable: false,
+      namingOverrides: [],
+      hasArraySuffix: false,
+    };
+    const union: IUnionTypeReference = {
+      kind: TypeReferenceKind.union,
+      variants: [unionVariant(group), unionVariant(text)],
+      discriminatorProperty: null,
+      isNullable: false,
+      namingOverrides: [],
+    };
+    const inside = { ...context, modelsInProgress: ['Node'] };
+
+    expect(service.renderValue(union, 'leaf', { ...inside, findings })).toBe("'leaf'");
+    expect(shapes).toEqual([]);
+    expect(service.renderValue(union, 'leaf', inside)).toBe("'leaf'");
+    expect(
+      service.renderValue({ ...union, variants: [unionVariant(group)] }, 'leaf', {
+        ...inside,
+        findings,
+      }),
+    ).toBe('{}');
+    expect(shapes).toHaveLength(1);
   });
 });

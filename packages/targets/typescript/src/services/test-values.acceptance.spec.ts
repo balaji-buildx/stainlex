@@ -184,4 +184,16 @@ describe('test values that respect the spec (F35, D41)', () => {
     ]);
     expect(files).toEqual([]);
   });
+
+  it('fills a group whose child nodes nest through a union with a leaf, never with the property name (T10)', async () => {
+    const { unwritableShapes, files } = await buildFixture('recursive-union-test-values');
+    const test = files.find((file) => file.path === 'tests/api-resources/filters.test.ts')?.content;
+
+    expect(unwritableShapes).toEqual([]);
+    expect(test).toContain(
+      "filters: [{ ...{ kind: 'group', filters: [{ key: 'key', kind: 'filter' }] } }],",
+    );
+    expect(test).not.toContain("filters: ['filters']");
+    expect(test).not.toContain("'filters'");
+  });
 });

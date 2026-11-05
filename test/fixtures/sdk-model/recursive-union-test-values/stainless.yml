@@ -1,0 +1,16 @@
+# A body whose filter nodes are declared models that nest through a union of a group and a leaf (F35, T10).
+edition: 2026-05-06
+organization: { name: testvalues }
+environments: { production: https://api.testvalues.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: TESTVALUES_API_KEY }
+resources:
+  filters:
+    models:
+      filter_node: FilterNode
+      filter_leaf: FilterLeaf
+    methods:
+      create: post /filters
+targets:
+  typescript: { package_name: testvalues }
