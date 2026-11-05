@@ -367,6 +367,36 @@ describe('an object whose oneOf or anyOf lists untyped required-only entries (D2
   });
 });
 
+describe('a oneOf value that matches one variant alone, through the pipeline (T8b)', () => {
+  it('pads app_id past the shorter variant, and keeps an anyOf as it was', async () => {
+    const oneOf = await renderBodyValue(
+      ['oneOf: [{ type: string, maxLength: 32 }, { type: string, maxLength: 36 }]'],
+      false,
+    );
+    const anyOf = await renderBodyValue(
+      ['anyOf: [{ type: string, maxLength: 32 }, { type: string, maxLength: 36 }]'],
+      false,
+    );
+
+    expect([oneOf.text, anyOf.text]).toEqual([`'${'value'.padEnd(33, 'x')}'`, "'value'"]);
+  });
+
+  it('gives an object with a oneOf of object variants the enum only its variant allows (configuration)', async () => {
+    const { text, refusals } = await renderBodyValue(
+      [
+        'type: object',
+        'oneOf:',
+        '  - { type: object, properties: { target: { type: string, enum: [ip] }, value: { type: string } } }',
+        '  - { type: object, properties: { target: { type: string, enum: [ip6] }, value: { type: string } } }',
+      ],
+      false,
+    );
+
+    expect(text).toBe("{ target: 'ip' }");
+    expect(refusals).toEqual([]);
+  });
+});
+
 describe('a params object body with minProperties (T4)', () => {
   it('fills an optional body field in the required-only test when the body needs one', async () => {
     const specYaml = [

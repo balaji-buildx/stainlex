@@ -2,7 +2,6 @@ import {
   type IModelDefinition,
   type IModelTypeReference,
   type IPropertyModel,
-  type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
@@ -68,7 +67,29 @@ export class TestValueObjectService {
     scope: ITestValueScope,
     discriminator: IDiscriminatorSetting | null,
   ): TestValue {
+    const part = this.parts.objectVariantService.findObjectUnion(source);
+    if (part !== null) {
+      return (
+        this.deriveVariantObject(part, name, scope, discriminator) ?? {
+          kind: TestValueKind.object,
+          entries: [],
+        }
+      );
+    }
     const entries = [...this.collectEntries(source, name, scope, discriminator).values()];
+    return this.resolveComposedValue(source, entries, name, scope);
+  }
+
+  /**
+   * Gives an object's entries as its value, or, for a composition that adds no entry and whose parts
+   * are scalars, the value of the one scalar `ComposedTypeService.resolveScalarComposition` proves.
+   */
+  private resolveComposedValue(
+    source: IComposedTypeSource,
+    entries: ITestValueEntry[],
+    name: string,
+    scope: ITestValueScope,
+  ): TestValue {
     const object: TestValue = { kind: TestValueKind.object, entries };
     const isPlainObject = source.unmergedTypes.length === 0 && source.composedModels.length === 0;
     if (entries.length > 0 && isPlainObject) {
@@ -171,7 +192,8 @@ export class TestValueObjectService {
    * part no object can merge whose value is an object, then the object's own properties that
    * `FieldSelectionService` selects. An own property replaces an earlier entry of the same key in
    * its place, even when it is optional (T7), so no key is written twice. A union of objects among
-   * the parts is merged in as one variant first (`collectVariantEntries`).
+   * the parts is merged in as one variant first (`deriveVariantObject`), whose ambiguity mark, if
+   * any, is not kept in entries.
    *
    * @remarks
    * A selection the object's keywords refuse (a required name no property declares, too few
@@ -184,10 +206,12 @@ export class TestValueObjectService {
     scope: ITestValueScope,
     discriminator: IDiscriminatorSetting | null,
   ): Map<string, ITestValueEntry> {
-    const unionIndex = source.unmergedTypes.findIndex((type) => this.isObjectUnion(type));
-    const union = source.unmergedTypes[unionIndex];
-    if (union?.kind === TypeReferenceKind.union) {
-      return this.collectVariantEntries({ source, unionIndex, union }, name, scope, discriminator);
+    const part = this.parts.objectVariantService.findObjectUnion(source);
+    if (part !== null) {
+      const chosen = this.deriveVariantObject(part, name, scope, discriminator);
+      const object = chosen?.kind === TestValueKind.ambiguous ? chosen.value : chosen;
+      const entries = object?.kind === TestValueKind.object ? object.entries : [];
+      return new Map(entries.map((entry) => [entry.wireName, entry]));
     }
     const entries = this.collectPartEntries(source, scope);
     const presetNames = source.properties
@@ -230,19 +254,20 @@ export class TestValueObjectService {
   }
 
   /**
-   * Collects the entries of an object one of whose parts is a union of objects, with the union
-   * replaced by one object variant (`ObjectVariantService.mergeVariant`), chosen as a union's
-   * variant is (`TestValueVariantService.chooseValue`). A discriminated union sets the variant's
-   * discriminator value, unless the object already sets one.
+   * Derives an object one of whose parts is a union of objects, with the union replaced by one object
+   * variant (`ObjectVariantService.mergeVariant`), chosen as a union's variant is
+   * (`TestValueVariantService.chooseValue`): for a `oneOf`, a value that matches that variant alone
+   * and still satisfies the object (T8b). A discriminated union sets the variant's discriminator
+   * value, unless the object already sets one.
    */
-  private collectVariantEntries(
+  private deriveVariantObject(
     part: IUnionPart,
     name: string,
     scope: ITestValueScope,
     discriminator: IDiscriminatorSetting | null,
-  ): Map<string, ITestValueEntry> {
+  ): TestValue | null {
     const { objectVariantService, testValueVariantService } = this.parts;
-    const options = part.union.variants.flatMap((variant) => {
+    const options = part.union.variants.flatMap((variant, variantIndex) => {
       if (variant.type.kind !== TypeReferenceKind.object) {
         return [];
       }
@@ -252,25 +277,16 @@ export class TestValueObjectService {
         testValueVariantService.toDiscriminator(part.union, variant.discriminatorValue);
       return [
         {
-          derive: (optionScope: ITestValueScope): TestValue => ({
-            kind: TestValueKind.object,
-            entries: [
-              ...this.collectEntries(source, name, optionScope, variantDiscriminator).values(),
-            ],
-          }),
+          variantIndex,
+          derive: (optionScope: ITestValueScope): TestValue | null =>
+            this.deriveObject(source, name, optionScope, variantDiscriminator),
         },
       ];
     });
-    const chosen = testValueVariantService.chooseValue(options, name, scope);
-    const entries = chosen?.kind === TestValueKind.object ? chosen.entries : [];
-    return new Map(entries.map((entry) => [entry.wireName, entry]));
-  }
-
-  /** Whether a part no object can merge is a union with an object variant, which is merged in. */
-  private isObjectUnion(type: TypeReference): boolean {
-    return (
-      type.kind === TypeReferenceKind.union &&
-      type.variants.some((variant) => variant.type.kind === TypeReferenceKind.object)
+    return testValueVariantService.chooseValue(
+      { union: part.union, options, holder: part.source },
+      name,
+      scope,
     );
   }
 

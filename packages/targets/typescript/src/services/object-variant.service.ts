@@ -7,6 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
+import type { IUnionPart } from '../interfaces/i-union-part.js';
 
 /**
  * Merges the object variant a test value takes of a union an object composes into that object, so
@@ -17,6 +18,23 @@ import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.j
  * UNCONFIRMED (D41); these rules are stainlex's own.
  */
 export class ObjectVariantService {
+  /**
+   * Finds the union of objects an object composes, whose variants a test value merges in.
+   *
+   * @param source - the object.
+   * @returns the first part no object can merge that is a union with an object variant, with its
+   *   place among the parts, or `null` when there is none.
+   */
+  findObjectUnion(source: IComposedTypeSource): IUnionPart | null {
+    const unionIndex = source.unmergedTypes.findIndex(
+      (type) =>
+        type.kind === TypeReferenceKind.union &&
+        type.variants.some((variant) => variant.type.kind === TypeReferenceKind.object),
+    );
+    const union = source.unmergedTypes[unionIndex];
+    return union?.kind === TypeReferenceKind.union ? { source, unionIndex, union } : null;
+  }
+
   /**
    * Merges one object variant of a union the object composes into the object.
    *

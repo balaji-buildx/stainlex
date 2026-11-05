@@ -1,16 +1,20 @@
 import type { IUnionTypeReference } from '@stainlex/sdk-model';
 import { UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
+import type { IVariantChoice } from '../interfaces/i-variant-choice.js';
 import type { IVariantOption } from '../interfaces/i-variant-option.js';
 import type { IVariantProbe } from '../interfaces/i-variant-probe.js';
+import type { TestValueCandidateService } from './test-value-candidate.service.js';
+import type { TestValueMatchService } from './test-value-match.service.js';
 
 /**
  * Chooses which variant of a union a test value takes (F35): of a union a value is typed as, and of
- * a union of objects an object composes (T7, T10).
+ * a union of objects an object composes (T7, T8b, T10).
  *
  * @remarks
  * Each option is derived once, against a scratch findings collector, and the probe is kept: the
@@ -23,29 +27,71 @@ import type { IVariantProbe } from '../interfaces/i-variant-probe.js';
  */
 export class TestValueVariantService {
   /**
-   * Chooses a union's value: the first option that derives with no `testValue` refusal and has a
-   * value, else the first that has a value, its refusals recorded.
+   * @param testValueMatchService - decides whether a value may satisfy a variant.
+   * @param testValueCandidateService - lists the values a variant can try.
+   */
+  constructor(
+    private readonly testValueMatchService: TestValueMatchService,
+    private readonly testValueCandidateService: TestValueCandidateService,
+  ) {}
+
+  /**
+   * Chooses a union's value.
    *
    * @remarks
-   * Any `testValue` refusal skips an option (a pattern no value can match, lengths that cross, a
-   * model in progress), so a recursive group gives way to the leaf its recursion ends in (T10). A
-   * clean option's other shapes (`unsatisfiableComposition`) are recorded as it is passed, as before.
+   * - An `anyOf` takes the first option that derives with no `testValue` refusal and has a value,
+   *   else the first that has a value, its refusals recorded. Any `testValue` refusal skips an option
+   *   (a pattern no value can match, lengths that cross, a model in progress), so a recursive group
+   *   gives way to the leaf its recursion ends in (T10). A clean option's other shapes
+   *   (`unsatisfiableComposition`) are recorded as it is passed.
+   * - A `oneOf` takes, of its clean options in spec order, the first candidate
+   *   (`TestValueCandidateService`) that may match its own variant, and the object it is merged into,
+   *   and certainly matches no other variant (`TestValueMatchService`), because the mock refuses a
+   *   value that matches two (C4). When none does, it takes the `anyOf`'s value, marked ambiguous
+   *   when it matches two or more variants (U1), never refused.
    *
-   * @param options - the options, in spec order.
-   * @param name - the property or parameter the value is for, which names a probe's findings when
-   *   none are collected.
+   * @param choice - the union, its options and the object it is merged into, if any.
+   * @param name - the property or parameter the value is for.
    * @param scope - whether optional fields are filled, the models in progress and the findings.
    * @returns the value, or `null` when no option has one.
    */
-  chooseValue(
+  chooseValue(choice: IVariantChoice, name: string, scope: ITestValueScope): TestValue | null {
+    const probes: IVariantProbe[] = [];
+    if (!choice.union.isExclusive) {
+      return this.chooseFirst(choice.options, probes, name, scope);
+    }
+    return (
+      this.chooseExclusive(choice, probes, name, scope) ??
+      this.chooseAmbiguous(choice, probes, name, scope)
+    );
+  }
+
+  /**
+   * Builds the discriminator setting of a union's variant.
+   *
+   * @param union - the union, whose `discriminatorProperty` names the property.
+   * @param value - the variant's discriminator value.
+   * @returns the setting, or `null` when the union or the variant has none.
+   */
+  toDiscriminator(union: IUnionTypeReference, value: string | null): IDiscriminatorSetting | null {
+    const { discriminatorProperty } = union;
+    return discriminatorProperty === null || value === null
+      ? null
+      : { propertyName: discriminatorProperty, value };
+  }
+
+  /**
+   * Takes the first clean option that has a value, else the first that has one, probing each option
+   * once into `probes`.
+   */
+  private chooseFirst(
     options: readonly IVariantOption[],
+    probes: IVariantProbe[],
     name: string,
     scope: ITestValueScope,
   ): TestValue | null {
-    const probes: IVariantProbe[] = [];
-    for (const option of options) {
-      const probe = this.probe(option, name, scope);
-      probes.push(probe);
+    for (const [index, option] of options.entries()) {
+      const probe = (probes[index] ??= this.probe(option, name, scope));
       const value = probe.isRefused ? null : this.settle(option, probe, scope);
       if (value !== null) {
         return value;
@@ -62,17 +108,88 @@ export class TestValueVariantService {
   }
 
   /**
-   * Builds the discriminator setting of a union's variant.
-   *
-   * @param union - the union, whose `discriminatorProperty` names the property.
-   * @param value - the variant's discriminator value.
-   * @returns the setting, or `null` when the union or the variant has none.
+   * Takes the first candidate of a clean option that matches its variant alone, recording that
+   * option's shapes, or `null` when no candidate does.
    */
-  toDiscriminator(union: IUnionTypeReference, value: string | null): IDiscriminatorSetting | null {
-    const { discriminatorProperty } = union;
-    return discriminatorProperty === null || value === null
-      ? null
-      : { propertyName: discriminatorProperty, value };
+  private chooseExclusive(
+    choice: IVariantChoice,
+    probes: IVariantProbe[],
+    name: string,
+    scope: ITestValueScope,
+  ): TestValue | null {
+    for (const [index, option] of choice.options.entries()) {
+      const probe = (probes[index] ??= this.probe(option, name, scope));
+      const candidates =
+        probe.isRefused || probe.value === null
+          ? []
+          : this.testValueCandidateService.listCandidates(
+              probe.value,
+              option.variantIndex,
+              choice.union,
+              scope,
+            );
+      const exclusive = candidates.find((candidate) =>
+        this.isExclusiveMatch(candidate, option.variantIndex, choice, scope),
+      );
+      if (exclusive !== undefined) {
+        this.settle(option, probe, scope);
+        return exclusive;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Takes the value an `anyOf` would, marking it ambiguous when it matches two or more of the
+   * union's variants, so a later step can leave it out or skip the test (U1).
+   */
+  private chooseAmbiguous(
+    choice: IVariantChoice,
+    probes: IVariantProbe[],
+    name: string,
+    scope: ITestValueScope,
+  ): TestValue | null {
+    const value = this.chooseFirst(choice.options, probes, name, scope);
+    if (value === null) {
+      return null;
+    }
+    const variantNames = choice.union.variants
+      .filter(({ type }) => this.testValueMatchService.matches(value, type, scope.typeScope))
+      .map((variant) => variant.name);
+    return variantNames.length < 2
+      ? value
+      : {
+          kind: TestValueKind.ambiguous,
+          value,
+          name,
+          variantNames,
+          subject: scope.findings?.subject ?? null,
+          specPointer: scope.findings?.specPointer ?? null,
+        };
+  }
+
+  /**
+   * Whether a candidate may match its own variant and the object it is merged into, and certainly
+   * matches no other variant.
+   */
+  private isExclusiveMatch(
+    candidate: TestValue,
+    variantIndex: number,
+    choice: IVariantChoice,
+    scope: ITestValueScope,
+  ): boolean {
+    const { typeScope } = scope;
+    const { holder } = choice;
+    const isHolderHeld =
+      holder === null || this.testValueMatchService.matchesSource(candidate, holder, typeScope);
+    return (
+      isHolderHeld &&
+      choice.union.variants.every(
+        ({ type }, index) =>
+          this.testValueMatchService.matches(candidate, type, typeScope) ===
+          (index === variantIndex),
+      )
+    );
   }
 
   /** Derives one option against a scratch findings collector that records nothing real. */

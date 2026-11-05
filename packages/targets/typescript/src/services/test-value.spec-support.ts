@@ -15,6 +15,8 @@ import { FieldSelectionService } from './field-selection.service.js';
 import { ObjectVariantService } from './object-variant.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueVariantService } from './test-value-variant.service.js';
+import { TestValueMatchService } from './test-value-match.service.js';
+import { TestValueCandidateService } from './test-value-candidate.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -22,13 +24,13 @@ import { TypeScriptNamingService } from './typescript-naming.service.js';
 /** The type-position service the test-value services and the contexts share. */
 export const testTypePositionService = new TypePositionService();
 
+const patternValueService = new PatternValueService(new PatternCharacterService());
+const scalarValueService = new ScalarValueService(new LiteralTypeService(), patternValueService);
+
 /** The services a test value is derived with, as `typescript.module.ts` builds them. */
 export const testValueParts: ITestValueParts = {
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
-  scalarValueService: new ScalarValueService(
-    new LiteralTypeService(),
-    new PatternValueService(new PatternCharacterService()),
-  ),
+  scalarValueService,
   typePositionService: testTypePositionService,
   composedTypeService: new ComposedTypeService(
     testTypePositionService,
@@ -38,7 +40,10 @@ export const testValueParts: ITestValueParts = {
   testValueFindingService: new TestValueFindingService(),
   fieldSelectionService: new FieldSelectionService(),
   objectVariantService: new ObjectVariantService(),
-  testValueVariantService: new TestValueVariantService(),
+  testValueVariantService: new TestValueVariantService(
+    new TestValueMatchService(testTypePositionService, patternValueService),
+    new TestValueCandidateService(scalarValueService, testTypePositionService),
+  ),
 };
 
 /** The test-value writer under test. */

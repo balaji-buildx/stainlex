@@ -9,4 +9,9 @@ export enum TestValueKind {
   list = 'list',
   /** An object, its entries in the order they are written: `ITestObjectValue`. */
   object = 'object',
+  /**
+   * A value written as it is, but which every type-correct candidate leaves matching more than one
+   * variant of a `oneOf` (U1): `ITestAmbiguousValue`.
+   */
+  ambiguous = 'ambiguous',
 }

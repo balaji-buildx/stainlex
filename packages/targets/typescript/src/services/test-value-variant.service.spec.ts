@@ -8,6 +8,7 @@ import {
   createSdkModelModule,
   type IObjectTypeReference,
   type IPrimitiveTypeReference,
+  type IPropertyModel,
   type ISdkModel,
   type IUnionTypeReference,
   PrimitiveKind,
@@ -18,6 +19,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import {
   buildRequestContext,
@@ -66,6 +68,95 @@ async function buildModel(): Promise<ISdkModel> {
     collector,
   );
 }
+
+/** A string with the lengths and pattern given. */
+const text = (
+  maxLength: number | null = null,
+  pattern: string | null = null,
+): IPrimitiveTypeReference => ({
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  format: null,
+  constraints: {
+    minimum: null,
+    maximum: null,
+    isMinimumExclusive: false,
+    isMaximumExclusive: false,
+    minLength: null,
+    maxLength,
+    pattern,
+  },
+  isNullable: false,
+});
+
+/** A property of the type given. */
+const property = (wireName: string, type: TypeReference, isRequired: boolean): IPropertyModel => ({
+  wireName,
+  specPointer: '',
+  type,
+  isRequired,
+  isReadOnly: false,
+  description: null,
+  paginationPurpose: null,
+  deprecation: null,
+  excludedTargets: [],
+  terraform: null,
+});
+
+/** An object of the properties given, a map of `additionalProperties` when there are none. */
+const objectOf = (
+  properties: readonly IPropertyModel[],
+  additionalProperties: TypeReference | null = null,
+  unmergedTypes: readonly TypeReference[] = [],
+): IObjectTypeReference => ({
+  kind: TypeReferenceKind.object,
+  properties,
+  additionalProperties,
+  composedModels: [],
+  unmergedTypes,
+  objectConstraints: null,
+  isNullable: false,
+  isEmptyObject: false,
+  nestedName: null,
+  namingOverrides: [],
+  hasArraySuffix: false,
+});
+
+/** A union of the types given, a `oneOf` when exclusive, its variants named `V0`, `V1`, … */
+const unionOf = (isExclusive: boolean, ...types: TypeReference[]): IUnionTypeReference => ({
+  kind: TypeReferenceKind.union,
+  variants: types.map((type, index) => ({
+    name: `V${String(index)}`,
+    type,
+    discriminatorValue: null,
+    deprecation: null,
+    reference: null,
+    excludedTargets: [],
+    namingOverrides: [],
+  })),
+  discriminatorProperty: null,
+  isExclusive,
+  isNullable: false,
+  namingOverrides: [],
+});
+
+/** A one-member string enum. */
+const only = (value: string): TypeReference => ({
+  kind: TypeReferenceKind.enum,
+  primitive: PrimitiveKind.string,
+  members: [{ value, name: null, description: null, deprecation: null }],
+  isNullable: false,
+  isNominal: false,
+  namingOverrides: [],
+});
+
+const integer: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.integer,
+  format: null,
+  constraints: null,
+  isNullable: false,
+};
 
 /** A string no value can be derived for: its pattern holds a lookahead. */
 const refusedText: IPrimitiveTypeReference = {
@@ -165,4 +256,89 @@ describe('the cost of choosing a union variant (m6)', () => {
       expect(refusals).toHaveBeenCalledTimes(depth + 1);
     },
   );
+});
+
+describe('a oneOf test value matches one variant alone (T8b)', () => {
+  let model: ISdkModel;
+  const render = (type: TypeReference, name: string, includesOptional = false): string | null =>
+    testValueService.renderValue(type, name, buildRequestContext(model, includesOptional));
+
+  beforeAll(async () => {
+    model = await buildModel();
+  });
+
+  it('keeps a value that already matches one variant alone', () => {
+    expect(render(unionOf(true, text(), integer), 'name')).toBe("'name'");
+  });
+
+  it('pads a string to one past another variant’s maxLength, within its own (app_id)', () => {
+    const appId = unionOf(true, text(32), text(36));
+
+    expect(render(appId, 'app_id')).toBe(`'${'app_id'.padEnd(33, 'x')}'`);
+    expect(render({ ...appId, isExclusive: false }, 'app_id')).toBe("'app_id'");
+  });
+
+  it('appends a character another variant’s pattern refuses, a space first (d1 database_id)', () => {
+    const databaseId = unionOf(true, text(), text(null, '^[a-zA-Z0-9][a-zA-Z0-9_-]*$'));
+
+    expect(render(databaseId, 'database_id')).toBe("'database_id '");
+  });
+
+  it('leaves out the optional entries that let another variant match too (dlp)', () => {
+    const entries = unionOf(
+      true,
+      objectOf([property('name', text(), true), property('entry_id', text(), false)]),
+      objectOf([property('entry_id', text(), true)]),
+    );
+
+    expect(render(entries, 'entry', true)).toBe("{ name: 'name' }");
+  });
+
+  it('adds an optional enum property only its variant allows (configuration)', () => {
+    const configuration = unionOf(
+      true,
+      objectOf([property('target', only('ip'), false), property('value', text(), false)]),
+      objectOf([property('target', only('ip6'), false), property('value', text(), false)]),
+    );
+
+    expect(render(configuration, 'configuration')).toBe("{ target: 'ip' }");
+  });
+
+  it('gives a map one entry whose value fits its variant alone (resources)', () => {
+    const resources = unionOf(true, objectOf([], text()), objectOf([], integer));
+
+    expect(render(resources, 'resources')).toBe("{ key: 'key' }");
+  });
+
+  it('chooses the variant merged into an object as a union value is chosen (T7)', () => {
+    const body = objectOf([], null, [
+      unionOf(
+        true,
+        objectOf([property('target', only('ip'), false)]),
+        objectOf([property('target', only('ip6'), false)]),
+      ),
+    ]);
+
+    expect(render(body, 'configuration')).toBe("{ target: 'ip' }");
+  });
+
+  it('marks a value no candidate makes exclusive, writes it as before and refuses nothing (U1)', () => {
+    const shapes: IUnwritableShape[] = [];
+    const context: ITestValueContext = {
+      ...buildRequestContext(model, false),
+      findings: { shapes, subject: 'method things.create', specPointer: '/paths/~1things' },
+    };
+    const subnet = unionOf(true, text(), text());
+
+    expect(testValueService.deriveValue(subnet, 'subnet', context)).toEqual({
+      kind: TestValueKind.ambiguous,
+      value: { kind: TestValueKind.scalar, value: 'subnet' },
+      name: 'subnet',
+      variantNames: ['V0', 'V1'],
+      subject: 'method things.create',
+      specPointer: '/paths/~1things',
+    });
+    expect(testValueService.renderValue(subnet, 'subnet', context)).toBe("'subnet'");
+    expect(shapes).toEqual([]);
+  });
 });

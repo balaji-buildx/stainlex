@@ -6,6 +6,8 @@ import type { TestValue } from './i-test-value.js';
  * it composes merged in (`TestValueVariantService.chooseValue`).
  */
 export interface IVariantOption {
+  /** The place in the union of the variant the option takes, which its value is matched against. */
+  variantIndex: number;
   /**
    * Derives the option's value, recording what it cannot give against the scope's findings.
    *

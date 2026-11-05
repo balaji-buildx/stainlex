@@ -175,7 +175,8 @@ export class TestValueService implements ITestValueRenderer {
 
   /**
    * Writes a structured value as TypeScript: a scalar as its literal, a list as `[a, b]`, an object
-   * as `{ key: value, … }` with each wire name cased as a property key, and `{}` with no entry.
+   * as `{ key: value, … }` with each wire name cased as a property key, `{}` with no entry, and an
+   * ambiguous value as the value it holds.
    */
   private writeValue(value: TestValue): string {
     switch (value.kind) {
@@ -190,6 +191,8 @@ export class TestValueService implements ITestValueRenderer {
         );
         return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
       }
+      case TestValueKind.ambiguous:
+        return this.writeValue(value.value);
     }
   }
 
@@ -286,7 +289,8 @@ export class TestValueService implements ITestValueRenderer {
 
   /**
    * Derives the value of a union: the variant `TestValueVariantService.chooseValue` chooses, which
-   * for a variant of a discriminated union sets that variant's discriminator value (T10).
+   * for a `oneOf` is one value that matches no other variant when one exists (T8b), and for a
+   * variant of a discriminated union sets that variant's discriminator value (T10).
    *
    * @returns the value, or `null` when no variant can hold a finite value.
    */
@@ -295,11 +299,16 @@ export class TestValueService implements ITestValueRenderer {
     name: string,
     context: ITestValueContext,
   ): TestValue | null {
-    const options = union.variants.map((variant) => ({
+    const options = union.variants.map((variant, variantIndex) => ({
+      variantIndex,
       derive: (scope: ITestValueScope): TestValue | null =>
         this.deriveVariantValue(union, variant, name, scope),
     }));
-    return this.parts.testValueVariantService.chooseValue(options, name, this.toScope(context));
+    return this.parts.testValueVariantService.chooseValue(
+      { union, options, holder: null },
+      name,
+      this.toScope(context),
+    );
   }
 
   /**

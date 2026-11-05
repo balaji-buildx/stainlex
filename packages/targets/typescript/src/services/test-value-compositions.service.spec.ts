@@ -30,7 +30,7 @@ import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
 import { ObjectVariantService } from './object-variant.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
-import { TestValueVariantService } from './test-value-variant.service.js';
+import { testValueParts } from './test-value.spec-support.js';
 import { TestValueService } from './test-value.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -55,7 +55,7 @@ const parts: ITestValueParts = {
   testValueFindingService: new TestValueFindingService(),
   fieldSelectionService: new FieldSelectionService(),
   objectVariantService: new ObjectVariantService(),
-  testValueVariantService: new TestValueVariantService(),
+  testValueVariantService: testValueParts.testValueVariantService,
 };
 const service = new TestValueService(parts, new TestValueObjectService(parts));
 

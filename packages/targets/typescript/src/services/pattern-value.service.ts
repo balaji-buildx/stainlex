@@ -64,6 +64,18 @@ export class PatternValueService {
   }
 
   /**
+   * Whether a pattern certainly refuses a text: it compiles, and the text does not match it (T8b).
+   *
+   * @param pattern - the regular expression, matched with the `u` flag.
+   * @param text - the candidate.
+   * @returns `false` for a pattern that does not compile, whose verdict is not known.
+   */
+  rejects(pattern: string, text: string): boolean {
+    const matcher = this.compile(pattern);
+    return matcher !== null && !matcher.test(text);
+  }
+
+  /**
    * Walks the pattern at its minimum, raising the first unbounded quantifier and then the bounded
    * ones until `required` holds.
    *
