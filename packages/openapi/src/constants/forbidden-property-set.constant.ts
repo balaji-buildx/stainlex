@@ -1,8 +1,10 @@
 import type { IOpenApiSchema, OpenApiSchemaNode } from '../interfaces/i-openapi-schema.js';
 
 /**
- * The keys a modelled `not` may hold besides `required`: they do not change what it forbids, because
- * leaving one of the `required` names out of the value already satisfies the `not`.
+ * The keys a modelled `not` may hold besides `required`. Its `properties` may narrow what it forbids
+ * (`not: {required: [a, b], properties: {a: {enum: [false]}}}` forbids only a disabled `a` beside
+ * `b`), but leaving one of the `required` names out of the value satisfies the `not` whatever they
+ * say, so the reading is conservative: it may leave out, or refuse, more than the spec needs.
  */
 const forbiddenPropertySetKeys: readonly string[] = [
   'required',

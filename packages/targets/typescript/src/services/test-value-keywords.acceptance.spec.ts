@@ -293,6 +293,20 @@ describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
     expect(allParams.text).toBe("{ from: 'from', to: 'to', cc: 'cc', text: 'text' }");
   });
 
+  it('skips a oneOf alternative that would complete another, for the next (m9)', async () => {
+    const { text, refusals } = await renderBodyValue(
+      [
+        'type: object',
+        'properties: { a: { type: string }, b: { type: string } }',
+        'oneOf: [{ type: object, required: [a, b] }, { type: object, required: [a] }]',
+      ],
+      true,
+    );
+
+    expect(text).toBe("{ a: 'a' }");
+    expect(refusals).toEqual([]);
+  });
+
   it('leaves out the last optional property that completes a not: {required} set (T6)', async () => {
     const { text } = await renderBodyValue(
       [

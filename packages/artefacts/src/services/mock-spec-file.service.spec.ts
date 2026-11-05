@@ -82,6 +82,39 @@ describe('MockSpecFileService', () => {
     });
   });
 
+  it('copies an example as written, and still walks a property named example (m2)', () => {
+    const components: IJsonObject = {
+      schemas: {
+        Rule: {
+          type: 'object',
+          required: ['id', 'example'],
+          properties: {
+            id: { type: 'string', readOnly: true },
+            example: {
+              type: 'object',
+              required: ['id'],
+              properties: { id: { type: 'string', readOnly: true } },
+            },
+          },
+          example: { required: ['id'], properties: { id: { readOnly: true } } },
+        },
+      },
+    };
+    const decorated = { ...spec, bundledDocument: { ...spec.bundledDocument, components } };
+
+    expect(JSON.parse(service.build(decorated).content)).toMatchObject({
+      components: {
+        schemas: {
+          Rule: {
+            required: ['example'],
+            properties: { example: { required: [] } },
+            example: { required: ['id'] },
+          },
+        },
+      },
+    });
+  });
+
   it('writes the same bytes on a second run', () => {
     expect(service.build(spec)).toEqual(service.build(spec));
   });

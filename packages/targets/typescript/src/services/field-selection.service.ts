@@ -16,7 +16,8 @@ import type { ITestFieldSelection } from '../interfaces/i-test-field-selection.j
  *    `readOnly` one, which a request does not send (T3).
  * 2. A required name no field declares has no value that type-checks: refused (T2).
  * 3. Of each set of alternative required names, the first whose fields all exist and are not
- *    `readOnly` is filled; for a `oneOf`, every other set becomes a forbidden set (T5).
+ *    `readOnly` is filled; for a `oneOf`, one that would complete another is skipped, and every other
+ *    set becomes a forbidden set (T5).
  * 4. Of each forbidden set (`not: {required}`) that the fields complete, the last optional member,
  *    in field order, is left out; a set of required fields alone is refused (T6).
  * 5. Below `minProperties`, unfilled fields are added in field order, skipping one that would
@@ -104,8 +105,9 @@ export class FieldSelectionService {
     constraints: IObjectConstraintsModel,
   ): ITestFieldSelection<TField> {
     const chosen: TField[] = [];
-    for (const { alternatives } of constraints.requiredAlternatives) {
+    for (const { alternatives, isExclusive } of constraints.requiredAlternatives) {
       const alternative = alternatives
+        .filter((names) => !isExclusive || !this.completesAnother(names, alternatives))
         .map((names) => names.map((name) => fields.find(({ wireName }) => wireName === name)))
         .find((members) => members.every((field) => field !== undefined && !field.isReadOnly));
       if (alternative === undefined) {
@@ -115,6 +117,19 @@ export class FieldSelectionService {
       chosen.push(...alternative.flatMap((field) => (field === undefined ? [] : [field])));
     }
     return { fields: chosen, refusal: null };
+  }
+
+  /**
+   * Whether filling one alternative also completes another of its set, which a `oneOf` forbids, so
+   * the next alternative is tried (`oneOf: [{required: [a, b]}, {required: [a]}]` takes `[a]`).
+   */
+  private completesAnother(
+    names: readonly string[],
+    alternatives: ReadonlyArray<readonly string[]>,
+  ): boolean {
+    return alternatives.some(
+      (other) => other !== names && other.every((name) => names.includes(name)),
+    );
   }
 
   /**
