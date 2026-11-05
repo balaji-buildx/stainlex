@@ -146,6 +146,13 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   watching goes on, except that a first watch that cannot be opened at all ends the command (exit
   `3`). SIGINT ends it with exit `130`. `--watch --format json` is invalid usage until `jsonl`
   lands.
+- **`build --skip-tests`** (2026-11-05, M1b; a status note, since the command table above is the
+  spec's original text, which does not list the flag). Skips each target's test step after
+  generation: Jest and the mock server are not started. The lint step, the `tsc` type-check, still
+  runs, and a failed type-check still fails the build. Each target built raises one
+  `Build/TestsSkipped` Note naming it ([F4](f04-diagnostics.md), stainlex-only). Default off; only
+  `build` has the flag, and `lint` and the other commands are unaffected. Stainless has no such
+  flag.
 - **Signals.** SIGINT exits `130` and SIGTERM `143`, the POSIX `128 + n` convention, after every child
   process stainlex started has been stopped (G39). Exit codes `0`–`3` describe a normal run.
 - **Acceptance 1** cannot pass in phase 1: it needs a default output path, and none is invented.
