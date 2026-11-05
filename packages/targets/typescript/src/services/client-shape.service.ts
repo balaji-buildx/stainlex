@@ -90,16 +90,26 @@ export class ClientShapeService {
    * @remarks
    * An operation's alternatives are its own `security`, else the document's. It needs no option when
    * none apply or `{}` is one of them. An option counts as supplying a scheme when it names it,
-   * nullable or not, and whatever the scheme's kind (a digest scheme, skipped for TypeScript, still
-   * counts as supplied; only its own Warning reports it). Stainless may build such a config as a
-   * credential-less SDK (UNCONFIRMED, D38).
+   * nullable or not, and whatever the scheme's kind except digest: digest is not written for
+   * TypeScript (the scheme is skipped with `Security/DigestAuthNotSupported`), so an option bound to
+   * it sends nothing and does not count, and an operation only digest authenticates is refused
+   * (M10, ruling 2026-11-05). Stainless may build such a config as a credential-less SDK
+   * (UNCONFIRMED, D38).
    * Reading the lists fully (option selection per operation) stays F11 (M2).
    */
   private listUnsatisfiedSecurityShapes(model: ISdkModel): IUnwritableShape[] {
     const { client } = model;
+    const digestNames = new Set(
+      client.securitySchemes
+        .filter(({ kind }) => kind === SecuritySchemeKind.digest)
+        .map(({ name }) => name),
+    );
     const suppliedSchemes = new Set(
       client.options.flatMap((option) => option.securitySchemeName ?? []),
     );
+    for (const name of digestNames) {
+      suppliedSchemes.delete(name);
+    }
     const operations = [
       ...this.resourceLayoutService
         .listWrittenResources(model)
@@ -135,10 +145,39 @@ export class ClientShapeService {
       toUnwritableShape(
         UnwritableShapeKind.missingCredentialOption,
         first.specPointer,
-        `client ${client.className}: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}. Schemes with no option: ${missing.join(', ')}. Bind a client option to each scheme of one alternative with client_settings.opts.<name>.auth: { security_scheme: <scheme> }`,
+        `client ${client.className}: ${String(operations.length)} operation(s) require credentials that no client option supplies, for example ${examples.join('; ')}.${this.describeMissingSchemes(missing, digestNames)}`,
         'client_settings.opts',
       ),
     ];
+  }
+
+  /**
+   * Says what to do about the schemes no option supplies. A scheme with no option is bound with
+   * `client_settings.opts`; a digest scheme cannot be, because digest is not written for TypeScript,
+   * so its option never counts.
+   *
+   * @param missing - the schemes of the unsatisfied alternatives that no option supplies.
+   * @param digestNames - the names of the document's digest schemes.
+   * @returns the sentences that follow the examples, each starting with a space.
+   */
+  private describeMissingSchemes(
+    missing: readonly string[],
+    digestNames: ReadonlySet<string>,
+  ): string {
+    const unbound = missing.filter((name) => !digestNames.has(name));
+    const digest = missing.filter((name) => digestNames.has(name));
+    return [
+      ...(unbound.length === 0
+        ? []
+        : [
+            ` Schemes with no option: ${unbound.join(', ')}. Bind a client option to each scheme of one alternative with client_settings.opts.<name>.auth: { security_scheme: <scheme> }`,
+          ]),
+      ...(digest.length === 0
+        ? []
+        : [
+            ` Digest authentication is not written for TypeScript, so a client option bound to ${digest.join(' or ')} does not supply it`,
+          ]),
+    ].join('.');
   }
 
   /** Maps written methods to what the security check reads, one entry each. */

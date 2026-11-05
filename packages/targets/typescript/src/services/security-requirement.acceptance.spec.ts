@@ -47,6 +47,10 @@ interface IRequirementBuild {
 const tokenOption = '    token: { type: string, auth: { security_scheme: BearerAuth } }';
 const keyOption = '    key: { type: string, auth: { security_scheme: KeyAuth } }';
 const emailOption = '    email: { type: string, auth: { security_scheme: EmailAuth } }';
+const digestOptions = [
+  '    user: { type: string, auth: { security_scheme: DigestAuth, role: username } }',
+  '    pass: { type: string, auth: { security_scheme: DigestAuth, role: password } }',
+];
 
 afterAll(() => {
   rmSync(temporaryDirectory, { recursive: true, force: true });
@@ -86,6 +90,7 @@ async function buildWithDiagnostics(variant: IRequirementVariant): Promise<IRequ
       '    BearerAuth: { type: http, scheme: bearer }',
       '    KeyAuth: { type: apiKey, in: header, name: X-Api-Key }',
       '    EmailAuth: { type: apiKey, in: header, name: X-Auth-Email }',
+      '    DigestAuth: { type: http, scheme: digest }',
       ...(variant.rootSecurity === undefined ? [] : [`security: ${variant.rootSecurity}`]),
       'paths:',
       ...suffixes.flatMap((suffix) => [
@@ -332,6 +337,56 @@ describe('a client that supplies no credential an operation requires (F11)', () 
         .filter(({ severity }) => severity === DiagnosticSeverity.error)
         .map(({ code }) => code),
     ).toEqual(['Security/SchemeNotFound']);
+  });
+
+  it('refuses an operation only digest authenticates, though both digest options are bound', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ DigestAuth: [] }]',
+      options: digestOptions,
+    });
+
+    const [shape, ...others] = listSecurityShapes(model);
+
+    expect(others).toEqual([]);
+    expect(shape?.owner).toBe('F11 (M2)');
+    expect(shape?.description).toContain('pings.list (one of: DigestAuth)');
+    expect(shape?.description).toContain(
+      'Digest authentication is not written for TypeScript, so a client option bound to DigestAuth does not supply it',
+    );
+    expect(shape?.description).not.toContain('Schemes with no option');
+  });
+
+  it('refuses a digest scheme beside a bound bearer one, since the digest half cannot be sent', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ DigestAuth: [], BearerAuth: [] }]',
+      options: [...digestOptions, tokenOption],
+    });
+
+    const [shape] = listSecurityShapes(model);
+
+    expect(shape?.description).toContain('does not supply it');
+    expect(shape?.description).not.toContain('Schemes with no option');
+  });
+
+  it('names both what has no option and what digest cannot supply', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ DigestAuth: [], KeyAuth: [] }]',
+      options: digestOptions,
+    });
+
+    const [shape] = listSecurityShapes(model);
+
+    expect(shape?.description).toContain('Schemes with no option: KeyAuth.');
+    expect(shape?.description).toContain('a client option bound to DigestAuth does not supply it');
+  });
+
+  it('builds an operation that offers digest or bearer once bearer is bound', async () => {
+    const model = await buildModel({
+      rootSecurity: '[{ DigestAuth: [] }, { BearerAuth: [] }]',
+      options: [...digestOptions, tokenOption],
+    });
+
+    expect(listSecurityShapes(model)).toEqual([]);
   });
 
   it('does not refuse a spec that declares no security', async () => {
