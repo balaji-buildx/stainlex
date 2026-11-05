@@ -258,6 +258,39 @@ describe('keywords beside compositions (T2)', () => {
     ]);
   });
 
+  it('records a sibling required name as undeclared on each variant that lacks it, not on the others (I3)', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, properties: { pair: { $ref: '#/components/schemas/Pair' }, mixed: { $ref: '#/components/schemas/Mixed' } } }",
+        [
+          "    Pair: { oneOf: [{ $ref: '#/components/schemas/Url' }, { $ref: '#/components/schemas/Host' }], required: [target] }",
+          '    Mixed:',
+          '      type: object',
+          '      required: [target]',
+          '      properties: { note: { type: string } }',
+          "      oneOf: [{ $ref: '#/components/schemas/Url' }, { $ref: '#/components/schemas/Host' }]",
+          '    Url: { type: object, title: Url, properties: { target: { type: string }, url: { type: string } } }',
+          '    Host: { type: object, title: Host, properties: { host: { type: string } } }',
+        ],
+      ),
+      buildConfig(),
+    );
+    const listUndeclared = (type: TypeReference | undefined): ReadonlyArray<readonly string[]> =>
+      type?.kind === TypeReferenceKind.union
+        ? type.variants.map(({ type: variant }) =>
+            variant.kind === TypeReferenceKind.object
+              ? (variant.objectConstraints?.undeclaredRequired ?? [])
+              : [],
+          )
+        : [];
+    const mixed = findParameterType(build, 'mixed');
+
+    expect(listUndeclared(findParameterType(build, 'pair'))).toEqual([[], ['target']]);
+    expect(
+      listUndeclared(mixed?.kind === TypeReferenceKind.object ? mixed.unmergedTypes[0] : undefined),
+    ).toEqual([[], ['target']]);
+  });
+
   it('a name one referenced allOf entry requires and another entry declares is required', async () => {
     const build = await buildInlineSdkModel(
       buildSpec("{ $ref: '#/components/schemas/Config' }", [

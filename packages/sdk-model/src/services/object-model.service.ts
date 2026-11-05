@@ -263,7 +263,8 @@ export class ObjectModelService {
 
   /**
    * Types a `oneOf` or `anyOf` written beside the object's own fields or `allOf`, as one more part:
-   * the object is then the intersection of its fields and the union.
+   * the object is then the intersection of its fields and the union. A name the object requires that
+   * only the variants declare is required of each variant (I3).
    */
   private buildSiblingUnion(
     schema: IOpenApiSchema,
@@ -275,7 +276,8 @@ export class ObjectModelService {
       return [];
     }
     const { oneOf, anyOf, discriminator } = schema;
-    const union: IOpenApiSchema = { oneOf, anyOf, discriminator };
+    const required = this.objectConstraintService.listUnionRequired(schema, context);
+    const union: IOpenApiSchema = { oneOf, anyOf, discriminator, required };
     return [this.toPart(builder.buildType(union, context, walk))];
   }
 

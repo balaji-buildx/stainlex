@@ -25,6 +25,9 @@ const noObjectConstraints: IObjectConstraintsModel = {
   forbiddenSets: [],
 };
 
+/** Every keyword whose entries compose a schema, whose properties a `required` may name. */
+const compositionKeys: ReadonlyArray<'allOf' | 'oneOf' | 'anyOf'> = ['allOf', 'oneOf', 'anyOf'];
+
 /** The keys an entry that only lists `required` names may hold (T5). */
 const requiredOnlyKeys: readonly string[] = ['required', 'type', 'description', 'title'];
 
@@ -73,7 +76,7 @@ export class ObjectConstraintService {
     context: ISchemaContext,
   ): IObjectConstraintsModel | null {
     const merged = this.listMergedSchemas(schema, context);
-    const declared = this.listDeclaredNames(schema, context);
+    const declared = this.listDeclaredNames(schema, context, compositionKeys);
     const minimums = merged.flatMap(({ minProperties }) => minProperties ?? []);
     const maximums = merged.flatMap(({ maxProperties }) => maxProperties ?? []);
     return this.toConstraints({
@@ -90,15 +93,30 @@ export class ObjectConstraintService {
   }
 
   /**
+   * Lists the names an object requires that neither its own properties nor its `allOf` chain
+   * declare, so they fall to the `oneOf` or `anyOf` beside its fields: each variant must declare
+   * them (I3).
+   *
+   * @param schema - the object schema, already resolved if it was a `$ref`.
+   * @param context - the spec and the declared models.
+   * @returns the names, in spec order.
+   */
+  listUnionRequired(schema: IOpenApiSchema, context: ISchemaContext): string[] {
+    const declared = this.listDeclaredNames(schema, context, ['allOf']);
+    return this.listRequired(schema, context).filter((name) => !declared.includes(name));
+  }
+
+  /**
    * Applies a `required` written beside a lone `allOf` entry or a `oneOf` / `anyOf` to the type the
    * schema is typed as: the entry's object, or every object variant of the union (T2).
    *
    * @param type - the schema's type: its one entry's, or its union.
    * @param schema - the schema, whose `required` is applied.
    * @param context - the spec, to find the names its entries declare.
-   * @returns the type with those properties required; a name no entry declares is added to each
-   *   object's `undeclaredRequired`. A declared model, and any type that is not an object or a union,
-   *   is returned as it is.
+   * @returns the type with those properties required. A name the entry, or a variant's own entry
+   *   (its properties and `allOf` chain), does not declare is added to that object's
+   *   `undeclaredRequired`, so a union takes another variant (I3). A declared model, and any type that
+   *   is not an object or a union, is returned as it is.
    */
   requireProperties(
     type: TypeReference,
@@ -106,31 +124,56 @@ export class ObjectConstraintService {
     context: ISchemaContext,
   ): TypeReference {
     const names = schema.required ?? [];
-    if (names.length === 0) {
+    if (
+      names.length === 0 ||
+      (type.kind !== TypeReferenceKind.object && type.kind !== TypeReferenceKind.union)
+    ) {
       return type;
     }
-    const declared = this.listDeclaredNames(schema, context);
-    const undeclared = names.filter((name) => !declared.includes(name));
+    const declared = this.listDeclaredNames(schema, context, compositionKeys);
     if (type.kind === TypeReferenceKind.object) {
-      return this.requireObjectProperties(type, names, undeclared);
+      return this.requireObjectProperties(type, names, declared);
     }
-    if (type.kind !== TypeReferenceKind.union) {
-      return type;
-    }
-    const variants = type.variants.map((variant) =>
-      variant.type.kind === TypeReferenceKind.object
-        ? { ...variant, type: this.requireObjectProperties(variant.type, names, undeclared) }
-        : variant,
-    );
+    const entries = this.listVariantEntries(schema, context);
+    const isMatched = entries.length === type.variants.length;
+    const variants = type.variants.map((variant, index) => {
+      const entry = isMatched ? entries[index] : null;
+      const variantDeclared =
+        entry === null || entry === undefined
+          ? declared
+          : this.listDeclaredNames(entry, context, ['allOf']);
+      return variant.type.kind === TypeReferenceKind.object
+        ? { ...variant, type: this.requireObjectProperties(variant.type, names, variantDeclared) }
+        : variant;
+    });
     return { ...type, variants };
   }
 
-  /** Marks an object's properties of the given names required and records the undeclared ones. */
+  /**
+   * Lists a union schema's non-null `oneOf`, or else `anyOf`, entries, each resolved, in the order
+   * `UnionModelService` types them as variants (`UnionModelService.isNullSchema` reads null alike). A
+   * boolean entry is left out, so the count no longer matches and the caller falls back.
+   */
+  private listVariantEntries(schema: IOpenApiSchema, context: ISchemaContext): IOpenApiSchema[] {
+    return (schema.oneOf ?? schema.anyOf ?? []).flatMap((entry) => {
+      const type = typeof entry === 'boolean' || entry.$ref !== undefined ? undefined : entry.type;
+      const isNull =
+        type === 'null' || (Array.isArray(type) && type.length === 1 && type[0] === 'null');
+      const resolved = this.resolve(entry, context, []);
+      return resolved === null || isNull ? [] : [resolved];
+    });
+  }
+
+  /**
+   * Marks an object's properties of the given names required, and records those `declared` lacks as
+   * undeclared.
+   */
   private requireObjectProperties(
     type: IObjectTypeReference,
     names: readonly string[],
-    undeclared: readonly string[],
+    declared: readonly string[],
   ): IObjectTypeReference {
+    const undeclared = names.filter((name) => !declared.includes(name));
     const properties = type.properties.map((property) =>
       names.includes(property.wireName) ? { ...property, isRequired: true } : property,
     );
@@ -191,9 +234,13 @@ export class ObjectConstraintService {
    * Lists every property name a schema, its compositions and the schemas they reference declare, so
    * a `required` name none of them declares is known to be undeclared.
    */
-  private listDeclaredNames(schema: IOpenApiSchema, context: ISchemaContext): string[] {
-    return this.listLinkedSchemas(schema, context, ['allOf', 'oneOf', 'anyOf'], true).flatMap(
-      ({ properties }) => Object.keys(properties ?? {}),
+  private listDeclaredNames(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    keys: ReadonlyArray<'allOf' | 'oneOf' | 'anyOf'>,
+  ): string[] {
+    return this.listLinkedSchemas(schema, context, keys, true).flatMap(({ properties }) =>
+      Object.keys(properties ?? {}),
     );
   }
 

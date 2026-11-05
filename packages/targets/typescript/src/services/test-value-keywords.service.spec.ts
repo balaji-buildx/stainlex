@@ -222,6 +222,25 @@ describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
     expect(refusals).toEqual([]);
   });
 
+  it('takes the next variant of a union whose sibling required names a property the first lacks (I3)', async () => {
+    const { text, refusals } = await renderBodyValue(
+      [
+        'oneOf:',
+        "  - $ref: '#/components/schemas/ByHost'",
+        "  - $ref: '#/components/schemas/ByTarget'",
+        'required: [target]',
+      ],
+      false,
+      [
+        '    ByHost: { type: object, title: ByHost, properties: { host: { type: string } } }',
+        '    ByTarget: { type: object, title: ByTarget, properties: { target: { type: string }, url: { type: string } } }',
+      ],
+    );
+
+    expect(text).toBe("{ target: 'target' }");
+    expect(refusals).toEqual([]);
+  });
+
   it('fills optional fields up to minProperties and leaves them out down to maxProperties (T4)', async () => {
     const atLeastOne = await renderBodyValue(
       [
