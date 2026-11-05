@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# TypeScript's incremental build state, wherever a `tsc -b` writes it.
+*.tsbuildinfo
 # Scratch copies of fixtures made by the end-to-end suite; removed after each run.
 test/e2e/.tmp/
 # The real-SDK parity check's fetched spec and its scratch builds.
