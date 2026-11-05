@@ -5,7 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { type IMockServer, PrismMockServer } from '@stainlex/mock-server';
-import { TargetCheckStep } from '@stainlex/writer-kit';
+import {
+  OutputFileWriterService,
+  OutputWriteFailedException,
+  TargetCheckStep,
+} from '@stainlex/writer-kit';
 import { afterAll, afterEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { createStainlexCore } from '../core.module.js';
@@ -238,6 +242,23 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Build/TestsSkipped');
     expect(outcome).toMatchObject({ writtenTargets: [], failedTargets: ['typescript'] });
     expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('with tests skipped, raises no Build/TestsSkipped when the target cannot be committed', async () => {
+    const request = {
+      ...prepareFixture('stainless.yml', (text) => text),
+      isTestStepSkipped: true,
+    };
+    fakeChecks([TargetCheckStep.lint]);
+    vi.spyOn(OutputFileWriterService.prototype, 'commit').mockRejectedValue(
+      new OutputWriteFailedException(outputPathOf(request), 'the rename failed'),
+    );
+
+    const outcome = await core.build(request);
+
+    expect(outcome.error).toBeInstanceOf(OutputWriteFailedException);
+    expect(outcome.writtenTargets).toEqual([]);
+    expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Build/TestsSkipped');
   });
 
   it('without the flag, runs lint then test against the mock server and raises no Build/TestsSkipped', async () => {

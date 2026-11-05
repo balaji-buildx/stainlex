@@ -498,6 +498,9 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
       description:
         "method items.clash: parameters q and limit would both be the params field 'limit'",
     });
+    expect(typeScriptWriter.findUnwritableShapes(model).map(({ kind }) => kind)).not.toContain(
+      UnwritableShapeKind.unsafeLocalName,
+    );
   });
 
   it('refuses a whole-body argument named options, which the method already uses', async () => {

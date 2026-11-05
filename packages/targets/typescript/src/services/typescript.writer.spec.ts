@@ -1,5 +1,5 @@
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +26,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { replaceOnce } from '../../../../../test/support/replace-once.mjs';
 import { createTypescriptModule } from '../typescript.module.js';
@@ -178,14 +179,18 @@ describe('TypeScriptWriter', () => {
     expect(typeScriptWriter.target).toBe('typescript');
   });
 
-  it('declares tsc as the lint step and jest as the test step, as package bin specifiers, with jest held to 4 workers', () => {
+  it('declares tsc as the lint step and jest as the test step, as package bin specifiers, with jest held to its default worker count, capped at 4', () => {
     expect(typeScriptWriter.checkCommands).toEqual([
       {
         step: TargetCheckStep.lint,
         command: 'typescript/bin/tsc',
         args: ['--noEmit', '-p', 'tsconfig.json'],
       },
-      { step: TargetCheckStep.test, command: 'jest/bin/jest.js', args: ['--ci', '--maxWorkers=4'] },
+      {
+        step: TargetCheckStep.test,
+        command: 'jest/bin/jest.js',
+        args: ['--ci', `--maxWorkers=${resolveJestWorkerCount(availableParallelism())}`],
+      },
     ]);
   });
 

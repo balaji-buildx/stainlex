@@ -225,7 +225,31 @@ export class TargetBuildService {
       return null;
     }
     await outputFileWriterService.commit(prepared);
+    if (inputs.isTestStepSkipped) {
+      this.raiseTestsSkippedNote(writer.target, collector);
+    }
     return { target: writer.target, outputPath, fileCount: prepared.files.length };
+  }
+
+  /**
+   * Raises the `Build/TestsSkipped` Note for a target whose output is committed.
+   *
+   * @remarks
+   * Raised only after the commit, so a target that fails to commit leaves no Note: F04 and F42
+   * promise one per target built.
+   *
+   * @param target - the target built without running its tests.
+   * @param collector - receives the Note.
+   */
+  private raiseTestsSkippedNote(target: string, collector: DiagnosticCollector): void {
+    collector.add({
+      code: 'Build/TestsSkipped',
+      severity: DiagnosticSeverity.note,
+      message: `The SDK's tests were not run for the ${target} target because of --skip-tests.`,
+      location: { spec: null, config: null },
+      target,
+      fix: null,
+    });
   }
 
   /**
@@ -323,11 +347,11 @@ export class TargetBuildService {
    *
    * @param checkRun - the target, where its commands run, the mock server's spec and whether the
    *   test step is skipped.
-   * @param collector - receives a failed step's diagnostic, and the `Build/TestsSkipped` Note.
+   * @param collector - receives a failed step's diagnostic.
    * @returns `true` when every step that ran passed.
    * @remarks
-   * Under `--skip-tests` the run ends after a passing lint step with one `Build/TestsSkipped` Note,
-   * so a build that never ran its tests says so. No mock server is started, and a failed lint still
+   * Under `--skip-tests` the run ends after a passing lint step; `buildTarget` raises the
+   * `Build/TestsSkipped` Note once the output is committed. No mock server is started, and a failed lint still
    * fails the build.
    */
   private async runChecks(
@@ -344,14 +368,6 @@ export class TargetBuildService {
       return false;
     }
     if (checkRun.isTestStepSkipped) {
-      collector.add({
-        code: 'Build/TestsSkipped',
-        severity: DiagnosticSeverity.note,
-        message: `The SDK's tests were not run for the ${target} target because of --skip-tests.`,
-        location: { spec: null, config: null },
-        target,
-        fix: null,
-      });
       return true;
     }
     const mockServerHandle = await mockServer.start(mockSpecPath, await this.findFreePort());

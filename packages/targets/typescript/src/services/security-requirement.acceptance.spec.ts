@@ -362,8 +362,13 @@ describe('a client that supplies no credential an operation requires (F11)', () 
       options: [...digestOptions, tokenOption],
     });
 
-    const [shape] = listSecurityShapes(model);
+    const [shape, ...others] = listSecurityShapes(model);
 
+    expect(others).toEqual([]);
+    expect(typeScriptWriter.findUnwritableShapes(model).map(({ kind }) => kind)).toEqual([
+      UnwritableShapeKind.missingCredentialOption,
+    ]);
+    expect(shape?.description).toContain('pings.list (one of: DigestAuth + BearerAuth)');
     expect(shape?.description).toContain('does not supply it');
     expect(shape?.description).not.toContain('Schemes with no option');
   });
