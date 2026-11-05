@@ -163,6 +163,8 @@ once the other alternative is supplied. An operation that alternatively needs no
 unaffected. Refusing is the P1-safe reading, and stays UNCONFIRMED (D38): no Stainless source says what it
 builds for a digest-only operation.
 
+**Note 2026-11-05** (second split, [D57](../06-decisions/decision-log-phase-1.md)). The earlier text on this page that refuses two supplied schemes writing the same header name as `multipleSecuritySchemes` (ruling T42-b) is now `duplicateAuthHeader`; `multipleSecuritySchemes` stays for several schemes under per-endpoint security. Wherever this page says `securityScheme`, read `unsupportedSecurityScheme`, `misplacedAuthKey` or `missingCredentialOption` (D57), the three kinds the ruling above splits it into. The text above is left as first written.
+
 **M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). Ruling P12, recorded
 above, is merged (91cc376): a config whose options supply no alternative of a written operation's
 security is refused as `securityScheme`, and an undefined scheme name raises `Security/SchemeNotFound`.
