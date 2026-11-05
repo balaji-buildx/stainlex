@@ -212,3 +212,15 @@ keeps `allOf` parts that declare one property with different types, and the new
 `indexSignatureConflict` takes a property or signature that does not fit a composed model's index
 signature, and extra properties beside a part no object can merge. It is owned by F21 (M2), so the
 list also gains `indexSignatureConflict`.
+
+**2026-11-05 (D2, T2 and T3): request types.** Two changes to the TypeScript public surface (P2), both
+from the SDK model:
+- A params type, and the inline types nested in a request body, leave out a `readOnly` property whose
+  marker is on its `$ref`'s schema or in an `allOf` entry, as [F19](f19-serialisation-and-presence.md)
+  rule 7 says; before, such a field was a required member (`id: string & string`). See the F19 note of
+  the same date.
+- A property a `required` names is now required (`?` dropped) when the `required` sits beside a lone
+  `allOf` entry, beside a `oneOf` or `anyOf` (on every object variant, or the one entry it collapses
+  to), or in a `$ref`'d `allOf` entry while another entry declares the property. A `required` name no
+  entry declares adds no property (ruling 2026-11-05). Both readings are stainlex's own, UNCONFIRMED
+  against Stainless.
