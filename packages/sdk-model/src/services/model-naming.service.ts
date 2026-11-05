@@ -19,7 +19,7 @@ const wordSeparatorPattern = /[^A-Za-z0-9]+/;
  * A hump of a camelCase title: a run of capitals before a capitalised word, or one word.
  *
  * @remarks
- * Not `ObjectModelService`'s `camelBoundaryPattern`, which splits a property name only where a
+ * Not `toPropertySnakeName`'s `camelBoundaryPattern`, which splits a property name only where a
  * lower-case letter or digit meets a capital, so `userID` stays two words and `URLPath` one. A title
  * needs capital runs split too (`CustomerPOBox` is `Customer`, `PO`, `Box`), and a property name
  * must keep the wire casing's own words, so the two rules differ on purpose and neither may replace

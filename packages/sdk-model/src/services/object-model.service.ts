@@ -1,6 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { type IOpenApiSchema, isRequestReadOnly, type OpenApiSchemaNode } from '@stainlex/openapi';
 
+import { toPropertySnakeName } from '../constants/property-snake-name.constant.js';
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
 import { mergeStrictestConstraints } from '../constants/value-constraint-merge.constant.js';
 import { readValueConstraints } from '../constants/value-constraint-read.constant.js';
@@ -17,18 +18,6 @@ import type { NormalizerService } from './normalizer.service.js';
 import type { ObjectConstraintService } from './object-constraint.service.js';
 import type { PropertyExtensionService } from './property-extension.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
-
-/**
- * A lower-case letter or digit followed by a capital: a camelCase word boundary.
- *
- * @remarks
- * A property name splits only here, so a capital run stays one word. A union variant's title splits
- * capital runs as well (`ModelNamingService`'s `humpPattern`); the two differ on purpose.
- */
-const camelBoundaryPattern = /([a-z0-9])([A-Z])/g;
-
-/** Splits a property name into words. */
-const wordSeparatorPattern = /[^A-Za-z0-9]+/;
 
 /** An object with nothing in it: what an `allOf` entry that adds nothing contributes. */
 const emptyObject: IObjectTypeReference = {
@@ -365,7 +354,7 @@ export class ObjectModelService {
     walk: ISchemaWalk,
     builder: ISchemaTypeBuilder,
   ): void {
-    const snakeNames = properties.map(({ wireName }) => this.toSnakeName(wireName));
+    const snakeNames = properties.map(({ wireName }) => toPropertySnakeName(wireName));
     properties.forEach(({ wireName }, index) => {
       const earlier = properties.find(
         (_property, earlierIndex) =>
@@ -381,16 +370,6 @@ export class ObjectModelService {
         });
       }
     });
-  }
-
-  /** Writes a property name as lower-case snake_case words: `fooBar` and `foo-bar` are `foo_bar`. */
-  private toSnakeName(wireName: string): string {
-    return wireName
-      .replace(camelBoundaryPattern, '$1_$2')
-      .split(wordSeparatorPattern)
-      .filter((word) => word !== '')
-      .map((word) => word.toLowerCase())
-      .join('_');
   }
 
   /**
