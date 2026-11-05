@@ -8,6 +8,7 @@ import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
+import type { ITestEntryCollection } from '../interfaces/i-test-entry-collection.js';
 import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
@@ -51,7 +52,7 @@ export class TestValueObjectService {
     composedModels: readonly IModelTypeReference[],
     scope: ITestValueScope,
   ): ITestValueEntry[] {
-    return [...this.collectModelEntries(composedModels, scope, []).values()];
+    return [...this.collectModelEntries(composedModels, scope, []).entries.values()];
   }
 
   /**
@@ -75,8 +76,12 @@ export class TestValueObjectService {
         }
       );
     }
-    const entries = [...this.collectEntries(source, name, scope, discriminator).values()];
-    return this.resolveComposedValue(source, entries, name, scope);
+    const { entries, marks } = this.collectEntries(source, name, scope, discriminator);
+    const value = this.resolveComposedValue(source, [...entries.values()], name, scope);
+    const [mark] = marks;
+    return mark === undefined || value.kind !== TestValueKind.object
+      ? value
+      : { ...mark, name, value };
   }
 
   /**
@@ -191,8 +196,8 @@ export class TestValueObjectService {
    * part no object can merge whose value is an object, then the object's own properties that
    * `FieldSelectionService` selects. An own property replaces an earlier entry of the same key in
    * its place, even when it is optional (T7), so no key is written twice. A union of objects among
-   * the parts is merged in as one variant first (`deriveVariantObject`), whose ambiguity mark, if
-   * any, is not kept in entries.
+   * the parts is merged in as one variant first (`deriveVariantObject`). The marks of ambiguous parts
+   * are collected beside the entries, and `deriveObject` keeps the first on the object (D3 I1).
    *
    * @remarks
    * A selection the object's keywords refuse (a required name no property declares, too few
@@ -204,15 +209,15 @@ export class TestValueObjectService {
     name: string,
     scope: ITestValueScope,
     discriminator: IDiscriminatorSetting | null,
-  ): Map<string, ITestValueEntry> {
+  ): ITestEntryCollection {
     const part = this.parts.objectVariantService.findObjectUnion(source);
     if (part !== null) {
-      const chosen = this.deriveVariantObject(part, name, scope, discriminator);
-      const object = chosen?.kind === TestValueKind.ambiguous ? chosen.value : chosen;
-      const entries = object?.kind === TestValueKind.object ? object.entries : [];
-      return new Map(entries.map((entry) => [entry.wireName, entry]));
+      const collection: ITestEntryCollection = { entries: new Map(), marks: [] };
+      this.mergeValue(collection, this.deriveVariantObject(part, name, scope, discriminator));
+      return collection;
     }
-    const entries = this.collectPartEntries(source, scope);
+    const collection = this.collectPartEntries(source, scope);
+    const { entries } = collection;
     const presetNames = source.properties
       .map(({ wireName }) => wireName)
       .filter((wireName) => entries.has(wireName));
@@ -231,30 +236,42 @@ export class TestValueObjectService {
       scope,
       discriminator,
     );
-    return entries;
+    return collection;
   }
 
   /**
    * Collects the entries of an object's composed models, with the names `composedRequired` lists
    * required of them, and the entries of each part no object can merge whose value is an object,
-   * merged in by key as a spread would be (T8a).
+   * merged in by key as a spread would be (T8a), an ambiguous one's too, its mark kept (D3 I1).
    */
   private collectPartEntries(
     source: IComposedTypeSource,
     scope: ITestValueScope,
-  ): Map<string, ITestValueEntry> {
-    const entries = this.collectModelEntries(
+  ): ITestEntryCollection {
+    const collection = this.collectModelEntries(
       source.composedModels,
       scope,
       source.objectConstraints?.composedRequired ?? [],
     );
     for (const type of source.unmergedTypes) {
-      const value = scope.renderer.deriveValue(type, 'unmerged', scope);
-      if (value?.kind === TestValueKind.object) {
-        value.entries.forEach((entry) => entries.set(entry.wireName, entry));
-      }
+      this.mergeValue(collection, scope.renderer.deriveValue(type, 'unmerged', scope));
     }
-    return entries;
+    return collection;
+  }
+
+  /**
+   * Merges a part's value into a collection by key when it is an object, or an ambiguous object,
+   * whose mark is kept; any other value adds nothing.
+   */
+  private mergeValue(collection: ITestEntryCollection, value: TestValue | null): void {
+    const object = value?.kind === TestValueKind.ambiguous ? value.value : value;
+    if (object?.kind !== TestValueKind.object) {
+      return;
+    }
+    object.entries.forEach((entry) => collection.entries.set(entry.wireName, entry));
+    if (value?.kind === TestValueKind.ambiguous) {
+      collection.marks.push(value);
+    }
   }
 
   /**
@@ -304,8 +321,8 @@ export class TestValueObjectService {
     composedModels: readonly IModelTypeReference[],
     scope: ITestValueScope,
     requiredNames: readonly string[],
-  ): Map<string, ITestValueEntry> {
-    const entries = new Map<string, ITestValueEntry>();
+  ): ITestEntryCollection {
+    const collection: ITestEntryCollection = { entries: new Map(), marks: [] };
     const authoredScope = this.parts.typePositionService.changePosition(
       scope.typeScope,
       TypePosition.response,
@@ -345,9 +362,10 @@ export class TestValueObjectService {
                 insideModel,
                 requiredNames,
               );
-        own.forEach((entry, key) => entries.set(key, entry));
+        own.entries.forEach((entry, key) => collection.entries.set(key, entry));
+        collection.marks.push(...own.marks);
       }
     }
-    return entries;
+    return collection;
   }
 }

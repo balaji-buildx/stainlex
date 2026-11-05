@@ -10,8 +10,17 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { buildRequestContext, findMethod, testValueService } from './test-value.spec-support.js';
+
+/** A test value as written, and the kind of its structured value. */
+interface IDerivedValue {
+  /** The value as TypeScript, or `null`. */
+  text: string | null;
+  /** The structured value's kind, or `null` when there is none. */
+  kind: TestValueKind | null;
+}
 
 /** A test value as written, and the descriptions of the shapes its render refused. */
 interface IRenderedValue {
@@ -394,6 +403,70 @@ describe('a oneOf value that matches one variant alone, through the pipeline (T8
 
     expect(text).toBe("{ target: 'ip' }");
     expect(refusals).toEqual([]);
+  });
+});
+
+describe('an object beside a oneOf of declared models no candidate makes exclusive (D3 I1)', () => {
+  const pets = [
+    '    Cat: { type: object, required: [kind], properties: { kind: { type: string }, lives: { type: integer } } }',
+    '    Dog: { type: object, required: [kind], properties: { kind: { type: string }, bark: { type: string } } }',
+  ];
+  const petConfig = plainConfigYaml.replace(
+    '    methods:',
+    '    models: { cat: Cat, dog: Dog }\n    methods:',
+  );
+
+  /** The object `{id} & <union>[Cat, Dog]`. */
+  const petSchema = (unionKey: string): string[] => [
+    'type: object',
+    'required: [id]',
+    'properties: { id: { type: string } }',
+    `${unionKey}: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }]`,
+  ];
+
+  /** Derives `value` of the schema given as a structured value and as text. */
+  async function derivePet(
+    valueSchema: readonly string[],
+    components: readonly string[] = pets,
+    config = petConfig,
+  ): Promise<IDerivedValue> {
+    const model = await buildInlineModel(buildValueSpec(valueSchema, components), config);
+    const value = findMethod(model, 'create').parameters.find(({ name }) => name === 'value');
+    if (value === undefined) {
+      throw new Error('the value parameter was not built');
+    }
+    const context = buildRequestContext(model, false);
+    return {
+      text: testValueService.renderValue(value.type, 'value', context),
+      kind: testValueService.deriveValue(value.type, 'value', context)?.kind ?? null,
+    };
+  }
+
+  it('keeps the variant’s required fields as an anyOf does, and marks the object ambiguous', async () => {
+    const anyOf = await derivePet(petSchema('anyOf'));
+    const oneOf = await derivePet(petSchema('oneOf'));
+
+    expect(anyOf).toEqual({ text: "{ kind: 'kind', id: 'id' }", kind: TestValueKind.object });
+    expect(oneOf).toEqual({ text: "{ kind: 'kind', id: 'id' }", kind: TestValueKind.ambiguous });
+  });
+
+  it('keeps the mark of such an object a declared model composes (D3 m4)', async () => {
+    const pet = ['    Pet:', ...petSchema('oneOf').map((line) => `      ${line}`)];
+    const composing = await derivePet(
+      [
+        "allOf: [{ $ref: '#/components/schemas/Pet' }, { type: object, properties: { note: { type: string } } }]",
+      ],
+      [...pets, ...pet],
+      petConfig.replace(
+        'models: { cat: Cat, dog: Dog }',
+        'models: { cat: Cat, dog: Dog, pet: Pet }',
+      ),
+    );
+
+    expect(composing).toEqual({
+      text: "{ kind: 'kind', id: 'id' }",
+      kind: TestValueKind.ambiguous,
+    });
   });
 });
 
