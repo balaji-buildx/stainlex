@@ -203,3 +203,8 @@ The lone-`allOf` alias form waits on the user's choice ([Q33](../06-decisions/op
 [F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md),
 [F20](f20-target-contract.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind
+`unsafeLocalName` is split: it keeps a reserved or already used local name, and the new
+`duplicateParamsField` takes two params fields of one name. Both are owned by F21 (M2), so the list of
+F21 (M2) shapes above gains `duplicateParamsField`.

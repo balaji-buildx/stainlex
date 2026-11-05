@@ -150,6 +150,19 @@ is refused as `securityScheme`, because the client would send no credential (UNC
 may build such a config as a credential-less SDK). A scheme name the spec does
 not define stays in its alternative and raises `Security/SchemeNotFound` at that list (ruling P12-d).
 
+**Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind
+`securityScheme`, which the M1b entries on this page name, is split into three, each owned by F11 (M2):
+`unsupportedSecurityScheme` (a scheme whose credentials the TypeScript writer cannot send: only bearer,
+basic and header API keys are written), `misplacedAuthKey` (an `x-stainless-auth` key on a scheme it does
+not apply to) and `missingCredentialOption` (ruling P12-b: operations need credentials no client option
+supplies). M10: a digest scheme does not count as supplied for TypeScript, because digest is not written
+for it (`Security/DigestAuthNotSupported`, ruling T42-a). A client option bound to a digest scheme sends
+nothing, so an operation only digest authenticates is refused as `missingCredentialOption`, and the message
+says why the digest option does not count; an operation that offers digest or another alternative passes
+once the other alternative is supplied. An operation that alternatively needs no authentication is
+unaffected. Refusing is the P1-safe reading, and stays UNCONFIRMED (D38): no Stainless source says what it
+builds for a digest-only operation.
+
 **M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). Ruling P12, recorded
 above, is merged (91cc376): a config whose options supply no alternative of a written operation's
 security is refused as `securityScheme`, and an undefined scheme name raises `Security/SchemeNotFound`.

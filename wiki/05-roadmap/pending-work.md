@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-04 (M1b final review fix wave)
+status: living list, updated 2026-11-05 (M1b names page decisions)
 ---
 
 # Pending work by phase
@@ -22,11 +22,14 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 
 ## 0. At the M1b stop (now)
 
+**Dated note, 2026-11-05.** The user settled the [M1b names page](../07-implementation/phase-1/m1b-names-to-confirm-v1.md)
+([D56, D57](../06-decisions/decision-log-phase-1.md)), so its items are dropped from the list below: the
+names and the UNCONFIRMED register (rows 1, 2, 7 and 9 stay labelled), the F7 acceptance 2 rewrite,
+T38-a, the lone-`allOf` form of [Q33](../06-decisions/open-questions.md), the kind splits, the memo
+convention, the digest-only refusal and I1's fix shape. Still open from that page: the memory-heavy runs
+and the `.superpowers/sdd/` question, below.
+
 ### Waiting on the user
-- [ ] Confirm or rename everything on [M1b names to confirm](../07-implementation/phase-1/m1b-names-to-confirm-v1.md),
-  accept or overturn its UNCONFIRMED register, and settle the decisions it lists (among them the
-  rewrite of F7 acceptance 2, ruling T38-a, the lone-`allOf` form of
-  [Q33](../06-decisions/open-questions.md), and the memo, kind-split and digest questions).
 - [ ] Review the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) and its open
   questions.
 - [ ] Confirm or rename everything on [M1a names to confirm](../07-implementation/phase-1/m1a-names-to-confirm-v1.md).
@@ -38,10 +41,10 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
   - M66: `workspace status` prints its findings.
   - M75/M76: the shipped fallbacks.
 - [ ] The go-ahead for the memory-heavy runs, both M1b sign-off conditions (final review I4): the
-  final benchmark numbers, and the Atoa check (D45) at the fix-wave HEAD.
+  final benchmark numbers (to be restarted, 2026-11-05; the controller runs it), and the Atoa check
+  (D45) at the fix-wave HEAD.
 - [ ] Decide whether to push or merge `m1-pipeline`. It is local only.
-- [ ] Keep `.superpowers/sdd/` until the M1b names page above is confirmed, then decide whether to
-  delete it.
+- [ ] The M1b names page is now confirmed (2026-11-05): decide whether to delete `.superpowers/sdd/`.
 
 ### Engineering
 - [ ] The Linux leg, carried from M0 and still open:
@@ -95,11 +98,12 @@ later is in §2 and on each feature page's **M1b status** note.
   writes the description after it; and a rename rule for params fields whose local name is reserved
   or taken (refused as `unsafeLocalName`).
 - [ ] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2, an API key
-  outside a header, and per-endpoint security, refused as `securityScheme` or
+  outside a header, and per-endpoint security, refused as `unsupportedSecurityScheme` or
   `multipleSecuritySchemes`; F11 acceptance 2–5.
 - [ ] F11 (M2, ruling P12-b): a config that binds no option to a scheme some configured operation requires
-  (its own `security`, else the root list, unless `{}` is an alternative) is refused as `securityScheme`,
-  because the client would send no credential. Stainless may build it as a credential-less SDK
+  (its own `security`, else the root list, unless `{}` is an alternative) is refused as
+  `missingCredentialOption`, because the client would send no credential. A bound digest option does not
+  count (decision M10, 2026-11-05). Stainless may build it as a credential-less SDK
   (UNCONFIRMED, D38). Reading the `security` lists in full (choosing an option set per operation,
   `ClientOpt/UnnecessarilyRequired`) stays here.
 - [ ] F11, F20 (M2, ruling P12-c): generated test clients set only required options, so a client whose

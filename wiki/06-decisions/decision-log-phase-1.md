@@ -227,3 +227,34 @@ Decided by the user on 2026-11-02, approving the M1b [types](../07-implementatio
 - **D54:** F13 pagination is built for all six Stainless page kinds in TypeScript in M1b.
 - **D55:** the `intersection`, `composition` and `paramsModel` shapes stay in M1b; the types plan gains tasks
   that write them.
+
+### D56 — A collapsing declared model stays a type alias (Q33)
+
+Decided by the user on 2026-11-05, from the [M1b names page](../07-implementation/phase-1/m1b-names-to-confirm-v1.md)
+§4. A declared model whose schema is a lone `allOf` part of another declared model is written
+`export type OnlyCard = Card`, not `interface OnlyCard extends Card {}`. The choice stays UNCONFIRMED
+(D38): no Stainless source shows the output. [Q33](open-questions.md) is resolved.
+
+### D57 — M1b names page: the user's decisions
+
+Decided by the user on 2026-11-05 on the [M1b names page](../07-implementation/phase-1/m1b-names-to-confirm-v1.md)
+§4 (the page is confirmed; D56 holds Q33):
+
+- The F7 acceptance 2 rewrite is accepted, and so is the removal of `IParameterModel.queryEncoding` and
+  `QueryEncoding` (T38-a).
+- `UnwritableShapeKind.scalarComposition` is renamed `unsatisfiableComposition`, since it covers lists and
+  non-object parts too.
+- The kinds that carried several refusals are split, keeping the rule "one kind per distinct refusal":
+  `securityScheme` becomes `unsupportedSecurityScheme`, `misplacedAuthKey` and `missingCredentialOption`
+  (owner F11 (M2) each); `unsafeLocalName` keeps the reserved-or-used local, and `duplicateParamsField`
+  takes two params fields of one name (owner F21 (M2)).
+- A stateless service may keep a `WeakMap` memo when it is pure, keyed by an immutable input object and its
+  only state ([code conventions](../07-implementation/conventions/code-conventions-v1.md), M6).
+- A digest scheme does not count as supplied for TypeScript, so an operation only digest authenticates is
+  refused as `missingCredentialOption` (M10); the F11 text says so.
+- I1's fix shape is confirmed: `Config/NotYetHonoured`, with no `hasNextPage` override, for
+  `continue_on_empty_items` without a stop field.
+- `dropPathNull` is renamed `toNonNullablePathType`; every other §1 and §2 name is accepted.
+- The large-spec benchmark is restarted (the controller runs it), and the agent worktrees are removed.
+- The UNCONFIRMED register rows 1, 2, 7 and 9 are accepted. They stay labelled UNCONFIRMED, because the
+  user's acceptance is not a Stainless source.

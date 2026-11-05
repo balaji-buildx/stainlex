@@ -1,7 +1,7 @@
 ---
 title: M1b names to confirm (v1) — the M1b names, its UNCONFIRMED choices and the decisions it leaves
 version: 1
-status: awaiting review 2026-11-04
+status: confirmed 2026-11-05 (see Decisions (2026-11-05) below)
 milestone: M1b
 ---
 
@@ -160,6 +160,68 @@ must not ship into a customer's SDK runtime file, and F11 carries it (final revi
 12. **The UNCONFIRMED choices with the highest cost if wrong**, for an explicit accept: whole bodies as
     positional arguments (§3 row 7), the P12-b refusal (row 9), the single-carrier rule (row 1) and the
     `type_name` casing (row 2).
+
+## Decisions (2026-11-05)
+
+The user decided §4 on 2026-11-05, and this page is **confirmed**. The tables above are the 2026-11-04
+record and are not rewritten (a versioned page takes dated appends only), so the renames below replace the
+names in §1, §2 and §3. Recorded as [D56 and D57](../../06-decisions/decision-log-phase-1.md).
+
+| §4 item | Decision | Where it landed |
+|---|---|---|
+| 1. F7 acceptance 2 rewrite | **Accepted.** | [F7](../../02-spec/f07-models-and-naming.md) |
+| 2. T38-a `queryEncoding` | **Removal accepted.** `IParameterModel.queryEncoding` and `QueryEncoding` stay removed. | F19 |
+| 3. Q33 lone-`allOf` form | **Keep `type OnlyCard = Card`.** Still UNCONFIRMED (D38). [Q33](../../06-decisions/open-questions.md) is resolved. | D56 |
+| 4. `scalarComposition` | **Renamed `unsatisfiableComposition`**, which covers lists and non-object parts too. Owner F35 (M2), unchanged. | enum, owners constant, tests; [F35](../../02-spec/f35-tests-and-mock-server.md) |
+| 5. Kinds with several refusals (M2) | **Split**, keeping "one kind per distinct refusal" (below). | enum, owners constant, `client-shape.service.ts`, `method-shape.service.ts`; F11, F21 |
+| 6. Memo state on services (M6) | **Convention ratified**: a `WeakMap` memo is allowed only when it is pure, keyed by an immutable input object and the service's only state. `TypePositionService`, `MemberExclusionService` and `NamingOverrideService` use it. | [code conventions](../conventions/code-conventions-v1.md) |
+| 7. Digest and P12-b (M10) | **Refuse a digest-only operation**, as `missingCredentialOption`. A digest scheme does not count as supplied for TypeScript, and the message says digest is not written for TypeScript. | `listUnsatisfiedSecurityShapes`; [F11](../../02-spec/f11-authentication.md) |
+| 8. I1's fix shape | **Confirmed**: `Config/NotYetHonoured`, with no `hasNextPage` override, for `continue_on_empty_items` without a stop field. | [F13](../../02-spec/f13-pagination.md) |
+| 9. The names | **Accepted**, with one rename: `dropPathNull` becomes `toNonNullablePathType`. Every other §1 and §2 name stands, including the ⚑ items other than the two renames here. | `method-parameter.service.ts` |
+| 10. Memory-heavy runs | The **benchmark is to be restarted**; the controller runs it. The Atoa check (D45) is still to run. | [pending work](../../05-roadmap/pending-work.md) |
+| 11. Earlier open items | **Agent worktrees removed.** Pushing or merging `m1-pipeline`, and keeping `.superpowers/sdd/`, stay open in pending work. | pending work |
+| 12. Highest-cost UNCONFIRMED choices | **Accepted**: whole bodies as positional arguments (§3 row 7), the P12-b refusal (row 9), the single-carrier rule (row 1) and the `type_name` casing (row 2). | see below |
+
+### The split kinds (decision 5)
+
+| Was | Becomes | Raised for | Owner |
+|---|---|---|---|
+| `securityScheme` | `unsupportedSecurityScheme` | a scheme whose credentials the TypeScript writer cannot send (only bearer, basic and header API keys are written) | F11 (M2) |
+| | `misplacedAuthKey` | an `x-stainless-auth` key on a scheme it does not apply to | F11 (M2) |
+| | `missingCredentialOption` | operations that need credentials no client option supplies (P12-b), including a digest-only operation (decision 7) | F11 (M2) |
+| `unsafeLocalName` | `unsafeLocalName` (kept) | a reserved, or already used, local name | F21 (M2) |
+| | `duplicateParamsField` | two params fields of one name | F21 (M2) |
+
+`securityScheme` no longer exists as a kind. (`SpecNodeKind.securityScheme` and
+`ExtensionPlacement.securityScheme` are other enums and are unchanged.)
+
+### Renames that replace §1 names
+
+| Was | Is |
+|---|---|
+| `UnwritableShapeKind.scalarComposition` | `UnwritableShapeKind.unsatisfiableComposition` |
+| `dropPathNull` (§1 sdk-model, §3 row 5) | `toNonNullablePathType` |
+| `UnwritableShapeKind.unsafeLocalName` (§1 writer-kit) | `unsafeLocalName`, plus the new `duplicateParamsField` |
+
+### UNCONFIRMED rows accepted (decision 12)
+
+Rows 1, 2, 7 and 9 of §3 were **accepted 2026-11-05**. They stay labelled UNCONFIRMED, because the user's
+acceptance is not a Stainless source (D38): row 1 (single-carrier rule), row 2 (`type_name` casing), row 7
+(whole bodies as positional arguments) and row 9 (the P12-b refusal, now `missingCredentialOption`).
+
+### Found while applying the splits (not decided)
+
+Two kinds still carry two distinct refusals, which the enum's rule forbids. Neither was in the user's list,
+so neither was changed:
+
+- `multipleSecuritySchemes`: more than one scheme under per-endpoint security, and two schemes that write
+  one header (`client-shape.service.ts`).
+- `intersection`: an `allOf` whose parts declare one property with different types, and an index-signature
+  conflict (extras beside an `allOf` part no object can merge, or a property no widened index fits;
+  `index-signature.service.ts`).
+
+`unsatisfiableComposition` and `testValue` each list several reasons, but each is one refusal: no test value
+can be derived.
 
 ## Related
 

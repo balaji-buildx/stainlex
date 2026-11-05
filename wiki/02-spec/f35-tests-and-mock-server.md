@@ -111,13 +111,13 @@ reaches the `generated` branch unnoticed.
     their format (an integer part makes the value an integer).
   - **Compositions of lists** (an `allOf` of arrays, written `A[] & B[]`): one list whose items are the
     compositions of the parts' scalar items, with the largest `minItems` and the smallest `maxItems` of the
-    parts. Items that share no value, or that are not all scalars, are refused as `scalarComposition`.
+    parts. Items that share no value, or that are not all scalars, are refused as `unsatisfiableComposition`.
   - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
     located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
     lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
     bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
     lengths; and a list that needs items whose item has no finite value (a required recursive list). A
-    composition of scalars with two formats or two patterns is refused as `scalarComposition` (also F35, M2).
+    composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, M2).
   - **Not modelled:** `multipleOf`, `uniqueItems` and `examples`. A spec using the first two can make the
     mock reject a generated test, so `build` fails with `TestCommandError`, never silently. When examples
     reach test values is UNCONFIRMED. A format outside the five above falls back to the name, and a
@@ -135,7 +135,7 @@ reaches the `generated` branch unnoticed.
 
 **M1b status** (2026-11-04, task 48). Test values respect the spec (task 44, above), and the acme M1
 SDK's 18 generated tests pass against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). No `f35-acceptance-N` test exists yet. Left,
-owner F35: the shapes refused as `scalarComposition` and `testValue` (M2); test values from examples
+owner F35: the shapes refused as `unsatisfiableComposition` and `testValue` (M2); test values from examples
 (M2); a required property that refers back to a model being filled, which is left out of the test
 value with no finding (M2); a scalar composition that only a request body composes (M2).
 
@@ -154,3 +154,7 @@ are all `nullable` sends nothing in its generated tests (ruling P12-c, [pending 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
 [F20](f20-target-contract.md), [F21](f21-typescript.md), [F34](f34-readme-and-repo-scaffolding.md)
 **Applies:** [P3, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind the
+2026-11-04 entries above call `scalarComposition` is renamed `unsatisfiableComposition`, since it covers
+lists and non-object parts too (owner F35 (M2), unchanged).
