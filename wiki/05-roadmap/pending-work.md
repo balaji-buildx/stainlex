@@ -85,6 +85,8 @@ later is in §2 and on each feature page's **M1b status** note.
   so an enum model's default is sent unchecked.
 - [ ] F19 (M2, ruling P10-a): a path parameter that is a list, an object, a list or object model, or a
   union with such a variant, refused as `pathParameterType`.
+- [ ] F19 (M2, D5 concern 3, 2026-11-06): a `+json` request body such as `application/scim+json` is sent
+  with `Content-Type: application/json`, not its own media type (Prism accepts it).
 - [ ] F21: no resource type reaches the root `src/index.ts` (ruling T31-c, Task 31); the reference
   SDK's root exports are F21's public surface.
 - [ ] F11 (task 42): a non-Latin-1 basic credential under `disable_base64` has no generate-time

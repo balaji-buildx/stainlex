@@ -190,9 +190,9 @@ TypeScript (`test/e2e/m1b-real-apis.e2e.spec.ts`). What holds F6 at `in-progress
 **2026-11-06 (D5, T14): a request body on a GET or HEAD.** A `requestBody` on a `GET` or `HEAD` operation
 is ignored: the method is kept, and the body is neither in its signature, nor sent, nor tested
 (`fetch` refuses to send one). It raises the Warning `Method/RequestBodyNotSupported` at the operation.
-That is Stainless's own catalogued code for a GET with a request body, so it is reused rather than
-adding the stainlex-only `Endpoint/BodyIgnoredOnGet` the T14 ruling named: a migrating user's
-`diagnostics.ignored` entry for the Stainless code keeps working. The mock spec drops the same
+That is Stainless's own catalogued code for a GET with a request body, so no stainlex-only code is
+added (user ruling, 2026-11-06), and a migrating user's `diagnostics.ignored` entry for it keeps
+working. The mock spec drops the same
 bodies ([F35](f35-tests-and-mock-server.md)). Whether Stainless also drops the body, and how it treats a
 `HEAD`, is UNCONFIRMED.
 
