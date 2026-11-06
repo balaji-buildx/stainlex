@@ -175,3 +175,20 @@ format and loader, the scripted localhost server, the TypeScript driver, core's 
 fixture and the smoke scenario `harness/harness-smoke-1`, run by `test/e2e/m2a-conformance.e2e.spec.ts`
 ([M2a harness plan](../07-implementation/phase-1/m2a-harness-plan-v1.md)). The acceptance criteria above are
 not yet met; they are checked in M2b, when the feature plans' scenarios cover every contract row.
+
+**Status note, 2026-11-07 (M2b task 84, MB-15, D72).** `stainlex conformance --target typescript --runtime
+<executable>` runs the conformance driver on another JS runtime; the report names it as `<name> <--version
+output>` (the form is UNCONFIRMED). The runner never gates: it records, and a runtime failure is a note here.
+Matrix, all 15 scenarios that exist today, run unfiltered:
+
+| Runtime | Passed | Failed | Cause of each failure |
+|---|---|---|---|
+| Node 22.23.4 | 15/15 | 0 | none |
+| Bun 1.2.19 | 15/15 | 0 | none |
+| Node 18 | not run | not run | gap until M3 (D72): not installed |
+| Deno | not run | not run | gap until M3 (D72): not installed |
+
+Both runs exit `1` and print `UNCOVERED` for ten rows (`client`, `authentication`, `retries`, `timeouts`,
+`idempotency`, `pagination`, `streaming`, `uploads`, `errors`, `webhooks`): their scenarios are authored by the
+M2b feature tasks, so the row audit is expected red until then. That is not a runtime failure. The driver
+compile still uses stainlex's own Node; only the driver run moves to the given executable.

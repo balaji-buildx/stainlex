@@ -126,7 +126,11 @@ describe('the TypeScript conformance driver compile', () => {
     };
     const runner = new ConformanceRunnerService(parts);
 
-    const report = await runner.run({ target: 'typescript', scenarioPatterns: [scenario.id] });
+    const report = await runner.run({
+      target: 'typescript',
+      scenarioPatterns: [scenario.id],
+      runtime: null,
+    });
 
     expect(report.isFailing).toBe(false);
     expect(report.results.map((result) => result.isPassed)).toEqual([true]);

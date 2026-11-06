@@ -5,6 +5,7 @@ export { createStainlexCore } from './core.module.js';
 export { BuildStage } from './enums/build-stage.enum.js';
 export { ConformanceDriverMissingException } from './exceptions/conformance-driver-missing.exception.js';
 export { ConformanceFixtureBuildException } from './exceptions/conformance-fixture-build.exception.js';
+export { ConformanceRuntimeInvalidException } from './exceptions/conformance-runtime-invalid.exception.js';
 export { ConformanceStoppedException } from './exceptions/conformance-stopped.exception.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';

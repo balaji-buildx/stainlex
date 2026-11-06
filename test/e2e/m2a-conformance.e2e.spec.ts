@@ -55,7 +55,11 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
   let report: IConformanceReport;
 
   beforeAll(async () => {
-    report = await core.runConformance({ target: 'typescript', scenarioPatterns: scenarioIds });
+    report = await core.runConformance({
+      target: 'typescript',
+      scenarioPatterns: scenarioIds,
+      runtime: null,
+    });
   }, testTimeoutMs);
 
   afterAll(async () => {
@@ -89,6 +93,7 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
       const rerun = await core.runConformance({
         target: 'typescript',
         scenarioPatterns: scenarioIds,
+        runtime: null,
       });
       expect(rerun.results.flatMap((result) => result.failures)).toEqual([]);
       expect(rerun.isFailing).toBe(false);

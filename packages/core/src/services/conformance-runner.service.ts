@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 
 import type { ContractRow, ILoadedScenario, IScenarioResult } from '@stainlex/conformance';
 import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
@@ -12,6 +13,7 @@ import { auditedContractRows } from '../constants/audited-contract-rows.constant
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
 import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
+import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
 import { ScenarioPatternUnmatchedException } from '../exceptions/scenario-pattern-unmatched.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
@@ -45,7 +47,9 @@ const regExpSyntaxCharacters = /[.*+?^${}()|[\]\\]/g;
  * Runs the conformance scenarios against one target's driver (F20, D70, D78).
  *
  * @remarks
- * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown.
+ * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown. A `--runtime`
+ *    is checked here too: its file must exist and answer `--version`, or
+ *    `ConformanceRuntimeInvalidException` is thrown; the report's `runtime` is its name and version.
  * 2. The scenarios are loaded and filtered by `scenarioPatterns` (MB-14): each pattern is matched
  *    against `<row>/<id>` and `<id>`, `*` matching any run of characters except `/`. A pattern that
  *    matches nothing throws `ScenarioPatternUnmatchedException` before anything is built; this
@@ -55,7 +59,7 @@ const regExpSyntaxCharacters = /[.*+?^${}()|[\]\\]/g;
  *    `runs/` removed; the driver's files written; the driver compiled with stainlex's own toolchain.
  *    A failing build, a missing model or a failed compile throws `ConformanceFixtureBuildException`;
  *    a compile refused because stainlex is stopping throws `ConformanceStoppedException`.
- * 4. The scenarios run, at most `resolveConformanceConcurrency(cpuCount)` at once.
+ * 4. The scenarios run on the `--runtime` executable, or on `process.execPath`, at most `resolveConformanceConcurrency(cpuCount)` at once.
  * 5. The results come back in the scenarios' path order, which the loader sorts by.
  * 6. An unfiltered run (`scenarioPatterns: null`) audits the rows: every row of
  *    `auditedContractRows` with no passing scenario is in `uncoveredRows`, and fails the run.
@@ -70,10 +74,11 @@ export class ConformanceRunnerService {
   /**
    * Runs the requested scenarios against the requested target.
    *
-   * @param request - the target, and the scenario patterns or `null` for all.
+   * @param request - the target, the scenario patterns or `null` for all, and the runtime or `null`.
    * @returns one result per scenario, the uncovered rows of an unfiltered run, and whether any
    *   result failed or any row is uncovered.
    * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
+   * @throws ConformanceRuntimeInvalidException when `--runtime` is missing or has no version (exit `2`).
    * @throws ScenarioPatternUnmatchedException when a pattern matches no scenario (exit `2`).
    * @throws ConformanceFixtureBuildException when a fixture or its driver does not build (exit `1`).
    * @throws ConformanceStoppedException when stainlex is stopped while a fixture is prepared.
@@ -82,6 +87,7 @@ export class ConformanceRunnerService {
   async run(request: IConformanceRequest): Promise<IConformanceReport> {
     const { target, scenarioPatterns } = request;
     const driver = this.requireDriver(target);
+    const runtime = request.runtime === null ? null : await this.describeRuntime(request.runtime);
     const scenarios = await this.parts.loadScenarios();
     const selectedScenarios =
       scenarioPatterns === null ? scenarios : this.selectScenarios(scenarios, scenarioPatterns);
@@ -89,10 +95,45 @@ export class ConformanceRunnerService {
     for (const fixture of fixtures) {
       await this.prepareFixture(driver, fixture);
     }
-    const results = await this.runScenarios(driver, selectedScenarios);
+    const results = await this.runScenarios(
+      driver,
+      selectedScenarios,
+      request.runtime ?? process.execPath,
+    );
     const uncoveredRows = scenarioPatterns === null ? this.listUncoveredRows(results) : [];
     const isFailing = results.some((result) => !result.isPassed) || uncoveredRows.length > 0;
-    return { target, results, uncoveredRows, isFailing };
+    return { target, runtime, results, uncoveredRows, isFailing };
+  }
+
+  /**
+   * The runtime's name and version, from its `--version` (M2b task 84).
+   *
+   * @param executable - the path given to `--runtime`.
+   * @returns `<file name without extension> <--version output>`, such as `bun 1.2.19`.
+   * @throws ConformanceRuntimeInvalidException when the file is missing, does not start, or prints
+   *   no version.
+   */
+  private async describeRuntime(executable: string): Promise<string> {
+    if (!existsSync(executable)) {
+      throw new ConformanceRuntimeInvalidException(executable, 'no such file');
+    }
+    const outcome = await this.parts.runChildProcess({
+      command: executable,
+      args: ['--version'],
+      cwd: dirname(executable),
+      environment: {},
+      timeoutMs: this.parts.compileTimeoutMs,
+      outputLimitChars: compileOutputLimitChars,
+      isEnvironmentIsolated: false,
+    });
+    const version = outcome.stdout.trim();
+    if (outcome.spawnError !== null || outcome.exitCode !== 0 || version === '') {
+      throw new ConformanceRuntimeInvalidException(
+        executable,
+        outcome.spawnError ?? `--version gave exit code ${outcome.exitCode} and '${version}'`,
+      );
+    }
+    return `${basename(executable, extname(executable))} ${version}`;
   }
 
   /**
@@ -278,6 +319,7 @@ export class ConformanceRunnerService {
   private async runScenarios(
     driver: IConformanceDriver,
     selectedScenarios: readonly ILoadedScenario[],
+    executable: string,
   ): Promise<IScenarioResult[]> {
     const results: IScenarioResult[] = [];
     const queue = selectedScenarios.entries();
@@ -287,6 +329,7 @@ export class ConformanceRunnerService {
         results[index] = await this.parts.runScenario(loaded, {
           target: driver.target,
           fixtureDirectory,
+          executable,
           runCommand: driver.runCommand(fixtureDirectory),
         });
       }

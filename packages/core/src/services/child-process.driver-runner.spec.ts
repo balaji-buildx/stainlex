@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import type { IDriverRunRequest } from '@stainlex/conformance';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
+import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import { ChildProcessDriverRunner } from './child-process.driver-runner.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
@@ -54,6 +56,7 @@ describe('ChildProcessDriverRunner', () => {
         clientOptions: {},
         calls: [],
       },
+      executable: process.execPath,
       environment: {},
       timeoutMs: 60_000,
     };
@@ -95,5 +98,25 @@ describe('ChildProcessDriverRunner', () => {
     expect(outcome.exitCode).toBeNull();
     expect(outcome.isTimedOut).toBe(false);
     expect(outcome.outputExcerpt).toContain('stainlex is stopping');
+  });
+
+  it('the runner spawns the given executable with the driver script', async () => {
+    const requests: IChildProcessRequest[] = [];
+    class RecordingChildProcessService extends ChildProcessService {
+      override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+        requests.push(request);
+        return super.run(request);
+      }
+    }
+    const request = prepareRun('other-runtime', reportingDriverScript);
+    const executable = join(request.directory, 'no-such-runtime.exe');
+
+    await new ChildProcessDriverRunner(
+      new RecordingChildProcessService(new EnvService(), 1_000),
+    ).run({ ...request, executable });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.command).toBe(executable);
+    expect(requests[0]?.args.slice(0, 3)).toEqual([request.command.command, '--first', 'second']);
   });
 });

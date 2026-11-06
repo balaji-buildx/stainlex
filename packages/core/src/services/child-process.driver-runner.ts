@@ -20,7 +20,7 @@ const runsDirectoryName = 'runs';
  * (F20, D70).
  *
  * @remarks
- * - Per run, it writes `<directory>/runs/<runKey>/input.json`, then runs `process.execPath` with the
+ * - Per run, it writes `<directory>/runs/<runKey>/input.json`, then runs `request.executable` with the
  *   driver's script, its arguments, and the input and report paths, in the fixture root.
  * - The child is isolated: its environment is the scenario's `client.env` plus only what Node needs
  *   to start (D70 layer 4), so no proxy or `NODE_OPTIONS` of stainlex's reaches it.
@@ -46,7 +46,7 @@ export class ChildProcessDriverRunner implements IDriverRunner {
     await writeFile(inputPath, `${JSON.stringify(request.input, null, 2)}\n`, 'utf8');
     const { command } = request;
     const outcome = await this.childProcessService.run({
-      command: process.execPath,
+      command: request.executable,
       args: [command.command, ...command.args, inputPath, reportPath],
       cwd: request.directory,
       environment: request.environment,

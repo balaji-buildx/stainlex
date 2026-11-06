@@ -25,6 +25,7 @@ import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
+import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
@@ -183,6 +184,7 @@ describe('ConformanceRunnerService', () => {
     const report = await new ConformanceRunnerService(parts).run({
       target: 'fake',
       scenarioPatterns: ['*'],
+      runtime: null,
     });
 
     expect(recorded.builds.map((request) => request.startDirectory)).toEqual([
@@ -206,9 +208,14 @@ describe('ConformanceRunnerService', () => {
         toPassedResult(createLoadedScenario('first', 'basic')),
         toPassedResult(createLoadedScenario('second', 'basic')),
       ],
+      runtime: null,
       uncoveredRows: [],
       isFailing: false,
     });
+    expect(recorded.contexts.map((context) => context.executable)).toEqual([
+      process.execPath,
+      process.execPath,
+    ]);
   });
 
   it('a failing build throws ConformanceFixtureBuildException naming the fixture', async () => {
@@ -241,6 +248,7 @@ describe('ConformanceRunnerService', () => {
     const running = new ConformanceRunnerService(parts).run({
       target: 'fake',
       scenarioPatterns: null,
+      runtime: null,
     });
 
     await expect(running).rejects.toThrow(ConformanceFixtureBuildException);
@@ -264,6 +272,7 @@ describe('ConformanceRunnerService', () => {
     const running = new ConformanceRunnerService(parts).run({
       target: 'fake',
       scenarioPatterns: null,
+      runtime: null,
     });
 
     await expect(running).rejects.toThrow(
@@ -284,6 +293,7 @@ describe('ConformanceRunnerService', () => {
     const running = new ConformanceRunnerService(parts).run({
       target: 'fake',
       scenarioPatterns: null,
+      runtime: null,
     });
 
     await expect(running).rejects.toThrow(ConformanceStoppedException);
@@ -293,7 +303,11 @@ describe('ConformanceRunnerService', () => {
     const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')]);
 
     await expect(
-      new ConformanceRunnerService(parts).run({ target: 'cobol', scenarioPatterns: null }),
+      new ConformanceRunnerService(parts).run({
+        target: 'cobol',
+        scenarioPatterns: null,
+        runtime: null,
+      }),
     ).rejects.toThrow(ConformanceDriverMissingException);
     expect(recorded.builds).toEqual([]);
   });
@@ -306,7 +320,11 @@ describe('ConformanceRunnerService', () => {
       writeFileSync(join(fixtureRoot, directory, 'stale.txt'), 'from the last run');
     }
 
-    await new ConformanceRunnerService(parts).run({ target: 'fake', scenarioPatterns: null });
+    await new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: null,
+      runtime: null,
+    });
 
     expect(existsSync(join(fixtureRoot, 'conformance', 'stale.txt'))).toBe(false);
     expect(existsSync(join(fixtureRoot, 'build', 'stale.txt'))).toBe(false);
@@ -336,6 +354,7 @@ describe('ConformanceRunnerService', () => {
     const report = await new ConformanceRunnerService(parts).run({
       target: 'fake',
       scenarioPatterns: null,
+      runtime: null,
     });
 
     expect(resolveConformanceConcurrency(3)).toBe(2);
@@ -362,6 +381,7 @@ describe('ConformanceRunnerService', () => {
     const report = await new ConformanceRunnerService(parts).run({
       target: 'fake',
       scenarioPatterns: null,
+      runtime: null,
     });
 
     expect(report.results.map((result) => result.id)).toEqual(['a', 'b', 'c', 'd']);
@@ -377,6 +397,7 @@ describe('ConformanceRunnerService', () => {
     const report = await new ConformanceRunnerService(parts).run({
       target: 'fake',
       scenarioPatterns: ['retries/*'],
+      runtime: null,
     });
 
     expect(report.results.map((result) => `${result.row}/${result.id}`)).toEqual([
@@ -399,15 +420,16 @@ describe('ConformanceRunnerService', () => {
     const report = await runner.run({
       target: 'fake',
       scenarioPatterns: ['retry-*', 'timeouts/slow', 'slow'],
+      runtime: null,
     });
 
     expect(report.results.map((result) => result.id)).toEqual(['retry-count', 'slow']);
     await expect(
-      runner.run({ target: 'fake', scenarioPatterns: ['*backoff'] }),
+      runner.run({ target: 'fake', scenarioPatterns: ['*backoff'], runtime: null }),
     ).resolves.toMatchObject({ results: [{ id: 'backoff' }] });
-    await expect(runner.run({ target: 'fake', scenarioPatterns: ['retries*'] })).rejects.toThrow(
-      ScenarioPatternUnmatchedException,
-    );
+    await expect(
+      runner.run({ target: 'fake', scenarioPatterns: ['retries*'], runtime: null }),
+    ).rejects.toThrow(ScenarioPatternUnmatchedException);
   });
 
   it('a pattern matching nothing exits 2', async () => {
@@ -419,6 +441,7 @@ describe('ConformanceRunnerService', () => {
     const running = new ConformanceRunnerService(parts).run({
       target: 'fake',
       scenarioPatterns: ['missing', 'second', 'gone/*', 'missing'],
+      runtime: null,
     });
 
     await expect(running).rejects.toThrow(ScenarioPatternUnmatchedException);
@@ -439,6 +462,7 @@ describe('ConformanceRunnerService', () => {
     const report = await new ConformanceRunnerService(parts).run({
       target: 'fake',
       scenarioPatterns: null,
+      runtime: null,
     });
 
     expect(report.results.every((result) => result.isPassed)).toBe(true);
@@ -460,13 +484,85 @@ describe('ConformanceRunnerService', () => {
     });
     const runner = new ConformanceRunnerService(parts);
 
-    const unfiltered = await runner.run({ target: 'fake', scenarioPatterns: null });
-    const filtered = await runner.run({ target: 'fake', scenarioPatterns: ['client/*'] });
+    const unfiltered = await runner.run({ target: 'fake', scenarioPatterns: null, runtime: null });
+    const filtered = await runner.run({
+      target: 'fake',
+      scenarioPatterns: ['client/*'],
+      runtime: null,
+    });
 
     expect(auditedContractRows).toHaveLength(12);
     expect(auditedContractRows).not.toContain(ContractRow.harness);
     expect(unfiltered.uncoveredRows).toEqual([ContractRow.errors]);
     expect(unfiltered.isFailing).toBe(true);
     expect(filtered).toMatchObject({ uncoveredRows: [], isFailing: false });
+  });
+
+  /**
+   * A stand-in runtime executable: a file named `<name>.exe` in a fresh folder.
+   *
+   * @param name - the runtime's name, which is the file's base name.
+   * @returns the file's path.
+   */
+  function createRuntimeFile(name: string): string {
+    const directory = join(temporaryRoot, `runtime-${name}`);
+    mkdirSync(directory, { recursive: true });
+    const path = join(directory, `${name}.exe`);
+    writeFileSync(path, '');
+    return path;
+  }
+
+  it('the report names runtime and version, and the scenarios run on that executable', async () => {
+    const executable = createRuntimeFile('bun');
+    const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')], {
+      runChildProcess: (request) => {
+        recorded.compiles.push(request);
+        const isVersionAsk = request.command === executable;
+        return Promise.resolve({
+          ...passingChildOutcome,
+          stdout: isVersionAsk ? '1.2.19\n' : '',
+        });
+      },
+    });
+
+    const report = await new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: ['*'],
+      runtime: executable,
+    });
+
+    expect(report.runtime).toBe('bun 1.2.19');
+    expect(recorded.compiles[0]).toMatchObject({ command: executable, args: ['--version'] });
+    expect(recorded.contexts.map((context) => context.executable)).toEqual([executable]);
+  });
+
+  it('--runtime naming a missing file throws ConformanceRuntimeInvalidException before any build', async () => {
+    const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')]);
+    const missing = join(temporaryRoot, 'no-such-runtime.exe');
+
+    const running = new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: null,
+      runtime: missing,
+    });
+
+    await expect(running).rejects.toThrow(ConformanceRuntimeInvalidException);
+    await expect(running).rejects.toThrow(`'${missing}'`);
+    expect(recorded.builds).toEqual([]);
+  });
+
+  it('a runtime whose --version fails throws ConformanceRuntimeInvalidException', async () => {
+    const executable = createRuntimeFile('broken');
+    const { parts } = createParts([createLoadedScenario('first', 'basic')], {
+      runChildProcess: () => Promise.resolve({ ...passingChildOutcome, exitCode: 1 }),
+    });
+
+    await expect(
+      new ConformanceRunnerService(parts).run({
+        target: 'fake',
+        scenarioPatterns: null,
+        runtime: executable,
+      }),
+    ).rejects.toThrow(ConformanceRuntimeInvalidException);
   });
 });

@@ -14,9 +14,8 @@ export interface IConformanceJsonReport {
   /** The target that was run. */
   target: string;
   /**
-   * The runtime the drivers ran on, or `null` for the Node that runs stainlex. Always `null` until
-   * `--runtime` lands (M2b task 84); typed `string | null` now so that change adds a value, not a
-   * type (UNCONFIRMED shape).
+   * The runtime the drivers ran on, as `<name> <--version output>` such as `bun 1.2.19`, or `null`
+   * for the Node that runs stainlex (UNCONFIRMED shape).
    */
   runtime: string | null;
   /** One result per scenario run, in the scenarios' path order. */

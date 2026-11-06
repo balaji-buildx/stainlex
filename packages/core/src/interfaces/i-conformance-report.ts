@@ -6,6 +6,11 @@ import type { ContractRow, IScenarioResult } from '@stainlex/conformance';
 export interface IConformanceReport {
   /** The target that was run. */
   target: string;
+  /**
+   * The runtime the drivers ran on, as `<name> <--version output>` such as `bun 1.2.19`, or `null`
+   * when no `--runtime` was given and they ran on the Node that runs stainlex.
+   */
+  runtime: string | null;
   /** One result per scenario run, in the scenarios' path order. */
   results: IScenarioResult[];
   /**

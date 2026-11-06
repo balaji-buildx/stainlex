@@ -126,7 +126,7 @@ export class DiagnosticsReporterService {
       const jsonReport: IConformanceJsonReport = {
         schemaVersion: cliResultSchemaVersion,
         target: report.target,
-        runtime: null,
+        runtime: report.runtime,
         results: report.results,
         uncoveredRows: report.uncoveredRows,
         isFailing: exitCode === ExitCode.failed,
@@ -135,6 +135,7 @@ export class DiagnosticsReporterService {
       return;
     }
     const lines = [
+      ...(report.runtime === null ? [] : [`runtime ${report.runtime}`]),
       ...report.results.flatMap((result) => this.renderScenarioResult(result)),
       ...report.uncoveredRows.map((row) => `UNCOVERED ${row}`),
       this.renderConformanceSummary(report.results),

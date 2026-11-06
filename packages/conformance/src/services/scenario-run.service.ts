@@ -135,6 +135,7 @@ export class ScenarioRunService {
       directory: context.fixtureDirectory,
       runKey: `${loaded.row}--${loaded.id}`,
       command: context.runCommand,
+      executable: context.executable,
       input: {
         serverOrigin: handle.origin,
         fixtureHostSuffix,

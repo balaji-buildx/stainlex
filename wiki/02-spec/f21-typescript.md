@@ -248,3 +248,9 @@ acceptance 3 (the structural checklist against lithic-node v0.143.0 and anthropi
 status line ("written fresh to lithic-node v0.143.0's public surface"). The layout and the checklist are read
 against Anthropic 0.85.0; the M0 status line records what M0 did and stays as written. Evidence:
 [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2a-runtime-evidence-2026-11-06).
+
+**Status note, 2026-11-07 (M2b task 84, MB-15, D72).** The TypeScript runtime and driver were run on Node
+22.23.4 and Bun 1.2.19 through `stainlex conformance --runtime`: **15/15 scenarios passed on each**, with no
+failure and so no runtime fix needed. Node 18 and Deno are gaps until M3 (D72). The runtime-by-scenario record
+is on [F20](f20-target-contract.md); the matrix covers only the scenarios that exist now (`escapeHatches`,
+`harness`, `serialisation`), and it widens as the M2b feature tasks add the other rows.

@@ -22,6 +22,7 @@ vi.mock('../constants/gap-tolerance.constant.js', async (importOriginal) => ({
 const context: IScenarioRunContext = {
   target: 'typescript',
   fixtureDirectory: '/fixtures/basic',
+  executable: '/runtimes/node',
   runCommand: { command: '/fixtures/basic/build/conformance/src/driver.js', args: [] },
 };
 

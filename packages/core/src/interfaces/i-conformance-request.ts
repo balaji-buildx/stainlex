@@ -9,4 +9,9 @@ export interface IConformanceRequest {
    * Each is matched against `<row>/<id>` and `<id>`; `*` matches any run of characters except `/`.
    */
   scenarioPatterns: readonly string[] | null;
+  /**
+   * The JS runtime executable that runs the drivers (`--runtime`), or `null` for the Node that runs
+   * stainlex. The driver compile always uses stainlex's own Node.
+   */
+  runtime: string | null;
 }

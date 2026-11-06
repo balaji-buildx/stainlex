@@ -1,6 +1,7 @@
 import {
   auditedContractRows,
   ConformanceDriverMissingException,
+  ConformanceRuntimeInvalidException,
   ContractRow,
   type IConformanceReport,
   type IConformanceRequest,
@@ -48,6 +49,7 @@ function createPassedResult(row: ContractRow, id: string): IScenarioResult {
 /** A run that passed every scenario of every audited row. */
 const passingReport: IConformanceReport = {
   target: 'typescript',
+  runtime: null,
   results: auditedContractRows.map((row) => createPassedResult(row, `${row}-1`)),
   uncoveredRows: [],
   isFailing: false,
@@ -56,6 +58,7 @@ const passingReport: IConformanceReport = {
 /** A run with one passing and one failing scenario. */
 const failingReport: IConformanceReport = {
   target: 'typescript',
+  runtime: null,
   results: [
     createPassedResult(ContractRow.retries, 'backoff'),
     {
@@ -73,6 +76,7 @@ const failingReport: IConformanceReport = {
 /** An unfiltered run where every scenario passed but no scenario covers `webhooks`. */
 const uncoveredReport: IConformanceReport = {
   target: 'typescript',
+  runtime: null,
   results: auditedContractRows
     .filter((row) => row !== ContractRow.webhooks)
     .map((row) => createPassedResult(row, `${row}-1`)),
@@ -121,7 +125,7 @@ describe('stainlex conformance', () => {
 
     expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('conformance');
     expect(exitCode).toBe(ExitCode.success);
-    expect(requests).toEqual([{ target: 'typescript', scenarioPatterns: null }]);
+    expect(requests).toEqual([{ target: 'typescript', scenarioPatterns: null, runtime: null }]);
     expect(stdout).toBe(
       [
         ...auditedContractRows.map((row) => `PASS ${row}/${row}-1`),
@@ -135,6 +139,7 @@ describe('stainlex conformance', () => {
   it('--scenario is repeatable and reaches the pipeline in order', async () => {
     const report: IConformanceReport = {
       target: 'typescript',
+      runtime: null,
       results: [createPassedResult(ContractRow.retries, 'backoff')],
       uncoveredRows: [],
       isFailing: false,
@@ -146,7 +151,9 @@ describe('stainlex conformance', () => {
     );
 
     expect(exitCode).toBe(ExitCode.success);
-    expect(requests).toEqual([{ target: 'typescript', scenarioPatterns: ['retries/*', 'slow'] }]);
+    expect(requests).toEqual([
+      { target: 'typescript', scenarioPatterns: ['retries/*', 'slow'], runtime: null },
+    ]);
     expect(stdout).toBe('PASS retries/backoff\n1 passed, 0 failed; rows covered 1/12\n');
   });
 
@@ -190,6 +197,36 @@ describe('stainlex conformance', () => {
     expect(helpText).toContain('* matches any run of characters except /');
     expect(helpText).toContain('(default: every scenario, with the row audit)');
     expect(helpText).not.toContain('(default: [])');
+  });
+
+  it('--runtime reaches the pipeline, and the report names the runtime', async () => {
+    const report: IConformanceReport = { ...passingReport, runtime: 'bun 1.2.19' };
+
+    const pretty = await runCli(
+      ['conformance', '--target', 'typescript', '--runtime', '/tools/bun.exe'],
+      report,
+    );
+    const json = await runCli(
+      ['conformance', '--target', 'typescript', '--runtime', '/tools/bun.exe', '--format', 'json'],
+      report,
+    );
+
+    expect(pretty.requests).toEqual([
+      { target: 'typescript', scenarioPatterns: null, runtime: '/tools/bun.exe' },
+    ]);
+    expect(pretty.stdout.split('\n')[0]).toBe('runtime bun 1.2.19');
+    expect(JSON.parse(json.stdout)).toMatchObject({ runtime: 'bun 1.2.19' });
+  });
+
+  it('--runtime with a missing file exits 2', async () => {
+    const { exitCode, stdout, stderr } = await runCli(
+      ['conformance', '--target', 'typescript', '--runtime', '/tools/missing.exe'],
+      new ConformanceRuntimeInvalidException('/tools/missing.exe', 'no such file'),
+    );
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stdout).toBe('');
+    expect(stderr).toContain("error: The conformance runtime '/tools/missing.exe'");
   });
 
   it('--target is required', async () => {

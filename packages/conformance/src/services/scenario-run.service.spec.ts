@@ -24,6 +24,7 @@ type FakeDriverRun = Mock<IDriverRunner['run']>;
 const context: IScenarioRunContext = {
   target: 'typescript',
   fixtureDirectory: '/fixtures/basic',
+  executable: '/runtimes/node',
   runCommand: { command: '/fixtures/basic/build/conformance/src/driver.js', args: [] },
 };
 
@@ -159,6 +160,7 @@ describe('ScenarioRunService', () => {
       directory: '/fixtures/basic',
       runKey: 'harness--smoke',
       command: context.runCommand,
+      executable: '/runtimes/node',
       timeoutMs: 60_000,
     });
   });

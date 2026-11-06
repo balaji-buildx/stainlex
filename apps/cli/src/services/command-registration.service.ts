@@ -110,11 +110,16 @@ export class CommandRegistrationService {
           .argParser((pattern: string, patterns: string[]) => [...patterns, pattern])
           .default([], 'every scenario, with the row audit'),
       )
+      .option(
+        '--runtime <executable>',
+        "the JS runtime that runs the drivers (default: stainlex's own Node)",
+      )
       .action(async (options: IConformanceCommandOptions, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();
         const report = await commandRun.stainlexCore.runConformance({
           target: options.target,
           scenarioPatterns: options.scenario.length === 0 ? null : options.scenario,
+          runtime: options.runtime ?? null,
         });
         commandRun.exitCode = this.exitCodeService.resolveConformanceExitCode(report);
         this.diagnosticsReporterService.reportConformance(report, format, commandRun.exitCode);

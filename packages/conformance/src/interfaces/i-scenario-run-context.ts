@@ -8,6 +8,8 @@ export interface IScenarioRunContext {
   target: string;
   /** The built fixture's root, where the driver runs, as an absolute operating-system path. */
   fixtureDirectory: string;
+  /** The JS runtime executable that runs the driver script (see `IDriverRunRequest.executable`). */
+  executable: string;
   /** The driver's run command for that fixture, from `IConformanceDriver.runCommand`. */
   runCommand: IToolCommand;
 }
