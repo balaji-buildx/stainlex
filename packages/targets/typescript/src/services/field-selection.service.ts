@@ -38,7 +38,11 @@ export class FieldSelectionService {
    * @param forcedNames - the wire names filled whatever their presence: a discriminator, or a key
    *   another part of the value already sets.
    * @returns the fields to fill, in the order given, and why no selection satisfies the rules, if
-   *   none does; the fields of the first rule are returned with a refusal.
+   *   none does; the fields of the first rule are returned with a refusal. In the test with optional
+   *   fields, a field the keywords need (one the test with only required fields fills: a chosen
+   *   alternative, or one that reaches `minProperties`) is returned with `isRequired` set, so a
+   *   value it holds with no valid derivation blocks the object instead of being left out of it
+   *   (D4 review M2).
    */
   selectFields<TField extends ITestField>(
     fields: readonly TField[],
@@ -56,7 +60,31 @@ export class FieldSelectionService {
       return { fields: base, refusal: null, isOmittable: false };
     }
     const selection = this.applyConstraints(fields, base, constraints, forcedNames);
-    return selection.refusal === null ? selection : { ...selection, fields: base };
+    if (selection.refusal !== null) {
+      return { ...selection, fields: base };
+    }
+    return includesOptional
+      ? {
+          ...selection,
+          fields: this.markNeeded(selection.fields, fields, constraints, forcedNames),
+        }
+      : selection;
+  }
+
+  /**
+   * Sets `isRequired` on each selected field the test with only required fields also fills, which
+   * the object's keywords need whatever the test.
+   */
+  private markNeeded<TField extends ITestField>(
+    selected: readonly TField[],
+    fields: readonly TField[],
+    constraints: IObjectConstraintsModel,
+    forcedNames: readonly string[],
+  ): TField[] {
+    const needed = this.selectFields(fields, constraints, false, forcedNames).fields;
+    return selected.map((field) =>
+      needed.includes(field) && !field.isRequired ? { ...field, isRequired: true } : field,
+    );
   }
 
   /**

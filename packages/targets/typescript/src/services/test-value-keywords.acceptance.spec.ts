@@ -777,3 +777,29 @@ describe('a oneOf value judged exclusive only by an entry pruning removes (D4 re
     expect(refusals).toEqual([]);
   });
 });
+
+describe('a field kept only for an object keyword, whose value has none (D4 review M2)', () => {
+  const omittedValue = '{ type: object, minProperties: 2, properties: { m: { type: string } } }';
+
+  it('blocks its object rather than leaving the object below minProperties', async () => {
+    const { text } = await renderBodyValue(
+      ['type: object', 'minProperties: 1', `properties: { a: ${omittedValue} }`],
+      true,
+    );
+
+    expect(text).toBeNull();
+  });
+
+  it('blocks its object rather than leaving the object with no required alternative', async () => {
+    const { text } = await renderBodyValue(
+      [
+        'type: object',
+        `properties: { a: ${omittedValue}, b: { type: string } }`,
+        'oneOf: [{ required: [a] }, { required: [b] }]',
+      ],
+      true,
+    );
+
+    expect(text).toBeNull();
+  });
+});

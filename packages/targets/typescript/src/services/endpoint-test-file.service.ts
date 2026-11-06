@@ -254,11 +254,14 @@ export class EndpointTestFileService {
       method.paramsObjectConstraints,
       context,
     );
-    const fields = paramsFields.filter((parameter) =>
-      parameter.location === ParameterLocation.body
-        ? bodySelection.result.includes(parameter)
-        : context.includesOptional || isParameterRequiredInSignature(parameter),
-    );
+    const fields = paramsFields.flatMap((parameter) => {
+      if (parameter.location === ParameterLocation.body) {
+        return bodySelection.result.filter(({ wireName }) => wireName === parameter.wireName);
+      }
+      return context.includesOptional || isParameterRequiredInSignature(parameter)
+        ? [parameter]
+        : [];
+    });
     const composed = this.testValueService.renderComposedEntries(
       method.paramsComposedModels,
       fields.map(({ name }) => name),

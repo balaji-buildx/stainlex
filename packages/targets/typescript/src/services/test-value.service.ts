@@ -146,7 +146,8 @@ export class TestValueService implements ITestValueRenderer {
    * @param fields - the params object's body fields, in spec order.
    * @param constraints - what the body says of its fields as a whole, `IMethodModel.paramsObjectConstraints`.
    * @param context - whether optional fields are filled, and where a refusal is recorded.
-   * @returns the fields to fill, in the order given; when the refusal is omittable (ruling D2-c),
+   * @returns the fields to fill, in the order given, a field the body's keywords need marked
+   *   `isRequired` (D4 review M2); when the refusal is omittable (ruling D2-c),
    *   the body as the value with no valid derivation that blocks the test (D4).
    * @throws UnwritableSdkModelException when no selection satisfies the body, the refusal is not
    *   omittable, and no finding is being collected.
@@ -168,8 +169,11 @@ export class TestValueService implements ITestValueRenderer {
       [],
     );
     const { testValueFindingService } = this.parts;
-    const names = selection.fields.map(({ wireName }) => wireName);
-    const result = fields.filter(({ wireName }) => names.includes(wireName));
+    const result = fields.flatMap((parameter) => {
+      const field = selection.fields.find(({ wireName }) => wireName === parameter.wireName);
+      const isNeeded = field?.isRequired === true && !isParameterRequiredInSignature(parameter);
+      return field === undefined ? [] : [isNeeded ? { ...parameter, isRequired: true } : parameter];
+    });
     if (selection.refusal !== null && selection.isOmittable) {
       const body = testValueFindingService.toOmittedValue('params', selection.refusal, context);
       return { result, leftOut: [], blocking: [body] };
