@@ -12,8 +12,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import {
-  buildReferencedExtensions,
   findWidgetProperty,
+  referencedExtensionsConfigPath,
+  referencedExtensionsSpecPath,
 } from './referenced-extensions.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 
@@ -171,6 +172,31 @@ async function buildWidgetModel(inclusions: ISpecInclusions = {}): Promise<IMode
       '',
     ].join('\n'),
   );
+  return buildModelFromFiles(specPath, configPath);
+}
+
+/**
+ * Builds the referenced-extensions fixture (M2a task 9) through the real pipeline and writes its
+ * TypeScript SDK.
+ *
+ * @returns the SDK model, the files written and every finding.
+ */
+async function buildReferencedExtensions(): Promise<IBuild> {
+  const built = await buildModelFromFiles(
+    referencedExtensionsSpecPath,
+    referencedExtensionsConfigPath,
+  );
+  return { ...built, files: await typeScriptWriter.write(built.model, context) };
+}
+
+/**
+ * Builds a spec and a config on disk into an SDK model through the real pipeline.
+ *
+ * @param specPath - the spec's path.
+ * @param configPath - the config's path.
+ * @returns the SDK model and every finding.
+ */
+async function buildModelFromFiles(specPath: string, configPath: string): Promise<IModelBuild> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -185,7 +211,7 @@ async function buildWidgetModel(inclusions: ISpecInclusions = {}): Promise<IMode
     collector,
   );
   if (config === null || spec === null) {
-    throw new Error('the widget spec did not load');
+    throw new Error(`the spec ${specPath} did not load`);
   }
   const model = sdkModelBuilderService.build(
     {
