@@ -278,6 +278,111 @@ describe('a query parameter serialised with content (F19)', () => {
   });
 });
 
+describe('query_settings (F19 contracts 1 and 2)', () => {
+  /** The config lines that set both query formats. */
+  const repeatAndDots = ['query_settings:', '  array_format: repeat', '  nested_format: dots'];
+
+  it('query_settings {array_format: repeat, nested_format: dots} gives querySettings {repeat, dots}', async () => {
+    const build = await buildItems([arrayParameter], repeatAndDots);
+
+    expect(build.model.querySettings).toEqual({ arrayFormat: 'repeat', nestedFormat: 'dots' });
+  });
+
+  it('no query_settings gives {comma, brackets}', async () => {
+    const build = await buildItems([arrayParameter]);
+
+    expect(build.model.querySettings).toEqual({ arrayFormat: 'comma', nestedFormat: 'brackets' });
+  });
+
+  it('style form, explode true under repeat raises nothing; under comma raises Parameter/StyleNotHonoured', async () => {
+    const exploded =
+      '{ name: ids, in: query, style: form, explode: true, schema: { type: array, items: { type: string } } }';
+    const underRepeat = await buildItems([exploded], ['query_settings: { array_format: repeat }']);
+    const underComma = await buildItems([exploded], ['query_settings: { array_format: comma }']);
+
+    expect(listStyleFindings(underRepeat)).toEqual([]);
+    expect(listStyleFindings(underComma).map(([severity, pointer]) => [severity, pointer])).toEqual(
+      [['warning', `${firstParameterPointer}/explode`]],
+    );
+  });
+
+  it('style form, explode false under repeat raises Parameter/StyleNotHonoured naming the repeated pairs', async () => {
+    const build = await buildItems(
+      [
+        '{ name: ids, in: query, style: form, explode: false, schema: { type: array, items: { type: string } } }',
+      ],
+      ['query_settings: { array_format: repeat }'],
+    );
+
+    expect(listStyleFindings(build)).toEqual([
+      [
+        'warning',
+        `${firstParameterPointer}/explode`,
+        "The query parameter 'ids' is written style: form, explode: false, which is not honoured: the array is sent as one pair per item (ids=a&ids=b).",
+      ],
+    ]);
+  });
+
+  it('an explicit array style under indices or brackets raises Parameter/StyleNotHonoured at style, naming what is sent', async () => {
+    const formWritten =
+      '{ name: ids, in: query, style: form, explode: false, schema: { type: array, items: { type: string } } }';
+    const underIndices = await buildItems(
+      [formWritten],
+      ['query_settings: { array_format: indices }'],
+    );
+    const underBrackets = await buildItems(
+      [formWritten],
+      ['query_settings: { array_format: brackets }'],
+    );
+
+    expect(listStyleFindings(underIndices)).toEqual([
+      [
+        'warning',
+        `${firstParameterPointer}/style`,
+        "The query parameter 'ids' is written style: form, explode: false, which is not honoured: the array is sent with an index in each key (ids[0]=a&ids[1]=b).",
+      ],
+    ]);
+    expect(listStyleFindings(underBrackets).map(([, , message]) => message)).toEqual([
+      "The query parameter 'ids' is written style: form, explode: false, which is not honoured: the array is sent with [] after each key (ids[]=a&ids[]=b).",
+    ]);
+  });
+
+  it('deepObject under dots raises Parameter/StyleNotHonoured at style; no style raises nothing', async () => {
+    const deepObject = await buildItems(
+      [
+        '{ name: x, in: query, style: deepObject, explode: true, schema: { type: object, additionalProperties: { type: string } } }',
+      ],
+      ['query_settings: { nested_format: dots }'],
+    );
+    const unstyled = await buildItems(
+      ['{ name: x, in: query, schema: { type: object, additionalProperties: { type: string } } }'],
+      ['query_settings: { nested_format: dots }'],
+    );
+
+    expect(listStyleFindings(deepObject)).toEqual([
+      [
+        'warning',
+        `${firstParameterPointer}/style`,
+        "The query parameter 'x' is written style: deepObject, explode: true, which is not honoured: the object is sent as one dotted key per member (x.key=value).",
+      ],
+    ]);
+    expect(listStyleFindings(unstyled)).toEqual([]);
+  });
+
+  it('an explode with no style under dots raises Parameter/StyleNotHonoured at explode', async () => {
+    const build = await buildItems(
+      [
+        '{ name: x, in: query, explode: true, schema: { type: object, additionalProperties: { type: string } } }',
+      ],
+      ['query_settings: { nested_format: dots }'],
+    );
+
+    expect(listStyleFindings(build).map(([, pointer]) => pointer)).toEqual([
+      `${firstParameterPointer}/explode`,
+    ]);
+  });
+});
+
 describe('query_settings (F19, ruling R22)', () => {
   /** Lists each `Config/NotYetHonoured` finding about `query_settings` as severity, key path and message. */
   function listQuerySettingFindings(

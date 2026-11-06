@@ -19,6 +19,8 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { ArrayFormat } from '../enums/array-format.enum.js';
+import { NestedFormat } from '../enums/nested-format.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import { ClientModelService } from './client-model.service.js';
@@ -145,6 +147,7 @@ async function buildClient(
       claimedTypeNames: new Set<string>(),
       endpointsByKey: new Map(),
       specMethodDeclarations: [],
+      querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
     },
     [],
     [],

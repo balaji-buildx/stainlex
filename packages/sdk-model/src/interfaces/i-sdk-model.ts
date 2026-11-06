@@ -3,6 +3,7 @@ import type { IClientModel } from './i-client-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
 import type { IPackageConstantModel } from './i-package-constant-model.js';
 import type { IPaginationSchemeModel } from './i-pagination-scheme-model.js';
+import type { IQuerySettingsModel } from './i-query-settings-model.js';
 import type { IReadmeExampleModel } from './i-readme-example-model.js';
 import type { IResourceModel } from './i-resource-model.js';
 import type { ITargetPackageModel } from './i-target-package-model.js';
@@ -54,4 +55,6 @@ export interface ISdkModel {
    * method returns it (F13). Empty when the config has no `pagination`.
    */
   paginationSchemes: readonly IPaginationSchemeModel[];
+  /** How the SDK encodes its query strings, from `query_settings` with the defaults filled in (F19). */
+  querySettings: IQuerySettingsModel;
 }

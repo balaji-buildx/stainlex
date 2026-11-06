@@ -4,9 +4,11 @@ import {
   type IClientOptionModel,
   type ISdkModel,
   type ISecuritySchemeModel,
+  ArrayFormat,
   CredentialRole,
   defaultInitialisms,
   ModelNamingService,
+  NestedFormat,
   PrimitiveKind,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
@@ -73,6 +75,7 @@ function buildModel(
     docsUrl: null,
     readmeExamples: [],
     paginationSchemes: [],
+    querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
   };
 }
 

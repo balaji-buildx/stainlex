@@ -261,6 +261,21 @@ describe('query style in TypeScript (F19, D41)', () => {
     }
   });
 
+  it('a bracket-named ids[] under comma is the params field ids, sent as ids[] (F19 contract 3)', async () => {
+    const bracketSpecYaml = specYaml.replace('- name: ids', "- name: 'ids[]'");
+    const files = await typeScriptWriter.write(await buildModel(bracketSpecYaml), context);
+    stubServer.reset(() => ({ body: {} }));
+    const generated = await importGeneratedClient<IGeneratedClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+
+    await client.items.list({ ids: ['a', 'b'] });
+
+    expect(stubServer.received.map(({ url }) => url)).toEqual(['/items?ids%5B%5D=a%2Cb']);
+  });
+
   it('a content: text/plain query parameter stays refused', async () => {
     const model = await buildModel(contentTextSpecYaml);
 

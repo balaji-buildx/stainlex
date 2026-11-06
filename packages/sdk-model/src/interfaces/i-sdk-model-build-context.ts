@@ -3,6 +3,7 @@ import type { IConfigDocument, IStainlessConfig } from '@stainlex/config';
 import type { IConfigKeyOrder } from './i-config-key-order.js';
 import type { IEndpoint } from './i-endpoint.js';
 import type { IMethodDeclaration } from './i-method-declaration.js';
+import type { IQuerySettingsModel } from './i-query-settings-model.js';
 import type { ISchemaContext } from './i-schema-context.js';
 
 /**
@@ -37,4 +38,9 @@ export interface ISdkModelBuildContext extends ISchemaContext {
    * against the config (F8): each is mapped after its resource's configured methods.
    */
   specMethodDeclarations: readonly IMethodDeclaration[];
+  /**
+   * How the SDK encodes its query strings, resolved once per build: what a parameter's `style` and
+   * its bracketed name are checked against (F19).
+   */
+  querySettings: IQuerySettingsModel;
 }

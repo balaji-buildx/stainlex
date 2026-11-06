@@ -21,7 +21,9 @@ export {
 export { noValueConstraints } from './constants/no-value-constraints.constant.js';
 export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
+export { ArrayFormat } from './enums/array-format.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
+export { NestedFormat } from './enums/nested-format.enum.js';
 export { PaginationKind } from './enums/pagination-kind.enum.js';
 export { ParameterLocation } from './enums/parameter-location.enum.js';
 export { PrimitiveKind } from './enums/primitive-kind.enum.js';
@@ -56,6 +58,7 @@ export type { IParameterModel } from './interfaces/i-parameter-model.js';
 export type { IPrimitiveTypeReference } from './interfaces/i-primitive-type-reference.js';
 export type { IObjectConstraintsModel } from './interfaces/i-object-constraints-model.js';
 export type { IPropertyModel } from './interfaces/i-property-model.js';
+export type { IQuerySettingsModel } from './interfaces/i-query-settings-model.js';
 export type { IRequiredAlternativesModel } from './interfaces/i-required-alternatives-model.js';
 export type { IResourceModel } from './interfaces/i-resource-model.js';
 export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';

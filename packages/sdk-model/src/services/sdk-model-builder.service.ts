@@ -101,6 +101,7 @@ export class SdkModelBuilderService {
     return {
       ...paged,
       casing: context.casing,
+      querySettings: context.querySettings,
       packageConstants: this.buildPackageConstants(context),
       configuredEndpointCount,
       specHash: this.parts.inputHashService.hashSpecSources(spec.sourceFiles),
@@ -229,6 +230,7 @@ export class SdkModelBuilderService {
       claimedTypeNames,
       reservedTypeNames: source.reservedTypeNames,
       generatedTargets: source.extensionScanTargets.generatedTargets,
+      querySettings: this.parts.parameterSerialisationService.resolveQuerySettings(source.config),
     };
   }
 

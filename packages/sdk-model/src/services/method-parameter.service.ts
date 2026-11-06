@@ -52,6 +52,9 @@ const missingParameterSchema: IOpenApiSchema = { type: 'string' };
  *   method records it as unmodelled rather than dropping part of it (F7, D41). So does an
  *   `x-stainless-empty-object` body, which no writer can send as fields (F19). A body property's
  *   Terraform extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
+ * - A query parameter named with a trailing `[]` loses it from its SDK name, and under the
+ *   `brackets` array format from its wire name too (`ParameterSerialisationService.applyBracketNames`,
+ *   F19 contract 3).
  */
 export class MethodParameterService {
   /**
@@ -81,7 +84,10 @@ export class MethodParameterService {
       source.declaration.body_param_name,
     );
     const parameters = [
-      ...endpoint.parameters.flatMap((parameter) => this.toParameterModel(parameter, context)),
+      ...this.parts.parameterSerialisationService.applyBracketNames(
+        endpoint.parameters.flatMap((parameter) => this.toParameterModel(parameter, context)),
+        context,
+      ),
       ...body.parameters,
     ];
     this.reportBodyParameterName(source, body.bodyParameterName, context);
@@ -262,11 +268,11 @@ export class MethodParameterService {
    * own, else its `content` media type's, else `string` (`Parameter/MissingSchema`).
    *
    * @param entry - the parameter, its `$ref` followed, and its pointer.
-   * @param context - the schema context.
+   * @param context - the build context: the schema context and the query formats sent.
    */
   private toParameterModel(
     entry: IResolvedSpecNode<IOpenApiParameter>,
-    context: ISchemaContext,
+    context: ISdkModelBuildContext,
   ): IParameterModel[] {
     const { specPointer, node } = entry;
     const contentMediaType = this.findContentMediaType(node);

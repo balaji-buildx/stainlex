@@ -1,14 +1,22 @@
+import type { IStainlessConfig } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import {
+  arrayStyleSentByFormat,
   defaultQuerySettings,
   defaultStyleByLocation,
   explodedByDefaultStyles,
-  queryStyleSentByShape,
+  objectStyleSentByFormat,
+  scalarStyleSent,
 } from '../constants/query-style.constant.js';
+import { ArrayFormat } from '../enums/array-format.enum.js';
+import { NestedFormat } from '../enums/nested-format.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { QueryValueShape } from '../enums/query-value-shape.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import type { IQuerySettingsModel } from '../interfaces/i-query-settings-model.js';
 import type { IQueryStyleSent } from '../interfaces/i-query-style-sent.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
 import type { ISchemaFinding } from '../interfaces/i-schema-finding.js';
@@ -26,15 +34,20 @@ const maxUnionDepth = 8;
 /** The code of a `style`, `explode` or `allowReserved` the SDK does not send as written. */
 const styleNotHonoured = 'Parameter/StyleNotHonoured';
 
+/** The suffix a bracket-named query parameter ends in (`ids[]`, F19 contract 3). */
+const bracketSuffix = '[]';
+
 /**
- * Reports every parameter `style`, `explode` and `allowReserved` the SDK does not send as written,
- * and every `query_settings` value it does not honour (F19, D41; P1).
+ * Resolves `query_settings`, reports every parameter `style`, `explode` and `allowReserved` the SDK
+ * does not send as written, and names bracket-named query parameters (F19, D41; P1).
  *
  * @remarks
  * Whether Stainless reads `style` and `explode` is UNCONFIRMED (Q22): no source mentions them, and
- * its query encoding is described only by `query_settings`. So a query value is sent as
- * Stainless's defaults send it, an array comma separated and an object as `metadata[key]=v`, and a
- * declaration that says the same, or none at all, raises nothing. Any other explicit `style` and
+ * its query encoding is described only by `query_settings`. So a query value is sent as the
+ * configured format sends it (an array comma separated and an object as `metadata[key]=v` by
+ * default), and a declaration that says the same, or none at all, raises nothing. The `indices` and
+ * `brackets` array formats and the `dots` nested format have no OpenAPI style, so any written
+ * `style` or `explode` on such a value differs. Any other explicit `style` and
  * `explode` raises `Parameter/StyleNotHonoured` at the key that differs, saying what is sent instead.
  * A union is read by the shapes of its variants (`null` ones dropped): one shape reads as that
  * shape, and a mix agrees with a declaration that matches any of its shapes. A `deepObject` with no
@@ -55,18 +68,33 @@ export class ParameterSerialisationService {
   ) {}
 
   /**
+   * Resolves `query_settings` with Stainless's defaults, `comma` and `brackets`, filled in
+   * (CR:114-115). (F19 contracts 1 and 2).
+   *
+   * @param config - the validated config.
+   * @returns the query formats the SDK sends.
+   */
+  resolveQuerySettings(config: IStainlessConfig): IQuerySettingsModel {
+    const { array_format: arrayFormat, nested_format: nestedFormat } = config.query_settings ?? {};
+    return {
+      arrayFormat: arrayFormat === undefined ? ArrayFormat.comma : ArrayFormat[arrayFormat],
+      nestedFormat: nestedFormat === undefined ? NestedFormat.brackets : NestedFormat[nestedFormat],
+    };
+  }
+
+  /**
    * Reports the part of a parameter's serialisation declaration that is not honoured.
    *
    * @param entry - the parameter, its `$ref` followed, and its pointer.
    * @param schema - the schema that types it, its `$ref`s followed, or `null` when it dangles.
    * @param location - where the parameter travels.
-   * @param context - the spec and the collector.
+   * @param context - the spec, the collector and the query formats sent.
    */
   reportStyle(
     entry: IResolvedSpecNode<IOpenApiParameter>,
     schema: IOpenApiSchema | null,
     location: ParameterLocation,
-    context: ISpecContext,
+    context: ISdkModelBuildContext,
   ): void {
     if (entry.node.content !== undefined && entry.node.schema === undefined) {
       return;
@@ -77,6 +105,46 @@ export class ParameterSerialisationService {
     }
     this.reportAllowReserved(entry, context);
     this.reportQueryStyle(entry, this.classifyShapes(schema, context, 0), context);
+  }
+
+  /**
+   * Names one method's bracket-named query parameters (`ids[]`, F19 contract 3). The SDK name loses
+   * its trailing `[]` under every format. Under the `brackets` array format the wire name loses it
+   * too, because the runtime adds it back (`Parameter/NameHasBrackets`, Note); under any other the
+   * wire name is kept as written (`Parameter/BracketsFormatNotSet`, Warning). Under `brackets`, an
+   * array query parameter without `[]` beside one with it is `Parameter/MissingBrackets` (Error).
+   *
+   * @remarks
+   * When Stainless raises each code is UNCONFIRMED: S9 names the codes only (D38). A string
+   * `x-stainless-param` still names the SDK field.
+   *
+   * @param parameters - one method's spec parameters, in spec order.
+   * @param context - the spec, the collector and the query formats sent.
+   * @returns the parameters, bracket-named ones renamed.
+   */
+  applyBracketNames(
+    parameters: readonly IParameterModel[],
+    context: ISdkModelBuildContext,
+  ): IParameterModel[] {
+    const isBracketsFormat = context.querySettings.arrayFormat === ArrayFormat.brackets;
+    const bracketed = parameters.filter((parameter) => this.isBracketNamed(parameter));
+    const [firstBracketed] = bracketed;
+    const named = parameters.map((parameter) => {
+      if (!bracketed.includes(parameter)) {
+        return parameter;
+      }
+      this.reportBracketName(parameter, isBracketsFormat, context);
+      const bareName = parameter.wireName.slice(0, -bracketSuffix.length);
+      return {
+        ...parameter,
+        name: parameter.name === parameter.wireName ? bareName : parameter.name,
+        wireName: isBracketsFormat ? bareName : parameter.wireName,
+      };
+    });
+    if (isBracketsFormat && firstBracketed !== undefined) {
+      this.reportMissingBrackets(parameters, firstBracketed.wireName, context);
+    }
+    return named;
   }
 
   /**
@@ -168,10 +236,10 @@ export class ParameterSerialisationService {
   private reportQueryStyle(
     entry: IResolvedSpecNode<IOpenApiParameter>,
     shapes: readonly QueryValueShape[],
-    context: ISpecContext,
+    context: ISdkModelBuildContext,
   ): void {
     const { node, specPointer } = entry;
-    const sentForShapes = shapes.flatMap((shape) => queryStyleSentByShape.get(shape) ?? []);
+    const sentForShapes = shapes.map((shape) => this.findStyleSent(shape, context.querySettings));
     const keyNames = sentForShapes.map((sent) => this.findDifferingKey(node, sent));
     const [keyName] = keyNames;
     if (keyName === undefined || keyNames.includes(null)) {
@@ -192,8 +260,9 @@ export class ParameterSerialisationService {
   /**
    * Finds the key of a query parameter's declaration that differs from what is sent.
    *
-   * @returns `style` when the style differs; otherwise what the `explode` check finds; `null` when
-   *   neither key is written or what is written says what is sent.
+   * @returns `style` when the style differs, or is written where no style says what is sent;
+   *   otherwise what the `explode` check finds; `null` when neither key is written or what is
+   *   written says what is sent.
    */
   private findDifferingKey(
     node: IOpenApiParameter,
@@ -201,6 +270,9 @@ export class ParameterSerialisationService {
   ): 'style' | 'explode' | null {
     if (node.style === undefined && node.explode === undefined) {
       return null;
+    }
+    if (sent.style === null) {
+      return node.style === undefined ? 'explode' : 'style';
     }
     if ((node.style ?? 'form') !== sent.style) {
       return 'style';
@@ -242,6 +314,84 @@ export class ParameterSerialisationService {
       message: `The ${location} parameter '${node.name ?? ''}' is written style: ${node.style}, which is not honoured: it is sent as style: ${defaultStyle ?? ''}, OpenAPI's default for a ${location} parameter.`,
       fix: `Use style: ${defaultStyle ?? ''}, or leave style out.`,
     });
+  }
+
+  /** Finds what the SDK sends for one shape of query value under the configured formats. */
+  private findStyleSent(
+    shape: QueryValueShape,
+    querySettings: IQuerySettingsModel,
+  ): IQueryStyleSent {
+    if (shape === QueryValueShape.array) {
+      return arrayStyleSentByFormat.get(querySettings.arrayFormat) ?? scalarStyleSent;
+    }
+    return shape === QueryValueShape.object
+      ? (objectStyleSentByFormat.get(querySettings.nestedFormat) ?? scalarStyleSent)
+      : scalarStyleSent;
+  }
+
+  /** Whether a parameter is a query parameter whose wire name ends in `[]`. */
+  private isBracketNamed(parameter: IParameterModel): boolean {
+    return (
+      parameter.location === ParameterLocation.query && parameter.wireName.endsWith(bracketSuffix)
+    );
+  }
+
+  /**
+   * Raises `Parameter/NameHasBrackets` (Note) under the `brackets` array format, else
+   * `Parameter/BracketsFormatNotSet` (Warning), at a bracket-named parameter's name.
+   */
+  private reportBracketName(
+    parameter: IParameterModel,
+    isBracketsFormat: boolean,
+    context: ISdkModelBuildContext,
+  ): void {
+    const { wireName, specPointer } = parameter;
+    const bareName = wireName.slice(0, -bracketSuffix.length);
+    const jsonPointer = `${specPointer}/name`;
+    if (isBracketsFormat) {
+      this.schemaDiagnosticService.report(context, {
+        code: 'Parameter/NameHasBrackets',
+        severity: DiagnosticSeverity.note,
+        message: `The query parameter '${wireName}' ends in [], which the brackets array format adds: the SDK names it '${bareName}' and sends ${bareName}[]=a&${bareName}[]=b.`,
+        jsonPointer,
+        fix: `Name the parameter '${bareName}'.`,
+      });
+      return;
+    }
+    this.schemaDiagnosticService.report(context, {
+      code: 'Parameter/BracketsFormatNotSet',
+      severity: DiagnosticSeverity.warning,
+      message: `The query parameter '${wireName}' ends in [], but query_settings.array_format is ${context.querySettings.arrayFormat}, not brackets: the SDK names it '${bareName}' and sends it as '${wireName}', as written.`,
+      jsonPointer,
+      fix: `Set query_settings.array_format: brackets, or name the parameter '${bareName}'.`,
+    });
+  }
+
+  /**
+   * Raises `Parameter/MissingBrackets` (Error) at each array query parameter of a method without
+   * `[]` in its name, when another of its query parameters has it.
+   */
+  private reportMissingBrackets(
+    parameters: readonly IParameterModel[],
+    bracketedName: string,
+    context: ISdkModelBuildContext,
+  ): void {
+    for (const { wireName, specPointer, location, type } of parameters) {
+      const isBareArray =
+        location === ParameterLocation.query &&
+        type.kind === TypeReferenceKind.array &&
+        !wireName.endsWith(bracketSuffix);
+      if (!isBareArray) {
+        continue;
+      }
+      this.schemaDiagnosticService.report(context, {
+        code: 'Parameter/MissingBrackets',
+        severity: DiagnosticSeverity.error,
+        message: `The array query parameter '${wireName}' has no [] in its name, but '${bracketedName}' beside it does: under the brackets array format both are sent with [] (${wireName}[]=a).`,
+        jsonPointer: `${specPointer}/name`,
+        fix: `Name the parameter '${wireName}[]', as '${bracketedName}' is.`,
+      });
+    }
   }
 
   /** Raises one `Parameter/StyleNotHonoured` Warning at a pointer, once per build. */

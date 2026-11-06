@@ -15,6 +15,8 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
+import { ArrayFormat } from '../enums/array-format.enum.js';
+import { NestedFormat } from '../enums/nested-format.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
@@ -119,6 +121,7 @@ async function loadContext(
     keyOrder: new ConfigKeyOrderService(keyPathService).index(configDocument.positions),
     endpointsByKey: new Map(),
     specMethodDeclarations: [],
+    querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
     declaredModelNames: new Set(),
     claimedTypeNames: new Set(),
     collector,
@@ -538,5 +541,108 @@ describe('MethodParameterService, header and path presence (F19)', () => {
         .filter(({ code }) => code === 'Parameter/PathIsNullable')
         .map(({ severity }) => severity),
     ).toEqual([DiagnosticSeverity.note]);
+  });
+});
+
+describe('MethodParameterService, bracket-named query parameters (F19 contract 3)', () => {
+  /** The pointer of the `n`th parameter of `get /items`. */
+  const parameterPointer = (index: number): string => `/paths/~1items/get/parameters/${index}`;
+
+  /** An array query parameter of the given wire name. */
+  const arrayQuery = (name: string): string =>
+    `{ name: '${name}', in: query, schema: { type: array, items: { type: string } } }`;
+
+  /**
+   * Builds `get /items` with the given parameters (YAML flow mappings) under the given
+   * `array_format`, or none.
+   */
+  function buildItems(
+    parameterLines: readonly string[],
+    arrayFormat?: string,
+  ): Promise<IInlineBuild> {
+    const specYaml = [
+      'openapi: 3.1.0',
+      'info: { title: Items API, version: 1.0.0 }',
+      'paths:',
+      '  /items:',
+      '    get:',
+      '      parameters:',
+      ...parameterLines.map((line) => `        - ${line}`),
+      "      responses: { '204': { description: ok } }",
+    ].join('\n');
+    const configYaml = [
+      'organization: { name: acme }',
+      'environments: { production: https://api.acme.example }',
+      ...(arrayFormat === undefined ? [] : [`query_settings: { array_format: ${arrayFormat} }`]),
+      'resources:',
+      '  items:',
+      '    methods:',
+      '      list: get /items',
+      '',
+    ].join('\n');
+    return buildInlineSdkModel(specYaml, configYaml);
+  }
+
+  /** Lists each parameter of `items.list` as its SDK name and wire name. */
+  function listNames(build: IInlineBuild): Array<[string, string]> {
+    return (build.model.resources[0]?.methods[0]?.parameters ?? []).map(({ name, wireName }) => [
+      name,
+      wireName,
+    ]);
+  }
+
+  /** Lists each bracket finding as code, severity and spec pointer. */
+  function listBracketFindings(build: IInlineBuild): Array<[string, string, string | undefined]> {
+    return build.diagnostics
+      .filter(({ code }) => code.includes('Brackets'))
+      .map(({ code, severity, location }) => [code, severity, location.spec?.jsonPointer]);
+  }
+
+  it('ids[] under brackets is named ids and raises one Parameter/NameHasBrackets (Note)', async () => {
+    const build = await buildItems([arrayQuery('ids[]')], 'brackets');
+
+    expect(listNames(build)).toEqual([['ids', 'ids']]);
+    expect(listBracketFindings(build)).toEqual([
+      ['Parameter/NameHasBrackets', 'note', `${parameterPointer(0)}/name`],
+    ]);
+  });
+
+  it('ids[] beside tags under brackets raises Parameter/MissingBrackets (Error) at tags', async () => {
+    const build = await buildItems([arrayQuery('ids[]'), arrayQuery('tags')], 'brackets');
+
+    expect(listNames(build)).toEqual([
+      ['ids', 'ids'],
+      ['tags', 'tags'],
+    ]);
+    expect(listBracketFindings(build)).toEqual([
+      ['Parameter/MissingBrackets', 'error', `${parameterPointer(1)}/name`],
+      ['Parameter/NameHasBrackets', 'note', `${parameterPointer(0)}/name`],
+    ]);
+  });
+
+  it('tags alone under brackets raises nothing: there is no bracketed name to differ from', async () => {
+    const build = await buildItems([arrayQuery('tags')], 'brackets');
+
+    expect(listBracketFindings(build)).toEqual([]);
+  });
+
+  it('ids[] under comma raises Parameter/BracketsFormatNotSet (Warning), and the wire name stays ids[]', async () => {
+    const build = await buildItems([arrayQuery('ids[]')]);
+
+    expect(listNames(build)).toEqual([['ids', 'ids[]']]);
+    expect(listBracketFindings(build)).toEqual([
+      ['Parameter/BracketsFormatNotSet', 'warning', `${parameterPointer(0)}/name`],
+    ]);
+  });
+
+  it('an x-stainless-param name on ids[] still names the SDK field', async () => {
+    const build = await buildItems(
+      [
+        "{ name: 'ids[]', in: query, x-stainless-param: id_list, schema: { type: array, items: { type: string } } }",
+      ],
+      'brackets',
+    );
+
+    expect(listNames(build)).toEqual([['id_list', 'ids']]);
   });
 });
