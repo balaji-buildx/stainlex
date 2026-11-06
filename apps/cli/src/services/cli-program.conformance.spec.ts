@@ -1,10 +1,12 @@
 import {
   auditedContractRows,
+  ConformanceDriverMissingException,
   ContractRow,
   type IConformanceReport,
   type IConformanceRequest,
   type IScenarioResult,
   type IStainlexCore,
+  ScenarioInvalidException,
   ScenarioPatternUnmatchedException,
 } from '@stainlex/core';
 import { Ajv } from 'ajv';
@@ -129,7 +131,8 @@ describe('stainlex conformance', () => {
     );
   });
 
-  it('--scenario retries/* runs only that row', async () => {
+  // The filtering itself is the core runner spec's `--scenario retries/* runs only that row`.
+  it('--scenario is repeatable and reaches the pipeline in order', async () => {
     const report: IConformanceReport = {
       target: 'typescript',
       results: [createPassedResult(ContractRow.retries, 'backoff')],
@@ -156,6 +159,37 @@ describe('stainlex conformance', () => {
     expect(exitCode).toBe(ExitCode.usage);
     expect(stdout).toBe('');
     expect(stderr).toContain("error: No conformance scenario matches 'nope'.");
+  });
+
+  it.each([
+    ['an unknown target', new ConformanceDriverMissingException('cobol', ['typescript'])],
+    [
+      'an invalid scenario',
+      new ScenarioInvalidException(
+        { file: 'packages/conformance/scenarios/retries/broken.yml', line: 3, column: 1 },
+        'the fixture is missing',
+      ),
+    ],
+  ])('%s exits 2 with the reason on stderr', async (_name, error) => {
+    const { exitCode, stdout, stderr } = await runCli(
+      ['conformance', '--target', 'typescript'],
+      error,
+    );
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(`error: ${error.message}\n`);
+  });
+
+  it('--help states the MB-14 pattern rule and what no --scenario means', async () => {
+    const { exitCode, stdout } = await runCli(['conformance', '--help']);
+    // Commander wraps help at the terminal width, so the words are compared without the wrapping.
+    const helpText = stdout.replaceAll(/\s+/g, ' ');
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(helpText).toContain('* matches any run of characters except /');
+    expect(helpText).toContain('(default: every scenario, with the row audit)');
+    expect(helpText).not.toContain('(default: [])');
   });
 
   it('--target is required', async () => {

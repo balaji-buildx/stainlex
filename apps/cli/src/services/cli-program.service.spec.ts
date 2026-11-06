@@ -20,7 +20,7 @@ import {
   FailOnThreshold,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
-import { Ajv } from 'ajv';
+import { Ajv, type SchemaObject } from 'ajv';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -307,6 +307,20 @@ describe('CliProgramService', () => {
     expect(config.reporter.stdout).toBe(`${JSON.stringify(fakeConfigSchema, null, 2)}\n`);
     expect(result.exitCode).toBe(ExitCode.success);
     expect(result.reporter.stdout).toBe(`${JSON.stringify(resultSchema, null, 2)}\n`);
+  });
+
+  it('schema --result keeps $schema and title at its root only: draft-07 forbids $schema in a subschema', async () => {
+    const { reporter } = await runCli(['schema', '--result']);
+
+    const printed = JSON.parse(reporter.stdout) as SchemaObject;
+    const members = printed.anyOf as SchemaObject[];
+
+    expect(printed.$schema).toBe('http://json-schema.org/draft-07/schema#');
+    expect(members).toHaveLength(2);
+    for (const member of members) {
+      expect(member).not.toHaveProperty('$schema');
+      expect(member).not.toHaveProperty('title');
+    }
   });
 
   it('spec --transformed prints the document as JSON under --format json, and the diagnostics on stderr', async () => {

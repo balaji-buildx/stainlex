@@ -105,10 +105,10 @@ export class CommandRegistrationService {
       .addOption(
         new Option(
           '--scenario <pattern>',
-          'run only the scenarios matching <row>/<id> or <id>; * matches any run except /; repeatable',
+          'run only the scenarios matching <row>/<id> or <id>; * matches any run of characters except /; repeatable',
         )
           .argParser((pattern: string, patterns: string[]) => [...patterns, pattern])
-          .default([]),
+          .default([], 'every scenario, with the row audit'),
       )
       .action(async (options: IConformanceCommandOptions, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();

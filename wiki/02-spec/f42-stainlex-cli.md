@@ -224,6 +224,27 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   an existing SDK repository is [F37](f37-custom-code-preservation.md). This contract may be relaxed,
   for example by tolerating a known list of tool output; that decision is pending.
 
+**Status note, 2026-11-07 (M2b task 83, MB-14).** The **Built** list above gains `conformance`, which no
+longer answers "lands in phase N".
+- **`stainlex conformance --target <t> [--scenario <pattern>]...`** runs the [F20](f20-target-contract.md)
+  scenarios against a target's conformance driver. `--scenario` is repeatable; each pattern is matched
+  against `<row>/<id>` and `<id>`, and `*` matches any run of characters except `/`.
+- **Row audit.** A run with no `--scenario` audits every contract row except `harness`: each with no
+  passing scenario is listed in `uncoveredRows` and fails the run.
+- **Exit codes.** `0` everything passed; `1` a failed scenario or an uncovered row; `2` an unknown target
+  (`conformanceDriverMissing`), an invalid scenario (`scenarioInvalid`) or a pattern matching nothing
+  (`scenarioPatternUnmatched`); `3` internal. As for the other commands, a failure that exits `2` prints
+  no JSON document, only a message on stderr.
+- **Output.** `pretty` prints one `PASS` or `FAIL <row>/<id>` line per scenario, each failure indented
+  below it, one `UNCOVERED <row>` line per uncovered row, then `N passed, M failed; rows covered k/12`.
+  `--format json` prints `{ schemaVersion, target, runtime, results, uncoveredRows, isFailing }`;
+  `runtime` is `null` until `--runtime` lands (M2b task 84, UNCONFIRMED shape).
+- **`stainlex schema --result`** now prints `resultSchema` (`apps/cli/src/schemas/result.schema.ts`): an
+  `anyOf` of the build and lint result schema (`cli-result.schema.ts`) and the conformance result schema
+  (`conformance-result.schema.ts`), each without its own `$schema` and `title`. Every build and lint
+  result that validated before still validates, so the result schema stays at version `1`. The form is
+  UNCONFIRMED: the plan says only that the conformance schema is registered for `schema --result`.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
