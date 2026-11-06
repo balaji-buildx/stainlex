@@ -118,6 +118,7 @@ export class EnumModelService {
         format: null,
         constraints: null,
         isNullable,
+        isRecursionCut: false,
       };
     }
     const [onlyValue] = scalarValues;

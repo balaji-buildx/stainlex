@@ -87,6 +87,7 @@ const text = (
     pattern,
   },
   isNullable: false,
+  isRecursionCut: false,
 });
 
 /** A property of the type given. */
@@ -157,6 +158,7 @@ const integer: TypeReference = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 
 /** A string no value can be derived for: its pattern holds a lookahead. */
@@ -174,6 +176,7 @@ const refusedText: IPrimitiveTypeReference = {
     pattern: '^(?=a)b$',
   },
   isNullable: false,
+  isRecursionCut: false,
 };
 
 /** An object whose one required property, `child`, is of the type given. */

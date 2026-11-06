@@ -1,0 +1,181 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import type { ITargetWarning, IUnwritableShape } from '@stainlex/writer-kit';
+import { describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+
+/** A config of one resource, `tails`, whose `create` posts to `/tails` and `update` puts to it. */
+const configYaml = [
+  'organization: { name: acme }',
+  'environments: { production: https://api.acme.example }',
+  'targets:',
+  '  typescript: { package_name: acme }',
+  'resources:',
+  '  tails:',
+  '    methods:',
+  '      create: post /tails',
+  '      update: put /tails',
+  '',
+].join('\n');
+
+/** What the writer gives for a spec: the tails test file, its warnings and its shapes. */
+interface IWrittenTailsTests {
+  /** The text of `tails.test.ts`. */
+  tests: string;
+  /** The `Test/ValueOmitted` warnings of `ITargetWriter.inspect`. */
+  warnings: readonly ITargetWarning[];
+  /** The shapes of `ITargetWriter.inspect`. */
+  shapes: readonly IUnwritableShape[];
+}
+
+/**
+ * Builds the SDK model of a spec written inline through the real pipeline, with the tails config.
+ *
+ * @param specYaml - the whole spec.
+ * @returns the SDK model.
+ */
+async function buildTailsModel(specYaml: string): Promise<ISdkModel> {
+  const directory = mkdtempSync(join(tmpdir(), 'stainlex-test-omissions-'));
+  const specPath = join(directory, 'openapi.yml');
+  const configPath = join(directory, 'stainless.yml');
+  writeFileSync(specPath, specYaml);
+  writeFileSync(configPath, configYaml);
+  try {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const configDocument = configModule.configLoaderService.load(configPath, collector);
+    const config = configModule.configValidationService.validate(configDocument, collector);
+    const spec = await openapiModule.specLoaderService.load(
+      {
+        specPaths: [specPath],
+        allowRemoteRefs: false,
+        readPaths: [],
+        transforms: [],
+        configPositions: null,
+      },
+      collector,
+    );
+    if (config === null || spec === null) {
+      throw new Error('the inline spec or config did not load');
+    }
+    return sdkModelBuilderService.build(
+      {
+        spec,
+        configDocument,
+        config,
+        editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+        extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+        reservedTypeNames: [],
+      },
+      collector,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+/** Writes the SDK for a spec and returns the tails test file, the warnings and the shapes. */
+async function writeTailsTests(specYaml: string): Promise<IWrittenTailsTests> {
+  const model = await buildTailsModel(specYaml);
+  const { typeScriptWriter } = createTypescriptModule();
+  const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+  return {
+    tests: files.find(({ path }) => path.endsWith('tails.test.ts'))?.content ?? '',
+    ...typeScriptWriter.inspect(model),
+  };
+}
+
+/** The pointer of a `tails` body property, for the operation given. */
+const bodyPointer = (operation: string, wireName: string): string =>
+  `/paths/~1tails/${operation}/requestBody/content/application~1json/schema/properties/${wireName}`;
+
+describe('a recursive schema that is not a model, cut where it recurs (ruling D1-a)', () => {
+  /**
+   * `filters` is the benchmark's live-tail shape: a list of `FilterNode`, a union of a group that
+   * lists `FilterNode` again and a leaf. `chain` is an object that requires itself, optional in the
+   * `post` body and required in the `put` body.
+   */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              properties:',
+    "                filters: { type: array, items: { $ref: '#/components/schemas/FilterNode' } }",
+    "                chain: { $ref: '#/components/schemas/Chain' }",
+    "      responses: { '204': { description: Done. } }",
+    '    put:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [chain]',
+    "              properties: { chain: { $ref: '#/components/schemas/Chain' } }",
+    "      responses: { '204': { description: Done. } }",
+    'components:',
+    '  schemas:',
+    '    FilterNode:',
+    '      anyOf:',
+    '        - type: object',
+    '          required: [kind, filters]',
+    '          properties:',
+    '            kind: { type: string, enum: [group] }',
+    "            filters: { type: array, minItems: 1, items: { $ref: '#/components/schemas/FilterNode' } }",
+    "        - $ref: '#/components/schemas/FilterLeaf'",
+    '    FilterLeaf:',
+    '      type: object',
+    '      properties: { key: { type: string } }',
+    '    Chain:',
+    '      type: object',
+    '      required: [next]',
+    "      properties: { next: { $ref: '#/components/schemas/Chain' } }",
+  ].join('\n');
+
+  it('takes the next union variant, leaves an optional holder out, skips a test that requires one, and warns of each', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain("await client.tails.create({ filters: [{ key: 'key' }] });");
+    expect(tests).not.toContain("'filters'");
+    expect(tests).toContain(
+      [
+        '  // skipped: next is a recursive schema cut where it recurs',
+        "  test.skip('update: only required params', async () => {});",
+      ].join('\n'),
+    );
+    const reason = 'next is a recursive schema cut where it recurs';
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: bodyPointer('post', 'chain'),
+        description: `parameter chain of method tails.create: chain is left out of the test with optional params, because ${reason}`,
+      },
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: bodyPointer('put', 'chain'),
+        description: `parameter chain of method tails.update: the test is skipped, because ${reason}`,
+      },
+    ]);
+  });
+});

@@ -12,6 +12,7 @@ const plain: Parameters<typeof isParamsField>[0] = {
     format: null,
     constraints: null,
     isNullable: false,
+    isRecursionCut: false,
   },
   isRequired: true,
   isSoftRequired: false,

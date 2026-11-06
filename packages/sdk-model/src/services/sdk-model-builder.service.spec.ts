@@ -129,6 +129,7 @@ describe('SdkModelBuilderService', () => {
           format: null,
           constraints: null,
           isNullable: false,
+          isRecursionCut: false,
         },
         contentMediaType: null,
         isRequired: true,
@@ -194,6 +195,7 @@ describe('SdkModelBuilderService', () => {
       primitive: PrimitiveKind.string,
       format: null,
       constraints: null,
+      isRecursionCut: false,
     };
     expect(model.models[0]?.properties).toEqual([
       {

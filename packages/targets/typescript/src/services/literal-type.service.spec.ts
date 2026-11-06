@@ -42,6 +42,7 @@ const primitive = (kind: PrimitiveKind): IPrimitiveTypeReference => ({
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 });
 
 /** Builds a union of the types, each its own variant, in the order given. */

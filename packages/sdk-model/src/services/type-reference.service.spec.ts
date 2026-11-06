@@ -31,6 +31,7 @@ const unknownType = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 const stringType = {
   kind: TypeReferenceKind.primitive,
@@ -38,6 +39,7 @@ const stringType = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 
 /** A property's carried extensions when its schema sets none. */
@@ -210,7 +212,7 @@ describe('TypeReferenceService', () => {
         {
           wireName: 'next',
           specPointer: '/components/schemas/Node/properties/next',
-          type: unknownType,
+          type: { ...unknownType, isRecursionCut: true },
           isRequired: false,
           description: null,
           ...carriedNone,

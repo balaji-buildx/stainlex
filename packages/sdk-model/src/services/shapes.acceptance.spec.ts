@@ -220,6 +220,7 @@ describe('enums, unions, composition and value constraints (F7)', () => {
         pattern: '^pay_[a-z0-9]+$',
       },
       isNullable: false,
+      isRecursionCut: false,
     });
     expect(typeOf(properties, 'amount')).toMatchObject({
       constraints: { minimum: 1, maximum: 1000000, isMaximumExclusive: true, pattern: null },
@@ -258,6 +259,7 @@ describe('enums, unions, composition and value constraints (F7)', () => {
           format: null,
           constraints: null,
           isNullable: false,
+          isRecursionCut: false,
         },
       ],
       [

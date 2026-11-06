@@ -93,6 +93,7 @@ const text: IPrimitiveTypeReference = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 /** A property's pointer and carried extensions, when neither matters to the test. */
 const carriedNone = {

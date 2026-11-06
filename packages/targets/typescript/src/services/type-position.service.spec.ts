@@ -42,6 +42,7 @@ const text: IPrimitiveTypeReference = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 
 /** A reference to a declared model. */

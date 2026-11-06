@@ -323,7 +323,8 @@ export class TestValueService implements ITestValueRenderer {
 
   /**
    * Derives a primitive's value (`ScalarValueService`). When no value satisfies the schema it is
-   * recorded as a finding and the value is `null`.
+   * recorded as a finding and the value is `null`. The `unknown` a recursive schema is cut to
+   * (`isRecursionCut`, ruling D1-a) has no valid derivation (T11, D4).
    *
    * @throws UnwritableSdkModelException when no finding is being collected.
    */
@@ -332,6 +333,10 @@ export class TestValueService implements ITestValueRenderer {
     name: string,
     context: ITestValueContext,
   ): TestValue | null {
+    if (type.isRecursionCut) {
+      const reason = 'a recursive schema cut where it recurs';
+      return this.parts.testValueFindingService.toOmittedValue(name, reason, context);
+    }
     const value = this.parts.scalarValueService.derivePrimitive(type, name);
     return value === null
       ? this.parts.testValueFindingService.recordValueRefusal(

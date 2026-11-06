@@ -39,6 +39,7 @@ const unknownType: IPrimitiveTypeReference = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 
 /**

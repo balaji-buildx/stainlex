@@ -25,6 +25,7 @@ const primitive = (kind: PrimitiveKind): IPrimitiveTypeReference => ({
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 });
 const enumOf = (...values: string[]): IEnumTypeReference => ({
   kind: TypeReferenceKind.enum,

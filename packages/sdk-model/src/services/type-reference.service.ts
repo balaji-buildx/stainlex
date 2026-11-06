@@ -22,7 +22,8 @@ import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.j
  *   is written inline too. An undeclared reference is expanded inline; one met again
  *   while it is still being expanded is a recursive schema that is not a model,
  *   `Schema/RecursiveMustBeModel`, and a schema that is its own `$ref` is
- *   `Schema/DirectlyReferencesSelf`. Both are ignored: their type is `unknown`.
+ *   `Schema/DirectlyReferencesSelf`. Both are ignored: their type is `unknown`, the first marked
+ *   `isRecursionCut` (ruling D1-a), where a test value has no valid derivation.
  * - `x-stainless-any` makes a schema `unknown` and silences `Schema/ObjectHasNoProperties`, which a
  *   bare `{}` and an object schema with no properties raise.
  * - A `const` or an `enum` is typed by `EnumModelService`; `oneOf` and `anyOf` by
@@ -293,7 +294,9 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     }
     const target = this.followUndeclared(reference, context, walk);
     if (target === null) {
-      return this.parts.primitiveModelService.toUnknown(isNullable);
+      return walk.expandingReferences.includes(reference)
+        ? this.parts.primitiveModelService.toRecursionCut(isNullable)
+        : this.parts.primitiveModelService.toUnknown(isNullable);
     }
     const sharedName = canShare ? this.shareReference(reference, target, context, walk) : null;
     if (sharedName !== null) {

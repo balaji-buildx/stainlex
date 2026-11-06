@@ -69,6 +69,7 @@ const primitive = (
     ...constraints,
   },
   isNullable: false,
+  isRecursionCut: false,
 });
 
 /** A property of the type given. */

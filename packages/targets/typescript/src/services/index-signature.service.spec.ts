@@ -44,6 +44,7 @@ const text: IPrimitiveTypeReference = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 const integer: IPrimitiveTypeReference = { ...text, primitive: PrimitiveKind.integer };
 const unknownType: IPrimitiveTypeReference = { ...text, primitive: PrimitiveKind.unknown };

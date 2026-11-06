@@ -59,6 +59,7 @@ export class PrimitiveModelService {
       format: schema.format ?? null,
       constraints: readValueConstraints(schema),
       isNullable,
+      isRecursionCut: false,
     };
   }
 
@@ -75,6 +76,18 @@ export class PrimitiveModelService {
       format: null,
       constraints: null,
       isNullable,
+      isRecursionCut: false,
     };
+  }
+
+  /**
+   * Builds the `unknown` a recursive schema that is not a model is cut to, where it recurs
+   * (ruling D1-a).
+   *
+   * @param isNullable - whether `null` is also a valid value.
+   * @returns `unknown`, with no format and no constraints, marked `isRecursionCut`.
+   */
+  toRecursionCut(isNullable: boolean): IPrimitiveTypeReference {
+    return { ...this.toUnknown(isNullable), isRecursionCut: true };
   }
 }

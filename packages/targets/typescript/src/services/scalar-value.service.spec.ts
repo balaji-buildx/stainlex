@@ -29,6 +29,7 @@ function primitive(
     format,
     constraints: constraints === null ? null : { ...noValueConstraints, ...constraints },
     isNullable: false,
+    isRecursionCut: false,
   };
 }
 

@@ -21,6 +21,7 @@ const unknownValueType: TypeReference = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 
 /** The name of a body that is not an object when `body_param_name` does not name it (F6). */
