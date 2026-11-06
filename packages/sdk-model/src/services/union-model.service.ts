@@ -35,7 +35,9 @@ const componentSchemaReferencePattern = /^#\/components\/schemas\/([^/]+)$/;
  *   one-variant union keeps rather than drops.
  * - A variant's name is its model name, else `x-stainless-variantName`, else its `title` and its
  *   ref name, title first from edition `2026-02-23` (`prefer_title_over_refnames: false` restores
- *   ref name first), else `UnionVariant<n>` with `Schema/CannotInferUnionVariantName` (S10, S11).
+ *   ref name first), else, for a located union only, its fallback name cased as a title (a webhook
+ *   event's name, F17; the order is UNCONFIRMED, D38), else `UnionVariant<n>` with
+ *   `Schema/CannotInferUnionVariantName` (S10, S11).
  * - A title or ref name is PascalCased like any type name (`card payment` → `CardPayment`); an
  *   `x-stainless-variantName` is used as written. `<n>` is the entry's index in the spec's list,
  *   from 0, so it matches the entry's JSON pointer. Both are UNCONFIRMED (D38): no source shows
@@ -114,9 +116,10 @@ export class UnionModelService {
     builder: ISchemaTypeBuilder,
   ): IUnionTypeReference {
     const rootWalk: ISchemaWalk = { jsonPointer: '', expandingReferences: [] };
-    const variants = entries.map(({ node, location }, index) => ({
+    const variants = entries.map(({ node, location, fallbackName }, index) => ({
       ...this.buildVariantSource(node, context, builder.enterChild(rootWalk, ...location), builder),
       index,
+      fallbackName,
     }));
     const schema: IOpenApiSchema = {
       oneOf: entries.map(({ node }) => node),
@@ -160,7 +163,13 @@ export class UnionModelService {
         return [];
       }
       const entryWalk = builder.enterChild(walk, listKey, String(index));
-      return [{ ...this.buildVariantSource(entry, context, entryWalk, builder), index }];
+      return [
+        {
+          ...this.buildVariantSource(entry, context, entryWalk, builder),
+          index,
+          fallbackName: null,
+        },
+      ];
     });
   }
 
@@ -195,7 +204,7 @@ export class UnionModelService {
     context: ISchemaContext,
     walk: ISchemaWalk,
     builder: ISchemaTypeBuilder,
-  ): Omit<IUnionVariantSource, 'index'> {
+  ): Omit<IUnionVariantSource, 'index' | 'fallbackName'> {
     const { jsonPointer } = walk;
     if (typeof entry === 'boolean' || entry.$ref === undefined) {
       const target = typeof entry === 'boolean' ? null : entry;
@@ -264,10 +273,15 @@ export class UnionModelService {
    * Names a variant by the first source that gives a name, in the edition's order.
    */
   private resolveName(variant: IUnionVariantSource, context: ISchemaContext): string {
+    const fallbackName =
+      variant.fallbackName === null
+        ? null
+        : this.modelNamingService.resolveTitleName(variant.fallbackName, context.casing);
     const name =
       variant.modelName ??
       this.readVariantName(variant) ??
-      this.resolveTitleOrReferenceName(variant, context);
+      this.resolveTitleOrReferenceName(variant, context) ??
+      fallbackName;
     if (name !== null && name !== '') {
       return name;
     }

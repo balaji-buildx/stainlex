@@ -9,4 +9,9 @@ export interface ILocatedSchemaNode {
   node: OpenApiSchemaNode;
   /** The JSON pointer segments of where it sits, which locate its findings. */
   location: readonly string[];
+  /**
+   * The variant's name when no model, `x-stainless-variantName`, title or ref name gives one, cased
+   * as a title is: a webhook event's `event_types` key, else its `webhooks` entry name (F17).
+   */
+  fallbackName: string;
 }

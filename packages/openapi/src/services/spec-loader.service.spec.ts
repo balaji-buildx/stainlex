@@ -434,36 +434,6 @@ describe('SpecLoaderService', () => {
     );
   });
 
-  it('normalises [T, "null"] inside a 3.1 webhook body, as inside paths (F17)', async () => {
-    const { spec, diagnostics } = await load(
-      writeText(
-        'webhook-nullable-31.yaml',
-        [
-          'openapi: 3.1.0',
-          'info: {title: t, version: v}',
-          'webhooks:',
-          '  cardCreated:',
-          '    post:',
-          '      requestBody:',
-          '        content:',
-          '          application/json:',
-          '            schema: {type: [object, "null"], properties: {id: {type: [string, "null"]}}}',
-          '',
-        ].join('\n'),
-      ),
-    );
-
-    expect(diagnostics).toEqual([]);
-    expect(
-      spec?.document.webhooks?.cardCreated?.post?.requestBody?.content?.['application/json']
-        ?.schema,
-    ).toEqual({
-      type: 'object',
-      nullable: true,
-      properties: { id: { type: 'string', nullable: true } },
-    });
-  });
-
   it('reads a BOM-prefixed CRLF file at the same positions as its plain twin', async () => {
     const plain = 'openapi: 3.0.3\ninfo: {title: t, version: v}\npaths:\n  /a:\n    get: {}\n';
     const crlf = `\uFEFF${plain.replaceAll('\n', '\r\n')}`;
@@ -508,5 +478,94 @@ describe('SpecLoaderService', () => {
       schemas: { Account: { type: ['object', 'null'] } },
     });
     expect(spec?.document.components?.schemas?.Account).toMatchObject({ nullable: true });
+  });
+});
+
+describe('SpecLoaderService webhooks (F17)', () => {
+  it('normalises [T, "null"] inside a 3.1 webhook body, as inside paths (F17)', async () => {
+    const { spec, diagnostics } = await load(
+      writeText(
+        'webhook-nullable-31.yaml',
+        [
+          'openapi: 3.1.0',
+          'info: {title: t, version: v}',
+          'webhooks:',
+          '  cardCreated:',
+          '    post:',
+          '      requestBody:',
+          '        content:',
+          '          application/json:',
+          '            schema: {type: [object, "null"], properties: {id: {type: [string, "null"]}}}',
+          '',
+        ].join('\n'),
+      ),
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect(
+      spec?.document.webhooks?.cardCreated?.post?.requestBody?.content?.['application/json']
+        ?.schema,
+    ).toEqual({
+      type: 'object',
+      nullable: true,
+      properties: { id: { type: 'string', nullable: true } },
+    });
+  });
+
+  it.each([
+    ['a null entry', '  broken: null'],
+    ['parameters that are not a list', '  broken: {parameters: oops}'],
+  ])(
+    'reports a 3.1 webhooks entry with %s as OAS/NotValid, never a TypeError (F17)',
+    async (_name, entryLine) => {
+      const { spec, diagnostics } = await load(
+        writeText(
+          'webhook-malformed-31.yaml',
+          ['openapi: 3.1.0', 'info: {title: t, version: v}', 'webhooks:', entryLine, ''].join('\n'),
+        ),
+      );
+
+      expect(spec).toBeNull();
+      expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+        ['OAS/NotValid', expect.stringMatching(/^\/webhooks\/broken/)],
+      ]);
+    },
+  );
+
+  it('keeps an x- webhook name, which a 3.1 webhooks map may hold (F17)', async () => {
+    const { spec, diagnostics } = await load(
+      writeText(
+        'webhook-x-name-31.yaml',
+        [
+          'openapi: 3.1.0',
+          'info: {title: t, version: v}',
+          'webhooks:',
+          '  x-card: {post: {}}',
+          '',
+        ].join('\n'),
+      ),
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect(Object.keys(spec?.document.webhooks ?? {})).toEqual(['x-card']);
+  });
+
+  it('reads no webhooks from a 3.0 document, which has no such field, and does not validate them (F17)', async () => {
+    const { spec, diagnostics } = await load(
+      writeText(
+        'webhook-30.yaml',
+        [
+          'openapi: 3.0.3',
+          'info: {title: t, version: v}',
+          'paths: {}',
+          'webhooks:',
+          '  broken: null',
+          '',
+        ].join('\n'),
+      ),
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect(spec?.document.webhooks).toBeUndefined();
   });
 });

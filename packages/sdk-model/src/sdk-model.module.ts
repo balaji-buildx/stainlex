@@ -167,6 +167,7 @@ function createMethodMappingServices(
   const webhookUnwrapMethodService = new WebhookUnwrapMethodService({
     keyPathService,
     specPointerService,
+    schemaDiagnosticService: shared.schemaDiagnosticService,
     endpointShapeService,
     typeReferenceService: shared.typeReferenceService,
     methodConfigReadService,

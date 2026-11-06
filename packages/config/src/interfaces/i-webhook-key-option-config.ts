@@ -3,8 +3,8 @@
  * the signing key, and how the key is encoded.
  */
 export interface IWebhookKeyOptionConfig {
-  /** The name of the client option, a `client_settings.opts` entry. */
-  readonly name: string;
+  /** The name of the client option, a `client_settings.opts` entry; the schema does not require it. */
+  readonly name?: string;
   /** `base64` (the default) or `utf-8`. */
   readonly encoding?: string;
 }

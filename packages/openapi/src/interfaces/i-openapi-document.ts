@@ -23,7 +23,8 @@ export interface IOpenApiDocument {
   paths?: Record<string, IOpenApiPathItem>;
   /**
    * The 3.1 top-level webhooks, by name, in the order the user wrote them: the operations a
-   * `webhook_unwrap` method's events come from (F17). Read like `paths`.
+   * `webhook_unwrap` method's events come from (F17). Read like `paths`, but an `x-` name is a
+   * webhook. Always absent for a 3.0 document, which has no such field.
    */
   webhooks?: Record<string, IOpenApiPathItem>;
   components?: IOpenApiComponents;

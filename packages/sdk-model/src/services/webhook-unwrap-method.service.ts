@@ -9,6 +9,7 @@ import type { ILocatedSchemaNode } from '../interfaces/i-located-schema-node.js'
 import type { IMethodDeclaration } from '../interfaces/i-method-declaration.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { IWebhookEventSource } from '../interfaces/i-webhook-event-source.js';
 import type { IWebhookKeyModel } from '../interfaces/i-webhook-key-model.js';
 import type { IWebhookUnwrapMethodModel } from '../interfaces/i-webhook-unwrap-method-model.js';
 import type { IWebhookUnwrapMethodParts } from '../interfaces/i-webhook-unwrap-method-parts.js';
@@ -80,7 +81,11 @@ export class WebhookUnwrapMethodService {
     if (entries === null) {
       return null;
     }
-    const discriminator = this.toDiscriminator(declaration.discriminator);
+    const discriminator = this.resolveDiscriminator(
+      methodTokens,
+      declaration.discriminator,
+      context,
+    );
     const attributes = this.parts.methodConfigReadService.readAttributes(
       scope,
       declaration,
@@ -127,35 +132,37 @@ export class WebhookUnwrapMethodService {
       });
       return null;
     }
-    const names = this.resolveWebhookNames(methodTokens, declaration, webhookNames, context);
-    const entries = names?.flatMap((name) => this.listBodies(name, webhooks[name], context));
-    const hasError = names === null || entries === undefined || entries.includes(null);
+    const events = this.resolveEvents(methodTokens, declaration, webhookNames, context);
+    const entries = events?.flatMap((event) =>
+      this.listBodies(event, webhooks[event.webhookName], context),
+    );
+    const hasError = entries === undefined || entries.length === 0 || entries.includes(null);
     return hasError ? null : entries.flatMap((entry) => entry ?? []);
   }
 
   /**
-   * Resolves the `webhooks` entries a method's events come from: those `event_types` names, else
-   * every entry.
+   * Resolves a method's events: the `webhooks` entries `event_types` names, under its keys, else
+   * every entry under its own name.
    *
-   * @returns the entry names, or `null` when one is not in the spec, after its finding.
+   * @returns the events, or `null` when an `event_types` value names no entry, after its finding.
    */
-  private resolveWebhookNames(
+  private resolveEvents(
     methodTokens: readonly string[],
     declaration: IMethodConfig,
     webhookNames: readonly string[],
     context: ISdkModelBuildContext,
-  ): string[] | null {
+  ): IWebhookEventSource[] | null {
     const eventTypes = Object.entries(declaration.event_types ?? {});
     if (eventTypes.length === 0) {
-      return [...webhookNames];
+      return webhookNames.map((webhookName) => ({ eventName: webhookName, webhookName }));
     }
-    const names = eventTypes.map(([eventName, operation]) => {
+    const events = eventTypes.map(([eventName, operation]) => {
       const written = String(operation);
-      const name = written.startsWith(webhookPointerPrefix)
+      const webhookName = written.startsWith(webhookPointerPrefix)
         ? written.slice(webhookPointerPrefix.length)
         : written;
-      if (webhookNames.includes(name)) {
-        return name;
+      if (webhookNames.includes(webhookName)) {
+        return { eventName, webhookName };
       }
       const eventTokens = [...methodTokens, 'event_types', eventName];
       context.collector.add({
@@ -163,31 +170,47 @@ export class WebhookUnwrapMethodService {
         severity: DiagnosticSeverity.error,
         location: this.locateKey(eventTokens, context),
         target: null,
-        message: `${this.toKeyPath(eventTokens)} names the webhook ${name}, which the spec's webhooks section does not have.`,
+        message: `${this.toKeyPath(eventTokens)} names the webhook ${webhookName}, which the spec's webhooks section does not have.`,
         fix: `Name an entry of webhooks: ${webhookNames.join(', ')}.`,
       });
       return null;
     });
-    return names.includes(null) ? null : names.flatMap((name) => name ?? []);
+    return events.includes(null) ? null : events.flatMap((event) => event ?? []);
   }
 
   /**
-   * Lists the JSON request body of each operation of one `webhooks` entry, in HTTP-method order.
+   * Lists the JSON request body of each operation of one event's `webhooks` entry, in HTTP-method
+   * order. An entry with no operation, such as a path-item `$ref` (not followed yet) or one with
+   * only `parameters`, is `Webhook/OperationNotFound` (UNCONFIRMED, D38).
    *
-   * @returns one schema per operation, or `null` in place of an operation whose body is missing or
-   *   not JSON, after its finding.
+   * @returns one schema per operation, named by the event; one `null` for an entry with no
+   *   operation, or in place of an operation whose body is missing or not JSON, after its finding.
    */
   private listBodies(
-    name: string,
+    event: IWebhookEventSource,
     pathItem: IOpenApiPathItem | undefined,
     context: ISdkModelBuildContext,
   ): Array<ILocatedSchemaNode | null> {
-    return Object.values(HttpMethod).flatMap((httpMethod) => {
+    const bodies = Object.values(HttpMethod).flatMap((httpMethod) => {
       const operation = pathItem?.[httpMethod];
+      const operationSegments = [webhooksKey, event.webhookName, httpMethod];
       return pathItem === undefined || operation === undefined
         ? []
-        : [this.resolveEventBody(pathItem, operation, [webhooksKey, name, httpMethod], context)];
+        : [this.resolveEventBody(pathItem, operation, operationSegments, context)];
     });
+    if (bodies.length > 0) {
+      return bodies.map((body) =>
+        body === null ? null : { ...body, fallbackName: event.eventName },
+      );
+    }
+    this.parts.schemaDiagnosticService.report(context, {
+      code: 'Webhook/OperationNotFound',
+      severity: DiagnosticSeverity.error,
+      jsonPointer: this.parts.specPointerService.format([webhooksKey, event.webhookName]),
+      message: `The webhook ${event.webhookName} has no operation (a path-item $ref is not followed yet), so the method that unwraps it is not generated.`,
+      fix: 'Write the webhook operation, such as post, under the entry itself.',
+    });
+    return [null];
   }
 
   /**
@@ -195,13 +218,14 @@ export class WebhookUnwrapMethodService {
    *
    * @param operationSegments - the operation's pointer segments, `['webhooks', name, verb]`.
    * @returns the schema, located; or `null` when the body is missing or not JSON, after its finding.
+   *   The finding is raised once per body, however many methods unwrap it.
    */
   private resolveEventBody(
     pathItem: IOpenApiPathItem,
     operation: IOpenApiOperation,
     operationSegments: readonly string[],
     context: ISdkModelBuildContext,
-  ): ILocatedSchemaNode | null {
+  ): Omit<ILocatedSchemaNode, 'fallbackName'> | null {
     const { requestBody } = this.parts.endpointShapeService.resolveParts(
       pathItem,
       operation,
@@ -211,12 +235,10 @@ export class WebhookUnwrapMethodService {
     if (requestBody?.isJson === true) {
       return { node: requestBody.jsonSchema ?? true, location: requestBody.schemaLocation };
     }
-    const bodyPointer = this.parts.specPointerService.format([...operationSegments, 'requestBody']);
-    context.collector.add({
+    this.parts.schemaDiagnosticService.report(context, {
       code: 'Webhook/UnsupportedContentType',
       severity: DiagnosticSeverity.error,
-      location: this.parts.specPointerService.locateNode(context.spec.positions, bodyPointer),
-      target: null,
+      jsonPointer: this.parts.specPointerService.format([...operationSegments, 'requestBody']),
       message: `The webhook ${operationSegments[1] ?? ''} has ${requestBody?.mediaType ?? 'no'} request body, not application/json, so the method that unwraps it is not generated.`,
       fix: 'Give the webhook an application/json request body.',
     });
@@ -237,25 +259,38 @@ export class WebhookUnwrapMethodService {
       return null;
     }
     const key = this.toKeyModel(keyOption);
-    if (Object.hasOwn(context.config.client_settings?.opts ?? {}, key.optionName)) {
+    if (key !== null && Object.hasOwn(context.config.client_settings?.opts ?? {}, key.optionName)) {
       return key;
     }
     const keyTokens = [...methodTokens, 'webhook_key_opt'];
+    const named =
+      key === null
+        ? 'names no client option'
+        : `names the client option ${key.optionName}, which client_settings.opts does not declare`;
     context.collector.add({
       code: 'ClientOpt/NotFound',
       severity: DiagnosticSeverity.warning,
       location: this.locateKey(keyTokens, context),
       target: null,
-      message: `${this.toKeyPath(keyTokens)} names the client option ${key.optionName}, which client_settings.opts does not declare, so the method does not verify.`,
-      fix: `Declare ${key.optionName} under client_settings.opts, or name an option it declares.`,
+      message: `${this.toKeyPath(keyTokens)} ${named}, so the method does not verify.`,
+      fix: 'Name an option that client_settings.opts declares.',
     });
     return null;
   }
 
-  /** Reads a set `webhook_key_opt`: a name is that option with `base64`, the object form as given. */
-  private toKeyModel(keyOption: NonNullable<IMethodConfig['webhook_key_opt']>): IWebhookKeyModel {
+  /**
+   * Reads a set `webhook_key_opt`: a name is that option with `base64`, the object form as given.
+   *
+   * @returns the key, or `null` for an object form without a `name`.
+   */
+  private toKeyModel(
+    keyOption: NonNullable<IMethodConfig['webhook_key_opt']>,
+  ): IWebhookKeyModel | null {
     if (typeof keyOption === 'string') {
       return { optionName: keyOption, encoding: WebhookKeyEncoding.base64 };
+    }
+    if (keyOption.name === undefined) {
+      return null;
     }
     const isUtf8 = keyOption.encoding === WebhookKeyEncoding.utf8.valueOf();
     return {
@@ -264,21 +299,31 @@ export class WebhookUnwrapMethodService {
     };
   }
 
-  /** Reads `discriminator` as an OpenAPI discriminator object, or `undefined` when it is unset. */
-  private toDiscriminator(
+  /**
+   * Reads `discriminator` as an OpenAPI discriminator object. An object without `propertyName`
+   * discriminates nothing, so its `mapping` can never apply (`Config/KeyNotApplicable`, D49).
+   *
+   * @returns the discriminator, or `undefined` when it is unset or has no `propertyName`.
+   */
+  private resolveDiscriminator(
+    methodTokens: readonly string[],
     discriminator: IMethodConfig['discriminator'],
+    context: ISdkModelBuildContext,
   ): IOpenApiDiscriminator | undefined {
-    if (discriminator === undefined) {
-      return undefined;
-    }
-    if (typeof discriminator === 'string') {
-      return { propertyName: discriminator };
+    if (discriminator === undefined || typeof discriminator === 'string') {
+      return discriminator === undefined ? undefined : { propertyName: discriminator };
     }
     const { propertyName, mapping } = discriminator;
-    return {
-      ...(propertyName === undefined ? {} : { propertyName }),
-      ...(mapping === undefined ? {} : { mapping: { ...mapping } }),
-    };
+    if (propertyName === undefined) {
+      this.parts.methodConfigReadService.reportIgnoredKey(
+        [...methodTokens, 'discriminator', 'mapping'],
+        mapping === undefined ? null : 'Config/KeyNotApplicable',
+        'a discriminator without propertyName discriminates nothing',
+        context,
+      );
+      return undefined;
+    }
+    return { propertyName, ...(mapping === undefined ? {} : { mapping: { ...mapping } }) };
   }
 
   /** Reports the honoured keys a webhook-unwrap method does not apply. */
