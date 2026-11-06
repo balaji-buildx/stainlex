@@ -4,6 +4,9 @@ export { DuplicateTargetWriterException } from './exceptions/duplicate-target-wr
 export { OutputPathNotOwnedException } from './exceptions/output-path-not-owned.exception.js';
 export { OutputWriteFailedException } from './exceptions/output-write-failed.exception.js';
 export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
+export type { IConformanceMethodName } from './interfaces/i-conformance-method-name.js';
+export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js';
+export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
@@ -11,9 +14,11 @@ export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';
 export type { ITargetWriterContext } from './interfaces/i-target-writer-context.js';
+export type { IToolCommand } from './interfaces/i-tool-command.js';
 export type { IUnwritableShape } from './interfaces/i-unwritable-shape.js';
 export type { IWriterKitModule } from './interfaces/i-writer-kit-module.js';
 export type { IClock } from './ports/clock.port.js';
+export type { IConformanceDriver } from './ports/conformance-driver.port.js';
 export type { IFileSystem } from './ports/file-system.port.js';
 export type { IFormatter } from './ports/formatter.port.js';
 export type { IRandom } from './ports/random.port.js';

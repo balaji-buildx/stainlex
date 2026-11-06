@@ -1,0 +1,228 @@
+import { toDriverError } from './error-kind';
+import type { ICallRunReport } from './interfaces/i-call-run-report';
+import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
+import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
+import type { IConformanceNamePair } from './interfaces/i-conformance-name-pair';
+import type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome';
+import type { IDriverInput } from './interfaces/i-driver-input';
+import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
+import type { IMappedOptions } from './interfaces/i-mapped-options';
+import type { IPreparedCall } from './interfaces/i-prepared-call';
+import type { IScenarioCall } from './interfaces/i-scenario-call';
+import type { SdkMethod } from './interfaces/i-sdk-method';
+import type { ISdkModule } from './interfaces/i-sdk-module';
+
+/**
+ * Renames options from neutral names to the SDK's through the name map's pairs.
+ *
+ * @param values - the options by neutral name.
+ * @param pairs - the name pairs.
+ * @returns the options by SDK name, and the neutral names with no pair.
+ */
+function mapOptionNames(
+  values: IJsonObject,
+  pairs: readonly IConformanceNamePair[],
+): IMappedOptions {
+  const options: Record<string, JsonValue> = {};
+  const unknownNames: string[] = [];
+
+  for (const [name, value] of Object.entries(values)) {
+    const pair = pairs.find((candidate) => candidate.neutral === name);
+
+    if (pair === undefined) {
+      unknownNames.push(name);
+    } else {
+      options[pair.target] = value;
+    }
+  }
+
+  return { options, unknownNames };
+}
+
+/**
+ * Walks the member path from the client to the method, and checks the method is there.
+ *
+ * @param client - the built client.
+ * @param memberPath - the member names, the method's own name last.
+ * @returns the owning resource and the method, or `null` when the SDK lacks either.
+ */
+function resolveMethod(client: object, memberPath: readonly string[]): IPreparedCall | null {
+  let owner: unknown = client;
+
+  for (const segment of memberPath.slice(0, -1)) {
+    owner = typeof owner === 'object' && owner !== null ? Reflect.get(owner, segment) : undefined;
+  }
+
+  if (typeof owner !== 'object' || owner === null) {
+    return null;
+  }
+
+  const method: unknown = Reflect.get(owner, memberPath[memberPath.length - 1] ?? '');
+
+  return isSdkMethod(method) ? { owner, method, arguments: [] } : null;
+}
+
+/**
+ * Narrows a member to a callable SDK method.
+ *
+ * @param member - the member read from a resource.
+ * @returns whether it is a function.
+ */
+function isSdkMethod(member: unknown): member is SdkMethod {
+  return typeof member === 'function';
+}
+
+/**
+ * Lays out a call's arguments: the positional values in `positionalArguments` order; then, when the
+ * method takes one, every other argument as one params object keyed by wire name; then the request
+ * options.
+ *
+ * @param method - the method's name-map entry.
+ * @param call - the call.
+ * @param requestOptions - the request options by SDK name.
+ * @returns the arguments.
+ */
+function buildArguments(
+  method: IConformanceMethodName,
+  call: IScenarioCall,
+  requestOptions: IJsonObject,
+): Array<JsonValue | undefined> {
+  const args = call.args ?? {};
+  const positionalValues = method.positionalArguments.map((name) => args[name]);
+  const params = Object.fromEntries(
+    Object.entries(args).filter(([name]) => !method.positionalArguments.includes(name)),
+  );
+
+  return method.hasParamsArgument
+    ? [...positionalValues, params, requestOptions]
+    : [...positionalValues, requestOptions];
+}
+
+/**
+ * Resolves one call against the client: its target, its method, its request options and its mode.
+ *
+ * @param client - the built client.
+ * @param nameMap - the SDK's name map.
+ * @param call - the call.
+ * @returns the call ready to run, or the faults that stop it running.
+ */
+function prepareCall(
+  client: object,
+  nameMap: IConformanceNameMap,
+  call: IScenarioCall,
+): IPreparedCall | string[] {
+  const method = nameMap.methods.find((candidate) => candidate.neutral === call.target);
+
+  if (method === undefined) {
+    return [`unknown target '${call.target}'`];
+  }
+
+  const resolved = resolveMethod(client, method.memberPath);
+
+  if (resolved === null) {
+    return [`the SDK has no method ${method.memberPath.join('.')} for target '${call.target}'`];
+  }
+
+  const requestOptions = mapOptionNames(call.requestOptions ?? {}, nameMap.requestOptions);
+
+  if (requestOptions.unknownNames.length > 0) {
+    return requestOptions.unknownNames.map((name) => `unknown request option '${name}'`);
+  }
+
+  // The one mode of this task; the other M2a modes are added here (harness Task 15).
+  if (call.mode !== 'await') {
+    return [`mode '${call.mode}' is not available in this driver`];
+  }
+
+  return { ...resolved, arguments: buildArguments(method, call, requestOptions.options) };
+}
+
+/**
+ * Runs a prepared call in `await` mode.
+ *
+ * @param prepared - the call.
+ * @returns the result, `JSON.parse(JSON.stringify(value ?? null))`, or the classified error.
+ */
+async function runAwaitMode(prepared: IPreparedCall): Promise<IDriverCallOutcome> {
+  try {
+    const value: unknown = await prepared.method.apply(prepared.owner, prepared.arguments);
+
+    return { result: JSON.parse(JSON.stringify(value ?? null)) as JsonValue };
+  } catch (caught) {
+    return { error: toDriverError(caught) };
+  }
+}
+
+/**
+ * Runs the calls against a built client, in order.
+ *
+ * @param client - the client.
+ * @param nameMap - the SDK's name map.
+ * @param calls - the calls.
+ * @returns one outcome per call, and the faults, each naming its call.
+ */
+async function runEachCall(
+  client: object,
+  nameMap: IConformanceNameMap,
+  calls: readonly IScenarioCall[],
+): Promise<ICallRunReport> {
+  const report: ICallRunReport = { outcomes: [], faults: [] };
+
+  for (const [index, call] of calls.entries()) {
+    const prepared = prepareCall(client, nameMap, call);
+
+    if (Array.isArray(prepared)) {
+      report.faults.push(...prepared.map((fault) => `call ${index}: ${fault}`));
+      report.outcomes.push({});
+    } else {
+      report.outcomes.push(await runAwaitMode(prepared));
+    }
+  }
+
+  return report;
+}
+
+/**
+ * Runs a scenario's calls through the SDK, in order, and reports each one's outcome.
+ *
+ * @remarks
+ * - An unknown client option is a fault: no client is built and no call runs.
+ * - A constructor that throws gives every call that error as its outcome (kind `client` for a
+ *   `<Client>Error`), and no call runs. This is how a scenario expects a missing required option.
+ * - An unknown target, a method the SDK lacks, an unknown request option or a mode this driver does
+ *   not run is a fault, and that call does not run. Every call that did not run reports `{}`, so the
+ *   outcomes stay one per call.
+ * - A call that throws or rejects is an outcome, never a fault.
+ *
+ * @param sdk - the SDK's entry module.
+ * @param nameMap - the SDK's name map.
+ * @param input - the scenario's client options and calls, by neutral name.
+ * @returns the outcomes and faults.
+ */
+export function runCalls(
+  sdk: ISdkModule,
+  nameMap: IConformanceNameMap,
+  input: IDriverInput,
+): Promise<ICallRunReport> {
+  const clientOptions = mapOptionNames(input.clientOptions, nameMap.clientOptions);
+
+  if (clientOptions.unknownNames.length > 0) {
+    return Promise.resolve({
+      outcomes: input.calls.map(() => ({})),
+      faults: clientOptions.unknownNames.map((name) => `unknown client option '${name}'`),
+    });
+  }
+
+  let client: object;
+
+  // The client is built once, as `new (default export)(options)`.
+  try {
+    client = new sdk.default(clientOptions.options);
+  } catch (caught) {
+    const outcome: IDriverCallOutcome = { error: toDriverError(caught) };
+
+    return Promise.resolve({ outcomes: input.calls.map(() => outcome), faults: [] });
+  }
+
+  return runEachCall(client, nameMap, input.calls);
+}

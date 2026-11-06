@@ -237,6 +237,43 @@ describe('check-file-placement', () => {
     );
   });
 
+  it('the placement checker refuses @stainlex/sdk-model in conformance/src/', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/conformance/src/call-runner.ts',
+      "import type { ISdkModel } from '@stainlex/sdk-model';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "packages/targets/typescript/conformance/src/call-runner.ts: a conformance file may not import generator code, not '@stainlex/sdk-model'",
+    );
+  });
+
+  it('flags a conformance file reaching outside conformance/ by a relative import', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/conformance/src/driver.ts',
+      "import { APIError } from '../../runtime/src/core/error';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "driver.ts: a conformance file may not import outside its own conformance/ tree, not '../../runtime/src/core/error'",
+    );
+  });
+
+  it('exempts a conformance spec, as under src/', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/conformance/src/error-kind.spec.ts',
+      "import { APIError } from '../../runtime/src/core/error';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
   it('flags a target reaching outside its own package by a relative import', async () => {
     const root = await createRepositoryWith(
       'packages/targets/typescript/src/services/typescript.writer.ts',

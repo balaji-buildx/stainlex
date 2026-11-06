@@ -1,0 +1,49 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+import { runCalls } from './call-runner';
+import { installFetchGuard } from './fetch-guard';
+import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
+import type { IDriverInput } from './interfaces/i-driver-input';
+import type { IDriverReport } from './interfaces/i-driver-report';
+import type { ISdkModule } from './interfaces/i-sdk-module';
+
+/**
+ * The fixture root. The driver is compiled to `<root>/build/conformance/src/driver.js`, three levels
+ * below it, and run as CommonJS (`build/package.json`), so `__dirname` is available.
+ */
+const fixtureRoot = resolve(__dirname, '..', '..', '..');
+
+/**
+ * The conformance driver's entry: runs one scenario's calls through the fixture's SDK and writes the
+ * report.
+ *
+ * @remarks
+ * - The input is read from `argv[2]`, and the report is written to `argv[3]`, a file rather than
+ *   stdout, because the runner keeps only a capped tail of the output (builder's call H-2).
+ * - The name map is read from `<root>/conformance/name-map.json`.
+ * - The fetch guard is installed first, and only then is the SDK imported, so no SDK code runs before
+ *   the guard is in place.
+ * - The process exits 0 once the report is written, because a call's error is an outcome. A missing
+ *   argument, an unreadable file or an SDK that fails to load rejects instead, which exits non-zero.
+ */
+async function runDriver(): Promise<void> {
+  const [inputPath, reportPath] = process.argv.slice(2);
+
+  if (inputPath === undefined || reportPath === undefined) {
+    throw new Error('usage: driver.js <input.json> <report.json>');
+  }
+
+  const input = JSON.parse(readFileSync(inputPath, 'utf8')) as IDriverInput;
+  const nameMap = JSON.parse(
+    readFileSync(join(fixtureRoot, 'conformance', 'name-map.json'), 'utf8'),
+  ) as IConformanceNameMap;
+  const origins = installFetchGuard(input.serverOrigin, input.fixtureHostSuffix);
+  const sdk = (await import(join(fixtureRoot, 'build', 'sdk', 'src', 'index'))) as ISdkModule;
+  const run = await runCalls(sdk, nameMap, input);
+  const report: IDriverReport = { ...run, ...origins };
+
+  writeFileSync(reportPath, JSON.stringify(report));
+}
+
+void runDriver();
