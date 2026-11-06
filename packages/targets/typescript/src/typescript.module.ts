@@ -31,6 +31,7 @@ import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
+import { StreamingHandlerFillService } from './services/streaming-handler-fill.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import type { TypeDeclarationService } from './services/type-declaration.service.js';
 import type { TypePositionService } from './services/type-position.service.js';
@@ -181,7 +182,8 @@ function createResourceFileParts(
  * @param sourceFileRendererService - renders the client file's declarations and doc comments.
  * @param typeDeclarationService - declares and writes the types the client names.
  * @param resourceServices - the layout, method, type declaration and resource file services.
- * @returns the client file service, the client base template service and the runtime files service.
+ * @returns the client file service, the client base template service, the runtime files service and
+ * the streaming handler fill service.
  */
 function createClientFileParts(
   typeScriptNamingService: TypeScriptNamingService,
@@ -190,7 +192,10 @@ function createClientFileParts(
   resourceServices: IResourceServices,
 ): Pick<
   ITypeScriptWriterParts,
-  'clientFileService' | 'clientBaseTemplateService' | 'runtimeFilesService'
+  | 'clientFileService'
+  | 'clientBaseTemplateService'
+  | 'runtimeFilesService'
+  | 'streamingHandlerFillService'
 > {
   const { resourceLayoutService, resourceMethodService, resourceFileService } = resourceServices;
   const clientClassService = new ClientClassService(
@@ -205,18 +210,20 @@ function createClientFileParts(
     resourceFileService,
   );
   const runtimeFilesService = new RuntimeFilesService();
+  const clientBaseTemplateService = new ClientBaseTemplateService(
+    [
+      clientFileService,
+      clientClassService,
+      new ClientBaseUrlService(typeScriptNamingService),
+      new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
+    ],
+    runtimeFilesService,
+  );
   return {
     clientFileService,
-    clientBaseTemplateService: new ClientBaseTemplateService(
-      [
-        clientFileService,
-        clientClassService,
-        new ClientBaseUrlService(typeScriptNamingService),
-        new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
-      ],
-      runtimeFilesService,
-    ),
+    clientBaseTemplateService,
     runtimeFilesService,
+    streamingHandlerFillService: new StreamingHandlerFillService(clientBaseTemplateService),
   };
 }
 

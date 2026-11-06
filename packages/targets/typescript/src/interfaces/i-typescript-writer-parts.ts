@@ -11,6 +11,7 @@ import type { ResourceIndexFileService } from '../services/resource-index-file.s
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
+import type { StreamingHandlerFillService } from '../services/streaming-handler-fill.service.js';
 import type { UnwritableShapeFinderService } from '../services/unwritable-shape-finder.service.js';
 
 /**
@@ -38,6 +39,8 @@ export interface ITypeScriptWriterParts {
   resourceLayoutService: ResourceLayoutService;
   /** Copies the SDK runtime files and reads the client base template. */
   runtimeFilesService: RuntimeFilesService;
+  /** Fills the streaming template, `src/core/streaming.ts`, with the SDK's event handlers. */
+  streamingHandlerFillService: StreamingHandlerFillService;
   /** Renders the source model to text. */
   sourceFileRendererService: SourceFileRendererService;
   /** Formats every output file. */

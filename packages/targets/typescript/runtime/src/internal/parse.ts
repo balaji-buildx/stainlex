@@ -1,6 +1,7 @@
 import type { BaseStainlexClient } from '../client';
 import { APIUserAbortError } from '../core/error';
 import type { AbstractPage } from '../core/pagination';
+import { Stream } from '../core/streaming';
 import { requestIDHeader } from './headers';
 import type { FinalRequestOptions } from './request-options';
 
@@ -26,7 +27,9 @@ export type WithRequestID<T> =
   : T;
 
 /**
- * Reads a sent request's response body: nothing for a 204 or an empty JSON body, the parsed value
+ * Reads a sent request's response body. A request sent with `stream` gives a `Stream` over the
+ * response (of `__streamClass` when set), its body left unread until the stream is iterated.
+ * Otherwise: nothing for a 204 or an empty JSON body, the parsed value
  * (with its request ID) for JSON, else the text.
  *
  * The caller's signal stays linked to the request while the body is read, so an abort then surfaces as
@@ -36,6 +39,11 @@ export async function defaultParseResponse<T>(
   _client: BaseStainlexClient,
   props: APIResponseProps,
 ): Promise<WithRequestID<T>> {
+  if (props.options.stream === true) {
+    // Whoever sets `stream: true` declares the method's value a `Stream`; the types cannot say so.
+    const streamClass = props.options.__streamClass ?? Stream;
+    return streamClass.fromSSEResponse(props.response, props.controller) as WithRequestID<T>;
+  }
   try {
     return await readBody<T>(props.response);
   } catch (error) {

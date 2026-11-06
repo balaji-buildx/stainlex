@@ -128,9 +128,9 @@ export class TypeScriptWriter implements ITargetWriter {
       runtimeFilesService.readClientBaseTemplate(),
       runtimeFilesService.readRuntimeFiles(model.client.className),
     ]);
-    const runtimeFiles = this.parts.clientBaseTemplateService.fillQueryFormat(
-      model.querySettings,
-      runtimeTemplates,
+    const runtimeFiles = this.parts.streamingHandlerFillService.fillStreamingTemplate(
+      model,
+      this.parts.clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
     );
     const clientFile = clientFileService.buildClientFile(
       model,

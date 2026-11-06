@@ -250,11 +250,15 @@ describe('TypeScriptWriter', () => {
       'src/core/error.ts',
       'src/core/pagination.ts',
       'src/core/resource.ts',
+      'src/core/streaming.ts',
       'src/index.ts',
+      'src/internal/decoders/jsonl.ts',
+      'src/internal/decoders/line.ts',
       'src/internal/errors.ts',
       'src/internal/headers.ts',
       'src/internal/parse.ts',
       'src/internal/request-options.ts',
+      'src/internal/shims.ts',
       'src/internal/types.ts',
       'src/internal/utils/base64.ts',
       'src/internal/utils/env.ts',
@@ -683,6 +687,13 @@ describe('TypeScriptWriter client base (D71)', () => {
     }
     expect(files.map(({ path }) => path)).not.toContain('src/client-base.ts');
     expect(files.map(({ path }) => path)).not.toContain('src/client.d.ts');
+  });
+
+  it('ships src/core/streaming.ts with the fallthrough yield filled in each slot (M2-Q41)', () => {
+    const streaming = contentOf(files, 'src/core/streaming.ts');
+
+    expect(streaming).toContain('yield parseEventItem<Item>(sse.data, response.headers);');
+    expect(streaming).toContain('yield parseEventItem<Item>(line, undefined);');
   });
 
   it('BaseStainlexClient becomes BaseAcme in every copied file', () => {

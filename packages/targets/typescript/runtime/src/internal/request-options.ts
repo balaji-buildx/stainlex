@@ -1,3 +1,4 @@
+import type { Stream } from '../core/streaming';
 import type { HeadersLike } from './headers';
 import type { HTTPMethod } from './types';
 
@@ -37,4 +38,13 @@ export type RequestOptions = {
    * Cancels the call when aborted. An aborted call is never retried.
    */
   signal?: AbortSignal | undefined | null;
+
+  /**
+   * Reads the response as a stream of server-sent events: the call resolves to a `Stream` once the
+   * response headers arrive, and the body is read as it is iterated.
+   */
+  stream?: boolean | undefined;
+
+  /** The `Stream` class a `stream` response is read with, in place of `Stream` itself. */
+  __streamClass?: typeof Stream;
 };
