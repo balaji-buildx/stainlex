@@ -4,7 +4,6 @@ import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stai
 
 import {
   arrayStyleSentByFormat,
-  defaultQuerySettings,
   defaultStyleByLocation,
   explodedByDefaultStyles,
   objectStyleSentByFormat,
@@ -53,8 +52,8 @@ const bracketSuffix = '[]';
  * shape, and a mix agrees with a declaration that matches any of its shapes. A `deepObject` with no
  * `explode` is read as exploded, which is stainlex's leniency (UNCONFIRMED, D38). A parameter
  * written with `content` takes no `style`, so nothing is reported here: the TypeScript writer
- * refuses it. `query_settings` values other than the defaults are refused as `Config/NotYetHonoured`
- * (ruling R22).
+ * refuses it. Every `query_settings` value is honoured (F19 contracts 1 and 2), which supersedes
+ * ruling R22's refusal of the non-default values.
  */
 export class ParameterSerialisationService {
   /**
@@ -69,7 +68,7 @@ export class ParameterSerialisationService {
 
   /**
    * Resolves `query_settings` with Stainless's defaults, `comma` and `brackets`, filled in
-   * (CR:114-115). (F19 contracts 1 and 2).
+   * (CR:114-115). Every value is honoured (F19 contracts 1 and 2).
    *
    * @param config - the validated config.
    * @returns the query formats the SDK sends.
@@ -145,33 +144,6 @@ export class ParameterSerialisationService {
       this.reportMissingBrackets(parameters, firstBracketed.wireName, context);
     }
     return named;
-  }
-
-  /**
-   * Refuses each `query_settings` value that is not Stainless's default: the SDK sends comma
-   * separated arrays and bracketed objects only (ruling R22; non-default formats are M2).
-   *
-   * @param context - the build context: the validated config, its document, whose positions locate
-   *   each key, and the collector, which receives one `Config/NotYetHonoured` Error per refused key.
-   */
-  reportRefusedQuerySettings(context: ISdkModelBuildContext): void {
-    for (const [key, defaultValue] of defaultQuerySettings) {
-      const value = context.config.query_settings?.[key];
-      if (value === undefined || value === defaultValue) {
-        continue;
-      }
-      context.collector.add({
-        code: 'Config/NotYetHonoured',
-        severity: DiagnosticSeverity.error,
-        message: `query_settings.${key}: ${value} is not honoured yet, so the SDK sends the default, ${defaultValue}.`,
-        location: {
-          spec: null,
-          config: context.configDocument.positions.positionOf(`query_settings.${key}`),
-        },
-        target: null,
-        fix: `Remove query_settings.${key}, or set it to ${defaultValue}.`,
-      });
-    }
   }
 
   /**

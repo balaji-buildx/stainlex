@@ -281,15 +281,13 @@ export class SdkModelBuilderService {
 
   /**
    * Builds the client model, with whether the config's edition turns per-endpoint security on
-   * (F11 target contract 5), and refuses the client-wide `query_settings` that are not the
-   * defaults (F19).
+   * (F11 target contract 5).
    */
   private buildClientModel(
     source: ISdkModelSource,
     context: ISdkModelBuildContext,
     tree: IResourceTree,
   ): IClientModel {
-    this.parts.parameterSerialisationService.reportRefusedQuerySettings(context);
     return this.parts.clientModelService.buildClient(
       context,
       tree.clientMethods,

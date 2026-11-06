@@ -3,8 +3,8 @@
  * query string (F19).
  *
  * @remarks
- * The schema limits each key to the values the reference lists; the SDK model honours the defaults,
- * `comma` and `brackets`, and refuses the rest (ruling R22).
+ * The schema limits each key to the values the reference lists; the SDK model honours every value
+ * (M2a tasks 47 and 48, superseding ruling R22).
  */
 export interface IQuerySettingsConfig {
   /** `brackets` or `dots`: writes nested objects as `a[b]=c` or `a.b=c`. */

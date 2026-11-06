@@ -383,46 +383,32 @@ describe('query_settings (F19 contracts 1 and 2)', () => {
   });
 });
 
-describe('query_settings (F19, ruling R22)', () => {
-  /** Lists each `Config/NotYetHonoured` finding about `query_settings` as severity, key path and message. */
-  function listQuerySettingFindings(
-    build: IInlineBuild,
-  ): Array<[string, string | undefined, string]> {
-    return build.diagnostics
-      .filter(
-        ({ code, location }) =>
-          code === 'Config/NotYetHonoured' &&
-          location.config?.keyPath.startsWith('query_settings') === true,
-      )
-      .map(({ severity, location, message }) => [severity, location.config?.keyPath, message]);
-  }
-
-  it('honours array_format comma and nested_format brackets, the defaults', async () => {
-    const build = await buildItems(
-      [arrayParameter],
-      ['query_settings:', '  array_format: comma', '  nested_format: brackets'],
-    );
-
-    expect(listQuerySettingFindings(build)).toEqual([]);
-  });
-
-  it('refuses array_format repeat and nested_format dots, naming each key and the default sent', async () => {
+describe('query_settings is honoured (F19, ruling R22 superseded)', () => {
+  it('query_settings {array_format: repeat, nested_format: dots} gives querySettings {repeat, dots} and no Config/NotYetHonoured', async () => {
     const build = await buildItems(
       [arrayParameter],
       ['query_settings:', '  array_format: repeat', '  nested_format: dots'],
     );
 
-    expect(listQuerySettingFindings(build)).toEqual([
-      [
-        'error',
-        'query_settings.array_format',
-        'query_settings.array_format: repeat is not honoured yet, so the SDK sends the default, comma.',
-      ],
-      [
-        'error',
-        'query_settings.nested_format',
-        'query_settings.nested_format: dots is not honoured yet, so the SDK sends the default, brackets.',
-      ],
-    ]);
+    expect(build.model.querySettings).toEqual({ arrayFormat: 'repeat', nestedFormat: 'dots' });
+    expect(build.diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
+  });
+
+  it('every array_format and nested_format value raises no Config/NotYetHonoured', async () => {
+    for (const [arrayFormat, nestedFormat] of [
+      ['comma', 'brackets'],
+      ['indices', 'dots'],
+      ['brackets', 'brackets'],
+    ]) {
+      const build = await buildItems(
+        [arrayParameter],
+        [`query_settings: { array_format: ${arrayFormat}, nested_format: ${nestedFormat} }`],
+      );
+
+      expect(
+        build.diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured'),
+        `${arrayFormat ?? ''} ${nestedFormat ?? ''}`,
+      ).toEqual([]);
+    }
   });
 });

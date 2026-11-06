@@ -124,10 +124,14 @@ export class TypeScriptWriter implements ITargetWriter {
     const locations = this.parts.resourceLayoutService.listWrittenResources(model);
     const topLevelFile = resourceFileService.buildTopLevelFile(model);
     const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
-    const [clientBaseTemplate, runtimeFiles] = await Promise.all([
+    const [clientBaseTemplate, runtimeTemplates] = await Promise.all([
       runtimeFilesService.readClientBaseTemplate(),
       runtimeFilesService.readRuntimeFiles(model.client.className),
     ]);
+    const runtimeFiles = this.parts.clientBaseTemplateService.fillQueryFormat(
+      model.querySettings,
+      runtimeTemplates,
+    );
     const clientFile = clientFileService.buildClientFile(
       model,
       this.parts.clientBaseTemplateService.buildClientBase(model, clientBaseTemplate),

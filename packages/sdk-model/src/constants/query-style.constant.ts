@@ -1,5 +1,3 @@
-import type { IQuerySettingsConfig } from '@stainlex/config';
-
 import { ArrayFormat } from '../enums/array-format.enum.js';
 import { NestedFormat } from '../enums/nested-format.enum.js';
 import type { IQueryStyleSent } from '../interfaces/i-query-style-sent.js';
@@ -92,13 +90,4 @@ export const defaultStyleByLocation: ReadonlyMap<string, string> = new Map([
   ['cookie', 'form'],
   ['path', 'simple'],
   ['header', 'simple'],
-]);
-
-/**
- * The `query_settings` values that are Stainless's defaults, which the SDK sends, by key. Any other
- * value is refused until M2 (F19, ruling R22).
- */
-export const defaultQuerySettings: ReadonlyMap<keyof IQuerySettingsConfig, string> = new Map([
-  ['array_format', 'comma'],
-  ['nested_format', 'brackets'],
 ]);

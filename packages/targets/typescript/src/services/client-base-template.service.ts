@@ -1,7 +1,9 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IQuerySettingsModel, ISdkModel } from '@stainlex/sdk-model';
+import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { ClientBaseSlotFault } from '../enums/client-base-slot-fault.enum.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
+import { QueryFormatSlot } from '../enums/query-format-slot.enum.js';
 import { ClientBaseSlotException } from '../exceptions/client-base-slot.exception.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import type { IClientBaseSlotSite } from '../interfaces/i-client-base-slot-site.js';
@@ -26,6 +28,9 @@ const blockSitePattern =
  */
 const valueSitePattern =
   /\/\* @stainlex-slot (\S+) \*\/(?: (\d[\d_]*(?:\.\d+)?|'[^'\\\n]*'|true|false|null|undefined)(?![\w$.']))?/g;
+
+/** The runtime file the query template ships as, whose `queryFormat` holds the query-format slots. */
+const queryTemplatePath = 'src/internal/utils/query.ts';
 
 /** A marker the block and value patterns did not read, and the name it gives if it gives one. */
 const leftoverMarkerPattern = /@stainlex-slot(?:-end)?(?: (\S+))?/;
@@ -71,6 +76,35 @@ export class ClientBaseTemplateService {
       this.runtimeFilesService.renamePlaceholders(template, model.client.className),
       Object.values(ClientBaseSlot),
       this.slotWriters.flatMap((slotWriter) => slotWriter.listSlotFills(model)),
+    );
+  }
+
+  /**
+   * Fills the query template's slots, `QueryFormatSlot`, with the SDK's query formats, so its client
+   * sends the configured `query_settings` (F19 contracts 1 and 2; task 48, ruling 21-a). Unconfirmed
+   * name.
+   *
+   * @param querySettings - the query formats the SDK sends.
+   * @param runtimeFiles - the runtime files, renamed for the SDK.
+   * @returns the runtime files, the query template among them filled and the rest as given. A
+   *   default config fills exactly the template's stand-ins, `'comma'` and `'brackets'`.
+   * @throws {ClientBaseSlotException} when the query template's markers and its slot set differ.
+   */
+  fillQueryFormat(
+    querySettings: IQuerySettingsModel,
+    runtimeFiles: readonly IOutputFile[],
+  ): IOutputFile[] {
+    const fills: ReadonlyArray<IClientBaseSlotFill<QueryFormatSlot>> = [
+      { slot: QueryFormatSlot.queryArrayFormat, code: `'${querySettings.arrayFormat}'` },
+      { slot: QueryFormatSlot.queryNestedFormat, code: `'${querySettings.nestedFormat}'` },
+    ];
+    return runtimeFiles.map((file) =>
+      file.path === queryTemplatePath
+        ? {
+            ...file,
+            content: this.fillTemplate(file.content, Object.values(QueryFormatSlot), fills),
+          }
+        : file,
     );
   }
 

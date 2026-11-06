@@ -57,9 +57,9 @@
  * `example` or `default` that is not a value of the option's `type` with `Config/NotYetHonoured`
  * (stainlex's own refusal; whether Stainless converts or rejects such a value is UNCONFIRMED).
  *
- * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38, ruling
- * R22): the default values, `comma` and `brackets`, are honoured; the SDK model refuses every other
- * value with `Config/NotYetHonoured`, because a key listed here is not reported by its path.
+ * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
+ * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
+ * `querySettings` and sent by the runtime's query encoder.
  *
  * The `pagination` keys and a method's `paginated` are F13's (M1b task 43): each scheme, single or in
  * a list, is read into the SDK model's page schemes, and its `request` and `response` fragments

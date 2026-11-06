@@ -1,7 +1,10 @@
+import { ArrayFormat, NestedFormat } from '@stainlex/sdk-model';
+import type { IOutputFile } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { ClientBaseSlotFault } from '../enums/client-base-slot-fault.enum.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
+import { QueryFormatSlot } from '../enums/query-format-slot.enum.js';
 import { ClientBaseSlotException } from '../exceptions/client-base-slot.exception.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import { ClientBaseTemplateService } from './client-base-template.service.js';
@@ -363,5 +366,57 @@ describe('the client base template, runtime/src/client-base.ts', () => {
         emptyFills,
       ),
     ).not.toThrow();
+  });
+});
+
+describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruling 21-a)', () => {
+  /** The query template's own slot set. */
+  const querySlots = Object.values(QueryFormatSlot);
+
+  /** The runtime file the query template ships as. */
+  const queryTemplatePath = 'src/internal/utils/query.ts';
+
+  /** Reads the query template as it ships, before its slots are filled. */
+  async function readQueryTemplate(): Promise<IOutputFile> {
+    const files = await new RuntimeFilesService().readRuntimeFiles('Acme');
+    const template = files.find(({ path }) => path === queryTemplatePath);
+    if (template === undefined) {
+      throw new Error(`${queryTemplatePath} is not a runtime file`);
+    }
+    return template;
+  }
+
+  it('the slot table and the template markers match one for one', async () => {
+    const { content } = await readQueryTemplate();
+
+    for (const slot of querySlots) {
+      expect(content.match(new RegExp(`@stainlex-slot ${slot}\\b`, 'g')), slot).toHaveLength(1);
+    }
+    expect(content.match(/@stainlex-slot /g)).toHaveLength(querySlots.length);
+  });
+
+  it("the query-format slots hold 'repeat' and 'dots' for that config, and no other file changes", async () => {
+    const template = await readQueryTemplate();
+    const other = { path: 'src/internal/utils/sleep.ts', content: '/* @stainlex-slot x */ 1' };
+
+    const [query, untouched] = service.fillQueryFormat(
+      { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots },
+      [template, other],
+    );
+
+    expect(query?.content).toContain("  arrayFormat: 'repeat',\n  nestedFormat: 'dots',\n");
+    expect(query?.content).not.toContain('@stainlex-slot');
+    expect(untouched).toBe(other);
+  });
+
+  it('a default config fills exactly the stand-ins, so only the markers leave the file', async () => {
+    const template = await readQueryTemplate();
+
+    const [query] = service.fillQueryFormat(
+      { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+      [template],
+    );
+
+    expect(query?.content).toBe(template.content.replaceAll(/\/\* @stainlex-slot \w+ \*\/ /g, ''));
   });
 });

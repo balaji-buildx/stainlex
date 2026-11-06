@@ -261,6 +261,54 @@ describe('query style in TypeScript (F19, D41)', () => {
     }
   });
 
+  it('array_format: repeat with nested_format: dots sends ids=a&ids=b&metadata.a=1 on the wire (Review Focus 3)', async () => {
+    const repeatConfigYaml = configYaml.replace(
+      'resources:',
+      'query_settings: { array_format: repeat, nested_format: dots }\nresources:',
+    );
+    const files = await typeScriptWriter.write(
+      await buildModel(
+        specYaml.replace('          style: deepObject\n          explode: true\n', ''),
+        repeatConfigYaml,
+      ),
+      context,
+    );
+    stubServer.reset(() => ({ body: {} }));
+    const generated = await importGeneratedClient<IGeneratedClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+
+    await client.items.list({ metadata: { a: '1 2' }, ids: ['a', 'b'] });
+
+    expect(stubServer.received.map(({ url }) => url)).toEqual([
+      '/items?metadata.a=1%202&ids=a&ids=b',
+    ]);
+  });
+
+  it('a bracket-named ids[] under brackets is sent as ids[]=a&ids[]=b', async () => {
+    const bracketsConfigYaml = configYaml.replace(
+      'resources:',
+      'query_settings: { array_format: brackets }\nresources:',
+    );
+    const bracketSpecYaml = specYaml.replace('- name: ids', "- name: 'ids[]'");
+    const files = await typeScriptWriter.write(
+      await buildModel(bracketSpecYaml, bracketsConfigYaml),
+      context,
+    );
+    stubServer.reset(() => ({ body: {} }));
+    const generated = await importGeneratedClient<IGeneratedClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+
+    await client.items.list({ ids: ['a', 'b'] });
+
+    expect(stubServer.received.map(({ url }) => url)).toEqual(['/items?ids%5B%5D=a&ids%5B%5D=b']);
+  });
+
   it('a bracket-named ids[] under comma is the params field ids, sent as ids[] (F19 contract 3)', async () => {
     const bracketSpecYaml = specYaml.replace('- name: ids', "- name: 'ids[]'");
     const files = await typeScriptWriter.write(await buildModel(bracketSpecYaml), context);

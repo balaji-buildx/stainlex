@@ -14,7 +14,7 @@ import type {
   RequestTarget,
 } from './internal/types';
 import { readEnv } from './internal/utils/env';
-import { stringifyQuery } from './internal/utils/query';
+import { queryFormat, stringifyQuery } from './internal/utils/query';
 import { sleep } from './internal/utils/sleep';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
 // @stainlex-slot clientImports
@@ -190,7 +190,7 @@ export class BaseStainlexClient {
    * Encodes a request's query string. Override it to encode a query another way.
    */
   protected stringifyQuery(query: object): string {
-    return stringifyQuery(query);
+    return stringifyQuery(query, queryFormat);
   }
 
   /**
