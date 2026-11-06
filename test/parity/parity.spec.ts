@@ -1,5 +1,6 @@
 import { createServer } from 'node:net';
 
+import { ChildProcessService, childProcessKillGraceMs, EnvService } from '@stainlex/core';
 import { createMockServerModule, type IMockServerHandle } from '@stainlex/mock-server';
 import { afterAll, beforeAll, describe, it, type TestContext, vi } from 'vitest';
 
@@ -69,7 +70,9 @@ function describeMilestone(milestone: Milestone, cases: readonly ParityCase[]): 
 
 describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
   const workspace = new ParityWorkspace('anthropic-0.85.0', reference);
-  const { mockServer } = createMockServerModule();
+  const { mockServer } = createMockServerModule(
+    new ChildProcessService(new EnvService(), childProcessKillGraceMs),
+  );
   let prism: IMockServerHandle | null = null;
   let proxy: RecordingProxy | null = null;
   let caseRunner: ParityCaseRunner | null = null;

@@ -1,13 +1,21 @@
+import { DomainException } from '@stainlex/diagnostics';
+
 /**
- * Raised when a check command cannot be run because stainlex itself is missing something: no writer
- * is registered for the target, or the command's package is not installed with stainlex.
+ * Raised when a check command cannot be run because stainlex is missing something: no writer is
+ * registered for the target, or the command's toolchain (`tsc`, Jest) is not installed with
+ * stainlex.
  *
  * @remarks
- * Deliberately not a `DomainException`: no user input can cause this. A target's check commands are
- * declared by its own writer, so reaching it is a wiring or installation fault in stainlex, an
- * internal fault the CLI reports with exit `3`, never a finding about the user's SDK.
+ * Exit `1`, as `MockServerStartException` is for a missing Prism (ruling F-1): a toolchain missing from
+ * the installation is a failed step the user can act on (reinstall stainlex), not a bug in stainlex's
+ * code, so it is not reported as an internal fault (`3`). It is never a finding about the user's SDK
+ * either, so it is an error, not a diagnostic.
  */
-export class CheckCommandUnavailableException extends Error {
+export class CheckCommandUnavailableException extends DomainException {
+  readonly code = 'checkCommandUnavailable';
+
+  readonly exitCode = 1;
+
   /**
    * @param target - the target whose check command was requested.
    * @param reason - what is missing, already resolved.
@@ -17,6 +25,5 @@ export class CheckCommandUnavailableException extends Error {
     reason: string,
   ) {
     super(`Cannot run a check command for the ${target} target: ${reason}`);
-    this.name = new.target.name;
   }
 }

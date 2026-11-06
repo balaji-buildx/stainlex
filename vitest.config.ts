@@ -1,11 +1,27 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
 /**
- * Three projects, so `pnpm test`, `pnpm test:e2e` and `pnpm test:parity` select by name and never by
+ * The specs that start a real process through `ChildProcessService` (`run` or `launch`), Prism among
+ * them, and then wait on it against a clock: a readiness limit, a command time limit, a kill grace.
+ * Declared once: the `unit-process` project runs exactly these, and `unit` leaves them out. Code
+ * conventions §6 (amendment of 2026-11-06) says when a spec belongs here.
+ */
+const processSpecs = [
+  'packages/core/src/services/child-process.service.spec.ts',
+  'packages/core/src/services/check-command-runner.service.spec.ts',
+  'packages/core/src/services/prism-launch.acceptance.spec.ts',
+  'apps/cli/src/services/cli-program.service.spec.ts',
+];
+
+/**
+ * Four projects, so `pnpm test`, `pnpm test:e2e` and `pnpm test:parity` select by name and never by
  * path.
  *
  * `unit` covers the repository's own tooling and every package and app, because a unit spec sits
- * beside its subject. `e2e` runs the CLI against fixtures from `test/e2e`, and is kept apart because
+ * beside its subject. `unit-process` holds {@link processSpecs}: `pnpm test` runs it with `unit`, in a
+ * later group (`sequence.groupOrder`) and one file at a time in a single fork, so a Prism start or a
+ * Jest run is never starved of CPU by the parallel unit files and its time limits hold (ledger issue
+ * P-flake). `e2e` runs the CLI against fixtures from `test/e2e`, and is kept apart because
  * it is slower and needs a built CLI. `parity` compares a real Stainless-generated SDK with the one
  * stainlex generates (D26). It needs a spec fetched once by `pnpm parity:fetch`, so it is not part of
  * `pnpm check`.
@@ -30,6 +46,20 @@ export default defineConfig({
             'packages/**/src/**/*.spec.ts',
             'apps/**/src/**/*.spec.ts',
           ],
+          exclude: [...configDefaults.exclude, ...processSpecs],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-process',
+          // The same default limit as `unit`, which these specs were written against.
+          testTimeout: 30_000,
+          include: processSpecs,
+          // After every `unit` file has finished, then one file at a time.
+          sequence: { groupOrder: 1 },
+          pool: 'forks',
+          poolOptions: { forks: { singleFork: true } },
         },
       },
       {

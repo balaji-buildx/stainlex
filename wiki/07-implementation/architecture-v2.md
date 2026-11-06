@@ -210,3 +210,22 @@ This amends **SDK runtime files** above; the text above stays as written.
   values, and at write time, where the slot check fails on a missing, duplicated or unfilled slot or a leftover
   marker.
 - The runtime ESLint block covers `client-base.ts`, like the other runtime files.
+
+## Amendment, 2026-11-06 (M2a foundation task 6, G47-I6)
+
+This amends **Ports** above; the text above stays as written.
+- **New port `IProcessLauncher`** in `@stainlex/mock-server`: it starts a long-running process and returns an
+  `ILaunchedProcess` (`onOutput`, `exited`, `hasExited`, `stop`), from an `ILaunchRequest` (`command`, `args`,
+  `cwd`, `environment`). Core binds it to `ChildProcessService.launch()`, and `createMockServerModule` takes it
+  as its one argument.
+- **`ChildProcessService` is the only spawn path.** `run()` runs a command to completion, and `launch()` starts
+  Prism. Both are tracked until they exit, so `stop` (`stopAll`) and `kill` (`killAllNow`) tree-kill Prism as
+  they do a check command: `taskkill /T /F` on Windows, the process group on POSIX. `ILaunchedProcess.stop()` is
+  the same tree kill. Its environment comes from `EnvService.resolveChildEnvironment`.
+- **`IMockServer.killAll()` is removed.** `kill` calls `childProcessService.killAllNow()` alone.
+- **A missing toolchain exits `1`.** `CheckCommandUnavailableException` is a `DomainException` with code
+  `checkCommandUnavailable`, the same exit as `mockServerStart` (ruling F-1).
+
+| Port | Purpose | Adapters |
+|---|---|---|
+| `IProcessLauncher` | Starts and tree-kills the mock server's long-running process | `ChildProcessService` (`@stainlex/core`) |

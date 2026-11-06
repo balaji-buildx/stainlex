@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
@@ -10,6 +9,7 @@ import { MockServerStartException } from '../exceptions/mock-server-start.except
 import type { IMockServerHandle } from '../interfaces/i-mock-server-handle.js';
 import type { IPrismProcess } from '../interfaces/i-prism-process.js';
 import type { IMockServer } from '../ports/mock-server.port.js';
+import type { IProcessLauncher } from '../ports/process-launcher.port.js';
 
 /**
  * How long one start of Prism has to answer a request before it is given up: stainlex's own value,
@@ -30,9 +30,6 @@ const probeTimeoutMs = 500;
 /** The line Prism prints once it is bound to its port, which an unrelated server never prints. */
 const listeningMessage = 'Prism is listening';
 
-/** How long Prism has to exit after `SIGTERM` before it is killed outright. */
-const stopGraceMs = 3_000;
-
 /** How much of Prism's output is kept for an error message. */
 const outputTailChars = 2000;
 
@@ -50,22 +47,27 @@ const prismBinSpecifier = '@stoplight/prism-cli/dist/index.js';
  * Runs Prism, the open-source OpenAPI mock server, as a child process on `127.0.0.1` (F35, D11).
  *
  * @remarks
- * Prism is launched with `process.execPath` and the entry point resolved from stainlex's own
- * installation, never through a shell or `npx`, so Windows and Linux behave the same and nothing is
- * downloaded (P8).
+ * Prism is launched through the {@link IProcessLauncher} it is given, never spawned here, with
+ * `process.execPath` and the entry point resolved from stainlex's own installation, never through a
+ * shell or `npx`, so Windows and Linux behave the same and nothing is downloaded (P8). Its
+ * environment is stainlex's own, as the launcher builds it.
  *
  * A start is refused up front when something already accepts connections on the port. After the
  * spawn the server counts as started only when Prism has printed its own "listening" line, an HTTP
  * request to the port is answered, and Prism is still running, so a server that was already on the
  * port, or one that took it between the check and the spawn, is never mistaken for the mock: Prism
- * exits on the clash and never prints the line. Prism's output is drained into a bounded buffer
- * from the first byte, because it logs every request and a full pipe would block it.
+ * exits on the clash and never prints the line. Prism's output is kept in a bounded buffer, because
+ * it logs every request.
  *
- * Every Prism process is tracked from its spawn until it exits, so {@link killAll} reaches one that is
- * still starting, and stopping one is bounded: `SIGTERM`, then `SIGKILL` after a grace period.
+ * Stopping Prism is the launcher's tree kill, which is bounded. The launcher tracks every process it
+ * starts until it exits, so an interrupted run's `stop` and `kill` reach a Prism still starting too
+ * (G47-I6).
  */
 export class PrismMockServer implements IMockServer {
-  private readonly liveProcesses = new Set<IPrismProcess>();
+  /**
+   * @param processLauncher - starts Prism's process and stops it with its process tree.
+   */
+  constructor(private readonly processLauncher: IProcessLauncher) {}
 
   /**
    * Starts Prism for a spec and waits until it answers.
@@ -95,9 +97,9 @@ export class PrismMockServer implements IMockServer {
       const prism = this.launch(specPath, port);
       const reason = await this.waitUntilAnswering(baseUrl, prism);
       if (reason === null) {
-        return { baseUrl, stop: (): Promise<void> => this.terminate(prism) };
+        return { baseUrl, stop: (): Promise<void> => prism.launched.stop() };
       }
-      await this.terminate(prism);
+      await prism.launched.stop();
       failure = `${reason}\n${prism.readOutputTail()}`.trimEnd();
     }
     throw new MockServerStartException(
@@ -108,21 +110,12 @@ export class PrismMockServer implements IMockServer {
   }
 
   /**
-   * Kills every Prism process that is still running, synchronously.
-   */
-  killAll(): void {
-    for (const prism of this.liveProcesses) {
-      prism.child.kill('SIGKILL');
-    }
-  }
-
-  /**
-   * Spawns Prism and starts draining its output.
+   * Launches Prism and starts keeping the tail of its output.
    */
   private launch(specPath: string, port: number): IPrismProcess {
-    const child = spawn(
-      process.execPath,
-      [
+    const launched = this.processLauncher.launch({
+      command: process.execPath,
+      args: [
         this.resolvePrismBin(port),
         'mock',
         specPath,
@@ -132,37 +125,20 @@ export class PrismMockServer implements IMockServer {
         String(port),
         multiprocessDisabledFlag,
       ],
-      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
-    );
+      cwd: process.cwd(),
+      environment: {},
+    });
     let outputTail = '';
-    let hasExited = false;
     let hasListened = false;
-    const keepTail = (chunk: Buffer): void => {
-      outputTail = `${outputTail}${chunk.toString('utf8')}`.slice(-outputTailChars);
+    launched.onOutput((chunk) => {
+      outputTail = `${outputTail}${chunk}`.slice(-outputTailChars);
       hasListened = hasListened || outputTail.includes(listeningMessage);
-    };
-    child.stdout.on('data', keepTail);
-    child.stderr.on('data', keepTail);
-    const prism: IPrismProcess = {
-      child,
-      hasExited: () => hasExited,
+    });
+    return {
+      launched,
       hasListened: () => hasListened,
-      exited: new Promise<void>((resolve) => {
-        const markExited = (): void => {
-          hasExited = true;
-          this.liveProcesses.delete(prism);
-          resolve();
-        };
-        child.once('exit', markExited);
-        child.once('error', (error: Error) => {
-          keepTail(Buffer.from(error.message));
-          markExited();
-        });
-      }),
       readOutputTail: () => outputTail.trim(),
     };
-    this.liveProcesses.add(prism);
-    return prism;
   }
 
   /**
@@ -187,10 +163,10 @@ export class PrismMockServer implements IMockServer {
   private async waitUntilAnswering(baseUrl: string, prism: IPrismProcess): Promise<string | null> {
     const deadline = Date.now() + startLimitMs;
     while (Date.now() < deadline) {
-      if (prism.hasExited()) {
+      if (prism.launched.hasExited()) {
         return 'Prism exited during start-up.';
       }
-      if (prism.hasListened() && (await this.isAnswering(baseUrl)) && !prism.hasExited()) {
+      if (prism.hasListened() && (await this.isAnswering(baseUrl)) && !prism.launched.hasExited()) {
         return null;
       }
       await delay(probeIntervalMs);
@@ -232,29 +208,5 @@ export class PrismMockServer implements IMockServer {
     } catch {
       return false;
     }
-  }
-
-  /**
-   * Ends the process and waits for it to exit, so the port is free afterwards.
-   *
-   * @remarks
-   * Bounded, so the caller's `finally` can never hang: `SIGTERM` first, and `SIGKILL` once the grace
-   * period has passed without an exit.
-   */
-  private async terminate(prism: IPrismProcess): Promise<void> {
-    if (prism.hasExited()) {
-      return;
-    }
-    prism.child.kill('SIGTERM');
-    const grace = new AbortController();
-    await Promise.race([
-      prism.exited,
-      delay(stopGraceMs, undefined, { signal: grace.signal }).catch(() => undefined),
-    ]);
-    grace.abort();
-    if (!prism.hasExited()) {
-      prism.child.kill('SIGKILL');
-    }
-    await prism.exited;
   }
 }

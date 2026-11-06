@@ -159,7 +159,8 @@ later is in §2 and on each feature page's **M1b status** note.
   published body (task 19).
 - [ ] F34: an `api.md`/snippet writer that honours `IMethodModel.isDocumented` (M42).
 - [ ] F35 completed. Make generated test values type-derived from examples, enums and formats.
-- [ ] G47-I6, process control.
+- [x] G47-I6, process control. **Done 2026-11-06 (M2a foundation task 6):** Prism is launched through
+  `IProcessLauncher`, which is bound to `ChildProcessService`, so `stop` and `kill` tree-kill it.
 - [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
 - [ ] F7 (M1b final review, row 16): a union normalizer V1 merges in one place may carry its overrides

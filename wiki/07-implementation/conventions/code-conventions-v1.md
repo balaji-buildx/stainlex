@@ -256,3 +256,22 @@ cap splits it across several `*.module.ts` files at `src/`, each exporting one `
 entry module (`create…Module`) is exported from `index.ts`. The placement checker already accepts any
 `*.module.ts` at a package root, so it does not change. `sdk-model` is the first split:
 `sdk-model-schema.module.ts` exports `createSchemaModelServices`.
+
+## Amendment, 2026-11-06 (M2a foundation task 6, ledger issue P-flake)
+
+This amends §6 and §8; the text above stays as written. **A spec that starts a real process through
+`ChildProcessService` (`run` or `launch`), Prism included, and then waits on it against a clock (a start-up
+limit, a command time limit, a kill grace, a "within N seconds" assertion) is listed in `processSpecs` in
+`vitest.config.ts`.** That list is the `unit-process` Vitest project, and `unit` excludes it. `pnpm test` (so
+`pnpm check`) and every package's `test` script run both projects. `unit-process` runs after every `unit`
+file has finished (`sequence.groupOrder: 1`), one file at a time in a single fork.
+
+- **Why:** under the parallel `unit` run, the tsc-compiling acceptance specs take every core. A Prism start
+  or a Jest run then outlasted its limit, and `prism.mock-server.spec.ts` and
+  `check-command-runner.service.spec.ts` timed out in 2 of 3 full runs while passing alone. Raising the
+  limits would only hide that.
+- **Not listed:** a spec that runs a process to completion only for its output, with no clock of its own
+  (`spawnSync` of tsc in a target acceptance spec, a `tools/` script). Those specs stay parallel. Listing
+  them would serialise several minutes of compiling.
+- **The mock-server package spawns nothing** (G47-I6). Its spec uses a fake `IProcessLauncher`. Real Prism
+  is exercised in `@stainlex/core`, which binds the launcher (`prism-launch.acceptance.spec.ts`).

@@ -292,7 +292,7 @@ export async function runGeneratedTests(
   outputPath: string,
   resultPath: string,
 ): Promise<IGeneratedTestRun> {
-  const { mockServer } = createMockServerModule();
+  const { mockServer } = createMockServerModule(childProcessService);
   const handle = await mockServer.start(
     join(outputPath, 'scripts/mock-spec.json'),
     await findFreePort(),

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -6,18 +6,119 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { mockServerHost } from '@stainlex/sdk-model';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { MockServerStartException } from '../exceptions/mock-server-start.exception.js';
+import type { ILaunchRequest } from '../interfaces/i-launch-request.js';
+import type { ILaunchedProcess } from '../interfaces/i-launched-process.js';
 import type { IMockServerHandle } from '../interfaces/i-mock-server-handle.js';
+import type { IProcessLauncher } from '../ports/process-launcher.port.js';
 import { PrismMockServer } from './prism.mock-server.js';
 
 const fixtureSpecPath = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/openapi.yml', import.meta.url),
 );
 
-/** Prism takes a few seconds to load the spec; the integration tests are given room for two 30 s starts. */
-const integrationTimeoutMs = 70_000;
+/** The mock-server package's own source, which must spawn nothing itself (G47-I6). */
+const packageSourceDirectory = fileURLToPath(new URL('..', import.meta.url));
+
+/** The line Prism prints once bound to its port, which the fake prints too. */
+const listeningLine = 'Prism is listening on http://127.0.0.1\n';
+
+/**
+ * A launcher that starts no process. `answering` makes each launch an in-process HTTP server on the
+ * requested port that prints Prism's listening line; otherwise each launch prints `failureOutput`
+ * and exits at once. Real Prism, through the real launcher, is covered in `@stainlex/core`.
+ */
+class FakeProcessLauncher implements IProcessLauncher {
+  readonly launches: ILaunchRequest[] = [];
+
+  stops = 0;
+
+  /**
+   * @param answering - whether each launch serves the port.
+   * @param failureOutput - what a launch that does not serve prints before it exits.
+   */
+  constructor(
+    private readonly answering: boolean,
+    private readonly failureOutput = '',
+  ) {}
+
+  /**
+   * Records the request and fakes the process it asks for.
+   */
+  launch(request: ILaunchRequest): ILaunchedProcess {
+    this.launches.push(request);
+    return this.answering ? this.serve(request) : this.exitAtOnce();
+  }
+
+  /**
+   * A process that has already exited, and printed `failureOutput`.
+   */
+  private exitAtOnce(): ILaunchedProcess {
+    return {
+      onOutput: (listener): void => {
+        listener(this.failureOutput);
+      },
+      exited: Promise.resolve(),
+      hasExited: () => true,
+      stop: () => Promise.resolve(),
+    };
+  }
+
+  /**
+   * A process that serves the requested port until it is stopped.
+   */
+  private serve(request: ILaunchRequest): ILaunchedProcess {
+    const port = Number(request.args[request.args.indexOf('--port') + 1]);
+    const server = createHttpServer((_request, response) => {
+      response.statusCode = 404;
+      response.end();
+    });
+    let hasExited = false;
+    let markExited = (): void => undefined;
+    const exited = new Promise<void>((resolve) => {
+      markExited = (): void => {
+        hasExited = true;
+        resolve();
+      };
+    });
+    const listening = new Promise<void>((resolve) => {
+      server.listen(port, mockServerHost, resolve);
+    });
+    return {
+      onOutput: (listener): void => {
+        void listening.then(() => {
+          listener(listeningLine);
+        });
+      },
+      exited,
+      hasExited: () => hasExited,
+      stop: async (): Promise<void> => {
+        this.stops += 1;
+        server.closeAllConnections();
+        await new Promise<void>((resolve) => {
+          server.close(() => {
+            resolve();
+          });
+        });
+        markExited();
+      },
+    };
+  }
+}
+
+/**
+ * Lists every non-spec TypeScript file under a directory.
+ *
+ * @param directory - where to start.
+ * @returns their absolute paths.
+ */
+function listSourceFiles(directory: string): string[] {
+  return readdirSync(directory, { recursive: true, encoding: 'utf8' })
+    .filter((path) => path.endsWith('.ts') && !path.endsWith('.spec.ts'))
+    .map((path) => join(directory, path));
+}
 
 describe('PrismMockServer', () => {
   const openHandles: IMockServerHandle[] = [];
@@ -87,145 +188,105 @@ describe('PrismMockServer', () => {
     return port;
   }
 
-  it(
-    'PrismMockServer serves GET /accounts/acc_1 with status 200',
-    { timeout: integrationTimeoutMs },
-    async () => {
-      const port = await findFreePort();
-      const handle = await new PrismMockServer().start(fixtureSpecPath, port);
-      openHandles.push(handle);
+  it('starts and stops through the launcher it is given', async () => {
+    const launcher = new FakeProcessLauncher(true);
+    const port = await findFreePort();
 
-      // The fixture's security scheme is bearer, which Prism enforces.
-      const response = await fetch(`${handle.baseUrl}/accounts/acc_1`, {
-        headers: { Authorization: 'Bearer test' },
-      });
+    const handle = await new PrismMockServer(launcher).start(fixtureSpecPath, port);
+    await handle.stop();
 
-      expect(handle.baseUrl).toBe(`http://${mockServerHost}:${port}`);
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ id: expect.any(String) as string });
-    },
-  );
+    expect(handle.baseUrl).toBe(`http://${mockServerHost}:${port}`);
+    expect(launcher.launches).toHaveLength(1);
+    expect(launcher.launches[0]).toMatchObject({ command: process.execPath, environment: {} });
+    expect(launcher.launches[0]?.args.slice(1)).toEqual([
+      'mock',
+      fixtureSpecPath,
+      '--host',
+      mockServerHost,
+      '--port',
+      String(port),
+      '--multiprocess=false',
+    ]);
+    expect(launcher.launches[0]?.args[0]).toMatch(/prism-cli[\\/]dist[\\/]index\.js$/);
+    expect(launcher.stops).toBe(1);
+    await expect(fetch(handle.baseUrl)).rejects.toThrow();
+  });
 
-  it(
-    'stops the process, so the port refuses connections afterwards',
-    { timeout: integrationTimeoutMs },
-    async () => {
-      const handle = await new PrismMockServer().start(fixtureSpecPath, await findFreePort());
+  it('imports no spawn: every process goes through the launcher', () => {
+    const spawningFiles = listSourceFiles(packageSourceDirectory).filter((path) =>
+      /from 'node:child_process'|require\('node:child_process'\)/.test(readFileSync(path, 'utf8')),
+    );
 
-      await handle.stop();
+    expect(spawningFiles).toEqual([]);
+  });
 
-      await expect(fetch(handle.baseUrl)).rejects.toThrow();
-    },
-  );
+  it('PrismMockServer rejects with MockServerStartException when the port is taken, before starting Prism', async () => {
+    // A bare TCP server accepts the connection and never answers, which is the worst case for a
+    // readiness poll: it must neither take the occupier for Prism nor wait on it forever.
+    const port = await occupyFreePort(createServer());
+    const launcher = new FakeProcessLauncher(true);
+    const startedAt = Date.now();
 
-  it(
-    'stays one process under NODE_ENV=production, so stopping it frees the port',
-    { timeout: integrationTimeoutMs },
-    async () => {
-      // Prism's --multiprocess default follows NODE_ENV; a forked worker would keep serving.
-      vi.stubEnv('NODE_ENV', 'production');
-      try {
-        const handle = await new PrismMockServer().start(fixtureSpecPath, await findFreePort());
+    const outcome = new PrismMockServer(launcher).start(fixtureSpecPath, port);
 
-        await handle.stop();
+    await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
+    await expect(outcome).rejects.toMatchObject({ code: 'mockServerStart', exitCode: 1, port });
+    await expect(outcome).rejects.toThrow(String(port));
+    expect(Date.now() - startedAt).toBeLessThan(10_000);
+    expect(launcher.launches).toEqual([]);
+  });
 
-        await expect(fetch(handle.baseUrl)).rejects.toThrow();
-      } finally {
-        vi.unstubAllEnvs();
-      }
-    },
-  );
+  it('rejects, and does not take the foreign server for the mock, when an HTTP server already answers 200 on the port', async () => {
+    let requestsSeen = 0;
+    const foreignServer = createHttpServer((_request, response) => {
+      requestsSeen += 1;
+      response.statusCode = 200;
+      response.end('not prism');
+    });
+    const port = await occupyFreePort(foreignServer);
+    const launcher = new FakeProcessLauncher(true);
 
-  it(
-    'PrismMockServer rejects with MockServerStartException when the port is taken, before starting Prism',
-    { timeout: integrationTimeoutMs },
-    async () => {
-      // A bare TCP server accepts the connection and never answers, which is the worst case for a
-      // readiness poll: it must neither take the occupier for Prism nor wait on it forever.
-      const port = await occupyFreePort(createServer());
-      const startedAt = Date.now();
+    const outcome = new PrismMockServer(launcher).start(fixtureSpecPath, port);
 
-      const outcome = new PrismMockServer().start(fixtureSpecPath, port);
+    await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
+    await expect(outcome).rejects.toThrow(/already listening/);
+    // It was refused before Prism was launched, so nothing was ever asked of the foreign server.
+    expect(requestsSeen).toBe(0);
+    expect(launcher.launches).toEqual([]);
+  });
 
-      await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
-      await expect(outcome).rejects.toMatchObject({ code: 'mockServerStart', exitCode: 1, port });
-      await expect(outcome).rejects.toThrow(String(port));
-      expect(Date.now() - startedAt).toBeLessThan(10_000);
-    },
-  );
+  it('rejects with the reason when the spec file does not exist', async () => {
+    const launcher = new FakeProcessLauncher(true);
 
-  it(
-    'rejects, and does not take the foreign server for the mock, when an HTTP server already answers 200 on the port',
-    { timeout: integrationTimeoutMs },
-    async () => {
-      let requestsSeen = 0;
-      const foreignServer = createHttpServer((_request, response) => {
-        requestsSeen += 1;
-        response.statusCode = 200;
-        response.end('not prism');
-      });
-      const port = await occupyFreePort(foreignServer);
-      const startedAt = Date.now();
+    const outcome = new PrismMockServer(launcher).start(
+      `${fixtureSpecPath}.missing`,
+      await findFreePort(),
+    );
 
-      const outcome = new PrismMockServer().start(fixtureSpecPath, port);
+    await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
+    await expect(outcome).rejects.toThrow(/missing/);
+    // The path is absolute; the CLI rewrites it relative to the workspace root (M59/M63).
+    await expect(outcome).rejects.toMatchObject({
+      reportedPaths: [`${fixtureSpecPath}.missing`],
+    });
+    expect(launcher.launches).toEqual([]);
+  });
 
-      await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
-      await expect(outcome).rejects.toThrow(/already listening/);
-      expect(Date.now() - startedAt).toBeLessThan(10_000);
-      // It was refused before Prism was spawned, so nothing was ever asked of the foreign server.
-      expect(requestsSeen).toBe(0);
-    },
-  );
-
-  it(
-    'rejects with the reason when the spec file does not exist',
-    { timeout: integrationTimeoutMs },
-    async () => {
-      const outcome = new PrismMockServer().start(
-        `${fixtureSpecPath}.missing`,
-        await findFreePort(),
-      );
+  it('starts Prism a second time when the first start fails, and names the last attempt when that fails too', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-prism-retry-'));
+    const brokenSpecPath = join(directory, 'broken.yml');
+    writeFileSync(brokenSpecPath, ['openapi: 3.0.3', 'paths: [unclosed', ''].join('\n'));
+    const launcher = new FakeProcessLauncher(false, 'Prism could not parse broken.yml');
+    try {
+      const outcome = new PrismMockServer(launcher).start(brokenSpecPath, await findFreePort());
 
       await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
-      await expect(outcome).rejects.toThrow(/missing/);
-      // The path is absolute; the CLI rewrites it relative to the workspace root (M59/M63).
-      await expect(outcome).rejects.toMatchObject({
-        reportedPaths: [`${fixtureSpecPath}.missing`],
-      });
-    },
-  );
-
-  it(
-    'starts Prism a second time when the first start fails, and names both attempts when that fails too',
-    { timeout: integrationTimeoutMs },
-    async () => {
-      const directory = mkdtempSync(join(tmpdir(), 'stainlex-prism-retry-'));
-      const brokenSpecPath = join(directory, 'broken.yml');
-      writeFileSync(brokenSpecPath, ['openapi: 3.0.3', 'paths: [unclosed', ''].join('\n'));
-      try {
-        const outcome = new PrismMockServer().start(brokenSpecPath, await findFreePort());
-
-        await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
-        await expect(outcome).rejects.toThrow(/after 2 attempts/);
-        await expect(outcome).rejects.toMatchObject({ reportedPaths: [brokenSpecPath] });
-      } finally {
-        rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-      }
-    },
-  );
-
-  it(
-    'killAll kills a running Prism synchronously, freeing its port',
-    { timeout: integrationTimeoutMs },
-    async () => {
-      const mockServer = new PrismMockServer();
-      const port = await findFreePort();
-      const handle = await mockServer.start(fixtureSpecPath, port);
-
-      mockServer.killAll();
-      await handle.stop();
-
-      await expect(fetch(`${handle.baseUrl}/accounts/acc_1`)).rejects.toThrow();
-    },
-  );
+      await expect(outcome).rejects.toThrow(/after 2 attempts/);
+      await expect(outcome).rejects.toThrow(/exited during start-up\.\nPrism could not parse/);
+      await expect(outcome).rejects.toMatchObject({ reportedPaths: [brokenSpecPath] });
+      expect(launcher.launches).toHaveLength(2);
+    } finally {
+      rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  });
 });

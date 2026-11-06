@@ -13,7 +13,7 @@
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --root ../.. --project unit packages/core/"
+    "test": "vitest run --root ../.. --project unit --project unit-process packages/core/"
   },
   "dependencies": {
     "@stainlex/artefacts": "workspace:*",

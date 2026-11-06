@@ -5,6 +5,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
+import type { ILaunchRequest } from '@stainlex/mock-server';
+
 import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
@@ -172,6 +174,68 @@ describe('ChildProcessService', () => {
       expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
     },
   );
+
+  /** A request to launch the grandchild-starting script, recording the grandchild's PID. */
+  function launchRequest(pidFile: string): ILaunchRequest {
+    return {
+      command: process.execPath,
+      args: ['-e', parentOfGrandchildScript, pidFile],
+      cwd: temporaryRoot,
+      environment: {},
+    };
+  }
+
+  it("stop() on a launched process kills its child's child too", { timeout: 60_000 }, async () => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const pidFile = nextPidFile();
+    const launched = service.launch(launchRequest(pidFile));
+    expect(await waitFor(() => existsSync(pidFile))).toBe(true);
+    const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+    expect(isRunning(grandchildPid)).toBe(true);
+
+    await launched.stop();
+
+    expect(launched.hasExited()).toBe(true);
+    expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+    expect(() => process.kill(grandchildPid, 0)).toThrow();
+  });
+
+  it('killAllNow() reaches a launched process', { timeout: 60_000 }, async () => {
+    // A long grace, so only killAllNow can end the SIGTERM-ignoring child within the test.
+    const service = new ChildProcessService(new EnvService(), 600_000);
+    const pidFile = nextPidFile();
+    const launched = service.launch(launchRequest(pidFile));
+    expect(await waitFor(() => existsSync(pidFile))).toBe(true);
+    const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+
+    service.killAllNow();
+
+    await launched.exited;
+    expect(launched.hasExited()).toBe(true);
+    expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+  });
+
+  it('hands a launched process its output, and a refused launch its reason, already exited', async () => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const chunks: string[] = [];
+    const launched = service.launch({
+      command: process.execPath,
+      args: ['-e', "process.stdout.write('out'); process.stderr.write('err');"],
+      cwd: temporaryRoot,
+      environment: {},
+    });
+    launched.onOutput((chunk) => chunks.push(chunk));
+    await launched.exited;
+    await service.stopAll();
+    const refusalChunks: string[] = [];
+
+    const refused = service.launch(launchRequest(nextPidFile()));
+    refused.onOutput((chunk) => refusalChunks.push(chunk));
+
+    expect(chunks.join('')).toMatch(/^(outerr|errout)$/);
+    expect(refused.hasExited()).toBe(true);
+    expect(refusalChunks.join('')).toContain('stopping');
+  });
 
   it('a timeout kills the child and the grandchild it started', { timeout: 60_000 }, async () => {
     const service = new ChildProcessService(new EnvService(), 1_000);

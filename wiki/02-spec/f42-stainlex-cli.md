@@ -209,7 +209,8 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
   `missingPackageName` (`1`), `unwritableSdkModel` (`1`, an internal guard since M1a: an unwritable
   shape is the diagnostic `Unsupported/NotYetWritten`),
-  `outputWriteFailed` (`1`), `mockServerStart` (`1`). An unreadable config is
+  `outputWriteFailed` (`1`), `mockServerStart` (`1`), `checkCommandUnavailable` (`1`, since M2a: a
+  toolchain such as `tsc` or Jest missing from stainlex's installation, ruling F-1). An unreadable config is
   `configFileNotFound`; an unreadable or unparsable workspace file or config is the Fatal
   `UserGeneratedFatalError`, and an unreadable spec is the Fatal `OpenAPISpecFatalError`. A Fatal is a
   diagnostic, not an `error`. Invalid usage,

@@ -3,7 +3,7 @@ import { type FSWatcher, readFileSync, type Stats, statSync, watch } from 'node:
 import { createArtefactsModule } from '@stainlex/artefacts';
 import { createConfigModule, type IConfigModule, stainlessConfigSchema } from '@stainlex/config';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
-import { createMockServerModule, type IMockServer } from '@stainlex/mock-server';
+import { createMockServerModule } from '@stainlex/mock-server';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -45,10 +45,10 @@ import { WorkspaceService } from './services/workspace.service.js';
  * @param options - the clock and randomness the front end binds.
  * @returns the pipeline every front end calls.
  * @remarks
- * - Every child process (check commands) goes through one `ChildProcessService`, so `stop` can
- *   kill whatever is running. The mock server is stopped by the check that started it, in a
- *   `finally`, once `stop` has ended that check's test command. `kill` reaches both at once: the
- *   check commands' trees and every Prism the mock-server adapter has running, starting ones too.
+ * - Every child process (the check commands and Prism) goes through one `ChildProcessService`,
+ *   which `IProcessLauncher` is bound to (G47-I6), so `stop` can kill whatever is running. The mock
+ *   server is stopped by the check that started it, in a `finally`, once `stop` has ended that
+ *   check's test command. `kill` reaches every tree at once, a Prism still starting too.
  * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
  *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to
@@ -72,7 +72,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const writerKitModule = createWriterKitModule(writers, options.random);
   const version = readGeneratorVersion();
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
-  const { mockServer } = createMockServerModule();
+  const { mockServer } = createMockServerModule(childProcessService);
   const targetBuildService = createTargetBuildService(
     {
       writers,
@@ -104,7 +104,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       diagnosticsModule,
       workspaceRelativePathService,
     ),
-    ...createProcessControls(childProcessService, mockServer),
+    ...createProcessControls(childProcessService),
   };
 }
 
@@ -141,21 +141,19 @@ function createTargetBuildService(
 }
 
 /**
- * Binds `stop` and `kill` to the child processes and the mock server they end.
+ * Binds `stop` and `kill` to the one child-process service, which runs every check command and
+ * launches every mock server.
  *
- * @param childProcessService - runs every check command.
- * @param mockServer - the mock server a check starts.
+ * @param childProcessService - runs and launches every child process.
  * @returns `stop`, which ends the running check, and `kill`, which ends every process now.
  */
 function createProcessControls(
   childProcessService: ChildProcessService,
-  mockServer: IMockServer,
 ): Pick<IStainlexCore, 'stop' | 'kill'> {
   return {
     stop: () => childProcessService.stopAll(),
     kill: (): void => {
       childProcessService.killAllNow();
-      mockServer.killAll();
     },
   };
 }

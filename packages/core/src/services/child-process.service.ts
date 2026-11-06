@@ -2,6 +2,8 @@ import { type ChildProcessByStdio, spawn, spawnSync } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import type { ILaunchedProcess, ILaunchRequest, IProcessLauncher } from '@stainlex/mock-server';
+
 import type { IActiveChildProcess } from '../interfaces/i-active-child-process.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
@@ -13,15 +15,22 @@ const isWindows = process.platform === 'win32';
 /** A UTF-16 low surrogate: a tail that starts with one has cut a character in half. */
 const leadingLowSurrogatePattern = /^[\uDC00-\uDFFF]/;
 
+/** Why a process is not started once {@link ChildProcessService.stopAll} has been called. */
+const stoppingRefusal = 'stainlex is stopping, so no new command is started';
+
 /**
- * Runs child processes to completion, never past a time limit, and never leaves one behind.
+ * Runs child processes to completion, never past a time limit, and launches long-running ones (the
+ * mock server); it never leaves one behind.
  *
  * @remarks
  * - The executable is spawned directly, never through a shell, so arguments are passed as given
  *   on every platform and paths may contain spaces.
  * - Output is decoded as UTF-8 by the stream itself, so a character split across chunks is never
  *   mangled, and only a bounded tail of it is kept, so a chatty child cannot grow memory.
- * - A timeout, and {@link stopAll}, kill the whole process tree, not just the child: a test runner
+ * - It is the one spawn path: {@link run} for a command that runs to completion, {@link launch}
+ *   (`IProcessLauncher`) for one that runs until it is stopped. Both are tracked until they exit, so
+ *   {@link stopAll} and {@link killAllNow} reach them all (G47-I6).
+ * - A timeout, a launched process's `stop()`, and {@link stopAll}, kill the whole process tree, not just the child: a test runner
  *   such as Jest starts workers, and killing only the parent would orphan them.
  *   - POSIX: the child leads its own process group. It is sent `SIGTERM` first, so it can stop its
  *     own work, and after a grace period everything left in its group is sent `SIGKILL`.
@@ -30,7 +39,7 @@ const leadingLowSurrogatePattern = /^[\uDC00-\uDFFF]/;
  *   the process (the CLI) must call {@link stopAll} when it is interrupted, and {@link killAllNow}
  *   when it is interrupted again and about to exit, so no child outlives stainlex.
  */
-export class ChildProcessService {
+export class ChildProcessService implements IProcessLauncher {
   private readonly activeChildren = new Set<IActiveChildProcess>();
 
   private isStopping = false;
@@ -66,15 +75,9 @@ export class ChildProcessService {
       isOutputCut: false,
     };
     if (this.isStopping) {
-      return { ...outcome, spawnError: 'stainlex is stopping, so no new command is started' };
+      return { ...outcome, spawnError: stoppingRefusal };
     }
-    const child = spawn(request.command, [...request.args], {
-      cwd: request.cwd,
-      env: this.envService.resolveChildEnvironment(request.environment),
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-      detached: !isWindows,
-    });
+    const child = this.spawnChild(request);
     this.captureOutputTails(child, outcome, request.outputLimitChars);
     const ended = new Promise<IChildProcessOutcome>((resolve) => {
       child.once('error', (error: Error) => resolve({ ...outcome, spawnError: error.message }));
@@ -92,6 +95,76 @@ export class ChildProcessService {
       clearTimeout(timer);
       this.activeChildren.delete(activeChild);
     }
+  }
+
+  /**
+   * Starts a long-running process, such as Prism, and tracks it until it exits.
+   *
+   * @param request - the executable, its arguments, directory and environment.
+   * @returns the running process, at once. Its output is drained from the first byte, whether or
+   *   not anyone listens, so a full pipe can never block it. It never throws: a process that cannot
+   *   start sends the error's message to its output and exits; one refused because {@link stopAll}
+   *   was called is returned already exited, and hands the reason to each listener.
+   * @remarks
+   * Its `stop()` is the same tree kill as a timeout: `SIGTERM`, then `SIGKILL` to its process group
+   * after the grace period (POSIX), or `taskkill /T /F` (Windows).
+   */
+  launch(request: ILaunchRequest): ILaunchedProcess {
+    if (this.isStopping) {
+      return {
+        onOutput: (listener): void => {
+          listener(stoppingRefusal);
+        },
+        exited: Promise.resolve(),
+        hasExited: () => true,
+        stop: () => Promise.resolve(),
+      };
+    }
+    const child = this.spawnChild(request);
+    const listeners: Array<(chunk: string) => void> = [];
+    const forward = (chunk: string): void => {
+      listeners.forEach((listener) => {
+        listener(chunk);
+      });
+    };
+    child.stdout.setEncoding('utf8').on('data', forward);
+    child.stderr.setEncoding('utf8').on('data', forward);
+    let hasExited = false;
+    const closed = new Promise<void>((resolve) => {
+      child.once('error', (error: Error) => {
+        forward(error.message);
+        resolve();
+      });
+      child.once('close', () => resolve());
+    }).then(() => {
+      hasExited = true;
+      this.activeChildren.delete(activeChild);
+    });
+    const activeChild: IActiveChildProcess = { child, closed };
+    this.activeChildren.add(activeChild);
+    return {
+      onOutput: (listener): void => {
+        listeners.push(listener);
+      },
+      exited: closed,
+      hasExited: () => hasExited,
+      stop: () => (hasExited ? Promise.resolve() : this.killTree(activeChild)),
+    };
+  }
+
+  /**
+   * Spawns the executable directly, never through a shell, with piped output, its environment from
+   * {@link EnvService}, and (POSIX) as the leader of its own process group, so its tree can be
+   * killed.
+   */
+  private spawnChild(request: ILaunchRequest): ChildProcessByStdio<null, Readable, Readable> {
+    return spawn(request.command, [...request.args], {
+      cwd: request.cwd,
+      env: this.envService.resolveChildEnvironment(request.environment),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      detached: !isWindows,
+    });
   }
 
   /**
