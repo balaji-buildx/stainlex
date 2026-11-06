@@ -109,4 +109,27 @@ describe('ComponentUseService.recordUses (M2a task 9)', () => {
       openapiModule.specPointerService.format(pathContent),
     );
   });
+
+  it.each([
+    ['a components/parameters entry', ['components', 'parameters', 'Query']],
+    ['a path-item-level parameter', ['paths', '/pets', 'parameters', '0']],
+  ])('records the content schema of %s as its schema (fix round 4)', (_label, segments) => {
+    const walk = buildWalk();
+    const schema: IJsonObject = { $ref: '#/components/schemas/Shared' };
+    const parameter: IJsonObject = {
+      name: 'q',
+      in: 'query',
+      content: { 'application/json': { schema } },
+    };
+    const schemaSegments = [...segments, 'content', 'application/json', 'schema'];
+    record(parameter, SpecNodeKind.parameter, segments, walk);
+    record(schema, SpecNodeKind.schema, schemaSegments, walk);
+
+    expect(walk.parameterContentSchemaPointers).toContain(
+      openapiModule.specPointerService.format(schemaSegments),
+    );
+    expect(walk.useReferences.get('#/components/schemas/Shared')).toEqual([
+      SpecNodeKind.parameterSchema,
+    ]);
+  });
 });

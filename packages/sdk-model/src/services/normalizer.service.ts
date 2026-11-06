@@ -4,7 +4,10 @@ import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { isNullSchema } from '../constants/null-schema.constant.js';
 import { normalizerDifferences } from '../constants/normalizer-differences.constant.js';
-import { useExtensionNames } from '../constants/target-inclusion-extensions.constant.js';
+import {
+  onlyExtensionName,
+  useExtensionNames,
+} from '../constants/target-inclusion-extensions.constant.js';
 import { NormalizerDifferenceKind } from '../enums/normalizer-difference-kind.enum.js';
 import type { IReferencedUnionVariant } from '../interfaces/i-referenced-union-variant.js';
 import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
@@ -249,8 +252,9 @@ export class NormalizerService {
   }
 
   /**
-   * Whether a skip, only or deprecation-message key of a schema had an effect a V1 merge drops: set
-   * and not `false`, and, for a message, beside `deprecated: true`.
+   * Whether a skip, only or deprecation-message key of a schema had an effect a V1 merge drops: set,
+   * not `false`, a skip not an empty list (an empty `only` excludes every target), and, for a
+   * message, beside `deprecated: true`.
    */
   private isDroppedEffect(
     node: IOpenApiSchema | null,
@@ -261,7 +265,9 @@ export class NormalizerService {
     }
     const value = node[key];
     const isMessage = key === 'x-stainless-deprecation-message';
-    return value !== undefined && value !== false && (!isMessage || node.deprecated === true);
+    const isEmptySkip = key !== onlyExtensionName && Array.isArray(value) && value.length === 0;
+    const isSet = value !== undefined && value !== false && !isEmptySkip;
+    return isSet && (!isMessage || node.deprecated === true);
   }
 
   /** The variants of a merged union, their discriminator values kept only for the same property. */

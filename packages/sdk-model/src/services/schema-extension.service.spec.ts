@@ -604,4 +604,43 @@ components:
       '/components/schemas/NoFlag/x-stainless-skip',
     ]);
   });
+
+  it('reports no Error for an empty skip list the V1 merge drops (fix round 4)', async () => {
+    const spec = `openapi: 3.0.3
+info: { title: Merge, version: 1.0.0 }
+paths:
+  /blocks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  anyOf:
+                    - { $ref: '#/components/schemas/Text' }
+                    - { $ref: '#/components/schemas/Empty' }
+      responses: { '200': { description: OK. } }
+components:
+  schemas:
+    Text: { type: object, properties: { text: { type: string } } }
+    Empty:
+      oneOf: [{ type: integer }, { type: boolean }]
+      x-stainless-skip: []
+      deprecated: true
+      x-stainless-deprecation-message: Gone.
+`;
+    const { diagnostics } = await buildInlineSdkModel(
+      spec,
+      `edition: 2026-02-23
+${blocksConfig}`,
+    );
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual(['/components/schemas/Empty/x-stainless-deprecation-message']);
+  });
 });
