@@ -226,7 +226,10 @@ that page is authoritative over the table above.
 
 That makes 13 of the 14 kept, plus 9 added, for 22. Task 21 added the slot engine
 (`ClientBaseTemplateService.fillTemplate`) and the `ClientBaseSlot` enum, holding the 14 slots that task
-22 fills. Each later slot joins the enum and the template in the task that first needs it.
+22 fills. Each later client-base slot joins `ClientBaseSlot` and `client-base.ts` in the task that first
+needs it. The two query-format values are the exception: `queryArrayFormat` and `queryNestedFormat` sit
+in `internal/utils/query.ts`, so they form that template's own slot set (task 48, ruling 21-a) and never
+join `ClientBaseSlot`. The engine takes each template's slot set as an input.
 
 ## F. Line-cap splits
 

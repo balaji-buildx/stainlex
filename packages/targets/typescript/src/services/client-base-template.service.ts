@@ -1,5 +1,4 @@
 import { ClientBaseSlotFault } from '../enums/client-base-slot-fault.enum.js';
-import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { ClientBaseSlotException } from '../exceptions/client-base-slot.exception.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import type { IClientBaseSlotSite } from '../interfaces/i-client-base-slot-site.js';
@@ -27,12 +26,10 @@ const valueSitePattern =
 /** A marker the block and value patterns did not read, and the name it gives if it gives one. */
 const leftoverMarkerPattern = /@stainlex-slot(?:-end)?(?: (\S+))?/;
 
-/** The names of the slots, to tell a marker that names one from one that names none. */
-const slotNames: ReadonlySet<string> = new Set<string>(Object.values(ClientBaseSlot));
-
 /**
- * Fills the named slots of the client base template, `runtime/src/client-base.ts`, with code from
- * the SDK model (D71).
+ * Fills the named slots of a runtime code template with code from the SDK model (D71): the client
+ * base template, `runtime/src/client-base.ts`, with `ClientBaseSlot`, and any other template with
+ * its own slot set (ruling 21-a; the query template's format values, task 48).
  *
  * @remarks
  * The markers are read from the template once, before any fill is inserted, and the output is
@@ -53,14 +50,20 @@ export class ClientBaseTemplateService {
    * them, and an empty one leaves no line. A value fill replaces the marker and its stand-in token.
    *
    * @param template - the template's text.
-   * @param fills - one fill per `ClientBaseSlot`, in any order.
+   * @param slots - the template's own slot set, for example `Object.values(ClientBaseSlot)`: each
+   * must be marked exactly once, and no other name may be.
+   * @param fills - one fill per slot of `slots`, in any order.
    * @returns the template with every slot filled and no marker of its own left.
    * @throws {ClientBaseSlotException} when a marker is leftover or unknown, a slot is missing,
    * duplicated, unfilled or filled twice.
    */
-  fillTemplate(template: string, fills: readonly IClientBaseSlotFill[]): string {
+  fillTemplate<TSlot extends string>(
+    template: string,
+    slots: readonly TSlot[],
+    fills: ReadonlyArray<IClientBaseSlotFill<TSlot>>,
+  ): string {
     const sites = this.scanSites(template);
-    this.assertSitesMatchSlots(sites);
+    this.assertSitesMatchSlots(sites, slots);
     const codes = this.requireFillCodes(fills);
     let output = '';
     let cursor = 0;
@@ -149,12 +152,18 @@ export class ClientBaseTemplateService {
   }
 
   /**
-   * Checks that every slot site names a `ClientBaseSlot` member, no member is marked twice, and every
-   * member is marked.
+   * Checks that every slot site names a slot of the template's set, no slot is marked twice, and
+   * every slot is marked.
    *
+   * @param sites - the template's slot sites.
+   * @param slots - the template's own slot set.
    * @throws {ClientBaseSlotException} `unknown`, `duplicate` or `missing`, naming the slot.
    */
-  private assertSitesMatchSlots(sites: readonly IClientBaseSlotSite[]): void {
+  private assertSitesMatchSlots(
+    sites: readonly IClientBaseSlotSite[],
+    slots: readonly string[],
+  ): void {
+    const slotNames = new Set(slots);
     const markedSlotNames = new Set<string>();
     for (const { slotName } of sites) {
       if (!slotNames.has(slotName)) {
@@ -165,7 +174,7 @@ export class ClientBaseTemplateService {
       }
       markedSlotNames.add(slotName);
     }
-    const missingSlot = Object.values(ClientBaseSlot).find((slot) => !markedSlotNames.has(slot));
+    const missingSlot = slots.find((slot) => !markedSlotNames.has(slot));
     if (missingSlot !== undefined) {
       throw new ClientBaseSlotException(missingSlot, ClientBaseSlotFault.missing);
     }
@@ -177,7 +186,9 @@ export class ClientBaseTemplateService {
    * @returns each slot's code, by slot name.
    * @throws {ClientBaseSlotException} `filledTwice` when two fills name one slot.
    */
-  private requireFillCodes(fills: readonly IClientBaseSlotFill[]): ReadonlyMap<string, string> {
+  private requireFillCodes<TSlot extends string>(
+    fills: ReadonlyArray<IClientBaseSlotFill<TSlot>>,
+  ): ReadonlyMap<string, string> {
     const codes = new Map<string, string>();
     for (const { slot, code } of fills) {
       if (codes.has(slot)) {
