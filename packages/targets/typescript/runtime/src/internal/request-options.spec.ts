@@ -65,6 +65,38 @@ describe('makeRequest', () => {
     expect(sent?.headers.get('authorization')).toBe('Bearer key');
     expect(await sent?.text()).toBe('{"name":"Jane"}');
   });
+
+  it('resolves to undefined for a JSON response whose content-length is 0', async () => {
+    const fetch: Fetch = () =>
+      Promise.resolve(
+        new Response(null, {
+          status: 200,
+          headers: { 'content-type': 'application/json', 'content-length': '0' },
+        }),
+      );
+
+    const result = await makeRequest({ method: 'delete', path: '/inputs/i_1' }, { ...defaults, fetch });
+
+    expect(result).toBeUndefined();
+  });
+
+  it('resolves to undefined for a JSON response whose body is empty, with no content-length', async () => {
+    const fetch: Fetch = () =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller): void {
+              controller.close();
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      );
+
+    const result = await makeRequest({ method: 'delete', path: '/inputs/i_1' }, { ...defaults, fetch });
+
+    expect(result).toBeUndefined();
+  });
 });
 
 describe('query encoding of nested objects', () => {

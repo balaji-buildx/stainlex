@@ -209,7 +209,12 @@ const parseResponse = async <Rsp>(response: Response): Promise<Rsp> => {
   }
   const contentType = response.headers.get('content-type') ?? '';
   if (/application\/(.*\+)?json/.test(contentType)) {
-    return (await response.json()) as Rsp;
+    // If there is no content, there is nothing to parse.
+    if (response.headers.get('content-length') === '0') {
+      return undefined as Rsp;
+    }
+    const text = await response.text();
+    return (text === '' ? undefined : JSON.parse(text)) as Rsp;
   }
   return (await response.text()) as unknown as Rsp;
 };
