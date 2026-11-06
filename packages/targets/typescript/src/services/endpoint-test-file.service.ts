@@ -312,7 +312,9 @@ export class EndpointTestFileService {
 
   /**
    * Writes a parameter's value, named after the parameter's SDK name. Any parameter but a body field
-   * reaches the mock as text, which it coerces before validating (`isCoerced`, D3 I2).
+   * reaches the mock as text, which it coerces before validating (`isCoerced`, D3 I2). A query
+   * parameter's value that lists objects, which the runtime cannot encode, has no valid derivation
+   * (`TestValueService.renderQueryValue`, T15).
    */
   private renderParameterValue(
     parameter: IParameterModel,
@@ -334,10 +336,8 @@ export class EndpointTestFileService {
               specPointer: parameter.specPointer,
             },
           };
-    return this.testValueService.renderPrunedValue(
-      parameter.type,
-      parameter.name,
-      parameterContext,
-    );
+    return parameter.location === ParameterLocation.query
+      ? this.testValueService.renderQueryValue(parameter.type, parameter.name, parameterContext)
+      : this.testValueService.renderPrunedValue(parameter.type, parameter.name, parameterContext);
   }
 }

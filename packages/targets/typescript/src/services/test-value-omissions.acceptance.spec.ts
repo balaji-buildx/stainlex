@@ -303,3 +303,54 @@ describe('object keywords no value satisfies, now omitted rather than refused (r
     ]);
   });
 });
+
+describe('a query parameter whose value lists objects, which the runtime cannot encode (T15)', () => {
+  /** `search` lists objects: optional in `post`, required in `put`. `tags` lists strings. */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    '      parameters:',
+    '        - name: search',
+    '          in: query',
+    '          schema: { type: array, items: { type: object, properties: { field: { type: string } } } }',
+    '        - { name: tags, in: query, schema: { type: array, items: { type: string } } }',
+    "      responses: { '204': { description: Done. } }",
+    '    put:',
+    '      parameters:',
+    '        - name: search',
+    '          in: query',
+    '          required: true',
+    '          schema: { type: array, items: { type: object, properties: { field: { type: string } } } }',
+    "      responses: { '204': { description: Done. } }",
+  ].join('\n');
+
+  it('leaves an optional one out, skips a test that requires one, and warns of each', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain("await client.tails.create({ tags: ['tags'] });");
+    expect(tests).not.toContain('search:');
+    expect(tests).toContain(
+      [
+        '  // skipped: search is a list of objects, which a query string cannot encode',
+        "  test.skip('update: only required params', async () => {});",
+      ].join('\n'),
+    );
+    const reason = 'search is a list of objects, which a query string cannot encode';
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1tails/post/parameters/0',
+        description: `parameter search of method tails.create: search is left out of the test with optional params, because ${reason}`,
+      },
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1tails/put/parameters/0',
+        description: `parameter search of method tails.update: the test is skipped, because ${reason}`,
+      },
+    ]);
+  });
+});

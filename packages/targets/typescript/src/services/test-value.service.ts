@@ -87,12 +87,32 @@ export class TestValueService implements ITestValueRenderer {
     name: string,
     context: ITestValueContext,
   ): ITestValueOutcome<string | null> {
-    const value = this.deriveValue(type, name, context);
-    if (value === null) {
-      return { result: null, leftOut: [], blocking: [] };
+    return this.writeOutcome(this.derivePrunedValue(type, name, context));
+  }
+
+  /**
+   * Derives, prunes and writes a query parameter's value as `renderPrunedValue` does, except that a
+   * value holding an object inside a list, at any depth, has no valid derivation (T15): the
+   * runtime's query encoding refuses it (`encodeArrayItem`), and that refusal stays. Whether
+   * Stainless leaves such a parameter out of its tests is UNCONFIRMED.
+   *
+   * @param type - the parameter's type.
+   * @param name - the parameter's name, which a string takes as its text.
+   * @param context - whether optional fields are filled, and where the findings are collected.
+   * @returns as `renderPrunedValue`, with such a value as the one that blocks it.
+   */
+  renderQueryValue(
+    type: TypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): ITestValueOutcome<string | null> {
+    const outcome = this.derivePrunedValue(type, name, context);
+    if (outcome.result === null || !this.holdsObjectInList(outcome.result, false)) {
+      return this.writeOutcome(outcome);
     }
-    const outcome = this.parts.testValueOmissionService.pruneValue(value);
-    return { ...outcome, result: outcome.result === null ? null : this.writeValue(outcome.result) };
+    const reason = 'a list of objects, which a query string cannot encode';
+    const cause = this.parts.testValueFindingService.toOmittedValue(name, reason, context);
+    return { result: null, leftOut: [], blocking: [cause] };
   }
 
   /**
@@ -207,6 +227,46 @@ export class TestValueService implements ITestValueRenderer {
           `${typeScriptNamingService.toPropertyKey(wireName)}: ${this.writeValue(value)}`,
       ),
     };
+  }
+
+  /** Derives a value and takes out what has no valid derivation (`TestValueOmissionService`, T11). */
+  private derivePrunedValue(
+    type: TypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): ITestValueOutcome<TestValue | null> {
+    const value = this.deriveValue(type, name, context);
+    return value === null
+      ? { result: null, leftOut: [], blocking: [] }
+      : this.parts.testValueOmissionService.pruneValue(value);
+  }
+
+  /** Writes a pruned value as TypeScript, keeping what was left out and what blocks it. */
+  private writeOutcome(
+    outcome: ITestValueOutcome<TestValue | null>,
+  ): ITestValueOutcome<string | null> {
+    return { ...outcome, result: outcome.result === null ? null : this.writeValue(outcome.result) };
+  }
+
+  /**
+   * Whether a value holds an object inside a list, at any depth, as the runtime's query encoding
+   * refuses: a list item that is an object, directly or through nested lists, or such a list
+   * inside an object's entries.
+   */
+  private holdsObjectInList(value: TestValue, isInList: boolean): boolean {
+    switch (value.kind) {
+      case TestValueKind.list:
+        return value.items.some((item) => this.holdsObjectInList(item, true));
+      case TestValueKind.object:
+        return (
+          isInList || value.entries.some((entry) => this.holdsObjectInList(entry.value, false))
+        );
+      case TestValueKind.ambiguous:
+        return this.holdsObjectInList(value.value, isInList);
+      case TestValueKind.scalar:
+      case TestValueKind.omitted:
+        return false;
+    }
   }
 
   /**
