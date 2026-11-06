@@ -135,6 +135,24 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
 
+  packages/conformance:
+    dependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+
   packages/core:
     dependencies:
       '@stainlex/artefacts':

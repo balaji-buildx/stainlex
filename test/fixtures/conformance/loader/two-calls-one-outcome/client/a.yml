@@ -1,0 +1,11 @@
+fixture: basic
+description: Two calls and one outcome.
+client: {}
+routes: []
+calls:
+  - { target: accounts.retrieve, mode: await }
+  - { target: accounts.list, mode: await }
+expect:
+  requests: []
+  outcomes: [{ result: null }]
+divergences: []

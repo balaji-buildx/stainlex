@@ -1,0 +1,8 @@
+fixture: basic
+description: The fixture key is written twice.
+fixture: basic
+client: {}
+routes: []
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

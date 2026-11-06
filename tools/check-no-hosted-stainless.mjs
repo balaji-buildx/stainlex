@@ -29,7 +29,9 @@ import { resolveProjectRoot, toRelativePath, walk } from './lib/source-walk.mjs'
 const projectRoot = resolveProjectRoot();
 
 const scannedDirectories = process.argv.includes('--sdk-output') ? ['.'] : ['packages', 'apps'];
-const skippedDirectories = new Set(['node_modules', 'dist', 'coverage']);
+// `.fixtures` holds the git-ignored conformance SDKs built by the pipeline (D78); generated output is
+// checked with `--sdk-output`, not as product source.
+const skippedDirectories = new Set(['node_modules', 'dist', 'coverage', '.fixtures']);
 
 /** Identifiers that mean the hosted Stainless service, matched case-insensitively. */
 const hostedIdentifiers = [

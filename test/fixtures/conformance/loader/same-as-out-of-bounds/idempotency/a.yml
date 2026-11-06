@@ -1,0 +1,13 @@
+fixture: basic
+description: A sameAs index past the two expected requests.
+client: {}
+routes: []
+calls: [{ target: accounts.create, mode: await }]
+expect:
+  requests:
+    - { method: POST, path: /accounts }
+    - method: POST
+      path: /accounts
+      headers: { idempotency-key: { sameAs: 3 } }
+  outcomes: [{}]
+divergences: []

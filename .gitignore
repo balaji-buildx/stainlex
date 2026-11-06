@@ -10,3 +10,5 @@ test/parity/.tmp/
 # The large-spec benchmark's fetched spec and its scratch projects.
 test/benchmark/.cache/
 test/benchmark/.tmp/
+# The conformance fixtures' SDKs, built by the pipeline on every conformance run (D78).
+packages/conformance/.fixtures/

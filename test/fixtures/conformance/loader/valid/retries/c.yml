@@ -1,0 +1,9 @@
+fixture: basic
+description: A client constructor that throws ends every call in a client error.
+client: { options: { base_url: 'not a url' } }
+routes: []
+calls: [{ target: accounts.retrieve, args: { account_id: acc_1 }, mode: await }]
+expect:
+  requests: []
+  outcomes: [{ error: { kind: client } }]
+divergences: []

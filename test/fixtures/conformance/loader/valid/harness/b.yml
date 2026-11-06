@@ -1,0 +1,18 @@
+fixture: basic
+description: One GET through the generated client returns the parsed body.
+client: { options: { api_key: test-key } }
+routes:
+  - method: GET
+    path: /accounts/acc_1
+    responses: [{ action: respond, status: 200, body: { id: acc_1, name: Jane } }]
+calls: [{ target: accounts.retrieve, args: { account_id: acc_1 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /accounts/acc_1
+      rawQuery: ''
+      headers: { authorization: { equals: Bearer test-key } }
+      body: { empty: true }
+  outcomes: [{ result: { id: acc_1, name: Jane } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

@@ -127,6 +127,23 @@ describe('check-file-placement', () => {
     expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
   });
 
+  it('the placement checker ignores .ts files under packages/conformance/{scenarios,fixtures,.fixtures}/', async () => {
+    const root = await createRepositoryWith(
+      'packages/conformance/scenarios/harness/i-helper.ts',
+      'export {};\n',
+    );
+    for (const path of [
+      'packages/conformance/fixtures/basic/src/demo.service.ts',
+      'packages/conformance/.fixtures/basic/sdk/src/i-client.ts',
+    ]) {
+      const file = join(root, ...path.split('/'));
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, 'export {};\n');
+    }
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
   it('flags a target writer importing generator code', async () => {
     const root = await createRepositoryWith(
       'packages/targets/typescript/src/services/typescript.writer.ts',
@@ -247,6 +264,15 @@ describe('check-no-hosted-stainless', () => {
     const root = await createRepositoryWith(
       'packages/demo/src/headers.constant.ts',
       "export const header = 'X-Stainless-Lang';\n",
+    );
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(0);
+  });
+
+  it('skips the SDKs built into packages/conformance/.fixtures/', async () => {
+    const root = await createRepositoryWith(
+      'packages/conformance/.fixtures/basic/sdk/src/client.ts',
+      "export const registry = 'https://pkg.stainless.com/acme';\n",
     );
 
     expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(0);

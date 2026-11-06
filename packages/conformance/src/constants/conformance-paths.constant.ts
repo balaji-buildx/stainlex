@@ -1,0 +1,23 @@
+import { fileURLToPath } from 'node:url';
+
+/**
+ * The conformance package's data directories and the repository they sit in, as operating-system
+ * paths.
+ *
+ * @remarks
+ * Each is resolved from this file's own URL. This file sits two levels below the package root in both
+ * `src/constants/` and `dist/constants/`, so source and build agree. None of the directories is under
+ * `src/`, so the placement checker never scans them.
+ */
+
+/** `packages/conformance/scenarios/`: one `<row>/<id>.yml` per scenario. */
+export const scenariosDirectory = fileURLToPath(new URL('../../scenarios/', import.meta.url));
+
+/** `packages/conformance/fixtures/`: one `<name>/` per fixture, each holding `stainless.yml`. */
+export const fixturesDirectory = fileURLToPath(new URL('../../fixtures/', import.meta.url));
+
+/** `packages/conformance/.fixtures/`: the git-ignored SDKs built from the fixtures (D78). */
+export const builtFixturesDirectory = fileURLToPath(new URL('../../.fixtures/', import.meta.url));
+
+/** The repository root, which every path in a scenario error is written relative to. */
+export const repositoryDirectory = fileURLToPath(new URL('../../../../', import.meta.url));

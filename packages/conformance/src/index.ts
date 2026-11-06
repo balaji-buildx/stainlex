@@ -1,0 +1,37 @@
+export { createConformanceModule } from './conformance.module.js';
+export {
+  builtFixturesDirectory,
+  fixturesDirectory,
+  repositoryDirectory,
+  scenariosDirectory,
+} from './constants/conformance-paths.constant.js';
+export {
+  backoffJitterFloor,
+  gapToleranceAboveMs,
+  gapToleranceBelowMs,
+} from './constants/gap-tolerance.constant.js';
+export { CallMode } from './enums/call-mode.enum.js';
+export { ContractRow } from './enums/contract-row.enum.js';
+export { ErrorKind } from './enums/error-kind.enum.js';
+export { GapKind } from './enums/gap-kind.enum.js';
+export { RequestOrder } from './enums/request-order.enum.js';
+export { ScriptedAction } from './enums/scripted-action.enum.js';
+export { ScenarioInvalidException } from './exceptions/scenario-invalid.exception.js';
+export type { IConformanceModule } from './interfaces/i-conformance-module.js';
+export type { IDivergence } from './interfaces/i-divergence.js';
+export type { IExpectedBody } from './interfaces/i-expected-body.js';
+export type { IExpectedError } from './interfaces/i-expected-error.js';
+export type { IExpectedGap } from './interfaces/i-expected-gap.js';
+export type { IExpectedRequest } from './interfaces/i-expected-request.js';
+export type { IExpectedResponse } from './interfaces/i-expected-response.js';
+export type { ILoadedScenario } from './interfaces/i-loaded-scenario.js';
+export type { IScenario } from './interfaces/i-scenario.js';
+export type { IScenarioCall } from './interfaces/i-scenario-call.js';
+export type { IScenarioClient } from './interfaces/i-scenario-client.js';
+export type { IScenarioExpectation } from './interfaces/i-scenario-expectation.js';
+export type { IScenarioOutcome } from './interfaces/i-scenario-outcome.js';
+export type { IScriptedResponse } from './interfaces/i-scripted-response.js';
+export type { IScriptedRoute } from './interfaces/i-scripted-route.js';
+export type { IValueMatcher } from './interfaces/i-value-matcher.js';
+export { scenarioSchema } from './schemas/scenario.schema.js';
+export { ScenarioLoaderService } from './services/scenario-loader.service.js';

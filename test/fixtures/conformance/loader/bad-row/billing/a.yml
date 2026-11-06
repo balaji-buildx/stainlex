@@ -1,0 +1,7 @@
+fixture: basic
+description: Sits in a folder that is not a contract row.
+client: {}
+routes: []
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

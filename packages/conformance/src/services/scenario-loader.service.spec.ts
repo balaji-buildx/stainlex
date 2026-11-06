@@ -1,0 +1,179 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { describe, expect, it } from 'vitest';
+
+import { createConformanceModule } from '../conformance.module.js';
+import { ContractRow } from '../enums/contract-row.enum.js';
+import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
+import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
+
+const loaderRoot = fileURLToPath(
+  new URL('../../../../test/fixtures/conformance/loader/', import.meta.url),
+);
+const loaderPath = 'test/fixtures/conformance/loader';
+const fixturesRoot = join(loaderRoot, 'fixtures');
+const { scenarioLoaderService } = createConformanceModule(
+  createSourcePositionsModule().yamlSourceService,
+);
+
+/**
+ * Loads one case folder of the loader fixtures as the scenarios root.
+ *
+ * @param caseName - the folder under `test/fixtures/conformance/loader/`.
+ * @returns what the loader returns.
+ */
+function loadCase(caseName: string): Promise<ILoadedScenario[]> {
+  return scenarioLoaderService.loadAll(join(loaderRoot, caseName), fixturesRoot);
+}
+
+/**
+ * Loads a case that must be refused and returns the exception.
+ *
+ * @param caseName - the folder under `test/fixtures/conformance/loader/`.
+ * @returns the `ScenarioInvalidException` the loader threw.
+ */
+async function loadRefusedCase(caseName: string): Promise<ScenarioInvalidException> {
+  const error: unknown = await loadCase(caseName).then(
+    () => null,
+    (rejection: unknown) => rejection,
+  );
+  if (!(error instanceof ScenarioInvalidException)) {
+    return expect.unreachable(`expected a ScenarioInvalidException, got ${String(error)}`);
+  }
+  return error;
+}
+
+describe('ScenarioLoaderService', () => {
+  it('loads harness/a.yml as row harness, id a, sorted by path', async () => {
+    const loaded = await loadCase('valid');
+
+    expect(loaded.map((scenario) => scenario.path)).toEqual([
+      `${loaderPath}/valid/harness/a.yml`,
+      `${loaderPath}/valid/harness/b.yml`,
+      `${loaderPath}/valid/retries/c.yml`,
+    ]);
+    expect(loaded[0]).toMatchObject({ row: ContractRow.harness, id: 'a' });
+    expect(loaded[0]?.scenario.calls).toHaveLength(6);
+    expect(loaded[2]).toMatchObject({ row: ContractRow.retries, id: 'c' });
+  });
+
+  it('a schema error reports retries/bad.yml:4:7 and /calls/0/mode', async () => {
+    const error = await loadRefusedCase('schema-error');
+
+    expect(error.message).toMatch(
+      new RegExp(`^${loaderPath}/schema-error/retries/bad\\.yml:4:7: /calls/0/mode `),
+    );
+  });
+
+  it('a YAML syntax error is a ScenarioInvalidException with exit code 2', async () => {
+    const error = await loadRefusedCase('syntax-error');
+
+    expect(error.exitCode).toBe(2);
+    expect(error.code).toBe('scenarioInvalid');
+    expect(error.message).toMatch(
+      new RegExp(`^${loaderPath}/syntax-error/harness/broken\\.yml:3:1: Flow sequence`),
+    );
+  });
+
+  it('a repeated key is refused at its second occurrence', async () => {
+    const error = await loadRefusedCase('duplicate-key');
+
+    expect(error.message).toBe(
+      `${loaderPath}/duplicate-key/harness/twice.yml:3:1: the key /fixture is repeated`,
+    );
+  });
+
+  it('a row folder that is not a ContractRow is refused', async () => {
+    const error = await loadRefusedCase('bad-row');
+
+    expect(error.message).toMatch(new RegExp(`^${loaderPath}/bad-row/billing/a\\.yml:1:1: `));
+    expect(error.message).toContain("'billing' is not a contract row");
+  });
+
+  it('a file name that is not a kebab-case id is refused', async () => {
+    const error = await loadRefusedCase('bad-id');
+
+    expect(error.message).toContain(`${loaderPath}/bad-id/harness/Not_Kebab.yml:1:1: `);
+  });
+
+  it('one id under two rows is refused, naming both paths', async () => {
+    const error = await loadRefusedCase('duplicate-id');
+
+    expect(error.message).toBe(
+      `${loaderPath}/duplicate-id/retries/same.yml:1:1: the id 'same' is also ${loaderPath}/duplicate-id/harness/same.yml`,
+    );
+  });
+
+  it('a fixture with no fixtures/<name>/stainless.yml is refused', async () => {
+    const error = await loadRefusedCase('missing-fixture');
+
+    expect(error.message).toBe(
+      `${loaderPath}/missing-fixture/harness/a.yml:2:1: the fixture 'empty' has no fixtures/empty/stainless.yml`,
+    );
+  });
+
+  it('mode abortAfterMs without abortAfterMs is refused, and so is concurrency on an await call', async () => {
+    const withoutMs = await loadRefusedCase('abort-without-ms');
+    const onAwait = await loadRefusedCase('concurrency-on-await');
+
+    expect(withoutMs.message).toContain('/calls/0 must have required property');
+    expect(withoutMs.message).toContain('abortAfterMs');
+    expect(onAwait.message).toMatch(
+      new RegExp(
+        `^${loaderPath}/concurrency-on-await/client/a\\.yml:5:\\d+: /calls/0/concurrency `,
+      ),
+    );
+  });
+
+  it('a matcher with two keys is refused', async () => {
+    const error = await loadRefusedCase('matcher-two-keys');
+
+    expect(error.message).toContain(':10:18: /expect/requests/0/headers/authorization must NOT');
+  });
+
+  it('two calls with one outcome are refused', async () => {
+    const error = await loadRefusedCase('two-calls-one-outcome');
+
+    expect(error.message).toBe(
+      `${loaderPath}/two-calls-one-outcome/client/a.yml:10:3: /expect/outcomes has 1 entries for 2 calls`,
+    );
+  });
+
+  it('sameAs 3 against two expected requests is refused', async () => {
+    const error = await loadRefusedCase('same-as-out-of-bounds');
+
+    expect(error.message).toBe(
+      `${loaderPath}/same-as-out-of-bounds/idempotency/a.yml:11:37: /expect/requests/1/headers/idempotency-key/sameAs 3 is not below the 2 expected requests`,
+    );
+  });
+
+  it('a sameAs on a response header past the expected requests is refused', async () => {
+    const error = await loadRefusedCase('response-same-as-out-of-bounds');
+
+    expect(error.message).toBe(
+      `${loaderPath}/response-same-as-out-of-bounds/client/a.yml:9:57: /expect/outcomes/0/response/headers/request-id/sameAs 1 is not below the 1 expected requests`,
+    );
+  });
+
+  it('a run of a concurrent call with a response is refused', async () => {
+    const error = await loadRefusedCase('run-with-response');
+
+    expect(error.message).toBe(
+      `${loaderPath}/run-with-response/client/a.yml:11:27: /expect/outcomes/0/runs/1/response is only for a withResponse call`,
+    );
+  });
+
+  it('a divergence for ruby with editions [ruby.2025-10-08] loads', async () => {
+    const [loaded] = await loadCase('divergence');
+
+    expect(loaded?.scenario.divergences).toEqual([
+      {
+        target: 'ruby',
+        editions: ['ruby.2025-10-08'],
+        expect: { requests: [], outcomes: [{ error: { kind: 'client' } }] },
+      },
+    ]);
+  });
+});

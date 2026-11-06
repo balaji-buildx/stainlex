@@ -90,7 +90,9 @@ const generatorPackageScope = '@stainlex/';
 const sourcePathPattern = /^(?:packages\/targets\/[^/]+|packages\/[^/]+|apps\/[^/]+)\/src\/(.+)$/;
 const targetSourcePathPattern = /^(packages\/targets\/[^/]+)\/src\//;
 const runtimePathPattern = /^(packages\/targets\/[^/]+\/runtime)\//;
-const skippedDirectories = new Set(['node_modules', 'dist']);
+// `.fixtures` holds the conformance SDKs built from `packages/conformance/fixtures/` (D78): generated
+// output, not generator source.
+const skippedDirectories = new Set(['node_modules', 'dist', '.fixtures']);
 
 /**
  * Returns the placement violation for a file, if any.

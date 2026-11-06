@@ -1,0 +1,7 @@
+fixture: basic
+description: An await call with a concurrency.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await, concurrency: 2 }]
+expect: { requests: [], outcomes: [{}] }
+divergences: []

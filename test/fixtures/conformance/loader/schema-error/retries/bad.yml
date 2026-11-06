@@ -1,0 +1,8 @@
+fixture: basic
+description: A call whose mode is not a CallMode.
+calls:
+  - { mode: sideways, target: accounts.retrieve }
+client: {}
+routes: []
+expect: { requests: [], outcomes: [{}] }
+divergences: []
