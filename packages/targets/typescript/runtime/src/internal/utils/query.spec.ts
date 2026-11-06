@@ -90,6 +90,19 @@ describe('stringifyQuery', () => {
     expect(stringifyQuery({ k: [] }, withArrays('repeat'))).toBe('');
   });
 
+  it('an undefined item is an empty slot under comma and dropped under the other formats (UNCONFIRMED)', () => {
+    const query = { k: ['a', undefined] };
+
+    expect(stringifyQuery(query, comma)).toBe('k=a%2C');
+    expect(stringifyQuery(query, withArrays('repeat'))).toBe('k=a');
+    expect(stringifyQuery(query, withArrays('indices'))).toBe('k%5B0%5D=a');
+    expect(stringifyQuery(query, withArrays('brackets'))).toBe('k%5B%5D=a');
+  });
+
+  it('a nested array under brackets is k[][]=b (UNCONFIRMED)', () => {
+    expect(stringifyQuery({ k: ['a', ['b']] }, withArrays('brackets'))).toBe('k%5B%5D=a&k%5B%5D%5B%5D=b');
+  });
+
   it('a nested array is flattened under repeat (UNCONFIRMED)', () => {
     expect(stringifyQuery({ k: ['a', ['b', 'c']] }, withArrays('repeat'))).toBe('k=a&k=b&k=c');
   });

@@ -13,7 +13,6 @@ import { ArrayFormat } from '../enums/array-format.enum.js';
 import { NestedFormat } from '../enums/nested-format.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { QueryValueShape } from '../enums/query-value-shape.enum.js';
-import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IQuerySettingsModel } from '../interfaces/i-query-settings-model.js';
 import type { IQueryStyleSent } from '../interfaces/i-query-style-sent.js';
@@ -107,41 +106,57 @@ export class ParameterSerialisationService {
   }
 
   /**
-   * Names one method's bracket-named query parameters (`ids[]`, F19 contract 3). The SDK name loses
-   * its trailing `[]` under every format. Under the `brackets` array format the wire name loses it
-   * too, because the runtime adds it back (`Parameter/NameHasBrackets`, Note); under any other the
-   * wire name is kept as written (`Parameter/BracketsFormatNotSet`, Warning). Under `brackets`, an
-   * array query parameter without `[]` beside one with it is `Parameter/MissingBrackets` (Error).
+   * Maps one method's bracket-named query parameters (`ids[]`, F19 contract 3) to names without the
+   * trailing `[]`. The SDK name loses it under every format. Under the `brackets` array format the
+   * wire name loses it only when the value is always an array, because the runtime adds `[]` back to
+   * arrays alone (ruling OD-18): arrayness is read from the resolved schema, so a `$ref` to an array
+   * component counts, and a union counts only when every non-null variant is an array. Any other
+   * bracket-named parameter keeps its wire name exactly as the spec writes it.
+   *
+   * - Under `brackets`: `Parameter/NameHasBrackets` (Note). An array query parameter without `[]`
+   *   beside an array one with it is `Parameter/MissingBrackets` (Error).
+   * - Under any other format: `Parameter/BracketsFormatNotSet` (Warning).
    *
    * @remarks
    * When Stainless raises each code is UNCONFIRMED: S9 names the codes only (D38). A string
-   * `x-stainless-param` still names the SDK field.
+   * `x-stainless-param` still names the SDK field. A bare `ids` beside `ids[]` under `brackets`
+   * gives two parameters named `ids`, which the TypeScript writer refuses (`duplicateParamsField`;
+   * UNCONFIRMED corner).
    *
-   * @param parameters - one method's spec parameters, in spec order.
+   * @param parameters - one method's parameters, after positional names are matched against the
+   *   spec's wire names.
+   * @param specParameters - the endpoint's spec parameters, whose schemas say which values are arrays.
    * @param context - the spec, the collector and the query formats sent.
-   * @returns the parameters, bracket-named ones renamed.
+   * @returns the parameters, bracket-named ones renamed; a new list, the input untouched.
    */
-  applyBracketNames(
+  mapToBracketFreeParameters(
     parameters: readonly IParameterModel[],
+    specParameters: ReadonlyArray<IResolvedSpecNode<IOpenApiParameter>>,
     context: ISdkModelBuildContext,
   ): IParameterModel[] {
     const isBracketsFormat = context.querySettings.arrayFormat === ArrayFormat.brackets;
+    const arrayPointers = new Set(
+      specParameters
+        .filter(({ node }) => this.isArrayValued(node, context))
+        .map(({ specPointer }) => specPointer),
+    );
     const bracketed = parameters.filter((parameter) => this.isBracketNamed(parameter));
-    const [firstBracketed] = bracketed;
     const named = parameters.map((parameter) => {
       if (!bracketed.includes(parameter)) {
         return parameter;
       }
-      this.reportBracketName(parameter, isBracketsFormat, context);
+      const isSentWithBrackets = isBracketsFormat && arrayPointers.has(parameter.specPointer);
+      this.reportBracketName(parameter, isBracketsFormat, isSentWithBrackets, context);
       const bareName = parameter.wireName.slice(0, -bracketSuffix.length);
       return {
         ...parameter,
         name: parameter.name === parameter.wireName ? bareName : parameter.name,
-        wireName: isBracketsFormat ? bareName : parameter.wireName,
+        wireName: isSentWithBrackets ? bareName : parameter.wireName,
       };
     });
-    if (isBracketsFormat && firstBracketed !== undefined) {
-      this.reportMissingBrackets(parameters, firstBracketed.wireName, context);
+    const firstArray = bracketed.find(({ specPointer }) => arrayPointers.has(specPointer));
+    if (isBracketsFormat && firstArray !== undefined) {
+      this.reportMissingBrackets(parameters, firstArray.wireName, arrayPointers, context);
     }
     return named;
   }
@@ -301,6 +316,22 @@ export class ParameterSerialisationService {
       : scalarStyleSent;
   }
 
+  /**
+   * Whether a spec parameter's value is always an array: every shape of its resolved schema (a
+   * union's non-null variants one by one) is an array. One written with `content` is not.
+   */
+  private isArrayValued(node: IOpenApiParameter, context: ISpecContext): boolean {
+    if (node.schema === undefined) {
+      return false;
+    }
+    const shapes = this.classifyShapes(
+      this.typeReferenceService.findSchema(node.schema, context),
+      context,
+      0,
+    );
+    return shapes.every((shape) => shape === QueryValueShape.array);
+  }
+
   /** Whether a parameter is a query parameter whose wire name ends in `[]`. */
   private isBracketNamed(parameter: IParameterModel): boolean {
     return (
@@ -311,20 +342,30 @@ export class ParameterSerialisationService {
   /**
    * Raises `Parameter/NameHasBrackets` (Note) under the `brackets` array format, else
    * `Parameter/BracketsFormatNotSet` (Warning), at a bracket-named parameter's name.
+   *
+   * @param parameter - the bracket-named parameter, as the spec names it.
+   * @param isBracketsFormat - whether `array_format` is `brackets`.
+   * @param isSentWithBrackets - whether the runtime adds the `[]` back: the format is `brackets` and
+   *   the value is always an array.
+   * @param context - the collector and the query formats sent.
    */
   private reportBracketName(
     parameter: IParameterModel,
     isBracketsFormat: boolean,
+    isSentWithBrackets: boolean,
     context: ISdkModelBuildContext,
   ): void {
     const { wireName, specPointer } = parameter;
     const bareName = wireName.slice(0, -bracketSuffix.length);
     const jsonPointer = `${specPointer}/name`;
     if (isBracketsFormat) {
+      const sent = isSentWithBrackets
+        ? `which the brackets array format adds: the SDK names it '${bareName}' and sends ${bareName}[]=a&${bareName}[]=b`
+        : `and its value is not always an array, which alone the brackets array format adds [] to: the SDK names it '${bareName}' and sends it as '${wireName}', as written`;
       this.schemaDiagnosticService.report(context, {
         code: 'Parameter/NameHasBrackets',
         severity: DiagnosticSeverity.note,
-        message: `The query parameter '${wireName}' ends in [], which the brackets array format adds: the SDK names it '${bareName}' and sends ${bareName}[]=a&${bareName}[]=b.`,
+        message: `The query parameter '${wireName}' ends in [], ${sent}.`,
         jsonPointer,
         fix: `Name the parameter '${bareName}'.`,
       });
@@ -341,17 +382,23 @@ export class ParameterSerialisationService {
 
   /**
    * Raises `Parameter/MissingBrackets` (Error) at each array query parameter of a method without
-   * `[]` in its name, when another of its query parameters has it.
+   * `[]` in its name, when an array one beside it has it.
+   *
+   * @param parameters - the method's parameters, as the spec names them.
+   * @param bracketedName - the first bracket-named array parameter's wire name, for the message.
+   * @param arrayPointers - the spec pointers of the parameters whose value is always an array.
+   * @param context - the collector.
    */
   private reportMissingBrackets(
     parameters: readonly IParameterModel[],
     bracketedName: string,
+    arrayPointers: ReadonlySet<string>,
     context: ISdkModelBuildContext,
   ): void {
-    for (const { wireName, specPointer, location, type } of parameters) {
+    for (const { wireName, specPointer, location } of parameters) {
       const isBareArray =
         location === ParameterLocation.query &&
-        type.kind === TypeReferenceKind.array &&
+        arrayPointers.has(specPointer) &&
         !wireName.endsWith(bracketSuffix);
       if (!isBareArray) {
         continue;

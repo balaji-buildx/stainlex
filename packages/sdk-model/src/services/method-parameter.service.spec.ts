@@ -552,13 +552,19 @@ describe('MethodParameterService, bracket-named query parameters (F19 contract 3
   const arrayQuery = (name: string): string =>
     `{ name: '${name}', in: query, schema: { type: array, items: { type: string } } }`;
 
+  /** The `items` resource's own config lines by default: one `list` method. */
+  const listMethodLines = ['    methods:', '      list: get /items'];
+
   /**
    * Builds `get /items` with the given parameters (YAML flow mappings) under the given
-   * `array_format`, or none.
+   * `array_format`, or none, with any extra top-level spec lines (`components`) and the `items`
+   * resource's own config lines.
    */
   function buildItems(
     parameterLines: readonly string[],
     arrayFormat?: string,
+    specTailLines: readonly string[] = [],
+    itemsLines: readonly string[] = listMethodLines,
   ): Promise<IInlineBuild> {
     const specYaml = [
       'openapi: 3.1.0',
@@ -569,6 +575,7 @@ describe('MethodParameterService, bracket-named query parameters (F19 contract 3
       '      parameters:',
       ...parameterLines.map((line) => `        - ${line}`),
       "      responses: { '204': { description: ok } }",
+      ...specTailLines,
     ].join('\n');
     const configYaml = [
       'organization: { name: acme }',
@@ -576,8 +583,7 @@ describe('MethodParameterService, bracket-named query parameters (F19 contract 3
       ...(arrayFormat === undefined ? [] : [`query_settings: { array_format: ${arrayFormat} }`]),
       'resources:',
       '  items:',
-      '    methods:',
-      '      list: get /items',
+      ...itemsLines,
       '',
     ].join('\n');
     return buildInlineSdkModel(specYaml, configYaml);
@@ -632,6 +638,92 @@ describe('MethodParameterService, bracket-named query parameters (F19 contract 3
     expect(listNames(build)).toEqual([['ids', 'ids[]']]);
     expect(listBracketFindings(build)).toEqual([
       ['Parameter/BracketsFormatNotSet', 'warning', `${parameterPointer(0)}/name`],
+    ]);
+  });
+
+  it('a string ids[] under brackets keeps its wire name ids[]: the runtime adds [] to arrays only (OD-18)', async () => {
+    const build = await buildItems(
+      ["{ name: 'ids[]', in: query, schema: { type: string } }", arrayQuery('tags')],
+      'brackets',
+    );
+
+    expect(listNames(build)).toEqual([
+      ['ids', 'ids[]'],
+      ['tags', 'tags'],
+    ]);
+    expect(listBracketFindings(build)).toEqual([
+      ['Parameter/NameHasBrackets', 'note', `${parameterPointer(0)}/name`],
+    ]);
+  });
+
+  it('a $ref to a declared array component named ids[] under brackets is sent as ids (OD-18)', async () => {
+    const build = await buildItems(
+      [
+        "{ name: 'ids[]', in: query, schema: { $ref: '#/components/schemas/IdList' } }",
+        "{ name: tags, in: query, schema: { $ref: '#/components/schemas/IdList' } }",
+      ],
+      'brackets',
+      ['components:', '  schemas:', '    IdList: { type: array, items: { type: string } }'],
+      ['    models: { id_list: IdList }', ...listMethodLines],
+    );
+
+    expect(listNames(build)).toEqual([
+      ['ids', 'ids'],
+      ['tags', 'tags'],
+    ]);
+    expect(listBracketFindings(build)).toEqual([
+      ['Parameter/MissingBrackets', 'error', `${parameterPointer(1)}/name`],
+      ['Parameter/NameHasBrackets', 'note', `${parameterPointer(0)}/name`],
+    ]);
+  });
+
+  it('a union of a string and an array named ids[] under brackets keeps its wire name (OD-18)', async () => {
+    const build = await buildItems(
+      [
+        "{ name: 'ids[]', in: query, schema: { oneOf: [{ type: string }, { type: array, items: { type: string } }] } }",
+      ],
+      'brackets',
+    );
+
+    expect(listNames(build)).toEqual([['ids', 'ids[]']]);
+  });
+
+  it('a union of arrays and null named ids[] under brackets is sent as ids (OD-18)', async () => {
+    const build = await buildItems(
+      [
+        "{ name: 'ids[]', in: query, schema: { anyOf: [{ type: array, items: { type: string } }, { type: 'null' }] } }",
+      ],
+      'brackets',
+    );
+
+    expect(listNames(build)).toEqual([['ids', 'ids']]);
+  });
+
+  it('positional_params names ids[] as the spec writes it, under brackets and comma alike', async () => {
+    for (const arrayFormat of ['brackets', 'comma']) {
+      const build = await buildItems(
+        [arrayQuery('ids[]')],
+        arrayFormat,
+        [],
+        ['    methods:', "      list: { endpoint: get /items, positional_params: ['ids[]'] }"],
+      );
+
+      expect(
+        build.diagnostics.filter(({ code }) => code === 'Parameter/NotFound'),
+        arrayFormat,
+      ).toEqual([]);
+      expect(build.model.resources[0]?.methods[0]?.parameters[0]?.isPositional, arrayFormat).toBe(
+        true,
+      );
+    }
+  });
+
+  it('ids beside ids[] under brackets: both become ids, which the TypeScript writer refuses as duplicateParamsField (UNCONFIRMED)', async () => {
+    const build = await buildItems([arrayQuery('ids'), arrayQuery('ids[]')], 'brackets');
+
+    expect(listNames(build)).toEqual([
+      ['ids', 'ids'],
+      ['ids', 'ids'],
     ]);
   });
 

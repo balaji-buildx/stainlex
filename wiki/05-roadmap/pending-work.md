@@ -150,6 +150,9 @@ later is in §2 and on each feature page's **M1b status** note.
   refused as `contentSerialisedParameter` (a path parameter too, since the M1b final fix wave). Since M1b task 40: a JSON body with no schema, or with properties or
   composed models beside `additionalProperties` (ruling R34), refused as `jsonBodyWithoutFields`; and the
   whole-body and positional forms themselves, which are UNCONFIRMED (ruling M48).
+  **2026-11-07 (M2a tasks 47 and 48):** the `query_settings` part is done. `repeat`, `indices` and `dots` are
+  honoured, with no `Config/NotYetHonoured`, and the runtime's encoder sends every format (F19 dated note). The
+  `content`-serialised and `jsonBodyWithoutFields` parts stay open.
 - [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media
   type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`

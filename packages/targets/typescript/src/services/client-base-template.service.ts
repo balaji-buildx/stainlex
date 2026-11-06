@@ -88,7 +88,8 @@ export class ClientBaseTemplateService {
    * @param runtimeFiles - the runtime files, renamed for the SDK.
    * @returns the runtime files, the query template among them filled and the rest as given. A
    *   default config fills exactly the template's stand-ins, `'comma'` and `'brackets'`.
-   * @throws {ClientBaseSlotException} when the query template's markers and its slot set differ.
+   * @throws {ClientBaseSlotException} when the query template is not among the runtime files
+   *   (`missing`, naming `queryArrayFormat`), or its markers and its slot set differ.
    */
   fillQueryFormat(
     querySettings: IQuerySettingsModel,
@@ -98,6 +99,12 @@ export class ClientBaseTemplateService {
       { slot: QueryFormatSlot.queryArrayFormat, code: `'${querySettings.arrayFormat}'` },
       { slot: QueryFormatSlot.queryNestedFormat, code: `'${querySettings.nestedFormat}'` },
     ];
+    if (!runtimeFiles.some(({ path }) => path === queryTemplatePath)) {
+      throw new ClientBaseSlotException(
+        QueryFormatSlot.queryArrayFormat,
+        ClientBaseSlotFault.missing,
+      );
+    }
     return runtimeFiles.map((file) =>
       file.path === queryTemplatePath
         ? {

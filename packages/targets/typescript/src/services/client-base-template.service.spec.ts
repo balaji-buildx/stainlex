@@ -419,4 +419,21 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
 
     expect(query?.content).toBe(template.content.replaceAll(/\/\* @stainlex-slot \w+ \*\/ /g, ''));
   });
+  it('a missing query template is a missing slot, never a silently unsent format', () => {
+    let fault: unknown;
+    try {
+      service.fillQueryFormat(
+        { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots },
+        [{ path: 'src/internal/utils/sleep.ts', content: '' }],
+      );
+    } catch (error) {
+      fault = error;
+    }
+
+    expect(fault).toBeInstanceOf(ClientBaseSlotException);
+    expect(fault).toMatchObject({
+      slot: QueryFormatSlot.queryArrayFormat,
+      fault: ClientBaseSlotFault.missing,
+    });
+  });
 });

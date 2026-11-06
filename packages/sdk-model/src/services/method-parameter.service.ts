@@ -53,8 +53,9 @@ const missingParameterSchema: IOpenApiSchema = { type: 'string' };
  *   `x-stainless-empty-object` body, which no writer can send as fields (F19). A body property's
  *   Terraform extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
  * - A query parameter named with a trailing `[]` loses it from its SDK name, and under the
- *   `brackets` array format from its wire name too (`ParameterSerialisationService.applyBracketNames`,
- *   F19 contract 3).
+ *   `brackets` array format, when its value is always an array, from its wire name too
+ *   (`ParameterSerialisationService.mapToBracketFreeParameters`, F19 contract 3, ruling OD-18).
+ *   `positional_params` names it as the spec writes it, so it matches under every format.
  */
 export class MethodParameterService {
   /**
@@ -84,15 +85,16 @@ export class MethodParameterService {
       source.declaration.body_param_name,
     );
     const parameters = [
-      ...this.parts.parameterSerialisationService.applyBracketNames(
-        endpoint.parameters.flatMap((parameter) => this.toParameterModel(parameter, context)),
-        context,
-      ),
+      ...endpoint.parameters.flatMap((parameter) => this.toParameterModel(parameter, context)),
       ...body.parameters,
     ];
     this.reportBodyParameterName(source, body.bodyParameterName, context);
     return {
-      parameters: this.applyPositionalNames(parameters, source, endpoint, context),
+      parameters: this.parts.parameterSerialisationService.mapToBracketFreeParameters(
+        this.applyPositionalNames(parameters, source, endpoint, context),
+        endpoint.parameters,
+        context,
+      ),
       bodyParameterName: body.bodyParameterName,
       composedModels: body.composedModels,
       objectConstraints: body.objectConstraints,

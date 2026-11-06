@@ -121,10 +121,32 @@ const contentPathConfigYaml = configYaml.replace(
   'retrieve: get /items/{filter}',
 );
 
+/** The config that sets `array_format: brackets`. */
+const bracketsConfigYaml = configYaml.replace(
+  'resources:',
+  'query_settings: { array_format: brackets }\nresources:',
+);
+
+/** A listing whose one query parameter is `ids[]`, typed by the given schema (a YAML flow mapping). */
+function bracketedSpecYaml(schema: string): string {
+  return [
+    'openapi: 3.0.3',
+    'info: { title: Query API, version: 1.0.0 }',
+    'paths:',
+    '  /items:',
+    '    get:',
+    '      parameters:',
+    "        - name: 'ids[]'",
+    '          in: query',
+    `          schema: ${schema}`,
+    "      responses: { '204': { description: ok } }",
+  ].join('\n');
+}
+
 /** The params the wire tests pass to `items.list`. */
 interface IListParams {
   metadata?: Record<string, string>;
-  ids?: string[];
+  ids?: string[] | string;
   filter?: Record<string, string | number>;
 }
 
@@ -288,10 +310,6 @@ describe('query style in TypeScript (F19, D41)', () => {
   });
 
   it('a bracket-named ids[] under brackets is sent as ids[]=a&ids[]=b', async () => {
-    const bracketsConfigYaml = configYaml.replace(
-      'resources:',
-      'query_settings: { array_format: brackets }\nresources:',
-    );
     const bracketSpecYaml = specYaml.replace('- name: ids', "- name: 'ids[]'");
     const files = await typeScriptWriter.write(
       await buildModel(bracketSpecYaml, bracketsConfigYaml),
@@ -309,6 +327,43 @@ describe('query style in TypeScript (F19, D41)', () => {
     expect(stubServer.received.map(({ url }) => url)).toEqual(['/items?ids%5B%5D=a&ids%5B%5D=b']);
   });
 
+  it('a string ids[] under brackets keeps its name and sends ids%5B%5D=x (OD-18)', async () => {
+    const files = await typeScriptWriter.write(
+      await buildModel(bracketedSpecYaml('{ type: string }'), bracketsConfigYaml),
+      context,
+    );
+    stubServer.reset(() => ({ body: {} }));
+    const generated = await importGeneratedClient<IGeneratedClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+
+    await client.items.list({ ids: 'x' });
+
+    expect(stubServer.received.map(({ url }) => url)).toEqual(['/items?ids%5B%5D=x']);
+  });
+
+  it('a $ref to a declared array component named ids[] under brackets sends ids%5B%5D=a (OD-18)', async () => {
+    const files = await typeScriptWriter.write(
+      await buildModel(
+        `${bracketedSpecYaml("{ $ref: '#/components/schemas/IdList' }")}\ncomponents:\n  schemas:\n    IdList: { type: array, items: { type: string } }`,
+        bracketsConfigYaml.replace('    methods:', '    models: { id_list: IdList }\n    methods:'),
+      ),
+      context,
+    );
+    stubServer.reset(() => ({ body: {} }));
+    const generated = await importGeneratedClient<IGeneratedClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+
+    await client.items.list({ ids: ['a'] });
+
+    expect(stubServer.received.map(({ url }) => url)).toEqual(['/items?ids%5B%5D=a']);
+  });
+
   it('a bracket-named ids[] under comma is the params field ids, sent as ids[] (F19 contract 3)', async () => {
     const bracketSpecYaml = specYaml.replace('- name: ids', "- name: 'ids[]'");
     const files = await typeScriptWriter.write(await buildModel(bracketSpecYaml), context);
@@ -322,6 +377,18 @@ describe('query style in TypeScript (F19, D41)', () => {
     await client.items.list({ ids: ['a', 'b'] });
 
     expect(stubServer.received.map(({ url }) => url)).toEqual(['/items?ids%5B%5D=a%2Cb']);
+  });
+
+  it('ids beside an array ids[] under brackets is refused as duplicateParamsField (UNCONFIRMED corner)', async () => {
+    const collidingSpecYaml = specYaml.replace(
+      "      responses: { '204'",
+      "        - { name: 'ids[]', in: query, schema: { type: array, items: { type: string } } }\n      responses: { '204'",
+    );
+    const model = await buildModel(collidingSpecYaml, bracketsConfigYaml);
+
+    expect(typeScriptWriter.findUnwritableShapes(model).map(({ kind }) => kind)).toEqual([
+      UnwritableShapeKind.duplicateParamsField,
+    ]);
   });
 
   it('a content: text/plain query parameter stays refused', async () => {
