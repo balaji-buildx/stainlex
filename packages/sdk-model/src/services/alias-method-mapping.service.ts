@@ -1,18 +1,13 @@
 import type { IMethodConfig } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
+import { aliasMethodType, httpMethodType } from '../constants/method-type.constant.js';
 import type { IMethodDeclaration } from '../interfaces/i-method-declaration.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 
 import type { MethodConfigReadService } from './method-config-read.service.js';
-
-/** The method type that binds an endpoint; the default when `type` is absent (F6). */
-const httpMethodType = 'http';
-
-/** The method type that renames another method of the same resource (F6). */
-const aliasMethodType = 'alias';
 
 /**
  * Maps one resource's `alias` methods onto the methods they name (F6).
