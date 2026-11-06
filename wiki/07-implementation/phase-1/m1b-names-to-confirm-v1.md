@@ -245,3 +245,69 @@ the new kind in its case and the old kind in the remaining case.
 - [M1b pre-flight rulings v1](m1b-preflight-rulings-v1.md) and the
   [phase 1 decision log](../../06-decisions/decision-log-phase-1.md).
 - [Pending work](../../05-roadmap/pending-work.md) §0 and §2.
+
+## Test-value fix names (2026-11-06)
+
+The benchmark test-value fix (tasks T0–T18 of the M1b test-value plan, batches D1–D5) introduced these
+names. Diagnostic codes are listed first because users see them; the rest are internal. Names the user
+already chose are marked ✓.
+
+### Diagnostic codes (stainlex-only)
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `Test/ValueOmitted` ✓ | Warning | a test value with no valid derivation was left out, or its test skipped |
+| `Build/TestsSkipped` ✓ | Note | `build --skip-tests` skipped a target's test step |
+| `Schema/KeywordIgnoredForType` ✓ | Warning | a keyword that does not apply to the schema's type was ignored |
+| `Unsupported/NotKeyword` | Warning | a `not` form other than `not: {required}` is not modelled |
+| `Schema/SiblingKeywordNotApplied` | Warning | a keyword beside a composition could not be applied (a second `pattern` or `format`, or a scalar keyword beside a model) |
+
+T14 reuses Stainless's catalogued `Method/RequestBodyNotSupported` (user ruling 2026-11-06).
+
+### SDK model (`@stainlex/sdk-model`)
+
+- Fields: `IPropertyModel.isReadOnly` ✓, `requiredAlternatives` ✓, `IObjectConstraintsModel` / `objectConstraints`,
+  `undeclaredRequired`, `forbiddenSets`, `IRequiredAlternativesModel` (`alternatives`, `isExclusive`),
+  `IMethodModel.paramsObjectConstraints`, `IMethodModel.responseStatuses`, `IUnionTypeReference.isExclusive`,
+  `IObjectTypeReference.isClosed` / `IModelDefinition.isClosed`, `IPrimitiveTypeReference.isRecursionCut`,
+  `composedRequired`.
+- Services and functions: `ObjectConstraintService` (`isReadOnly`, `listRequired`, `buildConstraints`,
+  `requireProperties`, `hasOnlyUntypedAlternatives`), `PrimitiveModelService.applySiblingConstraints` and
+  `toRecursionCut`, `ObjectModelService.buildLoneAllOf`, `ISchemaTypeBuilder.expandUndeclared`,
+  `mergeStrictestConstraints`, `readValueConstraints`, `isRequestReadOnly`, `isNullSchema`, `isShareableSchema`,
+  `declaresSuccessResponse`, `toPropertySnakeName`, `listUnionRequired`, `fieldKeywords`, `reportIgnoredFields`.
+- Files: `constants/value-constraint-merge.constant.ts`, `constants/schema-shape.constant.ts`.
+- `@stainlex/openapi`: `isForbiddenPropertySet`.
+
+### TypeScript target (`@stainlex/target-typescript`)
+
+- Value tree: `TestValue`, `TestValueKind` (`scalar`, `list`, `object`, `ambiguous`, `omitted`),
+  `ITestScalarValue`, `ITestListValue`, `ITestObjectValue`, `ITestAmbiguousValue`, `ITestOmittedValue`,
+  `ITestValueEntry` (`isOptional`), `ITestValueOutcome` (`result`, `leftOut`, `blocking`), `ITestValueOmission`
+  (`wireName`, `cause`), `ITestEntryCollection` (`entries`, `marks`, `omissions`), `ITestValueScope`,
+  `ITestValueMatchScope` (`typeScope`, `enteredModels`, `isCoerced`), `ITestValueContext.isCoerced`.
+- Union choice: `IVariantOption`, `IVariantProbe`, `IVariantChoice`, `IUnionPart`, `IVariantCandidate`.
+- Services: `TestValueObjectService`, `TestValueEntryService` (`applyOwnEntries`), `TestValueVariantService`
+  (`chooseValue`, `toDiscriminator`), `TestValueMatchService` (`matches`, `matchesSource`),
+  `TestValueCandidateService`, `ScalarMatchService` (`matchesPrimitive`, `matchesLiteral`),
+  `TestValueOmissionService` (`pruneValue`, `pruneObject`, `holdsBlockingOmission`), `FieldSelectionService`
+  (`markNeeded`), `ObjectVariantService` (`findObjectUnion`, `mergeProperties`, `hasNoCommonValue`,
+  `listLiteralValues`).
+- Methods: `deriveValue`, `deriveObject`, `deriveModel`, `deriveVariantObject`, `derivePrimitive`,
+  `deriveUnconstrained`, `deriveEnumValue`, `derivePrunedValue`, `collectComposedEntries`, `renderPrunedValue`,
+  `renderQueryValue`, `writeOutcome`, `holdsObjectInList`, `selectParamsFields`, `mergeEntries`,
+  `TestValueFindingService.toOmittedValue`, `toPropertyValue` (was `recordUnfilledRequired`),
+  `findOperationSkip`, `describeOperationSkip`, `PatternValueService.rejects`, `formatShapePatterns`,
+  `resolveAcceptMediaType`, `toMediaTypeEssence`, `bodilessHttpMethods`, `listOptionEntries`,
+  `reportIgnoredBody`, `dropBodilessRequestBodies`, `dropOperationBodies`, `ITestField`, `ITestFieldSelection`.
+- Writer port: `ITargetWriter.inspect`, `ITargetInspection`, `ITargetWarning` (`code`, `specPointer`,
+  `description`), `UnwritableShapeFinderService.inspect` / `inspectMethod`, `EndpointTestFileService.inspectTests`,
+  `TargetBuildService.reportTargetWarnings`, `testValueOmittedCode`, `IResourceMethodParts.literalTypeService`.
+- Files: `constants/accept-media-type.constant.ts` (was `ignored-response.constant.ts`, which row 39-era tables
+  above still name), `constants/jest-worker-count.constant.ts` (`resolveJestWorkerCount`).
+- Literal test values chosen by stainlex (UNCONFIRMED): ipv4 `192.0.2.1`, ipv6 `2001:db8::1`, hostname
+  `example.com`, `byte` as `A`×4k, the map key `key`, padding with `x`, the appended `.` then space, and the
+  skipped-test form `// skipped: <reason>` + `test.skip(title, async () => {})`.
+
+**Confirmed (2026-11-06).** The user kept `Unsupported/NotKeyword` and `Schema/SiblingKeywordNotApplied`, and
+accepted every internal name and literal test value in this section as listed.
