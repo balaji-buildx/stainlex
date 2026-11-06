@@ -25,7 +25,8 @@ export interface IPropertyModel {
    */
   isReadOnly: boolean;
   /**
-   * Whether the server never returns it: `writeOnly: true` on the property's own schema. A response
+   * Whether the server never returns it: `writeOnly: true` on the property's own schema or on an inline `allOf` entry beside it, never
+   * through a `$ref` (the reading `readOnly` has). A response
    * type leaves such a property out; a declared model, typed for both sides, keeps it with this
    * marker (F19; M2-Q40, D79: a writer writes it optional, as one type for both sides).
    */

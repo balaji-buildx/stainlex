@@ -65,6 +65,10 @@ export class TypePositionService {
    * Builds the scope a declared model or a shared type is written in: the response scope, marked as
    * one type for both sides of the wire (unconfirmed name).
    *
+   * @remarks
+   * A fresh object per call, not memoised like `buildScope`'s: it is built once per file, and its
+   * `definitions` map is the memoised scope's, so nothing is rebuilt.
+   *
    * @param models - every declared model of the SDK model.
    * @returns the scope.
    */

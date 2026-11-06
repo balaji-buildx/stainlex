@@ -145,15 +145,36 @@ const specYaml = [
   '          content:',
   '            application/json:',
   "              schema: { $ref: '#/components/schemas/Account' }",
+  '  /status:',
+  '    get:',
+  '      responses:',
+  "        '200':",
+  '          description: The status.',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                type: object',
+  '                required: [id, name, secret]',
+  '                properties:',
+  '                  id: { type: string, readOnly: true }',
+  '                  name: { type: string }',
+  '                  secret: { type: string, writeOnly: true }',
   'components:',
   '  schemas:',
   '    Account:',
   '      type: object',
-  '      required: [id, name, password]',
+  '      required: [id, name, password, token, profile]',
   '      properties:',
   '        id: { type: string, readOnly: true }',
   '        name: { type: string }',
   '        password: { type: string, writeOnly: true }',
+  '        token: { allOf: [{ type: string }, { writeOnly: true }] }',
+  '        profile:',
+  '          type: object',
+  '          required: [nickname, ssn]',
+  '          properties:',
+  '            nickname: { type: string }',
+  '            ssn: { type: string, writeOnly: true }',
   '    Settings:',
   '      type: object',
   '      properties:',
@@ -193,6 +214,9 @@ const configLines = [
   '    models: { account: Account }',
   '    methods:',
   '      create: post /accounts',
+  '  status:',
+  '    methods:',
+  '      retrieve: get /status',
   '  preferences:',
   '    models: { settings: Settings }',
   '    methods:',
@@ -362,8 +386,36 @@ describe('presence in TypeScript (F19, F8; M58)', () => {
     it('keeps a required property that is neither readOnly nor writeOnly required', async () => {
       const files = await writeSdk();
 
+      const accounts = contentOf(files, 'src/resources/accounts.ts');
+      const account = accounts.slice(accounts.indexOf('export interface Account {'));
+
+      expect(account).toContain('  name: string;');
+      expect(account).toContain('  profile: Account.Profile;');
+    });
+
+    it('a writeOnly mark beside the type in allOf writes token?: string', async () => {
+      const files = await writeSdk();
+      const accounts = contentOf(files, 'src/resources/accounts.ts');
+
+      expect(accounts.slice(accounts.indexOf('export interface Account {'))).toContain(
+        '  token?: string;',
+      );
+    });
+
+    it('writes a nested inline object of a declared model optional by the same rule', async () => {
+      const files = await writeSdk();
+
       expect(contentOf(files, 'src/resources/accounts.ts')).toContain(
-        'export interface Account {\n  id?: string;\n\n  name: string;\n\n  password?: string;\n}',
+        'export interface Profile {\n    nickname: string;\n\n    ssn?: string;\n  }',
+      );
+    });
+
+    it('an inline response type keeps readOnly required and drops writeOnly', async () => {
+      const files = await writeSdk();
+      const status = contentOf(files, 'src/resources/status.ts');
+
+      expect(status).toContain(
+        'export interface StatusRetrieveResponse {\n  id: string;\n\n  name: string;\n}',
       );
     });
 

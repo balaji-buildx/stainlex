@@ -1,5 +1,10 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import { type IOpenApiSchema, isRequestReadOnly, type OpenApiSchemaNode } from '@stainlex/openapi';
+import {
+  type IOpenApiSchema,
+  isRequestReadOnly,
+  isResponseWriteOnly,
+  type OpenApiSchemaNode,
+} from '@stainlex/openapi';
 
 import { toPropertySnakeName } from '../constants/property-snake-name.constant.js';
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
@@ -311,10 +316,11 @@ export class ObjectModelService {
       wireName,
       node,
       isReadOnly: isRequestReadOnly(node),
+      isWriteOnly: isResponseWriteOnly(node),
     }));
     return entries
-      .filter(({ node, isReadOnly }) => !this.isOmitted(node, isReadOnly, context.direction))
-      .map(({ wireName, node, isReadOnly }) => {
+      .filter((entry) => !this.isOmitted(entry, context.direction))
+      .map(({ wireName, node, isReadOnly, isWriteOnly }) => {
         const propertyWalk = builder.enterChild(walk, 'properties', wireName);
         return {
           wireName,
@@ -322,7 +328,7 @@ export class ObjectModelService {
           type: builder.buildType(node, context, propertyWalk),
           isRequired: required.includes(wireName),
           isReadOnly,
-          isWriteOnly: typeof node !== 'boolean' && node.writeOnly === true,
+          isWriteOnly,
           description: this.normalizerService.resolvePropertyDescription(
             node,
             context,
@@ -341,18 +347,14 @@ export class ObjectModelService {
    * Whether a property is left out on this side of the wire: a `readOnly` one from a request, a
    * `writeOnly` one from a response (F19). `readOnly` is read on the property's own schema and its
    * inline `allOf` entries, never through a `$ref` (`isRequestReadOnly`, ruling 2026-11-05);
-   * `writeOnly` where the property is written.
+   * `writeOnly` is read the same way (`isResponseWriteOnly`).
    */
   private isOmitted(
-    node: OpenApiSchemaNode,
-    isReadOnly: boolean,
+    { isReadOnly, isWriteOnly }: Pick<IPropertyModel, 'isReadOnly' | 'isWriteOnly'>,
     direction: SchemaDirection | null,
   ): boolean {
-    if (typeof node === 'boolean') {
-      return false;
-    }
     const isReadOnlyInRequest = direction === SchemaDirection.request && isReadOnly;
-    const isWriteOnlyInResponse = direction === SchemaDirection.response && node.writeOnly === true;
+    const isWriteOnlyInResponse = direction === SchemaDirection.response && isWriteOnly;
     return isReadOnlyInRequest || isWriteOnlyInResponse;
   }
 

@@ -228,4 +228,101 @@ describe('DefaultValueService, through x-stainless-useDefault (F19)', () => {
       expect(buildParameter(model.resources[0]?.methods[0], 'probe')?.defaultValue).toBeNull();
     });
   });
+
+  describe('models typed for both sides (direction null)', () => {
+    const modelsConfig = thingsConfig.replace(
+      '    methods:',
+      '    models: { thing: Thing }\n    methods:',
+    );
+
+    it('keeps a default that names a readOnly key of a declared model', async () => {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        thingsSpec(
+          [
+            "{ name: probe, in: query, x-stainless-useDefault: true, schema: { $ref: '#/components/schemas/Thing', default: { id: abc } } }",
+          ],
+          '    Thing: { type: object, properties: { id: { type: string, readOnly: true } } }\n',
+        ),
+        modelsConfig,
+      );
+
+      expect(findInvalidDefaults(diagnostics)).toEqual([]);
+      expect(buildParameter(model.resources[0]?.methods[0], 'probe')?.defaultValue).toEqual({
+        id: 'abc',
+      });
+    });
+
+    it('marks a property writeOnly on its own schema or beside it in allOf, not through a $ref', async () => {
+      const { model } = await buildInlineSdkModel(
+        thingsSpec(
+          ['{ name: probe, in: query, schema: { type: string } }'],
+          [
+            '    Plain: { type: string }',
+            '    Hidden: { type: string, writeOnly: true }',
+            '    Thing:',
+            '      type: object',
+            '      properties:',
+            '        own: { type: string, writeOnly: true }',
+            '        beside: { allOf: [{ type: string }, { writeOnly: true }] }',
+            "        viaRef: { $ref: '#/components/schemas/Hidden' }",
+            "        plain: { $ref: '#/components/schemas/Plain' }",
+            '',
+          ].join('\n'),
+        ),
+        modelsConfig,
+      );
+      const thing = model.models.find(({ name }) => name === 'Thing');
+
+      expect(thing?.properties.map(({ wireName, isWriteOnly }) => [wireName, isWriteOnly])).toEqual(
+        [
+          ['own', true],
+          ['beside', true],
+          ['viaRef', false],
+          ['plain', false],
+        ],
+      );
+    });
+  });
+
+  describe('on a normalizer V2 shared type', () => {
+    const sharedSchemas = [
+      '    Filter: { type: object, properties: { status: { type: string }, id: { type: string, readOnly: true } } }',
+      '',
+    ].join('\n');
+    const sharedParameters = (value: string): string[] => [
+      `{ name: probe, in: query, x-stainless-useDefault: true, schema: { type: object, properties: { first: { $ref: '#/components/schemas/Filter' }, second: { $ref: '#/components/schemas/Filter' } }, default: ${value} } }`,
+    ];
+    const edition = `edition: 2026-05-06\n${thingsConfig}`;
+
+    it('ignores a default that does not fit the shared type', async () => {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        thingsSpec(sharedParameters('{ first: { status: 1 } }'), sharedSchemas),
+        edition,
+      );
+
+      expect(findInvalidDefaults(diagnostics)).toHaveLength(1);
+      expect(buildParameter(model.resources[0]?.methods[0], 'probe')?.defaultValue).toBeNull();
+    });
+
+    it('keeps a fitting default and carries the readOnly mark in the shared model', async () => {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        thingsSpec(sharedParameters('{ first: { status: open, id: abc } }'), sharedSchemas),
+        edition,
+      );
+      const shared = model.models.filter(({ resourcePath }) => resourcePath[0] === '$shared');
+
+      expect(findInvalidDefaults(diagnostics)).toEqual([]);
+      expect(buildParameter(model.resources[0]?.methods[0], 'probe')?.defaultValue).toEqual({
+        first: { status: 'open', id: 'abc' },
+      });
+      expect(
+        shared
+          .flatMap(({ properties }) => properties)
+          .map(({ wireName, isReadOnly }) => [wireName, isReadOnly]),
+      ).toEqual([
+        ['status', false],
+        ['id', true],
+      ]);
+    });
+  });
 });

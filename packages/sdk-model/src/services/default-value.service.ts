@@ -25,7 +25,8 @@ import type { TypeReferenceService } from './type-reference.service.js';
  * whole number), an enum default is a member, a constant default is the constant, an array default
  * has items that fit the item type, an object default has only keys the object declares (or any key
  * when it has `additionalProperties`) with values that fit, a union default fits one variant, and
- * `null` fits only a nullable type.  * resolved to its schema's type and checked as that type; an object that composes models is checked
+ * `null` fits only a nullable type. A declared model is
+ * resolved to its schema's type and checked as that type; an object that composes models is checked
  * against its own properties merged with the composed models' (M2a task 51; that Stainless checks
  * them is UNCONFIRMED, D38). A model that cannot be resolved, and a composition with a part no object
  * can merge, accept any default. A default that does not fit is `OAS/InvalidDefault` (Note) and is
@@ -149,7 +150,9 @@ export class DefaultValueService {
 
   /**
    * Whether a non-null JSON value fits a declared model, checked as the model's schema typed on its
-   * own. A model that cannot be resolved accepts any value.
+   * own. A model that cannot be resolved accepts any value: every declared or shared model has a
+   * reference in the context, so this is a dangling `$ref`, which typing the schema already reports
+   * (so no second finding is raised here, and it is not reachable from a built spec to test).
    */
   private fitsModel(type: IModelTypeReference, value: JsonValue, context: ISchemaContext): boolean {
     const resolved = this.resolveModelType(type.name, context);
@@ -178,7 +181,7 @@ export class DefaultValueService {
     const ownModelPointer = reference.slice('#'.length);
     return this.typeReferenceService.buildTypeReference(
       schema,
-      { ...context, ownModelPointer },
+      { ...context, ownModelPointer, direction: null },
       this.specPointerService.parse(ownModelPointer) ?? [],
     );
   }

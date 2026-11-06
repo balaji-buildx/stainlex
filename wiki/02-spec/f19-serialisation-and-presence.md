@@ -170,7 +170,7 @@ serialised with `content` (`contentSerialisedParameter`, refused); the
 `jsonBodyWithoutFields` bodies; cookie parameters (owner F19 (phase 2));
 `readOnly`/`writeOnly` inside a declared model used in a request and inside a normalizer-V2 shared
 type; and sent defaults on declared-model and composed types, which are not checked against the
-model.
+model. (Built 2026-11-06, M2a task 51: see the dated note at the end of this page.)
 
 **M1b path parameter typing** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). No Stainless source says how a path parameter that is nullable, has no type, or is a list or an object is typed and written, so stainlex chose, and each choice is its own:
 - A path parameter's `nullable` is dropped, in the signature and the params type: a path parameter is always in the path and `null` cannot be encoded in a URL.
