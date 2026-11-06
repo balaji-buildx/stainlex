@@ -275,8 +275,11 @@ export class RequestEntryService {
 
   /**
    * Writes the `body` option. A JSON-object body (the params object, or the entries the SDK adds)
-   * starts with the options sent as body properties. A body sent whole is sent as the caller gave
-   * it, because it need not be an object (ruling N6, UNCONFIRMED).
+   * starts with the options sent as body properties, spread from an object literal of their own:
+   * `{ ...{ tenant: … }, ...body }`. The spread lets the caller's object, and an entry the SDK adds,
+   * replace a property of the same name without writing one key twice, which strict TypeScript
+   * refuses (TS2783, TS1117). A body sent whole is sent as the caller gave it, because it need not
+   * be an object (ruling N6, UNCONFIRMED).
    *
    * @param base - the expression of the object the caller's fields are in, or `null` when none is.
    * @param fills - the entries the SDK adds, and the local of a body sent whole.
@@ -288,7 +291,8 @@ export class RequestEntryService {
       return this.renderEntry(bodyArgument, base, fills.body);
     }
     const spread = base === null ? [] : [`...${base}`];
-    return [`${bodyArgument}: { ${[...fills.bodyDefaults, ...spread, ...fills.body].join(', ')} }`];
+    const defaults = `...{ ${fills.bodyDefaults.join(', ')} }`;
+    return [`${bodyArgument}: { ${[defaults, ...spread, ...fills.body].join(', ')} }`];
   }
 
   /**

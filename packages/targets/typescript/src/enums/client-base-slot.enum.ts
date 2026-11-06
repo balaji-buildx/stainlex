@@ -51,8 +51,9 @@ export enum ClientBaseSlot {
    */
   defaultQuery = 'defaultQuery',
   /**
-   * Block: entries of the client's own header group, after `Accept`: the configured default
-   * headers, then the options sent as headers (F10 contracts 6 and 7).
+   * Block: the entries of the client's own header group: `Accept`, the configured default headers,
+   * then the options sent as headers, a later one of the same name replacing an earlier one (F10
+   * contracts 6 and 7).
    */
   defaultHeaders = 'defaultHeaders',
   /** Block: `static <Client> = this` and the error classes. */

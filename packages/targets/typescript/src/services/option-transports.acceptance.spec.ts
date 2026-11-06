@@ -3,11 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -43,9 +48,10 @@ afterAll(async () => {
 });
 
 /**
- * An API with a bearer token, a listing, a create whose body has a `tenant` of its own, and two
- * reads under `/accounts/{account_id}`: one where the account is the positional argument, and one
- * where it is a field of the params object.
+ * An API with a bearer token, a listing, a create whose body requires a `tenant` of its own, an
+ * archive whose body is a `reason` constant the SDK fills in, two reads under
+ * `/accounts/{account_id}` (one where the account is the positional argument, and one where it is a
+ * field of the params object), and a summary the client itself reads (`$client`).
  */
 const specYaml = [
   'openapi: 3.0.3',
@@ -65,6 +71,25 @@ const specYaml = [
   '            schema:',
   '              type: object',
   '              properties: { name: { type: string }, tenant: { type: string } }',
+  '              required: [tenant]',
+  "      responses: { '204': { description: ok } }",
+  '  /cards/{card_id}/archive:',
+  '    post:',
+  '      parameters:',
+  '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              type: object',
+  '              required: [reason]',
+  '              properties:',
+  '                reason: { type: string, enum: [manual], x-stainless-const: true }',
+  "      responses: { '204': { description: ok } }",
+  '  /accounts/{account_id}/summary:',
+  '    get:',
+  '      parameters:',
+  '        - { name: account_id, in: path, required: true, schema: { type: string } }',
   "      responses: { '204': { description: ok } }",
   '  /accounts/{account_id}:',
   '    get:',
@@ -85,6 +110,8 @@ const configYaml = [
   'environments: { production: https://api.acme.example }',
   'client_settings:',
   '  default_headers:',
+  '    Accept: application/vnd.acme+json',
+  '    X-Beta: from-config',
   '    X-Source: config',
   '    X-Kept: kept',
   '    Authorization: from-config',
@@ -95,13 +122,18 @@ const configYaml = [
   '    trace: { type: string, nullable: true, send_as_query_param: trace }',
   '    tenant: { type: string, nullable: true, send_as_body_param: tenant }',
   '    account_id: { type: string, nullable: true, send_as_path_param: account_id }',
+  '    reason: { type: string, nullable: true, send_as_body_param: reason }',
   'targets:',
   `  typescript: { package_name: ${packageName} }`,
   'resources:',
+  '  $client:',
+  '    methods:',
+  '      account_summary: get /accounts/{account_id}/summary',
   '  cards:',
   '    methods:',
   '      list: get /cards',
   '      create: post /cards',
+  '      archive: post /cards/{card_id}/archive',
   '  accounts:',
   '    methods:',
   '      retrieve: get /accounts/{account_id}',
@@ -122,6 +154,7 @@ interface IGeneratedRequestOptions {
 interface IGeneratedCards {
   list(options?: IGeneratedRequestOptions): PromiseLike<unknown>;
   create(body: Record<string, string>, options?: IGeneratedRequestOptions): PromiseLike<unknown>;
+  archive(cardId: string): PromiseLike<unknown>;
 }
 
 /** The `accounts` resource of the generated client. */
@@ -137,6 +170,8 @@ type GeneratedClientOptions = Record<string, GeneratedValue | Record<string, Gen
 interface IGeneratedClient {
   cards: IGeneratedCards;
   accounts: IGeneratedAccounts;
+  /** The `$client` method on `/accounts/{account_id}/summary`. */
+  accountSummary(accountID?: string): PromiseLike<unknown>;
 }
 
 /** The part of the generated `src/client.ts` these tests import. */
@@ -144,26 +179,32 @@ interface IGeneratedClientModule {
   Acme: new (options: GeneratedClientOptions) => IGeneratedClient;
 }
 
-/** The SDK model and the files written from it. */
-interface IBuiltSdk {
+/** An SDK model and what its build reported. */
+interface IBuiltModel {
   model: ISdkModel;
+  findings: readonly IDiagnostic[];
+}
+
+/** An SDK model, what its build reported, and the files written from it. */
+interface IBuiltSdk extends IBuiltModel {
   files: readonly IOutputFile[];
 }
 
 /**
- * Builds the transports API's SDK model through the real pipeline and writes it.
+ * Builds an SDK model through the real pipeline.
  *
- * @returns the SDK model and the written files.
+ * @param config - the `stainless.yml` text; the transports config by default.
+ * @returns the SDK model and the findings.
  */
-async function buildSdk(): Promise<IBuiltSdk> {
+async function buildModel(config: string = configYaml): Promise<IBuiltModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
   writeFileSync(specPath, specYaml);
-  writeFileSync(configPath, configYaml);
+  writeFileSync(configPath, config);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
-  const config = configModule.configValidationService.validate(configDocument, collector);
+  const validated = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
     {
       specPaths: [specPath],
@@ -174,29 +215,33 @@ async function buildSdk(): Promise<IBuiltSdk> {
     },
     collector,
   );
-  if (config === null || spec === null) {
+  if (validated === null || spec === null) {
     throw new Error('the transports fixture did not load');
   }
   const model = sdkModelBuilderService.build(
     {
       spec,
       configDocument,
-      config,
-      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      config: validated,
+      editions: configModule.editionService.resolve(validated, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
       reservedTypeNames: ['Array', 'Record'],
     },
     collector,
   );
-  expect(collector.list().filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
-  return { model, files: await typeScriptWriter.write(model, context) };
+  return { model, findings: collector.list() };
 }
 
 let built: IBuiltSdk;
 let Acme: IGeneratedClientModule['Acme'];
 
 beforeAll(async () => {
-  built = await buildSdk();
+  const transportsModel = await buildModel();
+  built = {
+    ...transportsModel,
+    files: await typeScriptWriter.write(transportsModel.model, context),
+  };
+  expect(built.findings.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
   ({ Acme } = await importGeneratedClient<IGeneratedClientModule>(built.files, temporaryDirectory));
 });
 
@@ -283,6 +328,7 @@ describe('option transports in TypeScript (F10 contract 6, ruling N6, UNCONFIRME
   it('send_in_header sends the resolved value, and a null option or a per-request null sends nothing', async () => {
     await createClient().cards.list();
     expect([readHeader('acme-version'), readHeader('x-beta')]).toEqual(['v3', undefined]);
+    expect(readHeader('accept')).toBe('application/vnd.acme+json');
 
     await createClient({ acmeVersion: 'v5', beta: 'on' }).cards.list();
     expect([readHeader('acme-version'), readHeader('x-beta')]).toEqual(['v5', 'on']);
@@ -310,6 +356,12 @@ describe('option transports in TypeScript (F10 contract 6, ruling N6, UNCONFIRME
     expect(readRequest().body).toEqual({ name: 'n' });
   });
 
+  it('a body option never replaces a constant the SDK fills in, and the body still compiles', async () => {
+    await createClient({ reason: 'other' }).cards.archive('card_1');
+
+    expect(readRequest().body).toEqual({ reason: 'manual' });
+  });
+
   it("a call's own body property wins", async () => {
     await createClient({ tenant: 'ten' }).cards.create({ name: 'n' });
     expect(readRequest().body).toEqual({ tenant: 'ten', name: 'n' });
@@ -335,6 +387,21 @@ describe('option transports in TypeScript (F10 contract 6, ruling N6, UNCONFIRME
     expect(readRequest().url).toBe('/accounts/acc_3/cards/card_1');
   });
 
+  it('a $client method falls back to the path option, and throws AcmeError with neither', async () => {
+    await createClient({ accountID: 'acc_1' }).accountSummary();
+    expect(readRequest().url).toBe('/accounts/acc_1/summary');
+
+    const client = createClient();
+    let thrown: unknown = null;
+    try {
+      await client.accountSummary();
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown instanceof Error ? thrown.constructor.name : thrown).toBe('AcmeError');
+    expect(stubServer.received).toEqual([]);
+  });
+
   it('a path transport with neither value throws and sends nothing', async () => {
     const client = createClient();
     let thrown: unknown = null;
@@ -356,5 +423,42 @@ describe('option transports in TypeScript (F10 contract 6, ruling N6, UNCONFIRME
 
     expect(outcome.output).toBe('');
     expect(outcome.status).toBe(0);
+  });
+});
+
+describe('option transports the TypeScript writer refuses (F10, UNCONFIRMED)', () => {
+  it.each([
+    ['integer', 'an integer option'],
+    ['boolean', 'a boolean option'],
+  ])(
+    'a %s option filling a string path parameter is pathTransportTypeMismatch',
+    async (type, phrase) => {
+      const { model } = await buildModel(
+        configYaml.replace(
+          'account_id: { type: string, nullable: true, send_as_path_param: account_id }',
+          `account_id: { type: ${type}, nullable: true, send_as_path_param: account_id }`,
+        ),
+      );
+
+      const shapes = typeScriptWriter
+        .findUnwritableShapes(model)
+        .filter(({ kind }) => kind === UnwritableShapeKind.pathTransportTypeMismatch);
+      expect(shapes.map(({ owner, configKeyPath }) => [owner, configKeyPath])).toEqual([
+        ['F10 (M2)', 'client_settings.opts.account_id.send_as_path_param'],
+      ]);
+      expect(shapes[0]?.description).toContain(phrase);
+    },
+  );
+
+  it('a send_as_path_param that no method has a path parameter for is a NotYetHonoured warning', async () => {
+    const { findings } = await buildModel(
+      configYaml.replace('send_as_path_param: account_id', 'send_as_path_param: acount_id'),
+    );
+
+    expect(
+      findings
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ severity, location }) => [severity, location.config?.keyPath]),
+    ).toEqual([[DiagnosticSeverity.warning, 'client_settings.opts.account_id.send_as_path_param']]);
   });
 });

@@ -142,7 +142,8 @@ Every other runtime feature reads its settings from the client this feature buil
   wins:
   1. the idempotency header (F12, task 29);
   2. the client's own group: `Accept`, the platform headers (F18, task 32), then
-     `client_settings.default_headers` in config order, then each `send_in_header` option;
+     `client_settings.default_headers` in config order, then each `send_in_header` option (a later
+     one of the same name replaces an earlier one; see fix round 1 below);
   3. the credentials (F11);
   4. the caller's `defaultHeaders` option;
   5. the body's headers;
@@ -162,7 +163,26 @@ Every other runtime feature reads its settings from the client this feature buil
   - A second `send_*` key on one option is `Config/NotYetHonoured` (Error) at that key. The first, in
     source order, is the transport.
   - A `default_headers` value that is not a string is `Config/NotYetHonoured` (Error) at its key, and
-    is not sent. The reference describes the key as a string map.
+    is not sent. The reference describes the key as a string map. This includes a `null` value
+    (`X-A:` or `X-A: null`), which Stainless might read as a removal.
+- **Note, 2026-11-07 (M2a task 26, fix round 1).** These are stainlex's own and UNCONFIRMED against
+  Stainless. They correct the note above where it differs:
+  - Within the client's own group, a header named again (matched case-insensitively) replaces the
+    earlier entry, so one key is never written twice. A `default_headers` entry can replace `Accept`,
+    and a `send_in_header` option can replace a `default_headers` entry of the same name. An option
+    that resolves to `null` then sends nothing under that name, not the config's value.
+  - A second option that sends a value under the same name at the same location (a header name
+    compared case-insensitively) is `Config/NotYetHonoured` (Error) at its `send_*` key, and sends
+    nothing.
+  - A body option is written as a spread of its own, `{ ...{ tenant: … }, ...body }`, so the call's
+    value and a constant the SDK fills in both replace it. The body property stays as the spec types
+    it: whether Stainless makes a required body property optional when an option fills it, as it does
+    for a path parameter here, is unknown, and it is not built.
+  - A path option whose `type` cannot be assigned to the path parameter's type (an `integer` option
+    for a `string` parameter, or any option for an enum) is refused for TypeScript as the unwritable
+    shape `pathTransportTypeMismatch` (owner F10, M2), at its `send_as_path_param`.
+  - A `send_as_path_param` that names no path parameter of any method is `Config/NotYetHonoured`
+    (Warning) at that key, because it would never be sent.
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 

@@ -166,6 +166,31 @@ describe('ClientOptionModelService transports and default headers (F10 contracts
     expect(findings[0]?.location.config?.line).toBe(7);
   });
 
+  it.each([
+    ['send_in_header', 'X-Value', 'x-value'],
+    ['send_as_query_param', 'v', 'v'],
+    ['send_as_body_param', 'v', 'v'],
+    ['send_as_path_param', 'v', 'v'],
+  ])(
+    'a second option with %s %s raises NotYetHonoured at its key, and sends nothing',
+    async (key, firstName, secondName) => {
+      const { options, findings } = await buildClientOptions([
+        '  opts:',
+        `    first: { type: string, ${key}: ${firstName} }`,
+        `    second: { type: string, ${key}: ${secondName} }`,
+      ]);
+
+      expect(options.map(({ transport }) => transport?.name ?? null)).toEqual([firstName, null]);
+      expect(findings).toEqual([
+        expect.objectContaining({
+          code: 'Config/NotYetHonoured',
+          severity: DiagnosticSeverity.error,
+          message: `client_settings.opts.second.${key} is not honoured yet, because client_settings.opts.first already sends ${secondName} there.`,
+        }),
+      ]);
+    },
+  );
+
   it('default_headers keep the config order', async () => {
     const { defaultHeaders, findings } = await buildClientOptions([
       '  default_headers:',

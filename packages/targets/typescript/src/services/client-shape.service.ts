@@ -1,19 +1,32 @@
 import {
   type IClientModel,
+  type IClientOptionModel,
   type IMethodModel,
+  type IParameterModel,
   type ISdkModel,
   type ISecuritySchemeModel,
   ParameterLocation,
   PrimitiveKind,
   SecuritySchemeKind,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { findPathTransportOption } from '../constants/path-transport.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { IOperationSecurity } from '../interfaces/i-operation-security.js';
 import type { ClientMemberShapeService } from './client-member-shape.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/** The TypeScript type each scalar is written as, which says what can be assigned to what. */
+const writtenTypeByPrimitive: Readonly<Record<PrimitiveKind, string>> = {
+  [PrimitiveKind.string]: 'string',
+  [PrimitiveKind.integer]: 'number',
+  [PrimitiveKind.number]: 'number',
+  [PrimitiveKind.boolean]: 'boolean',
+  [PrimitiveKind.unknown]: 'unknown',
+};
 
 /**
  * Lists what about the client the TypeScript writer cannot write yet, for
@@ -61,6 +74,7 @@ export class ClientShapeService {
     return [
       ...this.listEnvironmentOptionShapes(client),
       ...this.listProtocolRelativeEnvironmentShapes(client),
+      ...this.listPathTransportShapes(model),
       ...(client.isPerEndpointSecurity && client.securitySchemes.length > 1
         ? [
             toUnwritableShape(
@@ -120,6 +134,58 @@ export class ClientShapeService {
           ]
         : [],
     );
+  }
+
+  /**
+   * Lists each option that fills a path parameter (`send_as_path_param`) of a written method whose
+   * type the option's own cannot be assigned to: `string` to `string`, `number` or `integer` to a
+   * number, `boolean` to `boolean`, anything to an untyped parameter, and nothing to an enum, a
+   * constant or any other type. The fallback `x ??= this._client.option` would not compile, and no
+   * source says how Stainless converts the value (F10, UNCONFIRMED).
+   *
+   * @param model - the SDK model.
+   * @returns one shape per such option, at its `send_as_path_param`, naming the first mismatch.
+   */
+  private listPathTransportShapes(model: ISdkModel): IUnwritableShape[] {
+    const methods = [
+      ...this.resourceLayoutService
+        .listWrittenResources(model)
+        .flatMap(({ resource }) => this.resourceLayoutService.listWrittenMethods(resource.methods)),
+      ...this.resourceLayoutService.listWrittenMethods(model.client.methods),
+    ];
+    const mismatches = new Map<IClientOptionModel, IParameterModel>();
+    for (const parameter of methods.flatMap(({ parameters }) => parameters)) {
+      const option = findPathTransportOption(parameter, model.client);
+      if (
+        option !== undefined &&
+        !mismatches.has(option) &&
+        !this.isAssignable(option, parameter)
+      ) {
+        mismatches.set(option, parameter);
+      }
+    }
+    return [...mismatches].map(([option, parameter]) => {
+      const article = option.type === PrimitiveKind.integer ? 'an' : 'a';
+      const parameterType =
+        parameter.type.kind === TypeReferenceKind.primitive
+          ? writtenTypeByPrimitive[parameter.type.primitive]
+          : parameter.type.kind;
+      return toUnwritableShape(
+        UnwritableShapeKind.pathTransportTypeMismatch,
+        parameter.specPointer,
+        `option ${option.name}: ${article} ${option.type} option cannot fill the path parameter ${parameter.wireName}, whose type is ${parameterType}, because converting it is not sourced (UNCONFIRMED)`,
+        `client_settings.opts.${option.name}.send_as_path_param`,
+      );
+    });
+  }
+
+  /** Whether an option's value can be assigned to a path parameter as TypeScript writes both. */
+  private isAssignable(option: IClientOptionModel, parameter: IParameterModel): boolean {
+    if (parameter.type.kind !== TypeReferenceKind.primitive) {
+      return false;
+    }
+    const parameterType = writtenTypeByPrimitive[parameter.type.primitive];
+    return parameterType === 'unknown' || parameterType === writtenTypeByPrimitive[option.type];
   }
 
   /**

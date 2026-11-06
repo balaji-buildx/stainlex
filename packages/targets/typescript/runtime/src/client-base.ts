@@ -521,8 +521,8 @@ export class BaseStainlexClient {
   private async buildHeaders(options: FinalRequestOptions, bodyHeaders: HeadersLike): Promise<Headers> {
     const headers = buildHeaders([
       {
-        Accept: 'application/json',
         // @stainlex-slot defaultHeaders
+        Accept: 'application/json',
         // @stainlex-slot-end
       },
       await this.authHeaders(options),

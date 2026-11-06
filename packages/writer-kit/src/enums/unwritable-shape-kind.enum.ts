@@ -90,6 +90,12 @@ export enum UnwritableShapeKind {
    * resolves it against, so it is refused rather than rewritten (ruling OD-21, UNCONFIRMED).
    */
   protocolRelativeEnvironment = 'protocolRelativeEnvironment',
+  /**
+   * A client option that fills a path parameter (`send_as_path_param`) whose type its own `type`
+   * cannot be assigned to, such as an `integer` option for a `string` parameter. The fallback would
+   * not compile, and no source says how Stainless converts it (F10, UNCONFIRMED). Unconfirmed name.
+   */
+  pathTransportTypeMismatch = 'pathTransportTypeMismatch',
   /** No package name for the target, which its own tests import. */
   noPackageName = 'noPackageName',
   /** Object types nested deeper than the writer's formatter can format. */

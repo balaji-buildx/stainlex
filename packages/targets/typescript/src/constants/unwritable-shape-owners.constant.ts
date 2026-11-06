@@ -39,6 +39,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.duplicateAuthHeader]: 'F11 (M2)',
   [UnwritableShapeKind.nonStringEnvironmentOption]: 'F10 (M2)',
   [UnwritableShapeKind.protocolRelativeEnvironment]: 'F10 (M2)',
+  [UnwritableShapeKind.pathTransportTypeMismatch]: 'F10 (M2)',
   [UnwritableShapeKind.noPackageName]: 'F34 (M2)',
   [UnwritableShapeKind.nestingDepth]: 'F21 (M2)',
   [UnwritableShapeKind.unsatisfiableComposition]: 'F35 (M2)',

@@ -17,6 +17,9 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
 /** How the client base reaches its own option fields. */
 const clientSelfReference = 'this';
 
+/** The header the client asks for JSON with, first in its own header group. */
+const acceptHeaderName = 'Accept';
+
 /**
  * Writes what the client sends on every request besides the caller's own values (F10 contracts 6
  * and 7): `client_settings.default_headers`, and each option's `send_in_header`,
@@ -25,8 +28,8 @@ const clientSelfReference = 'this';
  * @remarks
  * Every form is UNCONFIRMED against Stainless (ruling N6, D82), and follows the reference SDK's
  * places for its own fixed values (AN-M2a row 3):
- * - the default headers, then the header options, are entries of the client's own header group,
- *   after `Accept`, so the credentials, the `defaultHeaders` option and the call's headers all win
+ * - `Accept`, the default headers, then the header options are the client's own header group (a
+ *   later one of the same name replaces an earlier one), so the credentials, the `defaultHeaders` option and the call's headers all win
  *   over them (D67);
  * - the query options are `defaultQuery()`, before the `defaultQuery` option, which the call's query
  *   overrides;
@@ -44,22 +47,12 @@ export class OptionTransportService implements IClientBaseSlotWriter {
   /** {@inheritDoc IClientBaseSlotWriter.listSlotFills} */
   listSlotFills(model: ISdkModel): readonly IClientBaseSlotFill[] {
     const { client } = model;
-    const headerEntries = [
-      ...client.defaultHeaders.map(
-        ({ name, value }) =>
-          `${this.typeScriptNamingService.toPropertyKey(name)}: ${JSON.stringify(value)},`,
-      ),
-      ...this.listTransportOptions(client, OptionTransportLocation.header).map(
-        (option) =>
-          `${this.renderTransportKey(option)}: ${this.renderOptionRead(option, model.casing, clientSelfReference)}?.toString(),`,
-      ),
-    ];
     const queryEntries = this.listTransportOptions(client, OptionTransportLocation.query).map(
       (option) =>
         `${this.renderTransportKey(option)}: ${this.renderOptionRead(option, model.casing, clientSelfReference)} ?? undefined,`,
     );
     return [
-      { slot: ClientBaseSlot.defaultHeaders, code: headerEntries.join('\n') },
+      { slot: ClientBaseSlot.defaultHeaders, code: this.renderHeaderEntries(model).join('\n') },
       {
         slot: ClientBaseSlot.defaultQuery,
         code:
@@ -149,6 +142,32 @@ export class OptionTransportService implements IClientBaseSlotWriter {
   /** Names the local that holds a parameter, as `RequestEntryService` does: its SDK name, camelCased. */
   private toLocal(parameter: IParameterModel, context: IRequestEntryContext): string {
     return this.typeScriptNamingService.toCamelCase(parameter.name, context.casing);
+  }
+
+  /**
+   * Writes the client's own header group: `Accept`, then the config's default headers, then the
+   * options sent as headers. A header named again, matched case-insensitively, replaces the earlier
+   * entry, so the config can replace `Accept` and an option the config's header; one key is never
+   * written twice (TS1117). That precedence is UNCONFIRMED.
+   */
+  private renderHeaderEntries(model: ISdkModel): string[] {
+    const { client } = model;
+    const entries = new Map<string, string>([
+      [acceptHeaderName.toLowerCase(), `${acceptHeaderName}: 'application/json',`],
+    ]);
+    for (const { name, value } of client.defaultHeaders) {
+      entries.set(
+        name.toLowerCase(),
+        `${this.typeScriptNamingService.toPropertyKey(name)}: ${JSON.stringify(value)},`,
+      );
+    }
+    for (const option of this.listTransportOptions(client, OptionTransportLocation.header)) {
+      entries.set(
+        (option.transport?.name ?? option.name).toLowerCase(),
+        `${this.renderTransportKey(option)}: ${this.renderOptionRead(option, model.casing, clientSelfReference)}?.toString(),`,
+      );
+    }
+    return [...entries.values()];
   }
 
   /** Lists the options sent in one place, in option order. */

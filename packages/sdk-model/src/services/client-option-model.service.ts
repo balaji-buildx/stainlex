@@ -6,9 +6,12 @@ import {
   isOptionTransportKey,
   optionTransportLocationByKey,
 } from '../constants/option-transport-keys.constant.js';
+import { OptionTransportLocation } from '../enums/option-transport-location.enum.js';
+import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import type { ClientOptionValue, IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IHeaderEntryModel } from '../interfaces/i-header-entry-model.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IOptionTransportModel } from '../interfaces/i-option-transport-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 
@@ -56,15 +59,60 @@ export class ClientOptionModelService {
    *
    * @param context - the validated config, its key order and positions, and the collector, which
    *   receives a `Config/NotYetHonoured` Error for each `example` or `default` that is not a value of
-   *   its option's `type`.
+   *   its option's `type`, and for each transport refused by `resolveTransport`.
    * @returns the options.
    */
   buildOptions(context: ISdkModelBuildContext): IClientOptionModel[] {
     const options = context.config.client_settings?.opts ?? {};
+    const claimedTransports = new Map<string, string>();
     return context.keyOrder.listChildNames(['client_settings', 'opts']).flatMap((name) => {
       const option = options[name];
-      return option === undefined ? [] : [this.toClientOption(name, option, context)];
+      return option === undefined
+        ? []
+        : [this.toClientOption(name, option, context, claimedTransports)];
     });
+  }
+
+  /**
+   * Raises `Config/NotYetHonoured` (Warning) at each `send_as_path_param` that names no path
+   * parameter of any method: the option would never be sent, so a misspelt name is surfaced (P1).
+   * Unconfirmed name.
+   *
+   * @param options - the client options.
+   * @param methods - every method of the SDK.
+   * @param context - the config positions and the collector.
+   */
+  reportInertPathTransports(
+    options: readonly IClientOptionModel[],
+    methods: readonly IMethodModel[],
+    context: ISdkModelBuildContext,
+  ): void {
+    const pathNames = new Set(
+      methods.flatMap(({ parameters }) =>
+        parameters.flatMap(({ location, wireName }) =>
+          location === ParameterLocation.path ? [wireName] : [],
+        ),
+      ),
+    );
+    for (const { name, transport } of options) {
+      if (transport?.location !== OptionTransportLocation.path || pathNames.has(transport.name)) {
+        continue;
+      }
+      const keyPath = this.keyPathService.format([
+        'client_settings',
+        'opts',
+        name,
+        'send_as_path_param',
+      ]);
+      context.collector.add({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.warning,
+        message: `${keyPath} is not honoured yet, because no method has a path parameter named ${transport.name}.`,
+        location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+        target: null,
+        fix: `Name a path parameter of the spec in ${keyPath}, or remove it.`,
+      });
+    }
   }
 
   /**
@@ -116,6 +164,7 @@ export class ClientOptionModelService {
     name: string,
     option: IClientOptionConfig,
     context: ISdkModelBuildContext,
+    claimedTransports: Map<string, string>,
   ): IClientOptionModel {
     const defaultValue = this.resolveOptionValue(name, option, 'default', context);
     return {
@@ -130,7 +179,7 @@ export class ClientOptionModelService {
       example: this.resolveOptionValue(name, option, 'example', context),
       defaultValue,
       serverVariable: option.server_variable ?? null,
-      transport: this.resolveTransport(name, option, context),
+      transport: this.resolveTransport(name, option, context, claimedTransports),
     };
   }
 
@@ -138,11 +187,18 @@ export class ClientOptionModelService {
    * Resolves where an option's value is sent on every request: its first transport key in source
    * order (F10 contract 6). Each later one is refused with `Config/NotYetHonoured` at its key: one
    * value sent two ways is stainlex's own refusal, and whether Stainless allows it is UNCONFIRMED.
+   * So is a transport whose name an earlier option already sends at the same location (a header
+   * name compared case-insensitively): it would write one key twice, so it is refused at its key and
+   * the option sends nothing.
+   *
+   * @param claimedTransports - the transports earlier options send, by location and name, holding
+   *   the option's key path; this option's transport is added.
    */
   private resolveTransport(
     name: string,
     option: IClientOptionConfig,
     context: ISdkModelBuildContext,
+    claimedTransports: Map<string, string>,
   ): IOptionTransportModel | null {
     const optionTokens = ['client_settings', 'opts', name];
     const [first, ...later] = context.keyOrder
@@ -162,9 +218,47 @@ export class ClientOptionModelService {
       );
     }
     const transportName = option[first];
-    return transportName === undefined
-      ? null
-      : { location: optionTransportLocationByKey[first], name: transportName };
+    if (transportName === undefined) {
+      return null;
+    }
+    const transport = { location: optionTransportLocationByKey[first], name: transportName };
+    return this.claimTransport(transport, [...optionTokens, first], claimedTransports, context)
+      ? transport
+      : null;
+  }
+
+  /**
+   * Claims a transport's location and name for one option, or refuses it with
+   * `Config/NotYetHonoured` at its key when an earlier option already sends that name there (a
+   * header name compared case-insensitively).
+   *
+   * @param transport - the option's transport.
+   * @param keyTokens - the key path of its `send_*` key, as tokens.
+   * @param claimedTransports - the claims so far, by location and name, holding each option's path.
+   * @param context - the config positions and the collector.
+   * @returns whether the option may send it.
+   */
+  private claimTransport(
+    transport: IOptionTransportModel,
+    keyTokens: readonly string[],
+    claimedTransports: Map<string, string>,
+    context: ISdkModelBuildContext,
+  ): boolean {
+    const { location, name } = transport;
+    const claim = `${location} ${location === OptionTransportLocation.header ? name.toLowerCase() : name}`;
+    const claimant = claimedTransports.get(claim);
+    if (claimant === undefined) {
+      claimedTransports.set(claim, this.keyPathService.format(keyTokens.slice(0, -1)));
+      return true;
+    }
+    const keyPath = this.keyPathService.format(keyTokens);
+    this.reportNotYetHonoured(
+      keyPath,
+      `${keyPath} is not honoured yet, because ${claimant} already sends ${name} there.`,
+      `Send ${name} from one option only.`,
+      context,
+    );
+    return false;
   }
 
   /**
