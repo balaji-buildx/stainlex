@@ -7,6 +7,7 @@ import {
   isObjectSchema,
   isPureUnion,
   isShareableSchema,
+  openApi31Prefix,
 } from '../constants/schema-shape.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
@@ -394,7 +395,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       return this.parts.objectModelService.buildObject(schema, context, walk, this);
     }
     const primitive = this.parts.primitiveModelService.buildPrimitive(schema, context, walk);
-    return context.isMultipartBody && isFileSchema(schema)
+    const isOpenApi31 = context.spec.document.openapi.startsWith(openApi31Prefix);
+    return context.isMultipartBody && isFileSchema(schema, isOpenApi31)
       ? { ...primitive, primitive: PrimitiveKind.file }
       : primitive;
   }

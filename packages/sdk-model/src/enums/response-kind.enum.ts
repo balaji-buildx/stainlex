@@ -3,7 +3,7 @@
  *
  * @remarks
  * `ResponseKind` is an unconfirmed name (M2b task 67). The media type each value is read from is
- * listed in `responseKindRules`.
+ * read by `toResponseKind` in `media-type-encoding.constant.ts`.
  */
 export enum ResponseKind {
   /** A JSON body, typed by its schema. */

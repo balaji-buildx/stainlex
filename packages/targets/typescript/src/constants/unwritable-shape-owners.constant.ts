@@ -12,6 +12,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  */
 const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (phase 2)',
+  [UnwritableShapeKind.fileInDeclaredModel]: 'F15 (M2)',
   [UnwritableShapeKind.httpMethod]: 'F21 (M2)',
   [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M2)',
   [UnwritableShapeKind.nonJsonResponse]: 'F14, F15 (M2)',

@@ -14,4 +14,11 @@ export enum UnmodelledShapeKind {
    * (`IMethodModel.bodyParameterName`).
    */
   jsonBodyWithoutFields = 'jsonBodyWithoutFields',
+  /**
+   * A `multipart/form-data` request body that reaches a declared model holding a file string
+   * (`format: binary` or a 3.1 `contentMediaType`), through a property `$ref`, an `allOf` entry or a
+   * `deduplicate` match. The model is typed once for every use, so its file would be a `string`
+   * (F15; how Stainless types it is UNCONFIRMED). `fileInDeclaredModel` is an unconfirmed name.
+   */
+  fileInDeclaredModel = 'fileInDeclaredModel',
 }

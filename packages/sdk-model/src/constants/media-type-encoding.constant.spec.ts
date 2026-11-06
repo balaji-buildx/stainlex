@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+
+import { RequestEncoding } from '../enums/request-encoding.enum.js';
+import { ResponseKind } from '../enums/response-kind.enum.js';
+import { toRequestEncoding, toResponseKind } from './media-type-encoding.constant.js';
+
+describe('toRequestEncoding and toResponseKind (F15)', () => {
+  it.each([
+    ['application/json; charset=utf-8', RequestEncoding.json],
+    ['Application/JSON', RequestEncoding.json],
+    ['application/vnd.api+json', RequestEncoding.json],
+    ['Multipart/Form-Data; boundary=x', RequestEncoding.multipart],
+    ['application/x-www-form-urlencoded; charset=utf-8', RequestEncoding.formUrlEncoded],
+    ['application/jsonl', RequestEncoding.ndjson],
+    ['application/x-jsonl', RequestEncoding.ndjson],
+    ['TEXT/CSV', RequestEncoding.text],
+    ['image/png', RequestEncoding.binary],
+    ['*/*', RequestEncoding.binary],
+  ])('a %s request body is %s', (mediaType, encoding) => {
+    expect(toRequestEncoding(mediaType)).toBe(encoding);
+  });
+
+  it.each([
+    ['application/problem+json', false, ResponseKind.json],
+    ['Text/Event-Stream; charset=utf-8', true, ResponseKind.sse],
+    ['text/event-stream', false, ResponseKind.binary],
+    ['application/x-ndjson', false, ResponseKind.jsonl],
+    ['text/html; charset=utf-8', false, ResponseKind.text],
+    ['application/*', false, ResponseKind.binary],
+  ])('a %s response (streaming block: %s) is %s', (mediaType, hasStreamingBlock, kind) => {
+    expect(toResponseKind(mediaType, hasStreamingBlock)).toBe(kind);
+  });
+
+  it('no body is no encoding and no response kind', () => {
+    expect(toRequestEncoding(null)).toBeNull();
+    expect(toResponseKind(null, true)).toBe(ResponseKind.none);
+  });
+});

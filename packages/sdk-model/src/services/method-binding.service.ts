@@ -15,7 +15,6 @@ import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
-import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
 
@@ -68,7 +67,7 @@ export class MethodBindingService {
       return null;
     }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
-    const { parameters, bodyParameterName, composedModels } = methodParameters;
+    const { bodyParameterName, composedModels } = methodParameters;
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
       responseEnvelopeService.buildResponseType(source, endpoint, context);
     const paramsTypeName = this.claimParamsTypeName(source, endpoint, methodParameters, context);
@@ -96,7 +95,7 @@ export class MethodBindingService {
       isResponseEnvelopePropertyRequired,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
-      unmodelledShapes: this.listUnmodelledShapes(endpoint, parameters, composedModels),
+      unmodelledShapes: this.listUnmodelledShapes(endpoint, methodParameters, context),
       excludedTargets: [],
       deprecation: this.methodParts.schemaExtensionService.readDeprecation(
         endpoint.operation,
@@ -254,18 +253,20 @@ export class MethodBindingService {
    * Lists the parts of an endpoint the SDK model cannot describe yet.
    *
    * @param endpoint - the endpoint.
-   * @param parameters - the parameters built for it.
-   * @param composedModels - the declared models its object body composes.
-   * @returns a JSON, multipart or form-urlencoded body that yields no body parameter (properties or composed models beside
-   *   `additionalProperties`, ruling R34): a writer must refuse it rather than drop it. A body with
-   *   no schema is one parameter typed `unknown` (ruling M2-Q46), and a body sent whole is one
-   *   parameter, so neither is listed. Every local `$ref` is followed, so none is listed (ruling
-   *   S6, F1).
+   * @param methodParameters - the parameters built for it, with the declared models its object body
+   *   composes.
+   * @param context - the spec and the declared models, which a multipart body may reach.
+   * @returns a JSON, multipart or form-urlencoded body that yields no body parameter (properties or
+   *   composed models beside `additionalProperties`, ruling R34): a writer must refuse it rather
+   *   than drop it. A body with no schema is one parameter typed `unknown` (ruling M2-Q46), and a
+   *   body sent whole is one parameter, so neither is listed. Every local `$ref` is followed, so
+   *   none is listed (ruling S6, F1). Then a multipart body that reaches a declared model holding a
+   *   file, at the use (`fileInDeclaredModel`, F15).
    */
   private listUnmodelledShapes(
     endpoint: IEndpoint,
-    parameters: readonly IParameterModel[],
-    composedModels: readonly IModelTypeReference[],
+    { parameters, composedModels }: IMethodParameters,
+    context: ISdkModelBuildContext,
   ): IUnmodelledShape[] {
     const { requestBody } = endpoint;
     const hasBodyFields =
@@ -282,6 +283,24 @@ export class MethodBindingService {
             },
           ]
         : []),
+      ...this.listDeclaredModelFiles(endpoint, context),
     ];
+  }
+
+  /**
+   * Lists the use of a declared model holding a file in a multipart body (`fileInDeclaredModel`,
+   * F15), which the model would type as a string.
+   */
+  private listDeclaredModelFiles(
+    endpoint: IEndpoint,
+    context: ISdkModelBuildContext,
+  ): IUnmodelledShape[] {
+    const specPointer = this.methodParts.mediaTypeChoiceService.findDeclaredModelFile(
+      endpoint,
+      context,
+    );
+    return specPointer === null
+      ? []
+      : [{ kind: UnmodelledShapeKind.fileInDeclaredModel, specPointer }];
   }
 }

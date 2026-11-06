@@ -139,6 +139,21 @@ and acceptance 4 are changed in place as above, from the reads recorded in
 - The order of buffered multipart parts follows buffering time in the Anthropic SDK (`AN-M2b 1`);
   conformance scenarios must not assert part order across buffered values (UNCONFIRMED).
 
+**SDK-model rulings** (2026-11-07, M2b task 67 and its fix round 1). These are stainlex's own readings.
+No source settles them, so each is UNCONFIRMED:
+- **Expand, don't share, inside a multipart body.** A `$ref` to an undeclared object met inside a
+  multipart body is expanded there, not shared under normalizer V2. A binary string is a file only in a
+  multipart body, so the same schema is a different type at a JSON use. The rule covers every such
+  `$ref`, whether or not it holds a file; narrowing it to file-bearing schemas is left for later.
+- **A declared model holding a file** that a multipart body reaches is refused, not typed. The body can
+  reach it through a property `$ref`, an `allOf` entry or a `deduplicate` match. The model is typed once
+  for every use, so its file would otherwise be a `string`. The refusal is
+  `UnmodelledShapeKind.fileInDeclaredModel`, owner F15 (M2).
+- **Wildcard media types** (`*/*`, `application/*`) are binary, for request bodies and responses alike.
+- **`contentMediaType` makes a file only in an OpenAPI 3.1 spec**, the version that defines it.
+- **A multipart body with no schema** is `Method/InvalidBinaryUpload` (Error), and the method is left
+  out. A schema-less JSON body is different: it becomes one `unknown` parameter (M2-Q46).
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),

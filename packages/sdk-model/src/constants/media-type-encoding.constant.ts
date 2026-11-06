@@ -39,7 +39,8 @@ export const fieldRequestEncodings: readonly RequestEncoding[] = [
  *
  * @param mediaType - the chosen media type, or `null` when the endpoint takes no body.
  * @returns `json` for a JSON type, `multipart` and `formUrlEncoded` for the two form types,
- *   `ndjson` for a JSON Lines type, `text` for `text/*`, `binary` for any other type; `null` for no
+ *   `ndjson` for a JSON Lines type, `text` for `text/*`, `binary` for any other type, wildcard ranges
+ *   such as `application/` plus a star and the all-types range included (UNCONFIRMED); `null` for no
  *   body. Case and parameters are ignored (`toMediaTypeEssence`).
  */
 export const toRequestEncoding = (mediaType: string | null): RequestEncoding | null => {
@@ -70,8 +71,8 @@ export const toRequestEncoding = (mediaType: string | null): RequestEncoding | n
  * @param hasStreamingBlock - whether the method's config has a `streaming` block.
  * @returns `none` for no body, `json` for a JSON type, `sse` for `text/event-stream` with a
  *   `streaming` block and `binary` without one (MB-2), `jsonl` for a JSON Lines type with or without
- *   a block (MB-1), `text` for any other `text/*`, `binary` for anything else. The event stream is
- *   matched before `text/*`.
+ *   a block (MB-1), `text` for any other `text/*`, `binary` for anything else, wildcards such as
+ *   the all-types range included (stainlex's reading, UNCONFIRMED). The event stream is matched before `text/*`.
  */
 export const toResponseKind = (
   mediaType: string | null,

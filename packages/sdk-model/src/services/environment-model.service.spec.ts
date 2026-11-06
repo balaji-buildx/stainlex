@@ -102,11 +102,13 @@ async function buildEnvironments(lines: readonly string[]): Promise<IBuiltEnviro
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,
+    isMultipartBody: false,
     casing: defaultCasing,
     reservedTypeNames: [],
     generatedTargets: ['typescript'],
     declaredModelNames: new Set<string>(),
     claimedTypeNames: new Set<string>(),
+    leftOutEndpointKeys: new Set<string>(),
     endpointsByKey: new Map(),
     specMethodDeclarations: [],
   };

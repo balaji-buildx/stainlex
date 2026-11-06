@@ -8,9 +8,10 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { MethodShapeService } from './method-shape.service.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
@@ -361,5 +362,31 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
       owner: 'F15 (M2)',
       description: 'method widgets.create: request body sent as multipart/form-data',
     });
+  });
+
+  it('inspects a multipart method in full once nothing refuses its body (the skip follows the refusal)', async () => {
+    const [beforeMultipart = '', multipart = ''] = widgetSpec({
+      jsonMediaType: '            x-stainless-only: [python]\n',
+    }).split('multipart/form-data:');
+    const model = await buildModel(
+      `${beforeMultipart}multipart/form-data:${multipart.replace(
+        '{ type: object, properties: { name: { type: string } } }',
+        '{ type: object, properties: { kind: { type: string, enum: [a, b], x-stainless-naming: { typescript: { type_name: Kind } } } } }',
+      )}`,
+    );
+    const listMethodShapes = vi
+      .spyOn(MethodShapeService.prototype, 'listMethodShapes')
+      .mockReturnValue([]);
+
+    try {
+      expect(
+        requireShape(
+          typeScriptWriter.findUnwritableShapes(model),
+          UnwritableShapeKind.namingOverride,
+        ).owner,
+      ).toBe('F7 (M2)');
+    } finally {
+      listMethodShapes.mockRestore();
+    }
   });
 });

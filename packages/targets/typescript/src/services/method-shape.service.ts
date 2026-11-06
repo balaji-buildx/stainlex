@@ -37,6 +37,15 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
 /** The refusal each kind of part the SDK model could not describe becomes. */
 const unwritableKindByUnmodelledKind: Readonly<Record<UnmodelledShapeKind, UnwritableShapeKind>> = {
   [UnmodelledShapeKind.jsonBodyWithoutFields]: UnwritableShapeKind.jsonBodyWithoutFields,
+  [UnmodelledShapeKind.fileInDeclaredModel]: UnwritableShapeKind.fileInDeclaredModel,
+};
+
+/** What each kind of part the SDK model could not describe is, for its refusal's description. */
+const descriptionByUnmodelledKind: Readonly<Record<UnmodelledShapeKind, string>> = {
+  [UnmodelledShapeKind.jsonBodyWithoutFields]:
+    'JSON request body with properties or composed models beside additionalProperties; no params object carries it yet',
+  [UnmodelledShapeKind.fileInDeclaredModel]:
+    'multipart request body reaching a declared model that holds a file, which the model types as a string (UNCONFIRMED)',
 };
 
 /**
@@ -88,11 +97,7 @@ export class MethodShapeService {
         ? []
         : [shape(UnwritableShapeKind.httpMethod, `HTTP method ${method.httpMethod}`)]),
       ...method.unmodelledShapes.map(({ kind, specPointer }) =>
-        shape(
-          unwritableKindByUnmodelledKind[kind],
-          'JSON request body with properties or composed models beside additionalProperties; no params object carries it yet',
-          specPointer,
-        ),
+        shape(unwritableKindByUnmodelledKind[kind], descriptionByUnmodelledKind[kind], specPointer),
       ),
       ...this.listCarriedFieldShapes(method, shape),
       ...this.listBodyShapes(method, shape),

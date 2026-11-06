@@ -3,7 +3,7 @@
  *
  * @remarks
  * `RequestEncoding` is an unconfirmed name (M2b task 67). The media type each value is read from is
- * listed in `requestEncodingRules`.
+ * read by `toRequestEncoding` in `media-type-encoding.constant.ts`.
  */
 export enum RequestEncoding {
   /** A JSON body (`application/json` or a `+json` type): one parameter per property, or sent whole. */

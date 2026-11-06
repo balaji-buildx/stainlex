@@ -1,6 +1,11 @@
 import { isJsonArray } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiMediaType, IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
+import type {
+  IOpenApiMediaType,
+  IOpenApiSchema,
+  OpenApiSchemaNode,
+  SpecPointerService,
+} from '@stainlex/openapi';
 
 import {
   eventStreamMediaType,
@@ -12,17 +17,28 @@ import {
   jsonMediaType,
   toMediaTypeEssence,
 } from '../constants/openapi.constant.js';
-import { binaryFormat, isObjectSchema } from '../constants/schema-shape.constant.js';
+import {
+  binaryFormat,
+  isFileSchema,
+  isObjectSchema,
+  openApi31Prefix,
+} from '../constants/schema-shape.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
+import type { ILocatedSchemaNode } from '../interfaces/i-located-schema-node.js';
 import type { IMediaTypeModel } from '../interfaces/i-media-type-model.js';
+import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
+import type { IUploadSchemaWalk } from '../interfaces/i-upload-schema-walk.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
 
 /** The prefix of the multipart media types, none of which a response is read as (MB-4). */
 const multipartMediaTypePrefix = 'multipart/';
+
+/** The keywords whose entries are composed into a schema, each walked for a file (F15). */
+const compositionKeys = ['allOf', 'anyOf', 'oneOf'] as const;
 
 /** The prefix of the text media types, whose response is read as a string (MB-4). */
 const textMediaTypePrefix = 'text/';
@@ -97,14 +113,16 @@ export class MediaTypeChoiceService {
 
   /**
    * Tells whether a method's upload can be built: a `multipart/form-data` body whose schema is an
-   * object, each of whose `format: binary` properties is a string. Any other multipart body is
-   * `Method/InvalidBinaryUpload` (Error), and the method is left out (F15).
+   * object, in which every `format: binary` schema, at any depth and through any `$ref`, is a
+   * string. Any other multipart body is `Method/InvalidBinaryUpload` (Error), and the method is left
+   * out (F15). A multipart body with no schema is one too: F15 calls an upload with an invalid body
+   * schema an Error, where a schema-less JSON body is one `unknown` parameter (M2-Q46).
    *
    * @param endpoint - the endpoint the method is bound to.
-   * @param context - the spec, the collector and the findings already raised.
+   * @param context - the spec, the collector, the findings already raised and the declared models.
    * @returns `false` after the finding; `true` for a valid upload and for any other body.
    */
-  checkUpload(endpoint: IEndpoint, context: ISpecContext): boolean {
+  checkUpload(endpoint: IEndpoint, context: ISchemaContext): boolean {
     const { requestBody } = endpoint;
     if (requestBody === null || !this.hasEssence(requestBody, multipartFormMediaType)) {
       return true;
@@ -212,25 +230,140 @@ export class MediaTypeChoiceService {
    *
    * @returns the reason, worded for the finding, or `null` for a valid upload.
    */
-  private findUploadFault(requestBody: IEndpointBody, context: ISpecContext): string | null {
+  private findUploadFault(requestBody: IEndpointBody, context: ISchemaContext): string | null {
     const written = requestBody.schema;
     const schema = written === null ? null : this.typeReferenceService.findSchema(written, context);
-    if (schema === null || !isObjectSchema(schema)) {
+    if (written === null || schema === null || !isObjectSchema(schema)) {
       return 'its schema is not an object';
     }
-    const property = this.findNonStringBinary(schema, context);
-    return property === undefined
-      ? null
-      : `its property ${property} has format: binary but is not a string`;
+    const pointer = this.walkUpload(
+      written,
+      this.specPointerService.format(requestBody.schemaLocation),
+      {
+        context,
+        followedReferences: new Set<string>(),
+        findAt: (node, jsonPointer) =>
+          node.format === binaryFormat && node.type !== 'string' ? jsonPointer : null,
+      },
+    );
+    return pointer === null ? null : `the format: binary schema at ${pointer} is not a string`;
   }
 
-  /** Finds the first property of an upload schema with `format: binary` that is not a string. */
-  private findNonStringBinary(schema: IOpenApiSchema, context: ISpecContext): string | undefined {
-    return Object.entries(schema.properties ?? {}).find(([, node]) => {
-      const property =
-        typeof node === 'boolean' ? null : this.typeReferenceService.findSchema(node, context);
-      return property?.format === binaryFormat && property.type !== 'string';
-    })?.[0];
+  /**
+   * Finds where a multipart body reaches a declared model that holds a file (F15): through a
+   * property `$ref`, an `allOf` entry or a `deduplicate` match, at any depth. The model is typed once
+   * for every use, so its file would be a `string`; the method lists the body as
+   * `UnmodelledShapeKind.fileInDeclaredModel`, which a writer refuses (UNCONFIRMED). The body's own
+   * schema is not such a use: its fields are read where they are written.
+   *
+   * @param endpoint - the endpoint the method is bound to.
+   * @param context - the spec and the declared models.
+   * @returns the pointer of the first such use, or `null`.
+   */
+  findDeclaredModelFile(endpoint: IEndpoint, context: ISchemaContext): string | null {
+    const { requestBody } = endpoint;
+    const written = requestBody?.schema ?? null;
+    if (
+      requestBody === null ||
+      written === null ||
+      !this.hasEssence(requestBody, multipartFormMediaType)
+    ) {
+      return null;
+    }
+    const bodyPointer = this.specPointerService.format(requestBody.schemaLocation);
+    return this.walkUpload(written, bodyPointer, {
+      context,
+      followedReferences: new Set<string>(),
+      findAt: (schema, jsonPointer) =>
+        jsonPointer !== bodyPointer && this.isFileHoldingModel(schema, jsonPointer, context)
+          ? jsonPointer
+          : null,
+    });
+  }
+
+  /**
+   * Whether a schema is a declared model, by its `$ref` or a `deduplicate` pointer, that holds a
+   * file at any depth.
+   */
+  private isFileHoldingModel(
+    schema: IOpenApiSchema,
+    jsonPointer: string,
+    context: ISchemaContext,
+  ): boolean {
+    const isDeclared =
+      (schema.$ref !== undefined && context.modelNamesByReference.has(schema.$ref)) ||
+      context.modelNamesByDuplicatePointer.has(jsonPointer);
+    const isOpenApi31 = context.spec.document.openapi.startsWith(openApi31Prefix);
+    return (
+      isDeclared &&
+      this.walkUpload(schema, jsonPointer, {
+        context,
+        followedReferences: new Set<string>(),
+        findAt: (node, at) => (isFileSchema(node, isOpenApi31) ? at : null),
+      }) !== null
+    );
+  }
+
+  /**
+   * Walks a schema and every schema under it, through each `$ref` once, until `walk.findAt` finds
+   * one.
+   *
+   * @returns the pointer `findAt` gives, or `null` when nothing matches.
+   */
+  private walkUpload(
+    node: OpenApiSchemaNode | undefined,
+    jsonPointer: string,
+    walk: IUploadSchemaWalk,
+  ): string | null {
+    if (node === undefined || typeof node === 'boolean') {
+      return null;
+    }
+    const found = walk.findAt(node, jsonPointer);
+    const reference = node.$ref;
+    if (found !== null || reference === undefined) {
+      return found ?? this.walkChildren(node, jsonPointer, walk);
+    }
+    if (walk.followedReferences.has(reference)) {
+      return null;
+    }
+    walk.followedReferences.add(reference);
+    const target = this.typeReferenceService.findSchema(node, walk.context);
+    return this.walkUpload(
+      target ?? undefined,
+      this.schemaDiagnosticService.toSchemaPointer(reference),
+      walk,
+    );
+  }
+
+  /** Walks each child schema of a schema: its properties, compositions, items and extra keys. */
+  private walkChildren(
+    schema: IOpenApiSchema,
+    jsonPointer: string,
+    walk: IUploadSchemaWalk,
+  ): string | null {
+    const segments = this.specPointerService.parse(jsonPointer) ?? [];
+    const { items, additionalProperties } = schema;
+    const children: Array<Omit<ILocatedSchemaNode, 'fallbackName'>> = [
+      ...Object.entries(schema.properties ?? {}).map(([name, node]) => ({
+        node,
+        location: ['properties', name],
+      })),
+      ...compositionKeys.flatMap((key) =>
+        (schema[key] ?? []).map((node, index) => ({ node, location: [key, String(index)] })),
+      ),
+      ...(items === undefined ? [] : [{ node: items, location: ['items'] }]),
+      ...(additionalProperties === undefined
+        ? []
+        : [{ node: additionalProperties, location: ['additionalProperties'] }]),
+    ];
+    for (const { node, location } of children) {
+      const pointer = this.specPointerService.format([...segments, ...location]);
+      const found = this.walkUpload(node, pointer, walk);
+      if (found !== null) {
+        return found;
+      }
+    }
+    return null;
   }
 
   /** Whether a body travels as a media type of this essence. */

@@ -9,6 +9,11 @@
 export enum UnwritableShapeKind {
   /** A JSON request body that yields no body parameter (`UnmodelledShapeKind.jsonBodyWithoutFields`). */
   jsonBodyWithoutFields = 'jsonBodyWithoutFields',
+  /**
+   * A multipart request body that reaches a declared model holding a file
+   * (`UnmodelledShapeKind.fileInDeclaredModel`, F15).
+   */
+  fileInDeclaredModel = 'fileInDeclaredModel',
   /** A method whose HTTP verb the client has no helper for. */
   httpMethod = 'httpMethod',
   /** A request body that is not JSON, such as `multipart/form-data`. */

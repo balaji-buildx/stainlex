@@ -7,6 +7,7 @@ import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { ResponseKind } from '../enums/response-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
@@ -251,5 +252,192 @@ describe('file uploads, request encodings and response kinds (F15)', () => {
     expect(repeat.model.multipartSettings).toEqual({ arrayFormat: ArrayFormat.repeat });
     expect(unset.diagnostics.filter(isMultipartFinding)).toEqual([]);
     expect(repeat.diagnostics.filter(isMultipartFinding)).toEqual([]);
+  });
+});
+
+/**
+ * A spec of the other encodings and kinds (fix round 1): a form body, a multipart response, an event
+ * stream, JSON Lines both ways, text both ways, wildcards, invalid uploads and a declared model that
+ * holds a file.
+ */
+const encodingsSpec = `openapi: 3.1.0
+info: { title: Encodings, version: 1.0.0 }
+components:
+  schemas:
+    Document: { type: object, properties: { content: { type: string, format: binary }, title: { type: string } } }
+paths:
+  /forms:
+    post:
+      requestBody:
+        content: { Application/X-WWW-Form-URLEncoded: { schema: { type: object, properties: { name: { type: string } } } } }
+      responses: { '204': { description: ok } }
+  /mixed:
+    get:
+      responses: { '200': { description: ok, content: { multipart/mixed: { schema: { type: string } } } } }
+  /stream:
+    get:
+      responses: { '200': { description: ok, content: { 'text/event-stream; charset=utf-8': { schema: { type: string } } } } }
+  /lines:
+    post:
+      requestBody:
+        content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
+      responses: { '200': { description: ok, content: { application/x-ndjson: { schema: { type: object } } } } }
+  /notes:
+    put:
+      requestBody:
+        required: true
+        content: { text/plain: { schema: { type: string } } }
+      responses: { '200': { description: ok, content: { 'Text/Plain; charset=utf-8': { schema: { type: string } } } } }
+  /anything:
+    post:
+      requestBody:
+        content: { 'application/*': { schema: { type: string, format: binary } } }
+      responses: { '200': { description: ok, content: { '*/*': { schema: { type: object } } } } }
+  /bare:
+    post:
+      requestBody: { content: { multipart/form-data: {} } }
+      responses: { '204': { description: ok } }
+  /nested:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { meta: { type: object, properties: { size: { type: integer, format: binary } } } } }
+      responses: { '204': { description: ok } }
+  /documents:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { doc: { $ref: '#/components/schemas/Document' }, note: { type: string } } }
+      responses: { '204': { description: ok } }
+`;
+
+/** The config binding every operation of the encodings spec to a `files` method. */
+const encodingsConfig = `organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  files:
+    models: { document: Document }
+    methods:
+      submit_form: post /forms
+      mixed: get /mixed
+      stream: { endpoint: get /stream, streaming: {} }
+      lines: post /lines
+      notes: put /notes
+      anything: post /anything
+      bare: post /bare
+      nested: post /nested
+      documents: post /documents
+`;
+
+describe('the other request encodings and response kinds (F15, fix round 1)', () => {
+  it('a form-urlencoded body is read like a JSON object body and raises Method/FormUrlEncodedBody', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'submit_form')).toMatchObject({
+      requestEncoding: RequestEncoding.formUrlEncoded,
+      parameters: [{ name: 'name', location: ParameterLocation.body, isPositional: false }],
+    });
+    expect(findingsOf(diagnostics, 'Method/FormUrlEncodedBody')).toMatchObject([
+      { severity: 'note', location: { spec: { jsonPointer: '/paths/~1forms/post/requestBody' } } },
+    ]);
+  });
+
+  it('a multipart/mixed response is binary and raises Response/UnsupportedContentType', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'mixed').responseKind).toBe(ResponseKind.binary);
+    expect(findingsOf(diagnostics, 'Response/UnsupportedContentType')).toMatchObject([
+      { severity: 'note' },
+    ]);
+  });
+
+  it('an event stream with a charset and a streaming block is sse', async () => {
+    const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'stream').responseKind).toBe(ResponseKind.sse);
+  });
+
+  it('application/x-ndjson is an ndjson request with no body parameter and a jsonl response', async () => {
+    const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'lines')).toMatchObject({
+      requestEncoding: RequestEncoding.ndjson,
+      parameters: [],
+      bodyParameterName: null,
+      responseKind: ResponseKind.jsonl,
+    });
+  });
+
+  it('a text/plain body is one string parameter and an upper-case text response is text', async () => {
+    const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'notes')).toMatchObject({
+      requestEncoding: RequestEncoding.text,
+      responseKind: ResponseKind.text,
+      bodyParameterName: 'body',
+      parameters: [
+        {
+          name: 'body',
+          isRequired: true,
+          isPositional: true,
+          type: { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.string },
+        },
+      ],
+    });
+  });
+
+  it('wildcard media types are binary both ways (UNCONFIRMED)', async () => {
+    const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'anything')).toMatchObject({
+      requestEncoding: RequestEncoding.binary,
+      responseKind: ResponseKind.binary,
+    });
+  });
+
+  it('a multipart body with no schema raises Method/InvalidBinaryUpload and drops the method', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(findMethod(model, 'bare')).toBeUndefined();
+    expect(
+      findingsOf(diagnostics, 'Method/InvalidBinaryUpload').filter(({ message }) =>
+        message.includes('post /bare'),
+      ),
+    ).toMatchObject([{ severity: 'error' }]);
+  });
+
+  it('a nested format: binary that is not a string raises Method/InvalidBinaryUpload', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(findMethod(model, 'nested')).toBeUndefined();
+    expect(
+      findingsOf(diagnostics, 'Method/InvalidBinaryUpload').filter(({ message }) =>
+        message.includes('/properties/meta/properties/size'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('a declared model holding a file in a multipart body is an unmodelled shape, not a string', async () => {
+    const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'documents').unmodelledShapes).toEqual([
+      {
+        kind: UnmodelledShapeKind.fileInDeclaredModel,
+        specPointer:
+          '/paths/~1documents/post/requestBody/content/multipart~1form-data/schema/properties/doc',
+      },
+    ]);
+  });
+
+  it('a 3.0 contentMediaType string in a multipart body stays a string', async () => {
+    const { model } = await buildInlineSdkModel(
+      filesSpec.replace('openapi: 3.1.0', 'openapi: 3.0.3'),
+      filesConfig,
+    );
+    const image = requireMethod(model, 'upload').parameters.find(({ name }) => name === 'image');
+
+    expect(image?.type).toMatchObject({ primitive: PrimitiveKind.string });
   });
 });
