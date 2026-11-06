@@ -32,82 +32,73 @@ export type NullableHeaders = {
   nulls: Set<string>;
 };
 
-/**
- * Yields every `[name, value]` of one header set; a `null` value means "remove this header".
- *
- * An object key replaces the header, so it yields a `null` before its values; a tuple row or a
- * `Headers` entry only appends.
- */
-function* iterateHeaders(headers: HeadersLike): IterableIterator<readonly [string, string | null]> {
-  if (!headers) {
-    return;
-  }
+/** One header occurrence: its name and value, or `null` for "this name is removed". */
+type HeaderPair = readonly [name: string, value: string | null];
 
+/**
+ * Lists the pairs one row of a header set contributes. `undefined` values are skipped, so a row with
+ * nothing else contributes nothing. When `replaces` is set (a plain object's key), a `null` pair leads,
+ * so the row's values take the place of any earlier ones instead of joining them.
+ */
+const pairsOfRow = (
+  row: ReadonlyArray<HeaderValue | readonly HeaderValue[]>,
+  replaces: boolean,
+): HeaderPair[] => {
+  const [name, rawValue] = row;
+  if (typeof name !== 'string') {
+    throw new TypeError('A header name must be a string.');
+  }
+  const candidates = isReadonlyArray(rawValue) ? rawValue : [rawValue];
+  const pairs = candidates.flatMap((value): HeaderPair[] => (value === undefined ? [] : [[name, value]]));
+  return replaces && pairs.length > 0 ? [[name, null], ...pairs] : pairs;
+};
+
+/**
+ * Flattens one header set, whatever its form, into the pairs to apply in order.
+ */
+const collectPairs = (headers: HeadersLike): HeaderPair[] => {
+  if (headers === undefined || headers === null) {
+    return [];
+  }
   if (brand_privateNullableHeaders in headers) {
     const { values, nulls } = headers as NullableHeaders;
-    yield* values.entries();
-    for (const name of nulls) {
-      yield [name, null];
-    }
-    return;
+    return [...values.entries(), ...Array.from(nulls, (name): HeaderPair => [name, null])];
   }
-
-  let shouldClear = false;
-  let rows: Iterable<ReadonlyArray<HeaderValue | readonly HeaderValue[]>>;
   if (headers instanceof Headers) {
-    rows = headers.entries();
-  } else if (isReadonlyArray(headers)) {
-    rows = headers as ReadonlyArray<readonly HeaderValue[]>;
-  } else {
-    shouldClear = true;
-    rows = Object.entries(headers);
+    return [...headers.entries()];
   }
-  for (const row of rows) {
-    const name = row[0];
-    if (typeof name !== 'string') {
-      throw new TypeError('expected header name to be a string');
-    }
-    const values = isReadonlyArray(row[1]) ? row[1] : [row[1]];
-    let didClear = false;
-    for (const value of values) {
-      if (value === undefined) {
-        continue;
-      }
-      if (shouldClear && !didClear) {
-        didClear = true;
-        yield [name, null];
-      }
-      yield [name, value];
-    }
+  if (isReadonlyArray(headers)) {
+    return (headers as ReadonlyArray<readonly HeaderValue[]>).flatMap((row) => pairsOfRow(row, false));
   }
-}
+  return Object.entries(headers).flatMap((entry) => pairsOfRow(entry, true));
+};
 
 /**
  * Merges header sets from left to right into one `NullableHeaders`.
  *
- * A later set replaces every earlier value of a header it names, matching names case-insensitively;
- * it never appends to them, except for the rows of a tuple list or the entries of a `Headers`. A
- * `null` value removes the header and records its name in `nulls`.
+ * The first time a set names a header, whatever was merged under that name before is dropped, matching
+ * names case-insensitively; after that the set's own values for it append. A `null` removes the header
+ * and records its lowercase name in `nulls`; a later value for the name takes it out of `nulls` again.
  */
 export const buildHeaders = (newHeaders: HeadersLike[]): NullableHeaders => {
-  const targetHeaders = new Headers();
-  const nullHeaders = new Set<string>();
-  for (const headers of newHeaders) {
-    const seenHeaders = new Set<string>();
-    for (const [name, value] of iterateHeaders(headers)) {
-      const lowerName = name.toLowerCase();
-      if (!seenHeaders.has(lowerName)) {
-        targetHeaders.delete(name);
-        seenHeaders.add(lowerName);
+  const values = new Headers();
+  const nulls = new Set<string>();
+  for (const headerSet of newHeaders) {
+    const namesInSet = new Set<string>();
+    for (const [name, value] of collectPairs(headerSet)) {
+      const key = name.toLowerCase();
+      if (!namesInSet.has(key)) {
+        namesInSet.add(key);
+        values.delete(name);
       }
       if (value === null) {
-        targetHeaders.delete(name);
-        nullHeaders.add(lowerName);
+        values.delete(name);
+        nulls.add(key);
       } else {
-        targetHeaders.append(name, value);
-        nullHeaders.delete(lowerName);
+        values.append(name, value);
+        nulls.delete(key);
       }
     }
   }
-  return { [brand_privateNullableHeaders]: true, values: targetHeaders, nulls: nullHeaders };
+  return { [brand_privateNullableHeaders]: true, values, nulls };
 };

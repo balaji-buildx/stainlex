@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { APIUserAbortError } from '../core/error';
+import { buildHeaders } from './headers';
 import { makeRequest } from './request-options';
 import type { Fetch } from './retry';
 
@@ -142,5 +143,21 @@ describe('query encoding of nested objects', () => {
     await expect(requestWith({ a: [{ b: 1 }] })).rejects.toThrow(
       'Cannot encode the query parameter a: an object inside an array is not supported.',
     );
+  });
+
+  it('removes a client default header that the per-request buildHeaders nulls', async () => {
+    let sent: Request | undefined;
+    const fetch: Fetch = (url, init) => {
+      sent = new Request(url, init);
+      return Promise.resolve(Response.json({}));
+    };
+
+    await makeRequest(
+      { method: 'get', path: '/accounts', headers: buildHeaders([{ 'X-D': null }]) },
+      { ...defaults, headers: { 'X-D': 'default', Authorization: 'Bearer key' }, fetch },
+    );
+
+    expect(sent?.headers.has('x-d')).toBe(false);
+    expect(sent?.headers.get('authorization')).toBe('Bearer key');
   });
 });
