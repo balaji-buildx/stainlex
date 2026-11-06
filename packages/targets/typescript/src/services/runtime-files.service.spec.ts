@@ -15,6 +15,16 @@ describe('RuntimeFilesService', () => {
     expect(paths).toEqual([...paths].sort());
   });
 
+  it('ships no WebSocket runtime file: core/websocket.ts and internal/ws/ stay behind', async () => {
+    const paths = (await runtimeFilesService.readRuntimeFiles('Acme')).map(({ path }) => path);
+
+    expect(
+      paths.filter(
+        (path) => path === 'src/core/websocket.ts' || path.startsWith('src/internal/ws/'),
+      ),
+    ).toEqual([]);
+  });
+
   it('renames all three placeholders in every copied file', async () => {
     const files = await runtimeFilesService.readRuntimeFiles('Acme');
     const contentOf = (path: string): string =>

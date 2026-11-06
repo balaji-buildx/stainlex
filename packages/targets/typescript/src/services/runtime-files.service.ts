@@ -21,6 +21,13 @@ const clientStandInPath = 'client.d.ts';
  */
 const clientBaseTemplatePath = 'client-base.ts';
 
+/**
+ * The WebSocket runtime (F14): the connection and the `internal/ws/` files under it. It is held back
+ * from every SDK for now; task 77 ships it only to an SDK with a websocket method.
+ */
+const webSocketRuntimePath = 'core/websocket.ts';
+const webSocketRuntimeDirectory = 'internal/ws/';
+
 /** The runtime's own unit tests. They test the runtime here and never ship. */
 const runtimeSpecSuffix = '.spec.ts';
 
@@ -33,10 +40,11 @@ const runtimeSpecSuffix = '.spec.ts';
  * placeholder names they are copied byte for byte: `BaseStainlexClient` becomes `Base<Client>`, which
  * the runtime types its client as; `StainlexClient` becomes the client class; `StainlexError` becomes
  * the root error class (F16). The runtime's specs, its client stand-in and the client base template
- * are left behind. `core/pagination.ts` ships in every SDK, paginated or not, as the reference's
- * does, because the client base's `getAPIList` and `requestAPIList` use it (N1). A templated
- * runtime file, such as `core/streaming.ts` (M2-Q23), is read with its slot markers like any other;
- * the writer fills it from its own slot set before it ships (`StreamingHandlerFillService`).
+ * are left behind, and so, for now, is the WebSocket runtime. `core/pagination.ts` ships in every SDK,
+ * paginated or not, as the reference's does, because the client base's `getAPIList` and
+ * `requestAPIList` use it (N1). A templated runtime file, such as `core/streaming.ts` (M2-Q23), is
+ * read with its slot markers like any other; the writer fills it from its own slot set before it
+ * ships (`StreamingHandlerFillService`).
  */
 export class RuntimeFilesService {
   /**
@@ -109,6 +117,8 @@ export class RuntimeFilesService {
         (path) =>
           path !== clientStandInPath &&
           path !== clientBaseTemplatePath &&
+          path !== webSocketRuntimePath &&
+          !path.startsWith(webSocketRuntimeDirectory) &&
           !path.endsWith(runtimeSpecSuffix),
       );
   }
