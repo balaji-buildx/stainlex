@@ -1,6 +1,7 @@
 import {
   type IMethodModel,
   ParameterLocation,
+  PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -12,8 +13,8 @@ import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ComposedTypeService } from './composed-type.service.js';
 
 /**
- * Lists the path parameters of a method that no URL segment can carry, for `MethodShapeService`
- * (F19).
+ * Lists the path parameters of a method that no URL segment can carry, and the header parameters
+ * `toString()` cannot send, for `MethodShapeService` (F19): both are one text value.
  */
 export class PathParameterShapeService {
   /**
@@ -46,6 +47,60 @@ export class PathParameterShapeService {
               ),
             ];
       });
+  }
+
+  /**
+   * Lists the header parameters `toString()` cannot send: one with no type (`unknown` has no
+   * `toString()` to call, so the method would not compile) and one that holds an object, which it
+   * would send as `[object Object]`: an object, a list of objects, a union with such a variant, or
+   * a model that is one (P1, F19). A list of scalars is comma-joined.
+   */
+  listHeaderTypeShapes(
+    method: IMethodModel,
+    shape: MethodShapeFactory,
+    scope: ITypeScope,
+  ): IUnwritableShape[] {
+    return method.parameters
+      .filter(({ location }) => location === ParameterLocation.header)
+      .flatMap(({ wireName, type, specPointer }) => {
+        const unsendable = this.describeUnsendableHeaderType(type, scope);
+        return unsendable === null
+          ? []
+          : [
+              shape(
+                UnwritableShapeKind.headerParameterType,
+                `header parameter ${wireName} ${unsendable}`,
+                specPointer,
+              ),
+            ];
+      });
+  }
+
+  /**
+   * Says why a header parameter's type cannot be sent through `toString()`.
+   *
+   * @param type - the type.
+   * @param scope - where the type is written, and every declared model by name.
+   * @returns the reason, or `null` for a type `toString()` sends as text.
+   */
+  private describeUnsendableHeaderType(type: TypeReference, scope: ITypeScope): string | null {
+    if (type.kind === TypeReferenceKind.primitive && type.primitive === PrimitiveKind.unknown) {
+      return 'has no type, which toString() cannot send';
+    }
+    if (type.kind === TypeReferenceKind.array) {
+      return this.describeUnsendableHeaderType(type.items, scope);
+    }
+    if (type.kind === TypeReferenceKind.union) {
+      return (
+        type.variants
+          .map((variant) => this.describeUnsendableHeaderType(variant.type, scope))
+          .find((described) => described !== null) ?? null
+      );
+    }
+    const nonScalar = this.describeNonScalarType(type, scope, new Set());
+    return nonScalar === null || nonScalar === 'a list'
+      ? null
+      : 'is an object, which toString() would send as [object Object]';
   }
 
   /**

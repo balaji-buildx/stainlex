@@ -48,7 +48,8 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * `buildHeaders`, as the reference SDK writes it (AN, `typescript-output-observed.md`):
  * `...(x?.toString() != null ? { 'wire-name': x?.toString() } : undefined)`. A required header uses
  * the same form (UNCONFIRMED), a constant the SDK fills in is its literal, and an array is sent
- * comma-joined by `toString()`.
+ * comma-joined by `toString()`. A header that `positional_params` names is a local sent the same
+ * way (UNCONFIRMED, D38).
  *
  * Every local, and every params field's key, is named like `IParameterModel.name`; every key sent is
  * its wire name. A renamed field is destructured into its local and sent as `wire: local`

@@ -117,7 +117,16 @@ const specYaml = [
   '      parameters:',
   '        - { name: x-blob, in: header, schema: {} }',
   '        - { name: x-meta, in: header, schema: { type: object, properties: { a: { type: string } } } }',
+  '        - { name: x-list, in: header, schema: { type: array, items: { type: object, properties: { a: { type: string } } } } }',
+  '        - { name: x-union, in: header, schema: { oneOf: [{ type: string }, { type: object, properties: { a: { type: string } } }] } }',
+  "        - { name: x-alias, in: header, schema: { $ref: '#/components/schemas/Tag' } }",
   "      responses: { '204': { description: ok } }",
+  '  /purges:',
+  '    delete:',
+  '      parameters:',
+  '        - { name: x-trace-id, in: header, schema: { type: string } }',
+  '        - { name: x-mode, in: header, required: true, schema: { type: string, enum: [fast], x-stainless-const: true } }',
+  "      responses: { '200': { description: Purged., content: { application/json: {} } } }",
   '  /crumbs:',
   '    get:',
   '      parameters:',
@@ -125,6 +134,7 @@ const specYaml = [
   "      responses: { '204': { description: ok } }",
   'components:',
   '  schemas:',
+  '    Tag: { type: string }',
   '    Card:',
   '      type: object',
   '      properties:',
@@ -151,6 +161,7 @@ const configLines = [
   '      search: post /cards/search',
   '      lookup: get /lookups',
   '      trace: get /traces',
+  '      purge: delete /purges',
   '',
 ];
 
@@ -399,6 +410,29 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     expect(stubServer.receivedHeaders[0]).toMatchObject({ 'anthropic-beta': 'from-options' });
   });
 
+  it('writes the header parameters first and Accept after them in one buildHeaders object (AN beta/files.ts:87-91)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/cards.ts');
+
+    expect(cards.replace(/\s+/g, ' ')).toContain(
+      "headers: buildHeaders([ { ...(xTraceID?.toString() != null ? { 'x-trace-id': xTraceID?.toString() } : undefined), 'x-mode': 'fast', Accept: '*/*', }, options?.headers, ])",
+    );
+  });
+
+  it('fills an x-stainless-const header in as its literal, outside the params type and signature', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/cards.ts');
+    const paramsType = cards.slice(cards.indexOf('export interface CardPurgeParams'));
+
+    expect(cards).toContain("'x-mode': 'fast'");
+    expect(cards).not.toContain('xMode');
+    expect(paramsType.slice(0, paramsType.indexOf('}'))).not.toContain('x-mode');
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
   it('refuses a header parameter with no type or an object type, which toString() cannot send', async () => {
     const model = await buildModel(['  $client:', '    methods:', '      blob: get /blobs']);
 
@@ -415,6 +449,14 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
       [
         'F19 (M2)',
         'method client.blob: header parameter x-meta is an object, which toString() would send as [object Object]',
+      ],
+      [
+        'F19 (M2)',
+        'method client.blob: header parameter x-list is an object, which toString() would send as [object Object]',
+      ],
+      [
+        'F19 (M2)',
+        'method client.blob: header parameter x-union is an object, which toString() would send as [object Object]',
       ],
     ]);
   });

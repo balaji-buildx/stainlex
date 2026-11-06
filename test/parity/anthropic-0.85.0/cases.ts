@@ -79,8 +79,8 @@ function slowResponse(): IInjectedResponse {
 }
 
 /**
- * Builds both SDKs' `models.retrieve` call with the same per-request options. The real SDK takes a
- * params object before them, for its header parameters; the M0 build has none.
+ * Builds both SDKs' `models.retrieve` call with the same per-request options. Both SDKs take `(id, params, options)` since F19 header
+ * parameters, so the case passes empty params before the options.
  *
  * @param buildOptions - builds the options afresh for each call, so each gets its own abort signal.
  * @returns the two calls.
