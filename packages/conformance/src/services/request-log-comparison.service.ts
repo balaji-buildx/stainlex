@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
+import type { JsonValue } from '@stainlex/config';
+
 import {
   backoffJitterFloor,
   gapToleranceAboveMs,
@@ -33,8 +35,11 @@ type RequestMatcherPart = (typeof requestMatcherParts)[number];
  *    (599) request.
  * 2. **Origins**, when expected: the exact list, in first-use order.
  * 3. **Requests.** The count must match; the requests are then compared pairwise in arrival order
- *    (as far as both lists reach), or, under `requestOrder: any`, assigned one to one by augmenting
- *    paths, so a valid assignment is always found when one exists. Method, path and `rawQuery` are
+ *    as far as both lists reach. Unlike the outcome half, a count mismatch does not stop there: a
+ *    short or long retry chain still has headers worth checking (an idempotency key, a retry count)
+ *    on the requests that did arrive, and the count failure already says the tail is off. Under
+ *    `requestOrder: any` they are instead assigned one to one by augmenting paths, so a valid
+ *    assignment is always found when one exists. Method, path and `rawQuery` are
  *    exact; header and query matchers go through the {@link ValueMatcherService}, with `sameAs`
  *    naming a recorded request by arrival index; a `json` body is deep-equal with key order
  *    ignored, `text` is exact and `empty` means zero bytes.
@@ -236,9 +241,10 @@ export class RequestLogComparisonService {
   }
 
   /** Parses a recorded body; `undefined`, which no expected JSON equals, when it is not JSON. */
-  private parseJson(body: string): unknown {
+  private parseJson(body: string): JsonValue | undefined {
     try {
-      return JSON.parse(body);
+      // The `any` from `JSON.parse` is narrowed by construction: it only ever yields JSON values.
+      return JSON.parse(body) as JsonValue;
     } catch {
       return undefined;
     }

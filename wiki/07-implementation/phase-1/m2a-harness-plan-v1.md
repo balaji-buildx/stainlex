@@ -201,6 +201,8 @@ ILoadedScenario      { row: ContractRow; id: string; path: string; scenario: ISc
   - Each `IValueMatcher` has exactly one key, and each `IExpectedBody` exactly one.
   - `sameAs: n` means "equal to the same header, or query parameter, of recorded request `n`". The index
     is 0-based in arrival order.
+  - *(Added 2026-11-06, Task 13 fix round 1.)* `sameAs` passes when both requests lack the name, so it
+    does not imply presence: pin request `n` with `present` or `pattern`.
   - `pattern` is an ECMAScript regular expression, anchored by the author.
   - Query matchers apply to `URLSearchParams.getAll(name)`:
     - `present` means at least one value, and `absent` means none;
@@ -283,7 +285,7 @@ divergences: []
 
 | Extension | Owning task | Extends harness tasks |
 |---|---|---|
-| `IExpectedError.message?: IValueMatcher` | client 27 | 13, 14 |
+| `IExpectedError.message?: IValueMatcher`; the loader rejects `sameAs` on it (no recorded request has a message) | client 27 | 10, 13, 14 |
 | `IExpectedError.errorClass?: string`, neutral class keys mapped by the TS driver (F16 acceptance 1) | client 31 | 13, 14 |
 | Verb-helper targets (`get`, `post`, `put`, `patch`, `delete` with `args {path, body, query}`) | client 33 | 14, 16 |
 | `IScenarioClient.captureLogs`, `IDriverReport.logs`, `IScenarioExpectation.logs`, built-in client name `log_level` | client 34 | 13, 14, 16 |

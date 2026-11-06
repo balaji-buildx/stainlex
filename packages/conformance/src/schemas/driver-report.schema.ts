@@ -5,6 +5,11 @@ import { ErrorKind } from '../enums/error-kind.enum.js';
 const text: SchemaObject = { type: 'string' };
 const texts: SchemaObject = { type: 'array', items: text };
 const statusCode: SchemaObject = { type: 'integer', minimum: 100, maximum: 599 };
+/**
+ * A response header name holds no upper-case letter, as the scenario schema requires of matcher keys,
+ * so a case-preserving driver is refused instead of letting `absent` pass on a miscased key.
+ */
+const lowerCaseName: SchemaObject = { pattern: '^[^A-Z]*$' };
 
 const driverErrorSchema: SchemaObject = {
   type: 'object',
@@ -23,7 +28,10 @@ const driverResponseSchema: SchemaObject = {
   type: 'object',
   additionalProperties: false,
   required: ['status', 'headers'],
-  properties: { status: statusCode, headers: { type: 'object', additionalProperties: text } },
+  properties: {
+    status: statusCode,
+    headers: { type: 'object', propertyNames: lowerCaseName, additionalProperties: text },
+  },
 };
 
 /** `runs` nests an outcome in an outcome, so the shape refers to itself through `$defs`. */

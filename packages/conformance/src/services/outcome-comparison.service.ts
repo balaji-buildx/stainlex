@@ -35,6 +35,10 @@ export class OutcomeComparisonService {
   /**
    * Compares every call's outcome.
    *
+   * A count mismatch returns that one failure and stops, unlike the request half, which still compares
+   * the overlap: outcomes are positional per call, so a missing or extra outcome is a driver fault that
+   * shifts every later pairing, and comparing the overlap would only repeat that one cause.
+   *
    * @param expected - the scenario's outcomes, one per call.
    * @param reported - the driver's outcomes, one per call.
    * @param recorded - the server's log, which response-header `sameAs` matchers read.

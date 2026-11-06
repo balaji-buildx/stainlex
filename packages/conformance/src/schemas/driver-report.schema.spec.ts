@@ -7,19 +7,20 @@ import { driverReportSchema } from './driver-report.schema.js';
 
 const isDriverReport = new Ajv().compile<IDriverReport>(driverReportSchema);
 
-/** A report with one result, one error with null status and request id, and a concurrent call. */
+/** A valid error with null status and request id. */
+const validError = {
+  kind: ErrorKind.connection,
+  className: 'APIConnectionError',
+  message: 'fetch failed',
+  status: null,
+  requestID: null,
+};
+
+/** A report with one result, one error, and a concurrent call. */
 const validReport = {
   outcomes: [
     { result: { id: 'a' } },
-    {
-      error: {
-        kind: ErrorKind.connection,
-        className: 'APIConnectionError',
-        message: 'fetch failed',
-        status: null,
-        requestID: null,
-      },
-    },
+    { error: validError },
     { runs: [{ result: 1 }, { result: null, response: { status: 200, headers: { a: 'b' } } }] },
   ],
   requestedOrigins: ['https://api.conformance.invalid'],
@@ -35,11 +36,21 @@ describe('driverReportSchema', () => {
   it.each([
     ['a missing faults list', { ...validReport, faults: undefined }],
     ['an unknown top-level key', { ...validReport, logs: [] }],
-    ['an unknown error kind', { ...validReport, outcomes: [{ error: { kind: 'other' } }] }],
+    [
+      'an unknown error kind',
+      { ...validReport, outcomes: [{ error: { ...validError, kind: 'other' } }] },
+    ],
     ['an unknown key in a run', { ...validReport, outcomes: [{ runs: [{ value: 1 }] }] }],
     [
       'a non-string header value',
       { ...validReport, outcomes: [{ response: { status: 200, headers: { a: 1 } } }] },
+    ],
+    [
+      'an upper-case response header name',
+      {
+        ...validReport,
+        outcomes: [{ response: { status: 200, headers: { 'Content-Type': 'a' } } }],
+      },
     ],
   ])('refuses %s', (_, report) => {
     expect(isDriverReport(JSON.parse(JSON.stringify(report)))).toBe(false);

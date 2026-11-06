@@ -402,7 +402,9 @@ describe('RequestLogComparisonService', () => {
       expect(failures).toEqual(isPassed ? [] : [failure]);
     });
   });
+});
 
+describe('RequestLogComparisonService outcomes, origins and faults', () => {
   describe('outcomes', () => {
     it.each<[string, IScenarioOutcome, IDriverCallOutcome, string[]]>([
       [
@@ -513,6 +515,25 @@ describe('RequestLogComparisonService', () => {
         'call 0 response status: expected 200, got 201',
         "call 0 response header x-a: expected 'b', got 'c'",
         'call 0 response header x-b: expected a value, got no value',
+      ]);
+    });
+
+    it('reads a response header sameAs from the recorded request it names', () => {
+      const expected: IScenarioOutcome = {
+        result: 1,
+        response: { status: 200, headers: { 'x-request-id': { sameAs: 0 } } },
+      };
+      const reported = { result: 1, response: { status: 200, headers: { 'x-request-id': 'r2' } } };
+      const recorded = [recordedRequest({ headers: { 'x-request-id': 'r1' } })];
+
+      const failures = requestLogComparisonService.compare(
+        expectation({ requests: [expectedRequest()], outcomes: [expected] }),
+        recorded,
+        driverReport({ outcomes: [reported] }),
+      );
+
+      expect(failures).toEqual([
+        "call 0 response header x-request-id: expected the value of request 0 ('r1'), got 'r2'",
       ]);
     });
 
