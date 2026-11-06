@@ -60,6 +60,21 @@ const cardsSpec = [
   '                  next_cursor: { type: string, nullable: true }',
   '                  total: { type: integer }',
   '                  total_pages: { type: integer }',
+  '  /scim_cards:',
+  '    get:',
+  '      parameters:',
+  '        - { name: starting_after, in: query, schema: { type: string } }',
+  '      responses:',
+  '        "200":',
+  '          description: A page of cards, as SCIM.',
+  '          content:',
+  '            application/scim+json:',
+  '              schema:',
+  '                type: object',
+  '                required: [data]',
+  '                properties:',
+  "                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }",
+  '                  has_more: { type: boolean }',
   '  /all_cards:',
   '    get:',
   '      responses:',
@@ -474,6 +489,19 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     expect(source).toContain("return this._client.getAPIList('/cards', CursorIDPage<Card>, {");
     expect(source).toContain(
       'retrieve(cardID: string, options?: RequestOptions): APIPromise<Card> {',
+    );
+    expectCompiles(files);
+  });
+});
+
+describe('F13 TypeScript: Accept on a paginated call (T12, D5 M3)', () => {
+  it('a page sent as application/scim+json asks for it in Accept on getAPIList', async () => {
+    const { files } = await buildSdk(cursorIdScheme, ['list_scim: get /scim_cards']);
+    const source = cardsFileOf(files);
+
+    expect(source).toContain("return this._client.getAPIList('/scim_cards', CursorIDPage<Card>, {");
+    expect(source).toContain(
+      "headers: buildHeaders([{ Accept: 'application/scim+json' }, options?.headers])",
     );
     expectCompiles(files);
   });
