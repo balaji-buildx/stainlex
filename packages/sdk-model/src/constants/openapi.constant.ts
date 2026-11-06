@@ -33,6 +33,16 @@ export const jsonMediaType = 'application/json';
 const jsonSuffix = '+json';
 
 /**
+ * Reduces a media type to its essence: the type and subtype, lowercased, with any parameters after
+ * `;` dropped (RFC 9110 §8.3.1).
+ *
+ * @param mediaType - a `content` key, for example `Application/JSON; charset=utf-8`.
+ * @returns the essence, for example `application/json`.
+ */
+export const toMediaTypeEssence = (mediaType: string): string =>
+  (mediaType.split(';')[0] ?? '').trim().toLowerCase();
+
+/**
  * Whether a body of this media type is JSON: its essence is `application/json`, or its subtype ends
  * in `+json` (`application/vnd.api+json`, `application/problem+json`).
  *
@@ -45,7 +55,7 @@ const jsonSuffix = '+json';
  * and the writers never disagree on what JSON is.
  */
 export const isJsonMediaType = (mediaType: string): boolean => {
-  const essence = (mediaType.split(';')[0] ?? '').trim().toLowerCase();
+  const essence = toMediaTypeEssence(mediaType);
   const [type, subtype = ''] = essence.split('/');
   return essence === jsonMediaType || (type !== '' && subtype.endsWith(jsonSuffix));
 };

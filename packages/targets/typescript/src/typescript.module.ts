@@ -201,6 +201,7 @@ function createResourceServices(
     typePositionService,
     sourceFileRendererService,
     requestEntryService: new RequestEntryService(typeScriptNamingService, typeDeclarationService),
+    literalTypeService: new LiteralTypeService(),
   });
   const resourceTypeDeclarationService = new ResourceTypeDeclarationService(
     resourceLayoutService,

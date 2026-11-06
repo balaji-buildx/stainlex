@@ -5,7 +5,7 @@ import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
-import { isJsonResponseIgnored } from '../constants/ignored-response.constant.js';
+import { resolveAcceptMediaType } from '../constants/ignored-response.constant.js';
 import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceMethodService } from './resource-method.service.js';
@@ -199,14 +199,14 @@ export class ResourceFileService {
   }
 
   /**
-   * Imports `buildHeaders` from the runtime when a method of the file ignores its JSON response, and
-   * so merges an `Accept` of any media type into its headers (erratum 40-R2); none otherwise.
+   * Imports `buildHeaders` from the runtime when a method of the file sends an `Accept` of its own
+   * (`resolveAcceptMediaType`: erratum 40-R2, T12), which it merges into its headers; none otherwise.
    */
   private buildHeaderImports(
     fromPath: string,
     methods: readonly IMethodModel[],
   ): ITypeScriptImport[] {
-    return methods.some((method) => isJsonResponseIgnored(method))
+    return methods.some((method) => resolveAcceptMediaType(method) !== null)
       ? [this.importFrom(fromPath, 'src/internal/headers.ts', ['buildHeaders'])]
       : [];
   }

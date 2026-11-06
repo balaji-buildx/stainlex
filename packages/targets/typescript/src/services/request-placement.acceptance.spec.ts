@@ -148,6 +148,14 @@ const specYaml = [
   '        - { name: q, in: query, x-stainless-param: limit, schema: { type: string } }',
   '        - { name: limit, in: query, schema: { type: integer } }',
   "      responses: { '204': { description: ok } }",
+  '  /items/{item_id}/profile:',
+  '    get:',
+  '      parameters:',
+  '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+  '      responses:',
+  "        '200':",
+  '          description: The profile.',
+  "          content: { application/scim+json: { schema: { $ref: '#/components/schemas/Item' } } }",
   '  /cache/{key}:',
   '    delete:',
   '      parameters:',
@@ -187,6 +195,7 @@ const configLines = [
   '      ping: post /items/ping',
   '      close: post /items/closed',
   '      archive: post /items/{item_id}/archive',
+  '      profile: get /items/{item_id}/profile',
 ];
 
 const stubServer = createStubServer();
@@ -196,7 +205,10 @@ type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
 
 /** The generated client, as the wire tests reach its resources. */
 interface IGeneratedClient {
-  items: Record<'createBatch' | 'list' | 'search' | 'tag' | 'delete' | 'dryBatch', GeneratedMethod>;
+  items: Record<
+    'createBatch' | 'list' | 'search' | 'tag' | 'delete' | 'dryBatch' | 'profile',
+    GeneratedMethod
+  >;
 }
 
 /** The part of the generated `src/client.ts` the wire tests import. */
@@ -398,6 +410,22 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     );
     expect(stubServer.received).toEqual([{ method: 'DELETE', url: '/items/i1', body: null }]);
     expect(stubServer.receivedHeaders[0]).toMatchObject({ accept: '*/*', 'x-trace': 't1' });
+  });
+
+  it('a success response sent as application/scim+json asks for it in Accept, under the caller headers (T12)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const client = await startClient();
+
+    await client.items.profile('i1', { headers: { 'X-Trace': 't1' } });
+
+    expect(items).toContain(
+      "headers: buildHeaders([{ Accept: 'application/scim+json' }, options?.headers])",
+    );
+    expect(stubServer.receivedHeaders[0]).toMatchObject({
+      accept: 'application/scim+json',
+      'x-trace': 't1',
+    });
   });
 
   it('a body with no schema is refused, owner F19 (M2)', async () => {

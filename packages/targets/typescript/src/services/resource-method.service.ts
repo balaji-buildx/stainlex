@@ -18,7 +18,7 @@ import {
   isParamsDestructured,
   listParamsLocations,
 } from '../constants/params-argument.constant.js';
-import { anyMediaHeaders, isJsonResponseIgnored } from '../constants/ignored-response.constant.js';
+import { resolveAcceptMediaType } from '../constants/ignored-response.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
@@ -44,7 +44,8 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  *
  * A soft-required parameter is required in the signature, and an unwrapped response is unwrapped
  * from its envelope (F6). A method that ignores its JSON response sends an `Accept` of any media
- * type (erratum 40-R2). Anything else, a header or cookie parameter and a body sent whole beside
+ * type (erratum 40-R2), and one whose success media type is not `application/json` asks for that
+ * type (T12). Anything else, a header or cookie parameter and a body sent whole beside
  * params fields among them (F19), is listed by
  * `MethodShapeService.listMethodShapes` rather than written approximately, and a target with any is
  * not written.
@@ -128,20 +129,41 @@ export class ResourceMethodService {
 
   /**
    * Writes the options the HTTP helper is called with: the caller's `options` alone, or an object
-   * of the request entries, the spread options and, for a method that ignores its JSON response,
-   * an `Accept` of any media type (erratum 40-R2).
+   * of the entries `listOptionEntries` lists.
    *
    * @param method - the method.
    * @param entries - the request options the params add, from `renderRequestEntries`.
    * @returns the options as TypeScript.
    */
   private renderRequestOptions(method: IMethodModel, entries: readonly string[]): string {
-    const optionEntries = [
+    const optionEntries = this.listOptionEntries(method, entries);
+    return optionEntries.length === 1 ? 'options' : `{ ${optionEntries.join(', ')} }`;
+  }
+
+  /**
+   * Lists the entries of the options the HTTP helper is called with: the request entries, the
+   * spread options and, when `resolveAcceptMediaType` names one, the `Accept` the method asks for,
+   * merged under the caller's own headers with `buildHeaders` (erratum 40-R2, evidence CF in
+   * `typescript-output-observed.md`: two DELETEs checked against a nearby spec; the `buildHeaders`
+   * form is AN's, which sends `Accept: 'application/binary'` the same way).
+   *
+   * @param method - the method.
+   * @param entries - the request options the params add, from `renderRequestEntries`.
+   * @returns the entries as TypeScript, in that order.
+   */
+  private listOptionEntries(method: IMethodModel, entries: readonly string[]): string[] {
+    const acceptMediaType = resolveAcceptMediaType(method);
+    const accept =
+      acceptMediaType === null
+        ? null
+        : this.parts.literalTypeService.renderLiteral(acceptMediaType);
+    return [
       ...entries,
       '...options',
-      ...(isJsonResponseIgnored(method) ? [anyMediaHeaders] : []),
+      ...(accept === null
+        ? []
+        : [`headers: buildHeaders([{ Accept: ${accept} }, options?.headers])`]),
     ];
-    return optionEntries.length === 1 ? 'options' : `{ ${optionEntries.join(', ')} }`;
   }
 
   /**
@@ -221,8 +243,8 @@ export class ResourceMethodService {
     const page = `${pageClass ?? ''}<${itemType}>`;
     const call =
       method.httpMethod === HttpMethod.get
-        ? `getAPIList(${path}, ${page}, ${entries.length === 0 ? 'options' : `{ ${[...entries, '...options'].join(', ')} }`})`
-        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...entries, '...options'].join(', ')} })`;
+        ? `getAPIList(${path}, ${page}, ${this.renderRequestOptions(method, entries)})`
+        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...this.listOptionEntries(method, entries)].join(', ')} })`;
     return [`PagePromise<${page}, ${itemType}>`, call];
   }
 

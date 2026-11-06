@@ -9,6 +9,7 @@ export {
   declaresSuccessResponse,
   isJsonMediaType,
   jsonMediaType,
+  toMediaTypeEssence,
 } from './constants/openapi.constant.js';
 export {
   isParameterFilledBySdk,

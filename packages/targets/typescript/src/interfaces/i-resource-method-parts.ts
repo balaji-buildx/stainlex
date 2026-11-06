@@ -1,3 +1,4 @@
+import type { LiteralTypeService } from '../services/literal-type.service.js';
 import type { RequestEntryService } from '../services/request-entry.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
 import type { TypeDeclarationService } from '../services/type-declaration.service.js';
@@ -22,4 +23,6 @@ export interface IResourceMethodParts {
   sourceFileRendererService: SourceFileRendererService;
   /** Writes how the params reach the request, and the path. */
   requestEntryService: RequestEntryService;
+  /** Writes the media type a method asks for in `Accept` as a string literal. */
+  literalTypeService: LiteralTypeService;
 }
