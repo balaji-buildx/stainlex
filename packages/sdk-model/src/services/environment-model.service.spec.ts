@@ -18,6 +18,8 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { ArrayFormat } from '../enums/array-format.enum.js';
+import { NestedFormat } from '../enums/nested-format.enum.js';
 import type { IEnvironmentModel } from '../interfaces/i-environment-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import { ClientOptionModelService } from './client-option-model.service.js';
@@ -90,6 +92,7 @@ async function buildEnvironments(lines: readonly string[]): Promise<IBuiltEnviro
     spec: await loadSpec(),
     collector,
     reportedSchemaFindings: new Set(),
+    querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
     configDocument,
     config,
     keyOrder: configKeyOrderService.index(configDocument.positions),
