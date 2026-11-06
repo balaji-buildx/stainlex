@@ -40,7 +40,8 @@ import type { IScenarioCall } from '../interfaces/i-scenario-call';
  *   so they are compared with each kind replaced by its value, because two enums are never assignable.
  * - Template to source: `IDriverReport`, which the template writes and the harness reads.
  * - Source to template: `IScenarioCall` and `IDriverInput`, which the harness writes and the template
- *   reads. `CallMode` is assignable to the template's `mode: string`.
+ *   reads. `CallMode` is assignable to the template's `mode: string`. `IScenarioCall` also has the same
+ *   keys as its source, so a key the template lacks (an optional one, which assignability allows) fails.
  */
 
 /** `true` exactly when `A` and `B` are the same type (the generic-function identity idiom). */
@@ -71,10 +72,12 @@ type MirrorChecks = [
   Equals<WithKindValues<IDriverCallOutcome>, WithKindValues<SourceDriverCallOutcome>>,
   IsAssignable<WithKindValues<IDriverReport>, WithKindValues<SourceDriverReport>>,
   IsAssignable<SourceScenarioCall, IScenarioCall>,
+  Equals<keyof IScenarioCall, keyof SourceScenarioCall>,
   IsAssignable<SourceDriverInput, IDriverInput>,
 ];
 
 const mirrorChecks: MirrorChecks = [
+  true,
   true,
   true,
   true,

@@ -309,6 +309,25 @@ second configuration (split `-a`/`-b` scenarios). This is the one list; other pl
 | `pagination` | protocol 55 | F13: every scheme kind |
 | `pagination-single` | protocol 55 | F13 acceptance 5: one scheme, no `paginated` key |
 
+**Appended 2026-11-07 (M2b task 63): the M2b format extensions and fixtures.** These rows join the two
+tables above from the [M2b capabilities plan](m2b-capabilities-plan-v1.md#m2b-format-extensions-and-fixtures).
+Tasks 64–66 add their extension rows to this block.
+
+| Extension | Owning task | Extends harness tasks |
+|---|---|---|
+| `ScriptedAction.chunks` (needs `status` and `chunks`; no `body`, `rawBody` or `delayMs`); `IScriptedResponse.chunks?: string[]`, `chunkDelayMs?` (default 0; both only on `chunks`); recorded `responseEnd: ResponseEnd \| null` (`finished`, `closedByClient`; `null` for every other action) and `chunksWritten`; `IExpectedRequest.responseEnd?` | M2b 63 | 10, 11, 13 |
+| `CallMode.consumeStream`; `IScenarioCall.breakAfter?: number` (1 or more, only on `consumeStream`; a harness choice, not Stainless behaviour) | M2b 63 | 10, 15 |
+
+| Fixture | Owning task | Purpose |
+|---|---|---|
+| `uploads` | M2b 70 | Multipart upload with a file, `tags` and a nested object; binary download; binary and text request bodies; a text response; a form-urlencoded body |
+| `uploads-repeat` | M2b 70 | `multipart_settings.array_format: repeat` (F15 acceptance 2) |
+| `streaming` | M2b 74 | F14 acceptance 1's exact handler list; dual-mode SSE `messages.create`; JSONL with a `streaming` block |
+| `streaming-handlers` | M2b 74 | `done`, `error`, `break`, `continue` and `yield` on distinct triggers, no fallthrough (unmatched skip) |
+| `streaming-default` | M2b 74 | No `on_event` (M2-Q41 default); an always-streaming method; JSONL without `streaming` (MB-1) |
+| `websocket` | M2b 78 | One `websocket` method with client and server event unions |
+| `webhooks` | M2b 81 | Synthetic OpenAPI 3.1 `webhooks`; `unwrap` (base64 key), `unwrap_raw` (`utf-8`), `unsafe_unwrap` (`null`) |
+
 ## Tasks
 
 The task bodies are on two pages, split out for the page budget: [tasks 10–14](m2a-harness-plan-tasks-v1.md)

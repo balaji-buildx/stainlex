@@ -42,7 +42,8 @@ type RequestMatcherPart = (typeof requestMatcherParts)[number];
  *    assignment is always found when one exists. Method, path and `rawQuery` are
  *    exact; header and query matchers go through the {@link ValueMatcherService}, with `sameAs`
  *    naming a recorded request by arrival index; a `json` body is deep-equal with key order
- *    ignored, `text` is exact and `empty` means zero bytes.
+ *    ignored, `text` is exact and `empty` means zero bytes; an expected `responseEnd` is exact, and
+ *    a request that recorded none (`null`) fails it.
  * 4. **Gaps**, measured from the server's monotonic stamps against the D68 bands, never exactly.
  * 5. **Outcomes**, through the {@link OutcomeComparisonService}.
  *
@@ -192,6 +193,13 @@ export class RequestLogComparisonService {
       ...(expected.body === undefined
         ? []
         : this.compareBody(`${label} body`, expected.body, request.body)),
+      ...(expected.responseEnd === undefined
+        ? []
+        : this.compareText(
+            `${label} responseEnd`,
+            expected.responseEnd,
+            request.responseEnd ?? 'null',
+          )),
     ];
   }
 

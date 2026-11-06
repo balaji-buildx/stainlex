@@ -527,3 +527,90 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
     expect(first?.[2]).not.toBe(second?.[2]);
   });
 });
+
+/**
+ * Builds an async iterable over `items` whose iterator records each `return()` call, as the SDK's
+ * `Stream` releases its connection there.
+ *
+ * @param items - the items it yields, in order.
+ * @param returned - receives one entry per `return()` call.
+ * @returns the iterable.
+ */
+function streamOf(items: unknown[], returned: number[]): AsyncIterable<unknown> {
+  return {
+    [Symbol.asyncIterator]: (): AsyncIterator<unknown> => {
+      let position = 0;
+      return {
+        next: (): Promise<IteratorResult<unknown>> =>
+          Promise.resolve(
+            position < items.length
+              ? { done: false, value: items[(position += 1) - 1] }
+              : { done: true, value: undefined },
+          ),
+        return: (): Promise<IteratorResult<unknown>> => {
+          returned.push(position);
+          return Promise.resolve({ done: true, value: undefined });
+        },
+      };
+    },
+  };
+}
+
+describe('runCalls, the consumeStream mode', () => {
+  it('consumeStream collects [1, 2, 3]', async () => {
+    const client = clientWith(() => Promise.resolve(streamOf([1, 2, 3], [])));
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'consumeStream' })]),
+    );
+
+    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
+  });
+
+  it('breakAfter 1 returns [1] and calls return() on the iterator', async () => {
+    const returned: number[] = [];
+    const client = clientWith(() => Promise.resolve(streamOf([1, 2, 3], returned)));
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'consumeStream', breakAfter: 1 })]),
+    );
+
+    expect(report).toEqual({ outcomes: [{ result: [1] }], faults: [] });
+    expect(returned).toEqual([1]);
+  });
+
+  it('an error thrown mid-stream is the error outcome, and the items read before it are lost', async () => {
+    async function* failingStream(): AsyncGenerator<number> {
+      yield await Promise.resolve(1);
+      throw new TypeError('terminated');
+    }
+    const client = clientWith(() => Promise.resolve(failingStream()));
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'consumeStream' })]),
+    );
+
+    expect(report.outcomes[0]?.error?.className).toBe('TypeError');
+    expect(report.outcomes[0]?.result).toBeUndefined();
+    expect(report.faults).toEqual([]);
+  });
+
+  it('consumeStream over something that is not a stream is a fault', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'consumeStream' })]),
+    );
+
+    expect(report).toEqual({
+      outcomes: [{}],
+      faults: ['call 0: the call did not return something to iterate'],
+    });
+  });
+});

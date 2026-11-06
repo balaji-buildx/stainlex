@@ -1,0 +1,7 @@
+fixture: basic
+description: The break-after-on-await case.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await, breakAfter: 1 }]
+expect: { requests: [], outcomes: [{}] }
+divergences: []

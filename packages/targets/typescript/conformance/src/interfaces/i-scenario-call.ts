@@ -20,4 +20,6 @@ export interface IScenarioCall {
   abortAfterMs?: number;
   /** The run count of a `concurrent` call. */
   concurrency?: number;
+  /** The item count after which a `consumeStream` call leaves its loop. */
+  breakAfter?: number;
 }

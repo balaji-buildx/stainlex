@@ -21,4 +21,9 @@ export interface IScenarioCall {
   abortAfterMs?: number;
   /** Required exactly when `mode` is `concurrent`; 2 or more. */
   concurrency?: number;
+  /**
+   * Allowed only when `mode` is `consumeStream`; 1 or more. The driver leaves the `for await` loop after
+   * this many items, which aborts the request (F14 contract 8).
+   */
+  breakAfter?: number;
 }

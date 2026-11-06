@@ -1,5 +1,6 @@
 /**
- * How the driver makes one scenario call and what it reports back (M2a modes; `consumeStream` is M2b).
+ * How the driver makes one scenario call and what it reports back (M2a modes, then M2b's
+ * `consumeStream`).
  */
 export enum CallMode {
   /** Awaits the call and reports the parsed data. */
@@ -14,4 +15,9 @@ export enum CallMode {
   concurrent = 'concurrent',
   /** Awaits `withResponse()` and reports `data` and the response. */
   withResponse = 'withResponse',
+  /**
+   * Awaits the call, then reads it with `for await` and reports the item array; with `breakAfter`, leaves
+   * the loop after that many items (M2b task 63).
+   */
+  consumeStream = 'consumeStream',
 }

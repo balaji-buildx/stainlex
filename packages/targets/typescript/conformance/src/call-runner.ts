@@ -2,6 +2,7 @@ import {
   runAbortAfterMsMode,
   runAwaitMode,
   runConcurrentMode,
+  runConsumeStreamMode,
   runIterateAllMode,
   runPagesMode,
   runWithResponseMode,
@@ -29,6 +30,7 @@ const callModes: readonly string[] = [
   'abortAfterMs',
   'concurrent',
   'withResponse',
+  'consumeStream',
 ];
 
 /**
@@ -190,19 +192,19 @@ function checkMode(call: IScenarioCall): string[] {
  * @returns how it ended, and the fault when the SDK lacks what the mode needs.
  */
 async function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
-  const { mode, abortAfterMs = 0, concurrency = 0 } = prepared.call;
-
-  switch (mode) {
+  switch (prepared.call.mode) {
     case 'iterateAll':
       return runIterateAllMode(prepared);
     case 'pages':
       return runPagesMode(prepared);
     case 'withResponse':
       return runWithResponseMode(prepared);
+    case 'consumeStream':
+      return runConsumeStreamMode(prepared);
     case 'abortAfterMs':
-      return { outcome: await runAbortAfterMsMode(prepared, abortAfterMs) };
+      return { outcome: await runAbortAfterMsMode(prepared) };
     case 'concurrent':
-      return { outcome: await runConcurrentMode(prepared, concurrency) };
+      return { outcome: await runConcurrentMode(prepared) };
     default:
       return { outcome: await runAwaitMode(prepared) };
   }
@@ -251,7 +253,7 @@ async function runEachCall(
  * - A constructor that throws gives every call that error as its outcome (kind `client` for a
  *   `<Client>Error`), and no call runs. This is how a scenario expects a missing required option.
  * - An unknown target, a method the SDK lacks, an unknown request option, a mode this driver does
- *   not run, or what a mode needs and the SDK lacks (`withResponse`, a page) is a fault, and that
+ *   not run, or what a mode needs and the SDK lacks (`withResponse`, a page, a stream) is a fault, and that
  *   call does not run. Every call that did not run reports `{}`, so the
  *   outcomes stay one per call.
  * - A call that throws or rejects is an outcome, never a fault.

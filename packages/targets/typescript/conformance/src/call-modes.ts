@@ -155,20 +155,17 @@ export async function runPagesMode(prepared: IPreparedCall): Promise<IModeRun> {
 
 /**
  * Runs a prepared call in `abortAfterMs` mode: passes the `signal` of an `AbortController` that aborts
- * after the delay.
+ * after the call's `abortAfterMs` delay.
  *
- * @param prepared - the call.
- * @param delayMs - the abort delay.
+ * @param prepared - the call; `checkMode` has made sure it has `abortAfterMs`.
  * @returns the outcome; an aborted call is the `abort` error.
  */
-export async function runAbortAfterMsMode(
-  prepared: IPreparedCall,
-  delayMs: number,
-): Promise<IDriverCallOutcome> {
+export async function runAbortAfterMsMode(prepared: IPreparedCall): Promise<IDriverCallOutcome> {
+  const { abortAfterMs = 0 } = prepared.call;
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
-  }, delayMs);
+  }, abortAfterMs);
 
   try {
     return await runAwaitMode(prepared, controller.signal);
@@ -180,14 +177,11 @@ export async function runAbortAfterMsMode(
 /**
  * Runs a prepared call in `concurrent` mode: starts every invocation before awaiting any.
  *
- * @param prepared - the call.
- * @param concurrency - the invocation count.
+ * @param prepared - the call; `checkMode` has made sure it has `concurrency`, the invocation count.
  * @returns the outcome whose `runs` hold each invocation's outcome, in start order.
  */
-export async function runConcurrentMode(
-  prepared: IPreparedCall,
-  concurrency: number,
-): Promise<IDriverCallOutcome> {
+export async function runConcurrentMode(prepared: IPreparedCall): Promise<IDriverCallOutcome> {
+  const { concurrency = 0 } = prepared.call;
   const started = Array.from({ length: concurrency }, () => runAwaitMode(prepared));
 
   return { runs: await Promise.all(started) };
@@ -218,6 +212,45 @@ export async function runWithResponseMode(prepared: IPreparedCall): Promise<IMod
     });
 
     return { outcome: { result: toJson(data), response: { status: response.status, headers } } };
+  } catch (caught) {
+    return { outcome: { error: toDriverError(caught) } };
+  }
+}
+
+/**
+ * Runs a prepared call in `consumeStream` mode: awaits the call, then reads what it resolved to with
+ * `for await`, collecting each item as JSON.
+ *
+ * @remarks
+ * With `breakAfter`, the loop is left after that many items; `break` calls the iterator's `return()`,
+ * which is how the SDK's stream aborts its request (F14 contract 8). An error thrown before or during
+ * the loop is the outcome, and the items read before it are dropped.
+ *
+ * @param prepared - the call.
+ * @returns the item array, the classified error, or a fault when the call did not resolve to something
+ *   to iterate.
+ */
+export async function runConsumeStreamMode(prepared: IPreparedCall): Promise<IModeRun> {
+  const { breakAfter } = prepared.call;
+
+  try {
+    const source: unknown = await invokeMethod(prepared);
+
+    if (!isAsyncIterable(source)) {
+      return { outcome: {}, fault: 'the call did not return something to iterate' };
+    }
+
+    const items: JsonValue[] = [];
+
+    for await (const item of source) {
+      items.push(toJson(item));
+
+      if (items.length === breakAfter) {
+        break;
+      }
+    }
+
+    return { outcome: { result: items } };
   } catch (caught) {
     return { outcome: { error: toDriverError(caught) } };
   }

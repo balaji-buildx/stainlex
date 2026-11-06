@@ -6,7 +6,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createConformanceModule } from '../conformance.module.js';
-import { gapToleranceAboveMs } from '../constants/gap-tolerance.constant.js';
+import { gapToleranceAboveMs, gapToleranceBelowMs } from '../constants/gap-tolerance.constant.js';
+import { ResponseEnd } from '../enums/response-end.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import type { IRawConnectionOutcome } from '../interfaces/i-raw-connection-outcome.js';
 import type { IScriptedResponse } from '../interfaces/i-scripted-response.js';
@@ -412,5 +413,64 @@ describe('NodeScriptedServer', () => {
     const [recorded] = handle.listRecordedRequests();
     expect(recorded?.body).toBe('');
     expect(recorded?.headers.host).toBe(new URL(handle.origin).host);
+    expect(recorded).toMatchObject({ responseEnd: null, chunksWritten: 0 });
+  });
+});
+
+describe('NodeScriptedServer chunks', () => {
+  it('chunks [a, b] with 50 ms answers both and records finished, 2', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/stream', {
+        action: ScriptedAction.chunks,
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+        chunks: ['a', 'b'],
+        chunkDelayMs: 50,
+      }),
+    ]);
+
+    const response = await fetch(`${handle.origin}/v1/stream`);
+    const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = response.body?.getReader();
+    const decoder = new TextDecoder();
+    const received: string[] = [];
+    const receivedAtMs: number[] = [];
+    for (let read = await reader?.read(); read?.done === false; read = await reader?.read()) {
+      received.push(decoder.decode(read.value));
+      receivedAtMs.push(performance.now());
+    }
+    const gapMs = (receivedAtMs[1] ?? 0) - (receivedAtMs[0] ?? 0);
+
+    expect(response.headers.get('content-type')).toBe('text/event-stream');
+    expect(received).toEqual(['a', 'b']);
+    expect(gapMs).toBeGreaterThanOrEqual(50 - gapToleranceBelowMs);
+    expect(gapMs).toBeLessThanOrEqual(50 + gapToleranceAboveMs);
+    await vi.waitFor(() =>
+      expect(handle.listRecordedRequests()).toMatchObject([
+        { responseEnd: ResponseEnd.finished, chunksWritten: 2 },
+      ]),
+    );
+  });
+
+  it('a client abort after chunk 1 of 5 records closedByClient and chunksWritten < 5', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/stream', {
+        action: ScriptedAction.chunks,
+        status: 200,
+        chunks: ['1', '2', '3', '4', '5'],
+        chunkDelayMs: 100,
+      }),
+    ]);
+    const controller = new AbortController();
+
+    const response = await fetch(`${handle.origin}/v1/stream`, { signal: controller.signal });
+    const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = response.body?.getReader();
+    const first = await reader?.read();
+    controller.abort();
+
+    expect(new TextDecoder().decode(first?.value)).toBe('1');
+    await vi.waitFor(() =>
+      expect(handle.listRecordedRequests()[0]?.responseEnd).toBe(ResponseEnd.closedByClient),
+    );
+    expect(handle.listRecordedRequests()[0]?.chunksWritten).toBeLessThan(5);
   });
 });

@@ -6,8 +6,10 @@ import type { ScriptedAction } from '../enums/scripted-action.enum.js';
  * What the scripted server does with one request.
  *
  * @remarks
- * `respond` needs `status`; `delayHeaders` needs `status` and `delayMs`; `hang`, `resetSocket` and
- * `refuse` take no other key. `body` and `rawBody` are mutually exclusive.
+ * `respond` needs `status`; `delayHeaders` needs `status` and `delayMs`; `chunks` needs `status` and
+ * `chunks`; `hang`, `resetSocket` and `refuse` take no other key. `body` and `rawBody` are mutually
+ * exclusive. `chunks` and `chunkDelayMs` are only for `chunks`, which takes no `body`, `rawBody` or
+ * `delayMs`.
  */
 export interface IScriptedResponse {
   /** What to do. */
@@ -22,4 +24,8 @@ export interface IScriptedResponse {
   rawBody?: string;
   /** How long `delayHeaders` holds the headers back, in milliseconds. */
   delayMs?: number;
+  /** The body pieces of a `chunks` action, each written as is with no content-type added. */
+  chunks?: string[];
+  /** How long a `chunks` action waits between two chunks, in milliseconds; 0 when absent. */
+  chunkDelayMs?: number;
 }

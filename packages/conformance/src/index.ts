@@ -22,6 +22,7 @@ export { ContractRow } from './enums/contract-row.enum.js';
 export { ErrorKind } from './enums/error-kind.enum.js';
 export { GapKind } from './enums/gap-kind.enum.js';
 export { RequestOrder } from './enums/request-order.enum.js';
+export { ResponseEnd } from './enums/response-end.enum.js';
 export { ScriptedAction } from './enums/scripted-action.enum.js';
 export { ScenarioInvalidException } from './exceptions/scenario-invalid.exception.js';
 export type { IConformanceModule } from './interfaces/i-conformance-module.js';

@@ -184,6 +184,8 @@ describe('ScenarioLoaderService', () => {
       47,
       "/routes/0/responses/0 must have required property 'delayMs'",
     ],
+    ['chunks-without-chunks', 4, 47, "/routes/0/responses/0 must have required property 'chunks'"],
+    ['break-after-on-await', 5, 51, '/calls/0/breakAfter is not allowed here'],
     ['gap-out-of-bounds', 6, 68, '/expect/gaps/0/to 1 is not below the 1 expected requests'],
     ['runs-count-mismatch', 6, 36, '/expect/outcomes/0 needs 3 runs for a concurrent call'],
     ['runs-on-await', 6, 38, '/expect/outcomes/0/runs is only for a concurrent call'],

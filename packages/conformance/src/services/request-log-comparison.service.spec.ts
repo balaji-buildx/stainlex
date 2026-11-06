@@ -5,6 +5,7 @@ import { createConformanceModule } from '../conformance.module.js';
 import { ErrorKind } from '../enums/error-kind.enum.js';
 import { GapKind } from '../enums/gap-kind.enum.js';
 import { RequestOrder } from '../enums/request-order.enum.js';
+import { ResponseEnd } from '../enums/response-end.enum.js';
 import type { IDriverCallOutcome } from '../interfaces/i-driver-call-outcome.js';
 import type { IDriverError } from '../interfaces/i-driver-error.js';
 import type { IDriverReport } from '../interfaces/i-driver-report.js';
@@ -37,6 +38,8 @@ function recordedRequest(overrides: Partial<IRecordedRequest> = {}): IRecordedRe
     receivedAtMs: 0,
     connectionIndex: 0,
     isUnmatched: false,
+    responseEnd: null,
+    chunksWritten: 0,
     ...overrides,
   };
 }
@@ -168,6 +171,24 @@ describe('RequestLogComparisonService', () => {
         "request 0 method: expected 'GET', got 'POST'",
         "request 0 path: expected '/a', got '/b'",
       ]);
+    });
+
+    it('responseEnd closedByClient against expected finished fails naming request 0', () => {
+      const failures = compareOne(expectedRequest({ responseEnd: ResponseEnd.finished }), [
+        recordedRequest({ responseEnd: ResponseEnd.closedByClient, chunksWritten: 1 }),
+      ]);
+
+      expect(failures).toEqual([
+        "request 0 responseEnd: expected 'finished', got 'closedByClient'",
+      ]);
+    });
+
+    it('an expected responseEnd fails a request that recorded none', () => {
+      const failures = compareOne(expectedRequest({ responseEnd: ResponseEnd.finished }), [
+        recordedRequest(),
+      ]);
+
+      expect(failures).toEqual(["request 0 responseEnd: expected 'finished', got 'null'"]);
     });
   });
 

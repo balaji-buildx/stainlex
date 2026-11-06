@@ -1,3 +1,4 @@
+import type { ResponseEnd } from '../enums/response-end.enum.js';
 import type { IExpectedBody } from './i-expected-body.js';
 import type { IValueMatcher } from './i-value-matcher.js';
 
@@ -17,4 +18,6 @@ export interface IExpectedRequest {
   headers?: Record<string, IValueMatcher>;
   /** The body. */
   body?: IExpectedBody;
+  /** How the response to a `chunks` request must have ended; a request with none recorded fails it. */
+  responseEnd?: ResponseEnd;
 }

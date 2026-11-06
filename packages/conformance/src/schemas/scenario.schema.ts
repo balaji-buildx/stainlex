@@ -4,6 +4,7 @@ import { CallMode } from '../enums/call-mode.enum.js';
 import { ErrorKind } from '../enums/error-kind.enum.js';
 import { GapKind } from '../enums/gap-kind.enum.js';
 import { RequestOrder } from '../enums/request-order.enum.js';
+import { ResponseEnd } from '../enums/response-end.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import { scenarioIdPattern } from '../constants/scenario-patterns.constant.js';
 
@@ -74,6 +75,7 @@ const expectedRequestSchema = closedObject(
     query: { type: 'object', additionalProperties: valueMatcherSchema },
     headers: headerMatchersSchema,
     body: expectedBodySchema,
+    responseEnd: { enum: Object.values(ResponseEnd) },
   },
   ['method', 'path'],
 );
@@ -123,6 +125,8 @@ const scriptedResponseSchema: SchemaObject = {
       body: anyJson,
       rawBody: text,
       delayMs: milliseconds,
+      chunks: { type: 'array', items: text },
+      chunkDelayMs: milliseconds,
     },
     ['action'],
   ),
@@ -134,6 +138,14 @@ const scriptedResponseSchema: SchemaObject = {
     {
       if: { properties: { action: { const: ScriptedAction.delayHeaders } } },
       then: { required: ['status', 'delayMs'] },
+    },
+    {
+      if: { properties: { action: { const: ScriptedAction.chunks } } },
+      then: {
+        required: ['status', 'chunks'],
+        properties: { body: forbidden, rawBody: forbidden, delayMs: forbidden },
+      },
+      else: { properties: { chunks: forbidden, chunkDelayMs: forbidden } },
     },
     {
       if: { properties: { action: { enum: bareActions } } },
@@ -165,12 +177,18 @@ const scenarioCallSchema: SchemaObject = {
       mode: { enum: Object.values(CallMode) },
       abortAfterMs: milliseconds,
       concurrency: { type: 'integer', minimum: 2 },
+      breakAfter: { type: 'integer', minimum: 1 },
     },
     ['target', 'mode'],
   ),
   allOf: [
     requiredExactlyForMode(CallMode.abortAfterMs, 'abortAfterMs'),
     requiredExactlyForMode(CallMode.concurrent, 'concurrency'),
+    // Optional on `consumeStream`, so only its absence elsewhere is checked.
+    {
+      if: { properties: { mode: { const: CallMode.consumeStream } } },
+      else: { properties: { breakAfter: forbidden } },
+    },
   ],
 };
 

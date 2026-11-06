@@ -13,6 +13,7 @@ import {
   unmatchedRequestBody,
   unmatchedRequestStatus,
 } from '../constants/scripted-server.constant.js';
+import { ResponseEnd } from '../enums/response-end.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IRequestTarget } from '../interfaces/i-request-target.js';
@@ -104,7 +105,7 @@ export class NodeScriptedServer implements IScriptedServer {
     void text(request).then(
       (body) => {
         session.recordedRequests[slot] = { ...recordedRequest, body };
-        this.answer(session, request, response, scriptedResponse ?? unmatchedResponse);
+        this.answer(session, slot, response, scriptedResponse ?? unmatchedResponse);
       },
       () => undefined,
     );
@@ -167,6 +168,8 @@ export class NodeScriptedServer implements IScriptedServer {
       receivedAtMs,
       connectionIndex: session.connectionIndexBySocket.get(request.socket) ?? -1,
       isUnmatched,
+      responseEnd: null,
+      chunksWritten: 0,
     };
   }
 
@@ -186,17 +189,17 @@ export class NodeScriptedServer implements IScriptedServer {
   }
 
   /**
-   * Carries out a scripted action: answers at once, answers after `delayMs`, writes nothing (`hang`),
-   * or ends the connection without an answer (`resetSocket`, `refuse`).
+   * Carries out a scripted action: answers at once, answers after `delayMs`, streams `chunks`, writes
+   * nothing (`hang`), or ends the connection without an answer (`resetSocket`, `refuse`).
    *
-   * @param session - the server's state, which tracks the `delayHeaders` timers.
-   * @param request - the request, whose socket `resetSocket` and `refuse` end.
-   * @param response - where the answer goes.
+   * @param session - the server's state, which tracks the `delayHeaders` and `chunks` timers.
+   * @param slot - the request's index in the log, where `chunks` records how the response ended.
+   * @param response - where the answer goes; its request's socket is what `resetSocket` and `refuse` end.
    * @param scriptedResponse - the action to carry out.
    */
   private answer(
     session: IScriptedServerSession,
-    request: IncomingMessage,
+    slot: number,
     response: ServerResponse,
     scriptedResponse: IScriptedResponse,
   ): void {
@@ -205,14 +208,17 @@ export class NodeScriptedServer implements IScriptedServer {
         return;
       case ScriptedAction.resetSocket:
         // Sends an RST, so the client sees ECONNRESET.
-        request.socket.resetAndDestroy();
+        response.req.socket.resetAndDestroy();
         return;
       case ScriptedAction.refuse:
         // Closes once the request has been read, with a FIN and no answer (builder's call H-3, D83).
-        request.socket.destroy();
+        response.req.socket.destroy();
         return;
       case ScriptedAction.delayHeaders:
         this.writeResponseLater(session, response, scriptedResponse);
+        return;
+      case ScriptedAction.chunks:
+        this.writeChunks(session, slot, response, scriptedResponse);
         return;
       case ScriptedAction.respond:
         this.writeResponse(response, scriptedResponse);
@@ -246,14 +252,7 @@ export class NodeScriptedServer implements IScriptedServer {
    *   `content-type: application/json` unless the scripted headers name a content type.
    */
   private writeResponse(response: ServerResponse, scriptedResponse: IScriptedResponse): void {
-    const headers: OutgoingHttpHeaders = {};
-    for (const [name, value] of Object.entries(scriptedResponse.headers ?? {})) {
-      // The server sets `connection: close` itself, so a scripted one in any case is dropped.
-      if (name.toLowerCase() !== 'connection') {
-        headers[name] = value;
-      }
-    }
-    headers.connection = 'close';
+    const headers = this.toResponseHeaders(scriptedResponse);
     let payload = scriptedResponse.rawBody;
     if (payload === undefined && scriptedResponse.body !== undefined) {
       payload = JSON.stringify(scriptedResponse.body);
@@ -266,6 +265,83 @@ export class NodeScriptedServer implements IScriptedServer {
     }
     // The loader requires `status` on `respond` and `delayHeaders`; 599 marks a hand-built route without one.
     response.writeHead(scriptedResponse.status ?? unmatchedRequestStatus, headers).end(payload);
+  }
+
+  /**
+   * Copies the scripted headers and adds `connection: close`.
+   *
+   * @param scriptedResponse - the action whose headers are sent.
+   * @returns the headers to write; a scripted `connection` header, in any case, is dropped.
+   */
+  private toResponseHeaders(scriptedResponse: IScriptedResponse): OutgoingHttpHeaders {
+    const headers: OutgoingHttpHeaders = {};
+    for (const [name, value] of Object.entries(scriptedResponse.headers ?? {})) {
+      if (name.toLowerCase() !== 'connection') {
+        headers[name] = value;
+      }
+    }
+    headers.connection = 'close';
+    return headers;
+  }
+
+  /**
+   * Writes a `chunks` answer: the head with the scripted headers only (no content type is added),
+   * the first chunk at once, each later one `chunkDelayMs` after the one before, then the end.
+   *
+   * @remarks
+   * A chunk counts once its write has completed. When the response closes, the log entry at `slot` is
+   * replaced, never changed in place, with `finished` when the body had been fully written, else
+   * `closedByClient`, and the chunk count so far. A closed response gets no further writes.
+   *
+   * @param session - the server's state, which tracks the pending chunk timer and holds the log.
+   * @param slot - the request's index in the log.
+   * @param response - where the answer goes.
+   * @param scriptedResponse - a `chunks` action.
+   */
+  private writeChunks(
+    session: IScriptedServerSession,
+    slot: number,
+    response: ServerResponse,
+    scriptedResponse: IScriptedResponse,
+  ): void {
+    const { chunks = [], chunkDelayMs = 0 } = scriptedResponse;
+    let chunksWritten = 0;
+    response.once('close', () => {
+      const responseEnd = response.writableFinished
+        ? ResponseEnd.finished
+        : ResponseEnd.closedByClient;
+      const recordedRequest = session.recordedRequests[slot];
+      if (recordedRequest !== undefined) {
+        session.recordedRequests[slot] = { ...recordedRequest, responseEnd, chunksWritten };
+      }
+    });
+    response.writeHead(
+      scriptedResponse.status ?? unmatchedRequestStatus,
+      this.toResponseHeaders(scriptedResponse),
+    );
+    const writeChunkAt = (index: number): void => {
+      if (response.destroyed || response.writableEnded) {
+        return;
+      }
+      const chunk = chunks[index];
+      if (chunk === undefined) {
+        response.end();
+        return;
+      }
+      response.write(chunk, (error) => {
+        chunksWritten += error === undefined || error === null ? 1 : 0;
+      });
+      const isLast = index === chunks.length - 1;
+      const timer = setTimeout(
+        () => {
+          session.pendingDelayTimers.delete(timer);
+          writeChunkAt(index + 1);
+        },
+        isLast ? 0 : chunkDelayMs,
+      );
+      session.pendingDelayTimers.add(timer);
+    };
+    writeChunkAt(0);
   }
 
   /**

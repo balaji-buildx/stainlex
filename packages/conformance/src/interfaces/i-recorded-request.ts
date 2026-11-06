@@ -1,3 +1,5 @@
+import type { ResponseEnd } from '../enums/response-end.enum.js';
+
 /**
  * One request the scripted server received, as the request-log comparison reads it.
  */
@@ -18,4 +20,11 @@ export interface IRecordedRequest {
   connectionIndex: number;
   /** True when no scripted response was left for it, so it was answered 599. */
   isUnmatched: boolean;
+  /**
+   * How a `chunks` response ended: `closedByClient` when the socket closed before the response was fully
+   * written, else `finished`. `null` for every other action, and while the chunks are still going out.
+   */
+  responseEnd: ResponseEnd | null;
+  /** How many chunks of a `chunks` response were fully written before it ended; 0 for other actions. */
+  chunksWritten: number;
 }
