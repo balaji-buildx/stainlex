@@ -44,6 +44,8 @@ export default defineConfig({
           // which outlasts the 5 s default. 90 s, not 30 s: with several worktrees building and testing on one
           // machine (M2 parallel lanes), a 20 s compile measured 36 s; a hung test is still caught.
           testTimeout: 90_000,
+          // A `beforeAll` that builds and imports a generated SDK does the same work, under the same load.
+          hookTimeout: 90_000,
           include: [
             'tools/**/*.spec.ts',
             'test/support/**/*.spec.ts',
