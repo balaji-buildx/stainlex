@@ -10,6 +10,9 @@ export interface ITypescriptModule {
   typeScriptWriter: TypeScriptWriter;
   /** The formatter the writer uses, for anything else that writes files in the SDK's layout. */
   prettierFormatter: PrettierFormatter;
-  /** The naming service the writer cases names with, for the README, which must case them the same way. */
+  /**
+   * The naming service the writer cases names with, for the README, which must case them the same
+   * way.
+   */
   typeScriptNamingService: TypeScriptNamingService;
 }

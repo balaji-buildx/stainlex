@@ -15,7 +15,9 @@ import { loadAcmeFixture } from './services/acme-fixture.spec-support.js';
 const stubSuffix = 'Stub';
 const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
 
-/** A naming service that marks every camelCase name, so a written name shows which service cased it. */
+/**
+ * A naming service that marks every camelCase name, so a written name shows which service cased it.
+ */
 class StubTypeScriptNamingService extends TypeScriptNamingService {
   /**
    * @param name - the name to case.

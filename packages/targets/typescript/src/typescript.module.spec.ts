@@ -15,7 +15,9 @@ const fixtureDirectory = fileURLToPath(
 );
 const stubSuffix = 'Stub';
 
-/** A naming service that marks every PascalCase name, so a written name shows which service cased it. */
+/**
+ * A naming service that marks every PascalCase name, so a written name shows which service cased it.
+ */
 class StubModelNamingService extends ModelNamingService {
   /**
    * @param name - the name to case.

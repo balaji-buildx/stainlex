@@ -42,12 +42,13 @@ import { createTypeServices } from './typescript-type.module.js';
  *
  * @param modelNamingService - the model naming service the writer's TypeScript naming service
  *   wraps, so type names and the names the writer writes never disagree.
- * @returns the TypeScript writer, its formatter and its naming service. Every service is stateless apart from the
- *   formatter's cached Prettier configuration, so one instance serves the whole run.
+ * @returns the TypeScript writer, its formatter and its naming service. Every service is
+ *   stateless apart from the formatter's cached Prettier configuration, so one instance serves the
+ *   whole run.
  * @remarks
- * A target writer reads only the SDK model it is given at `write` time (architecture v2, goal 2), and
- * its runtime files and Prettier configuration ship in this package. The model naming service is the
- * composition root's single instance.
+ * A target writer reads only the SDK model it is given at `write` time (architecture v2, goal 2),
+ * and its runtime files and Prettier configuration ship in this package. The model naming service
+ * is the composition root's single instance.
  */
 export function createTypescriptModule(modelNamingService: ModelNamingService): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(modelNamingService);
