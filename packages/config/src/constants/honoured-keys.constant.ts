@@ -27,8 +27,8 @@
  * every `resources.*` pattern also matches a sub-resource), a resource's `description`, `custom`,
  * `skip`, `only` and `deprecated`, and a method's object form: `type`, `endpoint`, `to` (an alias),
  * `skip`, `only`, `deprecated` and `document`. The SDK model itself refuses what it reads but cannot
- * build yet: a `webhook_unwrap` method. `models` under a sub-resource are read like a top-level
- * resource's (F7, M1b task 31).
+ * build yet: a `websocket` or `webhook_unwrap` method under `$client`. `models` under a
+ * sub-resource are read like a top-level resource's (F7, M1b task 31).
  *
  * The `websocket` method keys are F14's (M2b task 75): `path`, the three schema URIs,
  * `description` and `summary` (MB-13), and `settings.require_websocket_dependencies` (MB-6). Each
@@ -37,6 +37,11 @@
  * `websocket` method's `endpoint`, `to` and HTTP keys are `Config/KeyNotApplicable` and its
  * `deprecated` and `document` `Config/NotYetHonoured`. `event_name_separator` stays unhonoured: it
  * has no TypeScript meaning (MB-7).
+ *
+ * A `webhook_unwrap` method's keys are F17's (M2b task 79): `event_types`, `webhook_key_opt` in
+ * both forms, `discriminator`, and `description` and `summary` (MB-13), reported on the other
+ * variants as the websocket keys are; a `webhook_unwrap` method's `endpoint`, `to` and HTTP keys
+ * are `Config/KeyNotApplicable` and its `document` `Config/NotYetHonoured`.
  * `resources.*.document` stays unhonoured.
  *
  * The parameter, envelope and accounting keys are F6's (M1a task 19): a method's
@@ -152,6 +157,11 @@ export const honouredKeys: readonly string[] = [
   'resources.*.methods.*.description',
   'resources.*.methods.*.summary',
   'settings.require_websocket_dependencies',
+  'resources.*.methods.*.event_types',
+  'resources.*.methods.*.webhook_key_opt',
+  'resources.*.methods.*.webhook_key_opt.name',
+  'resources.*.methods.*.webhook_key_opt.encoding',
+  'resources.*.methods.*.discriminator',
   'pagination',
   'pagination[].name',
   'pagination[].type',

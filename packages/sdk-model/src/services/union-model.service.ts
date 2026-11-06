@@ -1,9 +1,15 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiSchema, OpenApiEnumMember, OpenApiSchemaNode } from '@stainlex/openapi';
+import type {
+  IOpenApiDiscriminator,
+  IOpenApiSchema,
+  OpenApiEnumMember,
+  OpenApiSchemaNode,
+} from '@stainlex/openapi';
 
 import { isNullSchema } from '../constants/null-schema.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { ILocatedSchemaNode } from '../interfaces/i-located-schema-node.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js';
 import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
@@ -86,6 +92,37 @@ export class UnionModelService {
       return isNullable ? { ...type, isNullable } : type;
     }
     return this.toUnion(schema, variants, isNullable, context);
+  }
+
+  /**
+   * Types schemas that sit apart in the spec as one exclusive union, named and discriminated as a
+   * `oneOf` of them would be, each typed and located where it sits.
+   *
+   * @param entries - the schemas, in variant order, with their locations.
+   * @param discriminator - the discriminator the union is read with, or `undefined` for none.
+   * @param context - the spec, the collector, the declared models and the variant-naming order.
+   * @param builder - types each entry and follows each `$ref` entry.
+   * @returns the union, kept a union even with one variant, never nullable.
+   * @remarks
+   * Used for a webhook-unwrap method's event union (F17), whose variants are the request bodies of
+   * several `webhooks` operations, so no `oneOf` list holds them.
+   */
+  buildLocatedUnion(
+    entries: readonly ILocatedSchemaNode[],
+    discriminator: IOpenApiDiscriminator | undefined,
+    context: ISchemaContext,
+    builder: ISchemaTypeBuilder,
+  ): IUnionTypeReference {
+    const rootWalk: ISchemaWalk = { jsonPointer: '', expandingReferences: [] };
+    const variants = entries.map(({ node, location }, index) => ({
+      ...this.buildVariantSource(node, context, builder.enterChild(rootWalk, ...location), builder),
+      index,
+    }));
+    const schema: IOpenApiSchema = {
+      oneOf: entries.map(({ node }) => node),
+      ...(discriminator === undefined ? {} : { discriminator }),
+    };
+    return this.toUnion(schema, variants, false, context);
   }
 
   /** Counts the entries of a schema's `oneOf`, or else its `anyOf`, `null` ones included. */

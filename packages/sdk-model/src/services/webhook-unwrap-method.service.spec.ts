@@ -1,0 +1,297 @@
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import { describe, expect, it } from 'vitest';
+
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import { WebhookKeyEncoding } from '../enums/webhook-key-encoding.enum.js';
+import type { IWebhookUnwrapMethodModel } from '../interfaces/i-webhook-unwrap-method-model.js';
+import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
+
+/** An event schema whose `type` is the one value `eventType`. */
+const toEventSchemaLines = (name: string, eventType: string): string[] => [
+  `    ${name}:`,
+  '      type: object',
+  '      required: [type]',
+  '      properties:',
+  `        type: { type: string, const: ${eventType} }`,
+  '        id: { type: string }',
+];
+
+/** A webhook operation whose JSON body is a `$ref` to `schemaName`. */
+const toWebhookLines = (key: string, mediaType: string, schemaName: string): string[] => [
+  `  ${key}:`,
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  `          ${mediaType}:`,
+  `            schema: { $ref: '#/components/schemas/${schemaName}' }`,
+  "      responses: { '200': { description: ok } }",
+];
+
+/** A 3.1 spec with one `GET /cards` operation and the webhooks given. */
+const toSpecYaml = (webhookLines: readonly string[]): string =>
+  [
+    'openapi: 3.1.0',
+    'info: { title: Hooks API, version: 1.0.0 }',
+    'paths:',
+    '  /cards:',
+    '    get:',
+    "      responses: { '200': { description: ok } }",
+    ...webhookLines,
+    'components:',
+    '  schemas:',
+    ...toEventSchemaLines('CardCreatedEvent', 'card.created'),
+    ...toEventSchemaLines('CardUpdatedEvent', 'card.updated'),
+    '',
+  ].join('\n');
+
+const twoWebhooksSpecYaml = toSpecYaml([
+  'webhooks:',
+  ...toWebhookLines('cardCreated', 'application/json', 'CardCreatedEvent'),
+  ...toWebhookLines('cardUpdated', 'application/json', 'CardUpdatedEvent'),
+]);
+
+/** A config whose `webhooks` resource declares the method lines given. */
+const toConfigYaml = (
+  methodLines: readonly string[],
+  clientLines: readonly string[] = [],
+): string =>
+  [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    'targets:',
+    '  typescript: { package_name: acme }',
+    'client_settings:',
+    '  opts:',
+    '    webhook_secret: { type: string, nullable: true, read_env: ACME_WEBHOOK_SECRET }',
+    'resources:',
+    ...clientLines,
+    '  cards:',
+    '    methods:',
+    '      list: get /cards',
+    '  webhooks:',
+    '    methods:',
+    ...methodLines,
+    '',
+  ].join('\n');
+
+/** Finds the webhook-unwrap methods of the `webhooks` resource. */
+function listWebhookMethods(build: IInlineBuild): readonly IWebhookUnwrapMethodModel[] {
+  return build.model.resources.find(({ name }) => name === 'webhooks')?.webhookUnwrapMethods ?? [];
+}
+
+/** Finds one webhook-unwrap method by name. */
+function findWebhookMethod(build: IInlineBuild, name: string): IWebhookUnwrapMethodModel {
+  const method = listWebhookMethods(build).find((candidate) => candidate.name === name);
+  if (method === undefined) {
+    throw new Error(`webhooks.${name} was not built`);
+  }
+  return method;
+}
+
+/** Lists the findings of the given codes, as `<code> <severity> <spec pointer or config key path>`. */
+function listFindings(build: IInlineBuild, codes: readonly string[]): string[] {
+  return build.diagnostics
+    .filter(({ code }) => codes.includes(code))
+    .map(
+      ({ code, severity, location }: IDiagnostic) =>
+        `${code} ${severity} ${location.spec?.jsonPointer ?? location.config?.keyPath ?? ''}`,
+    );
+}
+
+/** The variant names and discriminator values of a method's event union. */
+function describeEvent(method: IWebhookUnwrapMethodModel): string[] {
+  return method.event.kind === TypeReferenceKind.union
+    ? method.event.variants.map(
+        ({ name, discriminatorValue }) => `${name}=${String(discriminatorValue)}`,
+      )
+    : [];
+}
+
+const webhookCodes = [
+  'Webhook/OASWebhooksMissing',
+  'Webhook/OperationNotFound',
+  'Webhook/UnsupportedContentType',
+  'ClientOpt/NotFound',
+  'Config/NotYetHonoured',
+  'Config/KeyNotApplicable',
+];
+
+describe('WebhookUnwrapMethodService', () => {
+  it('event_types {card.created: cardCreated} gives a one-variant union', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toConfigYaml([
+        '      unwrap:',
+        '        type: webhook_unwrap',
+        '        event_types: { card.created: cardCreated }',
+        '        discriminator: type',
+        '        webhook_key_opt: webhook_secret',
+        '        description: Verifies and parses a webhook.',
+        '        summary: Unwrap a webhook.',
+      ]),
+    );
+    const unwrap = findWebhookMethod(build, 'unwrap');
+
+    expect(
+      build.diagnostics.filter(({ severity }) => severity !== DiagnosticSeverity.note),
+    ).toEqual([]);
+    expect(describeEvent(unwrap)).toEqual(['CardCreatedEvent=card.created']);
+    expect(unwrap).toMatchObject({
+      discriminator: 'type',
+      key: { optionName: 'webhook_secret', encoding: WebhookKeyEncoding.base64 },
+      description: 'Verifies and parses a webhook.',
+      summary: 'Unwrap a webhook.',
+      deprecation: null,
+      excludedTargets: [],
+      configPointer: 'resources.webhooks.methods.unwrap',
+    });
+  });
+
+  it('empty event_types takes every webhook, and an OpenAPI discriminator object gives its propertyName', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toConfigYaml([
+        '      unwrap:',
+        '        type: webhook_unwrap',
+        '        event_types: {}',
+        '        discriminator: { propertyName: type }',
+      ]),
+    );
+    const unwrap = findWebhookMethod(build, 'unwrap');
+
+    expect(
+      build.diagnostics.filter(({ severity }) => severity !== DiagnosticSeverity.note),
+    ).toEqual([]);
+    expect(describeEvent(unwrap)).toEqual([
+      'CardCreatedEvent=card.created',
+      'CardUpdatedEvent=card.updated',
+    ]);
+    expect(unwrap.discriminator).toBe('type');
+  });
+
+  it('webhook_key_opt {name: webhook_secret, encoding: utf-8} gives a utf8 key', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toConfigYaml([
+        '      unwrap_raw:',
+        '        type: webhook_unwrap',
+        '        webhook_key_opt: { name: webhook_secret, encoding: utf-8 }',
+      ]),
+    );
+
+    expect(
+      build.diagnostics.filter(({ severity }) => severity !== DiagnosticSeverity.note),
+    ).toEqual([]);
+    expect(findWebhookMethod(build, 'unwrap_raw').key).toEqual({
+      optionName: 'webhook_secret',
+      encoding: WebhookKeyEncoding.utf8,
+    });
+  });
+
+  it('null gives key null, as an absent webhook_key_opt does', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toConfigYaml([
+        '      unsafe_unwrap:',
+        '        type: webhook_unwrap',
+        '        webhook_key_opt: null',
+        '      parse_unsafe:',
+        '        type: webhook_unwrap',
+      ]),
+    );
+
+    expect(findWebhookMethod(build, 'unsafe_unwrap').key).toBeNull();
+    expect(findWebhookMethod(build, 'parse_unsafe').key).toBeNull();
+    expect(findWebhookMethod(build, 'parse_unsafe').discriminator).toBeNull();
+  });
+
+  it('a webhook_key_opt naming no client option is ClientOpt/NotFound (Warning) and no key', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toConfigYaml([
+        '      unwrap:',
+        '        type: webhook_unwrap',
+        '        webhook_key_opt: nope',
+      ]),
+    );
+
+    expect(listFindings(build, webhookCodes)).toEqual([
+      'ClientOpt/NotFound warning resources.webhooks.methods.unwrap.webhook_key_opt',
+    ]);
+    expect(findWebhookMethod(build, 'unwrap').key).toBeNull();
+  });
+
+  it('a spec without webhooks is Webhook/OASWebhooksMissing (Error) and the method is left out', async () => {
+    const build = await buildInlineSdkModel(
+      toSpecYaml([]),
+      toConfigYaml(['      unwrap:', '        type: webhook_unwrap']),
+    );
+
+    expect(listFindings(build, webhookCodes)).toEqual([
+      'Webhook/OASWebhooksMissing error resources.webhooks.methods.unwrap',
+    ]);
+    expect(listWebhookMethods(build)).toEqual([]);
+  });
+
+  it('an event_types entry naming no webhook is Webhook/OperationNotFound (Error) and the method is left out', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toConfigYaml([
+        '      unwrap:',
+        '        type: webhook_unwrap',
+        '        event_types: { card.deleted: cardDeleted }',
+      ]),
+    );
+
+    expect(listFindings(build, webhookCodes)).toEqual([
+      'Webhook/OperationNotFound error resources.webhooks.methods.unwrap.event_types["card.deleted"]',
+    ]);
+    expect(listWebhookMethods(build)).toEqual([]);
+  });
+
+  it('a webhook whose body is not JSON is Webhook/UnsupportedContentType (Error) and the method is left out', async () => {
+    const build = await buildInlineSdkModel(
+      toSpecYaml(['webhooks:', ...toWebhookLines('cardCreated', 'text/plain', 'CardCreatedEvent')]),
+      toConfigYaml(['      unwrap:', '        type: webhook_unwrap']),
+    );
+
+    expect(listFindings(build, webhookCodes)).toEqual([
+      'Webhook/UnsupportedContentType error /webhooks/cardCreated/post/requestBody',
+    ]);
+    expect(listWebhookMethods(build)).toEqual([]);
+  });
+
+  it('reports the keys each method type cannot apply, and keeps refusing a webhook method on $client', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toConfigYaml(
+        [
+          '      unwrap:',
+          '        type: webhook_unwrap',
+          '        endpoint: post /cards',
+          '      list:',
+          '        endpoint: get /cards',
+          '        discriminator: type',
+          '        description: Lists cards.',
+          '      list_all: { type: alias, to: list, summary: Lists every card. }',
+        ],
+        ['  $client:', '    methods:', '      unwrap: { type: webhook_unwrap }'],
+      ),
+    );
+
+    expect(listFindings(build, webhookCodes)).toEqual([
+      'Config/NotYetHonoured error resources.$client.methods.unwrap',
+      'Config/KeyNotApplicable error resources.webhooks.methods.unwrap.endpoint',
+      'Config/KeyNotApplicable error resources.webhooks.methods.list.discriminator',
+      'Config/NotYetHonoured error resources.webhooks.methods.list.description',
+      'Config/NotYetHonoured error resources.webhooks.methods.list_all.summary',
+    ]);
+    expect(build.model.client.methods).toEqual([]);
+    expect(
+      build.diagnostics.filter(
+        ({ severity, code }) =>
+          severity === DiagnosticSeverity.error && !webhookCodes.includes(code),
+      ),
+    ).toEqual([]);
+  });
+});

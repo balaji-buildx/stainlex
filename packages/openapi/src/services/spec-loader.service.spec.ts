@@ -434,6 +434,36 @@ describe('SpecLoaderService', () => {
     );
   });
 
+  it('normalises [T, "null"] inside a 3.1 webhook body, as inside paths (F17)', async () => {
+    const { spec, diagnostics } = await load(
+      writeText(
+        'webhook-nullable-31.yaml',
+        [
+          'openapi: 3.1.0',
+          'info: {title: t, version: v}',
+          'webhooks:',
+          '  cardCreated:',
+          '    post:',
+          '      requestBody:',
+          '        content:',
+          '          application/json:',
+          '            schema: {type: [object, "null"], properties: {id: {type: [string, "null"]}}}',
+          '',
+        ].join('\n'),
+      ),
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect(
+      spec?.document.webhooks?.cardCreated?.post?.requestBody?.content?.['application/json']
+        ?.schema,
+    ).toEqual({
+      type: 'object',
+      nullable: true,
+      properties: { id: { type: 'string', nullable: true } },
+    });
+  });
+
   it('reads a BOM-prefixed CRLF file at the same positions as its plain twin', async () => {
     const plain = 'openapi: 3.0.3\ninfo: {title: t, version: v}\npaths:\n  /a:\n    get: {}\n';
     const crlf = `\uFEFF${plain.replaceAll('\n', '\r\n')}`;

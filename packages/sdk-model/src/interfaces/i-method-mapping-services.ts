@@ -1,6 +1,7 @@
 import type { MethodConfigReadService } from '../services/method-config-read.service.js';
 import type { ModelReferenceService } from '../services/model-reference.service.js';
 import type { WebSocketMethodService } from '../services/web-socket-method.service.js';
+import type { WebhookUnwrapMethodService } from '../services/webhook-unwrap-method.service.js';
 
 /**
  * The services the resource tree, the model declarations and the builder each share one instance
@@ -13,4 +14,6 @@ export interface IMethodMappingServices {
   modelReferenceService: ModelReferenceService;
   /** Maps each resource's websocket method and checks the WebSocket dependencies. */
   webSocketMethodService: WebSocketMethodService;
+  /** Maps each `webhook_unwrap` method (F17). */
+  webhookUnwrapMethodService: WebhookUnwrapMethodService;
 }

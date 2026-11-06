@@ -4,8 +4,10 @@ import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnost
 import {
   aliasMethodType,
   httpMethodType,
+  webhookUnwrapMethodType,
   webSocketMethodType,
 } from '../constants/method-type.constant.js';
+import { clientResourceName } from '../constants/reserved-resource-names.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodDeclaration } from '../interfaces/i-method-declaration.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
@@ -13,6 +15,7 @@ import type { IResourceMappingParts } from '../interfaces/i-resource-mapping-par
 import type { IResourceMethods } from '../interfaces/i-resource-methods.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { IWebhookUnwrapMethodModel } from '../interfaces/i-webhook-unwrap-method-model.js';
 
 /**
  * Maps one resource's configured methods onto the spec's endpoints (F6).
@@ -22,8 +25,9 @@ import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-cont
  *   which binds its `endpoint`; an `http` object without one is `Endpoint/NotHttp` (UNCONFIRMED, D38:
  *   F6 says only that `endpoint` is needed).
  * - A `websocket` method (F14) is mapped by `WebSocketMethodService`, beside the bound methods.
- * - A `webhook_unwrap` method (F17) is `Config/NotYetHonoured` (Error) and left out, so no target
- *   writes a method it cannot.
+ * - A `webhook_unwrap` method (F17) is mapped by `WebhookUnwrapMethodService`, beside the bound
+ *   methods; under `$client`, whose client model has no place for one, it is
+ *   `Config/NotYetHonoured` (Error) and left out, so no target writes a method it cannot.
  * - An `alias` method (`to`) is resolved after every other method, by `AliasMethodMappingService`.
  * - `to` on an `http` method can never apply: `Config/KeyNotApplicable` (Error, D49); nor can a
  *   websocket key, and its `description` and `summary` are not honoured yet (MB-13).
@@ -43,8 +47,8 @@ export class ResourceMappingService {
    *
    * @param scope - the resource: its key tokens, config, type prefix and excluded targets.
    * @param context - the build context.
-   * @returns the methods that could be bound, in the config's source order, and its websocket
-   *   method.
+   * @returns the methods that could be bound, in the config's source order, its websocket
+   *   method and its webhook-unwrap methods.
    */
   mapMethods(scope: IResourceScope, context: ISdkModelBuildContext): IResourceMethods {
     const methods = this.listDeclarations(scope, context);
@@ -67,7 +71,29 @@ export class ResourceMappingService {
         methods,
         context,
       ),
+      webhookUnwrapMethods: this.mapWebhookUnwrapMethods(scope, methods, context),
     };
+  }
+
+  /**
+   * Maps the `webhook_unwrap` methods of a resource that is not `$client` (F17).
+   *
+   * @returns the methods an Error does not leave out, in the config's source order; none for
+   *   `$client`, whose webhook-unwrap methods `mapNonAliasMethod` refuses.
+   */
+  private mapWebhookUnwrapMethods(
+    scope: IResourceScope,
+    methods: readonly IMethodDeclaration[],
+    context: ISdkModelBuildContext,
+  ): IWebhookUnwrapMethodModel[] {
+    if (scope.keyTokens[1] === clientResourceName) {
+      return [];
+    }
+    return methods
+      .filter(({ declaration }) => declaration.type === webhookUnwrapMethodType)
+      .flatMap(
+        (method) => this.parts.webhookUnwrapMethodService.mapMethod(scope, method, context) ?? [],
+      );
   }
 
   /**
@@ -101,9 +127,10 @@ export class ResourceMappingService {
   }
 
   /**
-   * Maps one method that is not an alias: binds an `http` method, refuses a `webhook_unwrap` one,
-   * and returns `null` for an alias, which is mapped second, and for a `websocket` one, which
-   * `WebSocketMethodService` maps.
+   * Maps one method that is not an alias: binds an `http` method, refuses a `$client`
+   * `webhook_unwrap` one, and returns `null` for an alias, which is mapped second, for a
+   * `websocket` one, which `WebSocketMethodService` maps, and for any other `webhook_unwrap` one,
+   * which `WebhookUnwrapMethodService` maps.
    */
   private mapNonAliasMethod(
     scope: IResourceScope,
@@ -117,7 +144,7 @@ export class ResourceMappingService {
       return null;
     }
     if (type !== httpMethodType) {
-      this.reportUnhonouredType(type, location, context);
+      this.reportUnhonouredType(scope, type, location, context);
       return null;
     }
     this.reportIgnoredKeys(methodTokens, declaration, context);
@@ -202,17 +229,22 @@ export class ResourceMappingService {
   }
 
   /**
-   * Reports a `webhook_unwrap` (F17) method, which is not generated yet.
+   * Reports a `webhook_unwrap` (F17) method under `$client`, which is not generated yet; any other
+   * is mapped by `WebhookUnwrapMethodService`.
    */
   private reportUnhonouredType(
+    scope: IResourceScope,
     type: string,
     location: IDiagnosticLocation,
     context: ISdkModelBuildContext,
   ): void {
+    if (scope.keyTokens[1] !== clientResourceName) {
+      return;
+    }
     context.collector.add({
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
-      message: `${location.config?.keyPath ?? 'The method'} is a ${type} method, which is not honoured yet (F17), so it is not generated.`,
+      message: `${location.config?.keyPath ?? 'The method'} is a ${type} method, which is not honoured yet under $client (F17), so it is not generated.`,
       location,
       target: null,
       fix: null,

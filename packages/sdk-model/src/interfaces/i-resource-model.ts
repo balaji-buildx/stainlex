@@ -1,6 +1,7 @@
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IMethodModel } from './i-method-model.js';
 import type { IWebSocketMethodModel } from './i-web-socket-method-model.js';
+import type { IWebhookUnwrapMethodModel } from './i-webhook-unwrap-method-model.js';
 
 /**
  * One resource of the SDK, such as `client.accounts` or the sub-resource `client.accounts.cards`
@@ -34,4 +35,9 @@ export interface IResourceModel {
    * implementation for it (F6, F37).
    */
   isCustom: boolean;
+  /**
+   * The `type: webhook_unwrap` methods (F17), in the config's source order. A method left out with
+   * an Error (no `webhooks`, a missing operation, a body that is not JSON) is not listed.
+   */
+  webhookUnwrapMethods: readonly IWebhookUnwrapMethodModel[];
 }

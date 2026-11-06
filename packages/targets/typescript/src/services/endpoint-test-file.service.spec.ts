@@ -188,6 +188,7 @@ function buildThingsModel(
     excludedTargets: [],
     deprecation: null,
     isCustom: false,
+    webhookUnwrapMethods: [],
   };
   return { model: { ...acme, resources: [resource], models }, resource };
 }

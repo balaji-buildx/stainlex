@@ -5,6 +5,7 @@ import type { EndpointAccountingService } from '../services/endpoint-accounting.
 import type { MethodBindingService } from '../services/method-binding.service.js';
 import type { MethodConfigReadService } from '../services/method-config-read.service.js';
 import type { WebSocketMethodService } from '../services/web-socket-method.service.js';
+import type { WebhookUnwrapMethodService } from '../services/webhook-unwrap-method.service.js';
 
 /**
  * The services the resource-mapping service runs.
@@ -26,4 +27,6 @@ export interface IResourceMappingParts {
   aliasMethodMappingService: AliasMethodMappingService;
   /** Maps each resource's websocket method (F14). */
   webSocketMethodService: WebSocketMethodService;
+  /** Maps each `webhook_unwrap` method (F17). */
+  webhookUnwrapMethodService: WebhookUnwrapMethodService;
 }

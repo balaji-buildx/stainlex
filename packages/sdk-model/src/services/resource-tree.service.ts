@@ -111,16 +111,17 @@ export class ResourceTreeService {
       subresourceTokens,
       context,
     );
-    const { methods, webSocketMethod } = this.resourceMappingService.mapMethods(
-      {
-        keyTokens,
-        config,
-        typePrefix: this.resolveTypePrefix(keyTokens, config, context),
-        excludedTargets,
-        droppedMethodNames: conflictingNames,
-      },
-      context,
-    );
+    const { methods, webSocketMethod, webhookUnwrapMethods } =
+      this.resourceMappingService.mapMethods(
+        {
+          keyTokens,
+          config,
+          typePrefix: this.resolveTypePrefix(keyTokens, config, context),
+          excludedTargets,
+          droppedMethodNames: conflictingNames,
+        },
+        context,
+      );
     return {
       name: keyTokens.at(-1) ?? '',
       description: config?.description ?? null,
@@ -136,6 +137,7 @@ export class ResourceTreeService {
       excludedTargets,
       deprecation: this.targetAttributeService.resolveDeprecation(config?.deprecated),
       isCustom: config?.custom === true,
+      webhookUnwrapMethods,
     };
   }
 

@@ -51,8 +51,8 @@ export class OpenApiNormaliserService {
 
   /**
    * Normalises every schema the typed subset reaches: component schemas, and the schemas of
-   * parameters, request bodies and responses, both inline and under `components.parameters`,
-   * `requestBodies` and `responses`.
+   * parameters, request bodies and responses (of `paths` and of the 3.1 `webhooks` alike), both
+   * inline and under `components.parameters`, `requestBodies` and `responses`.
    *
    * @param document - a validated document.
    * @returns a new document with `[T, "null"]` replaced by `T` and `nullable: true`, and without
@@ -63,6 +63,11 @@ export class OpenApiNormaliserService {
     const normalised: IOpenApiDocument = { ...document };
     if (document.paths !== undefined) {
       normalised.paths = this.mapRecord(this.withoutExtensions(document.paths), (pathItem) =>
+        this.normalisePathItem(pathItem),
+      );
+    }
+    if (document.webhooks !== undefined) {
+      normalised.webhooks = this.mapRecord(this.withoutExtensions(document.webhooks), (pathItem) =>
         this.normalisePathItem(pathItem),
       );
     }

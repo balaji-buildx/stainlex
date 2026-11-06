@@ -51,6 +51,7 @@ import { SpecBindingService } from './services/spec-binding.service.js';
 import { SpecReachabilityService } from './services/spec-reachability.service.js';
 import { WebSocketEventService } from './services/web-socket-event.service.js';
 import { WebSocketMethodService } from './services/web-socket-method.service.js';
+import { WebhookUnwrapMethodService } from './services/webhook-unwrap-method.service.js';
 
 /**
  * Wires the sdk-model package: constructs its services and hands them to the composition root.
@@ -76,16 +77,17 @@ export function createSdkModelModule(
     shared;
   const specReachabilityService = new SpecReachabilityService(specPointerService);
   const extensionValueService = new ExtensionValueService(openapiModule.referenceResolverService);
+  const endpointShapeService = new EndpointShapeService(
+    specPointerService,
+    openapiModule.referenceResolverService,
+    schemaDiagnosticService,
+  );
   const endpointAccountingService = new EndpointAccountingService(
     specPointerService,
     keyPathService,
-    new EndpointShapeService(
-      specPointerService,
-      openapiModule.referenceResolverService,
-      schemaDiagnosticService,
-    ),
+    endpointShapeService,
   );
-  const mapping = createMethodMappingServices(openapiModule, shared);
+  const mapping = createMethodMappingServices(openapiModule, shared, endpointShapeService);
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
     endpointAccountingService,
@@ -127,15 +129,17 @@ export function createSdkModelModule(
 
 /**
  * Wires the services more than one part shares an instance of: a method's config reading, a schema
- * URI's resolution and the websocket mapping (F6, F7, F14).
+ * URI's resolution, and the websocket and webhook-unwrap mapping (F6, F7, F14, F17).
  *
  * @param openapiModule - the openapi services: the JSONPath service and the reference resolver.
  * @param shared - the shared services.
+ * @param endpointShapeService - follows a webhook operation's request body, as an endpoint's.
  * @returns the method-mapping services.
  */
 function createMethodMappingServices(
   openapiModule: IOpenapiModule,
   shared: ISdkModelSharedServices,
+  endpointShapeService: EndpointShapeService,
 ): IMethodMappingServices {
   const { keyPathService, specPointerService } = shared;
   const modelReferenceService = new ModelReferenceService(
@@ -160,7 +164,19 @@ function createMethodMappingServices(
       unionModelService: shared.unionModelService,
     }),
   );
-  return { modelReferenceService, methodConfigReadService, webSocketMethodService };
+  const webhookUnwrapMethodService = new WebhookUnwrapMethodService({
+    keyPathService,
+    specPointerService,
+    endpointShapeService,
+    typeReferenceService: shared.typeReferenceService,
+    methodConfigReadService,
+  });
+  return {
+    modelReferenceService,
+    methodConfigReadService,
+    webSocketMethodService,
+    webhookUnwrapMethodService,
+  };
 }
 
 /**
@@ -175,7 +191,11 @@ function createMethodMappingServices(
 function createResourceTreeService(
   shared: ISdkModelSharedServices,
   endpointAccountingService: EndpointAccountingService,
-  { methodConfigReadService, webSocketMethodService }: IMethodMappingServices,
+  {
+    methodConfigReadService,
+    webSocketMethodService,
+    webhookUnwrapMethodService,
+  }: IMethodMappingServices,
 ): ResourceTreeService {
   const { keyPathService, modelNamingService, specPointerService, typeReferenceService } = shared;
   const methodBindingService = new MethodBindingService({
@@ -227,6 +247,7 @@ function createResourceTreeService(
       methodConfigReadService,
       aliasMethodMappingService: new AliasMethodMappingService(methodConfigReadService),
       webSocketMethodService,
+      webhookUnwrapMethodService,
     }),
   );
 }

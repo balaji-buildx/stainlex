@@ -110,4 +110,6 @@ export enum UnwritableShapeKind {
   testValue = 'testValue',
   /** A resource's WebSocket method (F14), whose classes the writer does not write yet. */
   webSocketMethod = 'webSocketMethod',
+  /** A `type: webhook_unwrap` method (F17), written from task 80. */
+  webhookUnwrapMethod = 'webhookUnwrapMethod',
 }

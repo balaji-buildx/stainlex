@@ -1,4 +1,4 @@
-import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
+import type { IOpenApiDiscriminator, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import {
   hasOwnFields,
@@ -9,6 +9,7 @@ import {
 } from '../constants/schema-shape.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
+import type { ILocatedSchemaNode } from '../interfaces/i-located-schema-node.js';
 import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -17,6 +18,7 @@ import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.js';
+import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
 
 /**
  * Turns spec schemas into SDK-model type references (F7): the one place a schema walk recurses.
@@ -110,6 +112,22 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       );
     }
     return this.parts.objectModelService.buildObject(schema, context, walk, this);
+  }
+
+  /**
+   * Builds one exclusive union of schemas that sit apart in the spec, each typed where it sits.
+   *
+   * @param entries - the schemas, in variant order, with their locations.
+   * @param discriminator - the discriminator the union is read with, or `undefined` for none.
+   * @param context - the spec, the collector, the declared models and the variant-naming order.
+   * @returns the union, kept a union even with one variant (`UnionModelService.buildLocatedUnion`).
+   */
+  buildLocatedUnion(
+    entries: readonly ILocatedSchemaNode[],
+    discriminator: IOpenApiDiscriminator | undefined,
+    context: ISchemaContext,
+  ): IUnionTypeReference {
+    return this.parts.unionModelService.buildLocatedUnion(entries, discriminator, context, this);
   }
 
   /**
