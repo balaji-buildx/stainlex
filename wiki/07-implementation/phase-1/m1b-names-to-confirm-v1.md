@@ -311,3 +311,15 @@ T14 reuses Stainless's catalogued `Method/RequestBodyNotSupported` (user ruling 
 
 **Confirmed (2026-11-06).** The user kept `Unsupported/NotKeyword` and `Schema/SiblingKeywordNotApplied`, and
 accepted every internal name and literal test value in this section as listed.
+
+## Benchmark fix names, D6 (2026-11-06)
+
+The last benchmark fix round (a `readOnly` only on a `$ref` target, and a `not` over `anyOf` alternatives) added:
+
+- `@stainlex/openapi`: `listForbiddenPropertySets`, which replaces the exported `isForbiddenPropertySet` listed
+  above (that name is now a private type guard in the same file), the private guard `isForbiddenAlternatives`,
+  the constant `forbiddenAlternativesKeys`, and the interfaces `IForbiddenPropertySetSchema` and
+  `IForbiddenAlternativesSchema`.
+- `@stainlex/artefacts`: `MockSpecFileService.dropTargetReadOnlyMarkers`.
+
+**Confirmed (2026-11-06).** The user accepted all of these names as listed.
