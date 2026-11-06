@@ -56,3 +56,21 @@ tables, and the foundation's inline lines for tasks 2–6). Names that only rest
 
 The user accepted all names as listed. They are recorded in the [decision log, M2](../../06-decisions/decision-log-phase-1-m2.md)
 with D79–D84; where a row lists alternatives, the proposed name stands.
+
+## Names added during the foundation tasks (2026-11-06)
+
+Names the foundation implementers added (tasks 2–9) beyond the plans:
+
+- Composition helpers: `createTypeReferenceService`, `createResourceFileParts`, `createTestValueParts`,
+  `createProcessControls`, `createSpecLoaderParts`; the second TypeScript module file `typescript-type.module.ts`.
+- Interfaces: `ITypeServices`, `IResourceServices`, `IClientModelParts`, `IClientClassParts`.
+- Test setup: the Vitest project `unit-process`, the constant `processSpecs`, the spec
+  `prism-launch.acceptance.spec.ts`; the exception `MissingTargetWriterException`.
+- Skip and deprecation (task 9): `ComponentUseService` (`recordParameterSchema`, `findContentMediaType`,
+  `readParameterUse`); walk sets `collapsedVariantPointers`, `parameterContentSchemaPointers`, `allOfOwnerKinds`,
+  `pathParameterSchemaPointers`; `NormalizerService.reportMergedUseExtensions` and `isDroppedEffect`;
+  `ExtensionScopeService.isUnreadSite`; the constant `useExtensionNames` in `target-inclusion-extensions.constant.ts`;
+  `IExtensionScanContext.reportedSchemaFindings`.
+- Path parameters (task 7): `PathParameterShapeService.describeComposition`.
+
+**Confirmed (2026-11-06).** The user accepted all of these names as listed.
