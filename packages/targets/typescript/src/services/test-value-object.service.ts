@@ -310,6 +310,9 @@ export class TestValueObjectService {
         return [];
       }
       const source = objectVariantService.mergeVariant(part.source, part.unionIndex, variant.type);
+      if (source === null) {
+        return [];
+      }
       const variantDiscriminator =
         discriminator ??
         testValueVariantService.toDiscriminator(part.union, variant.discriminatorValue);

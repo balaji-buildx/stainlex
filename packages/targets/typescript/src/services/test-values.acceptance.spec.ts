@@ -191,6 +191,17 @@ describe('test values that respect the spec (F35, D41)', () => {
   });
 });
 
+describe('an allOf of two group-or-leaf unions, one of them recursive (D5 fix round, live-tail)', () => {
+  it('never merges a group variant with a leaf variant, whose kind constants conflict, and the test compiles', async () => {
+    const { unwritableShapes, files } = await buildFixture('recursive-intersection-test-values');
+    const test = files.find((file) => file.path === 'tests/api-resources/tail.test.ts')?.content;
+
+    expect(unwritableShapes).toEqual([]);
+    expect(test).not.toMatch(/kind: 'group',[^{}]*key: 'key'/);
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+});
+
 describe('keywords beside a lone allOf or a union of shared types, under normalizer V2 (T2, D2 I4)', () => {
   it('requires the sibling required names of a shared type or a declared model variant, and keeps their types', async () => {
     const { unwritableShapes, files } = await buildFixture('sibling-required-v2');

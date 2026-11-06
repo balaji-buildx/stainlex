@@ -1,0 +1,14 @@
+# A body whose list items are an allOf of a recursive group-or-leaf union and a second group-or-leaf
+# union (the benchmark's live-tail filters, D5 fix round). A value must not merge a group variant of
+# one union with the leaf variant of the other: their `kind` constants cannot both hold.
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+targets:
+  typescript:
+    package_name: acme
+resources:
+  tail:
+    methods:
+      create: post /tail

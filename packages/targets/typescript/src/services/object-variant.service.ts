@@ -49,25 +49,18 @@ export class ObjectVariantService {
    * - both sets of object keywords, the strictest count of each winning; a name one side requires
    *   but does not declare, which the other side declares, is a required property, no longer
    *   undeclared.
+   *
+   * `null` when the object and the variant share a property no value can satisfy, which either
+   * requires (`mergeProperties`): the variant is not an option of the object's value.
    */
   mergeVariant(
     source: IComposedTypeSource,
     unionIndex: number,
     variant: IObjectTypeReference,
-  ): IComposedTypeSource {
-    const properties: IPropertyModel[] = [...variant.properties];
-    for (const own of source.properties) {
-      const index = properties.findIndex(({ wireName }) => wireName === own.wireName);
-      const shadowed = properties[index];
-      if (shadowed === undefined) {
-        properties.push(own);
-      } else {
-        properties[index] = {
-          ...own,
-          type: this.intersectTypes(own.type, shadowed.type),
-          isRequired: own.isRequired || shadowed.isRequired,
-        };
-      }
+  ): IComposedTypeSource | null {
+    const properties = this.mergeProperties(variant.properties, source.properties);
+    if (properties === null) {
+      return null;
     }
     const combined = this.combineConstraints(source.objectConstraints, variant.objectConstraints);
     const declaredNames = properties.map(({ wireName }) => wireName);
@@ -91,6 +84,71 @@ export class ObjectVariantService {
               undeclaredRequired: undeclared.filter((name) => !declaredNames.includes(name)),
             },
     };
+  }
+
+  /**
+   * Merges the object's own properties into the variant's, as `mergeVariant` describes.
+   *
+   * @param variantProperties - the variant's properties, which come first.
+   * @param ownProperties - the object's own properties.
+   * @returns the merged properties, or `null` when a shared property is required and its two types
+   *   have no value in common (`hasNoCommonValue`). Such a property that neither side requires is
+   *   left out, as no value of it satisfies both.
+   * @remarks
+   * Found by the live-tail filters (D5 fix round): a group variant, `kind: 'group'`, merged with a
+   * leaf variant, `kind: 'filter'`, gave a test value of a type TypeScript reduces to `never`, so
+   * the leaf's fields were excess properties and the SDK's tests did not compile.
+   */
+  private mergeProperties(
+    variantProperties: readonly IPropertyModel[],
+    ownProperties: readonly IPropertyModel[],
+  ): IPropertyModel[] | null {
+    const properties: IPropertyModel[] = [...variantProperties];
+    for (const own of ownProperties) {
+      const index = properties.findIndex(({ wireName }) => wireName === own.wireName);
+      const shadowed = properties[index];
+      if (shadowed === undefined) {
+        properties.push(own);
+      } else if (!this.hasNoCommonValue(own.type, shadowed.type)) {
+        properties[index] = {
+          ...own,
+          type: this.intersectTypes(own.type, shadowed.type),
+          isRequired: own.isRequired || shadowed.isRequired,
+        };
+      } else if (own.isRequired || shadowed.isRequired) {
+        return null;
+      } else {
+        properties.splice(index, 1);
+      }
+    }
+    return properties;
+  }
+
+  /**
+   * Whether two types of one property have no value in common: both are enums or constants whose
+   * values do not overlap, and `null` is not valid for both.
+   *
+   * @param own - the object's type of the property.
+   * @param variant - the variant's type of the property.
+   * @returns `true` when no value satisfies both.
+   */
+  private hasNoCommonValue(own: TypeReference, variant: TypeReference): boolean {
+    const ownValues = this.listLiteralValues(own);
+    const variantValues = this.listLiteralValues(variant);
+    return (
+      ownValues !== null &&
+      variantValues !== null &&
+      !(own.isNullable && variant.isNullable) &&
+      !ownValues.some((value) => variantValues.includes(value))
+    );
+  }
+
+  /** Lists the values an enum or a constant allows, or `null` for any other type. */
+  private listLiteralValues(type: TypeReference): ReadonlyArray<string | number | boolean> | null {
+    if (type.kind === TypeReferenceKind.enum) {
+      return type.members.map(({ value }) => value);
+    }
+    return type.kind === TypeReferenceKind.constant ? [type.value] : null;
   }
 
   /**
