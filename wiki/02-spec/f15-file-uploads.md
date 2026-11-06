@@ -154,6 +154,16 @@ No source settles them, so each is UNCONFIRMED:
 - **A multipart body with no schema** is `Method/InvalidBinaryUpload` (Error), and the method is left
   out. A schema-less JSON body is different: it becomes one `unknown` parameter (M2-Q46).
 
+**Contract 2 amendment** (2026-11-07, M2b task 68). This narrows contract 2's last sentence; that text
+stays as written above. The TypeScript runtime types a file that nothing types as
+`application/octet-stream`. That covers a file whose value, explicit options and source (a `Blob` type,
+a `Response` `Content-Type`, the first typed chunk of a stream) carry no media type. Its name still
+falls back to `unknown_file`. The runtime sets the type in `makeFile` (`internal/uploads.ts`), so the
+part's type no longer depends on the runtime's form encoder. This is the task 68 pin (M2-Q19). The
+Anthropic SDK sets no media type of its own here (`AN-M2b 1`), so what Stainless itself sends is
+UNCONFIRMED. A binary request body with an untyped file is unaffected on the wire, because the method's
+`Content-Type` header wins over the file's own type (MB-3).
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),
