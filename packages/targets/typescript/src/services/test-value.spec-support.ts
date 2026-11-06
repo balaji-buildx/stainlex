@@ -14,6 +14,7 @@ import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
 import { ObjectVariantService } from './object-variant.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
+import { TestValueOmissionService } from './test-value-omission.service.js';
 import { TestValueVariantService } from './test-value-variant.service.js';
 import { TestValueEntryService } from './test-value-entry.service.js';
 import { TestValueMatchService } from './test-value-match.service.js';
@@ -48,6 +49,7 @@ export const testValueParts: ITestValueParts = {
     new TestValueMatchService(testTypePositionService, new ScalarMatchService(patternValueService)),
     new TestValueCandidateService(scalarValueService, testTypePositionService),
   ),
+  testValueOmissionService: new TestValueOmissionService(),
 };
 
 /** The test-value writer under test. */

@@ -2,6 +2,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { ITargetCheckCommand } from '../interfaces/i-target-check-command.js';
+import type { ITargetWarning } from '../interfaces/i-target-warning.js';
 import type { ITargetWriterContext } from '../interfaces/i-target-writer-context.js';
 import type { IUnwritableShape } from '../interfaces/i-unwritable-shape.js';
 
@@ -37,6 +38,14 @@ export interface ITargetWriter {
    *   model this target reads: a model field is written or listed here, never dropped.
    */
   findUnwritableShapes(model: ISdkModel): readonly IUnwritableShape[];
+  /**
+   * Lists the Warnings this writer raises about what it writes, so core reports each one at the
+   * SDK-model stage, in `lint` and `build` alike. A warning never stops the target from being built.
+   *
+   * @param model - the SDK model.
+   * @returns the warnings, in model order, each once.
+   */
+  findWarnings(model: ISdkModel): readonly ITargetWarning[];
   /**
    * Produces the SDK's files.
    *

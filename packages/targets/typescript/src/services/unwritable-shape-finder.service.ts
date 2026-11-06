@@ -7,7 +7,11 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type ITargetWarning,
+  type IUnwritableShape,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
@@ -48,18 +52,9 @@ export class UnwritableShapeFinderService {
       TypePosition.response,
       model.models,
     );
-    const methodShapes = [
-      ...locations.flatMap(({ names, resource }) =>
-        resourceLayoutService
-          .listWrittenMethods(resource.methods)
-          .flatMap((method) =>
-            this.listMethodShapes(names.join('.'), method, model, responseScope),
-          ),
-      ),
-      ...resourceLayoutService
-        .listWrittenMethods(model.client.methods)
-        .flatMap((method) => this.listMethodShapes('client', method, model, responseScope)),
-    ];
+    const methodShapes = this.flatMapWrittenMethods(model, (ownerPath, method) =>
+      this.listMethodShapes(ownerPath, method, model, responseScope),
+    );
     const writtenModels = model.models.filter(
       ({ excludedTargets }) => !excludedTargets.includes(typescriptTarget),
     );
@@ -79,6 +74,42 @@ export class UnwritableShapeFinderService {
       seen.add(key);
       return isNew;
     });
+  }
+
+  /**
+   * Lists the Warnings the generated tests raise: the `Test/ValueOmitted` of each written method's
+   * tests (T11, D4).
+   *
+   * @param model - the SDK model.
+   * @returns the warnings, each written method in layout order (the client's last).
+   */
+  findWarnings(model: ISdkModel): ITargetWarning[] {
+    return this.flatMapWrittenMethods(model, (ownerPath, method) =>
+      this.parts.endpointTestFileService.listTestWarnings(ownerPath, method, model),
+    );
+  }
+
+  /**
+   * Runs `list` over each written method, the resources' in layout order and then the client's,
+   * with the dotted resource path it is on, or `client`, and joins what it lists.
+   */
+  private flatMapWrittenMethods<TItem>(
+    model: ISdkModel,
+    list: (ownerPath: string, method: IMethodModel) => TItem[],
+  ): TItem[] {
+    const { resourceLayoutService } = this.parts;
+    return [
+      ...resourceLayoutService
+        .listWrittenResources(model)
+        .flatMap(({ names, resource }) =>
+          resourceLayoutService
+            .listWrittenMethods(resource.methods)
+            .flatMap((method) => list(names.join('.'), method)),
+        ),
+      ...resourceLayoutService
+        .listWrittenMethods(model.client.methods)
+        .flatMap((method) => list('client', method)),
+    ];
   }
 
   /** Lists a missing package name, which the generated tests import (G47-I3). */

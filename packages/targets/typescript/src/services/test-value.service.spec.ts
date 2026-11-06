@@ -512,7 +512,8 @@ describe('TestValueService', () => {
       ];
 
       expect(
-        service.renderComposedEntries(models, ['name'], { ...base(), includesOptional: true }),
+        service.renderComposedEntries(models, ['name'], { ...base(), includesOptional: true })
+          .result,
       ).toEqual(["nickname: 'nickname'"]);
     });
   });

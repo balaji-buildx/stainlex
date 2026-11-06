@@ -14,8 +14,12 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueRenderer } from '../interfaces/i-test-value-renderer.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
@@ -60,12 +64,35 @@ export class TestValueService implements ITestValueRenderer {
    * @param name - the property or parameter the value is for, which a string takes as its text.
    * @param context - whether optional fields are filled, the SDK model, and the models in progress.
    * @returns the value as TypeScript, or `null` when the type cannot hold a finite value, in which
-   *   case the property is left out.
+   *   case the property is left out, or when a value with no valid derivation blocks it (D4).
    * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
    */
   renderValue(type: TypeReference, name: string, context: ITestValueContext): string | null {
+    return this.renderPrunedValue(type, name, context).result;
+  }
+
+  /**
+   * Derives a value for a type, takes out what has no valid derivation
+   * (`TestValueOmissionService.pruneValue`, T11), and writes what is left as TypeScript.
+   *
+   * @param type - the type to give a value.
+   * @param name - the property or parameter the value is for, which a string takes as its text.
+   * @param context - whether optional fields are filled, the SDK model, and the models in progress.
+   * @returns the value as TypeScript, or `null` when the type cannot hold a finite value or a value
+   *   with no derivation blocks it; the optional entries left out; the values that block it.
+   * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
+   */
+  renderPrunedValue(
+    type: TypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): ITestValueOutcome<string | null> {
     const value = this.deriveValue(type, name, context);
-    return value === null ? null : this.writeValue(value);
+    if (value === null) {
+      return { result: null, leftOut: [], blocking: [] };
+    }
+    const outcome = this.parts.testValueOmissionService.pruneValue(value);
+    return { ...outcome, result: outcome.result === null ? null : this.writeValue(outcome.result) };
   }
 
   /**
@@ -154,29 +181,35 @@ export class TestValueService implements ITestValueRenderer {
    * @param ownWireNames - the params object's own fields, which a composed model's field of the
    *   same name yields to, so no key is written twice.
    * @param context - whether optional fields are filled, the SDK model, and the models in progress.
-   * @returns one `key: value` entry per field, in composition order.
+   * @returns one `key: value` entry per field, in composition order, with what has no valid
+   *   derivation taken out as an object's entries are (`TestValueOmissionService.pruneObject`, T11).
    */
   renderComposedEntries(
     composedModels: readonly IModelTypeReference[],
     ownWireNames: readonly string[],
     context: ITestValueContext,
-  ): string[] {
-    const { typeScriptNamingService } = this.parts;
+  ): ITestValueOutcome<string[]> {
+    const { typeScriptNamingService, testValueOmissionService } = this.parts;
     const ownKeys = ownWireNames.map((name) => typeScriptNamingService.toPropertyKey(name));
-    return this.testValueObjectService
+    const entries = this.testValueObjectService
       .collectComposedEntries(composedModels, this.toScope(context))
-      .map(({ wireName, value }) => ({
-        key: typeScriptNamingService.toPropertyKey(wireName),
-        value,
-      }))
-      .filter(({ key }) => !ownKeys.includes(key))
-      .map(({ key, value }) => `${key}: ${this.writeValue(value)}`);
+      .filter(({ wireName }) => !ownKeys.includes(typeScriptNamingService.toPropertyKey(wireName)));
+    const outcome = testValueOmissionService.pruneObject({ kind: TestValueKind.object, entries });
+    return {
+      ...outcome,
+      result: (outcome.result?.entries ?? []).map(
+        ({ wireName, value }) =>
+          `${typeScriptNamingService.toPropertyKey(wireName)}: ${this.writeValue(value)}`,
+      ),
+    };
   }
 
   /**
    * Writes a structured value as TypeScript: a scalar as its literal, a list as `[a, b]`, an object
    * as `{ key: value, … }` with each wire name cased as a property key, `{}` with no entry, and an
    * ambiguous value as the value it holds.
+   *
+   * @throws UnwritableSdkModelException for a value with no derivation, which is pruned first.
    */
   private writeValue(value: TestValue): string {
     switch (value.kind) {
@@ -193,6 +226,12 @@ export class TestValueService implements ITestValueRenderer {
       }
       case TestValueKind.ambiguous:
         return this.writeValue(value.value);
+      case TestValueKind.omitted:
+        throw new UnwritableSdkModelException(
+          typescriptTarget,
+          `a test value for ${value.name}`,
+          'a value with no derivation is pruned before it is written, so reaching it is a bug',
+        );
     }
   }
 

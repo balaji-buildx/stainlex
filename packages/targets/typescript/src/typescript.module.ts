@@ -32,6 +32,7 @@ import { ScalarCompositionService } from './services/scalar-composition.service.
 import { ScalarValueService } from './services/scalar-value.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import { TestValueObjectService } from './services/test-value-object.service.js';
+import { TestValueOmissionService } from './services/test-value-omission.service.js';
 import { TestValueVariantService } from './services/test-value-variant.service.js';
 import { TestValueEntryService } from './services/test-value-entry.service.js';
 import { TestValueMatchService } from './services/test-value-match.service.js';
@@ -270,6 +271,7 @@ function createTypeServices(
       new TestValueMatchService(typePositionService, new ScalarMatchService(patternValueService)),
       new TestValueCandidateService(scalarValueService, typePositionService),
     ),
+    testValueOmissionService: new TestValueOmissionService(),
   };
   return [
     typeDeclarationService,

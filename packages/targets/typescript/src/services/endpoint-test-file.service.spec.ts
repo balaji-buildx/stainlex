@@ -237,6 +237,7 @@ describe('EndpointTestFileService', () => {
     objectVariantService: new ObjectVariantService(),
     testValueEntryService: sharedTestValueParts.testValueEntryService,
     testValueVariantService: sharedTestValueParts.testValueVariantService,
+    testValueOmissionService: sharedTestValueParts.testValueOmissionService,
   };
   const service = new EndpointTestFileService(
     typeScriptNamingService,

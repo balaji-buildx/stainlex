@@ -200,7 +200,11 @@ export class TestValueVariantService {
     return { typeScope: scope.typeScope, enteredModels: [], isCoerced: scope.isCoerced };
   }
 
-  /** Derives one option against a scratch findings collector that records nothing real. */
+  /**
+   * Derives one option against a scratch findings collector that records nothing real. An option
+   * that records a `testValue` refusal, or whose value has no valid derivation (T11), is refused, so
+   * a union takes its next variant (T2).
+   */
   private probe(option: IVariantOption, name: string, scope: ITestValueScope): IVariantProbe {
     const findings: ITestValueFindings = {
       shapes: [],
@@ -208,7 +212,9 @@ export class TestValueVariantService {
       specPointer: scope.findings?.specPointer ?? null,
     };
     const value = option.derive({ ...scope, findings });
-    const isRefused = findings.shapes.some(({ kind }) => kind === UnwritableShapeKind.testValue);
+    const isRefused =
+      value?.kind === TestValueKind.omitted ||
+      findings.shapes.some(({ kind }) => kind === UnwritableShapeKind.testValue);
     return { value, shapes: findings.shapes, isRefused };
   }
 

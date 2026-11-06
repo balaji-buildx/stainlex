@@ -233,6 +233,7 @@ describe('CheckCommandRunnerService', () => {
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
         findUnwritableShapes: typeScriptWriter.findUnwritableShapes.bind(typeScriptWriter),
+        findWarnings: typeScriptWriter.findWarnings.bind(typeScriptWriter),
       };
       const noisyRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([noisyWriter]),
@@ -335,6 +336,7 @@ describe('CheckCommandRunnerService', () => {
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
         findUnwritableShapes: typeScriptWriter.findUnwritableShapes.bind(typeScriptWriter),
+        findWarnings: typeScriptWriter.findWarnings.bind(typeScriptWriter),
       };
       const impatientRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([watchingWriter]),
@@ -410,6 +412,7 @@ describe('CheckCommandRunnerService', () => {
       ),
       write: typeScriptWriter.write.bind(typeScriptWriter),
       findUnwritableShapes: typeScriptWriter.findUnwritableShapes.bind(typeScriptWriter),
+      findWarnings: typeScriptWriter.findWarnings.bind(typeScriptWriter),
     };
     const lintOnlyRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([lintOnlyWriter]),
@@ -438,6 +441,7 @@ describe('CheckCommandRunnerService', () => {
       checkCommands: [{ step: TargetCheckStep.lint, command: 'no-such-package/bin/run', args: [] }],
       write: typeScriptWriter.write.bind(typeScriptWriter),
       findUnwritableShapes: typeScriptWriter.findUnwritableShapes.bind(typeScriptWriter),
+      findWarnings: typeScriptWriter.findWarnings.bind(typeScriptWriter),
     };
     const strangeRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([strangeWriter]),

@@ -4,6 +4,7 @@ import type { ObjectVariantService } from '../services/object-variant.service.js
 import type { ScalarValueService } from '../services/scalar-value.service.js';
 import type { TestValueEntryService } from '../services/test-value-entry.service.js';
 import type { TestValueFindingService } from '../services/test-value-finding.service.js';
+import type { TestValueOmissionService } from '../services/test-value-omission.service.js';
 import type { TestValueVariantService } from '../services/test-value-variant.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
 import type { TypeScriptNamingService } from '../services/typescript-naming.service.js';
@@ -33,4 +34,6 @@ export interface ITestValueParts {
   testValueEntryService: TestValueEntryService;
   /** Chooses the variant of a union a test value takes. */
   testValueVariantService: TestValueVariantService;
+  /** Takes what has no valid derivation out of a value (T11). */
+  testValueOmissionService: TestValueOmissionService;
 }

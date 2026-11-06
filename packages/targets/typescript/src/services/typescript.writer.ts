@@ -6,6 +6,7 @@ import {
   type ITargetCheckCommand,
   type ITargetWriter,
   type ITargetWriterContext,
+  type ITargetWarning,
   type IUnwritableShape,
   TargetCheckStep,
   UnwritableSdkModelException,
@@ -65,6 +66,11 @@ export class TypeScriptWriter implements ITargetWriter {
   /** {@inheritDoc ITargetWriter.findUnwritableShapes} */
   findUnwritableShapes(model: ISdkModel): readonly IUnwritableShape[] {
     return this.parts.unwritableShapeFinderService.findUnwritableShapes(this.toWrittenModel(model));
+  }
+
+  /** {@inheritDoc ITargetWriter.findWarnings} */
+  findWarnings(model: ISdkModel): readonly ITargetWarning[] {
+    return this.parts.unwritableShapeFinderService.findWarnings(this.toWrittenModel(model));
   }
 
   /**

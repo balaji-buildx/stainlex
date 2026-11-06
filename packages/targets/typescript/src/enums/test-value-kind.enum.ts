@@ -14,4 +14,9 @@ export enum TestValueKind {
    * variant of a `oneOf` (U1): `ITestAmbiguousValue`.
    */
   ambiguous = 'ambiguous',
+  /**
+   * No value: nothing valid can be derived, so the nearest optional entry or parameter holding it is
+   * left out, or the test is skipped (T11, D4): `ITestOmittedValue`.
+   */
+  omitted = 'omitted',
 }

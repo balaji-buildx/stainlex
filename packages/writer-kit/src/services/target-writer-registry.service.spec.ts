@@ -14,6 +14,7 @@ const typescriptWriter: ITargetWriter = {
     { step: TargetCheckStep.test, command: 'jest', args: [] },
   ],
   findUnwritableShapes: () => [],
+  findWarnings: () => [],
   write: () => Promise.resolve([]),
 };
 

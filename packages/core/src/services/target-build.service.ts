@@ -98,6 +98,40 @@ export class TargetBuildService {
       .map(({ target }) => target);
   }
 
+  /**
+   * Asks each enabled, shipped target's writer for the Warnings it raises about what it writes, and
+   * reports each one at Warning severity. A warning never stops a target from being built.
+   *
+   * @param model - the SDK model.
+   * @param sources - the enabled targets, and the spec and config that locate each finding.
+   * @param collector - receives one finding per warning, with the warning's code, naming the target,
+   *   located at the warning's spec node, else at `targets.<target>`.
+   */
+  reportTargetWarnings(
+    model: ISdkModel,
+    sources: IBuildSources,
+    collector: DiagnosticCollector,
+  ): void {
+    const { spec, configDocument } = sources.modelSource;
+    for (const writer of this.parts.writers) {
+      const { target } = writer;
+      const warnings = sources.enabledTargets.includes(target) ? writer.findWarnings(model) : [];
+      for (const { code, specPointer, description } of warnings) {
+        collector.add({
+          code,
+          severity: DiagnosticSeverity.warning,
+          message: `The ${target} target: ${description}.`,
+          location:
+            specPointer === null
+              ? { spec: null, config: configDocument.positions.positionOf(`targets.${target}`) }
+              : this.parts.specPointerService.locateNode(spec.positions, specPointer),
+          target,
+          fix: null,
+        });
+      }
+    }
+  }
+
   /** Describes one unwritable shape as its `Unsupported/NotYetWritten` finding. */
   private toUnwritableShapeDiagnostic(
     writer: ITargetWriter,

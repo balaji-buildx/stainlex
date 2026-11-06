@@ -1,6 +1,7 @@
 import type { ITestAmbiguousValue } from './i-test-ambiguous-value.js';
 import type { ITestListValue } from './i-test-list-value.js';
 import type { ITestObjectValue } from './i-test-object-value.js';
+import type { ITestOmittedValue } from './i-test-omitted-value.js';
 import type { ITestScalarValue } from './i-test-scalar-value.js';
 
 /**
@@ -13,4 +14,5 @@ import type { ITestScalarValue } from './i-test-scalar-value.js';
  * keeps its entries as an ordered list, not as a plain object, which would move integer-like keys
  * (`"1"`, `"200"`) ahead of the others and change the written order (P3).
  */
-export type TestValue = ITestScalarValue | ITestListValue | ITestObjectValue | ITestAmbiguousValue;
+export type TestValue =
+  ITestScalarValue | ITestListValue | ITestObjectValue | ITestAmbiguousValue | ITestOmittedValue;

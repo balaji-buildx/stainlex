@@ -167,6 +167,7 @@ export class BuildService {
     const { targetBuildService } = this.parts;
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
     const blockedTargets = targetBuildService.reportUnwritableShapes(model, sources, collector);
+    targetBuildService.reportTargetWarnings(model, sources, collector);
     if (lastStage === BuildStage.buildSdkModel) {
       return this.parts.buildOutcomeService.toOutcome(request, run, noTargetsOutcome, true);
     }

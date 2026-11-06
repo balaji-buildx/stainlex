@@ -11,14 +11,18 @@ import {
 } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  type ITargetWarning,
   type IUnwritableShape,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
+import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 import type { TestValueService } from './test-value.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypePositionService } from './type-position.service.js';
@@ -115,8 +119,47 @@ export class EndpointTestFileService {
    */
   listTestShapes(ownerPath: string, method: IMethodModel, model: ISdkModel): IUnwritableShape[] {
     const shapes: IUnwritableShape[] = [];
+    this.buildFindingArguments(ownerPath, method, model, shapes);
+    return shapes;
+  }
+
+  /**
+   * Lists the `Test/ValueOmitted` Warnings of a method's tests (T11, D4): one per optional entry or
+   * parameter left out of the test with optional params, and one per value that skips a test, each
+   * once, by the same render that writes the tests.
+   *
+   * @param ownerPath - the dotted resource path the method is on, or `client`.
+   * @param method - the method.
+   * @param model - the SDK model.
+   * @returns the warnings, in parameter order, each once.
+   */
+  listTestWarnings(ownerPath: string, method: IMethodModel, model: ISdkModel): ITargetWarning[] {
+    const warnings = this.buildFindingArguments(ownerPath, method, model, []).flatMap(
+      ({ leftOut, blocking }) => [
+        ...leftOut.map(({ wireName, cause }) =>
+          this.toWarning(cause, `${wireName} is left out of the test with optional params`),
+        ),
+        ...blocking.map((cause) => this.toWarning(cause, 'the test is skipped')),
+      ],
+    );
+    return warnings.filter(
+      (warning, index) =>
+        warnings.findIndex(
+          ({ specPointer, description }) =>
+            specPointer === warning.specPointer && description === warning.description,
+        ) === index,
+    );
+  }
+
+  /** Builds both test variants' arguments with findings collected into `shapes`. */
+  private buildFindingArguments(
+    ownerPath: string,
+    method: IMethodModel,
+    model: ISdkModel,
+    shapes: IUnwritableShape[],
+  ): Array<ITestValueOutcome<string[]>> {
     const typeScope = this.typePositionService.buildScope(TypePosition.request, model.models);
-    for (const { includesOptional } of testVariants) {
+    return testVariants.map(({ includesOptional }) =>
       this.buildArguments(method, {
         includesOptional,
         model,
@@ -128,9 +171,18 @@ export class EndpointTestFileService {
           subject: `method ${ownerPath}.${method.name}`,
           specPointer: method.specPointer,
         },
-      });
-    }
-    return shapes;
+      }),
+    );
+  }
+
+  /** Describes a value with no valid derivation, and what was done about it, as a warning. */
+  private toWarning(cause: ITestOmittedValue, consequence: string): ITargetWarning {
+    const { name, reason, subject, specPointer } = cause;
+    return {
+      code: testValueOmittedCode,
+      specPointer,
+      description: `${subject ?? name}: ${consequence}, because ${name} is ${reason}`,
+    };
   }
 
   /**
@@ -154,7 +206,9 @@ export class EndpointTestFileService {
 
   /**
    * Writes one test: it calls the method and, when the method has a JSON response, checks that one
-   * came back.
+   * came back. A test that a value with no valid derivation blocks is written as skipped, with the
+   * reason in a comment above it and no body (T11, D4; the form is UNCONFIRMED against Stainless's
+   * `skip_test_reason` output).
    */
   private buildTest(
     receiver: string,
@@ -170,26 +224,40 @@ export class EndpointTestFileService {
       ...baseContext,
       includesOptional: variant.includesOptional,
     };
-    const call = `${receiver}.${methodName}(${this.buildArguments(method, context).join(', ')})`;
+    const title = `${methodName}: ${variant.title}`;
+    const { result, blocking } = this.buildArguments(method, context);
+    const [cause] = blocking;
+    if (cause !== undefined) {
+      return [
+        `// skipped: ${cause.name} is ${cause.reason}`,
+        `test.skip('${title}', async () => {});`,
+      ].join('\n');
+    }
+    const call = `${receiver}.${methodName}(${result.join(', ')})`;
     const isAlwaysPresent =
       method.responseType !== null &&
       (method.responseEnvelopeProperty === null || method.isResponseEnvelopePropertyRequired);
     const body = isAlwaysPresent
       ? [`const response = await ${call};`, 'expect(response).toBeDefined();']
       : [`await ${call};`];
-    return [`test('${methodName}: ${variant.title}', async () => {`, ...body, '});'].join('\n');
+    return [`test('${title}', async () => {`, ...body, '});'].join('\n');
   }
 
   /**
    * Builds the call's arguments: every positional parameter, then the params object when it has any
    * field to send. A params object with no required or soft-required field is left out of the first
    * test, as a caller would leave it out. Its body fields are the ones the body's object keywords
-   * allow (`TestValueService.selectParamsFields`, T4).
+   * allow (`TestValueService.selectParamsFields`, T4). An optional params field whose value has no
+   * valid derivation is left out; any other such value blocks the test (T11, D4).
    */
-  private buildArguments(method: IMethodModel, context: ITestValueContext): string[] {
+  private buildArguments(
+    method: IMethodModel,
+    context: ITestValueContext,
+  ): ITestValueOutcome<string[]> {
+    const outcome: ITestValueOutcome<string[]> = { result: [], leftOut: [], blocking: [] };
     const positional = method.parameters
       .filter(isPositionalArgument)
-      .map((parameter) => this.renderParameterValue(parameter, context));
+      .flatMap((parameter) => this.renderParameter(parameter, false, context, outcome) ?? []);
     const paramsFields = method.parameters.filter(isParamsField);
     const bodyFields = this.testValueService.selectParamsFields(
       paramsFields.filter(({ location }) => location === ParameterLocation.body),
@@ -201,26 +269,62 @@ export class EndpointTestFileService {
         ? bodyFields.includes(parameter)
         : context.includesOptional || isParameterRequiredInSignature(parameter),
     );
-    const composedEntries = this.testValueService.renderComposedEntries(
+    const composed = this.testValueService.renderComposedEntries(
       method.paramsComposedModels,
       fields.map(({ name }) => name),
       context,
     );
-    if (fields.length === 0 && composedEntries.length === 0) {
-      return positional;
+    outcome.leftOut.push(...composed.leftOut);
+    outcome.blocking.push(...composed.blocking);
+    const fieldEntries = fields.flatMap((parameter) => {
+      const isOmittable = !isParameterRequiredInSignature(parameter);
+      const text = this.renderParameter(parameter, isOmittable, context, outcome);
+      const key = this.typeScriptNamingService.toPropertyKey(parameter.name);
+      return text === null ? [] : [`${key}: ${text}`];
+    });
+    const entries = [...composed.result, ...fieldEntries];
+    return {
+      ...outcome,
+      result: entries.length === 0 ? positional : [...positional, `{ ${entries.join(', ')} }`],
+    };
+  }
+
+  /**
+   * Writes a parameter's value, adding what was left out of it to `outcome`. When a value with no
+   * valid derivation blocks it, an omittable parameter is itself left out, and any other blocks the
+   * test.
+   *
+   * @returns the value as TypeScript, `{}` for a type with no finite value, or `null` when the
+   *   parameter is left out or blocks the test.
+   */
+  private renderParameter(
+    parameter: IParameterModel,
+    isOmittable: boolean,
+    context: ITestValueContext,
+    outcome: ITestValueOutcome<string[]>,
+  ): string | null {
+    const { result, leftOut, blocking } = this.renderParameterValue(parameter, context);
+    outcome.leftOut.push(...leftOut);
+    const [cause] = blocking;
+    if (cause === undefined) {
+      return result ?? '{}';
     }
-    const fieldEntries = fields.map(
-      (parameter) =>
-        `${this.typeScriptNamingService.toPropertyKey(parameter.name)}: ${this.renderParameterValue(parameter, context)}`,
-    );
-    return [...positional, `{ ${[...composedEntries, ...fieldEntries].join(', ')} }`];
+    if (isOmittable) {
+      outcome.leftOut.push({ wireName: parameter.wireName, cause });
+    } else {
+      outcome.blocking.push(...blocking);
+    }
+    return null;
   }
 
   /**
    * Writes a parameter's value, named after the parameter's SDK name. Any parameter but a body field
    * reaches the mock as text, which it coerces before validating (`isCoerced`, D3 I2).
    */
-  private renderParameterValue(parameter: IParameterModel, context: ITestValueContext): string {
+  private renderParameterValue(
+    parameter: IParameterModel,
+    context: ITestValueContext,
+  ): ITestValueOutcome<string | null> {
     const { findings } = context;
     const coercedContext: ITestValueContext = {
       ...context,
@@ -237,8 +341,10 @@ export class EndpointTestFileService {
               specPointer: parameter.specPointer,
             },
           };
-    return (
-      this.testValueService.renderValue(parameter.type, parameter.name, parameterContext) ?? '{}'
+    return this.testValueService.renderPrunedValue(
+      parameter.type,
+      parameter.name,
+      parameterContext,
     );
   }
 }
