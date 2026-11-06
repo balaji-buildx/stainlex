@@ -1,4 +1,5 @@
 import type { IScriptedServer } from '../ports/scripted-server.port.js';
+import type { RequestLogComparisonService } from '../services/request-log-comparison.service.js';
 import type { ScenarioLoaderService } from '../services/scenario-loader.service.js';
 
 /**
@@ -9,4 +10,6 @@ export interface IConformanceModule {
   scenarioLoaderService: ScenarioLoaderService;
   /** Starts the recording server each scenario's calls run against. */
   scriptedServer: IScriptedServer;
+  /** Compares what the server recorded and the driver reported against a scenario's expectation. */
+  requestLogComparisonService: RequestLogComparisonService;
 }

@@ -1,0 +1,64 @@
+import type { SchemaObject } from 'ajv';
+
+import { ErrorKind } from '../enums/error-kind.enum.js';
+
+const text: SchemaObject = { type: 'string' };
+const texts: SchemaObject = { type: 'array', items: text };
+const statusCode: SchemaObject = { type: 'integer', minimum: 100, maximum: 599 };
+
+const driverErrorSchema: SchemaObject = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind', 'className', 'message', 'status', 'requestID'],
+  properties: {
+    kind: { enum: Object.values(ErrorKind) },
+    className: text,
+    message: text,
+    status: { ...statusCode, nullable: true },
+    requestID: { ...text, nullable: true },
+  },
+};
+
+const driverResponseSchema: SchemaObject = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['status', 'headers'],
+  properties: { status: statusCode, headers: { type: 'object', additionalProperties: text } },
+};
+
+/** `runs` nests an outcome in an outcome, so the shape refers to itself through `$defs`. */
+const driverCallOutcomeSchema: SchemaObject = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    result: {},
+    error: driverErrorSchema,
+    response: driverResponseSchema,
+    runs: { type: 'array', items: { $ref: '#/$defs/outcome' } },
+  },
+};
+
+/**
+ * The JSON Schema of the report file a conformance driver writes (`IDriverReport`).
+ *
+ * @remarks
+ * - **Closed.** Every object has `additionalProperties: false`, so a driver that drifts from the
+ *   report shape fails validation instead of being half-read.
+ * - **A type guard, not a derivation.** It is compiled with `ajv.compile<IDriverReport>()`, because
+ *   `JSONSchemaType` cannot express the free-form `JsonValue` result or the recursive `runs`, so it is
+ *   aligned with `IDriverReport` by hand, as the scenario schema is.
+ * - `status` and `requestID` are required and `nullable`, because the driver always reports them,
+ *   with `null` for an error that carries none.
+ */
+export const driverReportSchema: SchemaObject = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['outcomes', 'requestedOrigins', 'refusedOrigins', 'faults'],
+  properties: {
+    outcomes: { type: 'array', items: { $ref: '#/$defs/outcome' } },
+    requestedOrigins: texts,
+    refusedOrigins: texts,
+    faults: texts,
+  },
+  $defs: { outcome: driverCallOutcomeSchema },
+};
