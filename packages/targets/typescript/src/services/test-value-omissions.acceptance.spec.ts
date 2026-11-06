@@ -17,19 +17,25 @@ const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
 
-/** A config of one resource, `tails`, whose `create` posts to `/tails` and `update` puts to it. */
-const configYaml = [
-  'organization: { name: acme }',
-  'environments: { production: https://api.acme.example }',
-  'targets:',
-  '  typescript: { package_name: acme }',
-  'resources:',
-  '  tails:',
-  '    methods:',
-  '      create: post /tails',
-  '      update: put /tails',
-  '',
-].join('\n');
+/**
+ * A config of one resource, `tails`, whose `create` posts to `/tails` and `update` puts to it.
+ *
+ * @param modelLines - the resource's `models` lines, if it declares any.
+ */
+const buildConfigYaml = (...modelLines: string[]): string =>
+  [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    'targets:',
+    '  typescript: { package_name: acme }',
+    'resources:',
+    '  tails:',
+    ...modelLines,
+    '    methods:',
+    '      create: post /tails',
+    '      update: put /tails',
+    '',
+  ].join('\n');
 
 /** What the writer gives for a spec: the tails test file, its warnings and its shapes. */
 interface IWrittenTailsTests {
@@ -45,9 +51,10 @@ interface IWrittenTailsTests {
  * Builds the SDK model of a spec written inline through the real pipeline, with the tails config.
  *
  * @param specYaml - the whole spec.
+ * @param configYaml - the whole config.
  * @returns the SDK model.
  */
-async function buildTailsModel(specYaml: string): Promise<ISdkModel> {
+async function buildTailsModel(specYaml: string, configYaml: string): Promise<ISdkModel> {
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-test-omissions-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
@@ -87,8 +94,11 @@ async function buildTailsModel(specYaml: string): Promise<ISdkModel> {
 }
 
 /** Writes the SDK for a spec and returns the tails test file, the warnings and the shapes. */
-async function writeTailsTests(specYaml: string): Promise<IWrittenTailsTests> {
-  const model = await buildTailsModel(specYaml);
+async function writeTailsTests(
+  specYaml: string,
+  configYaml: string = buildConfigYaml(),
+): Promise<IWrittenTailsTests> {
+  const model = await buildTailsModel(specYaml, configYaml);
   const { typeScriptWriter } = createTypescriptModule();
   const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
   return {
@@ -175,6 +185,50 @@ describe('a recursive schema that is not a model, cut where it recurs (ruling D1
         code: 'Test/ValueOmitted',
         specPointer: bodyPointer('put', 'chain'),
         description: `parameter chain of method tails.update: the test is skipped, because ${reason}`,
+      },
+    ]);
+  });
+});
+
+describe('an optional property whose type has no finite value (ruling D4-a)', () => {
+  /** `Node` is a declared model whose optional `parent` is a `Node` again. */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [node]',
+    "              properties: { node: { $ref: '#/components/schemas/Node' } }",
+    "      responses: { '204': { description: Done. } }",
+    'components:',
+    '  schemas:',
+    '    Node:',
+    '      type: object',
+    '      required: [name]',
+    "      properties: { name: { type: string }, parent: { $ref: '#/components/schemas/Node' } }",
+  ].join('\n');
+
+  it('is left out of the test with optional params with a warning, never silently', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(
+      specYaml,
+      buildConfigYaml('    models: { node: Node }'),
+    );
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain("await client.tails.create({ node: { name: 'name' } });");
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/components/schemas/Node',
+        description:
+          'model Node: parent is left out of the test with optional params, because parent is a value with no finite value, such as a model that contains itself',
       },
     ]);
   });

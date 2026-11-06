@@ -52,13 +52,16 @@ export class TestValueFindingService {
    * Keeps a property's value, or records a required, non-nullable property that has no finite
    * value (a model that contains itself, cut at its second appearance) as a `testValue` finding,
    * unless rendering the value already recorded its own. Such a property cannot be left out, and
-   * leaving it out silently would surface only as an unlocated compile error (P1).
+   * leaving it out silently would surface only as an unlocated compile error (P1). An optional
+   * property with no finite value has no valid derivation (ruling D4-a), so it is left out with a
+   * `Test/ValueOmitted` warning, never silently.
    *
    * @param property - the property.
    * @param value - its value, or `null` when it has none.
    * @param shapeCount - how many findings were recorded before the value was rendered.
    * @param context - the render's findings, or none when a test is being written.
-   * @returns the value, or `null` when the property is left out.
+   * @returns the value, an omitted value for an optional property with none, or `null` when the
+   *   property is left out.
    * @throws UnwritableSdkModelException when such a property is met and no finding is being
    *   collected.
    */
@@ -68,11 +71,15 @@ export class TestValueFindingService {
     shapeCount: number,
     context: ITestValueContext,
   ): TestValue | null {
-    if (value !== null || !property.isRequired || property.type.isNullable) {
+    const isRecorded = (context.findings?.shapes.length ?? 0) > shapeCount;
+    if (value !== null || isRecorded) {
       return value;
     }
-    const isRecorded = (context.findings?.shapes.length ?? 0) > shapeCount;
-    return isRecorded
+    const reason = 'a value with no finite value, such as a model that contains itself';
+    if (!property.isRequired) {
+      return this.toOmittedValue(property.wireName, reason, context);
+    }
+    return property.type.isNullable
       ? null
       : this.recordValueRefusal(
           property.wireName,
