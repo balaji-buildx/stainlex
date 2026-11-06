@@ -137,6 +137,7 @@ function createResourceTreeService(
         shared.schemaExtensionService,
       ),
       parameterSerialisationService: shared.parameterSerialisationService,
+      schemaDiagnosticService: shared.schemaDiagnosticService,
     }),
     responseEnvelopeService: new ResponseEnvelopeService(
       typeReferenceService,

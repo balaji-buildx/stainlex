@@ -103,7 +103,19 @@ const specYaml = [
   '  /lookups:',
   '    get:',
   '      parameters:',
-  '        - { name: x-trace, in: header, schema: { type: string } }',
+  '        - { name: anthropic-beta, in: header, schema: { type: array, items: { type: string } } }',
+  '        - { name: limit, in: query, schema: { type: integer } }',
+  "      responses: { '204': { description: ok } }",
+  '  /traces:',
+  '    get:',
+  '      parameters:',
+  '        - { name: x-trace-id, in: header, schema: { type: string, nullable: true } }',
+  '        - { name: x-tenant, in: header, required: true, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /crumbs:',
+  '    get:',
+  '      parameters:',
+  '        - { name: session, in: cookie, schema: { type: string } }',
   "      responses: { '204': { description: ok } }",
   'components:',
   '  schemas:',
@@ -131,6 +143,8 @@ const configLines = [
   '  cards:',
   '    methods:',
   '      search: post /cards/search',
+  '      lookup: get /lookups',
+  '      trace: get /traces',
   '',
 ];
 
@@ -144,7 +158,7 @@ type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
 
 /** The generated client, as the wire tests reach its resources. */
 interface IGeneratedClient {
-  cards: { search: GeneratedMethod };
+  cards: { search: GeneratedMethod; lookup: GeneratedMethod; trace: GeneratedMethod };
   customers: { cards: { retrieve: GeneratedMethod; setLimit: GeneratedMethod } };
 }
 
@@ -325,8 +339,62 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     ]);
   });
 
-  it('a header param is still refused, owner F10, F19 (M2)', async () => {
-    const model = await buildModel(['  $client:', '    methods:', '      lookup: get /lookups']);
+  it('a header parameter anthropic-beta writes buildHeaders([{ ...(anthropicBeta?.toString() != null ? ... }, options?.headers])', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/cards.ts');
+
+    expect(cards).toContain("const { 'anthropic-beta': anthropicBeta, ...query } = params ?? {};");
+    expect(cards.replace(/\s+/g, ' ')).toContain(
+      "headers: buildHeaders([ { ...(anthropicBeta?.toString() != null ? { 'anthropic-beta': anthropicBeta?.toString() } : undefined), }, options?.headers, ])",
+    );
+    expect(cards).toMatch(/import \{ buildHeaders \} from '\.\.\/internal\/headers';/);
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('writes a required header with the same spread form, named like a query name', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/cards.ts');
+
+    expect(cards).toContain("const { 'x-trace-id': xTraceID, 'x-tenant': xTenant } = params;");
+    expect(cards).toContain(
+      "...(xTenant?.toString() != null ? { 'x-tenant': xTenant?.toString() } : undefined)",
+    );
+  });
+
+  it('the header field doc starts with Header param: beside a query field, and a nullable header is non-nullable', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/cards.ts');
+
+    expect(cards).toContain("/**\n   * Header param:\n   */\n  'anthropic-beta'?: Array<string>;");
+    expect(cards).toContain("'x-trace-id'?: string;");
+    expect(cards).not.toContain("'x-trace-id'?: string | null");
+  });
+
+  it('sends the header parameter on the wire, an array comma-joined', async () => {
+    const client = await startClient();
+
+    await client.cards.lookup({ 'anthropic-beta': ['a', 'b'], limit: 2 });
+
+    expect(stubServer.received).toEqual([{ method: 'GET', url: '/lookups?limit=2', body: null }]);
+    expect(stubServer.receivedHeaders[0]).toMatchObject({ 'anthropic-beta': 'a,b' });
+  });
+
+  it('options.headers overrides a header parameter at run time', async () => {
+    const client = await startClient();
+
+    await client.cards.lookup(
+      { 'anthropic-beta': ['a'] },
+      { headers: { 'anthropic-beta': 'from-options' } },
+    );
+
+    expect(stubServer.receivedHeaders[0]).toMatchObject({ 'anthropic-beta': 'from-options' });
+  });
+
+  it('a cookie parameter stays refused as paramsLocation, owner F19 (phase 2)', async () => {
+    const model = await buildModel(['  $client:', '    methods:', '      crumb: get /crumbs']);
 
     expect(
       requireShape(
@@ -334,8 +402,8 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
         UnwritableShapeKind.paramsLocation,
       ),
     ).toMatchObject({
-      owner: 'F10, F19 (M2)',
-      description: 'method client.lookup: params sent in header',
+      owner: 'F19 (phase 2)',
+      description: 'method client.crumb: params sent in cookie',
     });
   });
 

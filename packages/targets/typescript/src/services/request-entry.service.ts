@@ -16,6 +16,7 @@ import {
   queryArgument,
 } from '../constants/params-argument-names.constant.js';
 import { listBoundFields, listParamsLocations } from '../constants/params-argument.constant.js';
+import type { IRequestEntries } from '../interfaces/i-request-entries.js';
 import type { IRequestEntryContext } from '../interfaces/i-request-entry-context.js';
 import type { IRequestFills } from '../interfaces/i-request-fills.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
@@ -27,7 +28,7 @@ const pathParameterPattern = /\{([^}]+)\}/g;
 
 /**
  * Writes how a method's params reach the request: the options the HTTP helper is called with, the
- * statements that destructure a `params` argument, and the path (F6, F19).
+ * statements that destructure a `params` argument, the header entries and the path (F6, F19).
  *
  * @remarks
  * A `params` argument is destructured first: path fields build the path, query fields go in `query`
@@ -42,6 +43,12 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  *   `key: <caller's value> === undefined ? <default> : <caller's value>`. Only `undefined` is
  *   omitted: an explicit `null` is sent as `null`, as the runtime encodes it. How Stainless writes a
  *   sent default is UNCONFIRMED (D38).
+ *
+ * A header parameter is destructured into its local like a path field and sent through
+ * `buildHeaders`, as the reference SDK writes it (AN, `typescript-output-observed.md`):
+ * `...(x?.toString() != null ? { 'wire-name': x?.toString() } : undefined)`. A required header uses
+ * the same form (UNCONFIRMED), a constant the SDK fills in is its literal, and an array is sent
+ * comma-joined by `toString()`.
  *
  * Every local, and every params field's key, is named like `IParameterModel.name`; every key sent is
  * its wire name. A renamed field is destructured into its local and sent as `wire: local`
@@ -64,13 +71,14 @@ export class RequestEntryService {
    * @param method - the method.
    * @param paramsArgument - the params argument's name, or `null` when there is none.
    * @param context - the casing, the request scope and whether the argument is required.
-   * @returns the statements, then the options, in order, without `...options`.
+   * @returns the statements, then the options and the header entries, in order, without
+   *   `...options`.
    */
   renderRequestEntries(
     method: IMethodModel,
     paramsArgument: string | null,
     context: IRequestEntryContext,
-  ): [string[], string[]] {
+  ): [string[], IRequestEntries] {
     const fields = method.parameters.filter(isParamsField);
     const { casing, requestScope } = context;
     const wholeBody = method.parameters.find(
@@ -95,9 +103,11 @@ export class RequestEntryService {
       ],
       wholeBodyLocal: wholeBody === undefined ? null : this.toLocal(wholeBody, casing),
     };
-    return paramsArgument === mixedParamsArgument
-      ? this.renderMixedEntries(method, fields, fills, context)
-      : [[], this.renderUnmixedEntries(paramsArgument, fields, fills)];
+    const [statements, options] =
+      paramsArgument === mixedParamsArgument
+        ? this.renderMixedEntries(method, fields, fills, context)
+        : [[], this.renderUnmixedEntries(paramsArgument, fields, fills)];
+    return [statements, { options, headers: this.renderHeaderEntries(method, context) }];
   }
 
   /**
@@ -130,6 +140,25 @@ export class RequestEntryService {
         `\${encodeURIComponent(${values.get(wireName) ?? this.typeScriptNamingService.toCamelCase(wireName, casing)})}`,
     );
     return `\`${template}\``;
+  }
+
+  /**
+   * Writes the entries of the headers object, one per header parameter in SDK model order: a
+   * constant the SDK fills in as `'wire-name': 'value'`, any other as the spread of its local
+   * through `toString()`, which sends nothing for an absent value.
+   */
+  private renderHeaderEntries(method: IMethodModel, context: IRequestEntryContext): string[] {
+    const { casing, requestScope } = context;
+    return method.parameters
+      .filter(({ location }) => location === ParameterLocation.header)
+      .map((parameter) => {
+        const key = this.typeScriptNamingService.toPropertyKey(parameter.wireName);
+        if (isParameterFilledBySdk(parameter)) {
+          return `${key}: ${this.renderFillValue(parameter, requestScope)}`;
+        }
+        const value = `${this.toLocal(parameter, casing)}?.toString()`;
+        return `...(${value} != null ? { ${key}: ${value} } : undefined)`;
+      });
   }
 
   /**
@@ -172,6 +201,7 @@ export class RequestEntryService {
     const boundFields = listBoundFields(method);
     const pathBindings = this.renderBindings(boundFields, ParameterLocation.path, casing);
     const queryBindings = this.renderBindings(boundFields, ParameterLocation.query, casing);
+    const headerBindings = this.renderBindings(boundFields, ParameterLocation.header, casing);
     const queryFields = fields.filter(({ location }) => location === ParameterLocation.query);
     const boundQueryFields = queryFields.filter((field) => boundFields.includes(field));
     const hasBody = listParamsLocations(method.parameters, method.paramsComposedModels).includes(
@@ -183,7 +213,7 @@ export class RequestEntryService {
     ];
     if (hasBody) {
       return [
-        destructure([...pathBindings, ...queryBindings, '...body']),
+        destructure([...pathBindings, ...queryBindings, ...headerBindings, '...body']),
         [
           ...this.renderEntry(queryArgument, null, [
             ...this.renderLocalEntries(boundQueryFields, casing),
@@ -199,7 +229,11 @@ export class RequestEntryService {
       ({ name }) => this.renderMember(queryArgument, name, false),
     );
     return [
-      destructure(hasQuery ? [...pathBindings, ...queryBindings, '...query'] : pathBindings),
+      destructure(
+        hasQuery
+          ? [...pathBindings, ...queryBindings, ...headerBindings, '...query']
+          : [...pathBindings, ...headerBindings],
+      ),
       [
         ...this.renderEntry(queryArgument, hasQuery ? queryArgument : null, [
           ...fills.query,

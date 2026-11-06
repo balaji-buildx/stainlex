@@ -159,8 +159,8 @@ parameter description yet, so the comment is the prefix alone: that bare form is
 UNCONFIRMED (D38). A params field that would be a reserved word or a name the method already uses
 (`params`, `options`, `body`, `query`, a positional parameter, another field's local) as its
 destructured local is refused (`Unsupported/NotYetWritten`, owner F21 (M2)), not renamed: how Stainless
-renames it is UNCONFIRMED (D38). A header or cookie parameter is still refused
-(`Unsupported/NotYetWritten`, owner F10, F19 (M2)).
+renames it is UNCONFIRMED (D38). A cookie parameter is still refused
+(`Unsupported/NotYetWritten`, owner F19 (phase 2)). A header parameter is written (task 49).
 
 **M1b status** (2026-11-03, task 43, pagination). Departures from the reference SDK's public
 surface (`@anthropic-ai/sdk@0.85.0`), each forced by stainlex's own runtime:

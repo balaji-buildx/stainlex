@@ -1,4 +1,4 @@
-import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
+import { type IMethodModel, type ISdkModel, ParameterLocation } from '@stainlex/sdk-model';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
@@ -199,14 +199,19 @@ export class ResourceFileService {
   }
 
   /**
-   * Imports `buildHeaders` from the runtime when a method of the file sends an `Accept` of its own
-   * (`resolveAcceptMediaType`: erratum 40-R2, T12), which it merges into its headers; none otherwise.
+   * Imports `buildHeaders` from the runtime when a method of the file sends a header: an `Accept` of
+   * its own (`resolveAcceptMediaType`: erratum 40-R2, T12) or a header parameter (F19), which it
+   * merges under the caller's headers; none otherwise.
    */
   private buildHeaderImports(
     fromPath: string,
     methods: readonly IMethodModel[],
   ): ITypeScriptImport[] {
-    return methods.some((method) => resolveAcceptMediaType(method) !== null)
+    return methods.some(
+      (method) =>
+        resolveAcceptMediaType(method) !== null ||
+        method.parameters.some(({ location }) => location === ParameterLocation.header),
+    )
       ? [this.importFrom(fromPath, 'src/internal/headers.ts', ['buildHeaders'])]
       : [];
   }

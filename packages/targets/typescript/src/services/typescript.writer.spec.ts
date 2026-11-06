@@ -415,22 +415,22 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('lists a header parameter rather than dropping it, located at its operation', () => {
-    const headerModel = withMethods((method) => ({
+  it('lists a cookie parameter rather than dropping it, located at its operation', () => {
+    const cookieModel = withMethods((method) => ({
       ...method,
       parameters: method.parameters.map((parameter) => ({
         ...parameter,
-        location: parameter.isPositional ? parameter.location : ParameterLocation.header,
+        location: parameter.isPositional ? parameter.location : ParameterLocation.cookie,
       })),
     }));
 
-    expect(findShapes(headerModel)).toEqual([
+    expect(findShapes(cookieModel)).toEqual([
       {
         kind: UnwritableShapeKind.paramsLocation,
         specPointer: '/paths/~1accounts/post',
         configKeyPath: null,
-        owner: 'F10, F19 (M2)',
-        description: 'method accounts.create: params sent in header',
+        owner: 'F19 (phase 2)',
+        description: 'method accounts.create: params sent in cookie',
       },
     ]);
   });
@@ -477,17 +477,17 @@ describe('TypeScriptWriter', () => {
     expect(findShapes(vendorJsonModel)).toEqual([]);
   });
 
-  it('lists a non-JSON body and a header parameter of one method, each once', () => {
-    const headerAndMultipartModel = withMethods((method) => ({
+  it('lists a non-JSON body and a cookie parameter of one method, each once', () => {
+    const cookieAndMultipartModel = withMethods((method) => ({
       ...method,
       requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
       parameters: method.parameters.map((parameter) => ({
         ...parameter,
-        location: parameter.isPositional ? parameter.location : ParameterLocation.header,
+        location: parameter.isPositional ? parameter.location : ParameterLocation.cookie,
       })),
     }));
 
-    expect(findShapes(headerAndMultipartModel).map(({ kind }) => kind)).toEqual([
+    expect(findShapes(cookieAndMultipartModel).map(({ kind }) => kind)).toEqual([
       UnwritableShapeKind.nonJsonRequestBody,
       UnwritableShapeKind.paramsLocation,
     ]);

@@ -14,6 +14,7 @@ import { clientHttpHelperMethods } from '../constants/client-http-helpers.consta
 import {
   isParamsDestructured,
   listBoundFields,
+  isParamsLocationWritten,
   listParamsLocations,
 } from '../constants/params-argument.constant.js';
 import { paramsArgumentByLocation } from '../constants/params-argument-names.constant.js';
@@ -59,7 +60,7 @@ export class MethodShapeService {
   /**
    * Lists what about one method the writer cannot write: an HTTP verb the client has no helper for,
    * a part the SDK model could not describe (P1, D26), a carried F8 field that would change its
-   * output, a body that is not JSON, params sent in a header or a cookie, a local name the method
+   * output, a body that is not JSON, params sent in a cookie, a local name the method
    * cannot declare, and two params fields of one name.
    *
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
@@ -176,11 +177,11 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists the query and path parameters written with `content` instead of `style`, which OpenAPI
+   * Lists the query, path and header parameters written with `content` instead of `style`, which OpenAPI
    * sends as one string of that media type; the runtime writes a query object as bracketed keys
    * and a path parameter through `encodeURIComponent`, so sending one would be a silent
-   * mis-encoding (P1, F19). A header parameter is refused whatever its serialisation
-   * (`paramsLocation`).
+   * mis-encoding (P1, F19). A header parameter is sent through `toString()`, which would write an object as
+   * `[object Object]`, so it is refused the same way.
    */
   private listContentParameterShapes(
     method: IMethodModel,
@@ -189,7 +190,9 @@ export class MethodShapeService {
     return method.parameters
       .filter(
         ({ location, contentMediaType }) =>
-          (location === ParameterLocation.query || location === ParameterLocation.path) &&
+          (location === ParameterLocation.query ||
+            location === ParameterLocation.path ||
+            location === ParameterLocation.header) &&
           contentMediaType !== null,
       )
       .map(({ location, wireName, contentMediaType, specPointer }) =>
@@ -203,8 +206,7 @@ export class MethodShapeService {
 
   /**
    * Lists the parameters the writer cannot place: params, or constants the SDK fills in, sent in a
-   * header or a cookie, which the parity adaptation keeps out until M2 (F10, F19). A positional
-   * header or cookie parameter is one of them.
+   * cookie (F19, phase 2). A positional cookie parameter is one of them.
    */
   private listParameterShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
     const { parameters } = method;
@@ -215,7 +217,7 @@ export class MethodShapeService {
         .map(({ location }) => location),
     ];
     const unplacedLocations = [...new Set(sentLocations)].filter(
-      (location) => location !== ParameterLocation.path && !paramsArgumentByLocation.has(location),
+      (location) => !isParamsLocationWritten(location),
     );
     return unplacedLocations.length === 0
       ? []

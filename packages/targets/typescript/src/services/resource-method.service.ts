@@ -6,7 +6,6 @@ import {
   isParameterRequiredInSignature,
   isParamsField,
   isPositionalArgument,
-  ParameterLocation,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
@@ -16,11 +15,13 @@ import {
 } from '../constants/params-argument-names.constant.js';
 import {
   isParamsDestructured,
+  isParamsLocationWritten,
   listParamsLocations,
 } from '../constants/params-argument.constant.js';
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { IRequestEntries } from '../interfaces/i-request-entries.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
@@ -45,7 +46,7 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  * A soft-required parameter is required in the signature, and an unwrapped response is unwrapped
  * from its envelope (F6). A method that ignores its JSON response sends an `Accept` of any media
  * type (erratum 40-R2), and one whose success media type is not `application/json` asks for that
- * type (T12). Anything else, a header or cookie parameter and a body sent whole beside
+ * type (T12). Anything else, a cookie parameter and a body sent whole beside
  * params fields among them (F19), is listed by
  * `MethodShapeService.listMethodShapes` rather than written approximately, and a target with any is
  * not written.
@@ -135,34 +136,38 @@ export class ResourceMethodService {
    * @param entries - the request options the params add, from `renderRequestEntries`.
    * @returns the options as TypeScript.
    */
-  private renderRequestOptions(method: IMethodModel, entries: readonly string[]): string {
+  private renderRequestOptions(method: IMethodModel, entries: IRequestEntries): string {
     const optionEntries = this.listOptionEntries(method, entries);
     return optionEntries.length === 1 ? 'options' : `{ ${optionEntries.join(', ')} }`;
   }
 
   /**
-   * Lists the entries of the options the HTTP helper is called with: the request entries, the
-   * spread options and, when `resolveAcceptMediaType` names one, the `Accept` the method asks for,
-   * merged under the caller's own headers with `buildHeaders` (erratum 40-R2, evidence CF in
-   * `typescript-output-observed.md`: two DELETEs checked against a nearby spec; the `buildHeaders`
-   * form is AN's, which sends `Accept: 'application/binary'` the same way).
+   * Lists the entries of the options the HTTP helper is called with: the request options, the
+   * spread options and, when there is a header to send, one `headers` entry that merges them under
+   * the caller's own headers with `buildHeaders`, so `options.headers` overrides a header parameter.
+   * The headers are the `Accept` `resolveAcceptMediaType` names, if any (erratum 40-R2, evidence CF
+   * in `typescript-output-observed.md`: two DELETEs checked against a nearby spec; the
+   * `buildHeaders` form is AN's, which sends `Accept: 'application/binary'` the same way), then
+   * the header parameters' entries (AN). That they share one object is UNCONFIRMED.
    *
    * @param method - the method.
-   * @param entries - the request options the params add, from `renderRequestEntries`.
+   * @param entries - what the params add to the request, from `renderRequestEntries`.
    * @returns the entries as TypeScript, in that order.
    */
-  private listOptionEntries(method: IMethodModel, entries: readonly string[]): string[] {
+  private listOptionEntries(method: IMethodModel, entries: IRequestEntries): string[] {
     const acceptMediaType = resolveAcceptMediaType(method);
-    const accept =
-      acceptMediaType === null
-        ? null
-        : this.parts.literalTypeService.renderLiteral(acceptMediaType);
-    return [
-      ...entries,
-      '...options',
-      ...(accept === null
+    const headers = [
+      ...(acceptMediaType === null
         ? []
-        : [`headers: buildHeaders([{ Accept: ${accept} }, options?.headers])`]),
+        : [`Accept: ${this.parts.literalTypeService.renderLiteral(acceptMediaType)}`]),
+      ...entries.headers,
+    ];
+    return [
+      ...entries.options,
+      '...options',
+      ...(headers.length === 0
+        ? []
+        : [`headers: buildHeaders([{ ${headers.join(', ')} }, options?.headers])`]),
     ];
   }
 
@@ -227,7 +232,7 @@ export class ResourceMethodService {
   private renderListCall(
     method: IMethodModel,
     path: string,
-    entries: readonly string[],
+    entries: IRequestEntries,
     model: ISdkModel,
   ): [string, string] {
     const { pagination } = method;
@@ -301,7 +306,7 @@ export class ResourceMethodService {
 
   /**
    * Names the params argument, or returns `null` when there is none: `body` or `query` when every
-   * field travels there, else `params`, which the request destructures.
+   * field travels there, else `params`, which the request destructures (a header field always is).
    */
   private resolveParamsArgument(subject: string, method: IMethodModel): string | null {
     const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
@@ -309,10 +314,7 @@ export class ResourceMethodService {
     if (location === undefined) {
       return null;
     }
-    const unplaced = locations.filter(
-      (candidate) =>
-        candidate !== ParameterLocation.path && !paramsArgumentByLocation.has(candidate),
-    );
+    const unplaced = locations.filter((candidate) => !isParamsLocationWritten(candidate));
     const fields = method.parameters.filter(isParamsField);
     const argument = isParamsDestructured(locations, fields)
       ? mixedParamsArgument

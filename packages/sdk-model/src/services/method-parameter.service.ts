@@ -270,25 +270,22 @@ export class MethodParameterService {
   ): IParameterModel[] {
     const { specPointer, node } = entry;
     const contentMediaType = this.findContentMediaType(node);
-    const schema = this.resolveParameterSchema(node, contentMediaType);
-    const parameter = { ...node, schema };
+    const parameter = { ...node, schema: this.resolveParameterSchema(node, contentMediaType) };
     const location = parameterLocationByIn.get(parameter.in ?? '');
     if (location === undefined || parameter.name === undefined) {
       return [];
     }
     const resolved = this.parts.typeReferenceService.findSchema(parameter.schema, context);
-    const { propertyExtensionService } = this.parts;
     const schemaLocation = this.locateParameterSchema(specPointer, contentMediaType);
     const schemaPointer = this.parts.specPointerService.format(schemaLocation);
-    const type = this.toNonNullablePathType(
-      this.parts.typeReferenceService.buildTypeReference(
-        propertyExtensionService.applyParameterEmptyObject(parameter, resolved, context),
-        context,
-        schemaLocation,
-      ),
-      location,
+    const builtType = this.parts.typeReferenceService.buildTypeReference(
+      this.parts.propertyExtensionService.applyParameterEmptyObject(parameter, resolved, context),
+      context,
+      schemaLocation,
     );
-    const extensions = propertyExtensionService.readParameterExtensions(
+    this.reportPresence(entry, builtType, location, context);
+    const type = this.toNonNullableType(builtType, location);
+    const extensions = this.parts.propertyExtensionService.readParameterExtensions(
       parameter,
       resolved,
       schemaPointer,
@@ -310,7 +307,7 @@ export class MethodParameterService {
         defaultValue: this.checkSentDefault(
           type,
           extensions,
-          this.locateDefault(schema, schemaPointer),
+          this.locateDefault(parameter.schema, schemaPointer),
           context,
         ),
       },
@@ -318,16 +315,74 @@ export class MethodParameterService {
   }
 
   /**
-   * Makes a path parameter's type non-nullable. A path parameter is always present in the path, so
-   * `nullable` has no value to add, and a `null` cannot be encoded into a URL (UNCONFIRMED: no
-   * Stainless source says how a nullable path parameter is typed).
+   * Makes a path or header parameter's type non-nullable. A path parameter is always present in the
+   * path, so `nullable` has no value to add, and a `null` cannot be encoded into a URL; a header
+   * value is a string, so a `null` has none (F19; UNCONFIRMED how Stainless types either beyond
+   * the Notes).
    *
    * @param type - the parameter's type.
    * @param location - where the parameter travels.
-   * @returns the type, with `isNullable` cleared for a path parameter.
+   * @returns the type, with `isNullable` cleared for a path or header parameter.
    */
-  private toNonNullablePathType(type: TypeReference, location: ParameterLocation): TypeReference {
-    return location === ParameterLocation.path ? { ...type, isNullable: false } : type;
+  private toNonNullableType(type: TypeReference, location: ParameterLocation): TypeReference {
+    const isAlwaysPresent =
+      location === ParameterLocation.path || location === ParameterLocation.header;
+    return isAlwaysPresent ? { ...type, isNullable: false } : type;
+  }
+
+  /**
+   * Reports what `toNonNullableType` and the path rule change: an optional path parameter
+   * (`required: false`, treated as required), a nullable path parameter and a nullable header
+   * parameter, each a Note raised once per build (F19).
+   *
+   * @param entry - the parameter, its `$ref` followed, and its pointer.
+   * @param type - the parameter's type as the spec writes it.
+   * @param location - where the parameter travels.
+   * @param context - the spec and the collector.
+   */
+  private reportPresence(
+    entry: IResolvedSpecNode<IOpenApiParameter>,
+    type: TypeReference,
+    location: ParameterLocation,
+    context: ISchemaContext,
+  ): void {
+    const { node, specPointer } = entry;
+    const name = node.name ?? '';
+    const schemaPointer = this.parts.specPointerService.format(
+      this.locateParameterSchema(specPointer, this.findContentMediaType(node)),
+    );
+    const report = (code: string, jsonPointer: string, message: string, fix: string): void =>
+      this.parts.schemaDiagnosticService.report(context, {
+        code,
+        severity: DiagnosticSeverity.note,
+        message,
+        jsonPointer,
+        fix,
+      });
+    if (location === ParameterLocation.path && node.required === false) {
+      report(
+        'Parameter/PathIsOptional',
+        `${specPointer}/required`,
+        `The path parameter '${name}' is written required: false, which is unsupported: it is treated as required.`,
+        'Write required: true.',
+      );
+    }
+    if (location === ParameterLocation.path && type.isNullable) {
+      report(
+        'Parameter/PathIsNullable',
+        schemaPointer,
+        `The path parameter '${name}' is nullable, which is unsupported: it is typed non-nullable.`,
+        'Remove nullable from the schema.',
+      );
+    }
+    if (location === ParameterLocation.header && type.isNullable) {
+      report(
+        'Parameter/HeaderIsNullable',
+        schemaPointer,
+        `The header parameter '${name}' is nullable, which is unsupported: it is typed non-nullable.`,
+        'Remove nullable from the schema.',
+      );
+    }
   }
 
   /**

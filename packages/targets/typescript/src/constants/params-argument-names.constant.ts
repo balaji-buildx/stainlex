@@ -8,7 +8,8 @@ export const queryArgument = 'query';
 
 /**
  * The params argument's name when all its fields travel in one place, by that place, as Stainless
- * SDKs name it. A location with no entry here (a header or a cookie) is not written yet.
+ * SDKs name it. A header is not here: its fields are always read from a `params` argument (the name
+ * for a header-only params object is UNCONFIRMED), and a cookie is not written yet (F19, phase 2).
  */
 export const paramsArgumentByLocation: ReadonlyMap<ParameterLocation, string> = new Map([
   [ParameterLocation.body, bodyArgument],
@@ -31,4 +32,5 @@ export const paramDocPrefixByLocation: ReadonlyMap<ParameterLocation, string> = 
   [ParameterLocation.path, 'Path param:'],
   [ParameterLocation.query, 'Query param:'],
   [ParameterLocation.body, 'Body param:'],
+  [ParameterLocation.header, 'Header param:'],
 ]);

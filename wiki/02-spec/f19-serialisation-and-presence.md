@@ -161,13 +161,13 @@ Task 40 adds whole bodies and non-path positionals:
 - A JSON body that is still refused (`jsonBodyWithoutFields`, owner F19 (M2)): one with no schema (no type to send, the request-side sibling of [Q12](../06-decisions/open-questions.md)), and one with properties or composed models beside `additionalProperties`, which needs an index signature on the params type (ruling R34).
 - Every positional argument, the whole body included, is a local the method declares, so a reserved or taken name is refused (`unsafeLocalName`), as are two params fields of one name (`duplicateParamsField`: a field renamed by `x-stainless-param` to another field's name).
 
-Not built: `repeat`, `indices` and `dots`, the refused bodies above, and header and cookie parameters (owner F10, F19 (M2)).
+Not built: `repeat`, `indices` and `dots`, the refused bodies above, and cookie parameters (owner F19 (phase 2)).
 
 **M1b status** (2026-11-04, task 48). The acme M1 fixture's mixed-location, query and body methods
 build and pass their generated tests against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). Left for M2, owner F19 unless named
 ([pending work](../05-roadmap/pending-work.md) §2): the `query_settings` formats `repeat`, `indices` and `dots`; query and path parameters
 serialised with `content` (`contentSerialisedParameter`, refused); the
-`jsonBodyWithoutFields` bodies; header and cookie parameters (owner F10, F19 (M2));
+`jsonBodyWithoutFields` bodies; cookie parameters (owner F19 (phase 2));
 `readOnly`/`writeOnly` inside a declared model used in a request and inside a normalizer-V2 shared
 type; and sent defaults on declared-model and composed types, which are not checked against the
 model.

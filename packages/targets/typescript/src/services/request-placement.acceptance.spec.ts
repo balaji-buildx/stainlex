@@ -553,20 +553,19 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(items).toMatch(/`\/items\/\$\{encodeURIComponent\(id\)\}\/archive`/);
   });
 
-  it('still refuses a positional header parameter, as params sent in a header', async () => {
-    const model = await buildModel([
-      '      trace: { endpoint: get /items/trace, positional_params: [x-trace] }',
-    ]);
+  it('writes a positional header parameter as a local sent through buildHeaders', async () => {
+    const files = await typeScriptWriter.write(
+      await buildModel([
+        '      trace: { endpoint: get /items/trace, positional_params: [x-trace] }',
+      ]),
+      context,
+    );
+    const items = contentOf(files, 'src/resources/items.ts');
 
-    expect(
-      requireShape(
-        typeScriptWriter.findUnwritableShapes(model),
-        UnwritableShapeKind.paramsLocation,
-      ),
-    ).toMatchObject({
-      owner: 'F10, F19 (M2)',
-      description: 'method items.trace: params sent in header',
-    });
+    expect(items).toContain('trace(xTrace?: string, options?: RequestOptions): APIPromise<void> {');
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "headers: buildHeaders([ { ...(xTrace?.toString() != null ? { 'x-trace': xTrace?.toString() } : undefined) }, options?.headers, ])",
+    );
   });
 
   it('refuses a field renamed to another field name, which the params type would hold twice', async () => {

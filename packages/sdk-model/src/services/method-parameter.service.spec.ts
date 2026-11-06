@@ -2,7 +2,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createConfigModule, KeyPathService } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  DiagnosticSeverity,
+  diagnosticCatalogue,
+} from '@stainlex/diagnostics';
 import {
   createOpenapiModule,
   type IOpenApiPathItem,
@@ -65,6 +69,7 @@ const methodParameterService = new MethodParameterService({
     schemaDiagnosticService,
     typeReferenceService,
   ),
+  schemaDiagnosticService,
 });
 
 /** A method with no config keys of its own, so the defaults apply. */
@@ -456,5 +461,78 @@ describe('MethodParameterService, from the config', () => {
         .filter(({ code }) => code === 'Config/NotYetHonoured')
         .map(({ severity, location }) => [severity, location.config?.keyPath]),
     ).toEqual([['error', 'resources.cards.methods.retrieve.body_param_name']]);
+  });
+});
+
+/** A path item with a nullable header, an optional path parameter and a nullable path parameter. */
+const presencePathItem: IOpenApiPathItem = {
+  get: {
+    parameters: [
+      { name: 'account_id', in: 'path', required: false, schema: { type: 'string' } },
+      { name: 'card_id', in: 'path', required: true, schema: { type: 'string', nullable: true } },
+      { name: 'x-trace-id', in: 'header', schema: { type: 'string', nullable: true } },
+    ],
+  },
+};
+
+describe('MethodParameterService, header and path presence (F19)', () => {
+  it('types a nullable header as non-nullable and raises Parameter/HeaderIsNullable (Note) once', async () => {
+    const context = await loadContext();
+    const endpoint = toEndpoint(
+      context,
+      '/accounts/{account_id}/cards/{card_id}',
+      presencePathItem,
+    );
+
+    const { parameters } = methodParameterService.buildParameters(defaultSource, endpoint, context);
+    methodParameterService.buildParameters(defaultSource, endpoint, context);
+
+    const header = parameters.find(({ location }) => location === ParameterLocation.header);
+    expect(header?.type.isNullable).toBe(false);
+    expect(header?.isRequired).toBe(false);
+    expect(
+      context.collector
+        .list()
+        .filter(({ code }) => code === 'Parameter/HeaderIsNullable')
+        .map(({ severity }) => severity),
+    ).toEqual([DiagnosticSeverity.note]);
+  });
+
+  it('raises Parameter/PathIsOptional (Note) for required: false and treats the parameter as required', async () => {
+    const context = await loadContext();
+    const endpoint = toEndpoint(
+      context,
+      '/accounts/{account_id}/cards/{card_id}',
+      presencePathItem,
+    );
+
+    const { parameters } = methodParameterService.buildParameters(defaultSource, endpoint, context);
+
+    expect(parameters.find(({ wireName }) => wireName === 'account_id')?.isRequired).toBe(true);
+    expect(
+      context.collector
+        .list()
+        .filter(({ code }) => code === 'Parameter/PathIsOptional')
+        .map(({ severity }) => severity),
+    ).toEqual([DiagnosticSeverity.note]);
+  });
+
+  it('raises Parameter/PathIsNullable (Note) and types the path parameter non-nullable', async () => {
+    const context = await loadContext();
+    const endpoint = toEndpoint(
+      context,
+      '/accounts/{account_id}/cards/{card_id}',
+      presencePathItem,
+    );
+
+    const { parameters } = methodParameterService.buildParameters(defaultSource, endpoint, context);
+
+    expect(parameters.find(({ wireName }) => wireName === 'card_id')?.type.isNullable).toBe(false);
+    expect(
+      context.collector
+        .list()
+        .filter(({ code }) => code === 'Parameter/PathIsNullable')
+        .map(({ severity }) => severity),
+    ).toEqual([DiagnosticSeverity.note]);
   });
 });
