@@ -25,12 +25,17 @@ import {
   typescriptCompilerCommand,
   typescriptTarget,
 } from '../constants/typescript-target.constant.js';
+import type { IBuildPackageJson } from '../interfaces/i-build-package-json.js';
+import type { IDriverTsconfig } from '../interfaces/i-driver-tsconfig.js';
 import type { MemberExclusionService } from './member-exclusion.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** `conformance/src/`, the driver template, resolved the same way from `src/services/` and `dist/services/`. */
 const defaultTemplateDirectory = fileURLToPath(new URL('../../conformance/src/', import.meta.url));
+
+/** The template's sources: only TypeScript files ship, so no stray config or note reaches a fixture. */
+const templateSourceSuffix = '.ts';
 
 /** The template's own unit tests. They test the template here and never ship. */
 const templateSpecSuffix = '.spec.ts';
@@ -50,7 +55,7 @@ const driverTsconfigPath = 'conformance/tsconfig.json';
  * driver's `__dirname` and its extensionless `await import(<root>/build/sdk/src/index)` need the
  * CommonJS emit whatever the SDK's tsconfig says.
  */
-const driverTsconfig = {
+const driverTsconfig: IDriverTsconfig = {
   extends: '../sdk/tsconfig.json',
   compilerOptions: {
     noEmit: false,
@@ -69,7 +74,7 @@ const driverTsconfig = {
  * `build/package.json`: marks the compiled driver and SDK as CommonJS, because the nearest
  * package.json above the fixture (`packages/conformance`) is ESM.
  */
-const buildPackageJson = { type: 'commonjs' };
+const buildPackageJson: IBuildPackageJson = { type: 'commonjs' };
 
 /**
  * The TypeScript target's conformance driver (F20, D69): the files that run a scenario's calls through
@@ -81,8 +86,9 @@ const buildPackageJson = { type: 'commonjs' };
  *   property paths `ResourceLayoutService` lays out, from the SDK model `MemberExclusionService`
  *   leaves (an excluded parameter is no argument); option names come from `TypeScriptNamingService`
  *   and the built-in tables (`conformance-option-names.constant.ts`).
- * - The driver's source is the template under this package's `conformance/src/`, copied whole apart
- *   from its specs and `mirrored-types/`, so a file added to the template ships without a change here.
+ * - The driver's source is the template under this package's `conformance/src/`: every `.ts` file
+ *   apart from its specs and `mirrored-types/`, so a file added to the template ships without a
+ *   change here.
  * - Every file is LF only and the list is sorted by path, so the output is the same bytes on every
  *   platform and run (P3).
  */
@@ -111,7 +117,8 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
    * Builds the name map of one SDK.
    *
    * @param sdkModel - the SDK model of the fixture's SDK.
-   * @returns the client options (the model's options in model order, then the built-ins), the
+   * @returns the client options (the model's options in model order, then the built-ins; a model
+   *   option wins over a built-in of the same neutral name, which is then left out), the
    *   request options, and one entry per written method: the resources' methods depth first in
    *   config order, then the client-level methods.
    */
@@ -119,13 +126,14 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
     const model = this.memberExclusionService.omitExcludedMembers(sdkModel);
     const { casing } = model;
     const { resourceLayoutService } = this;
+    const modelOptionNames = new Set(model.client.options.map(({ name }) => name));
     return {
       clientOptions: [
         ...model.client.options.map((option) => ({
           neutral: option.name,
           target: this.typeScriptNamingService.toOptionName(option, casing),
         })),
-        ...builtInClientOptionNames,
+        ...builtInClientOptionNames.filter(({ neutral }) => !modelOptionNames.has(neutral)),
       ],
       requestOptions: [...builtInRequestOptionNames],
       methods: [
@@ -186,8 +194,8 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
   }
 
   /**
-   * Reads the driver template's shipped files: every file under the template directory except its
-   * specs and `mirrored-types/`.
+   * Reads the driver template's shipped files: every `.ts` file under the template directory except
+   * its specs and `mirrored-types/`.
    *
    * @returns the files at `conformance/src/<path inside the template>`, LF only.
    */
@@ -198,7 +206,10 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
         relative(this.templateDirectory, join(entry.parentPath, entry.name)).split(sep).join('/'),
       )
       .filter(
-        (path) => !path.endsWith(templateSpecSuffix) && !path.startsWith(mirroredTypesDirectory),
+        (path) =>
+          path.endsWith(templateSourceSuffix) &&
+          !path.endsWith(templateSpecSuffix) &&
+          !path.startsWith(mirroredTypesDirectory),
       )
       .map((path) => ({
         path: `conformance/src/${path}`,
@@ -212,9 +223,7 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
    * @param value - the value.
    * @returns the JSON text.
    */
-  private toJson(
-    value: IConformanceNameMap | typeof driverTsconfig | typeof buildPackageJson,
-  ): string {
+  private toJson(value: IConformanceNameMap | IDriverTsconfig | IBuildPackageJson): string {
     return `${JSON.stringify(value, null, 2)}\n`;
   }
 }

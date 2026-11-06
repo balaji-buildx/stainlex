@@ -215,6 +215,30 @@ describe('TypeScriptConformanceDriver', () => {
     ]);
   });
 
+  it('a model option wins over the built-in with the same neutral name', () => {
+    const [apiKey] = acmeModel.client.options;
+    if (apiKey === undefined) {
+      throw new Error('the acme fixture has no client option');
+    }
+    const model: ISdkModel = {
+      ...acmeModel,
+      client: { ...acmeModel.client, options: [{ ...apiKey, name: 'timeout' }] },
+    };
+
+    const { clientOptions } = typeScriptConformanceDriver.buildNameMap(model);
+
+    expect(clientOptions.map(({ neutral }) => neutral)).toEqual([
+      'timeout',
+      'base_url',
+      'environment',
+      'max_retries',
+      'fetch_options',
+      'default_headers',
+      'default_query',
+      'dangerously_allow_browser',
+    ]);
+  });
+
   it('idempotency_key maps to idempotencyKey', () => {
     const nameMap = typeScriptConformanceDriver.buildNameMap(acmeModel);
 
@@ -284,12 +308,14 @@ describe('TypeScriptConformanceDriver', () => {
     });
   });
 
-  it('files() copies every file of the template folder but its specs and mirrored-types/', () => {
+  it('files() copies every .ts file of the template folder but its specs and mirrored-types/', () => {
     const template = {
       'driver.ts': 'export {};\r\n',
       'call-modes.ts': 'export const mode = 1;\n',
       'call-modes.spec.ts': 'export {};\n',
       'interfaces/i-call-mode.ts': 'export {};\n',
+      'notes.md': '# notes\n',
+      'fixture.json': '{}\n',
       'mirrored-types/tsconfig.json': '{}\n',
       'mirrored-types/mirrored-types.spec.ts': 'export {};\n',
     };
