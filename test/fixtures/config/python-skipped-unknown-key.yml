@@ -1,0 +1,8 @@
+organization:
+  name: acme
+targets:
+  typescript:
+    package_name: acme-sdk
+  python:
+    skip: true
+    optoins: {}

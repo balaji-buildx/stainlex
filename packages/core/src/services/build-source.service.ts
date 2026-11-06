@@ -1,6 +1,7 @@
 import {
   type IConfigDocument,
   type IResolvedEditions,
+  type ISkippableTargetConfig,
   type IStainlessConfig,
   type IWorkspace,
   SpecFileNotFoundException,
@@ -264,7 +265,11 @@ export class BuildSourceService {
    *   registry order.
    */
   private listEnabledTargets(config: IStainlessConfig): readonly string[] {
-    return Object.entries(config.targets ?? {})
+    // `Object.entries` types an interface's values as `any`; every value is a skippable block.
+    const targetBlocks = Object.entries(config.targets ?? {}) as Array<
+      [string, ISkippableTargetConfig | undefined]
+    >;
+    return targetBlocks
       .filter(([, targetConfig]) => targetConfig?.skip !== true)
       .map(([target]) => target);
   }

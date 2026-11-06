@@ -119,6 +119,12 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('python-skipped.yml', ['typescript'])).toEqual([]);
   });
 
+  it('a skipped target without a writer still has its unknown keys reported, and nothing else', () => {
+    expect(summarise(reportFixture('python-skipped-unknown-key.yml', ['typescript']))).toEqual([
+      ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'targets.python.optoins'],
+    ]);
+  });
+
   it('terraform without go raises TargetDependencyMissing at targets.terraform', () => {
     const missing = reportFixture('terraform-without-go.yml', ['typescript', 'terraform']).filter(
       (diagnostic) => diagnostic.code === 'Config/TargetDependencyMissing',

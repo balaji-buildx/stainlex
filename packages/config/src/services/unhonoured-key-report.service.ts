@@ -26,7 +26,8 @@ const unknownTargetSubject = 'a known Stainless target';
  * inspected too:
  * 1. A name under `targets`: unknown is `Config/UndocumentedKey` at Error (D18, ruling R4); an
  *    enabled target whose dependency is not enabled is `Config/TargetDependencyMissing` at Error
- *    (F20); a skipped target raises no target finding; a target with no writer is one
+ *    (F20); a skipped target raises no target finding, and its block is still walked for unknown
+ *    keys, but an unhonoured key inside a skipped target with no writer raises nothing; a target with no writer is one
  *    `Config/NotYetHonoured` Warning and its whole block is skipped.
  * 2. An honoured key, or a container above one (`client_settings`, `organization`), raises nothing;
  *    the walk continues where documented keys lie beneath it.
@@ -153,8 +154,9 @@ export class UnhonouredKeyReportService {
     const targetName = tokens[1] ?? '';
     const isShipped = scope.shippedTargets.includes(targetName);
     if (!scope.enabledTargets.includes(targetName)) {
-      // `skip: true` lists the target without generating it, so there is nothing to warn about.
-      return isShipped;
+      // `skip: true` lists the target without generating it, so there is nothing to warn about;
+      // its block is still walked, because an unknown key in it is a typo like any other (P1).
+      return true;
     }
     this.reportMissingDependencies(keyPath, targetName, scope);
     if (!isShipped) {
@@ -187,12 +189,31 @@ export class UnhonouredKeyReportService {
     }
   }
 
+  /**
+   * Tells whether a key lies inside a skipped target that has no writer: nothing of it is built, so
+   * its unhonoured keys raise no `Config/NotYetHonoured`, while its unknown keys are still reported.
+   */
+  private isInSkippedUnshippedTarget(
+    tokens: readonly string[],
+    scope: IUnhonouredKeyReportScope,
+  ): boolean {
+    const targetName = tokens[1] ?? '';
+    return (
+      tokens[0] === targetsSection &&
+      !scope.enabledTargets.includes(targetName) &&
+      !scope.shippedTargets.includes(targetName)
+    );
+  }
+
   private reportNotYetHonoured(
     keyPath: string,
     tokens: readonly string[],
     owner: IKeyOwnershipEntry,
     scope: IUnhonouredKeyReportScope,
   ): void {
+    if (this.isInSkippedUnshippedTarget(tokens, scope)) {
+      return;
+    }
     const outcome = this.resolveTier(tokens, owner, scope);
     const isCovered = scope.reportedBlocks.some(
       (block) =>

@@ -8,12 +8,9 @@ import type { ITypeScriptTargetConfig } from './i-typescript-target-config.js';
  * @remarks
  * Every documented target name is listed, because `skip` is honoured on each of them (F20). Only
  * the targets with a writer model more than `skip`. Any other key is still accepted by the schema
- * and is reported by `UnhonouredKeyReportService`, never rejected. The index signature lets a caller
- * walk every listed target and read its `skip`.
+ * and is reported by `UnhonouredKeyReportService`, never rejected.
  */
-export interface ITargetsConfig extends Readonly<
-  Record<string, ISkippableTargetConfig | undefined>
-> {
+export interface ITargetsConfig {
   /** The TypeScript target. */
   readonly typescript?: ITypeScriptTargetConfig;
   /** The Python target. Modelled only as far as its edition and `skip`. */

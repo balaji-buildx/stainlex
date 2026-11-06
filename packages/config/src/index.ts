@@ -61,6 +61,7 @@ export type { ITransformArgsConfig } from './interfaces/i-transform-args-config.
 export type { ITransformConfig } from './interfaces/i-transform-config.js';
 export type { ITargetEdition } from './interfaces/i-target-edition.js';
 export type { ITargetOutputPath } from './interfaces/i-target-output-path.js';
+export type { ISkippableTargetConfig } from './interfaces/i-skippable-target-config.js';
 export type { ITargetsConfig } from './interfaces/i-targets-config.js';
 export type { ITypeScriptTargetConfig } from './interfaces/i-typescript-target-config.js';
 export type { ITypeScriptOptions } from './interfaces/i-typescript-options.js';

@@ -333,6 +333,9 @@ describe('stainlex CLI acceptance', () => {
         expect.objectContaining({
           code: 'Config/NotYetHonoured',
           severity: 'warning',
+          location: expect.objectContaining({
+            config: expect.objectContaining({ keyPath: 'targets.kotlin' }) as unknown,
+          }) as unknown,
           message: expect.stringMatching(/F25.*phase 4/) as unknown,
         }) as unknown,
       ]) as unknown,
