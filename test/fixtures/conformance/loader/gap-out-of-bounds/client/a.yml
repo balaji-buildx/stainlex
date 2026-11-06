@@ -1,0 +1,7 @@
+fixture: basic
+description: The gap-out-of-bounds case.
+client: {}
+routes: []
+calls: []
+expect: { requests: [{ method: GET, path: /a }], gaps: [{ from: 0, to: 1, kind: backoff, baseMs: 500 }], outcomes: [] }
+divergences: []

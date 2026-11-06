@@ -1,0 +1,7 @@
+fixture: basic
+description: A valid scenario with the wrong extension.
+client: {}
+routes: []
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

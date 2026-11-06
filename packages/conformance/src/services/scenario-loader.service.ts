@@ -12,29 +12,26 @@ import {
 import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 
 import { repositoryDirectory } from '../constants/conformance-paths.constant.js';
-import { CallMode } from '../enums/call-mode.enum.js';
+import {
+  resolveNodePosition,
+  toNodePointer,
+} from '../constants/scenario-node-position.constant.js';
+import { scenarioIdPattern } from '../constants/scenario-patterns.constant.js';
 import { ContractRow } from '../enums/contract-row.enum.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
 import type { IScenario } from '../interfaces/i-scenario.js';
-import type { IScenarioCall } from '../interfaces/i-scenario-call.js';
-import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
-import type { IScenarioOutcome } from '../interfaces/i-scenario-outcome.js';
+import type { IScenarioFile } from '../interfaces/i-scenario-file.js';
 import type { IScenarioSource } from '../interfaces/i-scenario-source.js';
 import { scenarioSchema } from '../schemas/scenario.schema.js';
+import type { ScenarioConsistencyService } from './scenario-consistency.service.js';
 
-/** A scenario's file name is its id: lower-case words joined by single hyphens. */
-const scenarioIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const scenarioExtension = '.yml';
 const fixtureConfigName = 'stainless.yml';
 /** Each contract row by its folder name, which is its value. */
 const contractRowByFolder = new Map<string, ContractRow>(
   Object.values(ContractRow).map((row) => [row, row]),
 );
-/** The matcher maps of an expected request whose `sameAs` indices are checked. */
-const matcherParts = ['headers', 'query'] as const;
-/** The two request indices of a gap. */
-const gapEnds = ['from', 'to'] as const;
 
 /**
  * Reads every scenario under a scenarios root, and refuses the first that cannot be run as written.
@@ -45,9 +42,8 @@ const gapEnds = ['from', 'to'] as const;
  * 1. sit at `<row>/<id>.yml`, with `<row>` a {@link ContractRow} and `<id>` kebab-case;
  * 2. be one well-formed YAML document with no repeated key;
  * 3. match {@link scenarioSchema};
- * 4. agree with itself: one outcome per call, `runs` exactly for a `concurrent` call with
- *    `concurrency` entries, `response` only for `withResponse`, and every `sameAs` and gap index
- *    below the number of expected requests. Each divergence's expectation is checked the same way;
+ * 4. agree with itself, by {@link ScenarioConsistencyService}, in its own expectation and in each
+ *    divergence's;
  * 5. name a fixture whose `stainless.yml` exists;
  * 6. have an id no earlier scenario has.
  *
@@ -60,16 +56,18 @@ export class ScenarioLoaderService {
   /**
    * @param yamlSourceService - parses each file with the position of every node.
    * @param ajv - the package's Ajv instance; the schema is compiled once, here.
+   * @param scenarioConsistencyService - the checks that span more than one node.
    */
   constructor(
     private readonly yamlSourceService: YamlSourceService,
     ajv: Ajv,
+    private readonly scenarioConsistencyService: ScenarioConsistencyService,
   ) {
     this.validateScenario = ajv.compile<IScenario>(scenarioSchema);
   }
 
   /**
-   * Loads every `*.yml` under `scenariosRoot`.
+   * Loads every file under `scenariosRoot`; each must be a scenario at `<row>/<id>.yml`.
    *
    * @param scenariosRoot - the directory holding one folder per contract row.
    * @param fixturesRoot - the directory holding one folder per fixture.
@@ -78,52 +76,51 @@ export class ScenarioLoaderService {
    *   the second of two files with one id.
    */
   async loadAll(scenariosRoot: string, fixturesRoot: string): Promise<ILoadedScenario[]> {
-    const relativePaths = await this.listScenarioFiles(scenariosRoot);
-    const filePaths = relativePaths.map((relativePath) => join(scenariosRoot, relativePath));
-    const contents = await Promise.all(filePaths.map((filePath) => readFile(filePath)));
-    const loaded = relativePaths.map((relativePath, fileIndex) =>
-      this.loadOne(
-        relativePath.split('/'),
-        this.toRepositoryPath(filePaths[fileIndex] ?? relativePath),
-        contents[fileIndex] ?? new Uint8Array(),
-        fixturesRoot,
-      ),
-    );
+    const files = await this.readScenarioFiles(scenariosRoot);
+    const loaded = files.map((file) => this.loadOne(file, fixturesRoot));
     this.assertUniqueIds(loaded);
     return loaded;
   }
 
   /**
-   * Every `*.yml` file under the root, as `/`-separated paths relative to it, in plain code-unit
-   * order (never locale order), which is also the repository-relative order (P3).
+   * Reads every file under the root, in parallel, in plain code-unit order of its `/`-separated path
+   * below the root (never locale order), which is also the repository-relative order (P3).
+   *
+   * @remarks
+   * Every file is returned, whatever its name, so that one that is not `<row>/<id>.yml` is refused
+   * rather than silently never run (P1).
    */
-  private async listScenarioFiles(scenariosRoot: string): Promise<string[]> {
+  private async readScenarioFiles(scenariosRoot: string): Promise<IScenarioFile[]> {
     const entries = await readdir(scenariosRoot, { recursive: true, withFileTypes: true });
-    return entries
-      .filter((entry) => entry.isFile() && entry.name.endsWith(scenarioExtension))
+    const relativePaths = entries
+      .filter((entry) => entry.isFile())
       .map((entry) => toPosixPath(relative(scenariosRoot, join(entry.parentPath, entry.name))))
       .toSorted();
+    return Promise.all(
+      relativePaths.map(async (relativePath) => {
+        const filePath = join(scenariosRoot, relativePath);
+        return {
+          segments: relativePath.split('/'),
+          path: this.toRepositoryPath(filePath),
+          rawBytes: await readFile(filePath),
+        };
+      }),
+    );
   }
 
   /**
    * Places, parses, validates and cross-checks one file.
    *
-   * @param segments - the file's path below the scenarios root, one entry per folder or file name.
-   * @param path - the file's repository-relative POSIX path.
-   * @param rawBytes - the file as read.
+   * @param file - the file as read.
    * @param fixturesRoot - the directory holding one folder per fixture.
    */
-  private loadOne(
-    segments: readonly string[],
-    path: string,
-    rawBytes: Uint8Array,
-    fixturesRoot: string,
-  ): ILoadedScenario {
-    const [rowFolder = '', fileName = '', ...deeper] = segments;
+  private loadOne(file: IScenarioFile, fixturesRoot: string): ILoadedScenario {
+    const { path, rawBytes } = file;
+    const [rowFolder = '', fileName = '', ...deeper] = file.segments;
     const id = basename(fileName, scenarioExtension);
     const row = contractRowByFolder.get(rowFolder);
     const fileStart: ISourcePosition = { file: path, line: 1, column: 1 };
-    if (deeper.length > 0 || fileName === '') {
+    if (deeper.length > 0 || !fileName.endsWith(scenarioExtension)) {
       throw new ScenarioInvalidException(fileStart, 'a scenario lives at <row>/<id>.yml');
     }
     if (row === undefined) {
@@ -144,10 +141,16 @@ export class ScenarioLoaderService {
     scenario: IScenario,
     fixturesRoot: string,
   ): void {
-    this.assertExpectation(source, scenario.calls, scenario.expect, ['expect']);
+    const { calls } = scenario;
+    this.scenarioConsistencyService.assertExpectation(source, calls, scenario.expect, ['expect']);
     scenario.divergences.forEach((divergence, divergenceIndex) => {
       const expectSegments = ['divergences', String(divergenceIndex), 'expect'];
-      this.assertExpectation(source, scenario.calls, divergence.expect, expectSegments);
+      this.scenarioConsistencyService.assertExpectation(
+        source,
+        calls,
+        divergence.expect,
+        expectSegments,
+      );
     });
     if (!existsSync(join(fixturesRoot, scenario.fixture, fixtureConfigName))) {
       this.refuse(
@@ -173,7 +176,7 @@ export class ScenarioLoaderService {
     if (repeated !== undefined) {
       throw new ScenarioInvalidException(
         repeated.position,
-        `the key ${this.toPointer(repeated.segments)} is repeated`,
+        `the key ${toNodePointer(repeated.segments)} is repeated`,
       );
     }
     return { path, parsed };
@@ -193,10 +196,14 @@ export class ScenarioLoaderService {
       .split('/')
       .slice(1)
       .map((segment) => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
+    if (firstError.propertyName !== undefined) {
+      const keySegments = [...segments, firstError.propertyName];
+      return this.refuse(source, keySegments, `${toNodePointer(keySegments)} must be lower case`);
+    }
     const unknownKey: unknown = firstError.params.additionalProperty;
     if (typeof unknownKey === 'string') {
       const keySegments = [...segments, unknownKey];
-      return this.refuse(source, keySegments, `${this.toPointer(keySegments)} is not a known key`);
+      return this.refuse(source, keySegments, `${toNodePointer(keySegments)} is not a known key`);
     }
     return this.refuse(source, segments, this.describe(firstError));
   }
@@ -205,132 +212,6 @@ export class ScenarioLoaderService {
   private describe(error: ErrorObject): string {
     const reason = error.keyword === 'false schema' ? 'is not allowed here' : error.message;
     return `${error.instancePath === '' ? '/' : error.instancePath} ${reason ?? 'is not valid'}`;
-  }
-
-  /** The cross-checks of one expectation against the scenario's calls. */
-  private assertExpectation(
-    source: IScenarioSource,
-    calls: readonly IScenarioCall[],
-    expectation: IScenarioExpectation,
-    segments: readonly string[],
-  ): void {
-    const { outcomes } = expectation;
-    if (outcomes.length !== calls.length) {
-      const outcomesSegments = [...segments, 'outcomes'];
-      this.refuse(
-        source,
-        outcomesSegments,
-        `${this.toPointer(outcomesSegments)} has ${outcomes.length} entries for ${calls.length} calls`,
-      );
-    }
-    calls.forEach((call, callIndex) => {
-      const outcomeSegments = [...segments, 'outcomes', String(callIndex)];
-      const outcome = outcomes[callIndex] ?? {};
-      this.assertOutcomeShape(source, call, outcome, outcomeSegments);
-      (outcome.runs ?? []).forEach((run, runIndex) => {
-        this.assertRunShape(source, run, [...outcomeSegments, 'runs', String(runIndex)]);
-      });
-    });
-    this.assertRequestIndices(source, expectation, segments);
-    this.assertResponseIndices(source, expectation, segments);
-  }
-
-  /** `runs` exactly for a `concurrent` call, with `concurrency` entries; `response` only for `withResponse`. */
-  private assertOutcomeShape(
-    source: IScenarioSource,
-    call: IScenarioCall,
-    outcome: IScenarioOutcome,
-    segments: readonly string[],
-  ): void {
-    const pointer = this.toPointer(segments);
-    const isConcurrent = call.mode === CallMode.concurrent;
-    const runCount = outcome.runs?.length;
-    if (isConcurrent && runCount !== call.concurrency) {
-      const reason = `${pointer} needs ${String(call.concurrency)} runs for a concurrent call`;
-      this.refuse(source, segments, reason);
-    }
-    if (!isConcurrent && runCount !== undefined) {
-      this.refuse(source, [...segments, 'runs'], `${pointer}/runs is only for a concurrent call`);
-    }
-    if (call.mode !== CallMode.withResponse && outcome.response !== undefined) {
-      const reason = `${pointer}/response is only for a withResponse call`;
-      this.refuse(source, [...segments, 'response'], reason);
-    }
-  }
-
-  /** A run is one copy of a concurrent call, so it has neither `runs` nor `response`. */
-  private assertRunShape(
-    source: IScenarioSource,
-    run: IScenarioOutcome,
-    segments: readonly string[],
-  ): void {
-    const pointer = this.toPointer(segments);
-    if (run.runs !== undefined) {
-      this.refuse(source, [...segments, 'runs'], `${pointer}/runs is only for a concurrent call`);
-    }
-    if (run.response !== undefined) {
-      const reason = `${pointer}/response is only for a withResponse call`;
-      this.refuse(source, [...segments, 'response'], reason);
-    }
-  }
-
-  /** Every `sameAs` and every gap end must name an expected request. */
-  private assertRequestIndices(
-    source: IScenarioSource,
-    expectation: IScenarioExpectation,
-    segments: readonly string[],
-  ): void {
-    const requestCount = expectation.requests.length;
-    expectation.requests.forEach((request, requestIndex) => {
-      for (const part of matcherParts) {
-        for (const [name, matcher] of Object.entries(request[part] ?? {})) {
-          const sameAsSegments = [
-            ...segments,
-            'requests',
-            String(requestIndex),
-            part,
-            name,
-            'sameAs',
-          ];
-          this.assertIndexInBounds(source, matcher.sameAs, sameAsSegments, requestCount);
-        }
-      }
-    });
-    (expectation.gaps ?? []).forEach((gap, gapIndex) => {
-      for (const end of gapEnds) {
-        const endSegments = [...segments, 'gaps', String(gapIndex), end];
-        this.assertIndexInBounds(source, gap[end], endSegments, requestCount);
-      }
-    });
-  }
-
-  /** Every `sameAs` on an expected response header must name an expected request. */
-  private assertResponseIndices(
-    source: IScenarioSource,
-    expectation: IScenarioExpectation,
-    segments: readonly string[],
-  ): void {
-    const requestCount = expectation.requests.length;
-    expectation.outcomes.forEach((outcome, outcomeIndex) => {
-      for (const [name, matcher] of Object.entries(outcome.response?.headers ?? {})) {
-        const outcomeSegments = [...segments, 'outcomes', String(outcomeIndex)];
-        const sameAsSegments = [...outcomeSegments, 'response', 'headers', name, 'sameAs'];
-        this.assertIndexInBounds(source, matcher.sameAs, sameAsSegments, requestCount);
-      }
-    });
-  }
-
-  /** Refuses a request index at or past the number of expected requests. */
-  private assertIndexInBounds(
-    source: IScenarioSource,
-    requestIndex: number | undefined,
-    segments: readonly string[],
-    requestCount: number,
-  ): void {
-    if (requestIndex !== undefined && requestIndex >= requestCount) {
-      const reason = `${this.toPointer(segments)} ${requestIndex} is not below the ${requestCount} expected requests`;
-      this.refuse(source, segments, reason);
-    }
   }
 
   /** Refuses a second scenario with an id already taken, naming the earlier one. */
@@ -348,23 +229,9 @@ export class ScenarioLoaderService {
     }
   }
 
-  /**
-   * Throws at the node `segments` names or, when the file has no such node, at its nearest present
-   * ancestor, or at the start of the file.
-   */
+  /** Throws at the node `segments` names, or its nearest present ancestor. */
   private refuse(source: IScenarioSource, segments: readonly string[], reason: string): never {
-    for (let length = segments.length; length > 0; length -= 1) {
-      const position = source.parsed.positionOf(segments.slice(0, length));
-      if (position !== null) {
-        throw new ScenarioInvalidException(position, reason);
-      }
-    }
-    throw new ScenarioInvalidException({ file: source.path, line: 1, column: 1 }, reason);
-  }
-
-  /** The `/`-joined spelling of a node's segments, as Ajv writes instance paths. */
-  private toPointer(segments: readonly string[]): string {
-    return `/${segments.join('/')}`;
+    throw new ScenarioInvalidException(resolveNodePosition(source, segments), reason);
   }
 
   /** An operating-system path as the repository-relative POSIX path every message names. */

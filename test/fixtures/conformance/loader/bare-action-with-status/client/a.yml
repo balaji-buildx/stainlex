@@ -1,0 +1,7 @@
+fixture: basic
+description: The bare-action-with-status case.
+client: {}
+routes: [{ method: GET, path: /a, responses: [{ action: hang, status: 200 }] }]
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

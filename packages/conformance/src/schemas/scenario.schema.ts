@@ -5,6 +5,7 @@ import { ErrorKind } from '../enums/error-kind.enum.js';
 import { GapKind } from '../enums/gap-kind.enum.js';
 import { RequestOrder } from '../enums/request-order.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
+import { scenarioIdPattern } from '../constants/scenario-patterns.constant.js';
 
 const text: SchemaObject = { type: 'string' };
 const anyJson: SchemaObject = {};
@@ -175,7 +176,7 @@ const scenarioCallSchema: SchemaObject = {
 
 const divergenceSchema = closedObject(
   {
-    target: text,
+    target: { type: 'string', minLength: 1 },
     editions: { type: 'array', items: text },
     expect: scenarioExpectationSchema,
   },
@@ -199,7 +200,7 @@ const divergenceSchema = closedObject(
 export const scenarioSchema: SchemaObject = {
   ...closedObject(
     {
-      fixture: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+      fixture: { type: 'string', pattern: scenarioIdPattern.source },
       description: text,
       client: closedObject({
         options: jsonMap,

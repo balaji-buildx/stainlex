@@ -10,6 +10,7 @@ export {
   gapToleranceAboveMs,
   gapToleranceBelowMs,
 } from './constants/gap-tolerance.constant.js';
+export { matcherPatternFlags, scenarioIdPattern } from './constants/scenario-patterns.constant.js';
 export { CallMode } from './enums/call-mode.enum.js';
 export { ContractRow } from './enums/contract-row.enum.js';
 export { ErrorKind } from './enums/error-kind.enum.js';

@@ -165,6 +165,42 @@ describe('ScenarioLoaderService', () => {
     );
   });
 
+  it('a .yaml file is refused, not skipped', async () => {
+    const error = await loadRefusedCase('wrong-extension');
+
+    expect(error.message).toBe(
+      `${loaderPath}/wrong-extension/harness/a.yaml:1:1: a scenario lives at <row>/<id>.yml`,
+    );
+  });
+
+  it.each([
+    ['body-with-raw-body', 4, 89, '/routes/0/responses/0/rawBody is not allowed here'],
+    ['bare-action-with-status', 4, 63, '/routes/0/responses/0/status is not allowed here'],
+    [
+      'delay-headers-without-delay-ms',
+      4,
+      47,
+      "/routes/0/responses/0 must have required property 'delayMs'",
+    ],
+    ['gap-out-of-bounds', 6, 68, '/expect/gaps/0/to 1 is not below the 1 expected requests'],
+    ['runs-count-mismatch', 6, 36, '/expect/outcomes/0 needs 3 runs for a concurrent call'],
+    ['runs-on-await', 6, 38, '/expect/outcomes/0/runs is only for a concurrent call'],
+    ['response-on-await', 6, 38, '/expect/outcomes/0/response is only for a withResponse call'],
+    ['upper-case-header', 6, 58, '/expect/requests/0/headers/X-Id must be lower case'],
+    [
+      'invalid-pattern',
+      6,
+      66,
+      '/expect/requests/0/headers/x-id/pattern is not a valid regular expression',
+    ],
+  ])('the %s case is refused at %i:%i', async (caseName, line, column, reason) => {
+    const error = await loadRefusedCase(caseName);
+
+    expect(error.message).toBe(
+      `${loaderPath}/${caseName}/client/a.yml:${line}:${column}: ${reason}`,
+    );
+  });
+
   it('a divergence for ruby with editions [ruby.2025-10-08] loads', async () => {
     const [loaded] = await loadCase('divergence');
 
