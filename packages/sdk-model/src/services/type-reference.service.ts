@@ -1,5 +1,11 @@
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import {
+  hasOwnFields,
+  isLoneAllOf,
+  isObjectSchema,
+  isPureUnion,
+} from '../constants/schema-shape.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
 import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
@@ -189,27 +195,6 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     return current;
   }
 
-  /**
-   * Whether a schema is typed as an object: `type: object`, an `allOf`, fields of its own, or
-   * `x-stainless-empty-object` without a `type` (F8, F19), and not an array or a bare `oneOf` /
-   * `anyOf`. The one classification the type builder, the body
-   * parameters and envelope unwrapping share (F6, F7).
-   *
-   * @param schema - the schema, already resolved if it was a `$ref`.
-   * @returns whether it is an object, possibly one whose fields cannot all be named.
-   */
-  isObjectSchema(schema: IOpenApiSchema): boolean {
-    if (schema.type === 'array' || this.isPureUnion(schema)) {
-      return false;
-    }
-    return (
-      schema.type === 'object' ||
-      schema.allOf !== undefined ||
-      this.hasOwnFields(schema) ||
-      (schema['x-stainless-empty-object'] === true && schema.type === undefined)
-    );
-  }
-
   /** {@inheritDoc ISchemaTypeBuilder.buildType} */
   buildType(
     node: OpenApiSchemaNode | undefined,
@@ -293,14 +278,27 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       return { kind: TypeReferenceKind.model, name: modelName, isNullable, isEmptyObject };
     }
     const target = this.followUndeclared(reference, context, walk);
+    const sharedName =
+      canShare && target !== null ? this.shareReference(reference, target, context, walk) : null;
+    if (sharedName !== null) {
+      return { kind: TypeReferenceKind.model, name: sharedName, isNullable, isEmptyObject };
+    }
+    return this.expandUndeclared(node, target, context, walk);
+  }
+
+  /** {@inheritDoc ISchemaTypeBuilder.expandUndeclared} */
+  expandUndeclared(
+    node: IOpenApiSchema,
+    target: IOpenApiSchema | null,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): TypeReference {
+    const reference = node.$ref ?? '';
+    const isNullable = node.nullable === true;
     if (target === null) {
       return walk.expandingReferences.includes(reference)
         ? this.parts.primitiveModelService.toRecursionCut(isNullable)
         : this.parts.primitiveModelService.toUnknown(isNullable);
-    }
-    const sharedName = canShare ? this.shareReference(reference, target, context, walk) : null;
-    if (sharedName !== null) {
-      return { kind: TypeReferenceKind.model, name: sharedName, isNullable, isEmptyObject };
     }
     const resolved = this.buildType(target, context, this.enterReference(reference, walk));
     return isNullable ? { ...resolved, isNullable } : resolved;
@@ -322,7 +320,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (valueListType !== null) {
       return valueListType;
     }
-    if (this.isPureUnion(schema)) {
+    if (isPureUnion(schema)) {
       const union = this.parts.unionModelService.buildUnion(schema, context, walk, this);
       return this.parts.normalizerService.mergeReferencedUnion(
         this.parts.objectConstraintService.requireProperties(union, schema, context),
@@ -331,7 +329,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
         walk.jsonPointer,
       );
     }
-    if (this.isLoneAllOf(schema)) {
+    if (isLoneAllOf(schema)) {
       return this.parts.objectModelService.buildLoneAllOf(schema, context, walk, this);
     }
     return this.buildStructuredType(schema, context, walk);
@@ -409,9 +407,9 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (schema.type === 'array') {
       return this.buildArray(schema, context, walk);
     }
-    if (this.isObjectSchema(schema)) {
+    if (isObjectSchema(schema)) {
       const isEmptyByDesign = schema['x-stainless-empty-object'] === true;
-      if (schema.allOf === undefined && !this.hasOwnFields(schema) && !isEmptyByDesign) {
+      if (schema.allOf === undefined && !hasOwnFields(schema) && !isEmptyByDesign) {
         this.parts.schemaDiagnosticService.reportNoProperties(
           context,
           walk.jsonPointer,
@@ -436,26 +434,6 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       isNullable: schema.nullable === true,
       namingOverrides: [],
     };
-  }
-
-  /**
-   * Whether a schema is only a `oneOf` or `anyOf`: one with fields or an `allOf` beside it is an
-   * object that composes the union instead.
-   */
-  private isPureUnion(schema: IOpenApiSchema): boolean {
-    const hasUnion = schema.oneOf !== undefined || schema.anyOf !== undefined;
-    return hasUnion && schema.allOf === undefined && !this.hasOwnFields(schema);
-  }
-
-  /** Whether a schema is one `allOf` entry and nothing that would add fields or a union beside it. */
-  private isLoneAllOf(schema: IOpenApiSchema): boolean {
-    const hasUnion = schema.oneOf !== undefined || schema.anyOf !== undefined;
-    return schema.allOf?.length === 1 && !hasUnion && !this.hasOwnFields(schema);
-  }
-
-  /** Whether a schema has fields of its own: `properties` or `additionalProperties`. */
-  private hasOwnFields(schema: IOpenApiSchema): boolean {
-    return schema.properties !== undefined || schema.additionalProperties !== undefined;
   }
 
   private startWalk(location: readonly string[]): ISchemaWalk {

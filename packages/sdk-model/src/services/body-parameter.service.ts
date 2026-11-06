@@ -1,5 +1,6 @@
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
+import { isObjectSchema } from '../constants/schema-shape.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { SchemaDirection } from '../enums/schema-direction.enum.js';
@@ -96,7 +97,7 @@ export class BodyParameterService {
         objectConstraints: null,
       };
     }
-    const fields = this.typeReferenceService.isObjectSchema(schema)
+    const fields = isObjectSchema(schema)
       ? this.buildBodyFields(requestBody, schema, bodySchema, requestContext)
       : null;
     return fields ?? this.buildWholeBody(requestBody, bodySchema, configuredName, requestContext);

@@ -177,19 +177,8 @@ export class UnionModelService {
       return { written: entry, target, modelName, type, jsonPointer };
     }
     const target = builder.followUndeclared(entry.$ref, context, walk);
-    const type = builder.buildType(
-      target ?? undefined,
-      context,
-      builder.enterReference(entry.$ref, walk),
-    );
-    const isNullable = entry.nullable === true;
-    return {
-      written: entry,
-      target,
-      modelName,
-      type: isNullable ? { ...type, isNullable } : type,
-      jsonPointer,
-    };
+    const type = builder.expandUndeclared(entry, target, context, walk);
+    return { written: entry, target, modelName, type, jsonPointer };
   }
 
   private buildVariant(

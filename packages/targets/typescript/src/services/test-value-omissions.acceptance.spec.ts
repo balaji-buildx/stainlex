@@ -447,3 +447,53 @@ describe('an operation whose only security alternative is `{}`, no authenticatio
     ]);
   });
 });
+
+describe('a recursion cut on a union variant or an allOf $ref (ruling D1-a, review I2)', () => {
+  /** `pick`'s cycle closes on a union variant of `B`; `part`'s on the `allOf` `$ref` of `D`. */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [name]',
+    '              properties:',
+    '                name: { type: string }',
+    "                pick: { $ref: '#/components/schemas/A' }",
+    "                part: { $ref: '#/components/schemas/C' }",
+    "      responses: { '204': { description: Done. } }",
+    'components:',
+    '  schemas:',
+    "    A: { anyOf: [{ $ref: '#/components/schemas/B' }, { type: string }] }",
+    "    B: { anyOf: [{ $ref: '#/components/schemas/A', nullable: true }, { type: integer }] }",
+    '    C:',
+    '      type: object',
+    '      properties: { x: { type: string } }',
+    "      allOf: [{ $ref: '#/components/schemas/D' }]",
+    '    D:',
+    '      type: object',
+    '      properties: { y: { type: string } }',
+    "      allOf: [{ $ref: '#/components/schemas/C' }]",
+  ].join('\n');
+
+  it('takes the next variant past a cut variant, and leaves out an object composed with a cut', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain("await client.tails.create({ name: 'name', pick: 0 });");
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: bodyPointer('post', 'part'),
+        description:
+          'parameter part of method tails.create: part is left out of the test with optional params, because unmerged is a recursive schema cut where it recurs',
+      },
+    ]);
+  });
+});

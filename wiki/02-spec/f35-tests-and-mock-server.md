@@ -295,7 +295,9 @@ the Warning `Test/ValueOmitted`; no new code was added.
   (`isRecursionCut`), and its test value has no valid derivation. In a union, the variant holding it is
   skipped for the next one, so the live-tail filters get a leaf filter and no warning. A schema that is
   its own `$ref` (`Schema/DirectlyReferencesSelf`) and a dangling `$ref` are not marked. The generated
-  types do not change.
+  types do not change. The cut is marked wherever the cycle closes: through a property or `items`, on
+  a union variant, or on an `allOf` `$ref`, each keeping a `nullable` beside the `$ref` (review I2,
+  fix round 1).
 - **Never silent (D4-a).** An optional property whose type has no finite value (a declared model that
   contains itself, cut at its second appearance) was left out with no warning. It now raises the
   warning. A recursive model with an optional property of its own type therefore warns once.

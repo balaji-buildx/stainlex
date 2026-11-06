@@ -253,8 +253,7 @@ export class ObjectModelService {
     }
     if (entry.$ref !== undefined && !context.modelNamesByReference.has(entry.$ref)) {
       const target = builder.followUndeclared(entry.$ref, context, walk);
-      const referenceWalk = builder.enterReference(entry.$ref, walk);
-      return this.toPart(builder.buildType(target ?? undefined, context, referenceWalk));
+      return this.toPart(builder.expandUndeclared(entry, target, context, walk));
     }
     return this.toPart(builder.buildType(entry, context, walk));
   }

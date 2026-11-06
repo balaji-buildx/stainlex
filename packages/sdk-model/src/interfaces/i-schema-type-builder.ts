@@ -43,6 +43,25 @@ export interface ISchemaTypeBuilder {
   ): IOpenApiSchema | null;
 
   /**
+   * Types an undeclared reference at this use, once `followUndeclared` has taken its hop: the target
+   * expanded inline under the reference, made nullable by a `nullable` beside the `$ref`. When the
+   * hop stopped at a cycle, the type is the recursion cut (`isRecursionCut`, ruling D1-a); when it
+   * dangled, `unknown`. Both keep that `nullable`.
+   *
+   * @param node - the schema holding the `$ref`, with any `nullable` beside it.
+   * @param target - what `followUndeclared` returned for it.
+   * @param context - the build's schema context.
+   * @param walk - the walk the reference is met in.
+   * @returns the type.
+   */
+  expandUndeclared(
+    node: IOpenApiSchema,
+    target: IOpenApiSchema | null,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): TypeReference;
+
+  /**
    * Starts the walk inside the schema an undeclared reference points at.
    *
    * @param reference - the `$ref` being expanded.

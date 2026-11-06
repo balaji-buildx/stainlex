@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode, SpecPointerService } from '@stainlex/openapi';
 
+import { isObjectSchema } from '../constants/schema-shape.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
@@ -150,7 +151,7 @@ export class ResponseEnvelopeService {
   ): IEnvelopePart[] {
     const envelope = this.typeReferenceService.resolveSchema(schema, context);
     const isNullable = schema.nullable === true || envelope?.nullable === true;
-    if (envelope === null || isNullable || !this.typeReferenceService.isObjectSchema(envelope)) {
+    if (envelope === null || isNullable || !isObjectSchema(envelope)) {
       return [];
     }
     const envelopeLocation = this.locateSchema(schema, location);
