@@ -30,8 +30,7 @@ const deprecationSiteKinds: readonly SpecNodeKind[] = [
  *
  * @remarks
  * Each `HonouredExtensionScope` is one check over the extension's site, the walk's recorded
- * references and the declared models. The scope of an extension that reaches a schema by `$ref`
- * is judged here too, so a rule about where skip and deprecation take effect has one home.
+ * references and the declared models.
  */
 export class ExtensionScopeService {
   /**

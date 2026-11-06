@@ -12,8 +12,8 @@ import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.j
 import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js';
 import type { IUnionVariantSource } from '../interfaces/i-union-variant-source.js';
 import type { ModelNamingService } from './model-naming.service.js';
-import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { NamingOverrideExtensionService } from './naming-override-extension.service.js';
+import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { SchemaExtensionService } from './schema-extension.service.js';
 
 /** A reference to a component schema, whose last segment is the variant's ref name. */

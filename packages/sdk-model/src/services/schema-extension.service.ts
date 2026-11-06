@@ -18,8 +18,8 @@ const skipExtensionNames = ['x-stainless-skip', 'x-stainless-model-skip'] as con
 
 /**
  * Reads the extensions any schema carries, wherever it sits (F7, F8, F21):
- * `x-stainless-typescript-use-array-suffix`, the deprecation of a
- * schema or an operation, and the targets a schema is excluded from.
+ * `x-stainless-typescript-use-array-suffix`, the deprecation of a schema or an operation, and the
+ * targets a schema is excluded from.
  *
  * @remarks
  * - A deprecation is `deprecated: true`, with its `x-stainless-deprecation-message` or `''`. A
@@ -210,10 +210,10 @@ export class SchemaExtensionService {
       context,
     );
     const hasArraySuffix =
-      typeof node === 'object' &&
-      node.$ref === undefined &&
-      node['x-stainless-typescript-use-array-suffix'] === true;
-    return hasArraySuffix && named.kind === TypeReferenceKind.object
+      typeof node === 'object' && node['x-stainless-typescript-use-array-suffix'] === true;
+    return hasArraySuffix &&
+      !this.namingOverrideExtensionService.isReference(node) &&
+      named.kind === TypeReferenceKind.object
       ? { ...named, hasArraySuffix }
       : named;
   }

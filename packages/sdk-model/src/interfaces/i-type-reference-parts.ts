@@ -3,8 +3,8 @@ import type { ReferenceResolverService, SpecPointerService } from '@stainlex/ope
 import type { EnumModelService } from '../services/enum-model.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
 import type { ObjectConstraintService } from '../services/object-constraint.service.js';
-import type { ObjectModelService } from '../services/object-model.service.js';
 import type { NamingOverrideExtensionService } from '../services/naming-override-extension.service.js';
+import type { ObjectModelService } from '../services/object-model.service.js';
 import type { PrimitiveModelService } from '../services/primitive-model.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
 import type { SchemaExtensionService } from '../services/schema-extension.service.js';

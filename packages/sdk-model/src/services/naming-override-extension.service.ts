@@ -175,23 +175,6 @@ export class NamingOverrideExtensionService {
     );
   }
 
-  /** Whether a schema is a `$ref`, whose type is another schema's and never carries its overrides. */
-  private isReference(node: OpenApiSchemaNode): boolean {
-    return typeof node === 'object' && node.$ref !== undefined;
-  }
-
-  /** Whether a type is of a kind that carries naming overrides: an object, union, enum or array. */
-  private isCarrier(
-    type: TypeReference,
-  ): type is IObjectTypeReference | IUnionTypeReference | IEnumTypeReference | IArrayTypeReference {
-    return (
-      type.kind === TypeReferenceKind.object ||
-      type.kind === TypeReferenceKind.union ||
-      type.kind === TypeReferenceKind.enum ||
-      type.kind === TypeReferenceKind.array
-    );
-  }
-
   /**
    * Reports overrides that nothing carries: a schema whose type and position take no name (a scalar
    * property, say), or a union normalizer V1 merges away. None is reported when there are none.
@@ -219,6 +202,23 @@ export class NamingOverrideExtensionService {
       jsonPointer: `${jsonPointer}/x-stainless-naming`,
       fix: null,
     });
+  }
+
+  /** Whether a schema is a `$ref`, whose type is another schema's and never carries its overrides. */
+  isReference(node: OpenApiSchemaNode): boolean {
+    return typeof node === 'object' && node.$ref !== undefined;
+  }
+
+  /** Whether a type is of a kind that carries naming overrides: an object, union, enum or array. */
+  private isCarrier(
+    type: TypeReference,
+  ): type is IObjectTypeReference | IUnionTypeReference | IEnumTypeReference | IArrayTypeReference {
+    return (
+      type.kind === TypeReferenceKind.object ||
+      type.kind === TypeReferenceKind.union ||
+      type.kind === TypeReferenceKind.enum ||
+      type.kind === TypeReferenceKind.array
+    );
   }
 
   /** Reports a misshapen part of the extension, which is skipped. */

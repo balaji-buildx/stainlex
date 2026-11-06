@@ -13,8 +13,8 @@ import { ObjectConstraintService } from './services/object-constraint.service.js
 import { ObjectModelService } from './services/object-model.service.js';
 import { ParameterSerialisationService } from './services/parameter-serialisation.service.js';
 import { PrimitiveModelService } from './services/primitive-model.service.js';
-import { PropertyExtensionService } from './services/property-extension.service.js';
 import { NamingOverrideExtensionService } from './services/naming-override-extension.service.js';
+import { PropertyExtensionService } from './services/property-extension.service.js';
 import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
 import { SchemaExtensionService } from './services/schema-extension.service.js';
 import { TargetAttributeService } from './services/target-attribute.service.js';
