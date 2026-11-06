@@ -525,4 +525,36 @@ describe('parameter shapes (fix round 1, m4 and m5)', () => {
       '/paths/~1items~1{item_id}/get/parameters/2',
     ]);
   });
+
+  it('a requestBody on a GET is Method/RequestBodyNotSupported at the operation, and the method keeps no body (T14)', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      itemsSpec(
+        [
+          pathParameter,
+          '      requestBody:',
+          '        required: true',
+          '        content:',
+          '          application/json:',
+          '            schema: { type: object, required: [name], properties: { name: { type: string } } }',
+          okResponse,
+        ].join('\n'),
+        createOk,
+      ),
+      itemsConfig,
+    );
+
+    expect(
+      diagnostics.filter(({ code }) => code === 'Method/RequestBodyNotSupported'),
+    ).toMatchObject([
+      {
+        severity: DiagnosticSeverity.warning,
+        location: { spec: { jsonPointer: '/paths/~1items~1{item_id}/get' } },
+      },
+    ]);
+    expect(findMethod(model, 'retrieve')).toMatchObject({
+      parameters: [{ wireName: 'item_id' }],
+      requestMediaType: null,
+      requestMediaTypes: [],
+    });
+  });
 });

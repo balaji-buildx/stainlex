@@ -6,6 +6,7 @@ export {
 } from './constants/mock-server-address.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
 export {
+  bodilessHttpMethods,
   declaresSuccessResponse,
   isJsonMediaType,
   jsonMediaType,

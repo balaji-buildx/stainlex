@@ -6,6 +6,7 @@ import {
 } from '@stainlex/diagnostics';
 import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 
+import { bodilessHttpMethods } from '../constants/openapi.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -58,6 +59,8 @@ export class EndpointAccountingService {
    *   or response that points at nothing, and each `$ref` loop among them.
    * @returns the endpoints, by path in the spec's order and then by method in `HttpMethod` order.
    *   Path keys always begin `/`, so they are never integer-like and the object keeps their order.
+   *   A `GET` or `HEAD` endpoint has no request body (`bodilessHttpMethods`), whatever its operation
+   *   declares; `EndpointShapeReportService` reports one it ignores (T14).
    */
   listEndpoints(spec: ISpecDocument, collector: DiagnosticCollector): IEndpoint[] {
     const context: ISpecContext = { spec, collector, reportedSchemaFindings: new Set<string>() };
@@ -68,6 +71,12 @@ export class EndpointAccountingService {
           return [];
         }
         const segments = ['paths', path, httpMethod];
+        const parts = this.endpointShapeService.resolveParts(
+          pathItem,
+          operation,
+          segments,
+          context,
+        );
         return [
           {
             httpMethod,
@@ -76,7 +85,8 @@ export class EndpointAccountingService {
             pathItem,
             operation,
             specPointer: this.specPointerService.format(segments),
-            ...this.endpointShapeService.resolveParts(pathItem, operation, segments, context),
+            ...parts,
+            requestBody: bodilessHttpMethods.includes(httpMethod) ? null : parts.requestBody,
           },
         ];
       }),

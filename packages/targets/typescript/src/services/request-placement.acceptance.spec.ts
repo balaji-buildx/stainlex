@@ -156,6 +156,14 @@ const specYaml = [
   "        '200':",
   '          description: The profile.',
   "          content: { application/scim+json: { schema: { $ref: '#/components/schemas/Item' } } }",
+  '  /items/lookup:',
+  '    get:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, required: [name], properties: { name: { type: string } } }',
+  "      responses: { '204': { description: ok } }",
   '  /cache/{key}:',
   '    delete:',
   '      parameters:',
@@ -196,6 +204,7 @@ const configLines = [
   '      close: post /items/closed',
   '      archive: post /items/{item_id}/archive',
   '      profile: get /items/{item_id}/profile',
+  '      lookup: get /items/lookup',
 ];
 
 const stubServer = createStubServer();
@@ -206,7 +215,7 @@ type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
 /** The generated client, as the wire tests reach its resources. */
 interface IGeneratedClient {
   items: Record<
-    'createBatch' | 'list' | 'search' | 'tag' | 'delete' | 'dryBatch' | 'profile',
+    'createBatch' | 'list' | 'search' | 'tag' | 'delete' | 'dryBatch' | 'profile' | 'lookup',
     GeneratedMethod
   >;
 }
@@ -426,6 +435,21 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
       accept: 'application/scim+json',
       'x-trace': 't1',
     });
+  });
+
+  it('a GET with a requestBody keeps its method, with no body in the signature, the request or the test (T14)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const itemsTest = contentOf(files, 'tests/api-resources/items.test.ts');
+    const client = await startClient();
+
+    await client.items.lookup();
+
+    expect(items).toContain('lookup(options?: RequestOptions): APIPromise<void> {');
+    expect(items).toContain("return this._client.get('/items/lookup', options);");
+    expect(itemsTest).toContain('client.items.lookup()');
+    expect(itemsTest).not.toContain('client.items.lookup({');
+    expect(stubServer.received).toEqual([{ method: 'GET', url: '/items/lookup', body: null }]);
   });
 
   it('a body with no schema is refused, owner F19 (M2)', async () => {

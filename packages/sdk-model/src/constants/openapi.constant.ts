@@ -1,3 +1,4 @@
+import { HttpMethod } from '../enums/http-method.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 
 /** A success status key: a `2xx` code or the `2XX` range. */
@@ -25,6 +26,13 @@ export const findSuccessStatus = (statuses: readonly string[]): string | undefin
  */
 export const declaresSuccessResponse = (statuses: readonly string[]): boolean =>
   statuses.includes('default') || findSuccessStatus(statuses) !== undefined;
+
+/**
+ * The HTTP methods whose request carries no body: `fetch` refuses to send one ("Request with GET/HEAD
+ * method cannot have body."), so a `requestBody` on such an operation is ignored (T14). Stainless's
+ * handling is UNCONFIRMED beyond the Warning `Method/RequestBodyNotSupported`, which names a GET.
+ */
+export const bodilessHttpMethods: readonly HttpMethod[] = [HttpMethod.get, HttpMethod.head];
 
 /** The JSON media type: the one a body is sent as when an operation offers it. */
 export const jsonMediaType = 'application/json';

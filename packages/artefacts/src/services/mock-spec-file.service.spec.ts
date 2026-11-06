@@ -82,6 +82,36 @@ describe('MockSpecFileService', () => {
     });
   });
 
+  it('drops the requestBody of a GET or HEAD operation, which the SDK never sends, and keeps a POST one (T14)', () => {
+    const body: IJsonObject = {
+      required: true,
+      content: { 'application/json': { schema: { type: 'object' } } },
+    };
+    const ok: IJsonObject = { '200': { description: 'ok' } };
+    const paths: IJsonObject = {
+      '/lookup': {
+        get: { requestBody: body, responses: ok },
+        head: { requestBody: body, responses: ok },
+        post: { requestBody: body, responses: ok },
+      },
+    };
+    const decorated = { ...spec, bundledDocument: { ...spec.bundledDocument, paths } };
+
+    const { content } = service.build(decorated);
+
+    expect(JSON.parse(content)).toEqual(
+      expect.objectContaining({
+        paths: {
+          '/lookup': {
+            get: { responses: ok },
+            head: { responses: ok },
+            post: { requestBody: body, responses: ok },
+          },
+        },
+      }),
+    );
+  });
+
   it('copies an example as written, and still walks a property named example (m2)', () => {
     const components: IJsonObject = {
       schemas: {

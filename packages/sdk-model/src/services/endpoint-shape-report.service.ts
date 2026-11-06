@@ -1,7 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, SpecPointerService } from '@stainlex/openapi';
 
-import { parameterLocationByIn } from '../constants/openapi.constant.js';
+import { bodilessHttpMethods, parameterLocationByIn } from '../constants/openapi.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
@@ -35,6 +35,8 @@ export class EndpointShapeReportService {
    *   `requestBody`.
    * - A `requestBody` with no `content`, or an empty one, is `Method/RequestBodyWithoutContent`
    *   (Error): the method has no body.
+   * - A `requestBody` on a `GET` or `HEAD` is `Method/RequestBodyNotSupported` (Warning), at the
+   *   operation: the method is kept with no body (T14).
    * - An operation whose only response is `default` is `Response/OnlyDefaultResponse` (Error): it
    *   has no success response to type (UNCONFIRMED, D38: Stainless's handling is undocumented).
    * - A JSON success response with no schema is `Schema/TypeMissing` (Warning): it is typed
@@ -46,6 +48,7 @@ export class EndpointShapeReportService {
     for (const { node: parameter, specPointer } of endpoint.parameters) {
       this.reportParameterShape(parameter, specPointer, context);
     }
+    this.reportIgnoredBody(endpoint, context);
     const { requestBody } = endpoint;
     if (requestBody !== null && requestBody.mediaType === null) {
       this.schemaDiagnosticService.report(context, {
@@ -86,6 +89,29 @@ export class EndpointShapeReportService {
         'x-stainless-param is not honoured yet (F8 (M2)): the request body is sent whole, as one argument, so no params type takes its name.',
       jsonPointer,
       fix: "Remove x-stainless-param, or name the argument with the method's body_param_name.",
+    });
+  }
+
+  /**
+   * Reports a `requestBody` on a `GET` or `HEAD`, which `EndpointAccountingService.listEndpoints`
+   * leaves out: the method is kept, and the body is neither in its signature, nor sent, nor tested
+   * (ruling T14, 2026-11-05). Stainless raises this Warning for a GET with a body; that it also drops
+   * the body, and its handling of a HEAD, are UNCONFIRMED.
+   */
+  private reportIgnoredBody(endpoint: IEndpoint, context: ISpecContext): void {
+    if (
+      endpoint.operation.requestBody === undefined ||
+      !bodilessHttpMethods.includes(endpoint.httpMethod)
+    ) {
+      return;
+    }
+    const verb = endpoint.httpMethod.toUpperCase();
+    this.schemaDiagnosticService.report(context, {
+      code: 'Method/RequestBodyNotSupported',
+      severity: DiagnosticSeverity.warning,
+      message: `${endpoint.key} declares a request body, which a ${verb} request cannot send, so the method takes no body.`,
+      jsonPointer: endpoint.specPointer,
+      fix: `Send the body's fields as query parameters, or declare the operation under a method that takes a body.`,
     });
   }
 

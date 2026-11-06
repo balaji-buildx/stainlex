@@ -1,5 +1,6 @@
-import { isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 import { isRequestReadOnly, type ISpecDocument } from '@stainlex/openapi';
+import { bodilessHttpMethods } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 /** Every Stainless extension starts with this; the mock has no use for one. */
@@ -38,15 +39,59 @@ export class MockSpecFileService {
    * codes first; JSON objects are unordered, so no reader depends on it, and it is the same on
    * every run.
    *
-   * A `required` list drops the names of its `readOnly` properties (`dropReadOnlyRequirements`).
+   * A `required` list drops the names of its `readOnly` properties (`dropReadOnlyRequirements`),
+   * and a `GET` or `HEAD` operation its `requestBody` (`dropBodilessRequestBodies`).
    */
   build(spec: ISpecDocument): IOutputFile {
     const content = JSON.stringify(
-      this.dropReadOnlyRequirements(spec.bundledDocument, false),
+      this.dropReadOnlyRequirements(this.dropBodilessRequestBodies(spec.bundledDocument), false),
       (key, value: JsonValue) => (key.startsWith(stainlessExtensionPrefix) ? undefined : value),
       2,
     );
     return { path: mockSpecPath, content: `${content}\n` };
+  }
+
+  /**
+   * Copies the spec's document, dropping the `requestBody` of every `GET` and `HEAD` operation
+   * (`bodilessHttpMethods`).
+   *
+   * @param document - the bundled document.
+   * @returns the copy; every other key is kept in place.
+   * @remarks
+   * The SDK never sends such a body (T14, `Method/RequestBodyNotSupported`), and Prism refuses a
+   * request without one that the spec marks `required` with 422 "Body parameter is required"
+   * (checked against Prism 5, 2026-11-06), so the mock follows the SDK. A path item that is a `$ref`
+   * is left as written. Stainless's equivalent is UNCONFIRMED.
+   */
+  private dropBodilessRequestBodies(document: JsonValue): JsonValue {
+    if (!isJsonObject(document) || !isJsonObject(document.paths)) {
+      return document;
+    }
+    const paths = Object.fromEntries(
+      Object.entries(document.paths).map(([path, pathItem]) => [
+        path,
+        isJsonObject(pathItem) ? this.dropOperationBodies(pathItem) : pathItem,
+      ]),
+    );
+    return { ...document, paths };
+  }
+
+  /** Copies a path item with no `requestBody` on its `GET` and `HEAD` operations. */
+  private dropOperationBodies(pathItem: IJsonObject): IJsonObject {
+    const operations = bodilessHttpMethods.flatMap((httpMethod): Array<[string, IJsonObject]> => {
+      const operation = pathItem[httpMethod];
+      return isJsonObject(operation)
+        ? [
+            [
+              httpMethod,
+              Object.fromEntries(
+                Object.entries(operation).filter(([key]) => key !== 'requestBody'),
+              ),
+            ],
+          ]
+        : [];
+    });
+    return { ...pathItem, ...Object.fromEntries(operations) };
   }
 
   /**
