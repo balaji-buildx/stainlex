@@ -310,7 +310,9 @@ the Warning `Test/ValueOmitted`; no new code was added.
 - **Operations no mock answers with success (T16).** An operation that declares responses, none of
   them a `2xx`, `2XX` or `default`, has both its tests generated as skipped: only error responses, or
   a `101` WebSocket upgrade. The SDK model carries the declared statuses (`responseStatuses`).
-- **Optional authentication (T17, F11).** An operation with `{}` among its security alternatives
-  has both its tests generated as skipped. The runtime still sends the configured credentials.
+- **No authentication (T17, F11; user ruling I1, 2026-11-06).** An operation whose only security
+  alternative is `{}` (`security: [{}]`) has both its tests generated as skipped: the test client
+  sends the configured credentials, which the mock refuses. An operation that also accepts
+  credentials (`[{}, {bearer: []}]`) keeps its tests. The runtime is unchanged in both cases.
 - **Skips name the operation.** An operation-level skip reads
   `// skipped: the operation is <reason>`. It warns once, at the operation's pointer.

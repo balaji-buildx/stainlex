@@ -401,25 +401,25 @@ describe('an operation no mock answers with success (T16)', () => {
   });
 });
 
-describe('an operation with optional authentication, `{}` among its security alternatives (T17)', () => {
-  /** `post` accepts a bearer token or none; `put` requires the token. */
+describe('an operation whose only security alternative is `{}`, no authentication (T17, ruling I1)', () => {
+  /** `post` needs no authentication; `put` accepts a bearer token or none. */
   const specYaml = [
     'openapi: 3.0.3',
     'info: { title: Tail API, version: 1.0.0 }',
     'paths:',
     '  /tails:',
     '    post:',
-    '      security: [{}, { bearer: [] }]',
+    '      security: [{}]',
     "      responses: { '204': { description: Done. } }",
     '    put:',
-    '      security: [{ bearer: [] }]',
+    '      security: [{}, { bearer: [] }]',
     "      responses: { '204': { description: Done. } }",
     'components:',
     '  securitySchemes:',
     '    bearer: { type: http, scheme: bearer }',
   ].join('\n');
 
-  it('generates its tests as skipped, with a reason and a warning, and leaves a required-auth operation tested', async () => {
+  it('generates its tests as skipped, with a reason and a warning, and keeps testing an optional-auth operation', async () => {
     const { tests, warnings, shapes } = await writeTailsTests(
       specYaml,
       buildConfigYaml().replace(
@@ -428,7 +428,7 @@ describe('an operation with optional authentication, `{}` among its security alt
       ),
     );
     const reason =
-      'the operation is open to unauthenticated calls ({} among its security alternatives), while the test client sends credentials';
+      'the operation is one with no authentication (its only security alternative is {}), while the test client sends credentials';
 
     expect(shapes).toEqual([]);
     expect(tests).toContain(
