@@ -444,6 +444,25 @@ describe('BaseStainlexClient raw bodies (F15, AN-M2b 8)', () => {
     expect(server.requests[0]?.headers.get('content-type')).toBe('application/pdf');
   });
 
+  it('a call with __binaryResponse resolves to the unread Response through APIPromise', async () => {
+    const server = scriptServer({
+      status: 200,
+      body: '%PDF',
+      headers: { 'content-type': 'application/pdf' },
+    });
+
+    const outcome = await settle(
+      buildClient(server.fetch).get<Response>('/download', { __binaryResponse: true }),
+    );
+
+    if (outcome.status === 'rejected') {
+      throw new Error('the call was rejected');
+    }
+    expect(outcome.value).toBeInstanceOf(Response);
+    expect(outcome.value.bodyUsed).toBe(false);
+    expect(await outcome.value.text()).toBe('%PDF');
+  });
+
   it('a Response binary body is buffered once and replayed', async () => {
     const server = scriptServer({ status: 503 });
 

@@ -1,8 +1,15 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createReadStream, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BaseStainlexClient, type Fetch } from '../client-base';
 import { StainlexError } from '../core/error';
-import { checkFileSupport, createForm, multipartFormRequestOptions } from './uploads';
+import { checkFileSupport, createForm, multipartFormRequestOptions, type BlobShaped } from './uploads';
+
+/** A directory for the real files the read-stream specs upload. */
+const fileDirectory = mkdtempSync(join(tmpdir(), 'stainlex-uploads-runtime-'));
 
 const client = new BaseStainlexClient({ apiKey: 'key', baseURL: 'https://api.example.invalid' });
 
@@ -44,6 +51,17 @@ function oneShotChunks(chunks: readonly string[], path?: string): AsyncIterable<
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+afterAll(() => {
+  rmSync(fileDirectory, { recursive: true, force: true });
+});
+
+/** Writes a real file and returns its path. */
+function writeUploadFile(name: string, contents: string): string {
+  const path = join(fileDirectory, name);
+  writeFileSync(path, contents);
+  return path;
+}
 
 describe('createForm arrays (F15 contract 3, M2-Q21)', () => {
   const body = { tags: ['a', 'b'] };
@@ -128,6 +146,29 @@ describe('createForm values (F15 contract 1, AN-M2b 2)', () => {
     expect(await file.text()).toBe('hello');
   });
 
+  it('a plain blob-like object is buffered into a File with its type (AN-M2b 3)', async () => {
+    const bytes = new TextEncoder().encode('foreign');
+    const shaped: BlobShaped = {
+      size: bytes.byteLength,
+      type: 'text/plain',
+      arrayBuffer: () => Promise.resolve(bytes.slice().buffer),
+      slice: () => shaped,
+      text: () => Promise.resolve('foreign'),
+    };
+
+    const file = requireFilePart(await createForm({ file: shaped }), 'file');
+
+    expect([file.name, file.type, await file.text()]).toEqual(['unknown_file', 'text/plain', 'foreign']);
+  });
+
+  it('a real fs.createReadStream upload is named after its file and sends its bytes', async () => {
+    const path = writeUploadFile('notes.md', '# real file');
+
+    const file = requireFilePart(await createForm({ file: createReadStream(path) }), 'file');
+
+    expect([file.name, await file.text()]).toEqual(['notes.md', '# real file']);
+  });
+
   it('a named File is sent as it is', async () => {
     const original = new File(['x'], 'x.txt', { type: 'text/plain' });
 
@@ -179,6 +220,32 @@ describe('multipartFormRequestOptions', () => {
       requests.map(async (request) => requireFilePart(await request.formData(), 'file').text()),
     );
     expect(sent).toEqual(['one shot', 'one shot']);
+  });
+
+  it('a real read-stream upload retried after 503 sends equal bytes twice (M2-Q20)', async () => {
+    const path = writeUploadFile('retried.txt', 'read once');
+    const requests: Request[] = [];
+    const fetch: Fetch = (url, init) => {
+      requests.push(new Request(url, init));
+      const isFirst = requests.length === 1;
+      return Promise.resolve(
+        new Response('{}', {
+          status: isFirst ? 503 : 200,
+          headers: { 'content-type': 'application/json', 'retry-after-ms': '0' },
+        }),
+      );
+    };
+    const retryingClient = client.withOptions({ fetch });
+
+    await retryingClient.post(
+      '/files',
+      multipartFormRequestOptions({ body: { file: createReadStream(path) } }, retryingClient),
+    );
+
+    const sent = await Promise.all(
+      requests.map(async (request) => requireFilePart(await request.formData(), 'file').text()),
+    );
+    expect(sent).toEqual(['read once', 'read once']);
   });
 });
 

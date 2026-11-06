@@ -5,10 +5,37 @@ import type { QueryFormat } from './utils/query';
 import { isReadonlyArray } from './utils/values';
 
 /**
+ * The path a read stream reports: a string, or anything that prints as one, such as the `Buffer` a
+ * Node read stream may hold or a `URL`.
+ */
+export type ReadStreamPath = string | { toString(): string };
+
+/**
  * A Node `fs.ReadStream`, by its shape: an async iterable of bytes that knows the path it reads, which
  * names the uploaded file.
  */
-export type FsReadStream = AsyncIterable<Uint8Array> & { path: string | Uint8Array };
+export type FsReadStream = AsyncIterable<Uint8Array> & { path: ReadStreamPath };
+
+/**
+ * A value that reads like a `Blob`, judged by its members rather than its class, so a `Blob` from
+ * another package (node-fetch, fetch-blob) or another realm is accepted too.
+ */
+export type BlobShaped = {
+  readonly size: number;
+  readonly type: string;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  slice(start?: number, end?: number): BlobShaped;
+  text(): Promise<string>;
+};
+
+/** A blob-shaped value that also has a name and a modification time, as a `File` does. */
+export type FileShaped = BlobShaped & { readonly name: string; readonly lastModified: number };
+
+/**
+ * A value that reads like a fetch `Response`, judged by its members: the URL it came from, and a way
+ * to read its whole body as a blob. A `Response` from node-fetch or undici is accepted too.
+ */
+export type ResponseShaped = { readonly url: string; blob(): Promise<BlobShaped> };
 
 /**
  * A value that can be sent as a file: a `File` or any `Blob`, a fetch `Response`, or a Node read
@@ -22,8 +49,16 @@ export type BlobLikePart = string | Uint8Array | Blob;
 /** The options a `File` is built with: its media type and its modification time. */
 export type FileOptions = { type?: string; lastModified?: number };
 
-/** The contents read from an upload, with the name and media type it carried, when it carried any. */
-export type FileSource = { parts: BlobLikePart[]; name: string | undefined; type: string | undefined };
+/**
+ * The contents read from an upload, with the name, media type and modification time it carried, when
+ * it carried any.
+ */
+export type FileSource = {
+  parts: BlobLikePart[];
+  name: string | undefined;
+  type: string | undefined;
+  lastModified: number | undefined;
+};
 
 /** How a multipart body writes an array: the values of `multipart_settings.array_format`. */
 export type MultipartArrayFormat = QueryFormat['arrayFormat'];
@@ -79,15 +114,33 @@ export const makeFile = (
 };
 
 /**
+ * Reads one naming property of an upload as text: a string as it is, bytes (a `Buffer` path) decoded,
+ * and, for `path` only, any other object as it prints, such as a `URL`. `undefined` when it holds none.
+ */
+const readNameText = (value: object, property: (typeof nameProperties)[number]): string | undefined => {
+  const candidate: unknown = property in value ? Reflect.get(value, property) : undefined;
+  if (typeof candidate === 'string') {
+    return candidate;
+  }
+  if (candidate instanceof Uint8Array) {
+    return new TextDecoder().decode(candidate);
+  }
+  return property === 'path' && isPrintablePath(candidate) ? candidate.toString() : undefined;
+};
+
+/** Whether a stream's `path` is an object that prints as a path, such as a `URL`. */
+const isPrintablePath = (candidate: unknown): candidate is Exclude<ReadStreamPath, string> =>
+  typeof candidate === 'object' && candidate !== null;
+
+/**
  * Finds the file name an upload carries: its `name`, `url`, `filename` or `path`, the first that is
  * set, reduced to its last path segment (a URL loses its query and fragment first). `undefined` when
  * none is set.
  */
 export const getName = (value: object): string | undefined => {
   for (const property of nameProperties) {
-    const candidate: unknown = property in value ? Reflect.get(value, property) : undefined;
-    const text = candidate instanceof Uint8Array ? new TextDecoder().decode(candidate) : candidate;
-    if (typeof text !== 'string' || text === '') {
+    const text = readNameText(value, property);
+    if (text === undefined || text === '') {
       continue;
     }
     const path = property === 'url' ? text.replace(/[?#].*$/, '') : text;
@@ -107,38 +160,86 @@ export const toBytes = (bytes: ArrayBuffer | ArrayBufferView): Uint8Array =>
 export const isAsyncIterable = (value: unknown): value is AsyncIterable<unknown> =>
   typeof value === 'object' && value !== null && Symbol.asyncIterator in value;
 
+/** Whether every named member of an object is a function. */
+const hasMethods = (value: object, methodNames: readonly string[]): boolean =>
+  methodNames.every((methodName) => typeof Reflect.get(value, methodName) === 'function');
+
 /**
- * Reads an upload's contents into memory, with the name and type it carries: a `Blob` as it is, a
- * `Response` through `blob()` (typed by its `Content-Type`), and an async iterable chunk by chunk,
- * typed by its first chunk that carries a type. `undefined` for a value that is none of these.
+ * Whether a value reads like a `Blob`: a numeric `size`, a string `type`, and `arrayBuffer`, `slice`
+ * and `text` methods. A real `Blob` passes at once.
+ */
+export const isBlobShaped = (value: unknown): value is BlobShaped =>
+  value instanceof Blob ||
+  (typeof value === 'object' &&
+    value !== null &&
+    typeof Reflect.get(value, 'size') === 'number' &&
+    typeof Reflect.get(value, 'type') === 'string' &&
+    hasMethods(value, ['arrayBuffer', 'slice', 'text']));
+
+/** Whether a value reads like a `File`: blob-shaped, with a string `name` and a numeric `lastModified`. */
+export const isFileShaped = (value: unknown): value is FileShaped =>
+  isBlobShaped(value) &&
+  typeof Reflect.get(value, 'name') === 'string' &&
+  typeof Reflect.get(value, 'lastModified') === 'number';
+
+/**
+ * Whether a value reads like a fetch `Response`: a string `url` and a `blob` method. A real
+ * `Response` passes at once.
+ */
+export const isResponseShaped = (value: unknown): value is ResponseShaped =>
+  value instanceof Response ||
+  (typeof value === 'object' &&
+    value !== null &&
+    typeof Reflect.get(value, 'url') === 'string' &&
+    hasMethods(value, ['blob']));
+
+/** Reads a blob-shaped value as a `File` part: a real `Blob` as it is, any other through its bytes. */
+const readBlobPart = async (blob: BlobShaped): Promise<BlobLikePart> =>
+  blob instanceof Blob ? blob : new Uint8Array(await blob.arrayBuffer());
+
+/**
+ * Reads an upload's contents into memory, with the name, type and modification time it carries: a
+ * blob-shaped value (its `lastModified` too when it is file-shaped), a response-shaped value through
+ * `blob()` (typed by its `Content-Type`), and an async iterable chunk by chunk, typed by its first
+ * chunk that carries a type. `undefined` for a value that is none of these.
+ *
+ * @throws {TypeError} for a stream chunk that is not text, bytes or blob-shaped.
  */
 export const readUploadSource = async (value: unknown): Promise<FileSource | undefined> => {
-  if (value instanceof Blob) {
-    return { parts: [value], name: getName(value), type: value.type };
+  if (isBlobShaped(value)) {
+    const lastModified = isFileShaped(value) ? value.lastModified : undefined;
+    return { parts: [await readBlobPart(value)], name: getName(value), type: value.type, lastModified };
   }
-  if (value instanceof Response) {
+  if (isResponseShaped(value)) {
     const contents = await value.blob();
-    return { parts: [contents], name: getName(value), type: contents.type };
+    const parts = [await readBlobPart(contents)];
+    return { parts, name: getName(value), type: contents.type, lastModified: undefined };
   }
   if (!isAsyncIterable(value)) {
     return undefined;
   }
   const parts: BlobLikePart[] = [];
+  let type: string | undefined;
   for await (const chunk of value) {
-    parts.push(toBlobLikePart(chunk));
+    if (type === undefined && isBlobShaped(chunk) && chunk.type !== '') {
+      type = chunk.type;
+    }
+    parts.push(await toBlobLikePart(chunk));
   }
-  const typedPart = parts.find((part): part is Blob => part instanceof Blob && part.type !== '');
-  return { parts, name: getName(value), type: typedPart?.type };
+  return { parts, name: getName(value), type, lastModified: undefined };
 };
 
 /**
  * Turns one chunk of an upload stream into a part a `File` can be built from.
  *
- * @throws {TypeError} for a chunk that is not text, bytes or a `Blob`.
+ * @throws {TypeError} for a chunk that is not text, bytes or blob-shaped.
  */
-const toBlobLikePart = (chunk: unknown): BlobLikePart => {
-  if (typeof chunk === 'string' || chunk instanceof Blob) {
+const toBlobLikePart = async (chunk: unknown): Promise<BlobLikePart> => {
+  if (typeof chunk === 'string') {
     return chunk;
+  }
+  if (isBlobShaped(chunk)) {
+    return readBlobPart(chunk);
   }
   if (chunk instanceof ArrayBuffer || ArrayBuffer.isView(chunk)) {
     return toBytes(chunk);
@@ -157,13 +258,17 @@ const bufferUpload = async (value: unknown): Promise<File | undefined> => {
     return value;
   }
   const source = await readUploadSource(value);
-  return source === undefined ? undefined : (
-      makeFile(source.parts, source.name, buildFileOptions(source.type))
-    );
+  return source === undefined ? undefined : makeFile(source.parts, source.name, buildFileOptions(source));
 };
 
-/** Builds the `File` options of a media type, empty when there is none, so no `type: undefined` is passed. */
-const buildFileOptions = (type: string | undefined): FileOptions => (type === undefined ? {} : { type });
+/**
+ * Builds the `File` options an upload carried: its media type and modification time, each left out
+ * when it carried none, so no `undefined` option is passed.
+ */
+export const buildFileOptions = ({ type, lastModified }: FileSource): FileOptions => ({
+  ...(type === undefined ? {} : { type }),
+  ...(lastModified === undefined ? {} : { lastModified }),
+});
 
 /** Whether a value is sent as one text part. */
 const isScalar = (value: unknown): value is string | number | boolean =>
@@ -289,7 +394,10 @@ export const createForm = async (
  * `FormData`. No `Content-Type` is set, so `fetch` writes the header with the form's boundary.
  *
  * @param opts - the call's options, whose `body` holds the form's values.
- * @param _client - the client that sends the request; the generated call form passes it.
+ * @param _client - the client that sends the request. It is not read: it exists only so the generated
+ *   call keeps the reference form, `multipartFormRequestOptions({ body, ...options }, this._client)`.
+ *   The reference also uses it to check that the client's `fetch` can send the global `FormData`;
+ *   that check is not made here, so a `fetch` that cannot (such as node-fetch v2) is not caught.
  */
 export const multipartFormRequestOptions = async <Options extends RequestOptions | FinalRequestOptions>(
   opts: Options,

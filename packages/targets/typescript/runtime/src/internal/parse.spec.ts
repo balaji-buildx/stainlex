@@ -67,6 +67,19 @@ describe('defaultParseResponse with __binaryResponse (AN-M2b 7)', () => {
     expect(parsed.bodyUsed).toBe(false);
   });
 
+  it('__binaryResponse wins over a JSON content type: the body is not parsed', async () => {
+    const props: APIResponseProps = {
+      response: new Response('{"a":1}', { headers: { 'content-type': 'application/json' } }),
+      options: { method: 'get', path: '/x', __binaryResponse: true },
+      controller: new AbortController(),
+    };
+
+    const parsed = await defaultParseResponse<Response>(client, props);
+
+    expect(parsed).toBe(props.response);
+    expect(parsed.bodyUsed).toBe(false);
+  });
+
   it('a 204 with __binaryResponse gives nothing, as without it', async () => {
     const props: APIResponseProps = {
       response: new Response(null, { status: 204 }),

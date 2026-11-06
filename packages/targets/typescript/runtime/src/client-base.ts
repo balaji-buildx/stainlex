@@ -14,7 +14,7 @@ import type {
   RequestTarget,
 } from './internal/types';
 import { toFile } from './internal/to-file';
-import { isAsyncIterable } from './internal/uploads';
+import { isAsyncIterable, isBlobShaped, isResponseShaped } from './internal/uploads';
 import { readEnv } from './internal/utils/env';
 import { queryFormat, stringifyQuery } from './internal/utils/query';
 import { sleep } from './internal/utils/sleep';
@@ -91,16 +91,18 @@ const isRawBody = (body: unknown): body is NonNullable<RequestInit['body']> =>
   body instanceof ReadableStream;
 
 /**
- * Reads a binary body that can be read only once (a `Response`, or an async iterable such as a Node
- * read stream) into a `File` with `toFile`, so every attempt sends the same bytes (MB-3). A
- * `ReadableStream` is left as it is. Any other body, and a body already read into a `File` by an
- * earlier attempt, is returned unchanged.
+ * Reads a binary body that `fetch` cannot send as it is, or can send only once, into a `File` with
+ * `toFile`, so every attempt sends the same bytes (MB-3): a response-shaped body, a blob-shaped body
+ * that is not a real `Blob` (one from node-fetch or another realm), or an async iterable such as a
+ * Node read stream. A `ReadableStream` is left as it is. Any other body, and a body already read into
+ * a `File` by an earlier attempt, is returned unchanged.
  */
 const bufferBinaryBody = async (options: FinalRequestOptions): Promise<FinalRequestOptions> => {
   const { body } = options;
-  const isOneShotBody =
-    body instanceof Response || (isAsyncIterable(body) && !(body instanceof ReadableStream));
-  return isOneShotBody ? { ...options, body: await toFile(body) } : options;
+  const isForeignBlob = isBlobShaped(body) && !(body instanceof Blob);
+  const isOneShotStream = isAsyncIterable(body) && !(body instanceof ReadableStream);
+  const isBufferedBody = isResponseShaped(body) || isForeignBlob || isOneShotStream;
+  return isBufferedBody ? { ...options, body: await toFile(body) } : options;
 };
 
 /** The longest server-directed delay before a retry (`retry-after-ms` / `retry-after`) that is honoured. */

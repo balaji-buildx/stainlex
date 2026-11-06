@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { toFile } from './to-file';
+import { toFile, type ToFileInput } from './to-file';
+import type { BlobShaped } from './uploads';
+
+/** A blob-shaped plain object over the text given, as a `Blob` from another package or realm is. */
+function buildBlobShaped(text: string, type: string): BlobShaped {
+  const bytes = new TextEncoder().encode(text);
+  const shaped: BlobShaped = {
+    size: bytes.byteLength,
+    type,
+    arrayBuffer: () => Promise.resolve(bytes.slice().buffer),
+    slice: () => shaped,
+    text: () => Promise.resolve(text),
+  };
+  return shaped;
+}
 
 /** An async iterable over the parts given. */
 async function* partsOf(
@@ -58,6 +72,42 @@ describe('toFile (AN-M2b 3)', () => {
 
     expect([typed.type, await typed.text()]).toEqual(['text/markdown', 'ab']);
     expect(overridden.type).toBe('text/plain');
+  });
+
+  it('a plain { url, blob() } object is read as a response, named after its URL path (AN-M2b 3)', async () => {
+    const responseShaped: ToFileInput = {
+      url: 'https://files.example.invalid/exports/data.json',
+      blob: () => Promise.resolve(buildBlobShaped('{}', 'application/json')),
+    };
+
+    const file = await toFile(responseShaped);
+
+    expect([file.name, file.type, await file.text()]).toEqual(['data.json', 'application/json', '{}']);
+  });
+
+  it('a plain blob-like object is read through arrayBuffer() (AN-M2b 3)', async () => {
+    const file = await toFile(buildBlobShaped('foreign', 'text/plain'), 'foreign.txt');
+
+    expect([file.name, file.type, await file.text()]).toEqual(['foreign.txt', 'text/plain', 'foreign']);
+  });
+
+  it('a renamed File keeps its lastModified unless options give one', async () => {
+    const original = new File(['x'], 'x.txt', { lastModified: 1_000 });
+
+    expect((await toFile(original, 'y.txt')).lastModified).toBe(1_000);
+    expect((await toFile(original, 'y.txt', { lastModified: 2_000 })).lastModified).toBe(2_000);
+  });
+
+  it('a Buffer slice from a shared pool keeps only its own bytes', async () => {
+    const pooled = Buffer.from('xxhelloxx').subarray(2, 7);
+
+    expect(await (await toFile(pooled, 'hello.txt')).text()).toBe('hello');
+  });
+
+  it('a stream whose path is a URL is named after its last segment', async () => {
+    const stream = Object.assign(partsOf('x'), { path: new URL('file:///tmp/exports/report.csv') });
+
+    expect((await toFile(stream)).name).toBe('report.csv');
   });
 
   it('a promise of a value is awaited', async () => {

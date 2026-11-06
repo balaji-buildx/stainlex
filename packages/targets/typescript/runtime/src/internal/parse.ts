@@ -27,12 +27,12 @@ export type WithRequestID<T> =
   : T;
 
 /**
- * Reads a sent request's response body. A request sent with `stream` gives a `Stream` over the
- * response (of `__streamClass` when set), its body left unread until the stream is iterated. A
- * request sent with `__binaryResponse` gives the `Response` itself, its body never read, so the
- * caller decides whether to buffer it or stream it (F15 contract 6); a 204 still gives nothing, as in
- * the reference order (stream, 204, binary; AN-M2b 7). Otherwise: nothing for a 204 or an empty JSON body, the parsed value
- * (with its request ID) for JSON, else the text.
+ * Reads a sent request's response body, deciding in the reference order (stream, 204, binary;
+ * AN-M2b 7). A request sent with `stream` gives a `Stream` over the response (of `__streamClass` when
+ * set), its body left unread until the stream is iterated. A 204 gives nothing. A request sent with
+ * `__binaryResponse` gives the `Response` itself, its body never read, so the caller decides whether
+ * to buffer it or stream it (F15 contract 6). Otherwise: nothing for an empty JSON body, the parsed
+ * value (with its request ID) for JSON, else the text.
  *
  * The caller's signal stays linked to the request while the body is read, so an abort then surfaces as
  * `APIUserAbortError` rather than as a failed read.
