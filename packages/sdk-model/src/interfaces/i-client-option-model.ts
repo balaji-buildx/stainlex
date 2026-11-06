@@ -1,6 +1,9 @@
 import type { CredentialRole } from '../enums/credential-role.enum.js';
 import type { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 
+/** A value a client option holds: its `default` or `example`, of the option's `type` (F10). */
+export type ClientOptionValue = string | number | boolean;
+
 /**
  * One client constructor argument, from `client_settings.opts` (F10).
  */
@@ -19,8 +22,15 @@ export interface IClientOptionModel {
    */
   credentialRole: CredentialRole | null;
   /**
-   * Whether construction fails when the option resolves to no value: `false` only for
-   * `nullable: true` (F10 target contract 2).
+   * Whether the option may not be left unset: `false` only for `nullable: true` (F10 target
+   * contract 2; ruling M2-Q37, D79). Construction fails when a required option resolves to no value,
+   * which one with a `default` never does.
    */
   isRequired: boolean;
+  /** The option's `description`, its doc comment, or `null`. */
+  description: string | null;
+  /** The option's `example`, for generated tests and snippets (F34, F35), or `null`. */
+  example: ClientOptionValue | null;
+  /** The value the option resolves to after its argument and its environment variable, or `null`. */
+  defaultValue: ClientOptionValue | null;
 }

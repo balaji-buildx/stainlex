@@ -1,6 +1,7 @@
 import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
+import type { ClientOptionModelService } from '../services/client-option-model.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { SecurityRequirementService } from '../services/security-requirement.service.js';
 import type { SecurityRoleCheckService } from '../services/security-role-check.service.js';
@@ -12,8 +13,10 @@ import type { SecuritySchemeSourceService } from '../services/security-scheme-so
  * constructor would otherwise pass the parameter cap.
  */
 export interface IClientModelParts {
-  /** PascalCases the organisation name. */
+  /** PascalCases the client name. */
   modelNamingService: ModelNamingService;
+  /** Builds the client options (F10). */
+  clientOptionModelService: ClientOptionModelService;
   /** Writes the key path a finding sits on. */
   keyPathService: KeyPathService;
   /** Resolves each scheme's `x-stainless-auth`, the config winning. */

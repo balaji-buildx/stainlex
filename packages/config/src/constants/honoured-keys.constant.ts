@@ -49,6 +49,13 @@
  * `client_settings.opts.*.auth.role` and `client_settings.opts.*.nullable` are F11's and F10's (M1b task 42):
  * the part of the credentials an option supplies, and whether it may be left out.
  *
+ * `client_settings.default_client_name`, `client_settings.default_env_prefix` and an option's
+ * `description`, `example` and `default` are F10's (M2a task 24): the class name and the
+ * environment-variable prefix, each falling back to `organization.name`; the option's doc comment;
+ * a test and snippet value, read into the SDK model only until F34 and F35 write it; and the value
+ * the option resolves to after its argument and its environment variable. The SDK model refuses an
+ * `example` or `default` that is not a value of the option's `type` with `Config/NotYetHonoured`.
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38, ruling
  * R22): the default values, `comma` and `brackets`, are honoured; the SDK model refuses every other
  * value with `Config/NotYetHonoured`, because a key listed here is not reported by its path.
@@ -75,6 +82,11 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.auth.security_scheme',
   'client_settings.opts.*.auth.role',
   'client_settings.opts.*.nullable',
+  'client_settings.opts.*.description',
+  'client_settings.opts.*.example',
+  'client_settings.opts.*.default',
+  'client_settings.default_client_name',
+  'client_settings.default_env_prefix',
   'query_settings',
   'query_settings.array_format',
   'query_settings.nested_format',

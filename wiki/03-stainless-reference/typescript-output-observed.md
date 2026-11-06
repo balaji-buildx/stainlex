@@ -145,6 +145,14 @@ instead, the row says so.
 | 19 | `static Anthropic = this` and the error-class statics sit in `BaseAnthropic`, so `Anthropic.Anthropic` is `BaseAnthropic`, whose instances have no resources. `index.ts` exports `BaseAnthropic` beside `Anthropic`. Stainlex writes both the same way: `Acme.Acme === BaseAcme`, and `src/index.ts` exports `BaseAcme`. The base `APIPromise` is settled to `null` at construction | `client.ts:1047-1064` (statics in the base), `:352` (base); `index.ts:7`; `core/api-promise.ts:29-34` |
 | 20 | `buildURL` overlays the call query on the path's own query through `Object.fromEntries(url.searchParams)`, so a repeated path key keeps only its last value once any call query is given (`?tag=a&tag=b` becomes `tag=b`), and the path query is re-serialized whenever the call query is non-empty, even when every member is `undefined`. Stainlex does the same; before task 22 a path's repeated keys survived a call query | `client.ts:519-541` (merge `:530-533`) |
 
+### Append, 2026-11-07 (M2a task 24): option docs and fallbacks
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 21 | An option's doc comment in `ClientOptions` is its prose first, then a blank line, then one line naming the environment variable it defaults to, `Defaults to process.env['<NAME>'].` (`baseURL`). An option with no prose has only that line (`authToken`). Stainlex writes an option's `description` as the prose. The constructor's binding falls back with `??` after `readEnv('<NAME>')` (`apiKey`, `authToken` fall back to `null`), and its `@param` line shows the same chain, `=process.env['<NAME>'] ?? null`. Stainlex puts an option's `default` where AN has `null` (F10 contract 1); AN has no option with a default, so the literal form is stainlex's own | `client.ts:266-276` (docs), `:370-373` (`@param`), `:382-386` (bindings) |
+
 ## Skip and deprecation on referenced components (2026-11-06, M2a task 9)
 
 Read from `cloudflare/cloudflare-typescript` at `6dbe1fc4` (release v7.3.0) against the pinned Cloudflare

@@ -25,6 +25,7 @@ import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import { ClientModelService } from './client-model.service.js';
+import { ClientOptionModelService } from './client-option-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -53,6 +54,7 @@ const securitySchemeSourceService = new SecuritySchemeSourceService(
 );
 const clientModelService = new ClientModelService({
   modelNamingService: new ModelNamingService(),
+  clientOptionModelService: new ClientOptionModelService(keyPathService),
   keyPathService,
   securitySchemeAuthService: new SecuritySchemeAuthService(
     openapiModule.specPointerService,
@@ -200,6 +202,9 @@ describe('ClientModelService', () => {
           securitySchemeName: 'BearerAuth',
           credentialRole: CredentialRole.value,
           isRequired: true,
+          description: null,
+          example: null,
+          defaultValue: null,
         },
       ],
       securitySchemes: [
@@ -366,6 +371,88 @@ describe('ClientModelService', () => {
       ['token', false, CredentialRole.value],
       ['region', true, null],
       ['other', true, CredentialRole.value],
+    ]);
+  });
+
+  it('default_client_name acme_cloud names the class AcmeCloud, and default_env_prefix acme_cloud gives ACME_CLOUD', async () => {
+    const configPath = join(temporaryDirectory, 'client-keys.yml');
+    writeFileSync(
+      configPath,
+      [
+        'organization: { name: acme }',
+        'client_settings:',
+        '  default_client_name: acme_cloud',
+        '  default_env_prefix: acme_cloud',
+        '  opts:',
+        '    token: { type: string, read_env: TOKEN }',
+        '',
+      ].join('\n'),
+    );
+
+    const client = await buildClient(configPath);
+
+    expect([client.className, client.environmentVariablePrefix]).toEqual([
+      'AcmeCloud',
+      'ACME_CLOUD',
+    ]);
+    expect(client.options[0]?.environmentVariable).toBe('TOKEN');
+  });
+
+  it('reads an option description, example and default; isRequired stays nullable !== true beside a default (M2-Q37, D79)', async () => {
+    const configPath = writeOptionsConfig([
+      '    api_version: { type: string, description: The API version., example: v4, default: v3 }',
+      '    retries: { type: integer, default: 3 }',
+      '    verbose: { type: boolean, nullable: true, default: false }',
+      '    region: { type: string }',
+    ]);
+
+    const client = await buildClient(configPath);
+
+    expect(
+      client.options.map(({ name, isRequired, description, example, defaultValue }) => [
+        name,
+        isRequired,
+        description,
+        example,
+        defaultValue,
+      ]),
+    ).toEqual([
+      ['api_version', true, 'The API version.', 'v4', 'v3'],
+      ['retries', true, null, null, 3],
+      ['verbose', false, null, null, false],
+      ['region', true, null, null, null],
+    ]);
+  });
+
+  it('refuses a default or example that is not a value of the option type with Config/NotYetHonoured at its key, and reads it as unset', async () => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = writeOptionsConfig([
+      '    retries: { type: integer, default: v3 }',
+      '    ratio: { type: number, example: { a: 1 } }',
+      '    count: { type: integer, default: 1.5 }',
+    ]);
+
+    const client = await buildClient(configPath, null, findings);
+
+    expect(
+      findings
+        .list()
+        .map(({ code, severity, location }) => [code, severity, location.config?.keyPath]),
+    ).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'client_settings.opts.retries.default'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'client_settings.opts.ratio.example'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'client_settings.opts.count.default'],
+    ]);
+    expect(
+      client.options.map(({ isRequired, example, defaultValue }) => [
+        isRequired,
+        example,
+        defaultValue,
+      ]),
+    ).toEqual([
+      [true, null, null],
+      [true, null, null],
+      [true, null, null],
     ]);
   });
 

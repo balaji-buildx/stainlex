@@ -1,13 +1,19 @@
 import { type ISdkModel, type ISecuritySchemeModel, SecuritySchemeKind } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
-import { clientMemberNames } from '../constants/client-member-names.constant.js';
+import {
+  clientMemberNames,
+  constructorOptionNames,
+} from '../constants/client-member-names.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The end of every collision's description. */
 const collisionText = 'is already a member of the client class';
+
+/** The end of the description of an option named like one the constructor already takes. */
+const constructorCollisionText = 'is already taken by the client constructor';
 
 /**
  * Lists the names that would declare one member of the generated client twice, which would not
@@ -81,23 +87,29 @@ export class ClientMemberShapeService {
     });
   }
 
-  /** Lists each option whose field is named like a base member or a scheme helper. */
+  /**
+   * Lists each option whose field is named like a base member or a scheme helper, or like a name
+   * the constructor already takes (`environment`, `opts`).
+   */
   private listOptionShapes(
     model: ISdkModel,
     baseMemberNames: readonly string[],
   ): IUnwritableShape[] {
     return model.client.options.flatMap((option) => {
       const optionName = this.typeScriptNamingService.toOptionName(option, model.casing);
-      return baseMemberNames.includes(optionName)
-        ? [
-            toUnwritableShape(
-              UnwritableShapeKind.clientMemberCollision,
-              null,
-              `option ${option.name}: ${optionName} ${collisionText}`,
-              `client_settings.opts.${option.name}`,
-            ),
-          ]
-        : [];
+      const isBaseMember = baseMemberNames.includes(optionName);
+      if (!isBaseMember && !constructorOptionNames.includes(optionName)) {
+        return [];
+      }
+      const takenText = isBaseMember ? collisionText : constructorCollisionText;
+      return [
+        toUnwritableShape(
+          UnwritableShapeKind.clientMemberCollision,
+          null,
+          `option ${option.name}: ${optionName} ${takenText}`,
+          `client_settings.opts.${option.name}`,
+        ),
+      ];
     });
   }
 

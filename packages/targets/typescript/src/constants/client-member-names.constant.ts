@@ -35,3 +35,12 @@ export const clientMemberNames: readonly string[] = [
   'buildBody',
   ...clientHttpHelperMethods,
 ];
+
+/**
+ * The names the client constructor already takes besides the members of the client class:
+ * `ClientOptions.environment`, and `opts`, the binding the constructor gathers its other options in.
+ * An option with one of these names would declare `environment` twice in `ClientOptions`, or bind
+ * `opts` twice, so it is refused. Resources and `$client` methods may use them: neither is a member
+ * of the class (task 22 review; UNCONFIRMED against Stainless, owner F21).
+ */
+export const constructorOptionNames: readonly string[] = ['environment', 'opts'];

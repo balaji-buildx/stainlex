@@ -9,6 +9,7 @@ import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-se
 import { createSchemaModelServices } from './sdk-model-schema.module.js';
 import { BodyParameterService } from './services/body-parameter.service.js';
 import { ClientModelService } from './services/client-model.service.js';
+import { ClientOptionModelService } from './services/client-option-model.service.js';
 import { ConfigKeyOrderService } from './services/config-key-order.service.js';
 import { EndpointAccountingService } from './services/endpoint-accounting.service.js';
 import { EndpointShapeReportService } from './services/endpoint-shape-report.service.js';
@@ -259,6 +260,7 @@ function createSpecBindingParts(
     ),
     clientModelService: new ClientModelService({
       modelNamingService: shared.modelNamingService,
+      clientOptionModelService: new ClientOptionModelService(keyPathService),
       keyPathService,
       securitySchemeAuthService: new SecuritySchemeAuthService(
         specPointerService,

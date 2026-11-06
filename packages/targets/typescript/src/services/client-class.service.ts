@@ -1,4 +1,5 @@
 import {
+  type ClientOptionValue,
   type ICasingModel,
   type IClientModel,
   type IClientOptionModel,
@@ -122,6 +123,18 @@ export class ClientClassService implements IClientBaseSlotWriter {
   }
 
   /**
+   * Writes the type an option's field holds once the client is built: its value type, with
+   * `| null` for a `nullable: true` option, which the caller may set to `null` even when it has a
+   * `default`. A required option is checked at construction, or always resolves to its `default`.
+   *
+   * @param option - a client option.
+   * @returns the TypeScript type, for example `string | null`.
+   */
+  renderOptionFieldType(option: IClientOptionModel): string {
+    return `${this.renderOptionType(option)}${option.isRequired ? '' : ' | null'}`;
+  }
+
+  /**
    * Writes the client's own methods, `client.health()`, which call its HTTP helpers directly.
    */
   private buildClientMethodMembers(model: ISdkModel): ITypeScriptMember[] {
@@ -148,10 +161,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
     const [defaultEnvironment] = client.environments;
     const parameterDocs = [
       ...client.options.map((option) => {
-        const fallback =
-          option.environmentVariable === null
-            ? ''
-            : `=process.env['${option.environmentVariable}'] ?? undefined`;
+        const fallback = this.renderOptionDocDefault(option);
         return `@param {${this.renderOptionType(option)} | undefined} [opts.${this.typeScriptNamingService.toOptionName(option, casing)}${fallback}]`;
       }),
       `@param {Environment} [opts.environment=${defaultEnvironment?.name ?? ''}] - The named environment to send requests to.`,
@@ -172,7 +182,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
     return client.options
       .map(
         (option) =>
-          `${this.typeScriptNamingService.toOptionName(option, casing)}: ${this.renderOptionType(option)}${option.isRequired ? '' : ' | null'};`,
+          `${this.typeScriptNamingService.toOptionName(option, casing)}: ${this.renderOptionFieldType(option)};`,
       )
       .join('\n');
   }
@@ -196,26 +206,54 @@ export class ClientClassService implements IClientBaseSlotWriter {
   }
 
   /**
-   * Writes an option's destructuring binding, with its environment variable as the default.
+   * Writes an option's destructuring binding, which resolves an option the caller leaves out from
+   * its environment variable, then its `default` (F10 target contract 1): `apiVersion =
+   * readEnv('ACME_VERSION') ?? 'v3'`. An optional option without a `default` falls back to `null`;
+   * a required one to `undefined`, which its construction check reports.
    */
   private renderOptionBinding(option: IClientOptionModel, casing: ICasingModel): string {
     const name = this.typeScriptNamingService.toOptionName(option, casing);
-    if (option.environmentVariable === null) {
-      return option.isRequired ? name : `${name} = null`;
-    }
-    const readEnv = `readEnv('${option.environmentVariable}')`;
-    return option.isRequired ? `${name} = ${readEnv}` : `${name} = ${readEnv} ?? null`;
+    const fallbacks = [
+      ...(option.environmentVariable === null ? [] : [`readEnv('${option.environmentVariable}')`]),
+      ...this.listValueFallbacks(option).map((value) => JSON.stringify(value)),
+    ];
+    return fallbacks.length === 0 ? name : `${name} = ${fallbacks.join(' ?? ')}`;
   }
 
   /**
-   * Writes the construction-time check of a required option, naming its environment variable.
+   * Lists the value an option falls back to after its environment variable: its `default`, else
+   * `null` for an optional option, else nothing.
+   */
+  private listValueFallbacks(option: IClientOptionModel): Array<ClientOptionValue | null> {
+    if (option.defaultValue !== null) {
+      return [option.defaultValue];
+    }
+    return option.isRequired ? [] : [null];
+  }
+
+  /**
+   * Writes what an option's `@param` says it defaults to: its environment variable, then its
+   * `default`, as `=process.env['ACME_VERSION'] ?? v3`, or nothing when it has neither.
+   */
+  private renderOptionDocDefault(option: IClientOptionModel): string {
+    const environmentDefault =
+      option.environmentVariable === null ? [] : [`process.env['${option.environmentVariable}']`];
+    const valueDefault = option.defaultValue === null ? 'undefined' : String(option.defaultValue);
+    return environmentDefault.length === 0 && option.defaultValue === null
+      ? ''
+      : `=${[...environmentDefault, valueDefault].join(' ?? ')}`;
+  }
+
+  /**
+   * Writes the construction-time check of a required option, naming its environment variable. An
+   * option with a `default` always resolves, so it gets none.
    */
   private renderRequiredCheck(
     client: IClientModel,
     option: IClientOptionModel,
     casing: ICasingModel,
   ): string[] {
-    if (!option.isRequired) {
+    if (!option.isRequired || option.defaultValue !== null) {
       return [];
     }
     const name = this.typeScriptNamingService.toOptionName(option, casing);

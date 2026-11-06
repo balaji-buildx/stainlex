@@ -22,6 +22,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import { ClientModelService } from './client-model.service.js';
+import { ClientOptionModelService } from './client-option-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -51,6 +52,7 @@ const securitySchemeSourceService = new SecuritySchemeSourceService(
 const securityRequirementService = new SecurityRequirementService(keyPathService);
 const clientModelService = new ClientModelService({
   modelNamingService: new ModelNamingService(),
+  clientOptionModelService: new ClientOptionModelService(keyPathService),
   keyPathService,
   securitySchemeAuthService: new SecuritySchemeAuthService(
     openapiModule.specPointerService,
@@ -303,6 +305,9 @@ describe('SecurityRequirementService', () => {
           securitySchemeName: 'ApiKeyAuth',
           credentialRole: null,
           isRequired: false,
+          description: null,
+          example: null,
+          defaultValue: null,
         },
       ],
       [[{ schemeName: 'OAuth', scopes: [] }], [{ schemeName: 'ApiKeyAuth', scopes: [] }]],

@@ -38,6 +38,9 @@ const tokenOption: IClientOptionModel = {
   securitySchemeName: 'bearerAuth',
   credentialRole: CredentialRole.value,
   isRequired: true,
+  description: null,
+  example: null,
+  defaultValue: null,
 };
 
 /** Builds an SDK model whose client has the schemes and options given, and nothing else. */

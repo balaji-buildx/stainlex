@@ -33,7 +33,7 @@ export type { IArrayTypeReference } from './interfaces/i-array-type-reference.js
 export type { ICasingModel } from './interfaces/i-casing-model.js';
 export type { ICodeSnippetModel } from './interfaces/i-code-snippet-model.js';
 export type { IClientModel } from './interfaces/i-client-model.js';
-export type { IClientOptionModel } from './interfaces/i-client-option-model.js';
+export type { ClientOptionValue, IClientOptionModel } from './interfaces/i-client-option-model.js';
 export type { IConstantTypeReference } from './interfaces/i-constant-type-reference.js';
 export type { ICustomCasingModel } from './interfaces/i-custom-casing-model.js';
 export type { IDeprecationModel } from './interfaces/i-deprecation-model.js';

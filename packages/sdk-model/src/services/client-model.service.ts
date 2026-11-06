@@ -1,11 +1,9 @@
-import type { IClientOptionConfig, IStainlessConfig } from '@stainlex/config';
+import type { IStainlessConfig } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
 
-import { credentialRoleByConfigRole } from '../constants/credential-roles.constant.js';
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
 import { retryDefaults, timeoutDefaultMs } from '../constants/retry-defaults.constant.js';
-import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientModelParts } from '../interfaces/i-client-model-parts.js';
@@ -15,14 +13,6 @@ import type { IEnvironmentModel } from '../interfaces/i-environment-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
-
-/** The scalar each `client_settings.opts.*.type` value names. */
-const primitiveKindByOptionType: Readonly<Record<IClientOptionConfig['type'], PrimitiveKind>> = {
-  boolean: PrimitiveKind.boolean,
-  number: PrimitiveKind.number,
-  string: PrimitiveKind.string,
-  integer: PrimitiveKind.integer,
-};
 
 /** The kind of each `type: http` scheme the SDK model describes, by its lowercase `scheme`. */
 const securitySchemeKindByHttpScheme: ReadonlyMap<string, SecuritySchemeKind> = new Map([
@@ -39,12 +29,12 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
  * environments, retries and timeout (F10, F11, F12).
  *
  * @remarks
- * It reads only the keys it honours (`organization.name`, `environments`, and the `type`, `read_env`,
- * `nullable`, `auth.security_scheme` and `auth.role` of each option). Everything else is a default:
- * - the class name is `organization.name` in PascalCase, the default of
- *   `client_settings.default_client_name`;
- * - the prefix is `organization.name` in upper snake case, the default of
- *   `client_settings.default_env_prefix`;
+ * It reads only the keys it honours: `organization.name`, `environments`,
+ * `client_settings.default_client_name` and `client_settings.default_env_prefix`, with the options
+ * built by `ClientOptionModelService`. Everything else is a default:
+ * - the class name is `default_client_name` in PascalCase, `organization.name` when it is unset;
+ * - the prefix is `default_env_prefix` in upper snake case, `organization.name` when it is unset. An
+ *   option's `read_env` is never prefixed;
  * - the retry policy and timeout are F12's defaults.
  *
  * Reading any other key here would contradict the `Config/NotYetHonoured` the report raises for it.
@@ -79,7 +69,8 @@ export class ClientModelService {
   ): IClientModel {
     const { config, keyOrder } = context;
     const organizationName = config.organization.name;
-    const options = this.buildOptions(config, keyOrder);
+    const clientSettings = config.client_settings;
+    const options = this.parts.clientOptionModelService.buildOptions(context);
     const specSchemes = this.parts.securitySchemeSourceService.resolveSchemes(context);
     const securitySchemes = this.buildSecuritySchemes(options, specSchemes, context);
     this.reportMissingSecuritySchemes(options, specSchemes, context);
@@ -100,8 +91,11 @@ export class ClientModelService {
       context,
     );
     return {
-      className: this.parts.modelNamingService.resolveTypeName(organizationName, context.casing),
-      environmentVariablePrefix: organizationName
+      className: this.parts.modelNamingService.resolveTypeName(
+        clientSettings?.default_client_name ?? organizationName,
+        context.casing,
+      ),
+      environmentVariablePrefix: (clientSettings?.default_env_prefix ?? organizationName)
         .replace(environmentVariableSeparatorPattern, '_')
         .toUpperCase(),
       options,
@@ -115,35 +109,6 @@ export class ClientModelService {
       retryPolicy: { ...retryDefaults },
       timeoutMs: timeoutDefaultMs,
       methods,
-    };
-  }
-
-  private buildOptions(config: IStainlessConfig, keyOrder: IConfigKeyOrder): IClientOptionModel[] {
-    const options = config.client_settings?.opts ?? {};
-    return keyOrder.listChildNames(['client_settings', 'opts']).flatMap((name) => {
-      const option = options[name];
-      return option === undefined ? [] : [this.toClientOption(name, option)];
-    });
-  }
-
-  /**
-   * Maps one option entry.
-   *
-   * @remarks
-   * An option is required unless it says `nullable: true`. Stainless's rule for an option without
-   * `nullable` is UNCONFIRMED (F10 target contract 2), but F10 acceptance 2 has an `api_key` with
-   * no `nullable` fail construction when it is missing. An option that names a scheme supplies its
-   * `auth.role`, the whole `value` when it has none.
-   */
-  private toClientOption(name: string, option: IClientOptionConfig): IClientOptionModel {
-    return {
-      name,
-      type: primitiveKindByOptionType[option.type],
-      environmentVariable: option.read_env ?? null,
-      securitySchemeName: option.auth?.security_scheme ?? null,
-      credentialRole:
-        option.auth === undefined ? null : credentialRoleByConfigRole[option.auth.role ?? 'value'],
-      isRequired: option.nullable !== true,
     };
   }
 

@@ -206,18 +206,23 @@ export class ClientFileService implements IClientBaseSlotWriter {
   }
 
   /**
-   * Declares one config option. Every option is optional here, because a missing value is reported
-   * by the constructor, naming its environment variable.
+   * Declares one config option, documented by its `description` and then the environment variable
+   * it defaults to, as the reference SDK documents `baseURL` (AN-M2a row 10). Every option is
+   * optional here, because a missing value is reported by the constructor, naming its environment
+   * variable.
    */
   private buildOptionMember(option: IClientOptionModel, casing: ICasingModel): ITypeScriptMember {
     const name = this.typeScriptNamingService.toCamelCase(option.name, casing);
-    const type = this.clientClassService.renderOptionType(option);
+    const type = this.clientClassService.renderOptionFieldType(option);
+    const docParagraphs = [
+      ...(option.description === null ? [] : [option.description]),
+      ...(option.environmentVariable === null
+        ? []
+        : [`Defaults to process.env['${option.environmentVariable}'].`]),
+    ];
     return {
-      docComment:
-        option.environmentVariable === null
-          ? null
-          : `Defaults to process.env['${option.environmentVariable}'].`,
-      code: `${name}?: ${type}${option.isRequired ? '' : ' | null'} | undefined;`,
+      docComment: docParagraphs.length === 0 ? null : docParagraphs.join('\n\n'),
+      code: `${name}?: ${type} | undefined;`,
     };
   }
 

@@ -121,6 +121,10 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('the five keys raise no Config/NotYetHonoured: default_client_name, default_env_prefix and an option description, example and default (F10)', () => {
+    expect(reportFixture('client-keys.yml')).toEqual([]);
+  });
+
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });
