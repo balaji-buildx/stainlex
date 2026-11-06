@@ -16,7 +16,11 @@ import type { IMonotonicClock } from '../ports/monotonic-clock.port.js';
 import type { IScriptedServer } from '../ports/scripted-server.port.js';
 import { NodeScriptedServer } from './node.scripted-server.js';
 
-const { scriptedServer } = createConformanceModule(createSourcePositionsModule().yamlSourceService);
+const { scriptedServer } = createConformanceModule(
+  createSourcePositionsModule().yamlSourceService,
+  // This spec runs no driver; a scenario run would reject.
+  { run: () => Promise.reject(new Error('this spec runs no driver')) },
+);
 const runningHandles: IScriptedServerHandle[] = [];
 
 afterEach(async () => {

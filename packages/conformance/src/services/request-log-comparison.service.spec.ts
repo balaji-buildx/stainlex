@@ -17,6 +17,8 @@ import type { IValueMatcher } from '../interfaces/i-value-matcher.js';
 
 const { requestLogComparisonService } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
+  // This spec runs no driver; a scenario run would reject.
+  { run: () => Promise.reject(new Error('this spec runs no driver')) },
 );
 
 /**

@@ -10,6 +10,7 @@ export {
   gapToleranceAboveMs,
   gapToleranceBelowMs,
 } from './constants/gap-tolerance.constant.js';
+export { fixtureHostSuffix, scenarioTimeoutMs } from './constants/conformance-run.constant.js';
 export { matcherPatternFlags, scenarioIdPattern } from './constants/scenario-patterns.constant.js';
 export {
   scriptedServerHost,
@@ -27,7 +28,10 @@ export type { IConformanceModule } from './interfaces/i-conformance-module.js';
 export type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome.js';
 export type { IDriverError } from './interfaces/i-driver-error.js';
 export type { IDriverReport } from './interfaces/i-driver-report.js';
+export type { IDriverInput } from './interfaces/i-driver-input.js';
 export type { IDriverResponse } from './interfaces/i-driver-response.js';
+export type { IDriverRunOutcome } from './interfaces/i-driver-run-outcome.js';
+export type { IDriverRunRequest } from './interfaces/i-driver-run-request.js';
 export type { IDivergence } from './interfaces/i-divergence.js';
 export type { IExpectedBody } from './interfaces/i-expected-body.js';
 export type { IExpectedError } from './interfaces/i-expected-error.js';
@@ -42,10 +46,13 @@ export type { IScenarioCall } from './interfaces/i-scenario-call.js';
 export type { IScenarioClient } from './interfaces/i-scenario-client.js';
 export type { IScenarioExpectation } from './interfaces/i-scenario-expectation.js';
 export type { IScenarioOutcome } from './interfaces/i-scenario-outcome.js';
+export type { IScenarioResult } from './interfaces/i-scenario-result.js';
+export type { IScenarioRunContext } from './interfaces/i-scenario-run-context.js';
 export type { IScriptedResponse } from './interfaces/i-scripted-response.js';
 export type { IScriptedRoute } from './interfaces/i-scripted-route.js';
 export type { IScriptedServerHandle } from './interfaces/i-scripted-server-handle.js';
 export type { IValueMatcher } from './interfaces/i-value-matcher.js';
+export type { IDriverRunner } from './ports/driver-runner.port.js';
 export type { IMonotonicClock } from './ports/monotonic-clock.port.js';
 export type { IScriptedServer } from './ports/scripted-server.port.js';
 export { driverReportSchema } from './schemas/driver-report.schema.js';
@@ -54,3 +61,4 @@ export { NodeScriptedServer } from './services/node.scripted-server.js';
 export { PerformanceClock } from './services/performance.clock.js';
 export { RequestLogComparisonService } from './services/request-log-comparison.service.js';
 export { ScenarioLoaderService } from './services/scenario-loader.service.js';
+export { ScenarioRunService } from './services/scenario-run.service.js';

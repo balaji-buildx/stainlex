@@ -3,6 +3,7 @@ import type {
   ErrorKind as SourceErrorKind,
   IDriverCallOutcome as SourceDriverCallOutcome,
   IDriverError as SourceDriverError,
+  IDriverInput as SourceDriverInput,
   IDriverResponse as SourceDriverResponse,
   IDriverReport as SourceDriverReport,
   IScenarioCall as SourceScenarioCall,
@@ -20,6 +21,7 @@ import type { IConformanceNameMap } from '../interfaces/i-conformance-name-map';
 import type { IConformanceNamePair } from '../interfaces/i-conformance-name-pair';
 import type { IDriverCallOutcome } from '../interfaces/i-driver-call-outcome';
 import type { IDriverError } from '../interfaces/i-driver-error';
+import type { IDriverInput } from '../interfaces/i-driver-input';
 import type { IDriverResponse } from '../interfaces/i-driver-response';
 import type { IDriverReport } from '../interfaces/i-driver-report';
 import type { JsonValue } from '../interfaces/i-json-value';
@@ -37,8 +39,8 @@ import type { IScenarioCall } from '../interfaces/i-scenario-call';
  *   `IDriverError` with `ErrorKind` compared by value, `IDriverResponse`, because two enums are never assignable.
  * - Template to source: `IDriverReport` and `IDriverCallOutcome`, which the template writes and the
  *   harness reads.
- * - Source to template: `IScenarioCall`, which the harness writes and the template reads. `CallMode`
- *   is assignable to the template's `mode: string`.
+ * - Source to template: `IScenarioCall` and `IDriverInput`, which the harness writes and the template
+ *   reads. `CallMode` is assignable to the template's `mode: string`.
  */
 
 /** `true` exactly when `A` and `B` are the same type (the generic-function identity idiom). */
@@ -69,9 +71,22 @@ type MirrorChecks = [
   IsAssignable<WithKindValues<IDriverCallOutcome>, WithKindValues<SourceDriverCallOutcome>>,
   IsAssignable<WithKindValues<IDriverReport>, WithKindValues<SourceDriverReport>>,
   IsAssignable<SourceScenarioCall, IScenarioCall>,
+  IsAssignable<SourceDriverInput, IDriverInput>,
 ];
 
-const mirrorChecks: MirrorChecks = [true, true, true, true, true, true, true, true, true, true];
+const mirrorChecks: MirrorChecks = [
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+];
 
 describe('the mirrored types', () => {
   it('match their sources, as tsc -p conformance/tsconfig.json checks', () => {

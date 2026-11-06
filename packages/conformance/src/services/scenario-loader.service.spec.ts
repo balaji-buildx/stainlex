@@ -16,6 +16,8 @@ const loaderPath = 'test/fixtures/conformance/loader';
 const fixturesRoot = join(loaderRoot, 'fixtures');
 const { scenarioLoaderService } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
+  // This spec runs no driver; a scenario run would reject.
+  { run: () => Promise.reject(new Error('this spec runs no driver')) },
 );
 
 /**
