@@ -1,4 +1,8 @@
-import type { IPropertyModel } from '@stainlex/sdk-model';
+import {
+  declaresSuccessResponse,
+  type IMethodModel,
+  type IPropertyModel,
+} from '@stainlex/sdk-model';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
@@ -91,6 +95,21 @@ export class TestValueFindingService {
    * @throws UnwritableSdkModelException when no finding is being collected.
    */
   /**
+   * Finds why no test of an operation can pass against a mock, whatever values it sends, as a value
+   * with no valid derivation that skips both its tests and is named `the operation`
+   * (`describeOperationSkip`).
+   *
+   * @param method - the method under test.
+   * @param context - where the findings are collected, which names the subject; none on the writer
+   *   pass.
+   * @returns the value, or `null` when the operation's tests can run.
+   */
+  findOperationSkip(method: IMethodModel, context: ITestValueContext): ITestOmittedValue | null {
+    const reason = this.describeOperationSkip(method);
+    return reason === null ? null : this.toOmittedValue('the operation', reason, context);
+  }
+
+  /**
    * Describes a value with no valid derivation (T11, D4; ruling D2-c), located where the findings
    * are collected, which is left out with its nearest optional holder or skips the test.
    *
@@ -127,5 +146,33 @@ export class TestValueFindingService {
       ),
     );
     return null;
+  }
+
+  /**
+   * Says why no test of an operation can pass against a mock, worded to follow `is`.
+   *
+   * @remarks
+   * An operation that declares responses, none of them a success (`declaresSuccessResponse`: a
+   * `2xx`, `2XX` or `default`), is one no mock answers with success: only errors, or a `101`
+   * WebSocket upgrade (T16). An operation whose only security alternative is `{}` (no
+   * authentication) still sends the configured credentials at runtime, which the mock refuses; only
+   * its tests are skipped (T17, F11, ruling I1). One that also accepts credentials keeps its tests.
+   * Whether Stainless skips either is UNCONFIRMED.
+   *
+   * @returns the reason, or `null` when the operation's tests can run.
+   */
+  private describeOperationSkip(method: IMethodModel): string | null {
+    const { responseStatuses, securityAlternatives } = method;
+    if (responseStatuses.length > 0 && !declaresSuccessResponse(responseStatuses)) {
+      return responseStatuses.includes('101')
+        ? 'a WebSocket upgrade (101), which no mock answers'
+        : 'declared with no success response, so no mock answers it';
+    }
+    const isUnauthenticated =
+      securityAlternatives.length > 0 &&
+      securityAlternatives.every((alternative) => alternative.length === 0);
+    return isUnauthenticated
+      ? 'one with no authentication (its only security alternative is {}), while the test client sends credentials'
+      : null;
   }
 }

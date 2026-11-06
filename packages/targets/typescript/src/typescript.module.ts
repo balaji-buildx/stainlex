@@ -279,7 +279,7 @@ function createTypeServices(
     typeDeclarationService,
     new EndpointTestFileService(
       typeScriptNamingService,
-      typeDeclarationService,
+      testValueFindingService,
       new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
       typePositionService,
     ),

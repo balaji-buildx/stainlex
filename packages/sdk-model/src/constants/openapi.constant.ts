@@ -16,6 +16,16 @@ export const findSuccessStatus = (statuses: readonly string[]): string | undefin
     .sort()
     .at(0);
 
+/**
+ * Whether an operation's declared statuses include one a server answers with success: a `2xx` code,
+ * the `2XX` range (`findSuccessStatus`), or `default`, which may be one (T16).
+ *
+ * @param statuses - the keys of the operation's `responses`.
+ * @returns `true` when one is a success or `default`.
+ */
+export const declaresSuccessResponse = (statuses: readonly string[]): boolean =>
+  statuses.includes('default') || findSuccessStatus(statuses) !== undefined;
+
 /** The JSON media type: the one a body is sent as when an operation offers it. */
 export const jsonMediaType = 'application/json';
 

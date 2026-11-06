@@ -32,16 +32,13 @@ import { LiteralTypeService } from './literal-type.service.js';
 import { PatternCharacterService } from './pattern-character.service.js';
 import { PatternValueService } from './pattern-value.service.js';
 import { ScalarValueService } from './scalar-value.service.js';
-import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
-import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { testValueParts as sharedTestValueParts } from './test-value.spec-support.js';
 import { TestValueService } from './test-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
 import { ObjectVariantService } from './object-variant.service.js';
-import { TypeDeclarationService } from './type-declaration.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -243,17 +240,7 @@ describe('EndpointTestFileService', () => {
   };
   const service = new EndpointTestFileService(
     typeScriptNamingService,
-    new TypeDeclarationService({
-      sourceFileRendererService: new SourceFileRendererService(),
-      typeScriptNamingService,
-      nestedTypeDeclarationService: new NestedTypeDeclarationService(
-        new SourceFileRendererService(),
-      ),
-      literalTypeService: new LiteralTypeService(),
-      composedTypeService,
-      indexSignatureService: new IndexSignatureService(),
-      typePositionService,
-    }),
+    testValueParts.testValueFindingService,
     new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
     typePositionService,
   );

@@ -1,5 +1,4 @@
 import {
-  findSuccessStatus,
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
@@ -20,14 +19,13 @@ import {
 
 import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 import type { TestValueService } from './test-value.service.js';
-import type { TypeDeclarationService } from './type-declaration.service.js';
+import type { TestValueFindingService } from './test-value-finding.service.js';
 import type { TypePositionService } from './type-position.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -52,13 +50,13 @@ const testVariants = [
 export class EndpointTestFileService {
   /**
    * @param typeScriptNamingService - cases the method, option and argument names.
-   * @param typeDeclarationService - says which parameters the signature requires.
+   * @param testValueFindingService - finds why no test of an operation can pass against a mock.
    * @param testValueService - derives the value each parameter and client option is given.
    * @param typePositionService - builds the request scope the values are derived in.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly typeDeclarationService: TypeDeclarationService,
+    private readonly testValueFindingService: TestValueFindingService,
     private readonly testValueService: TestValueService,
     private readonly typePositionService: TypePositionService,
   ) {}
@@ -241,13 +239,14 @@ export class EndpointTestFileService {
    * test, as a caller would leave it out. Its body fields are the ones the body's object keywords
    * allow (`TestValueService.selectParamsFields`, T4). An optional params field whose value has no
    * valid derivation is left out; any other such value blocks the test (T11, D4). An operation no
-   * test can pass against a mock blocks it alone, and no value is derived (`findOperationSkip`).
+   * test can pass against a mock blocks it alone, and no value is derived
+   * (`TestValueFindingService.findOperationSkip`).
    */
   private buildArguments(
     method: IMethodModel,
     context: ITestValueContext,
   ): ITestValueOutcome<string[]> {
-    const skip = this.findOperationSkip(method, context);
+    const skip = this.testValueFindingService.findOperationSkip(method, context);
     if (skip !== null) {
       return { result: [], leftOut: [], blocking: [skip] };
     }
@@ -287,61 +286,6 @@ export class EndpointTestFileService {
       ...outcome,
       result: entries.length === 0 ? positional : [...positional, `{ ${entries.join(', ')} }`],
     };
-  }
-
-  /**
-   * Finds why no test of an operation can pass against a mock, whatever values it sends, as a value
-   * with no valid derivation that skips both its tests and is named `the operation`
-   * (`describeOperationSkip`).
-   *
-   * @returns the value, located where the findings are collected (none on the writer pass), or
-   *   `null` when the operation's tests can run.
-   */
-  private findOperationSkip(
-    method: IMethodModel,
-    context: ITestValueContext,
-  ): ITestOmittedValue | null {
-    const reason = this.describeOperationSkip(method);
-    return reason === null
-      ? null
-      : {
-          kind: TestValueKind.omitted,
-          name: 'the operation',
-          reason,
-          subject: context.findings?.subject ?? null,
-          specPointer: context.findings?.specPointer ?? null,
-        };
-  }
-
-  /**
-   * Says why no test of an operation can pass against a mock, worded to follow `is`.
-   *
-   * @remarks
-   * An operation that declares responses, none of them a success (`2xx`, `2XX` or `default`), is
-   * one no mock answers with success: only errors, or a `101` WebSocket upgrade (T16). An operation
-   * whose only security alternative is `{}` (no authentication) still sends the configured
-   * credentials at runtime, which the mock refuses; only its tests are skipped (T17, F11, ruling I1).
-   * One that also accepts credentials keeps its tests. Whether Stainless skips either is UNCONFIRMED.
-   *
-   * @returns the reason, or `null` when the operation's tests can run.
-   */
-  private describeOperationSkip(method: IMethodModel): string | null {
-    const { responseStatuses, securityAlternatives } = method;
-    const isAnswerable =
-      responseStatuses.length === 0 ||
-      responseStatuses.includes('default') ||
-      findSuccessStatus(responseStatuses) !== undefined;
-    if (!isAnswerable) {
-      return responseStatuses.includes('101')
-        ? 'a WebSocket upgrade (101), which no mock answers'
-        : 'declared with no success response, so no mock answers it';
-    }
-    const isUnauthenticated =
-      securityAlternatives.length > 0 &&
-      securityAlternatives.every((alternative) => alternative.length === 0);
-    return isUnauthenticated
-      ? 'one with no authentication (its only security alternative is {}), while the test client sends credentials'
-      : null;
   }
 
   /**

@@ -5,7 +5,11 @@ export {
   testBaseUrlVariable,
 } from './constants/mock-server-address.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
-export { findSuccessStatus, isJsonMediaType, jsonMediaType } from './constants/openapi.constant.js';
+export {
+  declaresSuccessResponse,
+  isJsonMediaType,
+  jsonMediaType,
+} from './constants/openapi.constant.js';
 export {
   isParameterFilledBySdk,
   isParameterRequiredInSignature,
