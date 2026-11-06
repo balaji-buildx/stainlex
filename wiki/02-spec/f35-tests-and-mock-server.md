@@ -319,3 +319,9 @@ the Warning `Test/ValueOmitted`; no new code was added.
   credentials (`[{}, {bearer: []}]`) keeps its tests. The runtime is unchanged in both cases.
 - **Skips name the operation.** An operation-level skip reads
   `// skipped: the operation is <reason>`. It warns once, at the operation's pointer.
+
+**2026-11-06 (D5, T14): the mock spec has no GET or HEAD bodies.** `scripts/mock-spec.json` drops the
+`requestBody` of every `GET` and `HEAD` operation, which the SDK never sends
+([F6](f06-resources-and-methods.md), `Method/RequestBodyNotSupported`). Prism 5 answers a request
+without a body that the spec marks `required` with 422 "Body parameter is required" (checked
+2026-11-06). The endpoint tests of such a method pass no body. Stainless's equivalent is UNCONFIRMED.

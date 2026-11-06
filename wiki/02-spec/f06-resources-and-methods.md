@@ -187,6 +187,15 @@ TypeScript (`test/e2e/m1b-real-apis.e2e.spec.ts`). What holds F6 at `in-progress
 - a parameter's own OpenAPI `deprecated` is not read: F6, M2 ([pending work](../05-roadmap/pending-work.md) §2);
 - the response-kind check for a followed `$ref` is a heuristic (task 41): F6, M2 ([pending work](../05-roadmap/pending-work.md) §2).
 
+**2026-11-06 (D5, T14): a request body on a GET or HEAD.** A `requestBody` on a `GET` or `HEAD` operation
+is ignored: the method is kept, and the body is neither in its signature, nor sent, nor tested
+(`fetch` refuses to send one). It raises the Warning `Method/RequestBodyNotSupported` at the operation.
+That is Stainless's own catalogued code for a GET with a request body, so it is reused rather than
+adding the stainlex-only `Endpoint/BodyIgnoredOnGet` the T14 ruling named: a migrating user's
+`diagnostics.ignored` entry for the Stainless code keeps working. The mock spec drops the same
+bodies ([F35](f35-tests-and-mock-server.md)). Whether Stainless also drops the body, and how it treats a
+`HEAD`, is UNCONFIRMED.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F4](f04-diagnostics.md),

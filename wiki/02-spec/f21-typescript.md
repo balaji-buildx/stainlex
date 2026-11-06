@@ -228,3 +228,16 @@ from the SDK model:
   its type is unchanged: a use is written `Model`, and a declared model that is such an `allOf` stays
   D56's alias `type X = Model` (`| null` when nullable). Only the test value requires the names of it
   (fix rounds 1 and 2, I4 and N1).
+
+**2026-11-06 (D5, T12 and T13): `Accept` and empty JSON bodies.** Both rules are stainlex's own,
+UNCONFIRMED against Stainless.
+- **`Accept` (T12).** A method whose success media type is not `application/json` in essence, such as
+  `application/scim+json`, sends that media type, as the spec writes it, in `Accept`. It is merged under
+  the caller's headers with `buildHeaders`, as the 40-R2 `Accept: '*/*'` is, on plain and paginated
+  calls alike. Before, it sent the runtime default `application/json`, which a mock serving only
+  `application/scim+json` refused with 406 (benchmark: "Unable to find content for application/json").
+  The 40-R2 case still sends `*/*`. The `Content-Type` of such a body is still `application/json`,
+  which Prism accepts.
+- **Empty JSON body (T13).** The runtime's `parseResponse` resolves a JSON response to `undefined` when
+  its `content-length` is `0` or its body is empty, instead of failing in `response.json()`. The exact
+  code of Stainless's published runtime is UNCONFIRMED.
