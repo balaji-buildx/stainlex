@@ -29,7 +29,7 @@ import { CliProgramService } from './cli-program.service.js';
 import {
   CapturingReporter,
   FakeHostProcess,
-  uncalledWorkspaceMethods,
+  uncalledWorkspaceWatchAndConformanceMethods,
 } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
 
@@ -191,7 +191,7 @@ async function runCli(
     configSchema: fakeConfigSchema,
     stop: () => Promise.resolve(),
     kill: () => undefined,
-    ...uncalledWorkspaceMethods,
+    ...uncalledWorkspaceWatchAndConformanceMethods,
   };
   const reporter = new CapturingReporter();
   const exitCode = await new CliProgramService(
@@ -567,7 +567,7 @@ describe('CliProgramService', () => {
         kill: () => {
           childProcessService.killAllNow();
         },
-        ...uncalledWorkspaceMethods,
+        ...uncalledWorkspaceWatchAndConformanceMethods,
       };
 
       const running = new CliProgramService(
@@ -616,7 +616,7 @@ describe('CliProgramService', () => {
         kill: () => {
           childProcessService.killAllNow();
         },
-        ...uncalledWorkspaceMethods,
+        ...uncalledWorkspaceWatchAndConformanceMethods,
       };
 
       const running = new CliProgramService(

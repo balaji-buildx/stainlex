@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ILaunchedProcess, ILaunchRequest, IProcessLauncher } from '@stainlex/mock-server';
 
+import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
 import type { IActiveChildProcess } from '../interfaces/i-active-child-process.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
@@ -14,9 +15,6 @@ const isWindows = process.platform === 'win32';
 
 /** A UTF-16 low surrogate: a tail that starts with one has cut a character in half. */
 const leadingLowSurrogatePattern = /^[\uDC00-\uDFFF]/;
-
-/** Why a process is not started once {@link ChildProcessService.stopAll} has been called. */
-const stoppingRefusal = 'stainlex is stopping, so no new command is started';
 
 /**
  * Runs child processes to completion, never past a time limit, and launches long-running ones (the
@@ -75,7 +73,7 @@ export class ChildProcessService implements IProcessLauncher {
       isOutputCut: false,
     };
     if (this.isStopping) {
-      return { ...outcome, spawnError: stoppingRefusal };
+      return { ...outcome, spawnError: childProcessStoppingRefusal };
     }
     const { envService } = this;
     const environment = request.isEnvironmentIsolated
@@ -117,7 +115,7 @@ export class ChildProcessService implements IProcessLauncher {
     if (this.isStopping) {
       return {
         onOutput: (listener): void => {
-          listener(stoppingRefusal);
+          listener(childProcessStoppingRefusal);
         },
         exited: Promise.resolve(),
         hasExited: () => true,

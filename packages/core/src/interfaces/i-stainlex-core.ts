@@ -91,10 +91,11 @@ export interface IStainlexCore {
    * through the pipeline first (F20).
    *
    * @param request - the target, and the scenario ids or `null` for all.
-   * @returns one result per scenario, in path order, then one failed result per unknown id, and
-   *   whether any failed.
+   * @returns one result per scenario, in path order; the requested ids no scenario has; and whether
+   *   any result failed or any id was unknown.
    * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
    * @throws ConformanceFixtureBuildException when a fixture or its driver does not build (exit `1`).
+   * @throws ConformanceStoppedException when stainlex is stopped while a fixture is prepared.
    * @throws ScenarioInvalidException when a scenario file breaks a rule.
    */
   runConformance(request: IConformanceRequest): Promise<IConformanceReport>;

@@ -6,11 +6,10 @@ import type { IScenarioResult } from '@stainlex/conformance';
 export interface IConformanceReport {
   /** The target that was run. */
   target: string;
-  /**
-   * One result per scenario run, in the scenarios' path order, then one failed result per requested
-   * id that no scenario has, in the order requested.
-   */
+  /** One result per scenario run, in the scenarios' path order. */
   results: IScenarioResult[];
-  /** Whether any result failed. */
+  /** The requested ids no scenario has, deduplicated, in the order asked (OD-15). */
+  unknownScenarioIds: string[];
+  /** Whether any result failed, or any requested id is unknown. */
   isFailing: boolean;
 }

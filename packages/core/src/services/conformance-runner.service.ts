@@ -7,9 +7,11 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import { typescriptTarget } from '@stainlex/target-typescript';
 import type { IConformanceDriver } from '@stainlex/writer-kit';
 
+import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
 import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
+import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
@@ -22,11 +24,14 @@ import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner
  */
 const recreatedDirectoryNames: readonly string[] = ['conformance', 'build', 'runs'];
 
-/** How much of a failed compile's output the exception quotes, from the end. */
+/**
+ * How much of a failed compile's output the exception quotes, from the start: tsc lists its errors
+ * in order, so the first ones explain the failure.
+ */
 const compileOutputLimitChars = 2000;
 
-/** The failure of a requested id that no scenario has. */
-const unknownIdFailure = 'no scenario has this id';
+/** What follows a quoted compile output that was cut. */
+const cutOutputMarker = '\n…';
 
 /** The type package the TypeScript driver's `node:` imports, `process` and `__dirname` need. */
 const nodeTypesPackage = '@types/node';
@@ -36,14 +41,15 @@ const nodeTypesPackage = '@types/node';
  *
  * @remarks
  * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown.
- * 2. The scenarios are loaded and filtered by `scenarioIds`. A requested id no scenario has becomes a
- *    failed result, `no scenario has this id`, with no fixture and no row (UNCONFIRMED shape).
+ * 2. The scenarios are loaded and filtered by `scenarioIds`. A requested id no scenario has goes in
+ *    the report's `unknownScenarioIds`, and fails the run (controller ruling OD-15).
  * 3. Each fixture the selected scenarios name is prepared once, serially, in their path order: built
  *    through the pipeline (`--fail-on error`, test step skipped); its `conformance/`, `build/` and
  *    `runs/` removed; the driver's files written; the driver compiled with stainlex's own toolchain.
- *    A failing build, a missing model or a failed compile throws `ConformanceFixtureBuildException`.
+ *    A failing build, a missing model or a failed compile throws `ConformanceFixtureBuildException`;
+ *    a compile refused because stainlex is stopping throws `ConformanceStoppedException`.
  * 4. The scenarios run, at most `resolveConformanceConcurrency(cpuCount)` at once.
- * 5. The results come back in the scenarios' path order, then the unknown ids in the order asked.
+ * 5. The results come back in the scenarios' path order, which the loader sorts by.
  */
 export class ConformanceRunnerService {
   /**
@@ -56,9 +62,11 @@ export class ConformanceRunnerService {
    * Runs the requested scenarios against the requested target.
    *
    * @param request - the target, and the scenario ids or `null` for all.
-   * @returns one result per scenario, and whether any failed.
+   * @returns one result per scenario, the requested ids no scenario has, and whether any result
+   *   failed or any id was unknown.
    * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
    * @throws ConformanceFixtureBuildException when a fixture or its driver does not build (exit `1`).
+   * @throws ConformanceStoppedException when stainlex is stopped while a fixture is prepared.
    * @throws ScenarioInvalidException when a scenario file breaks a rule.
    */
   async run(request: IConformanceRequest): Promise<IConformanceReport> {
@@ -73,11 +81,10 @@ export class ConformanceRunnerService {
     for (const fixture of fixtures) {
       await this.prepareFixture(driver, fixture);
     }
-    const results = [
-      ...(await this.runScenarios(driver, selectedScenarios)),
-      ...this.toUnknownIdResults(scenarios, scenarioIds ?? []),
-    ];
-    return { target, results, isFailing: results.some((result) => !result.isPassed) };
+    const results = await this.runScenarios(driver, selectedScenarios);
+    const unknownScenarioIds = this.listUnknownScenarioIds(scenarios, scenarioIds ?? []);
+    const isFailing = results.some((result) => !result.isPassed) || unknownScenarioIds.length > 0;
+    return { target, results, unknownScenarioIds, isFailing };
   }
 
   /**
@@ -148,7 +155,11 @@ export class ConformanceRunnerService {
    * Runs the driver's compile command in the fixture root, resolved from stainlex's own
    * installation and run with `process.execPath`, under the check timeout.
    *
+   * @throws ConformanceStoppedException when the compile is refused because stainlex is stopping.
    * @throws ConformanceFixtureBuildException with the compile's output excerpt when it fails.
+   * @remarks
+   * The compile inherits stainlex's environment on purpose, as a check command does: tsc is
+   * stainlex's own toolchain, and only the driver run is isolated (D70 layer 4).
    */
   private async compileDriver(
     driver: IConformanceDriver,
@@ -172,6 +183,9 @@ export class ConformanceRunnerService {
       outputLimitChars: compileOutputLimitChars,
       isEnvironmentIsolated: false,
     });
+    if (outcome.spawnError === childProcessStoppingRefusal) {
+      throw new ConformanceStoppedException(fixture);
+    }
     if (outcome.timedOut || outcome.exitCode !== 0) {
       throw new ConformanceFixtureBuildException(fixture, this.describeCompileFailure(outcome));
     }
@@ -225,22 +239,14 @@ export class ConformanceRunnerService {
   }
 
   /**
-   * One failed result per requested id that no scenario has, each once, in the order asked.
+   * The requested ids that no scenario has, each once, in the order asked.
    */
-  private toUnknownIdResults(
+  private listUnknownScenarioIds(
     scenarios: readonly ILoadedScenario[],
     scenarioIds: readonly string[],
-  ): IScenarioResult[] {
+  ): string[] {
     const knownIds = new Set(scenarios.map((loaded) => loaded.id));
-    return [...new Set(scenarioIds)]
-      .filter((id) => !knownIds.has(id))
-      .map((id) => ({
-        id,
-        fixture: null,
-        row: null,
-        isPassed: false,
-        failures: [unknownIdFailure],
-      }));
+    return [...new Set(scenarioIds)].filter((id) => !knownIds.has(id));
   }
 
   /**
@@ -259,7 +265,8 @@ export class ConformanceRunnerService {
   }
 
   /**
-   * How the driver's compile ended, with the end of what it printed, or why it did not start.
+   * How the driver's compile ended, with the start of what it printed (marked `…` when cut), or why
+   * it did not start.
    */
   private describeCompileFailure(outcome: IChildProcessOutcome): string {
     if (outcome.spawnError !== null) {
@@ -273,6 +280,7 @@ export class ConformanceRunnerService {
     } else {
       ending = `exited with code ${outcome.exitCode}`;
     }
-    return `the driver compile ${ending}: ${outcome.output.trim()}`;
+    const marker = outcome.isOutputCut ? cutOutputMarker : '';
+    return `the driver compile ${ending}: ${outcome.outputHead.trim()}${marker}`;
   }
 }

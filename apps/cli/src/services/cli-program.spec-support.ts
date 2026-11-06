@@ -39,8 +39,11 @@ function failUncalled(): never {
   throw new Error('This spec does not expect the command to call this pipeline method.');
 }
 
-/** The workspace, watch and conformance methods of a fake pipeline whose spec runs other commands. */
-export const uncalledWorkspaceMethods: Pick<
+/**
+ * The workspace, watch and conformance methods of a fake pipeline whose spec runs other commands
+ * (unconfirmed name).
+ */
+export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   IStainlexCore,
   'initWorkspace' | 'describeWorkspace' | 'watchLint' | 'runConformance'
 > = {

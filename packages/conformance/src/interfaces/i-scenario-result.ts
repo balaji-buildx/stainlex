@@ -6,13 +6,10 @@ import type { ContractRow } from '../enums/contract-row.enum.js';
 export interface IScenarioResult {
   /** The scenario's id. */
   id: string;
-  /**
-   * The fixture its SDK was built from, or `null` for a requested id that no scenario has (UNCONFIRMED
-   * representation, Task 18).
-   */
-  fixture: string | null;
-  /** The contract row it checks, or `null` for a requested id that no scenario has. */
-  row: ContractRow | null;
+  /** The fixture its SDK was built from. */
+  fixture: string;
+  /** The contract row it checks. */
+  row: ContractRow;
   /** `true` exactly when `failures` is empty. */
   isPassed: boolean;
   /** One sentence per failure, in the request-log comparison's order. */

@@ -37,4 +37,13 @@ describe('EnvService', () => {
 
     expect(environment.TEMP).toBe('/tmp/child');
   });
+
+  it('a request variable replaces a kept one spelled in another case, so one spelling reaches the child', () => {
+    vi.stubEnv('PATH', '/parent/bin');
+
+    const environment = new EnvService().resolveIsolatedEnvironment({ Path: '/child/bin' });
+
+    const pathEntries = Object.entries(environment).filter(([key]) => key.toUpperCase() === 'PATH');
+    expect(pathEntries).toEqual([['Path', '/child/bin']]);
+  });
 });

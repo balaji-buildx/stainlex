@@ -16,7 +16,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
 import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
+import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
+import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
@@ -197,6 +199,7 @@ describe('ConformanceRunnerService', () => {
         toPassedResult(createLoadedScenario('first', 'basic')),
         toPassedResult(createLoadedScenario('second', 'basic')),
       ],
+      unknownScenarioIds: [],
       isFailing: false,
     });
   });
@@ -236,21 +239,38 @@ describe('ConformanceRunnerService', () => {
     );
   });
 
-  it('a driver that does not compile throws ConformanceFixtureBuildException with the excerpt', async () => {
+  it('a driver that does not compile throws ConformanceFixtureBuildException quoting the start of its output', async () => {
     const { parts } = createParts([createLoadedScenario('first', 'basic')], {
       runChildProcess: () =>
         Promise.resolve({
           ...passingChildOutcome,
           exitCode: 2,
-          output: 'driver.ts(1,1): error TS2307',
+          outputHead: 'driver.ts(1,1): error TS2307 first\n',
+          output: 'driver.ts(9,9): error TS2304 last\n',
+          isOutputCut: true,
         }),
     });
 
     const running = new ConformanceRunnerService(parts).run({ target: 'fake', scenarioIds: null });
 
     await expect(running).rejects.toThrow(
-      "The conformance fixture 'basic' did not build: the driver compile exited with code 2: driver.ts(1,1): error TS2307",
+      "The conformance fixture 'basic' did not build: the driver compile exited with code 2: driver.ts(1,1): error TS2307 first\n…",
     );
+  });
+
+  it('a stop during the driver compile is a stopped run, not a fixture that did not build', async () => {
+    const { parts } = createParts([createLoadedScenario('first', 'basic')], {
+      runChildProcess: () =>
+        Promise.resolve({
+          ...passingChildOutcome,
+          exitCode: null,
+          spawnError: childProcessStoppingRefusal,
+        }),
+    });
+
+    const running = new ConformanceRunnerService(parts).run({ target: 'fake', scenarioIds: null });
+
+    await expect(running).rejects.toThrow(ConformanceStoppedException);
   });
 
   it('an unknown target throws ConformanceDriverMissingException', async () => {
@@ -339,7 +359,7 @@ describe('ConformanceRunnerService', () => {
 
     const report = await new ConformanceRunnerService(parts).run({
       target: 'fake',
-      scenarioIds: ['missing', 'second'],
+      scenarioIds: ['missing', 'second', 'gone', 'missing'],
     });
 
     expect(recorded.builds.map((request) => request.startDirectory)).toEqual([
@@ -347,16 +367,8 @@ describe('ConformanceRunnerService', () => {
     ]);
     expect(report).toEqual({
       target: 'fake',
-      results: [
-        toPassedResult(createLoadedScenario('second', 'other')),
-        {
-          id: 'missing',
-          fixture: null,
-          row: null,
-          isPassed: false,
-          failures: ['no scenario has this id'],
-        },
-      ],
+      results: [toPassedResult(createLoadedScenario('second', 'other'))],
+      unknownScenarioIds: ['missing', 'gone'],
       isFailing: true,
     });
   });

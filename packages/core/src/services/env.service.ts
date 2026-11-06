@@ -32,13 +32,15 @@ export class EnvService {
    *   spelling it has there (Windows writes `Path`), plus `variables`.
    * @remarks
    * The keys are matched case-insensitively, because Windows treats `Path` and `PATH` as one
-   * variable. Nothing else of stainlex's environment reaches the child, so a proxy or a
+   * variable; a kept key that `variables` sets under any spelling is dropped, so the child gets one. Nothing else of stainlex's environment reaches the child, so a proxy or a
    * `NODE_OPTIONS` hook set for stainlex cannot change what a scenario observes.
    */
   resolveIsolatedEnvironment(variables: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
-    const keptEntries = Object.entries(process.env).filter(([key]) =>
-      isolatedEnvironmentKeys.includes(key.toUpperCase()),
-    );
+    const requestKeys = Object.keys(variables).map((key) => key.toUpperCase());
+    const keptEntries = Object.entries(process.env).filter(([key]) => {
+      const upperCaseKey = key.toUpperCase();
+      return isolatedEnvironmentKeys.includes(upperCaseKey) && !requestKeys.includes(upperCaseKey);
+    });
     return { ...Object.fromEntries(keptEntries), ...variables };
   }
 }
