@@ -24,6 +24,9 @@ import type { ITestFieldSelection } from '../interfaces/i-test-field-selection.j
  *    complete a forbidden set; above `maxProperties`, optional fields are left out from the last.
  *    Too few fields, or more required ones than the maximum, are refused (T4). Only the fields
  *    given are counted, not the entries of the models an object composes.
+ *
+ * The refusals of rules 2 and 5 are omittable (ruling D2-c): the value has no valid derivation, so
+ * it is left out with its nearest optional holder, or the test is skipped (T11, D4).
  */
 export class FieldSelectionService {
   /**
@@ -50,10 +53,10 @@ export class FieldSelectionService {
         (includesOptional && !field.isReadOnly),
     );
     if (constraints === null) {
-      return { fields: base, refusal: null };
+      return { fields: base, refusal: null, isOmittable: false };
     }
     const selection = this.applyConstraints(fields, base, constraints, forcedNames);
-    return selection.refusal === null ? selection : { fields: base, refusal: selection.refusal };
+    return selection.refusal === null ? selection : { ...selection, fields: base };
   }
 
   /**
@@ -68,7 +71,11 @@ export class FieldSelectionService {
   ): ITestFieldSelection<TField> {
     if (constraints.undeclaredRequired.length > 0) {
       const names = constraints.undeclaredRequired.join(', ');
-      return { fields: [], refusal: `an object whose required ${names} no property declares` };
+      return {
+        fields: [],
+        refusal: `an object whose required ${names} no property declares`,
+        isOmittable: true,
+      };
     }
     const chosen = this.chooseAlternatives(fields, constraints);
     if (chosen.refusal !== null) {
@@ -112,11 +119,15 @@ export class FieldSelectionService {
         .find((members) => members.every((field) => field !== undefined && !field.isReadOnly));
       if (alternative === undefined) {
         const sets = alternatives.map((names) => names.join(' and ')).join(', or ');
-        return { fields: chosen, refusal: `an object that needs ${sets}, which no property gives` };
+        return {
+          fields: chosen,
+          refusal: `an object that needs ${sets}, which no property gives`,
+          isOmittable: false,
+        };
       }
       chosen.push(...alternative.flatMap((field) => (field === undefined ? [] : [field])));
     }
-    return { fields: chosen, refusal: null };
+    return { fields: chosen, refusal: null, isOmittable: false };
   }
 
   /**
@@ -168,12 +179,13 @@ export class FieldSelectionService {
           return {
             fields: remaining,
             refusal: `an object whose required ${names.join(', ')} are forbidden together`,
+            isOmittable: false,
           };
         }
         remaining = remaining.filter((field) => field !== leftOut);
       }
     }
-    return { fields: remaining, refusal: null };
+    return { fields: remaining, refusal: null, isOmittable: false };
   }
 
   /**
@@ -187,7 +199,7 @@ export class FieldSelectionService {
     forbiddenSets: ReadonlyArray<readonly string[]>,
   ): ITestFieldSelection<TField> {
     if (minProperties === null) {
-      return { fields: [...selected], refusal: null };
+      return { fields: [...selected], refusal: null, isOmittable: false };
     }
     const filled = [...selected];
     for (const field of fields) {
@@ -205,6 +217,7 @@ export class FieldSelectionService {
         ordered.length < minProperties
           ? `an object of at least ${String(minProperties)} properties, more than it can be given`
           : null,
+      isOmittable: true,
     };
   }
 
@@ -223,9 +236,14 @@ export class FieldSelectionService {
       return {
         fields: [...selected],
         refusal: `an object of at most ${String(maxProperties)} properties with more required`,
+        isOmittable: true,
       };
     }
     const leftOut = optional.slice(optional.length - excess);
-    return { fields: selected.filter((field) => !leftOut.includes(field)), refusal: null };
+    return {
+      fields: selected.filter((field) => !leftOut.includes(field)),
+      refusal: null,
+      isOmittable: false,
+    };
   }
 }

@@ -124,6 +124,51 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
 
+  it('reports a Test/ValueOmitted Warning at lint for a body no value satisfies, and blocks no target (D4)', async () => {
+    const request = prepareFixture('stainless.yml', (text) =>
+      replaceOnce(
+        text,
+        '      create: post /accounts\n',
+        '      create: post /accounts\n      tag: post /accounts/tag\n',
+      ),
+    );
+    const specPath = join(request.startDirectory, 'openapi.yml');
+    const tagPath = [
+      '  /accounts/tag:',
+      '    post:',
+      '      requestBody:',
+      '        required: true',
+      '        content:',
+      '          application/json:',
+      '            schema:',
+      '              type: object',
+      '              maxProperties: 1',
+      '              required: [a, b]',
+      '              properties: { a: { type: string }, b: { type: string } }',
+      "      responses: { '204': { description: Tagged. } }",
+      '',
+    ].join('\n');
+    writeFileSync(
+      specPath,
+      replaceOnce(
+        readFileSync(specPath, 'utf8'),
+        '  /internal/health:\n',
+        `${tagPath}  /internal/health:\n`,
+      ),
+    );
+
+    const { diagnostics } = await core.lint(request);
+
+    const omissions = diagnostics.filter(({ code }) => code === 'Test/ValueOmitted');
+    expect(omissions).toHaveLength(1);
+    expect(omissions[0]).toMatchObject({
+      severity: 'warning',
+      target: 'typescript',
+      location: { spec: { jsonPointer: '/paths/~1accounts~1tag/post' } },
+    });
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/NotYetWritten');
+  });
+
   it('an unknown README example param is ReadmeExample/UnknownProperty at lint', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       replaceOnce(text, 'params: { name: Jane }', 'params: { name: Jane, nick: J }'),

@@ -13,4 +13,12 @@ export interface ITestFieldSelection<TField extends ITestField> {
    * required names …`), or `null` when the selection does.
    */
   refusal: string | null;
+  /**
+   * Whether the refusal makes the value one with no valid derivation, which is left out with its
+   * nearest optional holder or skips the test (T11, D4; ruling D2-c): a required name no property
+   * declares, a `minProperties` the object cannot reach, or more required properties than
+   * `maxProperties`. Any other refusal blocks the target as a `testValue` shape. `false` with no
+   * refusal.
+   */
+  isOmittable: boolean;
 }

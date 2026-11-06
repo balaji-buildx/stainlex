@@ -259,14 +259,14 @@ export class EndpointTestFileService {
       .filter(isPositionalArgument)
       .flatMap((parameter) => this.renderParameter(parameter, false, context, outcome) ?? []);
     const paramsFields = method.parameters.filter(isParamsField);
-    const bodyFields = this.testValueService.selectParamsFields(
+    const bodySelection = this.testValueService.selectParamsFields(
       paramsFields.filter(({ location }) => location === ParameterLocation.body),
       method.paramsObjectConstraints,
       context,
     );
     const fields = paramsFields.filter((parameter) =>
       parameter.location === ParameterLocation.body
-        ? bodyFields.includes(parameter)
+        ? bodySelection.result.includes(parameter)
         : context.includesOptional || isParameterRequiredInSignature(parameter),
     );
     const composed = this.testValueService.renderComposedEntries(
@@ -275,7 +275,7 @@ export class EndpointTestFileService {
       context,
     );
     outcome.leftOut.push(...composed.leftOut);
-    outcome.blocking.push(...composed.blocking);
+    outcome.blocking.push(...bodySelection.blocking, ...composed.blocking);
     const fieldEntries = fields.flatMap((parameter) => {
       const isOmittable = !isParameterRequiredInSignature(parameter);
       const text = this.renderParameter(parameter, isOmittable, context, outcome);

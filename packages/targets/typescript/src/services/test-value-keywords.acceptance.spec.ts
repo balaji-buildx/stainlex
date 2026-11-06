@@ -189,16 +189,14 @@ async function renderBodyValue(
 }
 
 describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
-  it('refuses an object whose required name no property declares, and adds no key (T2)', async () => {
+  it('gives an object whose required name no property declares no value, and refuses nothing (T2, D2-c)', async () => {
     const { text, refusals } = await renderBodyValue(
       ['type: object', 'required: [name, ips]', 'properties: { name: { type: string } }'],
       false,
     );
 
-    expect(text).toBe("{ name: 'name' }");
-    expect(refusals).toEqual([
-      'method things.create: value is an object whose required ips no property declares, so no test value satisfies the spec',
-    ]);
+    expect(text).toBeNull();
+    expect(refusals).toEqual([]);
   });
 
   it('writes a lone allOf with a length beside it at that length (T2)', async () => {
@@ -277,15 +275,14 @@ describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
     expect([...atLeastOne.refusals, ...atMostOne.refusals]).toEqual([]);
   });
 
-  it('refuses minProperties above the properties an object has (T4)', async () => {
-    const { refusals } = await renderBodyValue(
+  it('gives an object with minProperties above its properties no value, and refuses nothing (T4, D2-c)', async () => {
+    const { text, refusals } = await renderBodyValue(
       ['type: object', 'minProperties: 2', 'properties: { branch: { type: string } }'],
       false,
     );
 
-    expect(refusals).toEqual([
-      'method things.create: value is an object of at least 2 properties, more than it can be given, so no test value satisfies the spec',
-    ]);
+    expect(text).toBeNull();
+    expect(refusals).toEqual([]);
   });
 
   it('fills the first of each set of alternative required names, and for a oneOf leaves the others out (T5)', async () => {
@@ -539,7 +536,7 @@ describe('a params object body with minProperties (T4)', () => {
           method.paramsObjectConstraints,
           buildRequestContext(model, false),
         )
-        .map(({ wireName }) => wireName),
+        .result.map(({ wireName }) => wireName),
     ).toEqual(['branch']);
   });
 });
@@ -639,6 +636,72 @@ describe('a test value with no valid derivation, through the writer (T11, D4)', 
         code: 'Test/ValueOmitted',
         specPointer: `/paths/~1things/put${subnetPointer}`,
         description: `parameter subnet of method things.update: the test is skipped, because ${reason}`,
+      },
+    ]);
+  });
+});
+
+describe('object keywords no value satisfies, through the writer (ruling D2-c, D4)', () => {
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Things API, version: 1.0.0 }',
+    'paths:',
+    '  /things:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [name, target]',
+    '              properties:',
+    '                name: { type: string }',
+    '                config: { type: object, minProperties: 2, properties: { mode: { type: string } } }',
+    '                target:',
+    '                  anyOf:',
+    '                    - { type: object, required: [ips], properties: { host: { type: string } } }',
+    '                    - { type: object, required: [url], properties: { url: { type: string } } }',
+    "      responses: { '204': { description: Done. } }",
+    '    put:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              maxProperties: 1',
+    '              required: [a, b]',
+    '              properties: { a: { type: string }, b: { type: string } }',
+    "      responses: { '204': { description: Done. } }",
+  ].join('\n');
+
+  it('leaves out an optional object below its minProperties, skips a body above its maxProperties, warns of each, and lets a union skip a variant whose required name is undeclared', async () => {
+    const { tests, warnings, shapes } = await writeThingsTests(specYaml);
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain(
+      "test('create: required and optional params', async () => {\n    await client.things.create({ name: 'name', target: { url: 'url' } });",
+    );
+    expect(tests).toContain(
+      [
+        '  // skipped: params is an object of at most 1 properties with more required',
+        "  test.skip('update: only required params', async () => {});",
+      ].join('\n'),
+    );
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer:
+          '/paths/~1things/post/requestBody/content/application~1json/schema/properties/config',
+        description:
+          'parameter config of method things.create: config is left out of the test with optional params, because config is an object of at least 2 properties, more than it can be given',
+      },
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1things/put',
+        description:
+          'method things.update: the test is skipped, because params is an object of at most 1 properties with more required',
       },
     ]);
   });

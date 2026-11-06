@@ -1,6 +1,7 @@
 import type { IPropertyModel } from '@stainlex/sdk-model';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
@@ -90,6 +91,26 @@ export class TestValueFindingService {
    * @returns `null`.
    * @throws UnwritableSdkModelException when no finding is being collected.
    */
+  /**
+   * Describes a value with no valid derivation (T11, D4; ruling D2-c), located where the findings
+   * are collected, which is left out with its nearest optional holder or skips the test.
+   *
+   * @param name - the property or parameter the value is for.
+   * @param reason - why no value is derived, worded to follow `is`.
+   * @param context - where the findings are collected, which names the subject; none on the writer
+   *   pass.
+   * @returns the value, never written.
+   */
+  toOmittedValue(name: string, reason: string, context: ITestValueContext): ITestOmittedValue {
+    return {
+      kind: TestValueKind.omitted,
+      name,
+      reason,
+      subject: context.findings?.subject ?? null,
+      specPointer: context.findings?.specPointer ?? null,
+    };
+  }
+
   recordValueRefusal(name: string, reason: string, context: ITestValueContext): null {
     const { findings } = context;
     if (findings === null) {

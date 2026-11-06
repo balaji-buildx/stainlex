@@ -76,7 +76,11 @@ export class TestValueObjectService {
         }
       );
     }
-    const { entries, marks } = this.collectEntries(source, name, scope, discriminator);
+    const { entries, marks, omissions } = this.collectEntries(source, name, scope, discriminator);
+    const [omitted] = omissions;
+    if (omitted !== undefined) {
+      return omitted;
+    }
     const value = this.resolveComposedValue(source, [...entries.values()], name, scope);
     const [mark] = marks;
     return mark === undefined || value.kind !== TestValueKind.object
@@ -200,9 +204,10 @@ export class TestValueObjectService {
    * are collected beside the entries, and `deriveObject` keeps the first on the object (D3 I1).
    *
    * @remarks
-   * A selection the object's keywords refuse (a required name no property declares, too few
-   * properties) is recorded as a `testValue` finding, which makes a union take its next variant
-   * (T2).
+   * A selection the object's keywords refuse is recorded as a `testValue` finding, which makes a
+   * union take its next variant (T2); an omittable one (a required name no property declares, a
+   * `minProperties` it cannot reach, more required properties than `maxProperties`) instead makes
+   * the object a value with no valid derivation (D4, ruling D2-c), which a union also skips.
    */
   private collectEntries(
     source: IComposedTypeSource,
@@ -212,7 +217,7 @@ export class TestValueObjectService {
   ): ITestEntryCollection {
     const part = this.parts.objectVariantService.findObjectUnion(source);
     if (part !== null) {
-      const collection: ITestEntryCollection = { entries: new Map(), marks: [] };
+      const collection: ITestEntryCollection = { entries: new Map(), marks: [], omissions: [] };
       this.mergeValue(collection, this.deriveVariantObject(part, name, scope, discriminator));
       return collection;
     }
@@ -227,8 +232,13 @@ export class TestValueObjectService {
       scope.includesOptional,
       discriminator === null ? presetNames : [discriminator.propertyName, ...presetNames],
     );
-    if (selection.refusal !== null) {
-      this.parts.testValueFindingService.recordValueRefusal(name, selection.refusal, scope);
+    const { testValueFindingService } = this.parts;
+    if (selection.refusal !== null && selection.isOmittable) {
+      collection.omissions.push(
+        testValueFindingService.toOmittedValue(name, selection.refusal, scope),
+      );
+    } else if (selection.refusal !== null) {
+      testValueFindingService.recordValueRefusal(name, selection.refusal, scope);
     }
     this.parts.testValueEntryService.applyOwnEntries(
       entries,
@@ -260,10 +270,22 @@ export class TestValueObjectService {
   }
 
   /**
+   * Merges a part's value into a collection: keeps a value with no valid derivation (D4), else
+   * merges its entries (`mergeEntries`).
+   */
+  private mergeValue(collection: ITestEntryCollection, value: TestValue | null): void {
+    if (value?.kind === TestValueKind.omitted) {
+      collection.omissions.push(value);
+    } else {
+      this.mergeEntries(collection, value);
+    }
+  }
+
+  /**
    * Merges a part's value into a collection by key when it is an object, or an ambiguous object,
    * whose mark is kept; any other value adds nothing.
    */
-  private mergeValue(collection: ITestEntryCollection, value: TestValue | null): void {
+  private mergeEntries(collection: ITestEntryCollection, value: TestValue | null): void {
     const object = value?.kind === TestValueKind.ambiguous ? value.value : value;
     if (object?.kind !== TestValueKind.object) {
       return;
@@ -322,7 +344,7 @@ export class TestValueObjectService {
     scope: ITestValueScope,
     requiredNames: readonly string[],
   ): ITestEntryCollection {
-    const collection: ITestEntryCollection = { entries: new Map(), marks: [] };
+    const collection: ITestEntryCollection = { entries: new Map(), marks: [], omissions: [] };
     const authoredScope = this.parts.typePositionService.changePosition(
       scope.typeScope,
       TypePosition.response,
@@ -364,6 +386,7 @@ export class TestValueObjectService {
               );
         own.entries.forEach((entry, key) => collection.entries.set(key, entry));
         collection.marks.push(...own.marks);
+        collection.omissions.push(...own.omissions);
       }
     }
     return collection;

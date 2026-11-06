@@ -1,4 +1,5 @@
 import type { ITestAmbiguousValue } from './i-test-ambiguous-value.js';
+import type { ITestOmittedValue } from './i-test-omitted-value.js';
 import type { ITestValueEntry } from './i-test-value-entry.js';
 
 /**
@@ -13,4 +14,9 @@ export interface ITestEntryCollection {
    * composes, a part no object can merge, or a composed declared model's own.
    */
   marks: ITestAmbiguousValue[];
+  /**
+   * The values with no valid derivation the object or its parts gave instead of entries, in the
+   * order met (T11, D4; ruling D2-c): the object takes the first.
+   */
+  omissions: ITestOmittedValue[];
 }

@@ -146,15 +146,16 @@ export class TestValueService implements ITestValueRenderer {
    * @param fields - the params object's body fields, in spec order.
    * @param constraints - what the body says of its fields as a whole, `IMethodModel.paramsObjectConstraints`.
    * @param context - whether optional fields are filled, and where a refusal is recorded.
-   * @returns the fields to fill, in the order given.
-   * @throws UnwritableSdkModelException when no selection satisfies the body and no finding is
-   *   being collected.
+   * @returns the fields to fill, in the order given; when the refusal is omittable (ruling D2-c),
+   *   the body as the value with no valid derivation that blocks the test (D4).
+   * @throws UnwritableSdkModelException when no selection satisfies the body, the refusal is not
+   *   omittable, and no finding is being collected.
    */
   selectParamsFields(
     fields: readonly IParameterModel[],
     constraints: IObjectConstraintsModel | null,
     context: ITestValueContext,
-  ): IParameterModel[] {
+  ): ITestValueOutcome<IParameterModel[]> {
     const testFields = fields.map((parameter) => ({
       wireName: parameter.wireName,
       isRequired: isParameterRequiredInSignature(parameter),
@@ -166,11 +167,17 @@ export class TestValueService implements ITestValueRenderer {
       context.includesOptional,
       [],
     );
-    if (selection.refusal !== null) {
-      this.parts.testValueFindingService.recordValueRefusal('params', selection.refusal, context);
-    }
+    const { testValueFindingService } = this.parts;
     const names = selection.fields.map(({ wireName }) => wireName);
-    return fields.filter(({ wireName }) => names.includes(wireName));
+    const result = fields.filter(({ wireName }) => names.includes(wireName));
+    if (selection.refusal !== null && selection.isOmittable) {
+      const body = testValueFindingService.toOmittedValue('params', selection.refusal, context);
+      return { result, leftOut: [], blocking: [body] };
+    }
+    if (selection.refusal !== null) {
+      testValueFindingService.recordValueRefusal('params', selection.refusal, context);
+    }
+    return { result, leftOut: [], blocking: [] };
   }
 
   /**
