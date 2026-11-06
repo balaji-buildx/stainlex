@@ -200,7 +200,8 @@ bodies ([F35](f35-tests-and-mock-server.md)). Whether Stainless also drops the b
 query, header or cookie parameter now carries its own schema's `x-stainless-skip` (and model skip and
 only) and its deprecation, and those of the undeclared component it `$ref`s; TypeScript leaves an
 excluded parameter out of the params type and tags a deprecated one. A path parameter is never left out
-of TypeScript or tagged: its skip naming typescript and its deprecation stay `Config/NotYetHonoured`. A request body's own schema's
+of TypeScript or tagged, positional or not: the model carries neither its typescript skip nor its
+deprecation, and both stay `Config/NotYetHonoured` (fix round 1). A request body's own schema's
 skip is united into each body field, or into the whole-body parameter (F-5, UNCONFIRMED).
 
 ---

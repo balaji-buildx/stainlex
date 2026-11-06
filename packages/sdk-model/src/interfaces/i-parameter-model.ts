@@ -65,9 +65,10 @@ export interface IParameterModel {
    */
   paginationPurpose: string | null;
   /**
-   * Its deprecation, as {@link IPropertyModel.deprecation}: a body field's, or a path, query, header
-   * or cookie parameter's schema's (M2a task 9). `null` for a body sent whole; the Parameter
-   * Object's own `deprecated` is not read yet.
+   * Its deprecation, as {@link IPropertyModel.deprecation}: a body field's, or a query, header or
+   * cookie parameter's schema's (M2a task 9). `null` for a body sent whole and for a path parameter,
+   * whose deprecation the extension scan reports as not honoured; the Parameter Object's own
+   * `deprecated` is not read yet.
    */
   deprecation: IDeprecationModel | null;
   /**

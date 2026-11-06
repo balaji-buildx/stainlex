@@ -150,8 +150,9 @@ export class PropertyExtensionService {
    * @param context - the schema context, whose declared models stop a `$ref`.
    * @returns the parameter's carried fields. A path parameter is never excluded from typescript:
    *   no source says how a URL segment is left out, so the extension scan reports that skip as not
-   *   honoured (UNCONFIRMED). A path parameter's deprecation is carried, but TypeScript writes no
-   *   tag on its positional argument, so the scan reports it as not honoured too.
+   *   honoured (UNCONFIRMED). A path parameter's deprecation is not carried either: TypeScript
+   *   would tag one written into the params type but not a positional one, which the config decides,
+   *   so the scan reports it as not honoured (fix round 1).
    */
   readParameterExtensions(
     parameter: IOpenApiParameter,
@@ -164,19 +165,36 @@ export class PropertyExtensionService {
   > {
     const { schema } = parameter;
     const isOwnPurpose = schema?.['x-stainless-pagination-property'] !== undefined;
-    const use = this.schemaExtensionService.readUseExtensions(schema, schemaPointer, context);
     return {
-      deprecation: use.deprecation,
-      excludedTargets:
-        parameter.in === 'path'
-          ? use.excludedTargets.filter((target) => target !== typescriptTarget)
-          : use.excludedTargets,
+      ...this.readParameterUse(parameter, schemaPointer, context),
       defaultValue: schema?.default ?? resolved?.default ?? null,
       isDefaultSent: parameter['x-stainless-useDefault'] === true,
       paginationPurpose: isOwnPurpose
         ? this.readPaginationPurpose(schema, schemaPointer, context)
         : this.readReferencedPurpose(schema, resolved, context),
     };
+  }
+
+  /**
+   * Reads a parameter's deprecation and excluded targets from its schema; a path parameter keeps
+   * no deprecation and is never excluded from typescript (see {@link readParameterExtensions}).
+   */
+  private readParameterUse(
+    parameter: IOpenApiParameter,
+    schemaPointer: string,
+    context: ISchemaContext,
+  ): Pick<IParameterModel, 'deprecation' | 'excludedTargets'> {
+    const use = this.schemaExtensionService.readUseExtensions(
+      parameter.schema,
+      schemaPointer,
+      context,
+    );
+    return parameter.in === 'path'
+      ? {
+          deprecation: null,
+          excludedTargets: use.excludedTargets.filter((target) => target !== typescriptTarget),
+        }
+      : use;
   }
 
   /**
@@ -205,31 +223,6 @@ export class PropertyExtensionService {
       ...(isDeclaredModel ? schema : (resolved ?? schema)),
       'x-stainless-empty-object': true,
     };
-  }
-
-  /**
-   * Resolves a request-body field's (or the whole body's) excluded targets: its own, united with
-   * those the request body's own schema excludes (M2a task 9, F-5, UNCONFIRMED: Cloudflare's one
-   * instance is a `terraform` skip, which changes no TypeScript).
-   *
-   * @param bodySchema - the request body's schema as written.
-   * @param bodyPointer - where it is written.
-   * @param context - the spec and the collector.
-   * @param fieldTargets - the field's own excluded targets; none for the whole body.
-   * @returns the united targets, in the config reference's order.
-   */
-  resolveBodyExcludedTargets(
-    bodySchema: IOpenApiSchema,
-    bodyPointer: string,
-    context: ISpecContext,
-    fieldTargets: readonly string[],
-  ): string[] {
-    return this.schemaExtensionService.resolveExcludedTargets(
-      bodySchema,
-      bodyPointer,
-      context,
-      fieldTargets,
-    );
   }
 
   /**

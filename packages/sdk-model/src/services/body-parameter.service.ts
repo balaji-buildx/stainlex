@@ -13,6 +13,7 @@ import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { PropertyExtensionService } from './property-extension.service.js';
+import type { SchemaExtensionService } from './schema-extension.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
 
 /** The type of the extra keys of a free-form body: any JSON value. */
@@ -56,11 +57,15 @@ export class BodyParameterService {
    * @param typeReferenceService - types the body and each of its properties.
    * @param propertyExtensionService - reports a body property's uncarried Terraform extensions.
    * @param specPointerService - writes the body schema's pointer.
+   * @param schemaExtensionService - unites the request body's own skip into each field, or into
+   *   the whole-body parameter (M2a task 9, F-5, UNCONFIRMED: Cloudflare's one instance is a
+   *   `terraform` skip, which changes no TypeScript).
    */
   constructor(
     private readonly typeReferenceService: TypeReferenceService,
     private readonly propertyExtensionService: PropertyExtensionService,
     private readonly specPointerService: SpecPointerService,
+    private readonly schemaExtensionService: SchemaExtensionService,
   ) {}
 
   /**
@@ -134,11 +139,10 @@ export class BodyParameterService {
       isDefaultSent: false,
       paginationPurpose: null,
       deprecation: null,
-      excludedTargets: this.propertyExtensionService.resolveBodyExcludedTargets(
+      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
         bodySchema,
         specPointer,
         context,
-        [],
       ),
     };
     return {
@@ -226,7 +230,7 @@ export class BodyParameterService {
       isDefaultSent: false,
       paginationPurpose: property.paginationPurpose,
       deprecation: property.deprecation,
-      excludedTargets: this.propertyExtensionService.resolveBodyExcludedTargets(
+      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
         written,
         bodyPointer,
         context,

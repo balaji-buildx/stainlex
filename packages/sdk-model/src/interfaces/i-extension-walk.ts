@@ -38,4 +38,11 @@ export interface IExtensionWalk {
   allOfOwnerKinds: Map<string, SpecNodeKind>;
   /** The pointer of every path parameter's own schema, whose skip naming typescript is not read. A lookup only. */
   pathParameterSchemaPointers: Set<string>;
+  /**
+   * The pointer of every `oneOf` or `anyOf` entry the SDK model does not build as a union variant:
+   * the sole non-null entry of a union with no `discriminator`, which the union collapses to, and
+   * an `anyOf` entry beside a `oneOf`, which is not read. A use there is recorded as `schema`
+   * (fix round 1, C1). A lookup only.
+   */
+  collapsedVariantPointers: Set<string>;
 }

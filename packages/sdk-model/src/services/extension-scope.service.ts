@@ -5,6 +5,10 @@ import {
   nodeTargetSynonyms,
   typescriptTarget,
 } from '../constants/node-target-synonyms.constant.js';
+import {
+  onlyExtensionName,
+  skipExtensionName,
+} from '../constants/target-inclusion-extensions.constant.js';
 import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
 import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
 import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
@@ -35,17 +39,14 @@ const deprecationSiteKinds: readonly SpecNodeKind[] = [
 
 /**
  * The uses through which a component schema's skip and deprecation reach the SDK model (M2a task 9,
- * F-3): a property or a union variant that `$ref`s it, directly or as its lone `allOf` entry. A
- * parameter's schema is left out: TypeScript neither leaves out nor tags a path parameter, and the
- * walk records a use's kind, not which kind of parameter it is (stainlex's own reading, UNCONFIRMED).
+ * F-3): a property, a union variant or a parameter's own schema that `$ref`s it, directly or as its
+ * lone `allOf` entry. The walk records a path parameter's schema, and a union entry the model
+ * collapses to, as `schema`, so neither counts (fix round 1).
  */
-const componentUseKinds: readonly SpecNodeKind[] = targetInclusionSiteKinds;
-
-/** The extension an `allOf` entry may carry, as `true`, to skip the schema composing it (ruling 9-a). */
-const skipExtensionName = 'x-stainless-skip';
-
-/** The extension that lists the only targets a schema is written for. */
-const onlyExtensionName = 'x-stainless-model-only';
+const componentUseKinds: readonly SpecNodeKind[] = [
+  ...targetInclusionSiteKinds,
+  SpecNodeKind.parameterSchema,
+];
 
 /**
  * Decides whether an honoured extension sits where its scope says it takes effect (F8), so the
@@ -187,11 +188,14 @@ export class ExtensionScopeService {
   }
 
   /**
-   * Whether a target-inclusion extension keeps typescript: a skip list that does not name it, or an
-   * `only` list that does. `true` and a malformed value do not (UNCONFIRMED: no source says how a
-   * path parameter is left out of a URL).
+   * Whether a target-inclusion extension keeps typescript: `false` (unset), a skip list that does
+   * not name it, or an `only` list that does. `true` and a malformed value do not (UNCONFIRMED: no
+   * source says how a path parameter is left out of a URL).
    */
   private isTypescriptKept(name: string, value: JsonValue | undefined): boolean {
+    if (value === false) {
+      return true;
+    }
     if (value === undefined || !isJsonArray(value)) {
       return false;
     }

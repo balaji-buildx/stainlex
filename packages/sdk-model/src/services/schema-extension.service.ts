@@ -6,6 +6,11 @@ import type {
   ReferenceResolverService,
 } from '@stainlex/openapi';
 
+import {
+  onlyExtensionName,
+  skipExtensionName,
+  skipExtensionNames,
+} from '../constants/target-inclusion-extensions.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeprecatableNode } from '../interfaces/i-deprecatable-node.js';
 import type { IDeprecationModel } from '../interfaces/i-deprecation-model.js';
@@ -17,9 +22,6 @@ import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { NamingOverrideExtensionService } from './naming-override-extension.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
-
-/** The extensions that skip a schema's placement, each `true` or a language list. */
-const skipExtensionNames = ['x-stainless-skip', 'x-stainless-model-skip'] as const;
 
 /**
  * Reads the extensions any schema carries, wherever it sits (F7, F8, F21):
@@ -86,8 +88,8 @@ export class SchemaExtensionService {
       return skip === undefined ? {} : { skip };
     });
     const only = this.readOnlyExtension(
-      schema?.['x-stainless-model-only'],
-      `${jsonPointer}/x-stainless-model-only`,
+      schema?.[onlyExtensionName],
+      `${jsonPointer}/${onlyExtensionName}`,
       context,
     );
     return this.targetAttributeService.mergeInclusions(
@@ -283,7 +285,7 @@ export class SchemaExtensionService {
     inheritedTargets: readonly string[],
   ): string[] {
     const isSkippedByEntry = (schema?.allOf ?? []).some(
-      (entry) => typeof entry === 'object' && entry['x-stainless-skip'] === true,
+      (entry) => typeof entry === 'object' && entry[skipExtensionName] === true,
     );
     return this.resolveExcludedTargets(schema, jsonPointer, context, [
       ...inheritedTargets,

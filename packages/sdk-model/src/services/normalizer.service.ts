@@ -4,6 +4,7 @@ import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { isNullSchema } from '../constants/null-schema.constant.js';
 import { normalizerDifferences } from '../constants/normalizer-differences.constant.js';
+import { useExtensionNames } from '../constants/target-inclusion-extensions.constant.js';
 import { NormalizerDifferenceKind } from '../enums/normalizer-difference-kind.enum.js';
 import type { IReferencedUnionVariant } from '../interfaces/i-referenced-union-variant.js';
 import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
@@ -168,6 +169,7 @@ export class NormalizerService {
         return [variant];
       }
       this.reportMergedNamingOverrides(variant, variantPointers[index] ?? jsonPointer, context);
+      this.reportMergedUseExtensions(variant, variantPointers[index] ?? jsonPointer, context);
       return this.mergeVariants(variant.type, type.discriminatorProperty);
     });
     const merged = type.variants.flatMap((variant) =>
@@ -204,6 +206,42 @@ export class NormalizerService {
       variantPointer,
       context,
     );
+  }
+
+  /**
+   * Reports the skip and deprecation a merge drops (P1, fix round 1 C1b): a variant that `$ref`s an
+   * undeclared union takes the union's (`SchemaExtensionService.readUseExtensions`), but the merge
+   * replaces the variant with the union's own variants, so nothing carries them. Each extension is
+   * `Config/NotYetHonoured` where it is written, beside the `$ref` or on the referenced union; an
+   * Error when a target is generated, else a Note.
+   */
+  private reportMergedUseExtensions(
+    variant: IReferencedUnionVariant,
+    variantPointer: string,
+    context: ISchemaContext,
+  ): void {
+    if (variant.excludedTargets.length === 0 && variant.deprecation === null) {
+      return;
+    }
+    const { referenceResolverService, schemaDiagnosticService } = this.parts;
+    for (const pointer of [
+      variantPointer,
+      schemaDiagnosticService.toSchemaPointer(variant.reference),
+    ]) {
+      const node = referenceResolverService.lookUp(context.spec, `#${pointer}`);
+      for (const name of useExtensionNames.filter((key) => node?.[key] !== undefined)) {
+        schemaDiagnosticService.report(context, {
+          code: 'Config/NotYetHonoured',
+          severity:
+            context.generatedTargets.length === 0
+              ? DiagnosticSeverity.note
+              : DiagnosticSeverity.error,
+          message: `${name} here is not honoured yet (F7): normalizer V1 merges this union's variants into the union that names it, so nothing carries it.`,
+          jsonPointer: `${pointer}/${name}`,
+          fix: 'Use normalizer V2 (edition 2026-05-06 or later), which keeps the variant.',
+        });
+      }
+    }
   }
 
   /** The variants of a merged union, their discriminator values kept only for the same property. */

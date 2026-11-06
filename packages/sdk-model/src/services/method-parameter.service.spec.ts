@@ -39,14 +39,15 @@ const configModule = createConfigModule(yamlSourceService);
 const keyPathService = new KeyPathService();
 const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
+const schemaExtensionService = new SchemaExtensionService(
+  schemaDiagnosticService,
+  new TargetAttributeService(),
+  new NamingOverrideExtensionService(schemaDiagnosticService),
+  openapiModule.referenceResolverService,
+);
 const propertyExtensionService = new PropertyExtensionService(
   schemaDiagnosticService,
-  new SchemaExtensionService(
-    schemaDiagnosticService,
-    new TargetAttributeService(),
-    new NamingOverrideExtensionService(schemaDiagnosticService),
-    openapiModule.referenceResolverService,
-  ),
+  schemaExtensionService,
 );
 const methodParameterService = new MethodParameterService({
   typeReferenceService,
@@ -58,6 +59,7 @@ const methodParameterService = new MethodParameterService({
     typeReferenceService,
     propertyExtensionService,
     openapiModule.specPointerService,
+    schemaExtensionService,
   ),
   parameterSerialisationService: new ParameterSerialisationService(
     schemaDiagnosticService,

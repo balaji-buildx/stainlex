@@ -35,6 +35,7 @@ const emptyWalk: IExtensionWalk = {
   useReferences: new Map(),
   allOfOwnerKinds: new Map(),
   pathParameterSchemaPointers: new Set(),
+  collapsedVariantPointers: new Set(),
 };
 
 /** Builds the site of `x-stainless-skip` on a node of the given kind and pointer. */

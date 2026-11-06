@@ -14,6 +14,7 @@ import { EndpointAccountingService } from './services/endpoint-accounting.servic
 import { EndpointShapeReportService } from './services/endpoint-shape-report.service.js';
 import { EndpointShapeService } from './services/endpoint-shape.service.js';
 import { ExtensionScanService } from './services/extension-scan.service.js';
+import { ComponentUseService } from './services/component-use.service.js';
 import { ExtensionScopeService } from './services/extension-scope.service.js';
 import { MethodExtensionService } from './services/method-extension.service.js';
 import { MethodParameterService } from './services/method-parameter.service.js';
@@ -86,6 +87,7 @@ export function createSdkModelModule(
         specReachabilityService,
         extensionValueService,
         extensionScopeService: new ExtensionScopeService(specPointerService, extensionValueService),
+        componentUseService: new ComponentUseService(specPointerService),
       },
       honouredExtensions,
     ),
@@ -132,6 +134,7 @@ function createResourceTreeService(
         typeReferenceService,
         shared.propertyExtensionService,
         specPointerService,
+        shared.schemaExtensionService,
       ),
       parameterSerialisationService: shared.parameterSerialisationService,
     }),

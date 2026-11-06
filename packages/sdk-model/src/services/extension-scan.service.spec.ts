@@ -26,6 +26,7 @@ import { honouredExtensions } from '../constants/honoured-extensions.constant.js
 import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
 import type { IExtensionScanTargets } from '../interfaces/i-extension-scan-targets.js';
 import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
+import { ComponentUseService } from './component-use.service.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
@@ -122,6 +123,7 @@ async function scan(
       specReachabilityService: new SpecReachabilityService(specPointerService),
       extensionValueService,
       extensionScopeService: new ExtensionScopeService(specPointerService, extensionValueService),
+      componentUseService: new ComponentUseService(specPointerService),
     },
     options.scopedHonoured ??
       (options.honoured ?? []).map((name) => ({ name, scope: HonouredExtensionScope.anywhere })),
@@ -604,7 +606,7 @@ describe('ExtensionScanService: skip and deprecation on referenced components (M
         '          allOf: [{ type: string, x-stainless-skip: true }, { type: string }]',
         '        listed_at:',
         '          allOf: [{ type: string, x-stainless-skip: [terraform] }, { type: string }]',
-        '        action: { anyOf: [{ $ref: "#/components/schemas/Https" }] }',
+        '        action: { anyOf: [{ $ref: "#/components/schemas/Https" }, { type: string }] }',
         '    AppCount: { type: integer, x-stainless-skip: true }',
         '    Pending: { type: boolean, deprecated: true, x-stainless-deprecation-message: Gone. }',
         '    CreatedAt:',
@@ -704,6 +706,58 @@ describe('ExtensionScanService: skip and deprecation on referenced components (M
         '/paths/~1accounts~1{id}/get/parameters/0/schema/x-stainless-deprecation-message',
       ],
       ['Config/NotYetHonoured', '/components/schemas/Stamp/allOf/0/x-stainless-skip'],
+    ]);
+  });
+
+  it('a component behind the sole non-null union entry, which collapses to it, keeps Config/NotYetHonoured (fix round 1, C1)', async () => {
+    const diagnostics = await scan(
+      [
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Account:',
+        '      type: object',
+        '      properties:',
+        '        nul: { anyOf: [{ $ref: "#/components/schemas/NSkip" }, { type: "null" }] }',
+        '        dep: { oneOf: [{ $ref: "#/components/schemas/NDep" }] }',
+        '        both: { anyOf: [{ $ref: "#/components/schemas/Kept" }, { type: string }] }',
+        '    NSkip: { type: string, x-stainless-skip: true }',
+        '    NDep: { type: string, deprecated: true, x-stainless-deprecation-message: Gone. }',
+        '    Kept: { type: integer, x-stainless-skip: [go] }',
+      ],
+      { writtenModels: ['Account'], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      ['Config/NotYetHonoured', '/components/schemas/NSkip/x-stainless-skip'],
+      ['Config/NotYetHonoured', '/components/schemas/NDep/x-stainless-deprecation-message'],
+    ]);
+  });
+
+  it("a query parameter's $ref and allOf skip are honoured; a path parameter's stay NotYetHonoured, except skip false (fix round 1, I2, I4)", async () => {
+    const diagnostics = await scan(
+      [
+        'paths:',
+        '  /accounts/{id}/{slug}:',
+        '    get:',
+        '      parameters:',
+        '        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/PathDep" } }',
+        '        - { name: slug, in: path, required: true, schema: { type: string, x-stainless-skip: false } }',
+        '        - { name: q, in: query, schema: { $ref: "#/components/schemas/QueryDep" } }',
+        '        - name: composed',
+        '          in: query',
+        '          schema: { allOf: [{ type: string, x-stainless-skip: true }, { type: string }] }',
+        '      responses: { "200": { description: ok } }',
+        'components:',
+        '  schemas:',
+        '    PathDep: { type: string, deprecated: true, x-stainless-deprecation-message: Gone. }',
+        '    QueryDep: { type: string, x-stainless-skip: [typescript] }',
+      ],
+      { writtenModels: [], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      ['Config/NotYetHonoured', '/components/schemas/PathDep/x-stainless-deprecation-message'],
     ]);
   });
 });
