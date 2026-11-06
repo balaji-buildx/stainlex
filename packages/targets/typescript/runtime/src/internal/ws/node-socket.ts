@@ -55,7 +55,7 @@ const readNodeMessage = (data: NodeWebSocketData, isBinary: boolean): WebSocketM
  *
  * @param WebSocketClass - the `ws` package's `WebSocket`, passed in by the file that imports `ws`.
  * @param url - the `ws:` or `wss:` URL to open.
- * @param headers - the handshake headers: the client's authentication and default headers.
+ * @param headers - the handshake headers: the client's request headers (its credentials and `Accept`).
  * @param listeners - what to call on open, message, error and close.
  * @returns the socket, which the connection sends on and closes.
  */

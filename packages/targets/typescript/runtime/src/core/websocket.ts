@@ -236,7 +236,8 @@ export abstract class WebSocketConnection<
    * Opens one socket and reports its events to `listeners`.
    *
    * @param url - the `ws:` or `wss:` URL, with the query.
-   * @param headers - the client's authentication and default headers, for a socket that can send them.
+   * @param headers - the client's request headers (its credentials and `Accept`), for a socket that can
+   *   send them.
    * @param listeners - what the socket reports to.
    */
   protected abstract openSocket(
@@ -502,6 +503,11 @@ export abstract class WebSocketConnection<
         return;
       }
       closeCode = failedWith;
+      if (!isReconnectCloseCode(closeCode)) {
+        this.reportError(`reconnect stopped: close code ${closeCode} does not allow a reconnect`);
+        this.closePermanently(closeCode, 'reconnect stopped');
+        return;
+      }
     }
     this.reportError(`reconnect failed after ${maxRetries} attempts (close code ${closeCode})`);
     this.closePermanently(closeCode, `reconnect failed after ${maxRetries} attempts`);
@@ -510,7 +516,7 @@ export abstract class WebSocketConnection<
   /**
    * Calls the `onReconnecting` handler, applies a query it returns and announces the attempt.
    *
-   * @returns whether to go on; `false` once the handler aborted or threw and the connection closed.
+   * @returns whether to go on; `false` once the handler aborted, threw or closed the connection.
    */
   private askToReconnect(
     options: WebSocketReconnectOptions<Query>,
@@ -528,11 +534,19 @@ export abstract class WebSocketConnection<
       this.closePermanently(event.closeCode, 'reconnect aborted by handler');
       return false;
     }
+    // The handler may have closed the connection itself.
+    if (this.isClosed()) {
+      return false;
+    }
     if (overrides !== undefined && 'parameters' in overrides) {
       this.query = overrides.parameters;
     }
-    this.publish({ type: 'reconnecting', reconnect: { ...event, parameters: this.copyQuery() } });
-    return true;
+    try {
+      this.publish({ type: 'reconnecting', reconnect: { ...event, parameters: this.copyQuery() } });
+    } catch (err) {
+      this.reportError('a reconnecting listener threw', err);
+    }
+    return !this.isClosed();
   }
 
   /** Opens the next socket and waits for it. Resolves `null` once it opens, or the code it closed with. */

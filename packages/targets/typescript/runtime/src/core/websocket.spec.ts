@@ -401,6 +401,54 @@ describe('WebSocketConnection', () => {
     ]);
   });
 
+  it('an attempt that closes with a code outside the reconnect codes stops retrying', async () => {
+    const { connection, closes, errors } = await connect(reconnect());
+    connection.sockets[0]?.drop(1006);
+    await releaseDelay(connection);
+    connection.sockets[1]?.drop(1008, 'policy');
+    await settle();
+
+    expect(connection.sockets).toHaveLength(2);
+    expect(connection.delays).toHaveLength(1);
+    expect(closes).toEqual([[1008, 'reconnect stopped', []]]);
+    expect(errors.map((error) => error.message)).toEqual([
+      'reconnect stopped: close code 1008 does not allow a reconnect',
+    ]);
+  });
+
+  it('a reconnecting listener that throws is reported and the reconnect goes on', async () => {
+    const { connection, errors } = await connect(reconnect());
+    connection.on('reconnecting', () => {
+      throw new Error('listener broke');
+    });
+    connection.sockets[0]?.drop(1006);
+    await releaseDelay(connection);
+    connection.sockets[1]?.open();
+
+    expect(connection.sockets).toHaveLength(2);
+    expect(errors.map((error) => error.message)).toEqual(['a reconnecting listener threw']);
+  });
+
+  it('close() inside onReconnecting announces no reconnect after the close', async () => {
+    const events: string[] = [];
+    const holder: { connection: TestConnection | null } = { connection: null };
+    const { connection } = await connect(
+      reconnect(
+        vi.fn(() => {
+          holder.connection?.close();
+        }),
+      ),
+    );
+    holder.connection = connection;
+    connection.on('close', () => events.push('close'));
+    connection.on('reconnecting', () => events.push('reconnecting'));
+    connection.sockets[0]?.drop(1006);
+    await settle();
+
+    expect(events).toEqual(['close']);
+    expect(connection.delays).toEqual([]);
+  });
+
   it('maxRetries 0 never reconnects', async () => {
     const { connection, closes } = await connect({ reconnect: { onReconnecting: vi.fn(), maxRetries: 0 } });
     connection.sockets[0]?.drop(1006);
