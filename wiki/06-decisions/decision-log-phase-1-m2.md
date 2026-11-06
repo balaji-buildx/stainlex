@@ -133,6 +133,12 @@ Decided by the user on 2026-11-06, as recommended.
 
 - Parameter `x-stainless-skip` (41 Cloudflare Errors) and `x-stainless-deprecation-message` (19 Errors) are
   honoured in M2a.
+- **Correction (2026-11-06):** the label "parameter" is wrong. The lint at `2b24b94` places none of the 60
+  Errors on a parameter. The 41 skips sit on component-schema roots (37), on `allOf` entries (3) and on one
+  request-body schema; the 19 deprecation messages sit on component-schema roots. The parameter and
+  operation placements are 11 `OAS/ExtensionMisplaced` Warnings, not Errors. The decision stands: the 60
+  Errors are honoured in M2a, as [M2a foundation plan](../07-implementation/phase-1/m2a-foundation-plan-v1.md)
+  task 9 scopes them (cross-plan assumption 1).
 
 ### D74 — Housekeeping and branches (M2-Q11)
 
