@@ -208,6 +208,26 @@ Each value differs per SDK. The AN location shows where the reference holds it.
 | `browserGuard`: the browser check, its message, and `dangerouslyAllowBrowser` | `browser.*` | `client.ts:395` | F21 |
 | `statics`: the client's static self, error classes and `DEFAULT_TIMEOUT` | `className` | `client.ts:1047-1066` | F16 |
 
+### Amendment, 2026-11-06 (M2a, task 21)
+
+The table above lists the 14 slots of the design. In M2a the slot table grew to 22. The one slot table
+for M2a is on the [M2a client plan](m2a-client-plan-v1.md#the-slot-table-runtimesrcclient-basets), and
+that page is authoritative over the table above.
+
+- **`browserGuard` stays out of M2a.** It belongs to F21, in M2c.
+- **Six slots were added by N2.** Appendix E's slots did not cover every per-SDK site, and a slot may
+  appear only once:
+  - `clientImports`, `environments` and `optionAssignments` (blocks): task 22;
+  - `initialRetryDelay` and `maxRetryDelay` (values): tasks 22 and 28;
+  - `defaultQuery` (block): task 26.
+- **Three slots were added by protocol X4:**
+  - `authQuery` (block): protocol tasks 42 and 43;
+  - `queryArrayFormat` and `queryNestedFormat` (values): protocol task 48.
+
+That makes 13 of the 14 kept, plus 9 added, for 22. Task 21 added the slot engine
+(`ClientBaseTemplateService.fillTemplate`) and the `ClientBaseSlot` enum, holding the 14 slots that task
+22 fills. Each later slot joins the enum and the template in the task that first needs it.
+
 ## F. Line-cap splits
 
 The pre-work splits under ruling R33 ([M2 design](m2-design-v1.md) §5.3).

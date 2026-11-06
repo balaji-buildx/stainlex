@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+
+import { ClientBaseSlotFault } from '../enums/client-base-slot-fault.enum.js';
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
+import { ClientBaseSlotException } from '../exceptions/client-base-slot.exception.js';
+import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
+import { ClientBaseTemplateService } from './client-base-template.service.js';
+
+/** The slots the spec's template marks as values; every other slot is a block. */
+const valueSlots: ReadonlySet<ClientBaseSlot> = new Set([
+  ClientBaseSlot.defaultTimeout,
+  ClientBaseSlot.defaultMaxRetries,
+  ClientBaseSlot.initialRetryDelay,
+  ClientBaseSlot.maxRetryDelay,
+]);
+
+/** Writes one slot's site as the template marks it: an indented block, or a value in a const. */
+function renderSite(slot: ClientBaseSlot): string {
+  if (valueSlots.has(slot)) {
+    return `const ${slot} = /* @stainlex-slot ${slot} */ 1;\n`;
+  }
+  return `  // @stainlex-slot ${slot}\n  standIn('${slot}');\n  // @stainlex-slot-end\n`;
+}
+
+/**
+ * Builds a template with one site per slot, in enum order, after a header line. A slot in
+ * `siteOverrides` is written as the override instead, so a test can drop, double or break one site.
+ */
+function buildTemplate(siteOverrides: ReadonlyMap<ClientBaseSlot, string> = new Map()): string {
+  const sites = Object.values(ClientBaseSlot).map(
+    (slot) => siteOverrides.get(slot) ?? renderSite(slot),
+  );
+  return `// header\n${sites.join('')}// footer\n`;
+}
+
+/** Builds one fill per slot, in enum order: a call for a block, the number 2 for a value. */
+function buildFills(): IClientBaseSlotFill[] {
+  return Object.values(ClientBaseSlot).map((slot) => ({
+    slot,
+    code: valueSlots.has(slot) ? '2' : `  filled('${slot}');`,
+  }));
+}
+
+/** Replaces one slot's code in a full set of fills. */
+function replaceFill(slot: ClientBaseSlot, code: string): IClientBaseSlotFill[] {
+  return buildFills().map((fill) => (fill.slot === slot ? { slot, code } : fill));
+}
+
+/** Runs `fillTemplate` and returns the exception it throws, failing the test when it throws none. */
+function captureSlotException(
+  template: string,
+  fills: readonly IClientBaseSlotFill[],
+): ClientBaseSlotException {
+  try {
+    new ClientBaseTemplateService([]).fillTemplate(template, fills);
+  } catch (error) {
+    if (error instanceof ClientBaseSlotException) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error('fillTemplate threw no ClientBaseSlotException');
+}
+
+const service = new ClientBaseTemplateService([]);
+
+describe('ClientBaseTemplateService.fillTemplate', () => {
+  it('a block stand-in is replaced and its markers removed', () => {
+    const template = buildTemplate(
+      new Map([
+        [
+          ClientBaseSlot.statics,
+          'class A {\n  // @stainlex-slot statics\n  static X = 1;\n  // @stainlex-slot-end\n}\n',
+        ],
+      ]),
+    );
+    const output = service.fillTemplate(
+      template,
+      replaceFill(ClientBaseSlot.statics, '  static Acme = this;'),
+    );
+    expect(output).toContain('class A {\n  static Acme = this;\n}\n');
+    expect(output).not.toContain('@stainlex-slot');
+    expect(output).not.toContain('standIn(');
+    expect(output.startsWith('// header\n  filled(')).toBe(true);
+    expect(output.endsWith('// footer\n')).toBe(true);
+  });
+
+  it('/* @stainlex-slot defaultTimeout */ 60000 becomes 600000', () => {
+    const template = buildTemplate(
+      new Map([
+        [
+          ClientBaseSlot.defaultTimeout,
+          '  static DEFAULT_TIMEOUT = /* @stainlex-slot defaultTimeout */ 60000; // ten minutes\n',
+        ],
+      ]),
+    );
+    const output = service.fillTemplate(
+      template,
+      replaceFill(ClientBaseSlot.defaultTimeout, '600000'),
+    );
+    expect(output).toContain('\n  static DEFAULT_TIMEOUT = 600000; // ten minutes\n');
+  });
+
+  it.each(["'acme'", 'true', 'false', 'null', 'undefined', '0.5', '60_000'])(
+    'a value stand-in %s is one token and is replaced',
+    (standIn) => {
+      const template = buildTemplate(
+        new Map([
+          [
+            ClientBaseSlot.maxRetryDelay,
+            `const x = /* @stainlex-slot maxRetryDelay */ ${standIn};\n`,
+          ],
+        ]),
+      );
+      const output = service.fillTemplate(template, replaceFill(ClientBaseSlot.maxRetryDelay, '8'));
+      expect(output).toContain('\nconst x = 8;\n');
+    },
+  );
+
+  it('an empty fill leaves no blank line', () => {
+    const template = buildTemplate(
+      new Map([
+        [
+          ClientBaseSlot.statics,
+          'class A {\n  // @stainlex-slot statics\n  static X = 1;\n  // @stainlex-slot-end\n}\n',
+        ],
+      ]),
+    );
+    const output = service.fillTemplate(template, replaceFill(ClientBaseSlot.statics, ''));
+    expect(output).toContain('class A {\n}\n');
+  });
+
+  it('missing: a slot with no marker names the slot', () => {
+    const template = buildTemplate(new Map([[ClientBaseSlot.authMembers, '']]));
+    const exception = captureSlotException(template, buildFills());
+    expect(exception).toMatchObject({ slot: 'authMembers', fault: ClientBaseSlotFault.missing });
+    expect(exception.name).toBe('ClientBaseSlotException');
+    expect(exception.message).toContain("'authMembers'");
+  });
+
+  it('duplicate: a slot marked twice names the slot', () => {
+    const site = renderSite(ClientBaseSlot.statics);
+    const template = buildTemplate(new Map([[ClientBaseSlot.statics, `${site}${site}`]]));
+    expect(captureSlotException(template, buildFills())).toMatchObject({
+      slot: 'statics',
+      fault: ClientBaseSlotFault.duplicate,
+    });
+  });
+
+  it('unknown: a marker that names no slot names the marker', () => {
+    const template = `${buildTemplate()}// @stainlex-slot browserGuard\n// @stainlex-slot-end\n`;
+    expect(captureSlotException(template, buildFills())).toMatchObject({
+      slot: 'browserGuard',
+      fault: ClientBaseSlotFault.unknown,
+    });
+  });
+
+  it('unfilled: a slot with no fill names the slot', () => {
+    const fills = buildFills().filter(({ slot }) => slot !== ClientBaseSlot.baseUrl);
+    expect(captureSlotException(buildTemplate(), fills)).toMatchObject({
+      slot: 'baseUrl',
+      fault: ClientBaseSlotFault.unfilled,
+    });
+  });
+
+  it('filledTwice: two fills for one slot name the slot', () => {
+    const fills = [...buildFills(), { slot: ClientBaseSlot.clientImports, code: '' }];
+    expect(captureSlotException(buildTemplate(), fills)).toMatchObject({
+      slot: 'clientImports',
+      fault: ClientBaseSlotFault.filledTwice,
+    });
+  });
+
+  it('leftover: an unclosed block names the slot', () => {
+    const template = buildTemplate(
+      new Map([[ClientBaseSlot.statics, '  // @stainlex-slot statics\n  static X = 1;\n']]),
+    );
+    expect(captureSlotException(template, buildFills())).toMatchObject({
+      slot: 'statics',
+      fault: ClientBaseSlotFault.leftover,
+    });
+  });
+
+  it('leftover: a block opened inside another names the open slot', () => {
+    const template = buildTemplate(
+      new Map([
+        [
+          ClientBaseSlot.statics,
+          '  // @stainlex-slot statics\n  // @stainlex-slot authMembers\n  // @stainlex-slot-end\n',
+        ],
+      ]),
+    );
+    expect(captureSlotException(template, buildFills())).toMatchObject({
+      slot: 'statics',
+      fault: ClientBaseSlotFault.leftover,
+    });
+  });
+
+  it('leftover: an end marker with no open block names the end marker', () => {
+    const template = `${buildTemplate()}  // @stainlex-slot-end\n`;
+    expect(captureSlotException(template, buildFills())).toMatchObject({
+      slot: '@stainlex-slot-end',
+      fault: ClientBaseSlotFault.leftover,
+    });
+  });
+
+  it.each(['someIdentifier', "'it\\'s'", '-1', ''])(
+    'leftover: a value marker followed by %j names the slot',
+    (standIn) => {
+      const template = buildTemplate(
+        new Map([
+          [
+            ClientBaseSlot.maxRetryDelay,
+            `const x = /* @stainlex-slot maxRetryDelay */ ${standIn};\n`,
+          ],
+        ]),
+      );
+      expect(captureSlotException(template, buildFills())).toMatchObject({
+        slot: 'maxRetryDelay',
+        fault: ClientBaseSlotFault.leftover,
+      });
+    },
+  );
+
+  it('a fill containing @stainlex-slot is written verbatim', () => {
+    const code =
+      '  /** Reads `// @stainlex-slot statics` and /* @stainlex-slot x */ literally. */\n  // @stainlex-slot-end';
+    const output = service.fillTemplate(
+      buildTemplate(),
+      replaceFill(ClientBaseSlot.authMembers, code),
+    );
+    expect(output).toContain(`\n${code}\n`);
+  });
+
+  it('a fill containing $& and $$ is written verbatim', () => {
+    const code = "  const price = '$$' + '$&' + \"$'\";";
+    const output = service.fillTemplate(
+      buildTemplate(),
+      replaceFill(ClientBaseSlot.optionFields, code),
+    );
+    expect(output).toContain(`\n${code}\n`);
+  });
+
+  it('two runs give identical bytes', () => {
+    const fills = buildFills();
+    const first = service.fillTemplate(buildTemplate(), fills);
+    const second = new ClientBaseTemplateService([]).fillTemplate(
+      buildTemplate(),
+      [...fills].reverse(),
+    );
+    expect(second).toBe(first);
+  });
+});

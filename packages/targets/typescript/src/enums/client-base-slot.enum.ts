@@ -1,0 +1,41 @@
+/**
+ * The named slots of the client base template, `runtime/src/client-base.ts` (D71): the sites where
+ * the per-SDK code goes, which `ClientBaseTemplateService.fillTemplate` fills from the SDK model.
+ *
+ * @remarks
+ * The members are the slots of the M2a slot table (`m2a-client-plan-v1.md`) that task 22 writes. Each
+ * later slot is added here and to the template in the task that first needs it, so every member has
+ * exactly one marker in the template after every commit. A block slot is the pair of line comments
+ * `// @stainlex-slot <name>` and `// @stainlex-slot-end`; a value slot is a block comment holding
+ * `@stainlex-slot <name>`, followed by a stand-in literal.
+ */
+export enum ClientBaseSlot {
+  /** Block: the generated imports, after the template's own. */
+  clientImports = 'clientImports',
+  /** Block: the `environments` map and `type Environment`, before `ClientOptions`. */
+  environments = 'environments',
+  /** Block: the first members of `ClientOptions`, one per option, then `environment`. */
+  clientOptions = 'clientOptions',
+  /** Block: the first instance fields, one per option. */
+  optionFields = 'optionFields',
+  /** Block: the constructor's destructuring pattern, with `readEnv('<ENV>')` per option. */
+  constructorOptions = 'constructorOptions',
+  /** Block: the checks that throw when a required option is missing. */
+  requiredChecks = 'requiredChecks',
+  /** Block: the Ambiguous URL check and `const options`. */
+  baseUrl = 'baseUrl',
+  /** Block: the option assignments at the end of the constructor. */
+  optionAssignments = 'optionAssignments',
+  /** Value: `static DEFAULT_TIMEOUT`, from `timeoutMs`. */
+  defaultTimeout = 'defaultTimeout',
+  /** Value: the `maxRetries` default, from `retryPolicy.maxRetries`. */
+  defaultMaxRetries = 'defaultMaxRetries',
+  /** Value: the first backoff delay in seconds, from `retryPolicy`. */
+  initialRetryDelay = 'initialRetryDelay',
+  /** Value: the longest backoff delay in seconds, from `retryPolicy`. */
+  maxRetryDelay = 'maxRetryDelay',
+  /** Block: `validateHeaders`, `authHeaders` and one helper per security scheme. */
+  authMembers = 'authMembers',
+  /** Block: `static <Client> = this` and the error classes. */
+  statics = 'statics',
+}

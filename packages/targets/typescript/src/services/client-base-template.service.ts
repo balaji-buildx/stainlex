@@ -1,0 +1,190 @@
+import { ClientBaseSlotFault } from '../enums/client-base-slot-fault.enum.js';
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
+import { ClientBaseSlotException } from '../exceptions/client-base-slot.exception.js';
+import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
+import type { IClientBaseSlotSite } from '../interfaces/i-client-base-slot-site.js';
+import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
+
+/** The text every slot marker holds. */
+const slotMarkerText = '@stainlex-slot';
+
+/**
+ * A block slot: its start-marker line `// @stainlex-slot <name>`, everything up to the first
+ * end-marker line `// @stainlex-slot-end`, and that line's newline. The name must follow a space,
+ * so the end marker is never read as a start.
+ */
+const blockSitePattern =
+  /^[ \t]*\/\/ @stainlex-slot (\S+)[ \t]*\n([\s\S]*?)^[ \t]*\/\/ @stainlex-slot-end[ \t]*(\n|$)/gm;
+
+/**
+ * A value slot: `/* @stainlex-slot <name> *\/`, one space and its stand-in token, which is a number,
+ * a single-quoted string without escapes, `true`, `false`, `null` or `undefined`. The token is
+ * optional in the pattern, so a marker with no token is found and reported as leftover.
+ */
+const valueSitePattern =
+  /\/\* @stainlex-slot (\S+) \*\/(?: (\d[\d_]*(?:\.\d+)?|'[^'\\\n]*'|true|false|null|undefined)(?![\w$.']))?/g;
+
+/** A marker the block and value patterns did not read, and the name it gives if it gives one. */
+const leftoverMarkerPattern = /@stainlex-slot(?:-end)?(?: (\S+))?/;
+
+/** The names of the slots, to tell a marker that names one from one that names none. */
+const slotNames: ReadonlySet<string> = new Set<string>(Object.values(ClientBaseSlot));
+
+/**
+ * Fills the named slots of the client base template, `runtime/src/client-base.ts`, with code from
+ * the SDK model (D71).
+ *
+ * @remarks
+ * The markers are read from the template once, before any fill is inserted, and the output is
+ * assembled from the template's own text between the sites and the fills. A fill is therefore never
+ * read as a marker: a user's description containing `@stainlex-slot` is written verbatim (N10,
+ * Review Focus 1). Every mismatch between the slots, the markers and the fills is a
+ * `ClientBaseSlotException`.
+ */
+export class ClientBaseTemplateService {
+  /**
+   * @param slotWriters - the writers that fill the slots from the SDK model; read by the writer
+   * switch (task 22), which builds the client base from them.
+   */
+  constructor(readonly slotWriters: readonly IClientBaseSlotWriter[]) {}
+
+  /**
+   * Fills every slot of the template. A block fill replaces the marker lines and everything between
+   * them, and an empty one leaves no line. A value fill replaces the marker and its stand-in token.
+   *
+   * @param template - the template's text.
+   * @param fills - one fill per `ClientBaseSlot`, in any order.
+   * @returns the template with every slot filled and no marker of its own left.
+   * @throws {ClientBaseSlotException} when a marker is leftover or unknown, a slot is missing,
+   * duplicated, unfilled or filled twice.
+   */
+  fillTemplate(template: string, fills: readonly IClientBaseSlotFill[]): string {
+    const sites = this.scanSites(template);
+    this.assertSitesMatchSlots(sites);
+    const codes = this.requireFillCodes(fills);
+    let output = '';
+    let cursor = 0;
+    for (const site of sites) {
+      const code = codes.get(site.slotName);
+      if (code === undefined) {
+        throw new ClientBaseSlotException(site.slotName, ClientBaseSlotFault.unfilled);
+      }
+      output += template.slice(cursor, site.start);
+      output += code === '' ? '' : `${code}${site.fillTerminator}`;
+      cursor = site.end;
+    }
+    return output + template.slice(cursor);
+  }
+
+  /**
+   * Reads every slot site of the template, blocks first and then the values in the text between
+   * them.
+   *
+   * @returns the sites in template order.
+   * @throws {ClientBaseSlotException} `leftover` for a marker neither form reads.
+   */
+  private scanSites(template: string): IClientBaseSlotSite[] {
+    const blockSites = this.scanBlockSites(template);
+    const gapStarts = [0, ...blockSites.map(({ end }) => end)];
+    const gapEnds = [...blockSites.map(({ start }) => start), template.length];
+    const valueSites = gapStarts.flatMap((gapStart, index) =>
+      this.scanValueSites(template, gapStart, gapEnds[index] ?? template.length),
+    );
+    return [...blockSites, ...valueSites].sort((first, second) => first.start - second.start);
+  }
+
+  /**
+   * Reads the block sites of the template.
+   *
+   * @throws {ClientBaseSlotException} `leftover` naming a block whose stand-in holds a marker: a
+   * block opened inside it, or a value slot in it.
+   */
+  private scanBlockSites(template: string): IClientBaseSlotSite[] {
+    const sites: IClientBaseSlotSite[] = [];
+    for (const site of template.matchAll(blockSitePattern)) {
+      const [lines, slotName = '', standIn = '', newline = ''] = site;
+      if (standIn.includes(slotMarkerText)) {
+        throw new ClientBaseSlotException(slotName, ClientBaseSlotFault.leftover);
+      }
+      sites.push({
+        slotName,
+        start: site.index,
+        end: site.index + lines.length,
+        fillTerminator: newline,
+      });
+    }
+    return sites;
+  }
+
+  /**
+   * Reads the value sites in one stretch of the template between block sites.
+   *
+   * @param template - the template's text.
+   * @param gapStart - the offset the stretch starts at.
+   * @param gapEnd - the offset just past the stretch.
+   * @throws {ClientBaseSlotException} `leftover` for a value marker with no stand-in token, an
+   * unclosed block, an end marker with no open block, or any other marker neither form reads.
+   */
+  private scanValueSites(
+    template: string,
+    gapStart: number,
+    gapEnd: number,
+  ): IClientBaseSlotSite[] {
+    const gap = template.slice(gapStart, gapEnd);
+    const sites: IClientBaseSlotSite[] = [];
+    for (const site of gap.matchAll(valueSitePattern)) {
+      const [marker, slotName = '', standIn] = site;
+      if (standIn === undefined) {
+        throw new ClientBaseSlotException(slotName, ClientBaseSlotFault.leftover);
+      }
+      const start = gapStart + site.index;
+      sites.push({ slotName, start, end: start + marker.length, fillTerminator: '' });
+    }
+    const leftoverMarker = leftoverMarkerPattern.exec(gap.replaceAll(valueSitePattern, ''));
+    if (leftoverMarker !== null) {
+      const [marker, slotName = marker] = leftoverMarker;
+      throw new ClientBaseSlotException(slotName, ClientBaseSlotFault.leftover);
+    }
+    return sites;
+  }
+
+  /**
+   * Checks that every slot site names a `ClientBaseSlot` member, no member is marked twice, and every
+   * member is marked.
+   *
+   * @throws {ClientBaseSlotException} `unknown`, `duplicate` or `missing`, naming the slot.
+   */
+  private assertSitesMatchSlots(sites: readonly IClientBaseSlotSite[]): void {
+    const markedSlotNames = new Set<string>();
+    for (const { slotName } of sites) {
+      if (!slotNames.has(slotName)) {
+        throw new ClientBaseSlotException(slotName, ClientBaseSlotFault.unknown);
+      }
+      if (markedSlotNames.has(slotName)) {
+        throw new ClientBaseSlotException(slotName, ClientBaseSlotFault.duplicate);
+      }
+      markedSlotNames.add(slotName);
+    }
+    const missingSlot = Object.values(ClientBaseSlot).find((slot) => !markedSlotNames.has(slot));
+    if (missingSlot !== undefined) {
+      throw new ClientBaseSlotException(missingSlot, ClientBaseSlotFault.missing);
+    }
+  }
+
+  /**
+   * Indexes the fills by slot.
+   *
+   * @returns each slot's code, by slot name.
+   * @throws {ClientBaseSlotException} `filledTwice` when two fills name one slot.
+   */
+  private requireFillCodes(fills: readonly IClientBaseSlotFill[]): ReadonlyMap<string, string> {
+    const codes = new Map<string, string>();
+    for (const { slot, code } of fills) {
+      if (codes.has(slot)) {
+        throw new ClientBaseSlotException(slot, ClientBaseSlotFault.filledTwice);
+      }
+      codes.set(slot, code);
+    }
+    return codes;
+  }
+}
