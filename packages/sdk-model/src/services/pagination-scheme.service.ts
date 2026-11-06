@@ -209,6 +209,7 @@ export class PaginationSchemeService {
         deprecation: null,
         excludedTargets: [],
         isReadOnly: false,
+        isWriteOnly: false,
         path,
         isItemField: scope.isItemField,
         ...this.readBlock(fragment, tokens, context),

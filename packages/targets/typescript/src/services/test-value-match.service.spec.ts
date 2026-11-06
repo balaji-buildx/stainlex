@@ -79,6 +79,7 @@ const property = (wireName: string, isRequired: boolean, isReadOnly = false): IP
   type: primitive(PrimitiveKind.string),
   isRequired,
   isReadOnly,
+  isWriteOnly: false,
   description: null,
   paginationPurpose: null,
   deprecation: null,

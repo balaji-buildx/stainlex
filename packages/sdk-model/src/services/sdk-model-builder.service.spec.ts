@@ -209,6 +209,7 @@ describe('SdkModelBuilderService', () => {
         deprecation: null,
         terraform: null,
         isReadOnly: false,
+        isWriteOnly: false,
       },
       {
         wireName: 'name',
@@ -221,6 +222,7 @@ describe('SdkModelBuilderService', () => {
         deprecation: null,
         terraform: null,
         isReadOnly: false,
+        isWriteOnly: false,
       },
       {
         wireName: 'nickname',
@@ -233,6 +235,7 @@ describe('SdkModelBuilderService', () => {
         deprecation: null,
         terraform: null,
         isReadOnly: false,
+        isWriteOnly: false,
       },
     ]);
   });

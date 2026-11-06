@@ -86,6 +86,7 @@ const carriedNone = {
   deprecation: null,
   terraform: null,
   isReadOnly: false,
+  isWriteOnly: false,
 };
 
 /**

@@ -290,6 +290,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       type: parameter.type,
       isRequired: isParameterRequiredInSignature(parameter),
       isReadOnly: false,
+      isWriteOnly: false,
       description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
       paginationPurpose: parameter.paginationPurpose,
       deprecation: parameter.deprecation,
@@ -401,7 +402,9 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   /** {@inheritDoc ITypeMemberWriter.buildPropertyMember} */
   buildPropertyMember(property: IPropertyModel, scope: ITypeScope): ITypeScriptMember {
     const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
-    const optionalMarker = property.isRequired ? '' : '?';
+    const isOptionalInSharedType =
+      scope.isSharedType && (property.isReadOnly || property.isWriteOnly);
+    const optionalMarker = property.isRequired && !isOptionalInSharedType ? '' : '?';
     return {
       docComment: this.parts.sourceFileRendererService.buildDocComment(
         property.description,

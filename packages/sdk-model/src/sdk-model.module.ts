@@ -128,7 +128,11 @@ function createResourceTreeService(
       typeReferenceService,
       keyPathService,
       propertyExtensionService: shared.propertyExtensionService,
-      defaultValueService: new DefaultValueService(shared.schemaDiagnosticService),
+      defaultValueService: new DefaultValueService(
+        shared.schemaDiagnosticService,
+        typeReferenceService,
+        specPointerService,
+      ),
       specPointerService,
       bodyParameterService: new BodyParameterService(
         typeReferenceService,

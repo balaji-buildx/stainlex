@@ -71,7 +71,7 @@ export class ResourceTypeDeclarationService {
     resourcePath: readonly string[],
     model: ISdkModel,
   ): ITypeScriptDeclaration[] {
-    const scope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    const scope = this.typePositionService.buildSharedTypeScope(model.models);
     return this.resourceLayoutService
       .listWrittenModels(resourcePath, model)
       .flatMap((definition) => [

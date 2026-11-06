@@ -322,6 +322,7 @@ export class ObjectModelService {
           type: builder.buildType(node, context, propertyWalk),
           isRequired: required.includes(wireName),
           isReadOnly,
+          isWriteOnly: typeof node !== 'boolean' && node.writeOnly === true,
           description: this.normalizerService.resolvePropertyDescription(
             node,
             context,

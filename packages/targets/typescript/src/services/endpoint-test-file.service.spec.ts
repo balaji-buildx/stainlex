@@ -347,6 +347,7 @@ describe('EndpointTestFileService', () => {
           deprecation: null,
           terraform: null,
           isReadOnly: false,
+          isWriteOnly: false,
         },
         {
           wireName: 'zip',
@@ -359,6 +360,7 @@ describe('EndpointTestFileService', () => {
           deprecation: null,
           terraform: null,
           isReadOnly: false,
+          isWriteOnly: false,
         },
       ],
       additionalProperties: null,
@@ -438,6 +440,7 @@ describe('EndpointTestFileService', () => {
           deprecation: null,
           terraform: null,
           isReadOnly: false,
+          isWriteOnly: false,
         },
         {
           wireName: 'parent',
@@ -450,6 +453,7 @@ describe('EndpointTestFileService', () => {
           deprecation: null,
           terraform: null,
           isReadOnly: false,
+          isWriteOnly: false,
         },
       ],
     };

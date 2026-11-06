@@ -75,6 +75,7 @@ const idProperty: IPropertyModel = {
   deprecation: null,
   terraform: null,
   isReadOnly: false,
+  isWriteOnly: false,
 };
 
 /** One part of a composition that is only the given non-object types, or has the given members. */
@@ -88,6 +89,7 @@ const part = (
   valueTypes,
   typeScope: {
     position: TypePosition.request,
+    isSharedType: false,
     definitions: new Map(),
     shadowedGlobalNames: new Set(),
   },

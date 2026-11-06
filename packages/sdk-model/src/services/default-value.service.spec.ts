@@ -149,4 +149,83 @@ describe('DefaultValueService, through x-stainless-useDefault (F19)', () => {
       isDefaultSent: false,
     });
   });
+
+  describe('on declared models and composed objects', () => {
+    const modelsConfig = thingsConfig.replace(
+      '    methods:',
+      '    models: { thing: Thing, base: Base }\n    methods:',
+    );
+    const modelSchemas = [
+      '    Thing: { type: object, properties: { status: { type: string } } }',
+      '    Base: { type: object, properties: { status: { type: string } } }',
+      '',
+    ].join('\n');
+
+    it('a useDefault {status: 1} on a declared model whose status is a string raises OAS/InvalidDefault', async () => {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        thingsSpec(
+          [
+            "{ name: probe, in: query, x-stainless-useDefault: true, schema: { $ref: '#/components/schemas/Thing', default: { status: 1 } } }",
+          ],
+          modelSchemas,
+        ),
+        modelsConfig,
+      );
+
+      expect(findInvalidDefaults(diagnostics)).toEqual([
+        [DiagnosticSeverity.note, '/paths/~1things/get/parameters/0/schema/default'],
+      ]);
+      expect(buildParameter(model.resources[0]?.methods[0], 'probe')?.defaultValue).toBeNull();
+    });
+
+    it('keeps a fitting default on a declared model', async () => {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        thingsSpec(
+          [
+            "{ name: probe, in: query, x-stainless-useDefault: true, schema: { $ref: '#/components/schemas/Thing', default: { status: open } } }",
+          ],
+          modelSchemas,
+        ),
+        modelsConfig,
+      );
+
+      expect(findInvalidDefaults(diagnostics)).toEqual([]);
+      expect(buildParameter(model.resources[0]?.methods[0], 'probe')?.defaultValue).toEqual({
+        status: 'open',
+      });
+    });
+
+    it('a fitting default on a composed object is sent', async () => {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        thingsSpec(
+          [
+            "{ name: probe, in: query, x-stainless-useDefault: true, schema: { allOf: [{ $ref: '#/components/schemas/Base' }, { type: object, properties: { size: { type: integer } } }], default: { status: open, size: 2 } } }",
+          ],
+          modelSchemas,
+        ),
+        modelsConfig,
+      );
+
+      expect(findInvalidDefaults(diagnostics)).toEqual([]);
+      expect(buildParameter(model.resources[0]?.methods[0], 'probe')).toMatchObject({
+        defaultValue: { status: 'open', size: 2 },
+        isDefaultSent: true,
+      });
+    });
+
+    it('ignores a default on a composed object whose composed model property it does not fit', async () => {
+      const { model, diagnostics } = await buildInlineSdkModel(
+        thingsSpec(
+          [
+            "{ name: probe, in: query, x-stainless-useDefault: true, schema: { allOf: [{ $ref: '#/components/schemas/Base' }, { type: object, properties: { size: { type: integer } } }], default: { status: 1, size: 2 } } }",
+          ],
+          modelSchemas,
+        ),
+        modelsConfig,
+      );
+
+      expect(findInvalidDefaults(diagnostics)).toHaveLength(1);
+      expect(buildParameter(model.resources[0]?.methods[0], 'probe')?.defaultValue).toBeNull();
+    });
+  });
 });

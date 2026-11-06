@@ -49,6 +49,7 @@ const carriedNone = {
   excludedTargets: [],
   terraform: null,
   isReadOnly: false,
+  isWriteOnly: false,
 };
 
 /**

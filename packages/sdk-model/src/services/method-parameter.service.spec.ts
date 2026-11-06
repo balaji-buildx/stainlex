@@ -57,7 +57,11 @@ const methodParameterService = new MethodParameterService({
   typeReferenceService,
   keyPathService,
   propertyExtensionService,
-  defaultValueService: new DefaultValueService(schemaDiagnosticService),
+  defaultValueService: new DefaultValueService(
+    schemaDiagnosticService,
+    typeReferenceService,
+    openapiModule.specPointerService,
+  ),
   specPointerService: openapiModule.specPointerService,
   bodyParameterService: new BodyParameterService(
     typeReferenceService,

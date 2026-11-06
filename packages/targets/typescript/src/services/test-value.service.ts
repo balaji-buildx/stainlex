@@ -179,6 +179,7 @@ export class TestValueService implements ITestValueRenderer {
       wireName: parameter.wireName,
       isRequired: isParameterRequiredInSignature(parameter),
       isReadOnly: false,
+      isWriteOnly: false,
     }));
     const selection = this.parts.fieldSelectionService.selectFields(
       testFields,

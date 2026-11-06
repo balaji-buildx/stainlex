@@ -59,9 +59,11 @@ const carriedNone: Pick<
   | 'excludedTargets'
   | 'terraform'
   | 'isReadOnly'
+  | 'isWriteOnly'
 > = {
   specPointer: '',
   isReadOnly: false,
+  isWriteOnly: false,
   paginationPurpose: null,
   excludedTargets: [],
   deprecation: null,

@@ -105,6 +105,7 @@ const carriedNone = {
   deprecation: null,
   terraform: null,
   isReadOnly: false,
+  isWriteOnly: false,
 };
 
 /** A union variant of a type, when nothing else about the variant matters to the test. */

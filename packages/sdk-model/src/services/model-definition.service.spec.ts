@@ -416,6 +416,7 @@ describe('ModelDefinitionService', () => {
             deprecation: null,
             terraform: null,
             isReadOnly: false,
+            isWriteOnly: false,
           },
         ],
       },

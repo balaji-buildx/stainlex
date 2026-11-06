@@ -127,8 +127,33 @@ const specYaml = [
   '          content:',
   '            application/json:',
   "              schema: { $ref: '#/components/schemas/Rule' }",
+  '  /accounts:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              type: object',
+  '              required: [id, name]',
+  '              properties:',
+  '                id: { type: string, readOnly: true }',
+  '                name: { type: string }',
+  '                password: { type: string, writeOnly: true }',
+  '      responses:',
+  "        '200':",
+  '          description: The account.',
+  '          content:',
+  '            application/json:',
+  "              schema: { $ref: '#/components/schemas/Account' }",
   'components:',
   '  schemas:',
+  '    Account:',
+  '      type: object',
+  '      required: [id, name, password]',
+  '      properties:',
+  '        id: { type: string, readOnly: true }',
+  '        name: { type: string }',
+  '        password: { type: string, writeOnly: true }',
   '    Settings:',
   '      type: object',
   '      properties:',
@@ -164,6 +189,10 @@ const configLines = [
   '  files:',
   '    methods:',
   '      create: post /files',
+  '  accounts:',
+  '    models: { account: Account }',
+  '    methods:',
+  '      create: post /accounts',
   '  preferences:',
   '    models: { settings: Settings }',
   '    methods:',
@@ -307,6 +336,44 @@ describe('presence in TypeScript (F19, F8; M58)', () => {
       expect(access).toContain('everyone?: Rule.Everyone;');
       expect(access).toContain('export namespace Rule {\n  export interface Everyone {}\n}');
       expect(access).not.toContain('Record<string, never>');
+      expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+        status: 0,
+        output: '',
+      });
+    });
+  });
+
+  describe('readOnly and writeOnly in a shared type (F19; M2-Q40, D79)', () => {
+    it('a declared model with required readOnly id writes id?: string', async () => {
+      const files = await writeSdk();
+
+      expect(contentOf(files, 'src/resources/accounts.ts')).toContain('  id?: string;');
+    });
+
+    it('writeOnly password in a declared model writes password?: string', async () => {
+      const files = await writeSdk();
+      const accounts = contentOf(files, 'src/resources/accounts.ts');
+
+      expect(accounts.slice(accounts.indexOf('export interface Account {'))).toContain(
+        '  password?: string;',
+      );
+    });
+
+    it('keeps a required property that is neither readOnly nor writeOnly required', async () => {
+      const files = await writeSdk();
+
+      expect(contentOf(files, 'src/resources/accounts.ts')).toContain(
+        'export interface Account {\n  id?: string;\n\n  name: string;\n\n  password?: string;\n}',
+      );
+    });
+
+    it('inline request types still drop readOnly fields', async () => {
+      const files = await writeSdk();
+      const accounts = contentOf(files, 'src/resources/accounts.ts');
+
+      expect(accounts).toContain(
+        'export interface AccountCreateParams {\n  name: string;\n\n  password?: string;\n}',
+      );
       expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
         status: 0,
         output: '',

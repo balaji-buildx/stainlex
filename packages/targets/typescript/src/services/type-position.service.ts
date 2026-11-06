@@ -51,6 +51,7 @@ export class TypePositionService {
     this.builtScopes.set(models, scopes);
     const built = scopes.get(position) ?? {
       position,
+      isSharedType: false,
       definitions: new Map(models.map((definition) => [definition.name, definition])),
       shadowedGlobalNames: new Set(
         reservedTypeNames.filter((name) => models.some((model) => model.name === name)),
@@ -58,6 +59,17 @@ export class TypePositionService {
     };
     scopes.set(position, built);
     return built;
+  }
+
+  /**
+   * Builds the scope a declared model or a shared type is written in: the response scope, marked as
+   * one type for both sides of the wire (unconfirmed name).
+   *
+   * @param models - every declared model of the SDK model.
+   * @returns the scope.
+   */
+  buildSharedTypeScope(models: readonly IModelDefinition[]): ITypeScope {
+    return { ...this.buildScope(TypePosition.response, models), isSharedType: true };
   }
 
   /**

@@ -13,6 +13,12 @@ import type { TypePosition } from '../enums/type-position.enum.js';
 export interface ITypeScope {
   /** Where the type is written. */
   position: TypePosition;
+  /**
+   * Whether the type is written once for both sides of the wire: a declared model or a shared type.
+   * A property marked `readOnly` or `writeOnly` is written optional in it (F19; M2-Q40, D79), where
+   * a request or response type leaves such a property out or keeps it required.
+   */
+  isSharedType: boolean;
   /** Every declared model of the SDK model, by name. */
   definitions: ReadonlyMap<string, IModelDefinition>;
   /**

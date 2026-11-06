@@ -24,6 +24,12 @@ export interface IPropertyModel {
    * marker, so a writer can leave it out of what a request sends.
    */
   isReadOnly: boolean;
+  /**
+   * Whether the server never returns it: `writeOnly: true` on the property's own schema. A response
+   * type leaves such a property out; a declared model, typed for both sides, keeps it with this
+   * marker (F19; M2-Q40, D79: a writer writes it optional, as one type for both sides).
+   */
+  isWriteOnly: boolean;
   /** The schema's `description`, or `null` when it has none. */
   description: string | null;
   /**
