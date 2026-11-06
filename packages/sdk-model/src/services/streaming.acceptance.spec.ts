@@ -377,6 +377,18 @@ describe('streaming handlers (F14, M2-Q41)', () => {
     ]);
   });
 
+  it.each([
+    ['kind: event without event_type', '{ kind: event, handle: yield }'],
+    ['kind: data without data_starts_with', '{ kind: data, handle: done }'],
+  ])('%s fails validation', async (_case, handler) => {
+    await expect(
+      buildWithHandlers(`streaming:
+  on_event:
+    - ${handler}
+`),
+    ).rejects.toThrow('did not load');
+  });
+
   it('two fallthroughs warn', async () => {
     const { diagnostics } = await buildWithHandlers(`streaming:
   on_event:

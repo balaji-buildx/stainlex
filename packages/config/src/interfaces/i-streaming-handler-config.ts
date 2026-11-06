@@ -2,7 +2,8 @@
  * One `streaming.on_event` handler (F14): what it matches and what it does on a match.
  *
  * @remarks
- * The schema requires `handle` (config reference: required). `kind` is inferred when omitted.
+ * The schema requires `handle`, and `event_type` for an explicit `event` kind or `data_starts_with`
+ * for an explicit `data` kind (config reference: required). `kind` is inferred when omitted.
  */
 export interface IStreamingHandlerConfig {
   /** `event`, `data` or `fallthrough`: what the handler matches. */

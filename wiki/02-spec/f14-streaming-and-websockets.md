@@ -174,8 +174,9 @@ and were missing from this page), the reconnect and queue lines, and `require_we
 
 **M2b SDK-model rulings** (2026-11-07, task 71; M2-Q41, MB-1, MB-7). Stainlex's readings where the sources are
 silent, each UNCONFIRMED against Stainless:
-- `param_discriminator` and a handler's `handle` are required by the config schema, as the config reference marks
-  them, so a block without one fails validation.
+- `param_discriminator`, a handler's `handle`, and the `event_type` or `data_starts_with` of an explicit `event` or
+  `data` kind are required by the config schema, as the config reference marks them, so a block without one fails
+  validation.
 - `Streaming/CannotInferParamsName` is raised only for a dual-mode method (`param_discriminator` set): an
   always-streaming method has no split params types. Without `params_type_name` the base name is the method's params
   type name; `params_type_name` is kept as written, not re-cased.

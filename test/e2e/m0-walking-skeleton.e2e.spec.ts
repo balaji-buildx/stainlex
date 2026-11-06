@@ -267,14 +267,18 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   );
 
   it(
-    '5. adding an unhonoured streaming block exits 1 with Config/NotYetHonoured at error severity naming F14',
+    '5. adding an unhonoured event_name_separator exits 1 with Config/NotYetHonoured at error severity naming F14',
     async () => {
-      // M0 used `pagination: []`; F13 honours pagination since M1b task 43, so a key still
-      // unhonoured in phase 1 stands in for it.
+      // M0 used `pagination: []`; F13 honours pagination since M1b task 43, and F14 honours the
+      // streaming handlers and a method's streaming block since M2b task 71, so a key still
+      // unhonoured in phase 1 that changes no method's shape, a method's event_name_separator
+      // (MB-7), stands in for it.
       const directory = copyFixture('streaming');
-      editConfig(
-        directory,
-        (text) => `${text}streaming:\n  on_event:\n    - { kind: fallthrough, handle: yield }\n`,
+      editConfig(directory, (text) =>
+        text.replace(
+          'retrieve: get /accounts/{account_id}',
+          "retrieve: { endpoint: 'get /accounts/{account_id}', event_name_separator: '.' }",
+        ),
       );
       const run = await runCli(directory, ['build', '--format', 'json']);
       expect(run.exitCode).toBe(1);
