@@ -68,6 +68,16 @@ describe('TestValueOmissionService.pruneValue (T11, D4)', () => {
     expect(outcome).toEqual({ result: null, leftOut: [], blocking: [cause] });
   });
 
+  it('reports nothing left out inside an object that is blocked, as none of it is sent (review M3)', () => {
+    const cause = omitted('mode');
+
+    const outcome = service.pruneValue(
+      object(entry('mode', cause, false), entry('tag', omitted('tag'), true)),
+    );
+
+    expect(outcome).toEqual({ result: null, leftOut: [], blocking: [cause] });
+  });
+
   it('is blocked by a list whose item has no derivation', () => {
     const cause = omitted('items');
 

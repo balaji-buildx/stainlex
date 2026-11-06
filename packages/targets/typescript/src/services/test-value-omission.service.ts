@@ -24,7 +24,8 @@ export class TestValueOmissionService {
    *
    * @param value - the derived value.
    * @returns the value with every optional entry that holds a value with no derivation left out,
-   *   those entries, and the values that block it; the result is `null` when any blocks it.
+   *   those entries, and the values that block it; the result is `null` when any blocks it, and
+   *   then nothing inside is reported left out, as none of it is sent (D4 review M3).
    */
   pruneValue(value: TestValue): ITestValueOutcome<TestValue | null> {
     switch (value.kind) {
@@ -64,23 +65,8 @@ export class TestValueOmissionService {
     }
     const { leftOut, blocking } = outcome;
     return blocking.length > 0
-      ? { result: null, leftOut, blocking }
+      ? { result: null, leftOut: [], blocking }
       : { result: { ...object, entries: outcome.result }, leftOut, blocking };
-  }
-
-  /**
-   * Takes a `oneOf` value no candidate makes match one variant alone (U1, the D3 mark) as a value
-   * with no valid derivation: a mock that validates `oneOf` rejects it.
-   */
-  private toOmittedValue(value: ITestAmbiguousValue): ITestOmittedValue {
-    const { name, variantNames, subject, specPointer } = value;
-    return {
-      kind: TestValueKind.omitted,
-      name,
-      reason: `a oneOf value that may match ${variantNames.join(', ')}`,
-      subject,
-      specPointer,
-    };
   }
 
   /**
@@ -107,6 +93,21 @@ export class TestValueOmissionService {
     }
   }
 
+  /**
+   * Takes a `oneOf` value no candidate makes match one variant alone (U1, the D3 mark) as a value
+   * with no valid derivation: a mock that validates `oneOf` rejects it.
+   */
+  private toOmittedValue(value: ITestAmbiguousValue): ITestOmittedValue {
+    const { name, variantNames, subject, specPointer } = value;
+    return {
+      kind: TestValueKind.omitted,
+      name,
+      reason: `a oneOf value that may match ${variantNames.join(', ')}`,
+      subject,
+      specPointer,
+    };
+  }
+
   /** Prunes a list's items; any blocked item blocks the list. */
   private pruneList(list: ITestListValue): ITestValueOutcome<TestValue | null> {
     const items = list.items.map((item) => this.pruneValue(item));
@@ -114,7 +115,7 @@ export class TestValueOmissionService {
     const blocking = items.flatMap((item) => item.blocking);
     const kept = items.flatMap(({ result }) => (result === null ? [] : [result]));
     return blocking.length > 0
-      ? { result: null, leftOut, blocking }
+      ? { result: null, leftOut: [], blocking }
       : { result: { ...list, items: kept }, leftOut, blocking };
   }
 }
