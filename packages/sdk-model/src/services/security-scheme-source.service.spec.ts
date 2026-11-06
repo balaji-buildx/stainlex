@@ -336,6 +336,38 @@ describe('SecuritySchemeSourceService', () => {
     expect(listFindings(diagnostics, 'Security/SchemeNotValid')).toEqual([]);
   });
 
+  it('a multi-hop $ref chain is followed to the scheme at its end', async () => {
+    const { model, diagnostics } = await buildVariant({
+      schemes: [
+        '    Bearer: { $ref: "#/components/securitySchemes/Middle" }',
+        '    Middle: { $ref: "#/components/securitySchemes/Real" }',
+        '    Real: { type: http, scheme: bearer }',
+      ],
+      rootSecurity: '[{ Bearer: [] }]',
+      options: ['    token: { type: string, auth: { security_scheme: Bearer } }'],
+    });
+
+    expect(model.client.securitySchemes).toMatchObject([
+      { name: 'Bearer', kind: SecuritySchemeKind.bearer },
+    ]);
+    expect(listFindings(diagnostics, 'Security/SchemeNotValid')).toEqual([]);
+  });
+
+  it('a $ref loop is one Security/SchemeNotValid per scheme in it, and does not hang', async () => {
+    const { diagnostics } = await buildVariant({
+      schemes: [
+        '    A: { $ref: "#/components/securitySchemes/B" }',
+        '    B: { $ref: "#/components/securitySchemes/A" }',
+      ],
+      rootSecurity: '[{ A: [] }]',
+    });
+
+    expect(listFindings(diagnostics, 'Security/SchemeNotValid')).toEqual([
+      [DiagnosticSeverity.warning, '/components/securitySchemes/A'],
+      [DiagnosticSeverity.warning, '/components/securitySchemes/B'],
+    ]);
+  });
+
   it('a $ref security scheme that resolves to nothing is one Security/SchemeNotValid at the scheme', async () => {
     const { diagnostics } = await buildVariant({
       schemes: ['    Bearer: { $ref: "#/components/securitySchemes/Gone" }'],

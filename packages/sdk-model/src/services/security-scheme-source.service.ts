@@ -11,6 +11,7 @@ import type { IMissingSchemeDescription } from '../interfaces/i-missing-scheme-d
 import type { ISchemaFinding } from '../interfaces/i-schema-finding.js';
 import type { ISecurityRequirementModel } from '../interfaces/i-security-requirement-model.js';
 import type { ISecuritySchemeResolution } from '../interfaces/i-security-scheme-resolution.js';
+import type { IWrittenSecurityScheme } from '../interfaces/i-written-security-scheme.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { SecuritySchemeCheckService } from './security-scheme-check.service.js';
 
@@ -221,60 +222,57 @@ export class SecuritySchemeSourceService {
 
   /** Reads the spec's schemes and the config's, checks each and reports the invalid ones. */
   private resolveFromSources(context: IModelDeclarationContext): ISecuritySchemeResolution {
+    const written = this.listWrittenSchemes(context);
+    const valid = written.filter((entry) => this.validateScheme(entry, context));
+    this.reportEntriesWithoutType(context);
+    const validNames = new Set(valid.map(({ name }) => name));
+    return {
+      schemes: new Map(valid.map(({ name, scheme }) => [name, scheme])),
+      skippedNames: new Set(
+        written.map(({ name }) => name).filter((name) => !validNames.has(name)),
+      ),
+    };
+  }
+
+  /**
+   * Lists the schemes the build reads, before any is checked: the spec's (an internal `$ref`
+   * followed) except those the config replaces, then the config's entries that set `type`.
+   */
+  private listWrittenSchemes(context: IModelDeclarationContext): IWrittenSecurityScheme[] {
     const configSchemes = context.config.security_schemes ?? {};
     const configNames = context.keyOrder
       .listChildNames(['security_schemes'])
       .filter((name) => configSchemes[name]?.type !== undefined);
-    const written: Array<[string, IOpenApiSecurityScheme, boolean]> = [
-      ...Object.entries(context.spec.document.components?.securitySchemes ?? {})
-        .filter(([name]) => !configNames.includes(name))
-        .map(([name, scheme]): [string, IOpenApiSecurityScheme, boolean] => [
-          name,
-          this.securitySchemeCheckService.followReferences(scheme, context.spec),
-          false,
-        ]),
-      ...configNames.flatMap((name) => {
-        const entry = configSchemes[name];
-        return entry === undefined
-          ? []
-          : [
-              [name, this.toOpenApiScheme(entry), true] as [
-                string,
-                IOpenApiSecurityScheme,
-                boolean,
-              ],
-            ];
-      }),
-    ];
-    const valid = written.flatMap(([name, scheme, isFromConfig]) =>
-      this.toValidEntry(name, scheme, isFromConfig, context),
-    );
-    this.reportEntriesWithoutType(context);
-    const validNames = new Set(valid.map(([name]) => name));
-    return {
-      schemes: new Map(valid),
-      skippedNames: new Set(written.map(([name]) => name).filter((name) => !validNames.has(name))),
-    };
+    const fromSpec = Object.entries(context.spec.document.components?.securitySchemes ?? {})
+      .filter(([name]) => !configNames.includes(name))
+      .map(([name, scheme]) => ({
+        name,
+        scheme: this.securitySchemeCheckService.followReferences(scheme, context.spec),
+        isFromConfig: false,
+      }));
+    const fromConfig = configNames.flatMap((name) => {
+      const entry = configSchemes[name];
+      return entry === undefined
+        ? []
+        : [{ name, scheme: this.toOpenApiScheme(entry), isFromConfig: true }];
+    });
+    return [...fromSpec, ...fromConfig];
   }
 
   /**
    * Checks a scheme and reports it when it is not valid.
    *
-   * @param name - the scheme's name.
-   * @param scheme - the scheme.
-   * @param isFromConfig - whether the scheme was written under `security_schemes` in the config.
+   * @param written - the scheme and where it was written.
    * @param context - the config, the spec and the collector.
-   * @returns the scheme's entry when it is valid; none otherwise.
+   * @returns whether the scheme is valid.
    */
-  private toValidEntry(
-    name: string,
-    scheme: IOpenApiSecurityScheme,
-    isFromConfig: boolean,
+  private validateScheme(
+    { name, scheme, isFromConfig }: IWrittenSecurityScheme,
     context: IModelDeclarationContext,
-  ): Array<[string, IOpenApiSecurityScheme]> {
+  ): boolean {
     const reason = this.securitySchemeCheckService.describeInvalidity(scheme);
     if (reason === null) {
-      return [[name, scheme]];
+      return true;
     }
     if (isFromConfig) {
       this.reportInvalidConfigScheme(name, reason, context);
@@ -287,7 +285,7 @@ export class SecuritySchemeSourceService {
         fix: 'Complete the scheme as OpenAPI defines it.',
       });
     }
-    return [];
+    return false;
   }
 
   /** Reports an invalid scheme of the config, at its key. */
