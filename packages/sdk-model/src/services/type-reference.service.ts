@@ -67,7 +67,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     context: ISchemaContext,
     location: readonly string[],
   ): TypeReference {
-    const walk = this.startWalk(location);
+    const walk = this.parts.schemaReferenceWalkService.startWalk(location);
     if (node !== undefined && typeof node !== 'boolean' && node.$ref !== undefined) {
       const type = this.buildFromReference(node, context, walk, false);
       return this.parts.schemaExtensionService.applySchemaExtensions(
@@ -100,7 +100,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     location: readonly string[],
     written: IOpenApiSchema,
   ): IObjectTypeReference {
-    const walk = this.startWalk(location);
+    const walk = this.parts.schemaReferenceWalkService.startWalk(location);
     const pointer = this.findUncarriedPointer(written, walk.jsonPointer, context);
     if (pointer !== null) {
       this.parts.namingOverrideExtensionService.reportUncarriedNamingOverrides(
@@ -143,61 +143,27 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   }
 
   /**
-   * Follows a schema's `$ref` chain to the schema at its end.
+   * Follows a schema's `$ref` chain to the schema at its end, reporting a dangling hop or a loop.
    *
-   * @param schema - a schema that may be a bare reference, possibly to another bare reference.
-   * @param context - the spec and the collector, which receives each dangling reference and each
-   *   loop: `Schema/DirectlyReferencesSelf` for a schema that is its own `$ref`,
-   *   `Schema/RecursiveMustBeModel` for a longer one.
-   * @returns the first schema in the chain that is not a reference, or `null` when a hop dangles or
-   *   the chain loops back on itself.
-   * @remarks
-   * Declared models are not a stopping point here: this reads a schema's own content (a request
-   * body's properties, a model's definition), not the type a use of it should name.
+   * @param schema - a schema that may be a bare reference.
+   * @param context - the spec and the collector.
+   * @returns the first schema in the chain that is not a reference, or `null`.
+   * @see SchemaReferenceWalkService.resolveSchema
    */
   resolveSchema(schema: IOpenApiSchema, context: ISpecContext): IOpenApiSchema | null {
-    return this.followReferences(schema, context, true);
+    return this.parts.schemaReferenceWalkService.resolveSchema(schema, context);
   }
 
   /**
-   * Follows a schema's `$ref` chain as `resolveSchema` does, without reporting anything: for a
-   * second read of a schema whose type build reports a dangling or looping reference.
+   * Follows a schema's `$ref` chain without reporting anything.
    *
    * @param schema - a schema that may be a bare reference.
    * @param context - the spec.
    * @returns the first schema in the chain that is not a reference, or `null`.
+   * @see SchemaReferenceWalkService.findSchema
    */
   findSchema(schema: IOpenApiSchema, context: ISpecContext): IOpenApiSchema | null {
-    return this.followReferences(schema, context, false);
-  }
-
-  /**
-   * Follows a `$ref` chain to the first schema that is not a reference.
-   *
-   * @param isReported - whether a dangling hop and a loop are reported.
-   */
-  private followReferences(
-    schema: IOpenApiSchema,
-    context: ISpecContext,
-    isReported: boolean,
-  ): IOpenApiSchema | null {
-    const followedReferences: string[] = [];
-    let current: IOpenApiSchema | null = schema;
-    while (current?.$ref !== undefined) {
-      const reference: string = current.$ref;
-      if (followedReferences.includes(reference)) {
-        if (isReported) {
-          const isDirect = reference === followedReferences.at(-1);
-          this.parts.schemaDiagnosticService.reportLoop(context, reference, isDirect);
-        }
-        return null;
-      }
-      current = isReported
-        ? this.parts.referenceResolverService.resolve(context.spec, reference, context.collector)
-        : this.parts.referenceResolverService.lookUp(context.spec, reference);
-      followedReferences.push(reference);
-    }
-    return current;
+    return this.parts.schemaReferenceWalkService.findSchema(schema, context);
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.buildType} */
@@ -228,37 +194,17 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     context: ISchemaContext,
     walk: ISchemaWalk,
   ): IOpenApiSchema | null {
-    if (walk.expandingReferences.includes(reference)) {
-      this.parts.schemaDiagnosticService.reportLoop(context, reference, false);
-      return null;
-    }
-    const target = this.parts.referenceResolverService.resolve(
-      context.spec,
-      reference,
-      context.collector,
-    );
-    if (target?.$ref === reference) {
-      this.parts.schemaDiagnosticService.reportLoop(context, reference, true);
-      return null;
-    }
-    return target;
+    return this.parts.schemaReferenceWalkService.followUndeclared(reference, context, walk);
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.enterReference} */
   enterReference(reference: string, walk: ISchemaWalk): ISchemaWalk {
-    return {
-      jsonPointer: this.parts.schemaDiagnosticService.toSchemaPointer(reference),
-      expandingReferences: [...walk.expandingReferences, reference],
-    };
+    return this.parts.schemaReferenceWalkService.enterReference(reference, walk);
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.enterChild} */
   enterChild(walk: ISchemaWalk, ...keys: readonly string[]): ISchemaWalk {
-    const jsonPointer = keys.reduce(
-      (pointer, key) => this.parts.specPointerService.childOf(pointer, key),
-      walk.jsonPointer,
-    );
-    return { ...walk, jsonPointer };
+    return this.parts.schemaReferenceWalkService.enterChild(walk, ...keys);
   }
 
   /**
@@ -438,9 +384,5 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       isNullable: schema.nullable === true,
       namingOverrides: [],
     };
-  }
-
-  private startWalk(location: readonly string[]): ISchemaWalk {
-    return { jsonPointer: this.parts.specPointerService.format(location), expandingReferences: [] };
   }
 }

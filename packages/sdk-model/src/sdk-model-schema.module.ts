@@ -20,6 +20,7 @@ import { PrimitiveModelService } from './services/primitive-model.service.js';
 import { NamingOverrideExtensionService } from './services/naming-override-extension.service.js';
 import { PropertyExtensionService } from './services/property-extension.service.js';
 import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
+import { SchemaReferenceWalkService } from './services/schema-reference-walk.service.js';
 import { SchemaExtensionService } from './services/schema-extension.service.js';
 import { SecuritySchemeCheckService } from './services/security-scheme-check.service.js';
 import { SecuritySchemeSourceService } from './services/security-scheme-source.service.js';
@@ -70,9 +71,9 @@ export function createSchemaModelServices(
       schemaDiagnosticService,
       normalizerService,
       referenceResolverService,
-      specPointerService,
     },
     propertyExtensionService,
+    specPointerService,
   );
   return {
     ...carriedServices,
@@ -136,6 +137,7 @@ function createCarriedServices(
  *
  * @param sharedParts - the services the type reference and the readers it builds both use.
  * @param propertyExtensionService - reads an object's property extensions.
+ * @param specPointerService - writes the pointer of each child schema walked.
  * @returns the type-reference service.
  */
 function createTypeReferenceService(
@@ -147,14 +149,19 @@ function createTypeReferenceService(
     | 'unionModelService'
     | 'normalizerService'
     | 'referenceResolverService'
-    | 'specPointerService'
   >,
   propertyExtensionService: PropertyExtensionService,
+  specPointerService: SpecPointerService,
 ): TypeReferenceService {
   const { schemaDiagnosticService, normalizerService, referenceResolverService } = sharedParts;
   const objectConstraintService = new ObjectConstraintService(referenceResolverService);
   return new TypeReferenceService({
     ...sharedParts,
+    schemaReferenceWalkService: new SchemaReferenceWalkService(
+      referenceResolverService,
+      schemaDiagnosticService,
+      specPointerService,
+    ),
     enumModelService: new EnumModelService(schemaDiagnosticService),
     objectModelService: new ObjectModelService(
       schemaDiagnosticService,

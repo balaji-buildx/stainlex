@@ -14,6 +14,7 @@ import { PrimitiveModelService } from './primitive-model.service.js';
 import { NamingOverrideExtensionService } from './naming-override-extension.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SchemaReferenceWalkService } from './schema-reference-walk.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
 import { TypeReferenceService } from './type-reference.service.js';
@@ -59,7 +60,11 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
   });
   return new TypeReferenceService({
     referenceResolverService: openapiModule.referenceResolverService,
-    specPointerService: openapiModule.specPointerService,
+    schemaReferenceWalkService: new SchemaReferenceWalkService(
+      openapiModule.referenceResolverService,
+      schemaDiagnosticService,
+      openapiModule.specPointerService,
+    ),
     schemaDiagnosticService,
     schemaExtensionService,
     namingOverrideExtensionService,

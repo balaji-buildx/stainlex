@@ -1,4 +1,4 @@
-import type { ReferenceResolverService, SpecPointerService } from '@stainlex/openapi';
+import type { ReferenceResolverService } from '@stainlex/openapi';
 
 import type { EnumModelService } from '../services/enum-model.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
@@ -6,6 +6,7 @@ import type { ObjectConstraintService } from '../services/object-constraint.serv
 import type { NamingOverrideExtensionService } from '../services/naming-override-extension.service.js';
 import type { ObjectModelService } from '../services/object-model.service.js';
 import type { PrimitiveModelService } from '../services/primitive-model.service.js';
+import type { SchemaReferenceWalkService } from '../services/schema-reference-walk.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
 import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { UnionModelService } from '../services/union-model.service.js';
@@ -16,8 +17,8 @@ import type { UnionModelService } from '../services/union-model.service.js';
 export interface ITypeReferenceParts {
   /** Resolves a `$ref` one hop, reporting one that dangles. */
   referenceResolverService: ReferenceResolverService;
-  /** Writes the pointer of each child schema walked. */
-  specPointerService: SpecPointerService;
+  /** Follows `$ref` chains and steps a walk into a reference or a child schema. */
+  schemaReferenceWalkService: SchemaReferenceWalkService;
   /** Raises the schema findings once per schema. */
   schemaDiagnosticService: SchemaDiagnosticService;
   /** Hands each schema's extensions, its naming overrides and array suffix, to its type. */

@@ -7,6 +7,7 @@ import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-par
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-services.js';
 import { createSchemaModelServices } from './sdk-model-schema.module.js';
+import { AliasMethodMappingService } from './services/alias-method-mapping.service.js';
 import { BodyParameterService } from './services/body-parameter.service.js';
 import { ClientModelService } from './services/client-model.service.js';
 import { ClientOptionModelService } from './services/client-option-model.service.js';
@@ -18,6 +19,7 @@ import { EnvironmentModelService } from './services/environment-model.service.js
 import { ExtensionScanService } from './services/extension-scan.service.js';
 import { ComponentUseService } from './services/component-use.service.js';
 import { ExtensionScopeService } from './services/extension-scope.service.js';
+import { MethodConfigReadService } from './services/method-config-read.service.js';
 import { MethodExtensionService } from './services/method-extension.service.js';
 import { MethodParameterService } from './services/method-parameter.service.js';
 import { MethodTypeNamingService } from './services/method-type-naming.service.js';
@@ -169,16 +171,21 @@ function createResourceTreeService(
       shared.schemaDiagnosticService,
     ),
   });
+  const methodConfigReadService = new MethodConfigReadService(
+    keyPathService,
+    shared.targetAttributeService,
+  );
   return new ResourceTreeService(
     new ResourceTreeReportService(keyPathService),
     modelNamingService,
     shared.targetAttributeService,
-    new ResourceMappingService(
+    new ResourceMappingService({
       keyPathService,
       methodBindingService,
       endpointAccountingService,
-      shared.targetAttributeService,
-    ),
+      methodConfigReadService,
+      aliasMethodMappingService: new AliasMethodMappingService(methodConfigReadService),
+    }),
   );
 }
 
