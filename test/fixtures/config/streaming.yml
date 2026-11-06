@@ -8,6 +8,6 @@ resources:
     methods:
       create:
         endpoint: post /v1/messages
-        streaming: { param_discriminator: stream }
+        streaming: { param_discriminator: stream, method_name: create_streaming }
 targets:
   typescript: { package_name: acme }

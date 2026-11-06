@@ -50,8 +50,9 @@ export class MethodBindingService {
    *   deprecation is the operation's own (`deprecated` and `x-stainless-deprecation-message`); the
    *   method's `deprecated` config wins over it. It is not paginated: which methods page is
    *   decided once the declared models exist (F13). Its request encoding and response kind are
-   *   read from its media types and its `streaming` block (F15). `null`, after
-   *   `Method/InvalidBinaryUpload`, when its upload cannot be built: the method is left out.
+   *   read from its media types and its `streaming` block (F15), and how it streams (F14). `null`,
+   *   after `Method/InvalidBinaryUpload` or `Streaming/UnsupportedParamsStructure`, when its upload
+   *   or its streaming params cannot be built: the method is left out.
    */
   bindMethod(
     source: IMethodBindingSource,
@@ -63,7 +64,7 @@ export class MethodBindingService {
     const { methodTokens } = source;
     this.methodParts.endpointShapeReportService.reportSpecShapes(endpoint, context);
     const encodings = this.readEncodings(source, endpoint);
-    if (!this.checkBodies(endpoint, encodings.requestEncoding, context)) {
+    if (!this.checkBodies(source, endpoint, encodings.requestEncoding, context)) {
       return null;
     }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
@@ -95,6 +96,12 @@ export class MethodBindingService {
       isResponseEnvelopePropertyRequired,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
+      streaming: this.methodParts.streamingModelService.buildMethodStreaming(
+        source,
+        endpoint,
+        paramsTypeName,
+        context,
+      ),
       unmodelledShapes: this.listUnmodelledShapes(endpoint, methodParameters, context),
       excludedTargets: [],
       deprecation: this.methodParts.schemaExtensionService.readDeprecation(
@@ -127,12 +134,14 @@ export class MethodBindingService {
 
   /**
    * Raises the F15 findings about an endpoint's bodies, and tells whether its upload can be built
-   * (`MediaTypeChoiceService`). A method whose upload cannot is left out, and its endpoint recorded
-   * in `leftOutEndpointKeys`, so it is not also reported as not configured.
+   * (`MediaTypeChoiceService`) and, for a streaming method, whether its params can be split
+   * (`StreamingModelService`, F14). A method that cannot is left out, and its endpoint recorded in
+   * `leftOutEndpointKeys`, so it is not also reported as not configured.
    *
    * @returns `false` when the method is left out.
    */
   private checkBodies(
+    source: IMethodBindingSource,
     endpoint: IEndpoint,
     requestEncoding: RequestEncoding | null,
     context: ISdkModelBuildContext,
@@ -143,7 +152,10 @@ export class MethodBindingService {
       requestEncoding === RequestEncoding.binary,
       context,
     );
-    if (mediaTypeChoiceService.checkUpload(endpoint, context)) {
+    if (
+      mediaTypeChoiceService.checkUpload(endpoint, context) &&
+      this.methodParts.streamingModelService.checkParams(source, endpoint, context)
+    ) {
       return true;
     }
     context.leftOutEndpointKeys.add(endpoint.key);

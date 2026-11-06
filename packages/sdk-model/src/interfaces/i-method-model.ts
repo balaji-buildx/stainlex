@@ -6,6 +6,7 @@ import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
 import type { IMethodExampleModel } from './i-method-example-model.js';
 import type { IMethodPaginationModel } from './i-method-pagination-model.js';
+import type { IMethodStreamingModel } from './i-method-streaming-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IParameterModel } from './i-parameter-model.js';
@@ -126,6 +127,11 @@ export interface IMethodModel {
    * `streaming` block: `none` when it has no body (F14, F15; MB-2, MB-4).
    */
   responseKind: ResponseKind;
+  /**
+   * How the method streams, from its `streaming` block, or from a JSON Lines success response
+   * without one (MB-1); `null` when it does not stream (F14).
+   */
+  streaming: IMethodStreamingModel | null;
   /**
    * Every part of the endpoint the SDK model cannot describe yet, in spec order: parameters, then
    * the request body, then the success response. Empty when the model describes the whole endpoint.

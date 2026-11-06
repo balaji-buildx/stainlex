@@ -38,6 +38,12 @@
  * `deprecated` and `document` `Config/NotYetHonoured`. `event_name_separator` stays unhonoured: it
  * has no TypeScript meaning (MB-7).
  *
+ * The streaming keys are F14's (M2b task 71, M2-Q41): the top-level `streaming.on_event` handlers,
+ * read into the SDK model's `streamingHandlers` and checked there, and a method's `streaming` block,
+ * read into its `streaming`. Its `method_name` stays unhonoured, because it names a separate method
+ * only in Go and Ruby and has no TypeScript output (MB-7), and its
+ * `synthesize_event_and_data_properties` keeps the D22 Warning.
+ *
  * A `webhook_unwrap` method's keys are F17's (M2b task 79): `event_types`, `webhook_key_opt` in
  * both forms, `discriminator`, and `description` and `summary` (MB-13), reported on the other
  * variants as the websocket keys are; a `webhook_unwrap` method's `endpoint`, `to` and HTTP keys
@@ -163,6 +169,19 @@ export const honouredKeys: readonly string[] = [
   'resources.*.methods.*.description',
   'resources.*.methods.*.summary',
   'settings.require_websocket_dependencies',
+  'streaming',
+  'streaming.on_event',
+  'streaming.on_event[].kind',
+  'streaming.on_event[].handle',
+  'streaming.on_event[].event_type',
+  'streaming.on_event[].data_starts_with',
+  'streaming.on_event[].error_property',
+  'resources.*.methods.*.streaming',
+  'resources.*.methods.*.streaming.type',
+  'resources.*.methods.*.streaming.param_discriminator',
+  'resources.*.methods.*.streaming.params_type_name',
+  'resources.*.methods.*.streaming.stream_event_model',
+  'resources.*.methods.*.streaming.skip',
   'resources.*.methods.*.event_types',
   'resources.*.methods.*.webhook_key_opt',
   'resources.*.methods.*.webhook_key_opt.name',

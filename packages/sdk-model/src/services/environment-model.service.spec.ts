@@ -97,6 +97,7 @@ async function buildEnvironments(lines: readonly string[]): Promise<IBuiltEnviro
     config,
     keyOrder: configKeyOrderService.index(configDocument.positions),
     modelNamesByReference: new Map(),
+    modelNamesByLink: new Map(),
     modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: false,
     sharedTypes: null,

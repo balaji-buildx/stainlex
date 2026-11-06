@@ -7,6 +7,7 @@ import type { IPaginationSchemeModel } from './i-pagination-scheme-model.js';
 import type { IQuerySettingsModel } from './i-query-settings-model.js';
 import type { IReadmeExampleModel } from './i-readme-example-model.js';
 import type { IResourceModel } from './i-resource-model.js';
+import type { IStreamingHandlerModel } from './i-streaming-handler-model.js';
 import type { ITargetPackageModel } from './i-target-package-model.js';
 
 /**
@@ -60,4 +61,9 @@ export interface ISdkModel {
   querySettings: IQuerySettingsModel;
   /** How `multipart/form-data` bodies are encoded, from `multipart_settings` (F15). */
   multipartSettings: IMultipartSettingsModel;
+  /**
+   * The SDK-wide `streaming.on_event` handlers, in declared order (the first match wins), or one
+   * fallthrough `yield` when the list is empty or absent (F14, M2-Q41).
+   */
+  streamingHandlers: readonly IStreamingHandlerModel[];
 }

@@ -5,6 +5,7 @@ import type { MethodParameterService } from '../services/method-parameter.servic
 import type { MethodTypeNamingService } from '../services/method-type-naming.service.js';
 import type { ResponseEnvelopeService } from '../services/response-envelope.service.js';
 import type { SchemaExtensionService } from '../services/schema-extension.service.js';
+import type { StreamingModelService } from '../services/streaming-model.service.js';
 
 /**
  * The services that build each method's parts: its parameters, its response type, and its params
@@ -32,4 +33,6 @@ export interface IMethodMappingParts {
    * bodies, and tells a method whose upload cannot be built.
    */
   mediaTypeChoiceService: MediaTypeChoiceService;
+  /** Checks each streaming method's params and models how it streams (F14). */
+  streamingModelService: StreamingModelService;
 }

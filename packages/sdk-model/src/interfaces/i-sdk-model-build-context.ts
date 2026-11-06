@@ -23,6 +23,15 @@ export interface ISdkModelBuildContext extends ISchemaContext {
    * A lookup only, never iterated (P3).
    */
   endpointsByKey: ReadonlyMap<string, IEndpoint>;
+  /**
+   * The type names of the declared models that are not aliases, keyed by their dotted link
+   * (`<resource>.<model>`, `ModelNamingService.formatModelLink`): what a `stream_event_model`
+   * names (F14).
+   *
+   * @remarks
+   * A lookup only, never iterated (P3).
+   */
+  modelNamesByLink: ReadonlyMap<string, string>;
   /** Every declared model's type name: an inferred name among them is a clash (F7). */
   declaredModelNames: ReadonlySet<string>;
   /**

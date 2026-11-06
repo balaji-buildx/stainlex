@@ -196,20 +196,25 @@ export const paginationSchema: SchemaObject = {
  * `streaming`: global server-sent-event handlers, tried in order.
  *
  * @remarks
- * Handlers are tried in order and the first match wins; ordering is not checked here.
+ * Handlers are tried in order and the first match wins; ordering is not checked here. `handle` is
+ * required, as the config reference marks it (F14, M2b task 71).
  */
 export const streamingSchema: SchemaObject = group('Global SSE handling.', {
   on_event: {
     type: 'array',
-    items: group('One handler; the first one that matches wins.', {
-      kind: choice(['event', 'data', 'fallthrough'], 'What the handler matches.'),
-      handle: choice(['yield', 'done', 'error', 'break', 'continue'], 'What to do on a match.'),
-      event_type: either(['string', 'array', 'null'], 'The SSE event type or types to match.', {
-        items: { type: 'string' },
-      }),
-      data_starts_with: text('Matches when the event data starts with this text.'),
-      error_property: text('A property whose presence marks the chunk as an error.'),
-    }),
+    items: group(
+      'One handler; the first one that matches wins.',
+      {
+        kind: choice(['event', 'data', 'fallthrough'], 'What the handler matches.'),
+        handle: choice(['yield', 'done', 'error', 'break', 'continue'], 'What to do on a match.'),
+        event_type: either(['string', 'array', 'null'], 'The SSE event type or types to match.', {
+          items: { type: 'string' },
+        }),
+        data_starts_with: text('Matches when the event data starts with this text.'),
+        error_property: text('A property whose presence marks the chunk as an error.'),
+      },
+      ['handle'],
+    ),
     description: 'The event handlers, in the order they are tried.',
   },
 });

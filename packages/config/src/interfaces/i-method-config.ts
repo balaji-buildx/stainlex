@@ -9,7 +9,7 @@ import type { IWebhookKeyOptionConfig } from './i-webhook-key-option-config.js';
  * Only the keys the SDK model reads are typed here: the variant, the endpoint, the alias target, the
  * per-target inclusion, deprecation and docs keys, the positional, envelope and body-name keys, and
  * `paginated` (F13), a `websocket` method's path, event and query schemas, `description` and
- * `summary` (F14), the presence of a `streaming` block (F14, MB-2), and a webhook-unwrap method's keys (F17), which are typed so the keys each
+ * `summary` (F14), the `streaming` block (F14, MB-2, task 71), and a webhook-unwrap method's keys (F17), which are typed so the keys each
  * variant cannot apply are reported.
  * Every other key of the object form is still reported as not yet honoured by the unhonoured-key
  * report.
@@ -67,6 +67,6 @@ export interface IMethodConfig {
   readonly description?: string;
   /** The short summary of a `websocket` or `webhook_unwrap` method. */
   readonly summary?: string;
-  /** The block that makes the method an SSE or JSON Lines stream (F14); read for its presence. */
+  /** The block that makes the method an SSE or JSON Lines stream (F14). */
   readonly streaming?: IMethodStreamingConfig;
 }

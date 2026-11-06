@@ -105,6 +105,7 @@ export class SdkModelBuilderService {
       specHash: this.parts.inputHashService.hashSpecSources(spec.sourceFiles),
       configHash: this.parts.inputHashService.md5Hex(configDocument.rawBytes),
       multipartSettings: this.readMultipartSettings(context),
+      streamingHandlers: this.parts.streamingHandlerService.buildHandlers(context),
       ...this.buildArtefactFields(paged.resources, paged.client.methods, context, source),
     };
   }
@@ -247,6 +248,13 @@ export class SdkModelBuilderService {
         ? { namesByReference: new Map(), models: [], declaredModelNames, claimedTypeNames }
         : null,
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
+      modelNamesByLink: new Map(
+        declaredModels.flatMap(({ name, resourcePath, configName, aliasTarget }) =>
+          aliasTarget === null
+            ? [[this.parts.modelNamingService.formatModelLink(resourcePath, configName), name]]
+            : [],
+        ),
+      ),
       declaredModelNames,
       claimedTypeNames,
       leftOutEndpointKeys: new Set<string>(),

@@ -27,6 +27,8 @@ import { SecuritySchemeCheckService } from './services/security-scheme-check.ser
 import { SecuritySchemeSourceService } from './services/security-scheme-source.service.js';
 import { TargetAttributeService } from './services/target-attribute.service.js';
 import { TypeReferenceService } from './services/type-reference.service.js';
+import { StreamingHandlerService } from './services/streaming-handler.service.js';
+import { StreamingModelService } from './services/streaming-model.service.js';
 import { UnionModelService } from './services/union-model.service.js';
 
 /**
@@ -89,28 +91,37 @@ export function createSchemaModelServices(
     nestedTypeNamingService: new NestedTypeNamingService(modelNamingService),
     unionModelService: readers.unionModelService,
     ...createEncodingServices(
-      { schemaDiagnosticService, typeReferenceService, targetAttributeService },
+      { ...carriedServices, schemaDiagnosticService, typeReferenceService, targetAttributeService },
       specPointerService,
     ),
   };
 }
 
 /**
- * Builds the services that read how a request travels: each query parameter's encoding (F19) and
- * each body's media type, encoding and kind (F15).
+ * Builds the services that read how a request and its response travel: each query parameter's
+ * encoding (F19), each body's media type, encoding and kind (F15), and how a method streams and the
+ * handlers its events go through (F14).
  *
- * @param sharedParts - the schema findings, the type reference and the target attributes.
+ * @param sharedParts - the schema findings, the type reference, the target attributes and the key
+ *   paths the streaming findings name.
  * @param specPointerService - writes the pointer each body finding sits at.
- * @returns the parameter-serialisation and media-type-choice services.
+ * @returns the parameter-serialisation, media-type-choice and streaming services.
  */
 function createEncodingServices(
   sharedParts: Pick<
     ISdkModelSharedServices,
-    'schemaDiagnosticService' | 'typeReferenceService' | 'targetAttributeService'
+    'schemaDiagnosticService' | 'typeReferenceService' | 'targetAttributeService' | 'keyPathService'
   >,
   specPointerService: SpecPointerService,
-): Pick<ISdkModelSharedServices, 'parameterSerialisationService' | 'mediaTypeChoiceService'> {
-  const { schemaDiagnosticService, typeReferenceService, targetAttributeService } = sharedParts;
+): Pick<
+  ISdkModelSharedServices,
+  | 'parameterSerialisationService'
+  | 'mediaTypeChoiceService'
+  | 'streamingModelService'
+  | 'streamingHandlerService'
+> {
+  const { schemaDiagnosticService, typeReferenceService, targetAttributeService, keyPathService } =
+    sharedParts;
   return {
     parameterSerialisationService: new ParameterSerialisationService(
       schemaDiagnosticService,
@@ -122,6 +133,13 @@ function createEncodingServices(
       specPointerService,
       typeReferenceService,
     ),
+    streamingModelService: new StreamingModelService(
+      typeReferenceService,
+      keyPathService,
+      specPointerService,
+      targetAttributeService,
+    ),
+    streamingHandlerService: new StreamingHandlerService(keyPathService),
   };
 }
 

@@ -129,6 +129,7 @@ async function loadContext(
     collector,
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
+    modelNamesByLink: new Map(),
     modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: false,
     sharedTypes: null,

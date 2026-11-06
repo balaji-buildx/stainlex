@@ -171,6 +171,25 @@ and were missing from this page), the reconnect and queue lines, and `require_we
 - **Not observed:** a generated browser WebSocket class, and any guard against using handlers and iteration
   together (contract 2). Both stay as written, from S7.
 
+
+**M2b SDK-model rulings** (2026-11-07, task 71; M2-Q41, MB-1, MB-7). Stainlex's readings where the sources are
+silent, each UNCONFIRMED against Stainless:
+- `param_discriminator` and a handler's `handle` are required by the config schema, as the config reference marks
+  them, so a block without one fails validation.
+- `Streaming/CannotInferParamsName` is raised only for a dual-mode method (`param_discriminator` set): an
+  always-streaming method has no split params types. Without `params_type_name` the base name is the method's params
+  type name; `params_type_name` is kept as written, not re-cased.
+- `Streaming/UnsupportedParamsStructure` applies to any method with a `streaming` block whose request body is a bare
+  `oneOf`/`anyOf`; the method is left out and its endpoint is not reported as not configured.
+- Without `stream_event_model`, the event type is the schema of the success response's first streamed media type in
+  spec order (`text/event-stream` or a JSON Lines type), not the media type chosen for the non-streaming response;
+  failing that, the chosen one's. `type` is inferred from that same media type.
+- A handler with neither `kind`, `event_type` nor `data_starts_with` is a fallthrough handler.
+- The two overlap Warnings keep every handler in declared order (contract 2). The diagnostics catalogue says
+  Stainless ignores the handlers involved; that is not modelled.
+- `stream_event_model` resolves anywhere in the resource tree, as `resources.*.models` links do. The config
+  reference's "same resource" rule is not enforced.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),

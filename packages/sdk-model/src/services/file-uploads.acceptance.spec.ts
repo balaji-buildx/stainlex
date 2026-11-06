@@ -322,7 +322,7 @@ resources:
     methods:
       submit_form: post /forms
       mixed: get /mixed
-      stream: { endpoint: get /stream, streaming: {} }
+      stream: { endpoint: get /stream, streaming: { param_discriminator: null } }
       lines: post /lines
       notes: put /notes
       anything: post /anything

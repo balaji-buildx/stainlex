@@ -12,6 +12,8 @@ import type { PropertyExtensionService } from '../services/property-extension.se
 import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
 import type { SecuritySchemeSourceService } from '../services/security-scheme-source.service.js';
+import type { StreamingHandlerService } from '../services/streaming-handler.service.js';
+import type { StreamingModelService } from '../services/streaming-model.service.js';
 import type { TargetAttributeService } from '../services/target-attribute.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
 import type { UnionModelService } from '../services/union-model.service.js';
@@ -58,4 +60,8 @@ export interface ISdkModelSharedServices {
    * findings about it.
    */
   mediaTypeChoiceService: MediaTypeChoiceService;
+  /** Checks each streaming method's params and models how it streams (F14). */
+  streamingModelService: StreamingModelService;
+  /** Reads and checks the SDK-wide `streaming.on_event` handlers (F14). */
+  streamingHandlerService: StreamingHandlerService;
 }

@@ -35,6 +35,8 @@ export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';
 export type { IMethodStreamingConfig } from './interfaces/i-method-streaming-config.js';
+export type { IStreamingConfig } from './interfaces/i-streaming-config.js';
+export type { IStreamingHandlerConfig } from './interfaces/i-streaming-handler-config.js';
 export type { IPaginationSchemeConfig } from './interfaces/i-pagination-scheme-config.js';
 export type { ISecuritySchemeAuthConfig } from './interfaces/i-security-scheme-auth-config.js';
 export type { IOAuthFlowConfig } from './interfaces/i-oauth-flow-config.js';

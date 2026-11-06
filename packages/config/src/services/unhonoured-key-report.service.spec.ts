@@ -176,35 +176,23 @@ describe('UnhonouredKeyReportService', () => {
     expect(summarise(reportFixture('streaming-synthesize.yml'))).toEqual([
       [
         'Config/NotYetHonoured',
-        DiagnosticSeverity.error,
-        'resources.chat.methods.stream.streaming',
-      ],
-      [
-        'Config/NotYetHonoured',
         DiagnosticSeverity.warning,
         'resources.chat.methods.stream.streaming.synthesize_event_and_data_properties',
       ],
     ]);
   });
 
-  it('streaming, at the top level and on a method, raises Config/NotYetHonoured errors naming F14', () => {
+  it('honours the streaming handlers and a method streaming block (F14), but not method_name (MB-7)', () => {
     const diagnostics = reportFixture('streaming.yml');
 
     expect(summarise(diagnostics)).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'streaming'],
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
-        'resources.messages.methods.create.streaming',
+        'resources.messages.methods.create.streaming.method_name',
       ],
     ]);
-    const streamingFindings = diagnostics.filter(
-      (diagnostic) => diagnostic.location.config?.keyPath.endsWith('streaming') === true,
-    );
-    expect(streamingFindings.map((diagnostic) => diagnostic.message)).toEqual([
-      expect.stringContaining('F14'),
-      expect.stringContaining('F14'),
-    ]);
+    expect(diagnostics[0]?.message).toContain('F14');
   });
 
   it('raises nothing for the transform keys F5 honours, and still reports what it does not read', () => {

@@ -96,7 +96,12 @@ const terraformResource: SchemaObject = either(
   },
 );
 
-/** Streaming options of one method, which makes it an SSE or JSONL stream. */
+/**
+ * Streaming options of one method, which makes it an SSE or JSONL stream.
+ *
+ * @remarks
+ * `param_discriminator` is required, as the config reference marks it (F14, M2b task 71).
+ */
 const methodStreaming: SchemaObject = group(
   'Makes the method a server-sent-event or JSONL stream.',
   {
@@ -111,6 +116,7 @@ const methodStreaming: SchemaObject = group(
     synthesize_event_and_data_properties: flag('Exposes the whole SSE event as the event model.'),
     skip: { ...languageList, description: 'Languages that get no streaming for this method.' },
   },
+  ['param_discriminator'],
 );
 
 const methodTerraform: SchemaObject = group('How the endpoint maps onto a Terraform resource.', {

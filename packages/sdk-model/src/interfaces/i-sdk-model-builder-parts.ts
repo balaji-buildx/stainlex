@@ -14,6 +14,7 @@ import type { ParameterSerialisationService } from '../services/parameter-serial
 import type { ReadmeExampleService } from '../services/readme-example.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
 import type { SpecBindingService } from '../services/spec-binding.service.js';
+import type { StreamingHandlerService } from '../services/streaming-handler.service.js';
 import type { WebSocketMethodService } from '../services/web-socket-method.service.js';
 import type { WebhookUnwrapMethodService } from '../services/webhook-unwrap-method.service.js';
 
@@ -60,4 +61,6 @@ export interface ISdkModelBuilderParts extends IModelBuilderParts {
    * (OD-17).
    */
   webhookUnwrapMethodService: WebhookUnwrapMethodService;
+  /** Reads and checks the SDK-wide `streaming.on_event` handlers (F14). */
+  streamingHandlerService: StreamingHandlerService;
 }

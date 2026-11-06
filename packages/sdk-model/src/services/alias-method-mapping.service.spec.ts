@@ -85,6 +85,7 @@ async function loadFixture(): Promise<IFixtureBuild> {
     collector: new DiagnosticCollector(diagnosticCatalogue),
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
+    modelNamesByLink: new Map(),
     modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: false,
     sharedTypes: null,

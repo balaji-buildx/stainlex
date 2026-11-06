@@ -11,6 +11,7 @@ import type { IReadmeConfig } from './i-readme-config.js';
 import type { IResourceConfig } from './i-resource-config.js';
 import type { ISecuritySchemeConfig } from './i-security-scheme-config.js';
 import type { ISettingsConfig } from './i-settings-config.js';
+import type { IStreamingConfig } from './i-streaming-config.js';
 import type { ITargetsConfig } from './i-targets-config.js';
 
 /**
@@ -52,6 +53,8 @@ export interface IStainlessConfig {
   readonly multipart_settings?: IMultipartSettingsConfig;
   /** Edits applied to the spec before it is validated (F5). */
   readonly openapi?: IOpenApiConfig;
+  /** The SDK-wide server-sent-event handlers (F14). */
+  readonly streaming?: IStreamingConfig;
   /**
    * Per-term casing overrides, by snake_case term: the object form, or a plain string that is the
    * term's spelling (UNCONFIRMED, ruling T4a) (F7).

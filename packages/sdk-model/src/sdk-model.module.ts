@@ -7,14 +7,13 @@ import type { IModelBuilderParts } from './interfaces/i-model-builder-parts.js';
 import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-parts.js';
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-services.js';
+import { createMethodBindingService, createPaginationParts } from './sdk-model-method.module.js';
 import { createSchemaModelServices } from './sdk-model-schema.module.js';
 import { AliasMethodMappingService } from './services/alias-method-mapping.service.js';
-import { BodyParameterService } from './services/body-parameter.service.js';
 import { ClientModelService } from './services/client-model.service.js';
 import { ClientOptionModelService } from './services/client-option-model.service.js';
 import { ConfigKeyOrderService } from './services/config-key-order.service.js';
 import { EndpointAccountingService } from './services/endpoint-accounting.service.js';
-import { EndpointShapeReportService } from './services/endpoint-shape-report.service.js';
 import { EndpointShapeService } from './services/endpoint-shape.service.js';
 import { EnvironmentModelService } from './services/environment-model.service.js';
 import { ExtensionScanService } from './services/extension-scan.service.js';
@@ -22,8 +21,6 @@ import { ComponentUseService } from './services/component-use.service.js';
 import { ExtensionScopeService } from './services/extension-scope.service.js';
 import { MethodConfigReadService } from './services/method-config-read.service.js';
 import { MethodExtensionService } from './services/method-extension.service.js';
-import { MethodParameterService } from './services/method-parameter.service.js';
-import { MethodTypeNamingService } from './services/method-type-naming.service.js';
 import { ModelAttributeService } from './services/model-attribute.service.js';
 import { ModelDeclarationService } from './services/model-declaration.service.js';
 import { ModelReferenceService } from './services/model-reference.service.js';
@@ -31,16 +28,8 @@ import { ModelExtensionService } from './services/model-extension.service.js';
 import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelRecommendationService } from './services/model-recommendation.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
-import { PageAliasService } from './services/page-alias.service.js';
-import { PaginationMatchService } from './services/pagination-match.service.js';
-import { PaginationPurposeCheckService } from './services/pagination-purpose-check.service.js';
-import { PaginationSchemeService } from './services/pagination-scheme.service.js';
-import { PaginationService } from './services/pagination.service.js';
-import { DefaultValueService } from './services/default-value.service.js';
-import { MethodBindingService } from './services/method-binding.service.js';
 import { ReadmeExampleService } from './services/readme-example.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
-import { ResponseEnvelopeService } from './services/response-envelope.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
@@ -112,19 +101,11 @@ export function createSdkModelModule(
     readmeExampleService: new ReadmeExampleService(keyPathService),
     editionService: configModule.editionService,
     normalizerService: shared.normalizerService,
-    paginationSchemeService: new PaginationSchemeService(
-      shared.propertyExtensionService,
-      new PaginationPurposeCheckService(keyPathService),
-      keyPathService,
-    ),
-    paginationService: new PaginationService(
-      new PaginationMatchService(),
-      new PageAliasService(modelNamingService),
-      keyPathService,
-    ),
+    ...createPaginationParts(shared),
     parameterSerialisationService: shared.parameterSerialisationService,
     webSocketMethodService: mapping.webSocketMethodService,
     webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
+    streamingHandlerService: shared.streamingHandlerService,
   });
   return { sdkModelBuilderService, modelNamingService };
 }
@@ -196,46 +177,8 @@ function createResourceTreeService(
   endpointAccountingService: EndpointAccountingService,
   mapping: IMethodMappingServices,
 ): ResourceTreeService {
-  const { keyPathService, modelNamingService, specPointerService, typeReferenceService } = shared;
-  const methodBindingService = new MethodBindingService({
-    methodParameterService: new MethodParameterService({
-      typeReferenceService,
-      keyPathService,
-      propertyExtensionService: shared.propertyExtensionService,
-      defaultValueService: new DefaultValueService(
-        shared.schemaDiagnosticService,
-        typeReferenceService,
-        specPointerService,
-      ),
-      specPointerService,
-      bodyParameterService: new BodyParameterService(
-        typeReferenceService,
-        shared.propertyExtensionService,
-        specPointerService,
-        shared.schemaExtensionService,
-      ),
-      parameterSerialisationService: shared.parameterSerialisationService,
-      schemaDiagnosticService: shared.schemaDiagnosticService,
-    }),
-    responseEnvelopeService: new ResponseEnvelopeService(
-      typeReferenceService,
-      keyPathService,
-      specPointerService,
-    ),
-    methodTypeNamingService: new MethodTypeNamingService(
-      modelNamingService,
-      specPointerService,
-      keyPathService,
-      shared.nestedTypeNamingService,
-    ),
-    carriedExtensionService: shared.carriedExtensionService,
-    schemaExtensionService: shared.schemaExtensionService,
-    endpointShapeReportService: new EndpointShapeReportService(
-      specPointerService,
-      shared.schemaDiagnosticService,
-    ),
-    mediaTypeChoiceService: shared.mediaTypeChoiceService,
-  });
+  const { keyPathService, modelNamingService } = shared;
+  const methodBindingService = createMethodBindingService(shared);
   return new ResourceTreeService(
     new ResourceTreeReportService(keyPathService),
     modelNamingService,
