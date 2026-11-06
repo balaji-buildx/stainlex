@@ -8,6 +8,7 @@
 export enum Milestone {
   m0 = 'M0',
   m1 = 'M1',
+  m2a = 'M2a',
   m2 = 'M2',
   m3 = 'M3',
 }

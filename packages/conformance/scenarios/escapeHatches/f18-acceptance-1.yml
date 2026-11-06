@@ -1,0 +1,21 @@
+fixture: basic
+description: withResponse gives the raw response (status and x-request-id header) beside the parsed body.
+client: { options: { api_key: test-key } }
+routes:
+  - method: GET
+    path: /accounts/acc_1
+    responses:
+      - { action: respond, status: 200, headers: { x-request-id: req_1 }, body: { id: acc_1 } }
+calls: [{ target: accounts.retrieve, args: { account_id: acc_1 }, mode: withResponse }]
+expect:
+  requests:
+    - method: GET
+      path: /accounts/acc_1
+      rawQuery: ''
+      headers: { authorization: { equals: Bearer test-key } }
+      body: { empty: true }
+  outcomes:
+    - result: { id: acc_1 }
+      response: { status: 200, headers: { x-request-id: { equals: req_1 } } }
+  origins: [https://api.conformance.invalid]
+divergences: []

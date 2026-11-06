@@ -403,6 +403,37 @@ const laterWireCases: readonly IWireCase[] = [
     needsRealConfig: true,
     aspects: [WireAspect.apiHeaders],
   },
+  {
+    ...wireDefaults,
+    id: 'wire.models.retrieve.raw-response',
+    dueAt: Milestone.m2a,
+    aspects: [WireAspect.result],
+    callReal: async (client): Promise<unknown> => {
+      const { response, data } = await client.models.retrieve(modelId, {}).withResponse();
+      return { status: response.status, data };
+    },
+    callGenerated: async (client): Promise<unknown> => {
+      const { response, data } = await client.models.retrieve(modelId, {}).withResponse();
+      return { status: response.status, data };
+    },
+  },
+  {
+    ...wireDefaults,
+    id: 'wire.models.retrieve.request-id',
+    dueAt: Milestone.m2a,
+    // The real SDK reads `request-id`; the generated SDK reads `x-request-id` (M2-Q15, UNCONFIRMED), so
+    // this compares only once the real config names the header.
+    needsRealConfig: true,
+    aspects: [WireAspect.result],
+    callReal: async (client): Promise<unknown> => {
+      const { request_id: requestId } = await client.models.retrieve(modelId, {}).withResponse();
+      return { request_id: requestId };
+    },
+    callGenerated: async (client): Promise<unknown> => {
+      const { request_id: requestId } = await client.models.retrieve(modelId, {}).withResponse();
+      return { request_id: requestId };
+    },
+  },
 ];
 
 /** The `api.md` headings the M1 derived config builds (derivation log, M1 row). */
@@ -475,13 +506,6 @@ const plannedCases: readonly IPlannedCase[] = [
     dueAt: Milestone.m2,
     needsRealConfig: false,
     plannedWork: 'SSE streaming (F14); refuse.streaming-config becomes this case',
-  },
-  {
-    id: 'wire.models.retrieve.raw-response',
-    kind: ParityCaseKind.wire,
-    dueAt: Milestone.m2,
-    needsRealConfig: false,
-    plannedWork: 'withResponse() and asResponse() on APIPromise (F18)',
   },
   {
     id: 'compile.real-api-resources-tests',

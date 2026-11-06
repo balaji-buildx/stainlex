@@ -93,3 +93,12 @@ not in the set is declared as `custom_casings.<term>: { initialism: true }`.
 entry, stainlex writes `Base64PdfSource` and `URLPdfSource`. Without the `json` entry and the
 `json_output_format` model, `JSONOutputFormat` is not exported. `surface.acronym-casing` fails on
 exactly these.
+
+## M2a: raw responses (client task 23)
+
+`Milestone.m2a` sits between `m1` and `m2`, and `currentMilestone` is now `m2a`. Two cases name it.
+
+| Case | Compares | Status |
+|---|---|---|
+| `wire.models.retrieve.raw-response` | Both SDKs call `.withResponse()`; the `result` aspect compares `{ status, data }` | Promoted from planned work (F18-a) |
+| `wire.models.retrieve.request-id` | `request_id` from `.withResponse()` | `needsRealConfig`: the real SDK reads `request-id`, the generated runtime reads `x-request-id` from one constant (M2-Q15, UNCONFIRMED) |

@@ -1,4 +1,5 @@
 import type { IGeneratedRequestOptions } from './i-generated-request-options.js';
+import type { IGeneratedResponsePromise } from './i-generated-response-promise.js';
 import type { IModelListQuery } from './i-model-list-query.js';
 import type { IModelRetrieveParams } from './i-model-retrieve-params.js';
 
@@ -11,7 +12,7 @@ export interface IGeneratedModelsResource {
     modelId: string,
     params?: IModelRetrieveParams | null,
     options?: IGeneratedRequestOptions,
-  ): Promise<unknown>;
+  ): IGeneratedResponsePromise;
   /** `GET /v1/models`. */
   list(query?: IModelListQuery | null, options?: IGeneratedRequestOptions): Promise<unknown>;
 }
