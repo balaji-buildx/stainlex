@@ -3,10 +3,12 @@ import type { IOpenApiDiscriminator, IOpenApiSchema, OpenApiSchemaNode } from '@
 import {
   hasOwnFields,
   isLoneAllOf,
+  isFileSchema,
   isObjectSchema,
   isPureUnion,
   isShareableSchema,
 } from '../constants/schema-shape.constant.js';
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
 import type { ILocatedSchemaNode } from '../interfaces/i-located-schema-node.js';
@@ -47,7 +49,8 @@ import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.j
  *   `Schema/NormalizerV1Difference` (D34, D42). The root of a method's or model's type and an
  *   `allOf` entry are never shared: one keeps its inferred name, the other is merged.
  * - Scalars are typed by `PrimitiveModelService`, with `format` and their value constraints;
- *   arrays carry `minItems` and `maxItems`.
+ *   arrays carry `minItems` and `maxItems`. In a multipart request body a binary string is a file
+ *   (F15).
  */
 export class TypeReferenceService implements ISchemaTypeBuilder {
   /**
@@ -232,6 +235,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    * @param node - the schema holding the `$ref`, with any `nullable` beside it.
    * @param canShare - whether this use may name a shared type: not at the root of a method's or
    *   model's type, which keeps its own inferred name, and not as an `allOf` entry, which is merged.
+   *   Inside a multipart body nothing is shared either: there a binary string is a file (F15), so
+   *   the same schema is another type than at a JSON use (stainlex's ruling, UNCONFIRMED).
    */
   private buildFromReference(
     node: IOpenApiSchema,
@@ -242,13 +247,14 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     const reference = node.$ref ?? '';
     const isNullable = node.nullable === true;
     const isEmptyObject = node['x-stainless-empty-object'] === true;
-    const modelName = this.findNamedType(reference, context, canShare);
+    const isShared = canShare && !context.isMultipartBody;
+    const modelName = this.findNamedType(reference, context, isShared);
     if (modelName !== null) {
       return { kind: TypeReferenceKind.model, name: modelName, isNullable, isEmptyObject };
     }
     const target = this.followUndeclared(reference, context, walk);
     const sharedName =
-      canShare && target !== null ? this.shareReference(reference, target, context, walk) : null;
+      isShared && target !== null ? this.shareReference(reference, target, context, walk) : null;
     if (sharedName !== null) {
       return { kind: TypeReferenceKind.model, name: sharedName, isNullable, isEmptyObject };
     }
@@ -365,7 +371,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
 
   /**
    * Types a schema that is neither a value list, a union nor a lone `allOf`: an array, an object or
-   * a scalar.
+   * a scalar. In a multipart body a binary string is a file (`isFileSchema`, F15), keeping its
+   * `format` and constraints.
    */
   private buildStructuredType(
     schema: IOpenApiSchema,
@@ -386,7 +393,10 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       }
       return this.parts.objectModelService.buildObject(schema, context, walk, this);
     }
-    return this.parts.primitiveModelService.buildPrimitive(schema, context, walk);
+    const primitive = this.parts.primitiveModelService.buildPrimitive(schema, context, walk);
+    return context.isMultipartBody && isFileSchema(schema)
+      ? { ...primitive, primitive: PrimitiveKind.file }
+      : primitive;
   }
 
   private buildArray(

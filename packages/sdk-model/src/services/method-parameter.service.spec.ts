@@ -26,6 +26,7 @@ import { DefaultValueService } from './default-value.service.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
 import { BodyParameterService } from './body-parameter.service.js';
+import { MediaTypeChoiceService } from './media-type-choice.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
 import { ParameterSerialisationService } from './parameter-serialisation.service.js';
 import { NamingOverrideExtensionService } from './naming-override-extension.service.js';
@@ -124,6 +125,7 @@ async function loadContext(
     querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
     declaredModelNames: new Set(),
     claimedTypeNames: new Set(),
+    leftOutEndpointKeys: new Set<string>(),
     collector,
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
@@ -132,6 +134,7 @@ async function loadContext(
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,
+    isMultipartBody: false,
     casing: defaultCasing,
     reservedTypeNames: [],
     generatedTargets: ['typescript'],
@@ -145,6 +148,12 @@ const endpointAccountingService = new EndpointAccountingService(
     openapiModule.specPointerService,
     openapiModule.referenceResolverService,
     schemaDiagnosticService,
+    new MediaTypeChoiceService(
+      new TargetAttributeService(),
+      schemaDiagnosticService,
+      openapiModule.specPointerService,
+      typeReferenceService,
+    ),
   ),
 );
 
@@ -167,6 +176,7 @@ function toEndpoint(
       document: { ...context.spec.document, paths: { [path]: pathItem } },
     },
     context.collector,
+    context.generatedTargets,
   );
   if (endpoint === undefined) {
     throw new Error(`${path} has no operation`);

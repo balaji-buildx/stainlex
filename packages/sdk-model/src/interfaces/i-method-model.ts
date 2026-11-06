@@ -1,4 +1,6 @@
 import type { HttpMethod } from '../enums/http-method.enum.js';
+import type { RequestEncoding } from '../enums/request-encoding.enum.js';
+import type { ResponseKind } from '../enums/response-kind.enum.js';
 import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
@@ -70,11 +72,21 @@ export interface IMethodModel {
    * The media type the request body is sent as, or `null` when the endpoint takes no body.
    *
    * @remarks
-   * `application/json` whenever the spec offers it, otherwise the first media type the spec lists,
-   * in code-unit order. Recorded even when the SDK model cannot describe the body, so a target
+   * Among the media types every generated target may use under `x-stainless-only` (MB-5):
+   * `application/json` whenever offered, otherwise the first JSON media type, otherwise the first
+   * of any, in code-unit order. When no media type serves every generated target, the same rule
+   * runs over all of them, and a writer the choice leaves out refuses the method
+   * (`excludedMediaType`). Recorded even when the SDK model cannot describe the body, so a target
    * writer that cannot send it refuses the method instead of writing it without its body (P1).
    */
   requestMediaType: string | null;
+  /**
+   * How the request body travels, read from {@link requestMediaType}; `null` when the endpoint takes
+   * no body (F15). A `multipart` or `formUrlEncoded` body's fields are {@link parameters}, as a JSON
+   * object body's are; a `binary` body is one positional parameter of `PrimitiveKind.file`, and a
+   * `text` body one `string` parameter (MB-3).
+   */
+  requestEncoding: RequestEncoding | null;
   /**
    * The JSON type the method resolves to, or `null` when the success response has no JSON body, and
    * for a `DELETE` whose JSON success response has no schema (erratum 40-R2).
@@ -109,6 +121,11 @@ export interface IMethodModel {
    * type `void`.
    */
   responseMediaType: string | null;
+  /**
+   * What the success response body is, read from {@link responseMediaType} and the method's
+   * `streaming` block: `none` when it has no body (F14, F15; MB-2, MB-4).
+   */
+  responseKind: ResponseKind;
   /**
    * Every part of the endpoint the SDK model cannot describe yet, in spec order: parameters, then
    * the request body, then the success response. Empty when the model describes the whole endpoint.

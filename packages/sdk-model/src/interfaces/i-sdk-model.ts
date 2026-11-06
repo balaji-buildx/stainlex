@@ -1,6 +1,7 @@
 import type { ICasingModel } from './i-casing-model.js';
 import type { IClientModel } from './i-client-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
+import type { IMultipartSettingsModel } from './i-multipart-settings-model.js';
 import type { IPackageConstantModel } from './i-package-constant-model.js';
 import type { IPaginationSchemeModel } from './i-pagination-scheme-model.js';
 import type { IQuerySettingsModel } from './i-query-settings-model.js';
@@ -57,4 +58,6 @@ export interface ISdkModel {
   paginationSchemes: readonly IPaginationSchemeModel[];
   /** How the SDK encodes its query strings, from `query_settings` with the defaults filled in (F19). */
   querySettings: IQuerySettingsModel;
+  /** How `multipart/form-data` bodies are encoded, from `multipart_settings` (F15). */
+  multipartSettings: IMultipartSettingsModel;
 }

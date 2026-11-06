@@ -10,6 +10,7 @@ import type { ITypeReferenceParts } from './interfaces/i-type-reference-parts.js
 import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-services.js';
 import { CarriedExtensionService } from './services/carried-extension.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
+import { MediaTypeChoiceService } from './services/media-type-choice.service.js';
 import { ModelNamingService } from './services/model-naming.service.js';
 import { NestedTypeNamingService } from './services/nested-type-naming.service.js';
 import { NormalizerService } from './services/normalizer.service.js';
@@ -47,7 +48,6 @@ export function createSchemaModelServices(
     specPointerService,
     referenceResolverService,
     schemaDiagnosticService,
-    targetAttributeService,
   );
   const readers = createSchemaReaders(
     schemaDiagnosticService,
@@ -88,8 +88,38 @@ export function createSchemaModelServices(
     namingOverrideExtensionService,
     nestedTypeNamingService: new NestedTypeNamingService(modelNamingService),
     unionModelService: readers.unionModelService,
+    ...createEncodingServices(
+      { schemaDiagnosticService, typeReferenceService, targetAttributeService },
+      specPointerService,
+    ),
+  };
+}
+
+/**
+ * Builds the services that read how a request travels: each query parameter's encoding (F19) and
+ * each body's media type, encoding and kind (F15).
+ *
+ * @param sharedParts - the schema findings, the type reference and the target attributes.
+ * @param specPointerService - writes the pointer each body finding sits at.
+ * @returns the parameter-serialisation and media-type-choice services.
+ */
+function createEncodingServices(
+  sharedParts: Pick<
+    ISdkModelSharedServices,
+    'schemaDiagnosticService' | 'typeReferenceService' | 'targetAttributeService'
+  >,
+  specPointerService: SpecPointerService,
+): Pick<ISdkModelSharedServices, 'parameterSerialisationService' | 'mediaTypeChoiceService'> {
+  const { schemaDiagnosticService, typeReferenceService, targetAttributeService } = sharedParts;
+  return {
     parameterSerialisationService: new ParameterSerialisationService(
       schemaDiagnosticService,
+      typeReferenceService,
+    ),
+    mediaTypeChoiceService: new MediaTypeChoiceService(
+      targetAttributeService,
+      schemaDiagnosticService,
+      specPointerService,
       typeReferenceService,
     ),
   };
@@ -102,14 +132,12 @@ export function createSchemaModelServices(
  * @param specPointerService - writes and locates JSON pointers.
  * @param referenceResolverService - follows a security scheme written as a `$ref`.
  * @param schemaDiagnosticService - records findings at their spec pointer.
- * @param targetAttributeService - reads `skip`, `only` and `deprecated` values.
  * @returns the key-path, security-source and carried-extension services.
  */
 function createCarriedServices(
   specPointerService: SpecPointerService,
   referenceResolverService: ReferenceResolverService,
   schemaDiagnosticService: SchemaDiagnosticService,
-  targetAttributeService: TargetAttributeService,
 ): Pick<
   ISdkModelSharedServices,
   'keyPathService' | 'securitySchemeSourceService' | 'carriedExtensionService'
@@ -127,7 +155,6 @@ function createCarriedServices(
     carriedExtensionService: new CarriedExtensionService(
       specPointerService,
       schemaDiagnosticService,
-      targetAttributeService,
       securitySchemeSourceService,
     ),
   };

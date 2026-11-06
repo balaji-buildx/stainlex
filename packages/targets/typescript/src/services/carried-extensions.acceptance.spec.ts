@@ -298,9 +298,18 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
 
   it.each([
     [
-      'a media type kept from TypeScript',
-      { jsonMediaType: '            x-stainless-only: [python]\n' },
+      'every media type kept from TypeScript (MB-5)',
+      {
+        jsonMediaType: '            x-stainless-only: [python]\n',
+        multipartMediaType: '            x-stainless-only: [python]\n',
+      },
       UnwritableShapeKind.excludedMediaType,
+      'F15 (M2)',
+    ],
+    [
+      'the multipart body MB-5 chooses when x-stainless-only keeps JSON from TypeScript',
+      { jsonMediaType: '            x-stainless-only: [python]\n' },
+      UnwritableShapeKind.nonJsonRequestBody,
       'F15 (M2)',
     ],
     [
@@ -325,5 +334,32 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
     const model = await buildModel(widgetSpec(extensions));
 
     expect(requireShape(typeScriptWriter.findUnwritableShapes(model), kind).owner).toBe(owner);
+  });
+
+  it('refuses a multipart upload with file fields as nonJsonRequestBody without writing its file types (F15)', async () => {
+    const [beforeMultipart = '', multipart = ''] = widgetSpec({
+      jsonMediaType: '            x-stainless-only: [python]\n',
+    }).split('multipart/form-data:');
+    const fileSchema = [
+      '{ type: object, required: [file], properties: {',
+      'file: { type: string, format: binary },',
+      'files: { anyOf: [{ type: array, items: { type: string, format: binary } }, { type: "null" }] } } }',
+    ].join(' ');
+    const model = await buildModel(
+      `${beforeMultipart}multipart/form-data:${multipart.replace(
+        '{ type: object, properties: { name: { type: string } } }',
+        fileSchema,
+      )}`,
+    );
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.nonJsonRequestBody,
+      ),
+    ).toMatchObject({
+      owner: 'F15 (M2)',
+      description: 'method widgets.create: request body sent as multipart/form-data',
+    });
   });
 });

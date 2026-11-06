@@ -144,6 +144,7 @@ async function resolveModels(
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,
+    isMultipartBody: false,
   });
   return { declaredModels, definitions, diagnostics: collector.list() };
 }

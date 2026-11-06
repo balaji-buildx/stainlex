@@ -5,12 +5,14 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import { ArrayFormat } from '../enums/array-format.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
+import type { IMultipartSettingsModel } from '../interfaces/i-multipart-settings-model.js';
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
@@ -51,18 +53,13 @@ export class SdkModelBuilderService {
    *   method, because there is nothing to generate; every other finding is collected first.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
-    const { spec, configDocument, config } = source;
-    const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
-    const endpoints = this.parts.endpointAccountingService.listEndpoints(spec, collector);
-    const declarationContext: IModelDeclarationContext = {
+    const { spec, configDocument, extensionScanTargets } = source;
+    const endpoints = this.parts.endpointAccountingService.listEndpoints(
       spec,
       collector,
-      reportedSchemaFindings: new Set<string>(),
-      config,
-      configDocument,
-      keyOrder,
-      casing: this.parts.modelNamingService.buildCasing(config, keyOrder),
-    };
+      extensionScanTargets.generatedTargets,
+    );
+    const declarationContext = this.createDeclarationContext(source, collector);
     const declaredModels =
       this.parts.modelDeclarationService.resolveDeclaredModels(declarationContext);
     const context = {
@@ -78,7 +75,7 @@ export class SdkModelBuilderService {
     this.parts.extensionScanService.scan(
       spec,
       {
-        ...source.extensionScanTargets,
+        ...extensionScanTargets,
         writtenEndpoints: endpoints.filter(({ key }) => boundEndpointKeys.has(key)),
         writtenModelReferences: declaredModels.flatMap(({ reference }) =>
           reference === null ? [] : [reference],
@@ -107,7 +104,29 @@ export class SdkModelBuilderService {
       configuredEndpointCount,
       specHash: this.parts.inputHashService.hashSpecSources(spec.sourceFiles),
       configHash: this.parts.inputHashService.md5Hex(configDocument.rawBytes),
+      multipartSettings: this.readMultipartSettings(context),
       ...this.buildArtefactFields(paged.resources, paged.client.methods, context, source),
+    };
+  }
+
+  /**
+   * Builds the context that declaring the models needs: the spec and the config, the config's key order
+   * and the SDK's casing (F7), with no schema finding raised yet.
+   */
+  private createDeclarationContext(
+    source: ISdkModelSource,
+    collector: DiagnosticCollector,
+  ): IModelDeclarationContext {
+    const { spec, configDocument, config } = source;
+    const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
+    return {
+      spec,
+      collector,
+      reportedSchemaFindings: new Set<string>(),
+      config,
+      configDocument,
+      keyOrder,
+      casing: this.parts.modelNamingService.buildCasing(config, keyOrder),
     };
   }
 
@@ -217,6 +236,7 @@ export class SdkModelBuilderService {
       ),
       ownModelPointer: null,
       direction: null,
+      isMultipartBody: false,
       isVariantTitleFirst: this.parts.editionService.isSwitchOn(
         EditionSwitch.unionVariantNameFromTitle,
         source.editions,
@@ -229,9 +249,22 @@ export class SdkModelBuilderService {
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
       declaredModelNames,
       claimedTypeNames,
+      leftOutEndpointKeys: new Set<string>(),
       reservedTypeNames: source.reservedTypeNames,
       generatedTargets: source.extensionScanTargets.generatedTargets,
       querySettings: this.parts.parameterSerialisationService.resolveQuerySettings(source.config),
+    };
+  }
+
+  /**
+   * Reads `multipart_settings` (F15 contracts 3 and 4, M2-Q21, M2-Q44): its `array_format`, else
+   * `brackets`, TypeScript's documented default.
+   */
+  private readMultipartSettings(context: IModelDeclarationContext): IMultipartSettingsModel {
+    const configured = context.config.multipart_settings?.array_format;
+    return {
+      arrayFormat:
+        Object.values(ArrayFormat).find((format) => format === configured) ?? ArrayFormat.brackets,
     };
   }
 
@@ -248,7 +281,9 @@ export class SdkModelBuilderService {
    * stops the run when no endpoint is bound (§9 of
    * the M1 design: `NoHTTPMethodFound` means no endpoints are configured, and the SDK model raises
    * it). A websocket or webhook-unwrap method that was built counts as a bound endpoint (OD-17,
-   * UNCONFIRMED); one left out does not, so an SDK with nothing to generate still stops.
+   * UNCONFIRMED); one left out does not, so an SDK with nothing to generate still stops. The
+   * endpoint of an `http` method left out after a finding at its spec (`leftOutEndpointKeys`) is
+   * neither counted nor reported as not configured.
    *
    * @returns how many HTTP endpoints are bound.
    * @throws PipelineStoppedException carrying the `NoHTTPMethodFound` Fatal.
@@ -263,7 +298,9 @@ export class SdkModelBuilderService {
     const excludedKeys = endpointAccountingService.reportUnspecified(context, boundEndpointKeys);
     const configuredEndpointCount = endpointAccountingService.reportNotConfigured(
       context.spec,
-      endpoints.filter(({ key }) => !excludedKeys.has(key)),
+      endpoints.filter(
+        ({ key }) => !excludedKeys.has(key) && !context.leftOutEndpointKeys.has(key),
+      ),
       boundEndpointKeys,
       context.collector,
     );

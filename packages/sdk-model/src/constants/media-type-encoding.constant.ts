@@ -1,0 +1,94 @@
+import { RequestEncoding } from '../enums/request-encoding.enum.js';
+import { ResponseKind } from '../enums/response-kind.enum.js';
+import { isJsonMediaType, toMediaTypeEssence } from './openapi.constant.js';
+
+/** The multipart media type a file upload is sent as (F15, RFC 7578). */
+export const multipartFormMediaType = 'multipart/form-data';
+
+/** The form media type a body is sent as with the F19 query rules (F15 out of scope). */
+export const formUrlEncodedMediaType = 'application/x-www-form-urlencoded';
+
+/** The server-sent-events media type (F14). */
+export const eventStreamMediaType = 'text/event-stream';
+
+/** The prefix of every text media type, whose body is a string (MB-3, MB-4). */
+const textMediaTypePrefix = 'text/';
+
+/**
+ * The JSON Lines media types, one JSON value per line: refused as request bodies (M2-Q22) and a
+ * `jsonl` response kind (MB-1). The one list both directions read.
+ */
+export const jsonLinesMediaTypes: readonly string[] = [
+  'application/x-ndjson',
+  'application/jsonl',
+  'application/x-jsonl',
+];
+
+/**
+ * The request encodings whose body is read like a JSON object body: its schema's properties are
+ * the method's body parameters (F15).
+ */
+export const fieldRequestEncodings: readonly RequestEncoding[] = [
+  RequestEncoding.json,
+  RequestEncoding.multipart,
+  RequestEncoding.formUrlEncoded,
+];
+
+/**
+ * Reads how a request body travels from the media type it is sent as (F15, MB-3, M2-Q22).
+ *
+ * @param mediaType - the chosen media type, or `null` when the endpoint takes no body.
+ * @returns `json` for a JSON type, `multipart` and `formUrlEncoded` for the two form types,
+ *   `ndjson` for a JSON Lines type, `text` for `text/*`, `binary` for any other type; `null` for no
+ *   body. Case and parameters are ignored (`toMediaTypeEssence`).
+ */
+export const toRequestEncoding = (mediaType: string | null): RequestEncoding | null => {
+  if (mediaType === null) {
+    return null;
+  }
+  const essence = toMediaTypeEssence(mediaType);
+  if (isJsonMediaType(essence)) {
+    return RequestEncoding.json;
+  }
+  if (essence === multipartFormMediaType) {
+    return RequestEncoding.multipart;
+  }
+  if (essence === formUrlEncodedMediaType) {
+    return RequestEncoding.formUrlEncoded;
+  }
+  if (jsonLinesMediaTypes.includes(essence)) {
+    return RequestEncoding.ndjson;
+  }
+  return essence.startsWith(textMediaTypePrefix) ? RequestEncoding.text : RequestEncoding.binary;
+};
+
+/**
+ * Reads what a success response body is from the media type it is sent as (F14, F15; MB-1, MB-2,
+ * MB-4).
+ *
+ * @param mediaType - the chosen media type, or `null` when the response has no body.
+ * @param hasStreamingBlock - whether the method's config has a `streaming` block.
+ * @returns `none` for no body, `json` for a JSON type, `sse` for `text/event-stream` with a
+ *   `streaming` block and `binary` without one (MB-2), `jsonl` for a JSON Lines type with or without
+ *   a block (MB-1), `text` for any other `text/*`, `binary` for anything else. The event stream is
+ *   matched before `text/*`.
+ */
+export const toResponseKind = (
+  mediaType: string | null,
+  hasStreamingBlock: boolean,
+): ResponseKind => {
+  if (mediaType === null) {
+    return ResponseKind.none;
+  }
+  const essence = toMediaTypeEssence(mediaType);
+  if (isJsonMediaType(essence)) {
+    return ResponseKind.json;
+  }
+  if (essence === eventStreamMediaType) {
+    return hasStreamingBlock ? ResponseKind.sse : ResponseKind.binary;
+  }
+  if (jsonLinesMediaTypes.includes(essence)) {
+    return ResponseKind.jsonl;
+  }
+  return essence.startsWith(textMediaTypePrefix) ? ResponseKind.text : ResponseKind.binary;
+};

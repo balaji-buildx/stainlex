@@ -8,16 +8,13 @@ import type {
   SpecPointerService,
 } from '@stainlex/openapi';
 
-import {
-  isJsonMediaType,
-  jsonMediaType,
-  findSuccessStatus,
-} from '../constants/openapi.constant.js';
+import { isJsonMediaType, findSuccessStatus } from '../constants/openapi.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
 import type { IEndpointResolution } from '../interfaces/i-endpoint-resolution.js';
+import type { IEndpointShapeContext } from '../interfaces/i-endpoint-shape-context.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
-import type { ISpecContext } from '../interfaces/i-spec-context.js';
+import type { MediaTypeChoiceService } from './media-type-choice.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 
 /** The key of an operation's request body, which is also its pointer segment. */
@@ -34,11 +31,14 @@ export class EndpointShapeService {
    * @param specPointerService - writes and reads the pointer of each part.
    * @param referenceResolverService - follows each `$ref`, and reports one that points at nothing.
    * @param schemaDiagnosticService - reports a `$ref` loop.
+   * @param mediaTypeChoiceService - lists each body's media types and chooses the one it travels as
+   *   (MB-5).
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly referenceResolverService: ReferenceResolverService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly mediaTypeChoiceService: MediaTypeChoiceService,
   ) {}
 
   /**
@@ -49,14 +49,15 @@ export class EndpointShapeService {
    * @param operationSegments - the operation's pointer segments, `['paths', path, verb]`.
    * @param context - the spec a `$ref` is followed in and the collector that receives each `$ref`
    *   that points at nothing (`OAS/ReferenceNotFound`) and each loop (`Schema/DirectlyReferencesSelf`
-   *   or `Schema/RecursiveMustBeModel`); a part whose `$ref` cannot be followed is left out.
+   *   or `Schema/RecursiveMustBeModel`); a part whose `$ref` cannot be followed is left out. Its
+   *   generated targets are those each body's media type must serve (MB-5).
    * @returns the parts, each with the pointer of the node it is.
    */
   resolveParts(
     pathItem: IOpenApiPathItem,
     operation: IOpenApiOperation,
     operationSegments: readonly string[],
-    context: ISpecContext,
+    context: IEndpointShapeContext,
   ): Pick<IEndpoint, 'parameters' | 'requestBody' | 'successResponse'> {
     const resolution: IEndpointResolution = { operationSegments, context };
     return {
@@ -152,7 +153,7 @@ export class EndpointShapeService {
           );
     return resolved === null
       ? null
-      : this.toBody(requestBodyKey, resolved, resolved.node.required === true);
+      : this.toBody(requestBodyKey, resolved, resolved.node.required === true, resolution);
   }
 
   /**
@@ -186,27 +187,37 @@ export class EndpointShapeService {
               ),
             resolution,
           );
-    return resolved === null || status === undefined ? null : this.toBody(status, resolved, false);
+    return resolved === null || status === undefined
+      ? null
+      : this.toBody(status, resolved, false, resolution);
   }
 
   /**
-   * Describes a request body or a response, choosing the media type it travels as: JSON when
-   * offered, else the first JSON media type, else the first of any, in code-unit order (P3).
+   * Describes a request body or a response, listing its media types and choosing the one it
+   * travels as, among those every generated target may use (`MediaTypeChoiceService`, MB-5).
    */
   private toBody(
     key: string,
     resolved: IResolvedSpecNode<IOpenApiRequestBody | IOpenApiResponse>,
     isRequired: boolean,
+    resolution: IEndpointResolution,
   ): IEndpointBody {
     const content = resolved.node.content ?? null;
-    const mediaType = this.chooseMediaType(Object.keys(content ?? {}));
+    const mediaTypes = this.mediaTypeChoiceService.listMediaTypes(content);
+    const mediaType = this.mediaTypeChoiceService.chooseMediaType(
+      mediaTypes,
+      resolution.context.generatedTargets,
+    );
     const isJson = isJsonMediaType(mediaType);
+    const schema = content?.[mediaType]?.schema ?? null;
     return {
       key,
       content,
+      mediaTypes,
       mediaType: mediaType === '' ? null : mediaType,
       isJson,
-      jsonSchema: isJson ? (content?.[mediaType]?.schema ?? null) : null,
+      jsonSchema: isJson ? schema : null,
+      schema,
       schemaLocation: this.locateSchema(resolved.specPointer, mediaType),
       isRequired,
       specPointer: resolved.specPointer,
@@ -216,15 +227,6 @@ export class EndpointShapeService {
   /** The pointer segments of the schema under one media type of a body. */
   private locateSchema(bodyPointer: string, mediaType: string): string[] {
     return [...(this.specPointerService.parse(bodyPointer) ?? []), 'content', mediaType, 'schema'];
-  }
-
-  /** Chooses the media type a body travels as, or `''` when it offers none. */
-  private chooseMediaType(mediaTypes: readonly string[]): string {
-    const sorted = [...mediaTypes].sort();
-    if (sorted.includes(jsonMediaType)) {
-      return jsonMediaType;
-    }
-    return sorted.find((candidate) => isJsonMediaType(candidate)) ?? sorted.at(0) ?? '';
   }
 
   /**

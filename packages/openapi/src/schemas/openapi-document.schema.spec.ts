@@ -11,6 +11,7 @@ const interfaceKeys = {
   $ref: true,
   type: true,
   format: true,
+  contentMediaType: true,
   nullable: true,
   description: true,
   enum: true,

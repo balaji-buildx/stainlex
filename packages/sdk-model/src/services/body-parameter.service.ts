@@ -1,8 +1,10 @@
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
+import { toRequestEncoding } from '../constants/media-type-encoding.constant.js';
 import { isObjectSchema } from '../constants/schema-shape.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { SchemaDirection } from '../enums/schema-direction.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
@@ -20,6 +22,26 @@ import type { TypeReferenceService } from './type-reference.service.js';
 const unknownValueType: TypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.unknown,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+
+/** The type of a binary request body's one parameter: a file (MB-3). */
+const fileValueType: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.file,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+
+/** The type of a `text/*` request body's one parameter: a string (MB-3). */
+const stringValueType: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
   format: null,
   constraints: null,
   isNullable: false,
@@ -47,6 +69,10 @@ export const fallbackBodyParameterName = 'body';
  *   M48: none was observed).
  * - A JSON body with no schema (`content: application/json: {}`) is one positional parameter typed
  *   `unknown`, sent whole (ruling M2-Q46, D79).
+ * - A `multipart/form-data` or `application/x-www-form-urlencoded` body is read as a JSON body is;
+ *   in a multipart body a binary string is a file (F15). A binary body is one required positional
+ *   parameter typed as a file, a `text/*` body one typed `string` (MB-3), and a JSON Lines body has
+ *   no parameter: the writer refuses it (M2-Q22).
  * - A JSON object body that composes declared models through `allOf` yields its own properties as
  *   parameters and the models as `composedModels`, which the params type inherits (F7). One with
  *   properties or composed models beside `additionalProperties` yields no body parameter: no params
@@ -84,16 +110,48 @@ export class BodyParameterService {
     context: ISchemaContext,
     configuredName: string | undefined,
   ): IMethodParameters {
-    const requestContext = { ...context, direction: SchemaDirection.request };
     const { requestBody } = endpoint;
-    if (requestBody === null) {
+    const encoding = toRequestEncoding(requestBody?.mediaType ?? null);
+    if (requestBody === null || encoding === null || encoding === RequestEncoding.ndjson) {
       return this.buildNoBody();
     }
-    const bodySchema = requestBody.jsonSchema;
+    if (encoding === RequestEncoding.binary) {
+      return this.buildPositionalBody(requestBody, configuredName, fileValueType, true);
+    }
+    if (encoding === RequestEncoding.text) {
+      return this.buildPositionalBody(
+        requestBody,
+        configuredName,
+        stringValueType,
+        requestBody.isRequired,
+      );
+    }
+    return this.buildFieldBody(requestBody, encoding, context, configuredName);
+  }
+
+  /**
+   * Builds the parameters of a body read like a JSON object body: JSON, multipart (where a binary
+   * string is a file) or form-urlencoded (F15). One with no schema is one `unknown` parameter.
+   */
+  private buildFieldBody(
+    requestBody: IEndpointBody,
+    encoding: RequestEncoding,
+    context: ISchemaContext,
+    configuredName: string | undefined,
+  ): IMethodParameters {
+    const requestContext = {
+      ...context,
+      direction: SchemaDirection.request,
+      isMultipartBody: encoding === RequestEncoding.multipart,
+    };
+    const bodySchema = requestBody.schema;
     if (bodySchema === null) {
-      return requestBody.isJson
-        ? this.buildSchemalessBody(requestBody, configuredName)
-        : this.buildNoBody();
+      return this.buildPositionalBody(
+        requestBody,
+        configuredName,
+        unknownValueType,
+        requestBody.isRequired,
+      );
     }
     const schema = this.typeReferenceService.resolveSchema(bodySchema, context);
     if (schema === null) {
@@ -161,12 +219,19 @@ export class BodyParameterService {
   }
 
   /**
-   * Builds the one positional parameter that holds a JSON body with no schema, typed `unknown` and
-   * sent whole (ruling M2-Q46, D79). It is optional unless the request body is `required`.
+   * Builds the one positional parameter that holds a body sent whole, named by `body_param_name`
+   * or the fallback: a JSON or form body with no schema, typed `unknown` (ruling M2-Q46, D79), a
+   * binary body, typed as a file, and a `text/*` body, typed `string` (MB-3).
+   *
+   * @param type - the parameter's type.
+   * @param isRequired - whether it is required: a binary body always is
+   *   (`Method/OptionalBinaryRequestBody`, F15); any other as the request body says.
    */
-  private buildSchemalessBody(
+  private buildPositionalBody(
     requestBody: IEndpointBody,
     configuredName: string | undefined,
+    type: TypeReference,
+    isRequired: boolean,
   ): IMethodParameters {
     const bodyParameterName = configuredName ?? fallbackBodyParameterName;
     const parameter: IParameterModel = {
@@ -174,9 +239,9 @@ export class BodyParameterService {
       name: bodyParameterName,
       specPointer: requestBody.specPointer,
       location: ParameterLocation.body,
-      type: unknownValueType,
+      type,
       contentMediaType: null,
-      isRequired: requestBody.isRequired,
+      isRequired,
       isPositional: true,
       isSoftRequired: false,
       defaultValue: null,

@@ -78,6 +78,7 @@ function buildModel(
     readmeExamples: [],
     paginationSchemes: [],
     querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+    multipartSettings: { arrayFormat: ArrayFormat.brackets },
   };
 }
 

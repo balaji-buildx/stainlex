@@ -10,7 +10,7 @@ import { bodilessHttpMethods } from '../constants/openapi.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
-import type { ISpecContext } from '../interfaces/i-spec-context.js';
+import type { IEndpointShapeContext } from '../interfaces/i-endpoint-shape-context.js';
 import type { EndpointShapeService } from './endpoint-shape.service.js';
 
 /** An endpoint as the config writes it: a lowercase HTTP verb, one space, then the path (F6). */
@@ -57,13 +57,24 @@ export class EndpointAccountingService {
    * @param spec - the loaded spec.
    * @param collector - receives `OAS/ReferenceNotFound` for each `$ref` of a parameter, request body
    *   or response that points at nothing, and each `$ref` loop among them.
+   * @param generatedTargets - the enabled targets that have a writer, which each body's media type
+   *   must serve when one does (MB-5).
    * @returns the endpoints, by path in the spec's order and then by method in `HttpMethod` order.
    *   Path keys always begin `/`, so they are never integer-like and the object keeps their order.
    *   A `GET` or `HEAD` endpoint has no request body (`bodilessHttpMethods`), whatever its operation
    *   declares; `EndpointShapeReportService` reports one it ignores (T14).
    */
-  listEndpoints(spec: ISpecDocument, collector: DiagnosticCollector): IEndpoint[] {
-    const context: ISpecContext = { spec, collector, reportedSchemaFindings: new Set<string>() };
+  listEndpoints(
+    spec: ISpecDocument,
+    collector: DiagnosticCollector,
+    generatedTargets: readonly string[],
+  ): IEndpoint[] {
+    const context: IEndpointShapeContext = {
+      spec,
+      collector,
+      reportedSchemaFindings: new Set<string>(),
+      generatedTargets,
+    };
     return Object.entries(spec.document.paths ?? {}).flatMap(([path, pathItem]) =>
       Object.values(HttpMethod).flatMap((httpMethod) => {
         const operation = pathItem[httpMethod];

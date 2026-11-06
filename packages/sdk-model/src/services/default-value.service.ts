@@ -132,7 +132,7 @@ export class DefaultValueService {
     return type.kind === TypeReferenceKind.primitive && type.primitive === PrimitiveKind.unknown;
   }
 
-  /** Whether a non-null JSON value is of a scalar kind. */
+  /** Whether a non-null JSON value is of a scalar kind; no JSON value is a file (F15). */
   private fitsPrimitive(primitive: PrimitiveKind, value: JsonValue): boolean {
     switch (primitive) {
       case PrimitiveKind.string:
@@ -145,6 +145,8 @@ export class DefaultValueService {
         return typeof value === 'boolean';
       case PrimitiveKind.unknown:
         return true;
+      case PrimitiveKind.file:
+        return false;
     }
   }
 

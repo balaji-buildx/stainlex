@@ -79,6 +79,10 @@
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
  *
+ * `multipart_settings` and `multipart_settings.array_format` are F19's keys, applied by F15 (M2b task
+ * 67, M2-Q21, M2-Q44): every value is read into the SDK model's multipart settings, and unset means
+ * `brackets`, TypeScript's default.
+ *
  * The `pagination` keys and a method's `paginated` are F13's (M1b task 43): each scheme, single or in
  * a list, is read into the SDK model's page schemes, and its `request` and `response` fragments
  * with their `x-stainless-pagination-property` blocks are checked there. A single scheme's keys
@@ -110,6 +114,8 @@ export const honouredKeys: readonly string[] = [
   'query_settings',
   'query_settings.array_format',
   'query_settings.nested_format',
+  'multipart_settings',
+  'multipart_settings.array_format',
   'resources.*.models',
   'resources.*.models.*',
   'resources.*.models.*.type',

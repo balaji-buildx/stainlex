@@ -32,8 +32,11 @@ import { EndpointShapeService } from './endpoint-shape.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
 import { ExtensionScopeService } from './extension-scope.service.js';
 import { ExtensionValueService } from './extension-value.service.js';
+import { MediaTypeChoiceService } from './media-type-choice.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
+import { createTypeReferenceService } from './type-reference.spec-support.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
@@ -111,8 +114,14 @@ async function scan(
             specPointerService,
             openapiModule.referenceResolverService,
             new SchemaDiagnosticService(specPointerService),
+            new MediaTypeChoiceService(
+              new TargetAttributeService(),
+              new SchemaDiagnosticService(specPointerService),
+              specPointerService,
+              createTypeReferenceService(openapiModule),
+            ),
           ),
-        ).listEndpoints(spec, collector);
+        ).listEndpoints(spec, collector, ['typescript']);
   const writtenModels =
     options.writtenModels ?? Object.keys(spec.document.components?.schemas ?? {});
   new ExtensionScanService(

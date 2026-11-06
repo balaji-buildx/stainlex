@@ -34,6 +34,14 @@ export interface ISdkModelBuildContext extends ISchemaContext {
    */
   claimedTypeNames: Set<string>;
   /**
+   * The `"<verb> <path>"` of each endpoint a configured method was left out for after a finding at
+   * its spec (`Method/InvalidBinaryUpload`, F15), so it is not also reported as not configured.
+   *
+   * @remarks
+   * Mutated by `MethodBindingService`; a lookup only, never iterated (P3).
+   */
+  leftOutEndpointKeys: Set<string>;
+  /**
    * The methods operations declare with `x-stainless-method`, in spec order, already checked
    * against the config (F8): each is mapped after its resource's configured methods.
    */

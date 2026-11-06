@@ -5,6 +5,7 @@ import type { IDiagnosticsConfig } from './i-diagnostics-config.js';
 import type { IOpenApiConfig } from './i-openapi-config.js';
 import type { IOrganizationConfig } from './i-organization-config.js';
 import type { IPaginationSchemeConfig } from './i-pagination-scheme-config.js';
+import type { IMultipartSettingsConfig } from './i-multipart-settings-config.js';
 import type { IQuerySettingsConfig } from './i-query-settings-config.js';
 import type { IReadmeConfig } from './i-readme-config.js';
 import type { IResourceConfig } from './i-resource-config.js';
@@ -47,6 +48,8 @@ export interface IStainlessConfig {
   readonly targets?: ITargetsConfig;
   /** How arrays and nested objects are written into query strings (F19). */
   readonly query_settings?: IQuerySettingsConfig;
+  /** How arrays are written into multipart bodies (F15, F19). */
+  readonly multipart_settings?: IMultipartSettingsConfig;
   /** Edits applied to the spec before it is validated (F5). */
   readonly openapi?: IOpenApiConfig;
   /**

@@ -81,6 +81,7 @@ export function createSdkModelModule(
     specPointerService,
     openapiModule.referenceResolverService,
     schemaDiagnosticService,
+    shared.mediaTypeChoiceService,
   );
   const endpointAccountingService = new EndpointAccountingService(
     specPointerService,
@@ -233,6 +234,7 @@ function createResourceTreeService(
       specPointerService,
       shared.schemaDiagnosticService,
     ),
+    mediaTypeChoiceService: shared.mediaTypeChoiceService,
   });
   return new ResourceTreeService(
     new ResourceTreeReportService(keyPathService),

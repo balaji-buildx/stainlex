@@ -6,18 +6,16 @@ import {
   languageNames,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiMediaType, SpecPointerService } from '@stainlex/openapi';
+import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { ICodeSnippetModel } from '../interfaces/i-code-snippet-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
-import type { IMediaTypeModel } from '../interfaces/i-media-type-model.js';
 import type { IMethodExampleModel } from '../interfaces/i-method-example-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { SecuritySchemeSourceService } from './security-scheme-source.service.js';
-import type { TargetAttributeService } from './target-attribute.service.js';
 
 /**
  * Reads the extensions an operation hands to the SDK model for a later feature to act on (F8, D31):
@@ -31,21 +29,19 @@ import type { TargetAttributeService } from './target-attribute.service.js';
  * - `x-stainless-examples` is one example or a list of them, each `{title?, request?, response?}`,
  *   `request` mapping a language to code as a snippet does. An example that is not a mapping, or a
  *   misshapen part, is `OAS/ExtensionShapeInvalid` and that part is skipped.
- * - Each request body media type is listed, with the targets its `x-stainless-only` leaves out.
- *   Media type keys begin with a letter, so the content mapping keeps the spec's order.
+ * - Each request body and success response media type is carried as `EndpointShapeService` lists
+ *   it, with the targets its `x-stainless-only` leaves out.
  * - `x-stainless-naming` is read on schemas only, by `SchemaExtensionService` (erratum 33-R1).
  */
 export class CarriedExtensionService {
   /**
    * @param specPointerService - writes the extensions' pointers.
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
-   * @param targetAttributeService - reads an `x-stainless-only` list as the targets it leaves out.
    * @param securitySchemeSourceService - resolves an operation's effective security.
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
-    private readonly targetAttributeService: TargetAttributeService,
     private readonly securitySchemeSourceService: SecuritySchemeSourceService,
   ) {}
 
@@ -83,8 +79,8 @@ export class CarriedExtensionService {
         pointerOf('x-stainless-examples'),
         context,
       ),
-      requestMediaTypes: this.listMediaTypes(endpoint.requestBody?.content ?? null),
-      responseMediaTypes: this.listMediaTypes(endpoint.successResponse?.content ?? null),
+      requestMediaTypes: endpoint.requestBody?.mediaTypes ?? [],
+      responseMediaTypes: endpoint.successResponse?.mediaTypes ?? [],
       responseStatuses: Object.keys(operation.responses ?? {}),
       securityAlternatives: this.securitySchemeSourceService.resolveEffectiveSecurity(
         operation.security,
@@ -151,23 +147,6 @@ export class CarriedExtensionService {
       requests: this.readSnippets(request, `${jsonPointer}/request`, context),
       response: response ?? null,
     };
-  }
-
-  /**
-   * Lists a request body's or success response's media types, each with the targets its
-   * `x-stainless-only` leaves out.
-   */
-  private listMediaTypes(
-    content: Readonly<Record<string, IOpenApiMediaType>> | null,
-  ): IMediaTypeModel[] {
-    return Object.entries(content ?? {}).map(([mediaType, entry]) => {
-      const only = entry['x-stainless-only'];
-      const languages =
-        only !== undefined && isJsonArray(only)
-          ? only.flatMap((language) => (typeof language === 'string' ? [language] : []))
-          : undefined;
-      return { mediaType, excludedTargets: this.targetAttributeService.readOnly(languages) };
-    });
   }
 
   /** Reports a misshapen part of a carried extension, which is skipped. */

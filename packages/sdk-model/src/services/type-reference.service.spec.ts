@@ -87,6 +87,7 @@ async function loadContext(
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,
+    isMultipartBody: false,
     casing: defaultCasing,
     reservedTypeNames: [],
     generatedTargets: ['typescript'],

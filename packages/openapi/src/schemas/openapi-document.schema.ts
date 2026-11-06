@@ -24,6 +24,7 @@ const schemaDefinition: SchemaObject = {
     $ref: { type: 'string' },
     type: { type: ['string', 'array'], items: { type: 'string' } },
     format: { type: 'string' },
+    contentMediaType: { type: 'string' },
     nullable: { type: 'boolean' },
     description: { type: 'string' },
     enum: { type: 'array' },

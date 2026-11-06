@@ -3,6 +3,7 @@ import {
   type IModelDefinition,
   type IResourceModel,
   type ISdkModel,
+  isJsonMediaType,
   isParamsField,
   isPositionalArgument,
   type TypeReference,
@@ -156,7 +157,9 @@ export class UnwritableShapeFinderService {
   /**
    * Lists what one written method cannot be written with: its own shapes, then its parameters'
    * types and its params type's nested types, then its response type's, then its tests'; and the
-   * Warnings its tests raise.
+   * Warnings its tests raise. A method whose request body is not JSON is refused
+   * (`nonJsonRequestBody`) on its own and response shapes alone: its parameters may hold a file
+   * (F15), which is neither typed nor given a test value yet, so they are not inspected.
    */
   private inspectMethod(
     ownerPath: string,
@@ -168,6 +171,13 @@ export class UnwritableShapeFinderService {
       this.parts;
     const requestScope = typePositionService.changePosition(responseScope, TypePosition.request);
     const subject = `method ${ownerPath}.${method.name}`;
+    if (method.requestMediaType !== null && !isJsonMediaType(method.requestMediaType)) {
+      const shapes = [
+        ...methodShapeService.listMethodShapes(ownerPath, method, model.casing, responseScope),
+        ...this.listResponseShapes(method, subject, responseScope),
+      ];
+      return { shapes, warnings: [] };
+    }
     const fields = method.parameters.filter(isParamsField);
     const tests = this.parts.endpointTestFileService.inspectTests(ownerPath, method, model);
     const shapes = [

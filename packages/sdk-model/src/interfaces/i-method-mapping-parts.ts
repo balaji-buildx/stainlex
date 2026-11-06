@@ -1,5 +1,6 @@
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
 import type { EndpointShapeReportService } from '../services/endpoint-shape-report.service.js';
+import type { MediaTypeChoiceService } from '../services/media-type-choice.service.js';
 import type { MethodParameterService } from '../services/method-parameter.service.js';
 import type { MethodTypeNamingService } from '../services/method-type-naming.service.js';
 import type { ResponseEnvelopeService } from '../services/response-envelope.service.js';
@@ -26,4 +27,9 @@ export interface IMethodMappingParts {
   schemaExtensionService: SchemaExtensionService;
   /** Reports the parts of a bound endpoint the SDK model drops or cannot type. */
   endpointShapeReportService: EndpointShapeReportService;
+  /**
+   * Reads each method's request encoding and response kind, raises the F15 findings about its
+   * bodies, and tells a method whose upload cannot be built.
+   */
+  mediaTypeChoiceService: MediaTypeChoiceService;
 }

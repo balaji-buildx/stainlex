@@ -44,6 +44,11 @@ export interface IOpenApiSchema {
    */
   type?: string | string[];
   format?: string;
+  /**
+   * The OpenAPI 3.1 media type of a string's content, such as `image/png`: in a multipart request
+   * body, stainlex reads such a string as a file (F15).
+   */
+  contentMediaType?: string;
   /** `true` for a 3.0 `nullable: true` and for a normalised 3.1 `[T, "null"]` (F19). */
   nullable?: boolean;
   description?: string;

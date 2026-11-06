@@ -69,6 +69,7 @@ async function typeUnion(
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,
+    isMultipartBody: false,
     casing: defaultCasing,
     reservedTypeNames: [],
     generatedTargets: ['typescript'],

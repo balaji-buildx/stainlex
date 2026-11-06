@@ -1,5 +1,11 @@
+import {
+  fieldRequestEncodings,
+  toRequestEncoding,
+  toResponseKind,
+} from '../constants/media-type-encoding.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
+import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
@@ -44,17 +50,23 @@ export class MethodBindingService {
    *   no excluded target, documented. The caller sets them from the method's config. Its
    *   deprecation is the operation's own (`deprecated` and `x-stainless-deprecation-message`); the
    *   method's `deprecated` config wins over it. It is not paginated: which methods page is
-   *   decided once the declared models exist (F13).
+   *   decided once the declared models exist (F13). Its request encoding and response kind are
+   *   read from its media types and its `streaming` block (F15). `null`, after
+   *   `Method/InvalidBinaryUpload`, when its upload cannot be built: the method is left out.
    */
   bindMethod(
     source: IMethodBindingSource,
     endpoint: IEndpoint,
     context: ISdkModelBuildContext,
-  ): IMethodModel {
+  ): IMethodModel | null {
     const { methodParameterService, methodTypeNamingService, responseEnvelopeService } =
       this.methodParts;
     const { methodTokens } = source;
     this.methodParts.endpointShapeReportService.reportSpecShapes(endpoint, context);
+    const encodings = this.readEncodings(source, endpoint);
+    if (!this.checkBodies(endpoint, encodings.requestEncoding, context)) {
+      return null;
+    }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
     const { parameters, bodyParameterName, composedModels } = methodParameters;
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
@@ -73,6 +85,7 @@ export class MethodBindingService {
       paramsObjectConstraints: methodParameters.objectConstraints,
       bodyParameterName,
       requestMediaType: endpoint.requestBody?.mediaType ?? null,
+      ...encodings,
       responseType: methodTypeNamingService.nameNestedResponse(
         responseType,
         responseTypeName,
@@ -94,6 +107,48 @@ export class MethodBindingService {
       pagination: null,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
+  }
+
+  /**
+   * Reads how the method's request body travels and what its success response is, from their media
+   * types and its `streaming` block (F14, F15).
+   */
+  private readEncodings(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+  ): Pick<IMethodModel, 'requestEncoding' | 'responseKind'> {
+    return {
+      requestEncoding: toRequestEncoding(endpoint.requestBody?.mediaType ?? null),
+      responseKind: toResponseKind(
+        endpoint.successResponse?.mediaType ?? null,
+        source.declaration.streaming !== undefined,
+      ),
+    };
+  }
+
+  /**
+   * Raises the F15 findings about an endpoint's bodies, and tells whether its upload can be built
+   * (`MediaTypeChoiceService`). A method whose upload cannot is left out, and its endpoint recorded
+   * in `leftOutEndpointKeys`, so it is not also reported as not configured.
+   *
+   * @returns `false` when the method is left out.
+   */
+  private checkBodies(
+    endpoint: IEndpoint,
+    requestEncoding: RequestEncoding | null,
+    context: ISdkModelBuildContext,
+  ): boolean {
+    const { mediaTypeChoiceService } = this.methodParts;
+    mediaTypeChoiceService.reportBodyShapes(
+      endpoint,
+      requestEncoding === RequestEncoding.binary,
+      context,
+    );
+    if (mediaTypeChoiceService.checkUpload(endpoint, context)) {
+      return true;
+    }
+    context.leftOutEndpointKeys.add(endpoint.key);
+    return false;
   }
 
   /**
@@ -201,7 +256,7 @@ export class MethodBindingService {
    * @param endpoint - the endpoint.
    * @param parameters - the parameters built for it.
    * @param composedModels - the declared models its object body composes.
-   * @returns a JSON body that yields no body parameter (properties or composed models beside
+   * @returns a JSON, multipart or form-urlencoded body that yields no body parameter (properties or composed models beside
    *   `additionalProperties`, ruling R34): a writer must refuse it rather than drop it. A body with
    *   no schema is one parameter typed `unknown` (ruling M2-Q46), and a body sent whole is one
    *   parameter, so neither is listed. Every local `$ref` is followed, so none is listed (ruling
@@ -216,8 +271,10 @@ export class MethodBindingService {
     const hasBodyFields =
       composedModels.length > 0 ||
       parameters.some((parameter) => parameter.location === ParameterLocation.body);
+    const encoding = toRequestEncoding(requestBody?.mediaType ?? null);
+    const isFieldBody = encoding !== null && fieldRequestEncodings.includes(encoding);
     return [
-      ...(requestBody?.isJson === true && !hasBodyFields
+      ...(requestBody !== null && isFieldBody && !hasBodyFields
         ? [
             {
               kind: UnmodelledShapeKind.jsonBodyWithoutFields,

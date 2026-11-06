@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
+import type { MediaTypeChoiceService } from '../services/media-type-choice.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NamingOverrideExtensionService } from '../services/naming-override-extension.service.js';
 import type { NestedTypeNamingService } from '../services/nested-type-naming.service.js';
@@ -52,4 +53,9 @@ export interface ISdkModelSharedServices {
   parameterSerialisationService: ParameterSerialisationService;
   /** Types unions and lists where each variant is written. */
   unionModelService: UnionModelService;
+  /**
+   * Chooses the media type each body travels as, reads its encoding and kind, and raises the F15
+   * findings about it.
+   */
+  mediaTypeChoiceService: MediaTypeChoiceService;
 }

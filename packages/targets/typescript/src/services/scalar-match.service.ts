@@ -47,8 +47,9 @@ export class ScalarMatchService {
     if (value.kind !== TestValueKind.scalar || value.value === null) {
       return false;
     }
+    const constraints = type.constraints ?? noValueConstraints;
     return this.listReadings(value.value, isCoerced).some((reading) =>
-      this.matchesScalar(reading, type),
+      this.matchesScalar(reading, type, constraints),
     );
   }
 
@@ -93,9 +94,17 @@ export class ScalarMatchService {
     return [text, ...numbers, ...booleans];
   }
 
-  /** Checks a scalar's JSON type against a primitive, and a string's or number's constraints. */
-  private matchesScalar(scalar: string | number | boolean, type: IPrimitiveTypeReference): boolean {
-    const constraints = type.constraints ?? noValueConstraints;
+  /**
+   * Checks a scalar's JSON type against a primitive, and a string's or number's constraints. No JSON
+   * scalar is a file (F15).
+   *
+   * @param constraints - the primitive's constraints, or none.
+   */
+  private matchesScalar(
+    scalar: string | number | boolean,
+    type: IPrimitiveTypeReference,
+    constraints: IValueConstraintsModel,
+  ): boolean {
     switch (type.primitive) {
       case PrimitiveKind.string:
         return typeof scalar === 'string' && this.matchesString(scalar, type.format, constraints);
@@ -106,6 +115,8 @@ export class ScalarMatchService {
         return typeof scalar === 'boolean';
       case PrimitiveKind.unknown:
         return true;
+      case PrimitiveKind.file:
+        return false;
     }
   }
 

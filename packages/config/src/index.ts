@@ -34,6 +34,7 @@ export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';
+export type { IMethodStreamingConfig } from './interfaces/i-method-streaming-config.js';
 export type { IPaginationSchemeConfig } from './interfaces/i-pagination-scheme-config.js';
 export type { ISecuritySchemeAuthConfig } from './interfaces/i-security-scheme-auth-config.js';
 export type { IOAuthFlowConfig } from './interfaces/i-oauth-flow-config.js';
@@ -55,6 +56,7 @@ export type { IReadmeExampleRequestsConfig } from './interfaces/i-readme-example
 export type { IResolvedEditions } from './interfaces/i-resolved-editions.js';
 export type { IResourceConfig } from './interfaces/i-resource-config.js';
 export type { IQuerySettingsConfig } from './interfaces/i-query-settings-config.js';
+export type { IMultipartSettingsConfig } from './interfaces/i-multipart-settings-config.js';
 export type { ISettingsConfig } from './interfaces/i-settings-config.js';
 export type { IStainlessConfig } from './interfaces/i-stainless-config.js';
 export type { ITransformArgsConfig } from './interfaces/i-transform-args-config.js';

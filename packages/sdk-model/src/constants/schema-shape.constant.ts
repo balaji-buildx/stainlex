@@ -70,3 +70,18 @@ export const isObjectSchema = (schema: IOpenApiSchema): boolean => {
  */
 export const isShareableSchema = (schema: IOpenApiSchema): boolean =>
   schema.properties !== undefined && isObjectSchema(schema) && schema['x-stainless-any'] !== true;
+
+/** The `format` that marks a string as raw bytes (F15). */
+export const binaryFormat = 'binary';
+
+/**
+ * Whether a schema is a file when it sits in a `multipart/form-data` body: a `type: string` with
+ * `format: binary`, or with an OpenAPI 3.1 `contentMediaType` (F15; the 3.1 rule is stainlex's,
+ * Stainless's handling of it is UNCONFIRMED).
+ *
+ * @param schema - the schema, already resolved if it was a `$ref`.
+ * @returns `true` for such a string; `false` for any other schema.
+ */
+export const isFileSchema = (schema: IOpenApiSchema): boolean =>
+  schema.type === 'string' &&
+  (schema.format === binaryFormat || schema.contentMediaType !== undefined);

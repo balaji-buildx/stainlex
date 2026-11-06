@@ -162,10 +162,23 @@ export class ResourceMappingService {
       endpoint,
       context,
     );
+    return boundMethod === null ? null : this.applyAttributes(scope, method, boundMethod, context);
+  }
+
+  /**
+   * Sets a bound method's attributes from its config: its targets, documentation and deprecation,
+   * the config's deprecation winning over the operation's.
+   */
+  private applyAttributes(
+    scope: IResourceScope,
+    method: IMethodDeclaration,
+    boundMethod: IMethodModel,
+    context: ISdkModelBuildContext,
+  ): IMethodModel {
     const attributes = this.parts.methodConfigReadService.readAttributes(
       scope,
-      declaration,
-      location,
+      method.declaration,
+      method.location,
       context,
     );
     return {

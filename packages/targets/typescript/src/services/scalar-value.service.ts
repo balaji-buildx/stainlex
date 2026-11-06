@@ -76,6 +76,7 @@ export class ScalarValueService {
    * @param primitive - the primitive kind.
    * @param name - the property, parameter or option the value is for, which a string takes as its text.
    * @returns the value.
+   * @throws UnwritableSdkModelException for a file (F15), which only a refused method holds.
    */
   deriveUnconstrained(primitive: PrimitiveKind, name: string): string | number | boolean {
     switch (primitive) {
@@ -87,6 +88,12 @@ export class ScalarValueService {
       case PrimitiveKind.string:
       case PrimitiveKind.unknown:
         return name;
+      case PrimitiveKind.file:
+        throw new UnwritableSdkModelException(
+          typescriptTarget,
+          `a test value for the file ${name}`,
+          'file uploads are not written yet (F15 (M2)); a method with one is refused as nonJsonRequestBody',
+        );
     }
   }
 
