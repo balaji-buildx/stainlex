@@ -6,6 +6,7 @@ import type { IModelBuilderParts } from './interfaces/i-model-builder-parts.js';
 import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-parts.js';
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-services.js';
+import { createSchemaModelServices } from './sdk-model-schema.module.js';
 import { BodyParameterService } from './services/body-parameter.service.js';
 import { ClientModelService } from './services/client-model.service.js';
 import { ConfigKeyOrderService } from './services/config-key-order.service.js';
@@ -36,7 +37,6 @@ import { ResourceTreeReportService } from './services/resource-tree-report.servi
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
-import { createSchemaModelServices } from './sdk-model-schema.module.js';
 import { SpecBindingService } from './services/spec-binding.service.js';
 import { SpecReachabilityService } from './services/spec-reachability.service.js';
 
@@ -49,11 +49,11 @@ import { SpecReachabilityService } from './services/spec-reachability.service.js
  *   that answers which SDK-model edition switches are on.
  * @returns the sdk-model services. All are stateless, so one instance serves the whole run.
  * @remarks
- * `KeyPathService` is constructed in `createSchemaModelServices` rather than taken from the config module, because it is
- * stateless apart from a pattern cache and the config module does not expose it. The config module's
- * key-ownership registry and unhonoured-key report serve the extension scan: one suggests a
- * misspelt name, the other decides F2's severity tier. Every stateless service is built once; most are
- * shared through `ISdkModelSharedServices`.
+ * `KeyPathService` is constructed in `createSchemaModelServices` rather than taken from the config
+ * module, because it is stateless apart from a pattern cache and the config module does not expose
+ * it. The config module's key-ownership registry and unhonoured-key report serve the extension scan:
+ * one suggests a misspelt name, the other decides F2's severity tier. Every stateless service is
+ * built once; most are shared through `ISdkModelSharedServices`.
  */
 export function createSdkModelModule(
   openapiModule: IOpenapiModule,

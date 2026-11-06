@@ -1,4 +1,5 @@
 import type { ITestValueParts } from './interfaces/i-test-value-parts.js';
+import type { ITypeServices } from './interfaces/i-type-services.js';
 import { ComposedTypeService } from './services/composed-type.service.js';
 import { IndexSignatureService } from './services/index-signature.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
@@ -35,14 +36,13 @@ import { TypeShapeService } from './services/type-shape.service.js';
  * @param typeScriptNamingService - cases property names and option labels.
  * @param nestedTypeDeclarationService - declares the namespaces of nested types.
  * @param sourceFileRendererService - writes the doc comments of models and properties.
- * @returns the type declaration service, the endpoint test file service, the type shape service and
- *   the type position service, in that order.
+ * @returns the type declaration, endpoint test file, type shape and type position services.
  */
 export function createTypeServices(
   typeScriptNamingService: TypeScriptNamingService,
   nestedTypeDeclarationService: NestedTypeDeclarationService,
   sourceFileRendererService: SourceFileRendererService,
-): [TypeDeclarationService, EndpointTestFileService, TypeShapeService, TypePositionService] {
+): ITypeServices {
   const literalTypeService = new LiteralTypeService();
   const typePositionService = new TypePositionService();
   const indexSignatureService = new IndexSignatureService();
@@ -66,22 +66,22 @@ export function createTypeServices(
     typePositionService,
     composedTypeService,
   );
-  return [
+  return {
     typeDeclarationService,
-    new EndpointTestFileService(
+    endpointTestFileService: new EndpointTestFileService(
       typeScriptNamingService,
       testValueParts.testValueFindingService,
       new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
       typePositionService,
     ),
-    new TypeShapeService(
+    typeShapeService: new TypeShapeService(
       typeDeclarationService,
       nestedTypeDeclarationService,
       composedTypeService,
       typePositionService,
     ),
     typePositionService,
-  ];
+  };
 }
 
 /**

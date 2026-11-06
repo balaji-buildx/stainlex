@@ -1,6 +1,7 @@
 import { ModelNamingService } from '@stainlex/sdk-model';
 
-import { createTypeServices } from './typescript-type.module.js';
+import type { IResourceServices } from './interfaces/i-resource-services.js';
+import type { ITypeServices } from './interfaces/i-type-services.js';
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 import type { ITypeScriptWriterParts } from './interfaces/i-typescript-writer-parts.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
@@ -8,7 +9,6 @@ import { ClientAuthHeaderService } from './services/client-auth-header.service.j
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
-import type { EndpointTestFileService } from './services/endpoint-test-file.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { NamingOverrideService } from './services/naming-override.service.js';
@@ -34,6 +34,7 @@ import { TypeScriptNamingService } from './services/typescript-naming.service.js
 import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
+import { createTypeServices } from './typescript-type.module.js';
 
 /**
  * Wires the target-typescript package: constructs its services and hands them to the composition
@@ -68,20 +69,15 @@ export function createTypescriptModule(): ITypescriptModule {
  * @param typeScriptNamingService - cases the names every writer service uses.
  * @param sourceFileRendererService - renders the declarations every file writer uses.
  * @param typeServices - the type declaration, endpoint test file, type shape and type position
- *   services, in the order `createTypeServices` returns them.
+ *   services `createTypeServices` returns.
  * @returns the writer's parts other than the formatter, which the caller supplies.
  */
 function createWriterParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
-  typeServices: [
-    TypeDeclarationService,
-    EndpointTestFileService,
-    TypeShapeService,
-    TypePositionService,
-  ],
+  typeServices: ITypeServices,
 ): Omit<ITypeScriptWriterParts, 'formatter'> {
-  const [typeDeclarationService, endpointTestFileService, typeShapeService, typePositionService] =
+  const { typeDeclarationService, endpointTestFileService, typeShapeService, typePositionService } =
     typeServices;
   const resourceServices = createResourceServices(
     typeScriptNamingService,
@@ -89,7 +85,7 @@ function createWriterParts(
     typeDeclarationService,
     typePositionService,
   );
-  const [resourceLayoutService, , resourceTypeDeclarationService] = resourceServices;
+  const { resourceLayoutService, resourceTypeDeclarationService } = resourceServices;
   return {
     clientFileService: createClientFileService(
       typeScriptNamingService,
@@ -125,23 +121,17 @@ function createWriterParts(
  * Wires the writers of the resource files and of the resource index beside the layout they share.
  *
  * @param sourceFileRendererService - renders the index file's declarations.
- * @param resourceServices - the layout, method, type declaration and resource file services, in the
- *   order `createResourceServices` returns them.
+ * @param resourceServices - the layout, method, type declaration and resource file services.
  * @returns the resource file, resource index file and resource layout services.
  */
 function createResourceFileParts(
   sourceFileRendererService: SourceFileRendererService,
-  resourceServices: [
-    ResourceLayoutService,
-    ResourceMethodService,
-    ResourceTypeDeclarationService,
-    ResourceFileService,
-  ],
+  resourceServices: IResourceServices,
 ): Pick<
   ITypeScriptWriterParts,
   'resourceFileService' | 'resourceIndexFileService' | 'resourceLayoutService'
 > {
-  const [resourceLayoutService, , resourceTypeDeclarationService, resourceFileService] =
+  const { resourceLayoutService, resourceTypeDeclarationService, resourceFileService } =
     resourceServices;
   return {
     resourceFileService,
@@ -161,22 +151,16 @@ function createResourceFileParts(
  * @param typeScriptNamingService - cases the client's names.
  * @param sourceFileRendererService - renders the client file's declarations.
  * @param typeDeclarationService - declares and writes the types the client names.
- * @param resourceServices - the layout, method, type declaration and resource file services, in
- *   the order `createResourceServices` returns them.
+ * @param resourceServices - the layout, method, type declaration and resource file services.
  * @returns the client file service.
  */
 function createClientFileService(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeDeclarationService: TypeDeclarationService,
-  resourceServices: [
-    ResourceLayoutService,
-    ResourceMethodService,
-    ResourceTypeDeclarationService,
-    ResourceFileService,
-  ],
+  resourceServices: IResourceServices,
 ): ClientFileService {
-  const [resourceLayoutService, resourceMethodService, , resourceFileService] = resourceServices;
+  const { resourceLayoutService, resourceMethodService, resourceFileService } = resourceServices;
   return new ClientFileService(
     typeScriptNamingService,
     new ClientClassService(typeScriptNamingService, typeDeclarationService, {
@@ -217,20 +201,14 @@ function createPaginationFileService(
  * @param sourceFileRendererService - renders the file's declarations.
  * @param typeDeclarationService - declares and writes the types.
  * @param typePositionService - builds the scope each type is written in.
- * @returns the layout, the method, the type declaration and the resource file services, in that
- *   order.
+ * @returns the layout, the method, the type declaration and the resource file services.
  */
 function createResourceServices(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeDeclarationService: TypeDeclarationService,
   typePositionService: TypePositionService,
-): [
-  ResourceLayoutService,
-  ResourceMethodService,
-  ResourceTypeDeclarationService,
-  ResourceFileService,
-] {
+): IResourceServices {
   const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
   const resourceMethodService = new ResourceMethodService({
     typeScriptNamingService,
@@ -245,17 +223,17 @@ function createResourceServices(
     typeDeclarationService,
     typePositionService,
   );
-  return [
+  return {
     resourceLayoutService,
     resourceMethodService,
     resourceTypeDeclarationService,
-    new ResourceFileService(
+    resourceFileService: new ResourceFileService(
       resourceLayoutService,
       resourceTypeDeclarationService,
       resourceMethodService,
       sourceFileRendererService,
     ),
-  ];
+  };
 }
 
 /**
