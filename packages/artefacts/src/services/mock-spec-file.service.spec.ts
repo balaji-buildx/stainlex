@@ -109,7 +109,7 @@ describe('MockSpecFileService', () => {
     });
   });
 
-  it('keeps readOnly on the property itself, beside its $ref and in an allOf entry beside it (ruling 6)', () => {
+  it('keeps readOnly on the property itself, beside its $ref and in an allOf entry beside it, even when the $ref target is readOnly too (ruling 6)', () => {
     const components: IJsonObject = {
       schemas: {
         Rule: {
@@ -120,7 +120,7 @@ describe('MockSpecFileService', () => {
             composed: { allOf: [{ $ref: '#/components/schemas/Id' }, { readOnly: true }] },
           },
         },
-        Id: { type: 'string' },
+        Id: { type: 'string', readOnly: true },
       },
     };
     const decorated = { ...spec, bundledDocument: { ...spec.bundledDocument, components } };
@@ -130,6 +130,7 @@ describe('MockSpecFileService', () => {
     expect(JSON.parse(content)).toMatchObject({
       components: {
         schemas: {
+          Id: { type: 'string' },
           Rule: {
             properties: {
               own: { readOnly: true },

@@ -1,3 +1,5 @@
+import type { IForbiddenAlternativesSchema } from '../interfaces/i-forbidden-alternatives-schema.js';
+import type { IForbiddenPropertySetSchema } from '../interfaces/i-forbidden-property-set-schema.js';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '../interfaces/i-openapi-schema.js';
 
 /**
@@ -23,11 +25,12 @@ const forbiddenAlternativesKeys: readonly string[] = ['anyOf', 'type', 'descript
  * all being present at once.
  *
  * @param node - the `not` schema as written.
- * @returns whether it is.
+ * @returns the narrowing.
  */
-const isForbiddenPropertySet = (node: OpenApiSchemaNode): boolean =>
+const isForbiddenPropertySet = (node: OpenApiSchemaNode): node is IForbiddenPropertySetSchema =>
   typeof node !== 'boolean' &&
-  (node.required?.length ?? 0) > 0 &&
+  node.required !== undefined &&
+  node.required.length > 0 &&
   (node.type === undefined || node.type === 'object') &&
   Object.keys(node).every((key) => forbiddenPropertySetKeys.includes(key));
 
@@ -36,13 +39,14 @@ const isForbiddenPropertySet = (node: OpenApiSchemaNode): boolean =>
  * `title` beside it.
  *
  * @param node - the `not` schema as written.
- * @returns whether it is.
+ * @returns the narrowing.
  */
-const isForbiddenAlternatives = (node: IOpenApiSchema): boolean =>
-  (node.anyOf?.length ?? 0) > 0 &&
+const isForbiddenAlternatives = (node: IOpenApiSchema): node is IForbiddenAlternativesSchema =>
+  node.anyOf !== undefined &&
+  node.anyOf.length > 0 &&
   (node.type === undefined || node.type === 'object') &&
   Object.keys(node).every((key) => forbiddenAlternativesKeys.includes(key)) &&
-  (node.anyOf ?? []).every(isForbiddenPropertySet);
+  node.anyOf.every(isForbiddenPropertySet);
 
 /**
  * Reads a `not` into the sets of properties it forbids from all being present at once (T6,
@@ -62,9 +66,7 @@ export const listForbiddenPropertySets = (node: OpenApiSchemaNode): string[][] =
     return [];
   }
   if (isForbiddenPropertySet(node)) {
-    return [node.required ?? []];
+    return [node.required];
   }
-  return isForbiddenAlternatives(node)
-    ? (node.anyOf ?? []).flatMap((entry) => listForbiddenPropertySets(entry))
-    : [];
+  return isForbiddenAlternatives(node) ? node.anyOf.map(({ required }) => required) : [];
 };

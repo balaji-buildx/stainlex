@@ -22,13 +22,17 @@ describe('listForbiddenPropertySets', () => {
     expect(listForbiddenPropertySets(not)).toEqual([['a'], ['b']]);
   });
 
-  it('does not model an anyOf with an entry that is not a forbidden set', () => {
+  it('does not model an anyOf with an entry that is not a forbidden set, though the same anyOf of sets is', () => {
+    expect(
+      listForbiddenPropertySets({ anyOf: [{ required: ['a'] }, { required: ['b'] }] }),
+    ).toEqual([['a'], ['b']]);
     expect(listForbiddenPropertySets({ anyOf: [{ required: ['a'] }, { type: 'string' }] })).toEqual(
       [],
     );
   });
 
-  it('does not model an empty anyOf, an anyOf beside required or another keyword, or a oneOf', () => {
+  it('does not model an empty anyOf, an anyOf beside required or another keyword, or a oneOf, though a bare anyOf of sets is', () => {
+    expect(listForbiddenPropertySets({ anyOf: [{ required: ['a'] }] })).toEqual([['a']]);
     expect(listForbiddenPropertySets({ anyOf: [] })).toEqual([]);
     expect(listForbiddenPropertySets({ required: ['a'], anyOf: [{ required: ['b'] }] })).toEqual(
       [],
@@ -41,7 +45,8 @@ describe('listForbiddenPropertySets', () => {
     ).toEqual([]);
   });
 
-  it('does not model a boolean or an enum', () => {
+  it('does not model a boolean or an enum, though a required set beside them is', () => {
+    expect(listForbiddenPropertySets({ required: ['a'] })).toEqual([['a']]);
     expect(listForbiddenPropertySets(true)).toEqual([]);
     expect(listForbiddenPropertySets({ enum: ['red'] })).toEqual([]);
   });
