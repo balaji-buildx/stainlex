@@ -90,7 +90,8 @@ function retrieveCalls(
 ): Pick<IWireCase, 'callReal' | 'callGenerated'> {
   return {
     callReal: (client: Anthropic) => client.models.retrieve(modelId, {}, buildOptions()),
-    callGenerated: (client: IGeneratedClient) => client.models.retrieve(modelId, buildOptions()),
+    callGenerated: (client: IGeneratedClient) =>
+      client.models.retrieve(modelId, {}, buildOptions()),
   };
 }
 

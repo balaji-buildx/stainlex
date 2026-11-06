@@ -112,6 +112,12 @@ const specYaml = [
   '        - { name: x-trace-id, in: header, schema: { type: string, nullable: true } }',
   '        - { name: x-tenant, in: header, required: true, schema: { type: string } }',
   "      responses: { '204': { description: ok } }",
+  '  /blobs:',
+  '    get:',
+  '      parameters:',
+  '        - { name: x-blob, in: header, schema: {} }',
+  '        - { name: x-meta, in: header, schema: { type: object, properties: { a: { type: string } } } }',
+  "      responses: { '204': { description: ok } }",
   '  /crumbs:',
   '    get:',
   '      parameters:',
@@ -391,6 +397,26 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     );
 
     expect(stubServer.receivedHeaders[0]).toMatchObject({ 'anthropic-beta': 'from-options' });
+  });
+
+  it('refuses a header parameter with no type or an object type, which toString() cannot send', async () => {
+    const model = await buildModel(['  $client:', '    methods:', '      blob: get /blobs']);
+
+    expect(
+      typeScriptWriter
+        .findUnwritableShapes(model)
+        .filter(({ kind }) => kind === UnwritableShapeKind.headerParameterType)
+        .map(({ owner, description }) => [owner, description]),
+    ).toEqual([
+      [
+        'F19 (M2)',
+        'method client.blob: header parameter x-blob has no type, which toString() cannot send',
+      ],
+      [
+        'F19 (M2)',
+        'method client.blob: header parameter x-meta is an object, which toString() would send as [object Object]',
+      ],
+    ]);
   });
 
   it('a cookie parameter stays refused as paramsLocation, owner F19 (phase 2)', async () => {

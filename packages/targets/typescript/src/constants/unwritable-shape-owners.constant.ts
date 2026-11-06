@@ -28,6 +28,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.excludedModelUsed]: 'F21 (M2)',
   [UnwritableShapeKind.contentSerialisedParameter]: 'F19 (M2)',
   [UnwritableShapeKind.pathParameterType]: 'F19 (M2)',
+  [UnwritableShapeKind.headerParameterType]: 'F19 (M2)',
   [UnwritableShapeKind.customResource]: 'F37 (phase 2)',
   [UnwritableShapeKind.filePathCollision]: 'F21 (M2)',
   [UnwritableShapeKind.clientMemberCollision]: 'F21 (M2)',

@@ -45,6 +45,8 @@ export enum UnwritableShapeKind {
   excludedModelUsed = 'excludedModelUsed',
   /** A query or path parameter serialised with `content` (a JSON string) instead of `style`. */
   contentSerialisedParameter = 'contentSerialisedParameter',
+  /** A header parameter whose type `toString()` cannot send: one with no type, or an object. */
+  headerParameterType = 'headerParameterType',
   /** A path parameter that is a list or an object, which no URL segment carries without a serialisation. */
   pathParameterType = 'pathParameterType',
   /** A `custom: true` resource. */

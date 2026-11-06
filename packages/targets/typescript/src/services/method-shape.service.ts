@@ -6,6 +6,8 @@ import {
   isParamsField,
   isPositionalArgument,
   ParameterLocation,
+  PrimitiveKind,
+  TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -93,6 +95,7 @@ export class MethodShapeService {
       ...this.listBodyShapes(method, shape),
       ...this.listParameterShapes(method, shape),
       ...this.listContentParameterShapes(method, shape),
+      ...this.listHeaderTypeShapes(method, shape),
       ...this.pathParameterShapeService.listPathTypeShapes(method, shape, scope),
       ...this.listLocalNameShapes(method, casing, shape),
       ...this.listDuplicateFieldShapes(method, shape),
@@ -202,6 +205,38 @@ export class MethodShapeService {
           specPointer,
         ),
       );
+  }
+
+  /**
+   * Lists the header parameters `toString()` cannot send: one with no type (`unknown` has no
+   * `toString()` to call, so the method would not compile) and an object, which it would send as
+   * `[object Object]` (P1, F19).
+   */
+  private listHeaderTypeShapes(
+    method: IMethodModel,
+    shape: MethodShapeFactory,
+  ): IUnwritableShape[] {
+    return method.parameters
+      .filter(({ location }) => location === ParameterLocation.header)
+      .flatMap(({ wireName, type, specPointer }) => {
+        const isUntyped =
+          type.kind === TypeReferenceKind.primitive && type.primitive === PrimitiveKind.unknown;
+        const isObject =
+          type.kind === TypeReferenceKind.object || type.kind === TypeReferenceKind.model;
+        if (!isUntyped && !isObject) {
+          return [];
+        }
+        const reason = isUntyped
+          ? 'has no type, which toString() cannot send'
+          : 'is an object, which toString() would send as [object Object]';
+        return [
+          shape(
+            UnwritableShapeKind.headerParameterType,
+            `header parameter ${wireName} ${reason}`,
+            specPointer,
+          ),
+        ];
+      });
   }
 
   /**
