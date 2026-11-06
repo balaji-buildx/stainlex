@@ -1,0 +1,15 @@
+fixture: serialisation
+description: 'F19 contract 3: a boolean is true or false and a date is ISO 8601.'
+client: {}
+routes:
+  - method: GET
+    path: /items
+    responses: [{ action: respond, status: 200, body: { id: i1, name: n1, status: active } }]
+calls:
+  - { target: items.list, args: { active: true, since: '2026-01-02T03:04:05Z' }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /items, rawQuery: 'active=true&since=2026-01-02T03%3A04%3A05Z' }
+  outcomes: [{ result: { id: i1, name: n1, status: active } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

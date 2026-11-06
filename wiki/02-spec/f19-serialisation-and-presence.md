@@ -226,3 +226,30 @@ A declared model and a normalizer-V2 shared type are typed for both sides of the
   - a nested array is flattened under `repeat` and written `k[][]=b` under `brackets`.
 - **Review Focus 4, reworded.** For a default config the requests are semantically identical (the decoded pairs are equal), not byte-identical: a space is `%20` where it was `+`, and `!'()~` are now sent literally.
 - **Fix round 1 (ruling OD-18).** Under the `brackets` array format, a `[]` name loses the brackets from its wire name only when its value is always an array. That is read from the resolved schema, so a `$ref` to an array component counts. A union counts only when every non-null variant is an array. Any other bracket-named parameter keeps its wire name exactly as the spec writes it, still with the `Parameter/NameHasBrackets` Note, so a string `ids[]` sends `ids[]=x`. `Parameter/MissingBrackets` uses the same reading. `positional_params` names a parameter as the spec writes it (`ids[]`) under every format. A bare `ids` beside an array `ids[]` under `brackets` gives two fields named `ids`, which the TypeScript writer refuses as `duplicateParamsField` (UNCONFIRMED corner).
+
+**2026-11-07 (M2a task 52, M2-Q18, D79): acceptance 5's strict half does not apply to TypeScript.**
+Acceptance 5 reads "in strict mode it raises the response-validation error". TypeScript has no runtime
+validation (per-language surface above; F20 policy rule 5 and appendix D), so no strict mode exists to test
+there. Only the lenient half is tested: a response missing a required field is the result as sent, with no
+error (`f19-acceptance-5`). The strict half stays in the contract for the languages that validate; it is
+tested when the first of them lands.
+
+**2026-11-07 (M2a task 52): M2a status.** The conformance suite's `serialisation` row has thirteen scenarios
+over two fixtures (`serialisation`, default formats; `serialisation-repeat-dots`, `repeat` and `dots`), and
+all pass against the TypeScript target:
+- **Acceptance 1 to 5.** `1-a` and `1-b` pin the exact raw query (`ids=a%2Cb&filter%5Bstatus%5D=open`, then
+  `ids=a&ids=b&filter.status=open`). `2-a` and `2-b` pin an omitted and a `null` `nickname` in the body.
+  `3-a` and `3-b` pin an unsent default and a sent `x-stainless-useDefault` default (`limit=10`). `4` returns
+  an enum value outside the spec as sent. `5` is the lenient half only (above).
+- **Beyond the acceptance list.** A boolean and an ISO 8601 date in a query; a `null` query value sent as
+  `cursor=` beside an omitted `limit` that is not sent (PR-1, D80); a header parameter, overridden by a
+  request-option header; an `x-stainless-const` field filled with no argument; an undeclared response
+  field kept.
+- **Formats.** `comma`, `repeat`, `indices` and `brackets` arrays and `brackets` and `dots` nesting are
+  honoured (tasks 47 and 48); `indices` and `brackets` are proved by the runtime's own tests, not a fixture.
+- **Header parameters** are written and sent (task 49). **Rulings.** M2-Q40 (task 51): a `readOnly` or
+  `writeOnly` property of a shared declared model is one type, written optional. M2-Q46 (task 50): a schema-less
+  JSON body becomes `unknown`, and a `content: application/json` query parameter is sent JSON-stringified.
+- **Still refused or open.** Cookie parameters (phase 2), ruling R34's bodies (`jsonBodyWithoutFields` with
+  properties beside `additionalProperties`; phase 2), and `pathParameterType` (a list or object path
+  parameter, M2). Which of these Stainless supports is UNCONFIRMED (D38).

@@ -1,0 +1,15 @@
+fixture: serialisation
+description: 'F19 acceptance 2: an omitted nickname is absent from the body.'
+client: {}
+routes:
+  - method: PATCH
+    path: /items/i1
+    responses: [{ action: respond, status: 200, body: { id: i1, name: n1, status: active } }]
+calls:
+  - { target: items.update, args: { item_id: i1, name: n1 }, mode: await }
+expect:
+  requests:
+    - { method: PATCH, path: /items/i1, rawQuery: '', body: { json: { name: n1 } } }
+  outcomes: [{ result: { id: i1, name: n1, status: active } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

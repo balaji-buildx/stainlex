@@ -1,0 +1,15 @@
+fixture: serialisation
+description: 'F19 contract 6: an x-stainless-const field is filled in and needs no argument.'
+client: {}
+routes:
+  - method: POST
+    path: /items
+    responses: [{ action: respond, status: 200, body: { id: i1, name: n1, status: active } }]
+calls:
+  - { target: items.issue, args: { name: n1 }, mode: await }
+expect:
+  requests:
+    - { method: POST, path: /items, rawQuery: '', body: { json: { kind: token, name: n1 } } }
+  outcomes: [{ result: { id: i1, name: n1, status: active } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

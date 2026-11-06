@@ -89,11 +89,11 @@ later is in §2 and on each feature page's **M1b status** note.
 
 ## 2. Phase 1 · M2 — runtime contract and the TypeScript target
 
-- [ ] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
+- [x] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
   (ruling F-d), but not inside a declared model used in a request, nor consistently inside a
   normalizer-V2 shared type used on both sides of the wire (M1a fix wave, I4); and sent defaults
   (`x-stainless-useDefault`) on declared-model and composed types are not checked against the model,
-  so an enum model's default is sent unchecked.
+  so an enum model's default is sent unchecked. **Done 2026-11-07 (M2a task 51, M2-Q40; F19 dated note).**
 - [ ] F19 (M2, ruling P10-a): a path parameter that is a list, an object, a list or object model, or a
   union with such a variant, refused as `pathParameterType`.
 - [ ] F19 (M2, D5 concern 3, 2026-11-06): a `+json` request body such as `application/scim+json` is sent
@@ -145,14 +145,16 @@ later is in §2 and on each feature page's **M1b status** note.
   `force_params_generation`, which is read but writes nothing (36-R1).
 - [ ] F35: a scalar composition that only a request body composes is not recorded by the test-value
   render (P5 fix, round 3).
-- [ ] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
+- [x] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
   `Config/NotYetHonoured` since M1b task 38; and a query parameter serialised with `content` instead of `style`,
   refused as `contentSerialisedParameter` (a path parameter too, since the M1b final fix wave). Since M1b task 40: a JSON body with no schema, or with properties or
   composed models beside `additionalProperties` (ruling R34), refused as `jsonBodyWithoutFields`; and the
   whole-body and positional forms themselves, which are UNCONFIRMED (ruling M48).
   **2026-11-07 (M2a tasks 47 and 48):** the `query_settings` part is done. `repeat`, `indices` and `dots` are
   honoured, with no `Config/NotYetHonoured`, and the runtime's encoder sends every format (F19 dated note). The
-  `content`-serialised and `jsonBodyWithoutFields` parts stay open.
+  `content`-serialised and `jsonBodyWithoutFields` parts stay open: ruling R34's bodies, cookie parameters and
+  `pathParameterType` remain open, owner phase 2 (R34, cookies) and M2 (`pathParameterType`). **2026-11-07 (M2a task 52):**
+  the F19 acceptance 1 to 5 scenarios and the contract scenarios pass (`f19-*`); the row is ticked for the formats.
 - [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media
   type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`
