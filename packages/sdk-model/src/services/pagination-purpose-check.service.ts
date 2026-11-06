@@ -196,7 +196,15 @@ export class PaginationPurposeCheckService {
       });
   }
 
-  /** Builds one Error finding. */
+  /**
+   * Builds one Error finding.
+   *
+   * @param code - the finding's catalogue code.
+   * @param keyTokens - the config key it is located at.
+   * @param message - what is wrong.
+   * @param fix - how to fix it, or `null` for no advice.
+   * @returns the finding, severity Error.
+   */
   private toFinding(
     code: string,
     keyTokens: readonly string[],

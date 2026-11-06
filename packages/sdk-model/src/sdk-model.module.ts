@@ -26,6 +26,7 @@ import { ModelExtensionService } from './services/model-extension.service.js';
 import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelRecommendationService } from './services/model-recommendation.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
+import { PageAliasService } from './services/page-alias.service.js';
 import { PaginationMatchService } from './services/pagination-match.service.js';
 import { PaginationPurposeCheckService } from './services/pagination-purpose-check.service.js';
 import { PaginationSchemeService } from './services/pagination-scheme.service.js';
@@ -107,7 +108,7 @@ export function createSdkModelModule(
     ),
     paginationService: new PaginationService(
       new PaginationMatchService(),
-      modelNamingService,
+      new PageAliasService(modelNamingService),
       keyPathService,
     ),
     parameterSerialisationService: shared.parameterSerialisationService,

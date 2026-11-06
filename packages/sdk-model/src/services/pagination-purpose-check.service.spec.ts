@@ -108,7 +108,7 @@ describe('PaginationPurposeCheckService: Pagination/MissingProperty (F13)', () =
     expect(findings[0]?.[3]).toContain('items');
   });
 
-  it('a scheme with neither fragment is located at the scheme, one finding per missing purpose', async () => {
+  it('a scheme with neither fragment is located at the scheme, one finding per missing purpose, naming each', async () => {
     const findings = await findPurposeFindings(['  - name: cursor_page', '    type: cursor']);
 
     expect(findings.map(([code, , keyPath]) => [code, keyPath])).toEqual([
@@ -116,5 +116,31 @@ describe('PaginationPurposeCheckService: Pagination/MissingProperty (F13)', () =
       ['Pagination/MissingProperty', 'pagination[0]'],
       ['Pagination/MissingProperty', 'pagination[0]'],
     ]);
+    expect(
+      findings.map(([, , , message]) =>
+        ['items', 'next_cursor_param', 'next_cursor_field'].map((purpose) =>
+          message.includes(purpose),
+        ),
+      ),
+    ).toEqual([
+      [true, false, false],
+      [false, true, false],
+      [false, false, true],
+    ]);
+  });
+
+  it('a request purpose missing from a scheme with no request is located at the scheme, not at a request key it does not have', async () => {
+    const findings = await findPurposeFindings([
+      '  - name: cursor_page',
+      '    type: cursor',
+      '    response:',
+      '      data: { type: array, x-stainless-pagination-property: { purpose: items } }',
+      '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }',
+    ]);
+
+    expect(findings.map(([code, , keyPath]) => [code, keyPath])).toEqual([
+      ['Pagination/MissingProperty', 'pagination[0]'],
+    ]);
+    expect(findings[0]?.[3]).toContain('next_cursor_param');
   });
 });

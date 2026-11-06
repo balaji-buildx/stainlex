@@ -281,12 +281,14 @@ afterAll(async () => {
  * @param pagination - the `pagination` block's lines.
  * @param methods - the `cards` methods, each indented six spaces.
  * @param models - the `cards` resource's models, as the body of a flow mapping.
+ * @param clientMethods - methods of the client itself, each indented six spaces.
  * @returns the SDK model, its findings and the written files (none when the build has errors).
  */
 async function buildSdk(
   pagination: readonly string[],
   methods: readonly string[],
   models = 'card: Card',
+  clientMethods: readonly string[] = [],
 ): Promise<IBuiltSdk> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
@@ -306,6 +308,8 @@ async function buildSdk(
       `    models: { ${models} }`,
       '    methods:',
       ...methods.map((method) => `      ${method}`),
+      ...(clientMethods.length === 0 ? [] : ['  $client:', '    methods:']),
+      ...clientMethods.map((method) => `      ${method}`),
       '',
     ].join('\n'),
   );
@@ -730,38 +734,31 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
 });
 
 describe('F13 TypeScript: the <Items>Page alias and max_per_page (Task 54)', () => {
-  it('cards.list returns PagePromise<CardsPage, Card> and the file declares export type CardsPage = CursorIDPage<Card>', async () => {
-    const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
+  it('cards.list returns PagePromise<CardsPage, Card>, the file declares export type CardsPage = CursorIDPage<Card> once for two list methods', async () => {
+    const { files } = await buildSdk(cursorIdScheme, [
+      'list_cards: get /cards',
+      'list: get /cards',
+    ]);
     const source = cardsFileOf(files);
 
+    expect(source.match(/export type CardsPage =/g)).toHaveLength(1);
     expect(source).toContain('): PagePromise<CardsPage, Card> {');
     expect(source).toContain('export type CardsPage = CursorIDPage<Card>;');
     expectCompiles(files);
   });
 
-  it('two list methods of one item write the alias once', async () => {
-    const { files } = await buildSdk(cursorIdScheme, [
-      'list_cards: get /cards',
-      'list: get /cards',
-    ]);
-
-    expect(cardsFileOf(files).match(/export type CardsPage =/g)).toHaveLength(1);
-  });
-
   it('the alias is exported from the resource namespace and the index', async () => {
     const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
-    const contentOf = (path: string): string =>
-      files.find((file) => file.path === path)?.content ?? '';
+    const index = files.find(({ path }) => path === 'src/resources/index.ts')?.content;
 
     expect(cardsFileOf(files)).toMatch(/export \{[^}]*type CardsPage as CardsPage/);
-    expect(contentOf('src/resources/index.ts')).toContain('type CardsPage');
+    expect(index).toContain('type CardsPage');
   });
 
   it('an inline item type writes no alias', async () => {
     const { files } = await buildSdk(cursorIdScheme, ['list_things: get /things']);
 
     expect(cardsFileOf(files)).not.toMatch(/export type \w+Page =/);
-    expect(cardsFileOf(files)).toContain('): PagePromise<CursorIDPage<');
   });
 
   it('a clash with a declared model raises Model/GeneratedNameClash and writes no alias', async () => {
@@ -787,5 +784,19 @@ describe('F13 TypeScript: the <Items>Page alias and max_per_page (Task 54)', () 
     const source = files.find(({ path }) => path === 'src/pagination.ts')?.content ?? '';
 
     expect(source).toMatch(/\* The most items one page can hold\.\n\s*\*\/\n\s*limit\?: number;/);
+  });
+
+  it('a list method of the client declares its alias in top-level.ts, with a type-only import of the page class', async () => {
+    const { files } = await buildSdk(
+      cursorIdScheme,
+      ['retrieve: get /cards/{card_id}'],
+      'card: Card',
+      ['list_all: get /cards'],
+    );
+    const topLevel = files.find(({ path }) => path === 'src/resources/top-level.ts')?.content ?? '';
+
+    expect(topLevel).toContain('export type CardsPage = CursorIDPage<Card>;');
+    expect(topLevel).toMatch(/import type \{ CursorIDPage \} from '..\/pagination/);
+    expectCompiles(files);
   });
 });

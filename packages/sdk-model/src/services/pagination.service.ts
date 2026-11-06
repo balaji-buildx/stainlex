@@ -10,10 +10,8 @@ import type { IPaginationScope } from '../interfaces/i-pagination-scope.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
-import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
-import type { ModelNamingService } from './model-naming.service.js';
+import type { PageAliasService } from './page-alias.service.js';
 import type { PaginationMatchService } from './pagination-match.service.js';
-import type { TypeReference } from '../interfaces/i-type-reference.js';
 
 /** The method name matched automatically, and the prefix of the others (F13, research row 15). */
 const listMethodName = 'list';
@@ -38,24 +36,20 @@ const clientResourceTokens: readonly string[] = ['resources', '$client'];
  *   raises `Pagination/NotConfigured` (Note) once per build, and one with `paginated` set raises
  *   `Method/PaginatedWithoutMatchingScheme`. When the Note fires is UNCONFIRMED (D38): its
  *   catalogue entry says only that no pagination is configured.
- * - A method whose item is a declared model also gets a page alias (`hasPageAlias`), unless the
- *   alias name is one a declared model or an inferred type already has: `Model/GeneratedNameClash`
- *   (Error, UNCONFIRMED trigger) at the method, and no alias.
- * - One alias name stands for one scheme: the first scheme to claim `CardsPage` keeps it, and a
- *   method paged by another scheme of the same item has no alias (UNCONFIRMED: a resource with
- *   several schemes for one item is not in the observed SDKs).
+ * - A method whose item is a declared model also gets a page alias, decided by
+ *   `PageAliasService`.
  * - `paginated` comes from the method's config entry, else from its operation's
  *   `x-stainless-method`. An alias takes its target's page.
  */
 export class PaginationService {
   /**
    * @param paginationMatchService - tells whether a scheme fits a method.
-   * @param modelNamingService - names each method's page alias.
+   * @param pageAliasService - decides each paginated method's page alias.
    * @param keyPathService - writes the config key paths findings are located at.
    */
   constructor(
     private readonly paginationMatchService: PaginationMatchService,
-    private readonly modelNamingService: ModelNamingService,
+    private readonly pageAliasService: PageAliasService,
     private readonly keyPathService: KeyPathService,
   ) {}
 
@@ -148,9 +142,13 @@ export class PaginationService {
     if (this.reportUnwrapped(method, declaration, scope)) {
       return null;
     }
-    return typeof paginated === 'string'
-      ? this.decidePinned(method, paginated, declaration, scope)
-      : this.decideMatched(method, declaration, scope);
+    const choice =
+      typeof paginated === 'string'
+        ? this.decidePinned(method, paginated, declaration, scope)
+        : this.decideMatched(method, declaration, scope);
+    return choice === null
+      ? null
+      : this.pageAliasService.buildPagination(choice, resourceTokens, declaration, scope);
   }
 
   /**
@@ -200,12 +198,10 @@ export class PaginationService {
     method: IMethodModel,
     declaration: IPaginationDeclaration,
     scope: IPaginationScope,
-  ): IMethodPaginationModel | null {
+  ): Pick<IMethodPaginationModel, 'schemeName' | 'itemType'> | null {
     const fitting = scope.schemes.flatMap((scheme) => {
       const itemType = this.paginationMatchService.matchItemType(method, scheme, scope.models);
-      return itemType === null
-        ? []
-        : [this.toPagination(scheme.name, itemType, declaration, scope)];
+      return itemType === null ? [] : [{ schemeName: scheme.name, itemType }];
     });
     const [first] = fitting;
     if (fitting.length > 1) {
@@ -233,7 +229,7 @@ export class PaginationService {
     schemeName: string,
     declaration: IPaginationDeclaration,
     scope: IPaginationScope,
-  ): IMethodPaginationModel | null {
+  ): Pick<IMethodPaginationModel, 'schemeName' | 'itemType'> | null {
     const scheme = scope.schemes.find(({ name }) => name === schemeName);
     const itemType =
       scheme === undefined
@@ -248,39 +244,7 @@ export class PaginationService {
       );
       return null;
     }
-    return this.toPagination(schemeName, itemType, declaration, scope);
-  }
-
-  /**
-   * Builds a method's page, deciding its alias: written when the item is a declared model and the
-   * alias name is free, else `Model/GeneratedNameClash` (Error) and none.
-   */
-  private toPagination(
-    schemeName: string,
-    itemType: TypeReference,
-    declaration: IPaginationDeclaration,
-    scope: IPaginationScope,
-  ): IMethodPaginationModel {
-    const { context } = scope;
-    if (itemType.kind !== TypeReferenceKind.model) {
-      return { schemeName, itemType, hasPageAlias: false };
-    }
-    const aliasName = this.modelNamingService.resolvePageAliasName(itemType.name, context.casing);
-    const isClash =
-      context.declaredModelNames.has(aliasName) || context.claimedTypeNames.has(aliasName);
-    if (isClash) {
-      context.collector.add({
-        code: 'Model/GeneratedNameClash',
-        severity: DiagnosticSeverity.error,
-        message: `The page alias of this method is named ${aliasName}, which a declared model or an inferred type already is, so it is not written.`,
-        location: declaration.methodLocation,
-        target: null,
-        fix: 'Rename the model or the type that has the name.',
-      });
-    }
-    const aliasScheme = scope.pageAliasSchemes.get(aliasName) ?? schemeName;
-    scope.pageAliasSchemes.set(aliasName, aliasScheme);
-    return { schemeName, itemType, hasPageAlias: !isClash && aliasScheme === schemeName };
+    return { schemeName, itemType };
   }
 
   /** Reports a method that would page when no scheme is configured. */
