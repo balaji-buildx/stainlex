@@ -17,6 +17,9 @@ export interface IDriverInput {
   fixtureHostSuffix: string;
   /** The client's constructor options by neutral name, exactly as the scenario states them. */
   clientOptions: Record<string, JsonValue>;
-  /** The calls, run in order, exactly as the scenario states them. */
+  /**
+   * The calls, run in order, as the scenario states them, except that each file argument is
+   * `{ $file: { path, name, type, source } }`, `path` naming the file the runner wrote (M2b task 64).
+   */
   calls: IScenarioCall[];
 }

@@ -1,4 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCalls } from './call-runner';
 import { ErrorKind } from './error-kind';
@@ -6,6 +11,15 @@ import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
 import type { IJsonObject } from './interfaces/i-json-value';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
+
+/** The run's folder, where `downloadToFile` writes `download.bin`; removed after the spec. */
+const runDirectory = mkdtempSync(join(tmpdir(), 'stainlex-driver-run-'));
+/** The byte cycle's modulus: byte `i` of the cycle is `i mod 251`, as the harness defines it. */
+const byteCycleModulus = 251;
+
+afterAll(() => {
+  rmSync(runDirectory, { recursive: true, force: true });
+});
 
 /** The arguments of every SDK method call, in call order. */
 let receivedArguments: unknown[][];
@@ -140,6 +154,7 @@ describe('runCalls', () => {
         retrieveCall({ requestOptions: { max_retries: 0 } }),
         retrieveCall({ target: 'cards.retrieve', args: { account_id: 'acc_1', page_size: 2 } }),
       ]),
+      runDirectory,
     );
 
     expect(receivedOptions).toEqual([{ apiKey: 'k' }]);
@@ -154,20 +169,30 @@ describe('runCalls', () => {
   });
 
   it('calls the method on its owning resource', async () => {
-    await runCalls({ default: Acme }, nameMap, inputOf([retrieveCall()]));
+    await runCalls({ default: Acme }, nameMap, inputOf([retrieveCall()]), runDirectory);
 
     expect(receivedOwners).toEqual([builtAccounts]);
     expect(receivedOwners[0]).toBe(builtAccounts);
   });
 
   it('an awaited undefined is reported as null', async () => {
-    const report = await runCalls({ default: AcmeEmpty }, nameMap, inputOf([retrieveCall()]));
+    const report = await runCalls(
+      { default: AcmeEmpty },
+      nameMap,
+      inputOf([retrieveCall()]),
+      runDirectory,
+    );
 
     expect(report.outcomes).toEqual([{ result: null }]);
   });
 
   it('a rejected call is an error outcome, classified by kind', async () => {
-    const report = await runCalls({ default: AcmeFailing }, nameMap, inputOf([retrieveCall()]));
+    const report = await runCalls(
+      { default: AcmeFailing },
+      nameMap,
+      inputOf([retrieveCall()]),
+      runDirectory,
+    );
 
     expect(report.outcomes).toEqual([
       {
@@ -187,6 +212,7 @@ describe('runCalls', () => {
       { default: AcmeMissingKey },
       nameMap,
       inputOf([retrieveCall(), retrieveCall({ target: 'cards.retrieve' })]),
+      runDirectory,
     );
     const error = {
       kind: ErrorKind.client,
@@ -205,6 +231,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ target: 'accounts.nope' })]),
+      runDirectory,
     );
 
     expect(report.faults).toEqual(["call 0: unknown target 'accounts.nope'"]);
@@ -217,6 +244,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ target: 'accounts.nope' }), retrieveCall()]),
+      runDirectory,
     );
 
     expect(report.outcomes).toEqual([{}, { result: accountResult }]);
@@ -228,6 +256,7 @@ describe('runCalls', () => {
       { default: Acme },
       { ...nameMap, methods: [{ ...accountsRetrieve, memberPath: ['accounts', 'missing'] }] },
       inputOf([retrieveCall()]),
+      runDirectory,
     );
 
     expect(report.faults).toEqual([
@@ -241,6 +270,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ requestOptions: { retries: 1 } })]),
+      runDirectory,
     );
 
     expect(report.faults).toEqual(["call 0: unknown request option 'retries'"]);
@@ -253,6 +283,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall()], { api_key: 'k', region: 'eu' }),
+      runDirectory,
     );
 
     expect(report).toEqual({ outcomes: [{}], faults: ["unknown client option 'region'"] });
@@ -264,6 +295,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ mode: 'stream' })]),
+      runDirectory,
     );
 
     expect(report.faults).toEqual(["call 0: mode 'stream' is not available in this driver"]);
@@ -326,6 +358,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'iterateAll' })]),
+      runDirectory,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
@@ -340,6 +373,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'pages' })]),
+      runDirectory,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [[1, 2], [3]] }], faults: [] });
@@ -369,6 +403,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'abortAfterMs', abortAfterMs: 20 })]),
+      runDirectory,
     );
 
     expect(signals[0]?.aborted).toBe(true);
@@ -391,6 +426,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'concurrent', concurrency: 3 })]),
+      runDirectory,
     );
 
     expect(mostInFlight).toBe(3);
@@ -414,6 +450,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'withResponse' })]),
+      runDirectory,
     );
 
     expect(report.outcomes).toEqual([
@@ -428,6 +465,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'withResponse' })]),
+      runDirectory,
     );
 
     expect(report.faults).toEqual(['call 0: withResponse is not available on this SDK']);
@@ -441,6 +479,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'withResponse' })]),
+      runDirectory,
     );
     await turnEventLoop();
 
@@ -460,6 +499,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'withResponse', requestOptions: { max_retries: 0 } })]),
+      runDirectory,
     );
 
     expect(receivedArguments).toEqual([['acc_1', { maxRetries: 0 }]]);
@@ -473,6 +513,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'iterateAll' })]),
+      runDirectory,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
@@ -485,6 +526,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'iterateAll' })]),
+      runDirectory,
     );
 
     expect(report.outcomes[0]?.error?.className).toBe('TypeError');
@@ -495,7 +537,12 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
     ['abortAfterMs', 'call 0: mode abortAfterMs needs abortAfterMs'],
     ['concurrent', 'call 0: mode concurrent needs concurrency'],
   ])('mode %s without its number is a fault, and no method runs', async (mode, fault) => {
-    const report = await runCalls({ default: Acme }, nameMap, inputOf([retrieveCall({ mode })]));
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      inputOf([retrieveCall({ mode })]),
+      runDirectory,
+    );
 
     expect(report).toEqual({ outcomes: [{}], faults: [fault] });
     expect(receivedArguments).toEqual([]);
@@ -519,6 +566,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
           requestOptions: { max_retries: 0 },
         }),
       ]),
+      runDirectory,
     );
 
     const [first, second] = receivedArguments;
@@ -564,6 +612,7 @@ describe('runCalls, the consumeStream mode', () => {
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'consumeStream' })]),
+      runDirectory,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
@@ -577,6 +626,7 @@ describe('runCalls, the consumeStream mode', () => {
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'consumeStream', breakAfter: 1 })]),
+      runDirectory,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [1] }], faults: [] });
@@ -594,6 +644,7 @@ describe('runCalls, the consumeStream mode', () => {
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'consumeStream' })]),
+      runDirectory,
     );
 
     expect(report.outcomes[0]?.error?.className).toBe('TypeError');
@@ -606,11 +657,136 @@ describe('runCalls, the consumeStream mode', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ mode: 'consumeStream' })]),
+      runDirectory,
     );
 
     expect(report).toEqual({
       outcomes: [{}],
       faults: ['call 0: the call did not return something to iterate'],
+    });
+  });
+});
+
+/**
+ * Builds the byte cycle of a length, as the harness's `createByteCycle` does: byte `i` is `i mod 251`.
+ *
+ * @param length - how many bytes.
+ * @returns the bytes.
+ */
+function byteCycleOf(length: number): Uint8Array {
+  return Uint8Array.from({ length }, (_, index) => index % byteCycleModulus);
+}
+
+/**
+ * Builds a response whose body is the byte cycle of `length`, in 16 KiB chunks, and records whether
+ * the body was cancelled.
+ *
+ * @param length - the body's length.
+ * @param cancelled - receives one entry when the body is cancelled.
+ * @returns the response.
+ */
+function cycleResponse(length: number, cancelled: string[] = []): Response {
+  const bytes = byteCycleOf(length);
+  let offset = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull: (controller): void => {
+      if (offset >= bytes.byteLength) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(bytes.slice(offset, offset + 16_384));
+      offset += 16_384;
+    },
+    cancel: (): void => {
+      cancelled.push('cancelled');
+    },
+  });
+  return new Response(body);
+}
+
+/**
+ * Keeps the `signal` of a call's request options, its last argument.
+ *
+ * @param args - the arguments the SDK method was called with.
+ * @param signals - receives the signal, when there is one.
+ */
+function recordSignal(args: unknown[], signals: AbortSignal[]): void {
+  const options = args[args.length - 1];
+  if (typeof options === 'object' && options !== null && 'signal' in options) {
+    const { signal } = options;
+    if (signal instanceof AbortSignal) {
+      signals.push(signal);
+    }
+  }
+}
+
+/**
+ * Hashes bytes.
+ *
+ * @param bytes - the bytes.
+ * @returns the lower-case hex SHA-256.
+ */
+function sha256Of(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+describe('runCalls, the downloadToFile mode', () => {
+  it("downloadToFile readBytes 65536 returns 65536 and the cycle's hash", async () => {
+    const cancelled: string[] = [];
+    const signals: AbortSignal[] = [];
+    const client = clientWith((...args: unknown[]) => {
+      recordSignal(args, signals);
+      return Promise.resolve(cycleResponse(1_048_576, cancelled));
+    });
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'downloadToFile', readBytes: 65_536 })]),
+      runDirectory,
+    );
+
+    const written = readFileSync(join(runDirectory, 'download.bin'));
+    expect(report).toEqual({
+      outcomes: [{ result: { bytesWritten: 65_536, sha256: sha256Of(byteCycleOf(65_536)) } }],
+      faults: [],
+    });
+    expect(written.byteLength).toBe(65_536);
+    expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+    expect(cancelled).toEqual(['cancelled']);
+  });
+
+  it('downloadToFile without readBytes writes the whole body and does not abort (extra)', async () => {
+    const signals: AbortSignal[] = [];
+    const client = clientWith((...args: unknown[]) => {
+      recordSignal(args, signals);
+      return Promise.resolve(cycleResponse(40_000));
+    });
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'downloadToFile' })]),
+      runDirectory,
+    );
+
+    expect(report.outcomes).toEqual([
+      { result: { bytesWritten: 40_000, sha256: sha256Of(byteCycleOf(40_000)) } },
+    ]);
+    expect(signals.map((signal) => signal.aborted)).toEqual([false]);
+  });
+
+  it('downloadToFile over something that is not a Response is a fault (extra)', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'downloadToFile' })]),
+      runDirectory,
+    );
+
+    expect(report).toEqual({
+      outcomes: [{}],
+      faults: ['call 0: the call did not return a Response with a body'],
     });
   });
 });

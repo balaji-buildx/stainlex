@@ -1,12 +1,5 @@
-import {
-  createServer,
-  type IncomingMessage,
-  type OutgoingHttpHeaders,
-  type Server,
-  type ServerResponse,
-} from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
-import { text } from 'node:stream/consumers';
 
 import {
   scriptedServerHost,
@@ -23,6 +16,8 @@ import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-hand
 import type { IScriptedServerSession } from '../interfaces/i-scripted-server-session.js';
 import type { IMonotonicClock } from '../ports/monotonic-clock.port.js';
 import type { IScriptedServer } from '../ports/scripted-server.port.js';
+import type { RequestBodyService } from './request-body.service.js';
+import type { ScriptedResponseWriterService } from './scripted-response-writer.service.js';
 
 /** What a request with no scripted response left is answered with. */
 const unmatchedResponse: IScriptedResponse = {
@@ -45,8 +40,15 @@ const unmatchedResponse: IScriptedResponse = {
 export class NodeScriptedServer implements IScriptedServer {
   /**
    * @param monotonicClock - stamps each request's arrival.
+   * @param requestBodyService - reads each body into its text, size, hash and multipart parts.
+   * @param scriptedResponseWriterService - writes the `respond`, `delayHeaders` and `binary` answers,
+   *   and the headers of every answer.
    */
-  constructor(private readonly monotonicClock: IMonotonicClock) {}
+  constructor(
+    private readonly monotonicClock: IMonotonicClock,
+    private readonly requestBodyService: RequestBodyService,
+    private readonly scriptedResponseWriterService: ScriptedResponseWriterService,
+  ) {}
 
   /**
    * Starts a server on `127.0.0.1:0` for the given routes.
@@ -104,9 +106,10 @@ export class NodeScriptedServer implements IScriptedServer {
     const recordedRequest = this.toRecordedRequest(session, request, receivedAtMs, isUnmatched);
     const slot = session.recordedRequests.push(recordedRequest) - 1;
     // A client that aborts mid-body leaves nothing to answer; its request stays logged, body empty.
-    void text(request).then(
-      (body) => {
-        session.recordedRequests[slot] = { ...recordedRequest, body };
+    // A multipart body that does not parse is not a rejection: it records `parts: null`.
+    void this.requestBodyService.readRecordedBody(request).then(
+      (recordedBody) => {
+        session.recordedRequests[slot] = { ...recordedRequest, ...recordedBody };
         this.answer(session, slot, response, scriptedResponse ?? unmatchedResponse);
       },
       () => undefined,
@@ -165,7 +168,7 @@ export class NodeScriptedServer implements IScriptedServer {
       method: request.method ?? '',
       path,
       rawQuery,
-      body: '',
+      ...this.requestBodyService.emptyBody,
       headers,
       receivedAtMs,
       connectionIndex: session.connectionIndexBySocket.get(request.socket) ?? -1,
@@ -222,8 +225,11 @@ export class NodeScriptedServer implements IScriptedServer {
       case ScriptedAction.chunks:
         this.writeChunks(session, slot, response, scriptedResponse);
         return;
+      case ScriptedAction.binary:
+        void this.scriptedResponseWriterService.writeBinary(response, scriptedResponse);
+        return;
       case ScriptedAction.respond:
-        this.writeResponse(response, scriptedResponse);
+        this.scriptedResponseWriterService.writeResponse(response, scriptedResponse);
     }
   }
 
@@ -241,49 +247,9 @@ export class NodeScriptedServer implements IScriptedServer {
   ): void {
     const timer = setTimeout(() => {
       session.pendingDelayTimers.delete(timer);
-      this.writeResponse(response, scriptedResponse);
+      this.scriptedResponseWriterService.writeResponse(response, scriptedResponse);
     }, scriptedResponse.delayMs);
     session.pendingDelayTimers.add(timer);
-  }
-
-  /**
-   * Writes the status, headers and body, with `connection: close`.
-   *
-   * @param response - where the answer goes.
-   * @param scriptedResponse - what to send. `rawBody` goes as written; `body` as JSON, with
-   *   `content-type: application/json` unless the scripted headers name a content type.
-   */
-  private writeResponse(response: ServerResponse, scriptedResponse: IScriptedResponse): void {
-    const headers = this.toResponseHeaders(scriptedResponse);
-    let payload = scriptedResponse.rawBody;
-    if (payload === undefined && scriptedResponse.body !== undefined) {
-      payload = JSON.stringify(scriptedResponse.body);
-      const namesContentType = Object.keys(headers).some(
-        (name) => name.toLowerCase() === 'content-type',
-      );
-      if (!namesContentType) {
-        headers['content-type'] = 'application/json';
-      }
-    }
-    // The loader requires `status` on `respond` and `delayHeaders`; 599 marks a hand-built route without one.
-    response.writeHead(scriptedResponse.status ?? unmatchedRequestStatus, headers).end(payload);
-  }
-
-  /**
-   * Copies the scripted headers and adds `connection: close`.
-   *
-   * @param scriptedResponse - the action whose headers are sent.
-   * @returns the headers to write; a scripted `connection` header, in any case, is dropped.
-   */
-  private toResponseHeaders(scriptedResponse: IScriptedResponse): OutgoingHttpHeaders {
-    const headers: OutgoingHttpHeaders = {};
-    for (const [name, value] of Object.entries(scriptedResponse.headers ?? {})) {
-      if (name.toLowerCase() !== 'connection') {
-        headers[name] = value;
-      }
-    }
-    headers.connection = 'close';
-    return headers;
   }
 
   /**
@@ -327,7 +293,7 @@ export class NodeScriptedServer implements IScriptedServer {
     session.pendingChunkResponses.add(closed);
     response.writeHead(
       scriptedResponse.status ?? unmatchedRequestStatus,
-      this.toResponseHeaders(scriptedResponse),
+      this.scriptedResponseWriterService.toResponseHeaders(scriptedResponse),
     );
     const writeChunkAt = (index: number): void => {
       if (response.destroyed || response.writableEnded) {

@@ -1,6 +1,6 @@
 /**
- * What the scripted server does with one request to a route (M2a actions, then M2b's `chunks`; `binary`
- * is M2b task 64, and the design's `echoMultipart` is not built, MB-11).
+ * What the scripted server does with one request to a route (M2a actions, then M2b's `chunks` and
+ * `binary`; the design's `echoMultipart` is not built, MB-11, because the log records multipart parts).
  */
 export enum ScriptedAction {
   /** Answers at once with `status`, `headers` and a body. */
@@ -18,4 +18,10 @@ export enum ScriptedAction {
    * then ends the body (M2b task 63).
    */
   chunks = 'chunks',
+  /**
+   * Writes the head with `status` and `headers`, then the byte cycle of `binary.size` in
+   * `binary.chunkSize` pieces, then ends the body; with `binary.hangAfterBytes`, stops after that many
+   * bytes and leaves the socket open (M2b task 64).
+   */
+  binary = 'binary',
 }

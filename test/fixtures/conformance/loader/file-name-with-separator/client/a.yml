@@ -1,0 +1,7 @@
+fixture: basic
+description: The file-name-with-separator case.
+client: {}
+routes: []
+calls: [{ target: files.create, args: { file: { $file: { name: ../x.pdf, size: 1, source: path } } }, mode: await }]
+expect: { requests: [], outcomes: [{}] }
+divergences: []

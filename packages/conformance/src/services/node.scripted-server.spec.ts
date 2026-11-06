@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { request as sendHttpRequest } from 'node:http';
 import { connect, Socket } from 'node:net';
 import { performance } from 'node:perf_hooks';
@@ -11,6 +12,7 @@ import {
   gapToleranceBelowMs,
   responseSettleTimeoutMs,
 } from '../constants/gap-tolerance.constant.js';
+import { createByteCycle, hashByteCycle } from '../constants/byte-cycle.constant.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import type { IRawConnectionOutcome } from '../interfaces/i-raw-connection-outcome.js';
@@ -20,8 +22,10 @@ import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-hand
 import type { IMonotonicClock } from '../ports/monotonic-clock.port.js';
 import type { IScriptedServer } from '../ports/scripted-server.port.js';
 import { NodeScriptedServer } from './node.scripted-server.js';
+import { RequestBodyService } from './request-body.service.js';
+import { ScriptedResponseWriterService } from './scripted-response-writer.service.js';
 
-const { scriptedServer } = createConformanceModule(
+const { scriptedServer, requestLogComparisonService } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
   // This spec runs no driver; a scenario run would reject.
   { run: () => Promise.reject(new Error('this spec runs no driver')) },
@@ -114,6 +118,48 @@ function sendRawBytes(origin: string, payload: string): Promise<IRawConnectionOu
     client.on('error', () => undefined);
     client.on('close', () => resolve({ received, endedCleanly }));
   });
+}
+
+/**
+ * Hashes bytes as the log does.
+ *
+ * @param bytes - the bytes, or text taken as UTF-8.
+ * @returns the lower-case hex SHA-256.
+ */
+function sha256Of(bytes: Uint8Array | string): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/**
+ * Builds a `POST` route answered `200 {}`.
+ *
+ * @param path - the route's pathname.
+ * @returns the route.
+ */
+function postRoute(path: string): IScriptedRoute {
+  return { method: 'POST', path, responses: [respondWith(200)] };
+}
+
+/**
+ * Reads a response body until at least `byteCount` bytes have arrived or it ends.
+ *
+ * @param reader - the body's reader.
+ * @param byteCount - how many bytes to wait for.
+ * @returns how many bytes arrived.
+ */
+async function readAtLeast(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  byteCount: number,
+): Promise<number> {
+  let received = 0;
+  while (received < byteCount) {
+    const read = await reader.read();
+    if (read.done) {
+      return received;
+    }
+    received += read.value.byteLength;
+  }
+  return received;
 }
 
 describe('NodeScriptedServer', () => {
@@ -209,7 +255,11 @@ describe('NodeScriptedServer', () => {
     const fakeClock: IMonotonicClock = { nowMs: () => stamps.shift() ?? -1 };
     const handle = await startScripted(
       [getRoute('/v1/a', respondWith(200), respondWith(200))],
-      new NodeScriptedServer(fakeClock),
+      new NodeScriptedServer(
+        fakeClock,
+        new RequestBodyService(),
+        new ScriptedResponseWriterService(),
+      ),
     );
 
     await (await fetch(`${handle.origin}/v1/a`)).text();
@@ -418,6 +468,7 @@ describe('NodeScriptedServer', () => {
     expect(recorded?.body).toBe('');
     expect(recorded?.headers.host).toBe(new URL(handle.origin).host);
     expect(recorded).toMatchObject({ responseEnd: null, chunksWritten: 0 });
+    expect(recorded).toMatchObject({ bodySize: 0, bodySha256: sha256Of(''), parts: null });
   });
 });
 
@@ -517,5 +568,160 @@ describe('NodeScriptedServer chunks', () => {
     await (await fetch(`${handle.origin}/v1/a`)).text();
 
     await expect(handle.settle(responseSettleTimeoutMs)).resolves.toBe(true);
+  });
+});
+
+describe('NodeScriptedServer request bytes, multipart parts and binary', () => {
+  it('a 3-part multipart is recorded as name, filename, content-type, size, sha256', async () => {
+    const handle = await startScripted([postRoute('/v1/files')]);
+    const form = new FormData();
+    form.append('purpose', 'assistants');
+    form.append(
+      'file',
+      new File([createByteCycle(1000)], 'report.pdf', { type: 'application/pdf' }),
+    );
+    form.append('note', new File(['hello'], 'note.txt', { type: 'text/plain' }));
+
+    await (await fetch(`${handle.origin}/v1/files`, { method: 'POST', body: form })).text();
+
+    const [recorded] = handle.listRecordedRequests();
+    expect(recorded?.parts).toEqual([
+      {
+        name: 'purpose',
+        filename: null,
+        contentType: null,
+        size: 10,
+        sha256: sha256Of('assistants'),
+        text: 'assistants',
+      },
+      {
+        name: 'file',
+        filename: 'report.pdf',
+        contentType: 'application/pdf',
+        size: 1000,
+        sha256: hashByteCycle(1000),
+        text: null,
+      },
+      {
+        name: 'note',
+        filename: 'note.txt',
+        contentType: 'text/plain',
+        size: 5,
+        sha256: sha256Of('hello'),
+        text: null,
+      },
+    ]);
+    expect(recorded?.bodySize).toBe(Number(recorded?.headers['content-length']));
+  });
+
+  it('a 1 MiB file part matches bytes {byteCycleSize: 1048576}', async () => {
+    const handle = await startScripted([postRoute('/v1/files')]);
+    const form = new FormData();
+    form.append('file', new File([createByteCycle(1_048_576)], 'big.bin'));
+
+    await (await fetch(`${handle.origin}/v1/files`, { method: 'POST', body: form })).text();
+
+    const failures = requestLogComparisonService.compare(
+      {
+        requests: [
+          {
+            method: 'POST',
+            path: '/v1/files',
+            body: {
+              multipart: [
+                {
+                  name: 'file',
+                  filename: { equals: 'big.bin' },
+                  bytes: { byteCycleSize: 1_048_576 },
+                },
+              ],
+            },
+          },
+        ],
+        outcomes: [],
+      },
+      handle.listRecordedRequests(),
+      { outcomes: [], requestedOrigins: [], refusedOrigins: [], faults: [] },
+    );
+    expect(failures).toEqual([]);
+  });
+
+  it('a binary body hashes to the byte cycle and bodySize 4096', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/download', {
+        action: ScriptedAction.binary,
+        status: 200,
+        binary: { size: 4096, chunkSize: 1000 },
+      }),
+      postRoute('/v1/upload'),
+    ]);
+
+    const downloaded = new Uint8Array(
+      await (await fetch(`${handle.origin}/v1/download`)).arrayBuffer(),
+    );
+    await (
+      await fetch(`${handle.origin}/v1/upload`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: downloaded,
+      })
+    ).text();
+
+    expect(downloaded.byteLength).toBe(4096);
+    expect(sha256Of(downloaded)).toBe(hashByteCycle(4096));
+    expect(handle.listRecordedRequests()[1]).toMatchObject({
+      bodySize: 4096,
+      bodySha256: hashByteCycle(4096),
+      parts: null,
+    });
+  });
+
+  it('binary hangAfterBytes 65536 writes 65536 then hangs, and stop() resolves', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/download', {
+        action: ScriptedAction.binary,
+        status: 200,
+        binary: { size: 1_048_576, chunkSize: 16_384, hangAfterBytes: 65_536 },
+      }),
+    ]);
+    const response = await fetch(`${handle.origin}/v1/download`);
+    const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = response.body?.getReader();
+    if (reader === undefined) {
+      return expect.unreachable('the binary response has no body');
+    }
+
+    const received = await readAtLeast(reader, 65_536);
+    const nextRead = reader.read().then(
+      (read) => (read.done ? 'ended' : `read ${read.value.byteLength}`),
+      () => 'closed',
+    );
+    const isStillPending = await Promise.race([
+      nextRead.then(() => false),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 200)),
+    ]);
+
+    expect(received).toBe(65_536);
+    expect(isStillPending).toBe(true);
+    await expect(handle.stop()).resolves.toBeUndefined();
+    // Under `connection: close` the body is delimited by the close, so the client may read a clean end.
+    expect(['ended', 'closed']).toContain(await nextRead);
+  });
+
+  it('a malformed multipart body is still answered, with parts null (extra)', async () => {
+    const handle = await startScripted([postRoute('/v1/files')]);
+
+    const response = await fetch(`${handle.origin}/v1/files`, {
+      method: 'POST',
+      headers: { 'content-type': 'multipart/form-data; boundary=x' },
+      body: 'not a multipart body',
+    });
+    await response.text();
+
+    expect(response.status).toBe(200);
+    expect(handle.listRecordedRequests()[0]).toMatchObject({
+      body: 'not a multipart body',
+      bodySize: 20,
+      parts: null,
+    });
   });
 });

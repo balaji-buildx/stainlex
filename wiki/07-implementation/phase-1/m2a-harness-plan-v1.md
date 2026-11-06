@@ -328,6 +328,18 @@ Tasks 64–66 add their extension rows to this block.
 | `websocket` | M2b 78 | One `websocket` method with client and server event unions |
 | `webhooks` | M2b 81 | Synthetic OpenAPI 3.1 `webhooks`; `unwrap` (base64 key), `unwrap_raw` (`utf-8`), `unsafe_unwrap` (`null`) |
 
+**Appended 2026-11-07 (M2b task 64): request bytes, multipart parts, `binary`, file arguments and
+`downloadToFile`.** These rows extend the task 63 block above (MB-10, MB-11, MB-17).
+
+| Extension | Owning task | Extends harness tasks |
+|---|---|---|
+| The byte cycle: byte `i` is `i mod 251`, declared once in `byte-cycle.constant.ts` (`createByteCycle`, `hashByteCycle`) | M2b 64 | 10, 11, 13, 17 |
+| Recorded `bodySize`, `bodySha256` (the SHA-256 of no bytes until the body is read) and `parts: IRecordedPart[] \| null`. Parts come from `Request.formData()`, for `multipart/form-data` only, in wire order. `null` is recorded for another content type and for a multipart body that does not parse. A text part has `filename` and `contentType` `null` and its `text`; a file part has `text: null`. Bodies are read by `RequestBodyService` | M2b 64 | 11 |
+| `IExpectedBody.multipart?: IExpectedPart[]` and `bytes?: IExpectedBytes` (`byteCycleSize`). `multipart` checks the count, then each part in order. A part's `filename` and `contentType` matchers allow no `sameAs`, and their patterns are compiled at load. `bytes` compares the size, then the hash. Bodies are compared by `RequestBodyComparisonService` | M2b 64 | 10, 13 |
+| `ScriptedAction.binary` with `IScriptedBinary { size, chunkSize, hangAfterBytes? }`. It needs `status` and `binary`, takes no `body`, `rawBody` or `delayMs`, and no other action takes `binary`. It writes the byte cycle in `chunkSize` pieces and honours `drain`. With `hangAfterBytes` it stops there and never ends, and `settle` does not wait for it. `ScriptedResponseWriterService` writes the `respond` and `binary` answers | M2b 64 | 10, 11, 12 |
+| `$file` arguments (`IFileArgument { name, type?, size, source: FileSource }`, `FileSource { path, bytes, stream }`), checked on top-level `args` values. `name` is one path segment, never `.` or `..`. `ScenarioRunService` writes the byte cycle to `runs/<key>/files/<name>` and passes the driver `{ $file: { path, name, type, source } }`. `runsDirectoryName` and `filesDirectoryName` are now conformance constants, which core reads | M2b 64 | 10, 17, 18 |
+| `CallMode.downloadToFile`; `IScenarioCall.readBytes?` (1 or more, only on `downloadToFile`; a harness choice). The driver pipes the `Response` body to `runs/<key>/download.bin`. With `readBytes` it stops there and aborts the call's signal. It reports `{ bytesWritten, sha256 }` of the file. File arguments are opened per invocation; `toFile` is read from the SDK's module object, and a `bytes` or `stream` argument with no `toFile` is a fault | M2b 64 | 14, 15 |
+
 ## Tasks
 
 The task bodies are on two pages, split out for the page budget: [tasks 10–14](m2a-harness-plan-tasks-v1.md)

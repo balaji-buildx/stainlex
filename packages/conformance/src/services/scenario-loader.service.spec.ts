@@ -187,6 +187,14 @@ describe('ScenarioLoaderService', () => {
     ['chunks-without-chunks', 4, 47, "/routes/0/responses/0 must have required property 'chunks'"],
     ['chunks-empty', 4, 78, '/routes/0/responses/0/chunks must NOT have fewer than 1 items'],
     ['break-after-on-await', 5, 51, '/calls/0/breakAfter is not allowed here'],
+    ['binary-without-binary', 4, 47, "/routes/0/responses/0 must have required property 'binary'"],
+    ['read-bytes-on-await', 5, 51, '/calls/0/readBytes is not allowed here'],
+    [
+      'file-name-with-separator',
+      5,
+      58,
+      String.raw`/calls/0/args/file/$file/name must match pattern "^(?!\.\.?$)[^/\\]+$"`,
+    ],
     ['gap-out-of-bounds', 6, 68, '/expect/gaps/0/to 1 is not below the 1 expected requests'],
     ['runs-count-mismatch', 6, 36, '/expect/outcomes/0 needs 3 runs for a concurrent call'],
     ['runs-on-await', 6, 38, '/expect/outcomes/0/runs is only for a concurrent call'],
@@ -204,6 +212,27 @@ describe('ScenarioLoaderService', () => {
     expect(error.message).toBe(
       `${loaderPath}/${caseName}/client/a.yml:${line}:${column}: ${reason}`,
     );
+  });
+
+  it('a $file without size is refused at load', async () => {
+    const error = await loadRefusedCase('file-without-size');
+
+    expect(error.message).toBe(
+      `${loaderPath}/file-without-size/client/a.yml:5:49: /calls/0/args/file/$file must have required property 'size'`,
+    );
+  });
+
+  it('a file argument, a binary route, downloadToFile with readBytes and a multipart expectation load', async () => {
+    const [loaded] = await loadCase('files-and-binary');
+
+    expect(loaded?.scenario.calls[0]?.args?.file).toEqual({
+      $file: { name: 'report.pdf', type: 'application/pdf', size: 1048576, source: 'stream' },
+    });
+    expect(loaded?.scenario.routes[1]?.responses[0]?.binary).toEqual({
+      size: 4096,
+      chunkSize: 1024,
+      hangAfterBytes: 2048,
+    });
   });
 
   it('a divergence for ruby with editions [ruby.2025-10-08] loads', async () => {

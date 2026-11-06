@@ -1,9 +1,16 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it, type Mock, vi } from 'vitest';
 
 import { createConformanceModule } from '../conformance.module.js';
+import { createByteCycle } from '../constants/byte-cycle.constant.js';
+import { runsDirectoryName } from '../constants/conformance-run.constant.js';
 import { CallMode } from '../enums/call-mode.enum.js';
 import { ContractRow } from '../enums/contract-row.enum.js';
+import { FileSource } from '../enums/file-source.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { IDriverReport } from '../interfaces/i-driver-report.js';
@@ -163,6 +170,81 @@ describe('ScenarioRunService', () => {
       executable: '/runtimes/node',
       timeoutMs: 60_000,
     });
+  });
+
+  it('the runner writes runs/k/files/report.pdf of 1048576 bytes', async () => {
+    const fixtureDirectory = await mkdtemp(join(tmpdir(), 'stainlex-run-files-'));
+    const driverRun = fakeRun();
+    const fileArgument = {
+      $file: {
+        name: 'report.pdf',
+        type: 'application/pdf',
+        size: 1_048_576,
+        source: FileSource.path,
+      },
+    };
+    const loaded = loadedScenario({
+      calls: [
+        { target: 'items.list', args: { limit: 1, file: fileArgument }, mode: CallMode.await },
+      ],
+    });
+    const { scenarioRunService } = createConformanceModule(yamlSourceService, { run: driverRun });
+
+    try {
+      await scenarioRunService.run(loaded, { ...context, fixtureDirectory });
+
+      const filePath = join(
+        fixtureDirectory,
+        runsDirectoryName,
+        'harness--smoke',
+        'files',
+        'report.pdf',
+      );
+      const written = await readFile(filePath);
+      expect(written.byteLength).toBe(1_048_576);
+      expect(written.equals(createByteCycle(1_048_576))).toBe(true);
+      expect(firstRequest(driverRun).input.calls[0]?.args).toEqual({
+        limit: 1,
+        file: {
+          $file: { path: filePath, name: 'report.pdf', type: 'application/pdf', source: 'path' },
+        },
+      });
+      expect(loaded.scenario.calls[0]?.args?.file).toEqual(fileArgument);
+    } finally {
+      await rm(fixtureDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it('a file argument without a type is passed without one (extra)', async () => {
+    const fixtureDirectory = await mkdtemp(join(tmpdir(), 'stainlex-run-files-'));
+    const driverRun = fakeRun();
+    const loaded = loadedScenario({
+      calls: [
+        {
+          target: 'items.list',
+          args: { file: { $file: { name: 'a.bin', size: 3, source: FileSource.stream } } },
+          mode: CallMode.await,
+        },
+      ],
+    });
+    const { scenarioRunService } = createConformanceModule(yamlSourceService, { run: driverRun });
+
+    try {
+      await scenarioRunService.run(loaded, { ...context, fixtureDirectory });
+
+      const filePath = join(
+        fixtureDirectory,
+        runsDirectoryName,
+        'harness--smoke',
+        'files',
+        'a.bin',
+      );
+      expect(firstRequest(driverRun).input.calls[0]?.args).toEqual({
+        file: { $file: { path: filePath, name: 'a.bin', source: 'stream' } },
+      });
+    } finally {
+      await rm(fixtureDirectory, { recursive: true, force: true });
+    }
   });
 
   it('the environment is exactly client.env', async () => {

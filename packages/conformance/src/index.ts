@@ -10,7 +10,16 @@ export {
   gapToleranceAboveMs,
   gapToleranceBelowMs,
 } from './constants/gap-tolerance.constant.js';
-export { fixtureHostSuffix, scenarioTimeoutMs } from './constants/conformance-run.constant.js';
+export {
+  fixtureHostSuffix,
+  runsDirectoryName,
+  scenarioTimeoutMs,
+} from './constants/conformance-run.constant.js';
+export {
+  byteCycleModulus,
+  createByteCycle,
+  hashByteCycle,
+} from './constants/byte-cycle.constant.js';
 export { matcherPatternFlags, scenarioIdPattern } from './constants/scenario-patterns.constant.js';
 export {
   scriptedServerHost,
@@ -20,6 +29,7 @@ export {
 export { CallMode } from './enums/call-mode.enum.js';
 export { ContractRow } from './enums/contract-row.enum.js';
 export { ErrorKind } from './enums/error-kind.enum.js';
+export { FileSource } from './enums/file-source.enum.js';
 export { GapKind } from './enums/gap-kind.enum.js';
 export { RequestOrder } from './enums/request-order.enum.js';
 export { ResponseEnd } from './enums/response-end.enum.js';
@@ -35,11 +45,15 @@ export type { IDriverRunOutcome } from './interfaces/i-driver-run-outcome.js';
 export type { IDriverRunRequest } from './interfaces/i-driver-run-request.js';
 export type { IDivergence } from './interfaces/i-divergence.js';
 export type { IExpectedBody } from './interfaces/i-expected-body.js';
+export type { IExpectedBytes } from './interfaces/i-expected-bytes.js';
 export type { IExpectedError } from './interfaces/i-expected-error.js';
 export type { IExpectedGap } from './interfaces/i-expected-gap.js';
+export type { IExpectedPart } from './interfaces/i-expected-part.js';
+export type { IFileArgument } from './interfaces/i-file-argument.js';
 export type { IExpectedRequest } from './interfaces/i-expected-request.js';
 export type { IExpectedResponse } from './interfaces/i-expected-response.js';
 export type { ILoadedScenario } from './interfaces/i-loaded-scenario.js';
+export type { IRecordedPart } from './interfaces/i-recorded-part.js';
 export type { IRecordedRequest } from './interfaces/i-recorded-request.js';
 export type { IRequestTarget } from './interfaces/i-request-target.js';
 export type { IScenario } from './interfaces/i-scenario.js';
@@ -49,6 +63,7 @@ export type { IScenarioExpectation } from './interfaces/i-scenario-expectation.j
 export type { IScenarioOutcome } from './interfaces/i-scenario-outcome.js';
 export type { IScenarioResult } from './interfaces/i-scenario-result.js';
 export type { IScenarioRunContext } from './interfaces/i-scenario-run-context.js';
+export type { IScriptedBinary } from './interfaces/i-scripted-binary.js';
 export type { IScriptedResponse } from './interfaces/i-scripted-response.js';
 export type { IScriptedRoute } from './interfaces/i-scripted-route.js';
 export type { IScriptedServerHandle } from './interfaces/i-scripted-server-handle.js';

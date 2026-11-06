@@ -2,7 +2,12 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { IDriverRunner, IDriverRunOutcome, IDriverRunRequest } from '@stainlex/conformance';
+import {
+  type IDriverRunner,
+  type IDriverRunOutcome,
+  type IDriverRunRequest,
+  runsDirectoryName,
+} from '@stainlex/conformance';
 
 import type { ChildProcessService } from './child-process.service.js';
 
@@ -11,9 +16,6 @@ import type { ChildProcessService } from './child-process.service.js';
  * report.
  */
 const driverOutputLimitChars = 2000;
-
-/** The folder under the fixture root that holds one folder of files per scenario run. */
-const runsDirectoryName = 'runs';
 
 /**
  * Core's `IDriverRunner` adapter: runs a conformance driver through the one `ChildProcessService`

@@ -1,12 +1,25 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
 import type { Ajv, ValidateFunction } from 'ajv';
 
-import { fixtureHostSuffix, scenarioTimeoutMs } from '../constants/conformance-run.constant.js';
+import { createByteCycle } from '../constants/byte-cycle.constant.js';
+import {
+  filesDirectoryName,
+  fixtureHostSuffix,
+  runsDirectoryName,
+  scenarioTimeoutMs,
+} from '../constants/conformance-run.constant.js';
 import { responseSettleTimeoutMs } from '../constants/gap-tolerance.constant.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { IDriverReport } from '../interfaces/i-driver-report.js';
 import type { IDriverRunOutcome } from '../interfaces/i-driver-run-outcome.js';
 import type { IDriverRunRequest } from '../interfaces/i-driver-run-request.js';
+import type { IFileArgument } from '../interfaces/i-file-argument.js';
+import type { IFileArgumentValue } from '../interfaces/i-file-argument-value.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
+import type { IScenarioCall } from '../interfaces/i-scenario-call.js';
 import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { IScenarioResult } from '../interfaces/i-scenario-result.js';
 import type { IScenarioRunContext } from '../interfaces/i-scenario-run-context.js';
@@ -23,15 +36,18 @@ import type { RequestLogComparisonService } from './request-log-comparison.servi
  * In order:
  * 1. A divergence that names the target being run is refused: selecting one by edition lands with
  *    the first target that has one, so in M2a it would be silently ignored (P1).
- * 2. The scripted server starts with the scenario's routes.
- * 3. The driver runs once, with the run key `<row>--<id>`. The client options and calls pass through
- *    unmapped, by neutral name (D77), and the environment is exactly `client.env`.
- * 4. The server stops in a `finally`, so a runner that throws never leaks a listening port. The throw
+ * 2. Each file argument (`{ $file: … }` in a call's `args`) is written, as the byte cycle of its
+ *    `size`, to `<fixture>/runs/<row>--<id>/files/<name>`.
+ * 3. The scripted server starts with the scenario's routes.
+ * 4. The driver runs once, with the run key `<row>--<id>`. The client options and calls pass through
+ *    unmapped, by neutral name (D77), except that each file argument becomes
+ *    `{ $file: { path, name, type, source } }`; the environment is exactly `client.env`.
+ * 5. The server stops in a `finally`, so a runner that throws never leaks a listening port. The throw
  *    propagates: it means the runner itself failed, which is a harness fault, not a scenario failure.
- * 5. A driver that timed out, exited non-zero, wrote no report or wrote one that fails
+ * 6. A driver that timed out, exited non-zero, wrote no report or wrote one that fails
  *    `driverReportSchema` fails the scenario with one failure quoting its output excerpt; the request
  *    log is not compared, because there is no trustworthy report to compare it with.
- * 6. Otherwise, the failures are the {@link RequestLogComparisonService}'s.
+ * 7. Otherwise, the failures are the {@link RequestLogComparisonService}'s.
  */
 export class ScenarioRunService {
   private readonly isDriverReport: ValidateFunction<IDriverReport>;
@@ -64,10 +80,18 @@ export class ScenarioRunService {
   async run(loaded: ILoadedScenario, context: IScenarioRunContext): Promise<IScenarioResult> {
     this.assertNoDivergence(loaded, context.target);
     const { scenario } = loaded;
+    const filesDirectory = join(
+      context.fixtureDirectory,
+      runsDirectoryName,
+      this.toRunKey(loaded),
+      filesDirectoryName,
+    );
+    const calls = await this.writeFileArguments(scenario.calls, filesDirectory);
     const handle = await this.scriptedServer.start(scenario.routes);
     let failures: string[];
     try {
-      const outcome = await this.driverRunner.run(this.toRunRequest(loaded, context, handle));
+      const runRequest = this.toRunRequest(loaded, context, handle, calls);
+      const outcome = await this.driverRunner.run(runRequest);
       const report = this.readReport(outcome);
       failures = await this.compareSettledLog(handle, scenario.expect, report);
     } finally {
@@ -124,16 +148,98 @@ export class ScenarioRunService {
     }
   }
 
-  /** The driver run for one scenario: its input, unmapped, and its exact environment. */
+  /** The scenario's run key, `<row>--<id>`, unique within a run. */
+  private toRunKey(loaded: ILoadedScenario): string {
+    return `${loaded.row}--${loaded.id}`;
+  }
+
+  /**
+   * Writes every file argument of the calls and rewrites it for the driver (MB-17).
+   *
+   * @remarks
+   * Nothing is written, and the calls are returned as they are, when no call has a file argument. The
+   * loaded scenario is never changed: a call with a file argument is copied.
+   *
+   * @param calls - the scenario's calls.
+   * @param filesDirectory - `<fixture>/runs/<key>/files`, as an operating-system path.
+   * @returns the calls the driver reads, with each `{ $file: IFileArgument }` replaced by
+   *   `{ $file: { path, name, type, source } }`.
+   */
+  private async writeFileArguments(
+    calls: readonly IScenarioCall[],
+    filesDirectory: string,
+  ): Promise<IScenarioCall[]> {
+    const fileArguments = calls.flatMap((call) =>
+      Object.values(call.args ?? {}).flatMap((value) =>
+        this.isFileArgumentValue(value) ? [value.$file] : [],
+      ),
+    );
+    if (fileArguments.length === 0) {
+      return [...calls];
+    }
+    await mkdir(filesDirectory, { recursive: true });
+    await Promise.all(
+      fileArguments.map((file) =>
+        writeFile(join(filesDirectory, file.name), createByteCycle(file.size)),
+      ),
+    );
+    return calls.map((call) =>
+      call.args === undefined
+        ? call
+        : { ...call, args: this.toDriverArguments(call.args, filesDirectory) },
+    );
+  }
+
+  /**
+   * Narrows an `args` value to a file argument.
+   *
+   * @remarks
+   * The scenario schema has already checked that an object with a `$file` key is exactly a file
+   * argument, so the key alone decides.
+   */
+  private isFileArgumentValue(value: JsonValue): value is IJsonObject & IFileArgumentValue {
+    return isJsonObject(value) && value.$file !== undefined;
+  }
+
+  /** A call's arguments with each file argument replaced by what the driver reads. */
+  private toDriverArguments(
+    args: Record<string, JsonValue>,
+    filesDirectory: string,
+  ): Record<string, JsonValue> {
+    return Object.fromEntries(
+      Object.entries(args).map(([name, value]) => [
+        name,
+        this.isFileArgumentValue(value)
+          ? this.toDriverFileArgument(value.$file, filesDirectory)
+          : value,
+      ]),
+    );
+  }
+
+  /** `{ $file: { path, name, type, source } }`, with `type` only when the scenario gives one. */
+  private toDriverFileArgument(file: IFileArgument, filesDirectory: string): JsonValue {
+    const driverFile: Record<string, JsonValue> = {
+      path: join(filesDirectory, file.name),
+      name: file.name,
+      source: file.source,
+    };
+    if (file.type !== undefined) {
+      driverFile.type = file.type;
+    }
+    return { $file: driverFile };
+  }
+
+  /** The driver run for one scenario: its input, and its exact environment. */
   private toRunRequest(
     loaded: ILoadedScenario,
     context: IScenarioRunContext,
     handle: IScriptedServerHandle,
+    calls: IScenarioCall[],
   ): IDriverRunRequest {
-    const { client, calls } = loaded.scenario;
+    const { client } = loaded.scenario;
     return {
       directory: context.fixtureDirectory,
-      runKey: `${loaded.row}--${loaded.id}`,
+      runKey: this.toRunKey(loaded),
       command: context.runCommand,
       executable: context.executable,
       input: {

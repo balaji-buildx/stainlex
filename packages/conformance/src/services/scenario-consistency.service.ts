@@ -4,6 +4,7 @@ import {
   toNodePointer,
 } from '../constants/scenario-node-position.constant.js';
 import { matcherPatternFlags } from '../constants/scenario-patterns.constant.js';
+import { partMatcherFields } from '../constants/part-matcher-fields.constant.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { IMatcherSite } from '../interfaces/i-matcher-site.js';
 import type { IScenarioCall } from '../interfaces/i-scenario-call.js';
@@ -27,7 +28,7 @@ const gapEnds = ['from', 'to'] as const;
  * - `response` only for a `withResponse` call, and never inside a run;
  * - every `sameAs` (request headers and query, expected response headers) and every gap end below
  *   the number of expected requests;
- * - every `pattern` compiles with {@link matcherPatternFlags}.
+ * - every `pattern` compiles with {@link matcherPatternFlags}, multipart part matchers included.
  */
 export class ScenarioConsistencyService {
   /**
@@ -117,13 +118,24 @@ export class ScenarioConsistencyService {
         })),
       ),
     );
+    const partSites = expectation.requests.flatMap((request, requestIndex) =>
+      (request.body?.multipart ?? []).flatMap((part, partIndex) =>
+        partMatcherFields.flatMap((field) => {
+          const matcher = part[field];
+          const partSegments = ['requests', String(requestIndex), 'body', 'multipart'];
+          return matcher === undefined
+            ? []
+            : [{ segments: [...segments, ...partSegments, String(partIndex), field], matcher }];
+        }),
+      ),
+    );
     const responseSites = expectation.outcomes.flatMap((outcome, outcomeIndex) =>
       Object.entries(outcome.response?.headers ?? {}).map(([name, matcher]) => ({
         segments: [...segments, 'outcomes', String(outcomeIndex), 'response', 'headers', name],
         matcher,
       })),
     );
-    return [...requestSites, ...responseSites];
+    return [...requestSites, ...partSites, ...responseSites];
   }
 
   /** A matcher's `sameAs` names an expected request, and its `pattern` compiles. */

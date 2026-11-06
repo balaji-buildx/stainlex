@@ -1,10 +1,20 @@
+import { createHash } from 'node:crypto';
+import { createWriteStream, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+
 import { toDriverError } from './error-kind';
+import { openLeadingArguments } from './file-arguments';
 import type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome';
 import type { JsonValue } from './interfaces/i-json-value';
+import type { IMethodInvocation } from './interfaces/i-method-invocation';
 import type { IModeRun } from './interfaces/i-mode-run';
 import type { IPreparedCall } from './interfaces/i-prepared-call';
 import type { ISdkPage } from './interfaces/i-sdk-page';
 import type { ISdkResponsePromise } from './interfaces/i-sdk-response-promise';
+
+/** The file `downloadToFile` writes, in the run's folder. */
+const downloadFileName = 'download.bin';
 
 /**
  * Round-trips a value through JSON, as the report carries it.
@@ -18,24 +28,29 @@ function toJson(value: unknown): JsonValue {
 
 /**
  * Starts the method: the positional values, the params object, then the request options (with the
- * `signal` of an `abortAfterMs` call).
+ * `signal` of an `abortAfterMs` or `downloadToFile` call).
  *
  * @remarks
  * Each invocation gets its own copies of the arguments and options, so an SDK that changes what it is
- * given cannot leak that change into another run of a `concurrent` call.
+ * given cannot leak that change into another run of a `concurrent` call, and its own opened file
+ * arguments, because a stream can be read only once.
  *
  * @param prepared - the call.
  * @param signal - the abort signal, when the call has one.
- * @returns what the SDK method returned, not awaited.
+ * @returns what the SDK method returned, not awaited, in a box.
  */
-function invokeMethod(prepared: IPreparedCall, signal?: AbortSignal): unknown {
+async function invokeMethod(
+  prepared: IPreparedCall,
+  signal?: AbortSignal,
+): Promise<IMethodInvocation> {
+  const leadingArguments = await openLeadingArguments(
+    prepared.leadingArguments,
+    prepared.environment.toFile,
+  );
   const requestOptions = structuredClone(prepared.requestOptions);
   const options = signal === undefined ? requestOptions : { ...requestOptions, signal };
 
-  return prepared.method.apply(prepared.owner, [
-    ...structuredClone(prepared.leadingArguments),
-    options,
-  ]);
+  return { returned: prepared.method.apply(prepared.owner, [...leadingArguments, options]) };
 }
 
 /**
@@ -94,7 +109,9 @@ export async function runAwaitMode(
   signal?: AbortSignal,
 ): Promise<IDriverCallOutcome> {
   try {
-    return { result: toJson(await invokeMethod(prepared, signal)) };
+    const { returned } = await invokeMethod(prepared, signal);
+
+    return { result: toJson(await returned) };
   } catch (caught) {
     return { error: toDriverError(caught) };
   }
@@ -109,7 +126,7 @@ export async function runAwaitMode(
  */
 export async function runIterateAllMode(prepared: IPreparedCall): Promise<IModeRun> {
   try {
-    const returned = invokeMethod(prepared);
+    const { returned } = await invokeMethod(prepared);
     const source = isAsyncIterable(returned) ? returned : await returned;
 
     if (!isAsyncIterable(source)) {
@@ -138,7 +155,7 @@ export async function runIterateAllMode(prepared: IPreparedCall): Promise<IModeR
 export async function runPagesMode(prepared: IPreparedCall): Promise<IModeRun> {
   try {
     const pages: unknown[] = [];
-    let current: unknown = await invokeMethod(prepared);
+    let current: unknown = await (await invokeMethod(prepared)).returned;
 
     while (isSdkPage(current)) {
       pages.push(current.getPaginatedItems());
@@ -198,7 +215,7 @@ export async function runConcurrentMode(prepared: IPreparedCall): Promise<IDrive
  */
 export async function runWithResponseMode(prepared: IPreparedCall): Promise<IModeRun> {
   try {
-    const returned = invokeMethod(prepared);
+    const { returned } = await invokeMethod(prepared);
 
     if (!hasWithResponse(returned)) {
       // The call is already in flight: settle it quietly, so a rejection cannot end the driver.
@@ -236,7 +253,7 @@ export async function runConsumeStreamMode(prepared: IPreparedCall): Promise<IMo
   const { breakAfter } = prepared.call;
 
   try {
-    const source: unknown = await invokeMethod(prepared);
+    const source: unknown = await (await invokeMethod(prepared)).returned;
 
     if (!isAsyncIterable(source)) {
       return { outcome: {}, fault: 'the call did not return something to iterate' };
@@ -253,6 +270,70 @@ export async function runConsumeStreamMode(prepared: IPreparedCall): Promise<IMo
     }
 
     return { outcome: { result: items } };
+  } catch (caught) {
+    return { outcome: { error: toDriverError(caught) } };
+  }
+}
+
+/**
+ * Yields a body's chunks up to a byte count, then leaves the loop, which cancels the body.
+ *
+ * @param body - the response body.
+ * @param readBytes - how many bytes to pass on; all of them when absent.
+ * @yields the chunks, the last one cut at `readBytes`.
+ */
+async function* takeBytes(
+  body: AsyncIterable<Uint8Array>,
+  readBytes = Number.POSITIVE_INFINITY,
+): AsyncGenerator<Uint8Array> {
+  let remaining = readBytes;
+
+  for await (const chunk of body) {
+    if (chunk.byteLength >= remaining) {
+      yield chunk.subarray(0, remaining);
+      return;
+    }
+    remaining -= chunk.byteLength;
+    yield chunk;
+  }
+}
+
+/**
+ * Runs a prepared call in `downloadToFile` mode: awaits the call, a `Response`, and pipes its body to
+ * `runs/<key>/download.bin` with `stream.pipeline`.
+ *
+ * @remarks
+ * With `readBytes`, the pipe stops after that many bytes, which cancels the body, and the call's
+ * signal is then aborted, as a caller that stops a download early would. The result is measured from
+ * the file on disk, so it reports what was really written.
+ *
+ * @param prepared - the call.
+ * @returns `{ bytesWritten, sha256 }` of the file, the classified error, or a fault when the call did
+ *   not resolve to a `Response` with a body.
+ */
+export async function runDownloadToFileMode(prepared: IPreparedCall): Promise<IModeRun> {
+  const { readBytes } = prepared.call;
+  const controller = new AbortController();
+
+  try {
+    const response: unknown = await (await invokeMethod(prepared, controller.signal)).returned;
+
+    if (!(response instanceof Response) || response.body === null) {
+      return { outcome: {}, fault: 'the call did not return a Response with a body' };
+    }
+
+    const downloadPath = join(prepared.environment.runDirectory, downloadFileName);
+
+    await pipeline(takeBytes(response.body, readBytes), createWriteStream(downloadPath));
+
+    if (readBytes !== undefined) {
+      controller.abort();
+    }
+
+    const written = readFileSync(downloadPath);
+    const sha256 = createHash('sha256').update(written).digest('hex');
+
+    return { outcome: { result: { bytesWritten: written.byteLength, sha256 } } };
   } catch (caught) {
     return { outcome: { error: toDriverError(caught) } };
   }

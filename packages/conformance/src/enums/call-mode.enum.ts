@@ -1,6 +1,6 @@
 /**
  * How the driver makes one scenario call and what it reports back (M2a modes, then M2b's
- * `consumeStream`).
+ * `consumeStream` and `downloadToFile`).
  */
 export enum CallMode {
   /** Awaits the call and reports the parsed data. */
@@ -20,4 +20,9 @@ export enum CallMode {
    * the loop after that many items (M2b task 63).
    */
   consumeStream = 'consumeStream',
+  /**
+   * Awaits the call, a `Response`, pipes its body to `runs/<key>/download.bin`, stopping after
+   * `readBytes` when set, and reports `{ bytesWritten, sha256 }` of the file (M2b task 64).
+   */
+  downloadToFile = 'downloadToFile',
 }

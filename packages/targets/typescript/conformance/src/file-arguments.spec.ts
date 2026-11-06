@@ -1,0 +1,194 @@
+import { mkdtempSync, ReadStream, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { runCalls } from './call-runner';
+import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
+import type { IDriverInput } from './interfaces/i-driver-input';
+import type { IJsonObject } from './interfaces/i-json-value';
+import type { ISdkFileOptions } from './interfaces/i-sdk-file-options';
+import type { ISdkModule } from './interfaces/i-sdk-module';
+
+/** The run's folder, holding `files/report.pdf` as the harness writes it. */
+const runDirectory = mkdtempSync(join(tmpdir(), 'stainlex-driver-files-'));
+/** The file argument's path. */
+const filePath = join(runDirectory, 'report.pdf');
+/** The file's content. */
+const fileBytes = Buffer.from('%PDF-1.7 report');
+
+writeFileSync(filePath, fileBytes);
+
+afterAll(() => {
+  rmSync(runDirectory, { recursive: true, force: true });
+});
+
+/** The arguments of every `files.create` call, in call order. */
+let receivedArguments: unknown[][];
+/** The arguments of every `toFile` call, in call order. */
+let toFileArguments: unknown[][];
+
+/** What the fake `toFile` resolves to: a marker the method receives in the file's place. */
+const uploadable = new Blob(['uploadable']);
+
+/** The fake SDK's `files` resource. */
+class FilesResource {
+  create(...args: unknown[]): Promise<object> {
+    receivedArguments.push(args);
+    return Promise.resolve({ id: 'file_1' });
+  }
+}
+
+/** The fake SDK's client class. */
+class Acme {
+  readonly files = new FilesResource();
+}
+
+/**
+ * The fake `toFile`, recording what it was given.
+ *
+ * @param value - the file content: bytes or an async iterable of bytes.
+ * @param name - the file name.
+ * @param options - the file options.
+ * @returns {@link uploadable}.
+ */
+function toFile(
+  value: Uint8Array | AsyncIterable<Uint8Array>,
+  name: string,
+  options: ISdkFileOptions,
+): Promise<Blob> {
+  toFileArguments.push([value, name, options]);
+  return Promise.resolve(uploadable);
+}
+
+const nameMap: IConformanceNameMap = {
+  clientOptions: [],
+  requestOptions: [],
+  methods: [
+    {
+      neutral: 'files.create',
+      memberPath: ['files', 'create'],
+      positionalArguments: [],
+      hasParamsArgument: true,
+    },
+  ],
+};
+
+/**
+ * Builds the input of one `files.create` call whose `file` argument is a file reference.
+ *
+ * @param fileArgument - the `$file` value, as the harness writes it.
+ * @returns the input.
+ */
+function inputWithFile(fileArgument: IJsonObject): IDriverInput {
+  return {
+    serverOrigin: 'http://127.0.0.1:4555',
+    fixtureHostSuffix: '.conformance.invalid',
+    clientOptions: {},
+    calls: [
+      {
+        target: 'files.create',
+        args: { purpose: 'assistants', file: { $file: fileArgument } },
+        mode: 'await',
+      },
+    ],
+  };
+}
+
+/**
+ * Reads an async iterable of bytes to the end.
+ *
+ * @param chunks - the iterable.
+ * @returns the bytes, joined.
+ */
+async function readAll(chunks: AsyncIterable<Uint8Array>): Promise<Buffer> {
+  const parts: Uint8Array[] = [];
+  for await (const chunk of chunks) {
+    parts.push(chunk);
+  }
+  return Buffer.concat(parts);
+}
+
+beforeEach(() => {
+  receivedArguments = [];
+  toFileArguments = [];
+});
+
+describe('runCalls, file arguments', () => {
+  it('source path passes fs.createReadStream(path) and calls no toFile', async () => {
+    const sdk: ISdkModule = { default: Acme };
+
+    const report = await runCalls(
+      sdk,
+      nameMap,
+      inputWithFile({ path: filePath, name: 'report.pdf', source: 'path' }),
+      runDirectory,
+    );
+
+    const params: unknown = receivedArguments[0]?.[0];
+    const file: unknown =
+      typeof params === 'object' && params !== null ? Reflect.get(params, 'file') : null;
+    expect(report).toEqual({ outcomes: [{ result: { id: 'file_1' } }], faults: [] });
+    expect(file).toBeInstanceOf(ReadStream);
+    if (file instanceof ReadStream) {
+      expect(file.path).toBe(filePath);
+      expect(await readAll(file)).toEqual(fileBytes);
+    }
+    expect(Reflect.get(params ?? {}, 'purpose')).toBe('assistants');
+  });
+
+  it('source bytes passes await toFile(readFileSync(path), name, { type })', async () => {
+    const report = await runCalls(
+      { default: Acme, toFile },
+      nameMap,
+      inputWithFile({
+        path: filePath,
+        name: 'report.pdf',
+        type: 'application/pdf',
+        source: 'bytes',
+      }),
+      runDirectory,
+    );
+
+    expect(report.faults).toEqual([]);
+    expect(toFileArguments).toEqual([[fileBytes, 'report.pdf', { type: 'application/pdf' }]]);
+    expect(receivedArguments[0]?.[0]).toEqual({ purpose: 'assistants', file: uploadable });
+  });
+
+  it('source stream passes await toFile(an async iterable of the file, name, {}) without a type', async () => {
+    const report = await runCalls(
+      { default: Acme, toFile },
+      nameMap,
+      inputWithFile({ path: filePath, name: 'report.pdf', source: 'stream' }),
+      runDirectory,
+    );
+
+    const [content, name, options] = toFileArguments[0] ?? [];
+    expect(report.faults).toEqual([]);
+    expect(name).toBe('report.pdf');
+    expect(options).toEqual({});
+    expect(content).not.toBeInstanceOf(ReadStream);
+    expect(content).not.toBeInstanceOf(Uint8Array);
+    if (typeof content === 'object' && content !== null && Symbol.asyncIterator in content) {
+      expect(await readAll(content as AsyncIterable<Uint8Array>)).toEqual(fileBytes);
+    } else {
+      expect.unreachable('the stream source is not an async iterable');
+    }
+  });
+
+  it('a bytes or stream file argument without toFile on the SDK is a fault, and no method runs', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      inputWithFile({ path: filePath, name: 'report.pdf', source: 'bytes' }),
+      runDirectory,
+    );
+
+    expect(report).toEqual({
+      outcomes: [{}],
+      faults: ["call 0: file argument 'file' needs toFile, and the SDK exports none"],
+    });
+    expect(receivedArguments).toEqual([]);
+  });
+});

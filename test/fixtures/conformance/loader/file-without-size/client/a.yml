@@ -1,0 +1,7 @@
+fixture: basic
+description: The file-without-size case.
+client: {}
+routes: []
+calls: [{ target: files.create, args: { file: { $file: { name: report.pdf, source: path } } }, mode: await }]
+expect: { requests: [], outcomes: [{}] }
+divergences: []

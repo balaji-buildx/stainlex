@@ -1,7 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { JsonValue } from '@stainlex/config';
-
 import {
   backoffJitterFloor,
   gapToleranceAboveMs,
@@ -10,12 +8,12 @@ import {
 import { GapKind } from '../enums/gap-kind.enum.js';
 import { RequestOrder } from '../enums/request-order.enum.js';
 import type { IDriverReport } from '../interfaces/i-driver-report.js';
-import type { IExpectedBody } from '../interfaces/i-expected-body.js';
 import type { IExpectedGap } from '../interfaces/i-expected-gap.js';
 import type { IExpectedRequest } from '../interfaces/i-expected-request.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { OutcomeComparisonService } from './outcome-comparison.service.js';
+import type { RequestBodyComparisonService } from './request-body-comparison.service.js';
 import type { ValueMatcherService } from './value-matcher.service.js';
 
 /** The matcher maps of an expected request, in the order they are checked. */
@@ -42,8 +40,10 @@ type RequestMatcherPart = (typeof requestMatcherParts)[number];
  *    assignment is always found when one exists. Method, path and `rawQuery` are
  *    exact; header and query matchers go through the {@link ValueMatcherService}, with `sameAs`
  *    naming a recorded request by arrival index; a `json` body is deep-equal with key order
- *    ignored, `text` is exact and `empty` means zero bytes; an expected `responseEnd` is exact, and
- *    a request that recorded none (`null`) fails it.
+ *    ignored, `text` is exact and `empty` means zero bytes; `bytes` compares the size, then the
+ *    SHA-256 against the byte cycle's; `multipart` compares the part count, then each part in order
+ *    (name exact, `filename` and `contentType` through the matcher, `text` exact, `bytes` as above);
+ *    an expected `responseEnd` is exact, and a request that recorded none (`null`) fails it.
  * 4. **Gaps**, measured from the server's monotonic stamps against the D68 bands, never exactly.
  * 5. **Outcomes**, through the {@link OutcomeComparisonService}.
  *
@@ -54,10 +54,12 @@ export class RequestLogComparisonService {
   /**
    * @param valueMatcherService - evaluates header and query matchers.
    * @param outcomeComparisonService - compares each call's outcome.
+   * @param requestBodyComparisonService - compares each expected body.
    */
   constructor(
     private readonly valueMatcherService: ValueMatcherService,
     private readonly outcomeComparisonService: OutcomeComparisonService,
+    private readonly requestBodyComparisonService: RequestBodyComparisonService,
   ) {}
 
   /**
@@ -192,7 +194,7 @@ export class RequestLogComparisonService {
       ...this.compareMatchers(label, expected, index, recorded),
       ...(expected.body === undefined
         ? []
-        : this.compareBody(`${label} body`, expected.body, request.body)),
+        : this.requestBodyComparisonService.compareBody(`${label} body`, expected.body, request)),
       ...(expected.responseEnd === undefined
         ? []
         : this.compareText(
@@ -233,29 +235,6 @@ export class RequestLogComparisonService {
     return part === 'headers'
       ? this.valueMatcherService.readHeaderValues(request?.headers, name)
       : this.valueMatcherService.readQueryValues(request?.rawQuery, name);
-  }
-
-  /** A body: deep-equal JSON with key order ignored, exact text, or zero bytes. */
-  private compareBody(subject: string, expected: IExpectedBody, body: string): string[] {
-    if (expected.json !== undefined) {
-      return isDeepStrictEqual(this.parseJson(body), expected.json)
-        ? []
-        : [`${subject}: expected JSON ${JSON.stringify(expected.json)}, got '${body}'`];
-    }
-    if (expected.text !== undefined) {
-      return this.compareText(subject, expected.text, body);
-    }
-    return body === '' ? [] : [`${subject}: expected an empty body, got '${body}'`];
-  }
-
-  /** Parses a recorded body; `undefined`, which no expected JSON equals, when it is not JSON. */
-  private parseJson(body: string): JsonValue | undefined {
-    try {
-      // The `any` from `JSON.parse` is narrowed by construction: it only ever yields JSON values.
-      return JSON.parse(body) as JsonValue;
-    } catch {
-      return undefined;
-    }
   }
 
   /** An exact text field. */

@@ -3,11 +3,14 @@ import {
   runAwaitMode,
   runConcurrentMode,
   runConsumeStreamMode,
+  runDownloadToFileMode,
   runIterateAllMode,
   runPagesMode,
   runWithResponseMode,
 } from './call-modes';
 import { toDriverError } from './error-kind';
+import { checkFileArguments } from './file-arguments';
+import type { ICallEnvironment } from './interfaces/i-call-environment';
 import type { ICallRunReport } from './interfaces/i-call-run-report';
 import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
@@ -16,22 +19,32 @@ import type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome';
 import type { IDriverInput } from './interfaces/i-driver-input';
 import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
 import type { IMappedOptions } from './interfaces/i-mapped-options';
-import type { IModeRun } from './interfaces/i-mode-run';
+import type { IModeRun, ModeRunner } from './interfaces/i-mode-run';
 import type { IPreparedCall } from './interfaces/i-prepared-call';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
 import type { SdkMethod } from './interfaces/i-sdk-method';
 import type { ISdkModule } from './interfaces/i-sdk-module';
 
-/** The modes this driver runs: the text of the harness's `CallMode`. */
-const callModes: readonly string[] = [
-  'await',
-  'iterateAll',
-  'pages',
-  'abortAfterMs',
-  'concurrent',
-  'withResponse',
-  'consumeStream',
-];
+/**
+ * The modes this driver runs, by the text of the harness's `CallMode`, each with its runner. A mode
+ * not listed is a fault.
+ */
+const modeRunners: ReadonlyMap<string, ModeRunner> = new Map<string, ModeRunner>([
+  ['await', async (prepared): Promise<IModeRun> => ({ outcome: await runAwaitMode(prepared) })],
+  ['iterateAll', runIterateAllMode],
+  ['pages', runPagesMode],
+  [
+    'abortAfterMs',
+    async (prepared): Promise<IModeRun> => ({ outcome: await runAbortAfterMsMode(prepared) }),
+  ],
+  [
+    'concurrent',
+    async (prepared): Promise<IModeRun> => ({ outcome: await runConcurrentMode(prepared) }),
+  ],
+  ['withResponse', runWithResponseMode],
+  ['consumeStream', runConsumeStreamMode],
+  ['downloadToFile', runDownloadToFileMode],
+]);
 
 /**
  * Renames options from neutral names to the SDK's through the name map's pairs.
@@ -124,12 +137,14 @@ function buildLeadingArguments(
  * @param client - the built client.
  * @param nameMap - the SDK's name map.
  * @param call - the call.
+ * @param environment - the SDK's `toFile` and the run's folder.
  * @returns the call ready to run, or the faults that stop it running.
  */
 function prepareCall(
   client: object,
   nameMap: IConformanceNameMap,
   call: IScenarioCall,
+  environment: ICallEnvironment,
 ): IPreparedCall | string[] {
   const method = nameMap.methods.find((candidate) => candidate.neutral === call.target);
 
@@ -149,7 +164,7 @@ function prepareCall(
     return requestOptions.unknownNames.map((name) => `unknown request option '${name}'`);
   }
 
-  const faults = checkMode(call);
+  const faults = [...checkMode(call), ...checkFileArguments(call, environment.toFile)];
 
   if (faults.length > 0) {
     return faults;
@@ -160,6 +175,7 @@ function prepareCall(
     leadingArguments: buildLeadingArguments(method, call),
     requestOptions: requestOptions.options,
     call,
+    environment,
   };
 }
 
@@ -170,7 +186,7 @@ function prepareCall(
  * @returns the faults, none when the call can run.
  */
 function checkMode(call: IScenarioCall): string[] {
-  if (!callModes.includes(call.mode)) {
+  if (!modeRunners.has(call.mode)) {
     return [`mode '${call.mode}' is not available in this driver`];
   }
 
@@ -191,23 +207,11 @@ function checkMode(call: IScenarioCall): string[] {
  * @param prepared - the call.
  * @returns how it ended, and the fault when the SDK lacks what the mode needs.
  */
-async function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
-  switch (prepared.call.mode) {
-    case 'iterateAll':
-      return runIterateAllMode(prepared);
-    case 'pages':
-      return runPagesMode(prepared);
-    case 'withResponse':
-      return runWithResponseMode(prepared);
-    case 'consumeStream':
-      return runConsumeStreamMode(prepared);
-    case 'abortAfterMs':
-      return { outcome: await runAbortAfterMsMode(prepared) };
-    case 'concurrent':
-      return { outcome: await runConcurrentMode(prepared) };
-    default:
-      return { outcome: await runAwaitMode(prepared) };
-  }
+function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
+  const runMode = modeRunners.get(prepared.call.mode);
+
+  // `checkMode` has already refused a mode with no runner; this only satisfies the optional type.
+  return runMode === undefined ? Promise.resolve({ outcome: {} }) : runMode(prepared);
 }
 
 /**
@@ -216,17 +220,19 @@ async function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
  * @param client - the client.
  * @param nameMap - the SDK's name map.
  * @param calls - the calls.
+ * @param environment - the SDK's `toFile` and the run's folder.
  * @returns one outcome per call, and the faults, each naming its call.
  */
 async function runEachCall(
   client: object,
   nameMap: IConformanceNameMap,
   calls: readonly IScenarioCall[],
+  environment: ICallEnvironment,
 ): Promise<ICallRunReport> {
   const report: ICallRunReport = { outcomes: [], faults: [] };
 
   for (const [index, call] of calls.entries()) {
-    const prepared = prepareCall(client, nameMap, call);
+    const prepared = prepareCall(client, nameMap, call, environment);
 
     if (Array.isArray(prepared)) {
       report.faults.push(...prepared.map((fault) => `call ${index}: ${fault}`));
@@ -253,7 +259,8 @@ async function runEachCall(
  * - A constructor that throws gives every call that error as its outcome (kind `client` for a
  *   `<Client>Error`), and no call runs. This is how a scenario expects a missing required option.
  * - An unknown target, a method the SDK lacks, an unknown request option, a mode this driver does
- *   not run, or what a mode needs and the SDK lacks (`withResponse`, a page, a stream) is a fault,
+ *   not run, a `bytes` or `stream` file argument with no `toFile` on the SDK, or what a mode needs
+ *   and the SDK lacks (`withResponse`, a page, a stream, a `Response`) is a fault,
  *   and that call does not run. Every call that did not run reports `{}`, so the outcomes stay one
  *   per call.
  * - A call that throws or rejects is an outcome, never a fault.
@@ -261,12 +268,14 @@ async function runEachCall(
  * @param sdk - the SDK's entry module.
  * @param nameMap - the SDK's name map.
  * @param input - the scenario's client options and calls, by neutral name.
+ * @param runDirectory - `runs/<key>/`, the folder of the input file, where `downloadToFile` writes.
  * @returns the outcomes and faults.
  */
 export function runCalls(
   sdk: ISdkModule,
   nameMap: IConformanceNameMap,
   input: IDriverInput,
+  runDirectory: string,
 ): Promise<ICallRunReport> {
   const clientOptions = mapOptionNames(input.clientOptions, nameMap.clientOptions);
 
@@ -288,5 +297,5 @@ export function runCalls(
     return Promise.resolve({ outcomes: input.calls.map(() => outcome), faults: [] });
   }
 
-  return runEachCall(client, nameMap, input.calls);
+  return runEachCall(client, nameMap, input.calls, { toFile: sdk.toFile, runDirectory });
 }

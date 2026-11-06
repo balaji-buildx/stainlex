@@ -1,6 +1,7 @@
 import type { JsonValue } from '@stainlex/config';
 
 import type { ScriptedAction } from '../enums/scripted-action.enum.js';
+import type { IScriptedBinary } from './i-scripted-binary.js';
 
 /**
  * What the scripted server does with one request.
@@ -9,7 +10,8 @@ import type { ScriptedAction } from '../enums/scripted-action.enum.js';
  * `respond` needs `status`; `delayHeaders` needs `status` and `delayMs`; `chunks` needs `status` and
  * `chunks`; `hang`, `resetSocket` and `refuse` take no other key. `body` and `rawBody` are mutually
  * exclusive. `chunks` and `chunkDelayMs` are only for `chunks`, which takes no `body`, `rawBody` or
- * `delayMs`.
+ * `delayMs`. `binary` needs `status` and `binary`, the one action that takes `binary`, and takes no
+ * other body key nor `delayMs`.
  */
 export interface IScriptedResponse {
   /** What to do. */
@@ -28,4 +30,6 @@ export interface IScriptedResponse {
   chunks?: string[];
   /** How long a `chunks` action waits between two chunks, in milliseconds; 0 when absent. */
   chunkDelayMs?: number;
+  /** The byte-cycle body of a `binary` action. */
+  binary?: IScriptedBinary;
 }

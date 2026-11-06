@@ -22,4 +22,6 @@ export interface IScenarioCall {
   concurrency?: number;
   /** The item count after which a `consumeStream` call leaves its loop. */
   breakAfter?: number;
+  /** The byte count after which a `downloadToFile` call stops writing and aborts. */
+  readBytes?: number;
 }

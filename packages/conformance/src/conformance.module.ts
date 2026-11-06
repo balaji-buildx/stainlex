@@ -6,10 +6,13 @@ import type { IDriverRunner } from './ports/driver-runner.port.js';
 import { NodeScriptedServer } from './services/node.scripted-server.js';
 import { PerformanceClock } from './services/performance.clock.js';
 import { OutcomeComparisonService } from './services/outcome-comparison.service.js';
+import { RequestBodyService } from './services/request-body.service.js';
+import { RequestBodyComparisonService } from './services/request-body-comparison.service.js';
 import { RequestLogComparisonService } from './services/request-log-comparison.service.js';
 import { ScenarioConsistencyService } from './services/scenario-consistency.service.js';
 import { ScenarioLoaderService } from './services/scenario-loader.service.js';
 import { ScenarioRunService } from './services/scenario-run.service.js';
+import { ScriptedResponseWriterService } from './services/scripted-response-writer.service.js';
 import { ValueMatcherService } from './services/value-matcher.service.js';
 
 /**
@@ -27,7 +30,8 @@ import { ValueMatcherService } from './services/value-matcher.service.js';
  * One Ajv instance compiles the scenario and driver report schemas once, at wiring time. It stops at
  * the first error, because the loader refuses a file at its first fault, and needs no union types,
  * because the schema has none. The scripted server stamps requests with `performance.now()`. The
- * value matcher is shared by the request and outcome halves of the comparison. The scenario runner shares the scripted server and
+ * value matcher is shared by the request, body and outcome halves of the comparison. The scripted
+ * server reads bodies through the request-body service and writes answers through the response writer. The scenario runner shares the scripted server and
  * the comparison.
  */
 export function createConformanceModule(
@@ -36,10 +40,15 @@ export function createConformanceModule(
 ): IConformanceModule {
   const ajv = new Ajv();
   const valueMatcherService = new ValueMatcherService();
-  const scriptedServer = new NodeScriptedServer(new PerformanceClock());
+  const scriptedServer = new NodeScriptedServer(
+    new PerformanceClock(),
+    new RequestBodyService(),
+    new ScriptedResponseWriterService(),
+  );
   const requestLogComparisonService = new RequestLogComparisonService(
     valueMatcherService,
     new OutcomeComparisonService(valueMatcherService),
+    new RequestBodyComparisonService(valueMatcherService),
   );
   return {
     scenarioLoaderService: new ScenarioLoaderService(

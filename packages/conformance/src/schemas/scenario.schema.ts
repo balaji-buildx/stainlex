@@ -2,6 +2,7 @@ import type { SchemaObject } from 'ajv';
 
 import { CallMode } from '../enums/call-mode.enum.js';
 import { ErrorKind } from '../enums/error-kind.enum.js';
+import { FileSource } from '../enums/file-source.enum.js';
 import { GapKind } from '../enums/gap-kind.enum.js';
 import { RequestOrder } from '../enums/request-order.enum.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
@@ -12,6 +13,8 @@ const text: SchemaObject = { type: 'string' };
 const anyJson: SchemaObject = {};
 const index: SchemaObject = { type: 'integer', minimum: 0 };
 const milliseconds: SchemaObject = { type: 'integer', minimum: 0 };
+const byteCount: SchemaObject = { type: 'integer', minimum: 0 };
+const positiveCount: SchemaObject = { type: 'integer', minimum: 1 };
 const statusCode: SchemaObject = { type: 'integer', minimum: 100, maximum: 599 };
 const isTrue: SchemaObject = { const: true };
 const jsonMap: SchemaObject = { type: 'object', additionalProperties: anyJson };
@@ -61,8 +64,34 @@ const headerMatchersSchema: SchemaObject = {
   additionalProperties: valueMatcherSchema,
 };
 
+/** A part's file name or content type: a value matcher without `sameAs`, which names no part. */
+const partMatcherSchema: SchemaObject = {
+  ...closedObject({ equals: text, present: isTrue, absent: isTrue, pattern: text }),
+  minProperties: 1,
+  maxProperties: 1,
+};
+
+const expectedBytesSchema = closedObject({ byteCycleSize: byteCount }, ['byteCycleSize']);
+
+const expectedPartSchema = closedObject(
+  {
+    name: text,
+    filename: partMatcherSchema,
+    contentType: partMatcherSchema,
+    text,
+    bytes: expectedBytesSchema,
+  },
+  ['name'],
+);
+
 const expectedBodySchema: SchemaObject = {
-  ...closedObject({ json: anyJson, text, empty: isTrue }),
+  ...closedObject({
+    json: anyJson,
+    text,
+    empty: isTrue,
+    multipart: { type: 'array', items: expectedPartSchema },
+    bytes: expectedBytesSchema,
+  }),
   minProperties: 1,
   maxProperties: 1,
 };
@@ -113,6 +142,11 @@ const scenarioExpectationSchema = closedObject(
   ['requests', 'outcomes'],
 );
 
+const scriptedBinarySchema = closedObject(
+  { size: byteCount, chunkSize: positiveCount, hangAfterBytes: byteCount },
+  ['size', 'chunkSize'],
+);
+
 /** The actions that take no key but `action`. */
 const bareActions = [ScriptedAction.hang, ScriptedAction.resetSocket, ScriptedAction.refuse];
 
@@ -127,6 +161,7 @@ const scriptedResponseSchema: SchemaObject = {
       delayMs: milliseconds,
       chunks: { type: 'array', items: text, minItems: 1 },
       chunkDelayMs: milliseconds,
+      binary: scriptedBinarySchema,
     },
     ['action'],
   ),
@@ -146,6 +181,14 @@ const scriptedResponseSchema: SchemaObject = {
         properties: { body: forbidden, rawBody: forbidden, delayMs: forbidden },
       },
       else: { properties: { chunks: forbidden, chunkDelayMs: forbidden } },
+    },
+    {
+      if: { properties: { action: { const: ScriptedAction.binary } } },
+      then: {
+        required: ['status', 'binary'],
+        properties: { body: forbidden, rawBody: forbidden, delayMs: forbidden },
+      },
+      else: { properties: { binary: forbidden } },
     },
     {
       if: { properties: { action: { enum: bareActions } } },
@@ -168,16 +211,37 @@ const scriptedRouteSchema = closedObject(
   ['method', 'path', 'responses'],
 );
 
+/**
+ * A file argument's name becomes a file under `runs/<key>/files/`, so it is one path segment: no `/`
+ * or `\`, and never `.` or `..`.
+ */
+const fileArgumentSchema = closedObject(
+  {
+    name: { type: 'string', pattern: String.raw`^(?!\.\.?$)[^/\\]+$` },
+    type: text,
+    size: byteCount,
+    source: { enum: Object.values(FileSource) },
+  },
+  ['name', 'size', 'source'],
+);
+
+/** An `args` value: any JSON, except that an object with a `$file` key is exactly a file argument. */
+const argumentValueSchema: SchemaObject = {
+  if: { type: 'object', required: ['$file'] },
+  then: closedObject({ $file: fileArgumentSchema }, ['$file']),
+};
+
 const scenarioCallSchema: SchemaObject = {
   ...closedObject(
     {
       target: { type: 'string', minLength: 1 },
-      args: jsonMap,
+      args: { type: 'object', additionalProperties: argumentValueSchema },
       requestOptions: jsonMap,
       mode: { enum: Object.values(CallMode) },
       abortAfterMs: milliseconds,
       concurrency: { type: 'integer', minimum: 2 },
-      breakAfter: { type: 'integer', minimum: 1 },
+      breakAfter: positiveCount,
+      readBytes: positiveCount,
     },
     ['target', 'mode'],
   ),
@@ -188,6 +252,10 @@ const scenarioCallSchema: SchemaObject = {
     {
       if: { properties: { mode: { const: CallMode.consumeStream } } },
       else: { properties: { breakAfter: forbidden } },
+    },
+    {
+      if: { properties: { mode: { const: CallMode.downloadToFile } } },
+      else: { properties: { readBytes: forbidden } },
     },
   ],
 };

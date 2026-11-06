@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { runCalls } from './call-runner';
 import { installFetchGuard } from './fetch-guard';
@@ -22,6 +22,7 @@ const fixtureRoot = resolve(__dirname, '..', '..', '..');
  * - The input is read from `argv[2]`, and the report is written to `argv[3]`, a file rather than
  *   stdout, because the runner keeps only a capped tail of the output (builder's call H-2).
  * - The name map is read from `<root>/conformance/name-map.json`.
+ * - The run's folder is the input file's, `runs/<key>/`: `downloadToFile` writes there.
  * - The fetch guard is installed first, and only then is the SDK imported, so no SDK code runs before
  *   the guard is in place.
  * - The process exits 0 once the report is written, because a call's error is an outcome. A missing
@@ -40,7 +41,7 @@ async function runDriver(): Promise<void> {
   ) as IConformanceNameMap;
   const origins = installFetchGuard(input.serverOrigin, input.fixtureHostSuffix);
   const sdk = (await import(join(fixtureRoot, 'build', 'sdk', 'src', 'index'))) as ISdkModule;
-  const run = await runCalls(sdk, nameMap, input);
+  const run = await runCalls(sdk, nameMap, input, dirname(inputPath));
   const report: IDriverReport = { ...run, ...origins };
 
   writeFileSync(reportPath, JSON.stringify(report));

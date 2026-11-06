@@ -2,7 +2,12 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 
-import type { ContractRow, ILoadedScenario, IScenarioResult } from '@stainlex/conformance';
+import {
+  type ContractRow,
+  type ILoadedScenario,
+  type IScenarioResult,
+  runsDirectoryName,
+} from '@stainlex/conformance';
 import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { typescriptTarget } from '@stainlex/target-typescript';
@@ -26,7 +31,7 @@ import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner
  * The folders under a built fixture root that a run recreates. `sdk/` is not among them: the build's
  * output writer owns it, and its ownership check holds only while the SDK sits there alone.
  */
-const recreatedDirectoryNames: readonly string[] = ['conformance', 'build', 'runs'];
+const recreatedDirectoryNames: readonly string[] = ['conformance', 'build', runsDirectoryName];
 
 /**
  * How much of a failed compile's output the exception quotes, from the start: tsc lists its errors

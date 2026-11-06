@@ -2,6 +2,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { createConformanceModule } from '../conformance.module.js';
+import { hashByteCycle } from '../constants/byte-cycle.constant.js';
 import { ErrorKind } from '../enums/error-kind.enum.js';
 import { GapKind } from '../enums/gap-kind.enum.js';
 import { RequestOrder } from '../enums/request-order.enum.js';
@@ -11,6 +12,7 @@ import type { IDriverError } from '../interfaces/i-driver-error.js';
 import type { IDriverReport } from '../interfaces/i-driver-report.js';
 import type { IExpectedBody } from '../interfaces/i-expected-body.js';
 import type { IExpectedRequest } from '../interfaces/i-expected-request.js';
+import type { IRecordedPart } from '../interfaces/i-recorded-part.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { IScenarioOutcome } from '../interfaces/i-scenario-outcome.js';
@@ -40,6 +42,27 @@ function recordedRequest(overrides: Partial<IRecordedRequest> = {}): IRecordedRe
     isUnmatched: false,
     responseEnd: null,
     chunksWritten: 0,
+    bodySize: 0,
+    bodySha256: '',
+    parts: null,
+    ...overrides,
+  };
+}
+
+/**
+ * Builds a recorded file part named `file`: 1000 bytes of the byte cycle, `report.pdf`, `application/pdf`.
+ *
+ * @param overrides - the fields that differ.
+ * @returns the recorded part.
+ */
+function recordedPart(overrides: Partial<IRecordedPart> = {}): IRecordedPart {
+  return {
+    name: 'file',
+    filename: 'report.pdf',
+    contentType: 'application/pdf',
+    size: 1000,
+    sha256: hashByteCycle(1000),
+    text: null,
     ...overrides,
   };
 }
@@ -329,6 +352,102 @@ describe('RequestLogComparisonService', () => {
       ]);
 
       expect(failures).toEqual(mismatch === null ? [] : [`request 0 body: ${mismatch}`]);
+    });
+  });
+
+  describe('bytes and multipart bodies', () => {
+    /** A recorded text part `purpose=assistants`. */
+    const textPart = recordedPart({
+      name: 'purpose',
+      filename: null,
+      contentType: null,
+      size: 10,
+      text: 'assistants',
+    });
+
+    it.each<[string, IExpectedBody, Partial<IRecordedRequest>, string[]]>([
+      [
+        'bytes passes the byte cycle of its size',
+        { bytes: { byteCycleSize: 4096 } },
+        { bodySize: 4096, bodySha256: hashByteCycle(4096) },
+        [],
+      ],
+      [
+        'bytes fails another size',
+        { bytes: { byteCycleSize: 4096 } },
+        { bodySize: 4095, bodySha256: hashByteCycle(4095) },
+        ['request 0 body bytes: expected 4096 bytes, got 4095'],
+      ],
+      [
+        'bytes fails the same size with other content',
+        { bytes: { byteCycleSize: 2 } },
+        { bodySize: 2, bodySha256: 'ab' },
+        [`request 0 body bytes: expected the byte cycle's sha256 ${hashByteCycle(2)}, got ab`],
+      ],
+      [
+        'multipart passes parts one for one, in order',
+        {
+          multipart: [
+            { name: 'purpose', text: 'assistants', filename: { absent: true } },
+            {
+              name: 'file',
+              filename: { equals: 'report.pdf' },
+              contentType: { pattern: '^application/' },
+              bytes: { byteCycleSize: 1000 },
+            },
+          ],
+        },
+        { parts: [textPart, recordedPart()] },
+        [],
+      ],
+      [
+        'multipart fails a body that is not multipart',
+        { multipart: [{ name: 'file' }] },
+        { parts: null },
+        ['request 0 body: expected a multipart body, got none'],
+      ],
+      [
+        'multipart fails another part count, and still compares the parts both lists hold',
+        { multipart: [{ name: 'file' }, { name: 'extra' }] },
+        { parts: [recordedPart({ name: 'other' })] },
+        [
+          'request 0 body: expected 2 multipart parts, got 1',
+          "request 0 body part 0 name: expected 'file', got 'other'",
+        ],
+      ],
+      [
+        'multipart fails parts in another order',
+        { multipart: [{ name: 'file' }, { name: 'purpose' }] },
+        { parts: [textPart, recordedPart()] },
+        [
+          "request 0 body part 0 name: expected 'file', got 'purpose'",
+          "request 0 body part 1 name: expected 'purpose', got 'file'",
+        ],
+      ],
+      [
+        'multipart fails a filename and a content type through their matchers',
+        {
+          multipart: [
+            { name: 'file', filename: { equals: 'a.pdf' }, contentType: { equals: 'image/png' } },
+          ],
+        },
+        { parts: [recordedPart()] },
+        [
+          "request 0 body part 0 filename: expected 'a.pdf', got 'report.pdf'",
+          "request 0 body part 0 contentType: expected 'image/png', got 'application/pdf'",
+        ],
+      ],
+      [
+        'multipart fails text on a file part, and bytes of another size',
+        { multipart: [{ name: 'file', text: 'x', bytes: { byteCycleSize: 1 } }] },
+        { parts: [recordedPart()] },
+        [
+          "request 0 body part 0 text: expected 'x', got a file part",
+          'request 0 body part 0 bytes: expected 1 bytes, got 1000',
+        ],
+      ],
+    ])('%s', (_, body, recorded, failures) => {
+      expect(compareOne(expectedRequest({ body }), [recordedRequest(recorded)])).toEqual(failures);
     });
   });
 
