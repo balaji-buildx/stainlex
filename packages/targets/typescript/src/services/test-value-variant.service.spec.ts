@@ -389,7 +389,7 @@ describe('a oneOf test value matches one variant alone (T8b)', () => {
     expect(render(id, 'id')).toBe('0');
   });
 
-  it('marks a value no candidate makes exclusive, writes it as before and refuses nothing (U1)', () => {
+  it('marks a value no candidate makes exclusive, writes nothing for it and refuses nothing (U1, D4)', () => {
     const shapes: IUnwritableShape[] = [];
     const context: ITestValueContext = {
       ...buildRequestContext(model, false),
@@ -405,7 +405,7 @@ describe('a oneOf test value matches one variant alone (T8b)', () => {
       subject: 'method things.create',
       specPointer: '/paths/~1things',
     });
-    expect(testValueService.renderValue(subnet, 'subnet', context)).toBe("'subnet'");
+    expect(testValueService.renderValue(subnet, 'subnet', context)).toBeNull();
     expect(shapes).toEqual([]);
   });
 });

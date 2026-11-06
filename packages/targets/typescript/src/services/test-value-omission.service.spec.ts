@@ -76,6 +76,33 @@ describe('TestValueOmissionService.pruneValue (T11, D4)', () => {
     expect(outcome).toEqual({ result: null, leftOut: [], blocking: [cause] });
   });
 
+  it('takes a oneOf value that may match more than one variant out the same way, naming the variants (U1)', () => {
+    const subnet: TestValue = {
+      kind: TestValueKind.ambiguous,
+      value: scalar,
+      name: 'subnet',
+      variantNames: ['V0', 'V1'],
+      subject: 'parameter body of method things.create',
+      specPointer: '/paths/~1things/post',
+    };
+
+    const outcome = service.pruneValue(object(entry('subnet', subnet, true)));
+
+    expect(outcome.result).toEqual(object());
+    expect(outcome.leftOut).toEqual([
+      {
+        wireName: 'subnet',
+        cause: {
+          kind: TestValueKind.omitted,
+          name: 'subnet',
+          reason: 'a oneOf value that may match V0, V1',
+          subject: 'parameter body of method things.create',
+          specPointer: '/paths/~1things/post',
+        },
+      },
+    ]);
+  });
+
   it('keeps a value that holds nothing to take out unchanged', () => {
     const value = object(
       entry('name', scalar, false),

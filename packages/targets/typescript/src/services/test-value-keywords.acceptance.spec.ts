@@ -1,17 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
-import { createConfigModule } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
-import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { createTypescriptModule } from '../typescript.module.js';
+import { buildInlineModel } from './inline-model.spec-support.js';
 import { buildRequestContext, findMethod, testValueService } from './test-value.spec-support.js';
 
 /** A test value as written, and the kind of its structured value. */
@@ -28,57 +20,6 @@ interface IRenderedValue {
   text: string | null;
   /** Each refused shape's description, in the order recorded. */
   refusals: readonly string[];
-}
-
-const { yamlSourceService } = createSourcePositionsModule();
-const configModule = createConfigModule(yamlSourceService);
-const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-
-/**
- * Builds the SDK model of a spec and a config written inline, through the real pipeline.
- *
- * @param specYaml - the whole spec.
- * @param configYaml - the whole config.
- * @returns the SDK model.
- */
-export async function buildInlineModel(specYaml: string, configYaml: string): Promise<ISdkModel> {
-  const directory = mkdtempSync(join(tmpdir(), 'stainlex-test-values-'));
-  const specPath = join(directory, 'openapi.yml');
-  const configPath = join(directory, 'stainless.yml');
-  writeFileSync(specPath, specYaml);
-  writeFileSync(configPath, configYaml);
-  try {
-    const collector = new DiagnosticCollector(diagnosticCatalogue);
-    const configDocument = configModule.configLoaderService.load(configPath, collector);
-    const config = configModule.configValidationService.validate(configDocument, collector);
-    const spec = await openapiModule.specLoaderService.load(
-      {
-        specPaths: [specPath],
-        allowRemoteRefs: false,
-        readPaths: [],
-        transforms: [],
-        configPositions: null,
-      },
-      collector,
-    );
-    if (config === null || spec === null) {
-      throw new Error('the inline spec or config did not load');
-    }
-    return sdkModelBuilderService.build(
-      {
-        spec,
-        configDocument,
-        config,
-        editions: configModule.editionService.resolve(config, collector, configDocument.positions),
-        extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
-        reservedTypeNames: [],
-      },
-      collector,
-    );
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
 }
 
 /** A body whose `thing` is a declared model with read-only fields, one of them required. */
@@ -242,7 +183,8 @@ describe('object keywords in test values (T2, T4, T5, T6, T7)', () => {
       ],
       false,
       [
-        '    ByHost: { type: object, title: ByHost, properties: { host: { type: string } } }',
+        // ByHost is closed, so the value matches ByTarget alone: an open ByHost would make it U1 (D4).
+        '    ByHost: { type: object, title: ByHost, additionalProperties: false, properties: { host: { type: string } } }',
         '    ByTarget: { type: object, title: ByTarget, properties: { target: { type: string }, url: { type: string } } }',
       ],
     );
@@ -488,12 +430,12 @@ describe('an object beside a oneOf of declared models no candidate makes exclusi
     };
   }
 
-  it('keeps the variant’s required fields as an anyOf does, and marks the object ambiguous', async () => {
+  it('keeps the variant’s required fields as an anyOf does, and marks the object ambiguous, which writes nothing (D4)', async () => {
     const anyOf = await derivePet(petSchema('anyOf'));
     const oneOf = await derivePet(petSchema('oneOf'));
 
     expect(anyOf).toEqual({ text: "{ kind: 'kind', id: 'id' }", kind: TestValueKind.object });
-    expect(oneOf).toEqual({ text: "{ kind: 'kind', id: 'id' }", kind: TestValueKind.ambiguous });
+    expect(oneOf).toEqual({ text: null, kind: TestValueKind.ambiguous });
   });
 
   it('keeps the mark of such an object a declared model composes (D3 m4)', async () => {
@@ -509,10 +451,7 @@ describe('an object beside a oneOf of declared models no candidate makes exclusi
       ),
     );
 
-    expect(composing).toEqual({
-      text: "{ kind: 'kind', id: 'id' }",
-      kind: TestValueKind.ambiguous,
-    });
+    expect(composing).toEqual({ text: null, kind: TestValueKind.ambiguous });
   });
 });
 

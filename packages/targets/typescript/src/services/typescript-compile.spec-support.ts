@@ -9,12 +9,15 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /**
- * Declares the three test-runner globals a generated test uses, so the tests type-check without a
- * test runner's types.
+ * Declares the three test-runner globals a generated test uses, `test.skip` among them (D4), so the
+ * tests type-check without a test runner's types.
  */
 const testGlobals = [
   'declare function describe(name: string, body: () => void): void;',
-  'declare function test(name: string, body: () => Promise<void> | void): void;',
+  'declare const test: {',
+  '  (name: string, body: () => Promise<void> | void): void;',
+  '  skip(name: string, body: () => Promise<void> | void): void;',
+  '};',
   'declare function expect(value: unknown): { toBeDefined(): void };',
   '',
 ].join('\n');

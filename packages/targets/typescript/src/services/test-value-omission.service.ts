@@ -1,6 +1,8 @@
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { ITestAmbiguousValue } from '../interfaces/i-test-ambiguous-value.js';
 import type { ITestListValue } from '../interfaces/i-test-list-value.js';
 import type { ITestObjectValue } from '../interfaces/i-test-object-value.js';
+import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
 import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
@@ -8,7 +10,8 @@ import type { TestValue } from '../interfaces/i-test-value.js';
 /**
  * Takes the values with no valid derivation out of a test value (T11, D4): each is left out with
  * its nearest optional entry, and one that no optional entry holds blocks the whole value, which
- * the caller leaves out (an optional parameter) or turns into a skipped test.
+ * the caller leaves out (an optional parameter) or turns into a skipped test. A `oneOf` value that
+ * may match more than one variant (`ITestAmbiguousValue`, U1) is taken out the same way.
  *
  * @remarks
  * The rule is stainlex's own, UNCONFIRMED against Stainless (ruling T11, 2026-11-05). An entry is
@@ -26,10 +29,11 @@ export class TestValueOmissionService {
   pruneValue(value: TestValue): ITestValueOutcome<TestValue | null> {
     switch (value.kind) {
       case TestValueKind.scalar:
-      case TestValueKind.ambiguous:
         return { result: value, leftOut: [], blocking: [] };
       case TestValueKind.omitted:
         return { result: null, leftOut: [], blocking: [value] };
+      case TestValueKind.ambiguous:
+        return { result: null, leftOut: [], blocking: [this.toOmittedValue(value)] };
       case TestValueKind.list:
         return this.pruneList(value);
       case TestValueKind.object:
@@ -62,6 +66,21 @@ export class TestValueOmissionService {
     return blocking.length > 0
       ? { result: null, leftOut, blocking }
       : { result: { ...object, entries: outcome.result }, leftOut, blocking };
+  }
+
+  /**
+   * Takes a `oneOf` value no candidate makes match one variant alone (U1, the D3 mark) as a value
+   * with no valid derivation: a mock that validates `oneOf` rejects it.
+   */
+  private toOmittedValue(value: ITestAmbiguousValue): ITestOmittedValue {
+    const { name, variantNames, subject, specPointer } = value;
+    return {
+      kind: TestValueKind.omitted,
+      name,
+      reason: `a oneOf value that may match ${variantNames.join(', ')}`,
+      subject,
+      specPointer,
+    };
   }
 
   /** Prunes a list's items; any blocked item blocks the list. */
