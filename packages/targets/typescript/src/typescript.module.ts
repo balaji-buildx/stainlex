@@ -233,6 +233,7 @@ function createResourceServices(
     resourceLayoutService,
     typeDeclarationService,
     typePositionService,
+    typeScriptNamingService,
   );
   return {
     resourceLayoutService,

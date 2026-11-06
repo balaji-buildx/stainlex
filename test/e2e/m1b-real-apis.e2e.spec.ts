@@ -95,7 +95,7 @@ describe('M1b: the acme M1 stainless.yml builds and its SDK works', () => {
       );
       expect(
         readFileSync(join(outputPath, 'src/resources/accounts/accounts.ts'), 'utf8'),
-      ).toContain('PagePromise<SinglePage<Account>, Account>');
+      ).toContain('PagePromise<AccountsPage, Account>');
       // Parameters from several places (task 37): the path field, the query and the body are split.
       expect(readFileSync(join(outputPath, 'src/resources/accounts/cards.ts'), 'utf8')).toContain(
         'const { account_id: accountID } = params;',

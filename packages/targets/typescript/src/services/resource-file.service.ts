@@ -148,11 +148,14 @@ export class ResourceFileService {
     }
     return {
       path: topLevelFilePath,
-      imports: this.buildModelImports(
-        topLevelFilePath,
-        this.resourceTypeDeclarationService.listUsedModelNames(null, methods, model),
-        model,
-      ),
+      imports: [
+        ...this.buildPageClassImports(topLevelFilePath, methods, model),
+        ...this.buildModelImports(
+          topLevelFilePath,
+          this.resourceTypeDeclarationService.listUsedModelNames(null, methods, model),
+          model,
+        ),
+      ],
       declarations,
     };
   }
@@ -166,7 +169,7 @@ export class ResourceFileService {
    */
   buildClientMethodImports(model: ISdkModel): ITypeScriptImport[] {
     const methods = this.resourceLayoutService.listWrittenMethods(model.client.methods);
-    const typeNames = this.resourceTypeDeclarationService.listMethodTypeNames(methods);
+    const typeNames = this.resourceTypeDeclarationService.listMethodTypeNames(methods, model);
     return [
       ...this.buildHeaderImports(clientFilePath, methods),
       ...this.buildPageImports(clientFilePath, methods, model),
@@ -179,6 +182,24 @@ export class ResourceFileService {
         model,
       ),
     ];
+  }
+
+  /**
+   * Imports, as types, the page classes the page aliases of a file name (F13): `top-level.ts` has
+   * no class that calls them, so it needs only the types. None when no method has an alias.
+   */
+  private buildPageClassImports(
+    fromPath: string,
+    methods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): ITypeScriptImport[] {
+    const pageClassNames = this.resourceMethodService.listPageClassNames(
+      methods.filter(({ pagination }) => pagination?.hasPageAlias === true),
+      model,
+    );
+    return pageClassNames.length === 0
+      ? []
+      : [{ ...this.importFrom(fromPath, paginationFilePath, pageClassNames), isTypeOnly: true }];
   }
 
   /**

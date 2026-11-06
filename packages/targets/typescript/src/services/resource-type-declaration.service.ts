@@ -3,18 +3,21 @@ import {
   type IModelDefinition,
   type ISdkModel,
   isParamsField,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypePositionService } from './type-position.service.js';
+import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
  * Declares the types a resource file (or `top-level.ts`) owns, and lists the models those types use:
@@ -25,6 +28,9 @@ import type { TypePositionService } from './type-position.service.js';
  * once, by the first of them the file writes: the target, or an alias when the target is excluded
  * from TypeScript (F6, acceptance 3).
  *
+ * A paginated method whose item is a declared model also declares the alias of its page,
+ * `export type CardsPage = CursorPage<Card>` (F13), once per file however many methods share it.
+ *
  * A model with a `param_model` is written as its params model in a method's params type, and the
  * file imports the params model there; a declared model, a response type and a nested response type
  * name the models their spec names (F7, F21).
@@ -34,21 +40,24 @@ export class ResourceTypeDeclarationService {
    * @param resourceLayoutService - lists the models TypeScript writes.
    * @param typeDeclarationService - declares each type.
    * @param typePositionService - builds each type's scope and lists the models a type uses.
+   * @param typeScriptNamingService - names each page alias and page class.
    */
   constructor(
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly typeDeclarationService: TypeDeclarationService,
     private readonly typePositionService: TypePositionService,
+    private readonly typeScriptNamingService: TypeScriptNamingService,
   ) {}
 
   /**
    * Names the types a list of methods declares: each response type with an inferred name, then each
-   * params type.
+   * params type, then each page alias.
    *
    * @param methods - the written methods of one resource or of the client.
+   * @param model - the SDK model, whose casing names the page aliases.
    * @returns the type names, in declaration order; one set per method and its aliases.
    */
-  listMethodTypeNames(methods: readonly IMethodModel[]): string[] {
+  listMethodTypeNames(methods: readonly IMethodModel[], model: ISdkModel): string[] {
     const declaringMethods = this.listDeclaringMethods(methods);
     return [
       ...declaringMethods.flatMap(({ responseTypeName }) =>
@@ -57,6 +66,7 @@ export class ResourceTypeDeclarationService {
       ...declaringMethods.flatMap(({ paramsTypeName }) =>
         paramsTypeName === null ? [] : [paramsTypeName],
       ),
+      ...this.buildPageAliasDeclarations(declaringMethods, model).map(({ name }) => name),
     ];
   }
 
@@ -113,7 +123,50 @@ export class ResourceTypeDeclarationService {
         this.buildResponseDeclarations(method, responseScope),
       ),
       ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method, requestScope)),
+      ...this.buildPageAliasDeclarations(declaringMethods, model),
     ];
+  }
+
+  /**
+   * Declares each page alias the methods need (F13): `export type CardsPage = CursorPage<Card>`
+   * for a paginated method whose item is a declared model and whose alias name is free.
+   *
+   * @param declaringMethods - the methods that declare types.
+   * @param model - the SDK model, whose casing names the alias and the page class.
+   * @returns one declaration per alias name, in method order.
+   */
+  private buildPageAliasDeclarations(
+    declaringMethods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): ITypeScriptDeclaration[] {
+    const scope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    const declarations = new Map<string, ITypeScriptDeclaration>();
+    for (const { pagination } of declaringMethods) {
+      if (
+        pagination?.hasPageAlias !== true ||
+        pagination.itemType.kind !== TypeReferenceKind.model
+      ) {
+        continue;
+      }
+      const name = this.typeScriptNamingService.toPageAliasName(
+        pagination.itemType.name,
+        model.casing,
+      );
+      const pageClass = this.typeScriptNamingService.toPascalCase(
+        pagination.schemeName,
+        model.casing,
+      );
+      declarations.set(name, {
+        kind: TypeScriptDeclarationKind.typeAlias,
+        name,
+        isExported: true,
+        docComment: null,
+        heritage: null,
+        members: [],
+        initializer: `${pageClass}<${this.typeDeclarationService.renderType(pagination.itemType, scope)}>`,
+      });
+    }
+    return [...declarations.values()];
   }
 
   /**

@@ -33,6 +33,15 @@ const singularEndingPattern = /(?:ss|us|is)$/;
 /** Plural endings that drop `es` rather than `s` (`addresses`, `boxes`, `batches`, `wishes`). */
 const esPluralPattern = /(?:ss|x|ch|sh)es$/;
 
+/** A word that is its own plural, observed in `FileMetadataPage` (F13). */
+const uncountableWord = 'metadata';
+
+/** Endings that take `es` in the plural: `MessageBatch` is `MessageBatches` (F13). */
+const esEndingPattern = /(?:s|x|z|ch|sh)$/i;
+
+/** A consonant and `y`, which becomes `ies` in the plural (UNCONFIRMED, D38). */
+const consonantYPattern = /[^aeiou]y$/i;
+
 /** How the words of a multi-word override term are joined into one: `fine_tune`. */
 const termWordJoiner = '_';
 
@@ -199,6 +208,39 @@ export class ModelNamingService {
   resolveTitleName(title: string, casing: ICasingModel): string {
     const words = (title.match(humpPattern) ?? []).map((hump) => hump.toLowerCase());
     return this.toPascalCase(words.join(' '), casing);
+  }
+
+  /**
+   * Names the alias of a paginated method's page: the item model's name with its last word plural,
+   * then `Page` (F13): `ModelInfo` gives `ModelInfosPage`.
+   *
+   * @param itemModelName - the PascalCase name of the item's declared model.
+   * @param casing - the SDK's casing, whose `{singular, plural}` overrides name a word's plural.
+   * @returns the alias name.
+   * @remarks
+   * The last PascalCase word takes its override's plural; `Metadata` stays as it is; a word ending
+   * in `s`, `x`, `z`, `ch` or `sh` takes `es`; a consonant and `y` becomes `ies` (UNCONFIRMED); any
+   * other word takes `s`. Only the first three are observed in Stainless SDKs.
+   */
+  resolvePageAliasName(itemModelName: string, casing: ICasingModel): string {
+    const lastWord = (itemModelName.match(humpPattern) ?? []).at(-1) ?? itemModelName;
+    const stem = itemModelName.slice(0, itemModelName.length - lastWord.length);
+    return `${stem}${this.pluralise(lastWord, casing)}Page`;
+  }
+
+  /** Makes one PascalCase word plural: its override's plural, else the English rule. */
+  private pluralise(word: string, casing: ICasingModel): string {
+    const plural = casing.overrides.find(({ singular }) => singular === word.toLowerCase())?.plural;
+    if (plural !== undefined && plural !== null) {
+      return this.toPascalCase(plural, casing);
+    }
+    if (word.toLowerCase() === uncountableWord) {
+      return word;
+    }
+    if (esEndingPattern.test(word)) {
+      return `${word}es`;
+    }
+    return consonantYPattern.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`;
   }
 
   /**

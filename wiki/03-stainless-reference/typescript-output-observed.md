@@ -142,6 +142,14 @@ paraphrased.
 Not observed: a use's own deprecation beside a deprecated component, a `typescript`-naming or `true` skip
 on a union variant or a request-body schema, and an `only` list on either side (all UNCONFIRMED).
 
+## The page alias (2026-11-06, M2a task 54)
+
+| # | Observed | Source |
+|---|---|---|
+| AN-T54-1 | Each resource with a list method declares an alias for its page, `export type <Items>Page = <Scheme><<Item>>`, after its classes, and the list method returns `PagePromise<<Items>Page, <Item>>`. The plural is that of the item model's last word: `ModelInfo` gives `ModelInfosPage`, `MessageBatch` gives `MessageBatchesPage`, and `FileMetadata` stays `FileMetadataPage`. The alias is re-exported in the resource's namespace | `resources/models.ts:42,55` (`ModelInfosPage`); `messages/batches.ts:172` (`MessageBatchesPage`); `beta/files.ts:153` (`FileMetadataPage`) |
+
+The consonant-and-`y` plural (`Policy` gives `PoliciesPage`) and a clash rule are UNCONFIRMED.
+
 ## Related
 
 - [OpenAPI extensions](openapi-extensions.md), [resources and models](config-reference-resources.md) and

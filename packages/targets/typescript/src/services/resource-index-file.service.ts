@@ -59,6 +59,7 @@ export class ResourceIndexFileService {
       );
     const topLevelTypeNames = this.resourceTypeDeclarationService.listMethodTypeNames(
       resourceLayoutService.listWrittenMethods(model.client.methods),
+      model,
     );
     return {
       path: resourceIndexFilePath,
@@ -132,6 +133,7 @@ export class ResourceIndexFileService {
       ...modelNames,
       ...this.resourceTypeDeclarationService.listMethodTypeNames(
         this.resourceLayoutService.listWrittenMethods(resource.methods),
+        model,
       ),
     ];
     return this.buildReExport(fromPath, location.filePath, [

@@ -105,7 +105,11 @@ export function createSdkModelModule(
       new PaginationPurposeCheckService(keyPathService),
       keyPathService,
     ),
-    paginationService: new PaginationService(new PaginationMatchService(), keyPathService),
+    paginationService: new PaginationService(
+      new PaginationMatchService(),
+      modelNamingService,
+      keyPathService,
+    ),
     parameterSerialisationService: shared.parameterSerialisationService,
   });
   return { sdkModelBuilderService, modelNamingService };

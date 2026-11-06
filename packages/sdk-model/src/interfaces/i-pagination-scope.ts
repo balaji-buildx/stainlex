@@ -12,4 +12,6 @@ export interface IPaginationScope {
   context: ISdkModelBuildContext;
   /** Whether `Pagination/NotConfigured` was raised, so the build raises it once. */
   isNotConfiguredReported: boolean;
+  /** The scheme that first claimed each page alias name, so one name stands for one scheme. */
+  pageAliasSchemes: Map<string, string>;
 }

@@ -6,6 +6,7 @@ import {
   isParameterRequiredInSignature,
   isParamsField,
   isPositionalArgument,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
@@ -225,7 +226,7 @@ export class ResourceMethodService {
 
   /**
    * Writes a paginated method's return type and call (F13): it returns
-   * `PagePromise<CursorPage<Card>, Card>` and asks the client for the page class, as the reference
+   * `PagePromise<CardsPage, Card>` (the alias of `CursorPage<Card>`, or the class itself when the item has no alias) and asks the client for the page class, as the reference
    * SDK does: `getAPIList(path, CursorPage<Card>, options)` for a `GET`, else
    * `requestAPIList(CursorPage<Card>, { method, path, ...options })`.
    *
@@ -252,11 +253,15 @@ export class ResourceMethodService {
         : this.parts.typeDeclarationService.renderType(pagination.itemType, responseScope);
     const [pageClass] = this.listPageClassNames([method], model);
     const page = `${pageClass ?? ''}<${itemType}>`;
+    const itemsPage =
+      pagination?.hasPageAlias === true && pagination.itemType.kind === TypeReferenceKind.model
+        ? this.parts.typeScriptNamingService.toPageAliasName(pagination.itemType.name, model.casing)
+        : page;
     const call =
       method.httpMethod === HttpMethod.get
         ? `getAPIList(${path}, ${page}, ${this.renderRequestOptions(method, entries)})`
         : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...this.listOptionEntries(method, entries)].join(', ')} })`;
-    return [`PagePromise<${page}, ${itemType}>`, call];
+    return [`PagePromise<${itemsPage}, ${itemType}>`, call];
   }
 
   /**

@@ -6,4 +6,10 @@ export interface IMethodPaginationModel {
   schemeName: string;
   /** The type of one item, from the method's response at the scheme's `items` field. */
   itemType: TypeReference;
+  /**
+   * Whether the method's resource declares a page alias for it, such as `ModelInfosPage`: the item
+   * is a declared model and the alias name clashes with no other type (F13). A target names the
+   * alias with its own naming service.
+   */
+  hasPageAlias: boolean;
 }

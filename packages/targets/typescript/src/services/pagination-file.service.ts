@@ -14,6 +14,12 @@ import type { PageNavigationService } from './page-navigation.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
+/** The purpose of the field that sets how many items one page holds. */
+const maxPerPagePurpose = 'max_per_page';
+
+/** The doc line the `max_per_page` field gets before its description (F13). */
+const maxPerPageDoc = 'The most items one page can hold.';
+
 /**
  * Writes the SDK's page classes (F13): `src/pagination.ts`, one class per pagination scheme, in the
  * reference SDK's shape (`@anthropic-ai/sdk@0.85.0` `core/pagination.ts`, grade A), after
@@ -108,7 +114,8 @@ export class PaginationFileService {
         heritage: `AbstractPage<Item>${isTopLevelArray ? '' : ` implements ${responseName}`}`,
         members: [
           ...pageFields.map((field) => ({
-            docComment: null,
+            docComment:
+              field.paginationPurpose === maxPerPagePurpose ? this.buildFieldDoc(field) : null,
             code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}: ${this.pageFieldService.renderFieldType(field, true)};`,
           })),
           this.buildConstructor(pageFields, isTopLevelArray ? 'Array<Item>' : responseName, model),
@@ -137,7 +144,7 @@ export class PaginationFileService {
       docComment,
       heritage: null,
       members: fields.map((field) => ({
-        docComment: field.description,
+        docComment: this.buildFieldDoc(field),
         code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}${this.pageFieldService.isDeclaredRequired(field) ? '' : '?'}: ${this.pageFieldService.renderFieldType(field, isNullable)};`,
       })),
       initializer: null,
@@ -191,6 +198,21 @@ export class PaginationFileService {
           ]
         : []),
     ];
+  }
+
+  /**
+   * Writes a field's doc: its description, and for the `max_per_page` field the line
+   * {@link maxPerPageDoc} before it. What the purpose does at runtime is UNCONFIRMED (F13).
+   */
+  private buildFieldDoc(field: IPaginationPropertyModel): string | null {
+    if (field.paginationPurpose !== maxPerPagePurpose) {
+      return field.description;
+    }
+    return field.description === null
+      ? maxPerPageDoc
+      : `${maxPerPageDoc}
+
+${field.description}`;
   }
 
   /** Lists the fields at the top of the body or the request, not those nested or on the item. */

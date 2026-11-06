@@ -56,6 +56,17 @@ export class TypeScriptNamingService {
   }
 
   /**
+   * Names the alias of a paginated method's page, declared beside its models (F13).
+   *
+   * @param itemModelName - the PascalCase name of the item's declared model, for example `ModelInfo`.
+   * @param casing - the SDK model's casing.
+   * @returns the alias name: `ModelInfosPage`.
+   */
+  toPageAliasName(itemModelName: string, casing: ICasingModel): string {
+    return this.modelNamingService.resolvePageAliasName(itemModelName, casing);
+  }
+
+  /**
    * Names the file a resource is written to, without its extension.
    *
    * @param name - a snake_case resource name, for example `account_holders`.

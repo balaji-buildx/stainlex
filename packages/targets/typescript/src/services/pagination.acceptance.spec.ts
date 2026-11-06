@@ -103,6 +103,21 @@ const cardsSpec = [
   '                properties:',
   "                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }",
   '                  next_cursor: { type: string, nullable: true }',
+  '  /things:',
+  '    get:',
+  '      parameters:',
+  '        - { name: starting_after, in: query, schema: { type: string } }',
+  '      responses:',
+  '        "200":',
+  '          description: A page of things.',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                type: object',
+  '                required: [data]',
+  '                properties:',
+  '                  data: { type: array, items: { type: object, properties: { id: { type: string } } } }',
+  '                  has_more: { type: boolean }',
   '  /cards/{card_id}:',
   '    get:',
   '      parameters:',
@@ -116,6 +131,7 @@ const cardsSpec = [
   'components:',
   '  schemas:',
   '    Card: { type: object, required: [id], properties: { id: { type: string } } }',
+  '    CardsPage: { type: object, properties: { id: { type: string } } }',
   '',
 ].join('\n');
 
@@ -264,11 +280,13 @@ afterAll(async () => {
  *
  * @param pagination - the `pagination` block's lines.
  * @param methods - the `cards` methods, each indented six spaces.
+ * @param models - the `cards` resource's models, as the body of a flow mapping.
  * @returns the SDK model, its findings and the written files (none when the build has errors).
  */
 async function buildSdk(
   pagination: readonly string[],
   methods: readonly string[],
+  models = 'card: Card',
 ): Promise<IBuiltSdk> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
@@ -285,7 +303,7 @@ async function buildSdk(
       '  typescript: { package_name: acme }',
       'resources:',
       '  cards:',
-      '    models: { card: Card }',
+      `    models: { ${models} }`,
       '    methods:',
       ...methods.map((method) => `      ${method}`),
       '',
@@ -488,7 +506,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
       ['list', 'cursor_id_page'],
       ['retrieve', null],
     ]);
-    expect(source).toContain('): PagePromise<CursorIDPage<Card>, Card> {');
+    expect(source).toContain('): PagePromise<CardsPage, Card> {');
     expect(source).toContain("return this._client.getAPIList('/cards', CursorIDPage<Card>, {");
     expect(source).toContain(
       'retrieve(cardID: string, options?: RequestOptions): APIPromise<Card> {',
@@ -708,5 +726,66 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     expect(await pagesOf(unstoppable)).toContain('class NumberedPage');
     expect(await pagesOf(unstoppable)).not.toContain('override hasNextPage');
     expect(await pagesOf(stoppable)).toContain('override hasNextPage');
+  });
+});
+
+describe('F13 TypeScript: the <Items>Page alias and max_per_page (Task 54)', () => {
+  it('cards.list returns PagePromise<CardsPage, Card> and the file declares export type CardsPage = CursorIDPage<Card>', async () => {
+    const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
+    const source = cardsFileOf(files);
+
+    expect(source).toContain('): PagePromise<CardsPage, Card> {');
+    expect(source).toContain('export type CardsPage = CursorIDPage<Card>;');
+    expectCompiles(files);
+  });
+
+  it('two list methods of one item write the alias once', async () => {
+    const { files } = await buildSdk(cursorIdScheme, [
+      'list_cards: get /cards',
+      'list: get /cards',
+    ]);
+
+    expect(cardsFileOf(files).match(/export type CardsPage =/g)).toHaveLength(1);
+  });
+
+  it('the alias is exported from the resource namespace and the index', async () => {
+    const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
+    const contentOf = (path: string): string =>
+      files.find((file) => file.path === path)?.content ?? '';
+
+    expect(cardsFileOf(files)).toMatch(/export \{[^}]*type CardsPage as CardsPage/);
+    expect(contentOf('src/resources/index.ts')).toContain('type CardsPage');
+  });
+
+  it('an inline item type writes no alias', async () => {
+    const { files } = await buildSdk(cursorIdScheme, ['list_things: get /things']);
+
+    expect(cardsFileOf(files)).not.toMatch(/export type \w+Page =/);
+    expect(cardsFileOf(files)).toContain('): PagePromise<CursorIDPage<');
+  });
+
+  it('a clash with a declared model raises Model/GeneratedNameClash and writes no alias', async () => {
+    const { diagnostics, files } = await buildSdk(
+      cursorIdScheme,
+      ['list_cards: get /cards'],
+      'card: Card, cards_page: CardsPage',
+    );
+
+    expect(
+      diagnostics.filter(({ code }) => code === 'Model/GeneratedNameClash').map((d) => d.severity),
+    ).toEqual(['error']);
+    expect(files).toEqual([]);
+  });
+
+  it("a max_per_page field's doc starts with 'The most items one page can hold.'", async () => {
+    const sizedOffset = [
+      ...offsetScheme.slice(0, 4),
+      `      limit: { type: integer, ${purpose('max_per_page')} }`,
+      ...offsetScheme.slice(4),
+    ];
+    const { files } = await buildSdk(sizedOffset, ['list_by_offset: get /cards']);
+    const source = files.find(({ path }) => path === 'src/pagination.ts')?.content ?? '';
+
+    expect(source).toMatch(/\* The most items one page can hold\.\n\s*\*\/\n\s*limit\?: number;/);
   });
 });

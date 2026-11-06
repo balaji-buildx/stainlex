@@ -369,6 +369,7 @@ describe('PaginationService: matching methods to schemes (F13)', () => {
           isNullable: false,
           isEmptyObject: false,
         },
+        hasPageAlias: true,
       });
     }
     expect(methodOf(model, 'retrieve').pagination).toBeNull();

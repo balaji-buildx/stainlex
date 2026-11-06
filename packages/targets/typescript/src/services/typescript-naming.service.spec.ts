@@ -53,4 +53,32 @@ describe('TypeScriptNamingService', () => {
     expect(naming.toPascalCase('acme_clients', acmeCasing)).toBe('ACMEClients');
     expect(naming.toCamelCase('new_acme', acmeCasing)).toBe('newACME');
   });
+
+  it.each([
+    ['ModelInfo', 'ModelInfosPage'],
+    ['MessageBatch', 'MessageBatchesPage'],
+    ['FileMetadata', 'FileMetadataPage'],
+    ['Policy', 'PoliciesPage'],
+  ])('toPageAliasName(%s) is %s', (itemModelName, expected) => {
+    expect(naming.toPageAliasName(itemModelName, casing)).toBe(expected);
+  });
+
+  it('a casing override {singular: person, plural: people} gives PeoplePage', () => {
+    const peopleCasing: ICasingModel = {
+      ...casing,
+      overrides: [
+        {
+          word: 'person',
+          snake: null,
+          pascal: null,
+          capital: null,
+          camel: null,
+          singular: 'person',
+          plural: 'people',
+        },
+      ],
+    };
+
+    expect(naming.toPageAliasName('Person', peopleCasing)).toBe('PeoplePage');
+  });
 });
