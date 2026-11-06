@@ -16,8 +16,9 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * 3, 4, 5 and 8; D71).
  *
  * @remarks
- * Split out of `ClientClassService` in M2a task 25, when the base URL gained server variables, the
- * no-environments form and `withOptions`. The constructor resolves the base URL from `baseURL` or
+ * Split out of `ClientClassService` in M2a task 25 for cohesion, when the base URL gained server
+ * variables, the no-environments form and `withOptions`: it owns the slots that decide the base URL,
+ * one slot writer per concern, as `ClientAuthHeaderService` owns the credentials. The constructor resolves the base URL from `baseURL` or
  * `<PREFIX>_BASE_URL`, else the chosen environment, else the first. Each `{var}` of the chosen
  * environment's URL is filled from the option whose `server_variable` names it, with
  * `encodeURIComponent`, and an unfilled one throws `<Client>Error`. With no environments, a base URL
@@ -47,7 +48,10 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
 
   /**
    * Writes the base URL of a client with no environments: `baseURL`, or a `<Client>Error` naming
-   * `<PREFIX>_BASE_URL` when it resolves to nothing.
+   * `<PREFIX>_BASE_URL` when it resolves to nothing (ruling M2-Q13).
+   *
+   * @param client - the client model, for its class name and environment-variable prefix.
+   * @returns the `baseUrl` fill.
    */
   private renderRequiredBaseUrl(client: IClientModel): string {
     const prefix = client.environmentVariablePrefix;
@@ -62,7 +66,12 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
 
   /**
    * Writes the Ambiguous URL check and the base URL: `baseURL`, else the environment given, else the
-   * first one, with its server variables filled.
+   * first one, with its server variables filled into the local `environmentURL`, which no option may
+   * be named (`constructorOptionNames`).
+   *
+   * @param client - the client model: its environments, options and prefix.
+   * @param casing - the casing that names each option's binding.
+   * @returns the `baseUrl` fill. Without server variables it is the one-line form.
    */
   private renderEnvironmentBaseUrl(client: IClientModel, casing: ICasingModel): string {
     const prefix = client.environmentVariablePrefix;
@@ -93,7 +102,12 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
   /**
    * Writes the fill of one server variable, used only when no base URL is given: its `{var}` in the
    * chosen environment's URL becomes the option's percent-encoded value, and throws `<Client>Error`
-   * when the option has none.
+   * when the option has none. When two options name one `{var}`, the first fills it (UNCONFIRMED).
+   *
+   * @param client - the client model, for its error class.
+   * @param option - an option with a `serverVariable`.
+   * @param casing - the casing that names the option's binding.
+   * @returns the lines of the fill.
    */
   private renderVariableFill(
     client: IClientModel,
@@ -119,20 +133,28 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
   /**
    * Writes what `withOptions` carries after `_options`: the base URL, unless it came from an
    * environment or the override names one, in which case `null` lets the copy resolve its own
-   * without reading `<PREFIX>_BASE_URL` again; then every option's resolved value.
+   * without reading `<PREFIX>_BASE_URL` again; the inherited environment, unless the override gives
+   * a base URL, which then wins (ruling OD-21, UNCONFIRMED); then every option's resolved value.
    *
    * @remarks
    * AN 0.85.0 carries `baseURL` unconditionally (AN-M2a row 2), because Anthropic has no
    * environments; carried here, an environment's URL would make the copy throw Ambiguous URL and
    * would freeze its server variables (F10 contract 8, after lithic-node, S24).
+   *
+   * @param client - the client model: whether it has environments, and its options.
+   * @param casing - the casing that names each option's field.
+   * @returns the `withOptionsCarry` fill.
    */
   private renderWithOptionsCarry(client: IClientModel, casing: ICasingModel): string {
     const baseUrlCarry =
       client.environments.length === 0
-        ? 'baseURL: this.baseURL,'
-        : "baseURL: options.environment === undefined && (this._options.baseURL ?? '') !== '' ? this.baseURL : null,";
+        ? ['baseURL: this.baseURL,']
+        : [
+            "baseURL: options.environment === undefined && (this._options.baseURL ?? '') !== '' ? this.baseURL : null,",
+            "environment: (options.baseURL ?? '') === '' ? this._options.environment : undefined,",
+          ];
     return [
-      baseUrlCarry,
+      ...baseUrlCarry,
       ...client.options.map((option) => {
         const name = this.typeScriptNamingService.toOptionName(option, casing);
         return `${name}: this.${name},`;

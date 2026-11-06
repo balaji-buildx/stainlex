@@ -51,6 +51,8 @@ interface IGeneratedClient {
   timeout: number;
   /** The resolved `api_version` option, when the config has one. */
   apiVersion?: string | null;
+  /** The resolved `region` option, when the config has one. */
+  region?: string | null;
   /** A copy with the options given overriding this client's (F10 contract 8). */
   withOptions(options: Record<string, GeneratedOptionValue>): IGeneratedClient;
 }
@@ -340,6 +342,10 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
   it.each([
     ['environment', /option environment: environment is already taken by the client constructor/],
     ['with_options', /option with_options: withOptions is already a member of the client class/],
+    [
+      'environmentURL',
+      /option environmentURL: environmentURL is already taken by the client constructor/,
+    ],
     ['opts', /option opts: opts is already taken by the client constructor/],
   ])(
     'lists an option named %s as clientMemberCollision rather than writing a client that does not compile',
@@ -471,5 +477,43 @@ describe('environments, server variables and withOptions in TypeScript (F10 cont
     const copy = original.withOptions({ environment: 'sandbox', timeout: 5 });
     expect(copy).not.toBe(original);
     expect([original.baseURL, original.timeout]).toEqual(['https://custom.acme.example', 7]);
+    const regionFiles = (await buildSdk(regionOption, regionEnvironments)).files;
+    const RegionAcme = await importClientClass(regionFiles, 'Acme');
+    const regional = new RegionAcme({ region: 'eu' });
+    regional.withOptions({ region: 'us' });
+    expect([regional.baseURL, regional.region]).toEqual(['https://eu.api.acme.example', 'eu']);
+  });
+
+  it('withOptions({ baseURL }) on a client built with an environment uses that baseURL (OD-21, UNCONFIRMED)', async () => {
+    const { files } = await buildSdk(acmeNameSetting, twoEnvironments);
+
+    const Acme = await importClientClass(files, 'Acme');
+    const sandbox = new Acme({ environment: 'sandbox' });
+    expect(sandbox.withOptions({ baseURL: 'https://custom.acme.example' }).baseURL).toBe(
+      'https://custom.acme.example',
+    );
+    expect(sandbox.withOptions({ baseURL: null }).baseURL).toBe('https://sandbox.acme.example');
+  });
+
+  it('a protocol-relative environment is refused as protocolRelativeEnvironment (OD-21, UNCONFIRMED)', async () => {
+    const model = await buildModel(acmeNameSetting, [
+      'environments:',
+      '  production: https://api.acme.example',
+      '  edge: //edge.acme.example',
+    ]);
+
+    const shapes = typeScriptWriter
+      .findUnwritableShapes(model)
+      .filter(({ kind }) => kind === UnwritableShapeKind.protocolRelativeEnvironment);
+    expect(shapes).toEqual([
+      {
+        kind: UnwritableShapeKind.protocolRelativeEnvironment,
+        specPointer: null,
+        configKeyPath: 'environments.edge',
+        owner: 'F10 (M2)',
+        description:
+          'environment edge: //edge.acme.example is protocol-relative, and a request URL cannot be built from it without a base (UNCONFIRMED)',
+      },
+    ]);
   });
 });

@@ -61,7 +61,16 @@ export class EnvironmentModelService {
   }
 
   /**
-   * Reports an environment URL that cannot be filled, is protocol-relative, or does not parse.
+   * Reports an environment URL that cannot be filled, is protocol-relative, or does not parse, at
+   * most once each, in that order.
+   *
+   * @param environment - the environment, its URL as written.
+   * @param filledVariables - the `{var}` names some option's `server_variable` fills.
+   * @param context - the config positions and the collector, which receives one of:
+   *   `Environment/InvalidURL` (Error) naming each unfilled `{var}` (ruling N7);
+   *   `Environment/ProtocolRelativeURL` (Note) for a URL starting `//`, which is not parsed, since
+   *   the TypeScript writer refuses it (ruling OD-21); or `Environment/InvalidURL` (Error) for a URL
+   *   that does not parse once each `{var}` is `x`.
    */
   private reportInvalidUrl(
     environment: IEnvironmentModel,

@@ -84,6 +84,12 @@ export enum UnwritableShapeKind {
    * could only write a binding that does not compile (ruling OD-14, UNCONFIRMED).
    */
   nonStringEnvironmentOption = 'nonStringEnvironmentOption',
+  /**
+   * An environment whose URL starts `//`. It raises only `Environment/ProtocolRelativeURL` (Note),
+   * but no request URL can be built from it without a base, and no source says which base Stainless
+   * resolves it against, so it is refused rather than rewritten (ruling OD-21, UNCONFIRMED).
+   */
+  protocolRelativeEnvironment = 'protocolRelativeEnvironment',
   /** No package name for the target, which its own tests import. */
   noPackageName = 'noPackageName',
   /** Object types nested deeper than the writer's formatter can format. */

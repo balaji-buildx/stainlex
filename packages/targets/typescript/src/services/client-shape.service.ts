@@ -37,7 +37,9 @@ export class ClientShapeService {
   ) {}
 
   /**
-   * Lists what about the client the writer cannot write: a non-string option that reads an environment variable (F10, ruling OD-14); more than one security scheme under per-endpoint security, which sends only the
+   * Lists what about the client the writer cannot write: a non-string option that reads an
+   * environment variable and a protocol-relative environment (F10, rulings OD-14 and OD-21); more
+   * than one security scheme under per-endpoint security, which sends only the
    * credentials each operation's own `security` lists; written operations whose security no option
    * can satisfy, which would send no credential at all (F11); a scheme that is not a bearer token,
    * basic credentials or an API key in a header (F11); two schemes that write one header; and every
@@ -58,6 +60,7 @@ export class ClientShapeService {
     const subject = `client ${client.className}`;
     return [
       ...this.listEnvironmentOptionShapes(client),
+      ...this.listProtocolRelativeEnvironmentShapes(client),
       ...(client.isPerEndpointSecurity && client.securitySchemes.length > 1
         ? [
             toUnwritableShape(
@@ -91,6 +94,31 @@ export class ClientShapeService {
               `client_settings.opts.${name}.read_env`,
             ),
           ],
+    );
+  }
+
+  /**
+   * Lists each environment whose URL starts `//`. `buildURL` parses the base URL with no base of its
+   * own, which throws for a protocol-relative URL in every runtime, so every request to that
+   * environment would fail. The SDK model keeps the environment with the catalogue's Note; the URL is
+   * never rewritten to a scheme, because no source says which one Stainless uses (ruling OD-21,
+   * UNCONFIRMED).
+   *
+   * @param client - the client model.
+   * @returns one shape per such environment, at `environments.<name>`, in config order.
+   */
+  private listProtocolRelativeEnvironmentShapes(client: IClientModel): IUnwritableShape[] {
+    return client.environments.flatMap(({ name, baseUrl }) =>
+      baseUrl.startsWith('//')
+        ? [
+            toUnwritableShape(
+              UnwritableShapeKind.protocolRelativeEnvironment,
+              null,
+              `environment ${name}: ${baseUrl} is protocol-relative, and a request URL cannot be built from it without a base (UNCONFIRMED)`,
+              `environments.${name}`,
+            ),
+          ]
+        : [],
     );
   }
 

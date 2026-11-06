@@ -41,9 +41,15 @@ export const clientMemberNames: readonly string[] = [
 
 /**
  * The names the client constructor already takes besides the members of the client class:
- * `ClientOptions.environment`, and `opts`, the binding the constructor gathers its other options in.
- * An option with one of these names would declare `environment` twice in `ClientOptions`, or bind
- * `opts` twice, so it is refused. Resources and `$client` methods may use them: neither is a member
- * of the class (task 22 review; UNCONFIRMED against Stainless, owner F21).
+ * `ClientOptions.environment`; `opts`, the binding the constructor gathers its other options in; and
+ * `environmentURL`, the local the server variables are filled into (task 25). An option with one of
+ * these names would declare `environment` twice in `ClientOptions`, or bind `opts` or
+ * `environmentURL` twice, so it is refused. Resources and `$client` methods may use them: none is a
+ * member of the class (task 22 review; UNCONFIRMED against Stainless, owner F21).
+ *
+ * @remarks
+ * Each is refused whatever the config: `environment` also for a client with no environments, which
+ * has no such option, and `environmentURL` also without server variables. Refusing more than needed
+ * is safe; it never writes a client that does not compile.
  */
-export const constructorOptionNames: readonly string[] = ['environment', 'opts'];
+export const constructorOptionNames: readonly string[] = ['environment', 'opts', 'environmentURL'];

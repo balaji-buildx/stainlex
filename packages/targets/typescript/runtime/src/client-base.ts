@@ -180,6 +180,8 @@ export class BaseStainlexClient {
       // A base URL that came from an environment is not carried, so the copy resolves its own.
       baseURL:
         options.environment === undefined && (this._options.baseURL ?? '') !== '' ? this.baseURL : null,
+      // A base URL the override gives clears the environment the copy would otherwise inherit.
+      environment: (options.baseURL ?? '') === '' ? this._options.environment : undefined,
       apiKey: this.apiKey,
       // @stainlex-slot-end
       ...options,
