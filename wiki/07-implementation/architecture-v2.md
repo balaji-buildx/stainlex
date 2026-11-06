@@ -231,3 +231,22 @@ This amends **Ports** above; the text above stays as written.
 | Port | Purpose | Adapters |
 |---|---|---|
 | `IProcessLauncher` | Starts and tree-kills the mock server's long-running process | `ChildProcessService` (`@stainlex/core`) |
+
+## Amendment, 2026-11-07 (M2a harness task 19)
+
+This amends **Packages** above; the text above stays as written. `conformance` is built (M2a harness plan,
+tasks 10–18), and the edges table gains its rows, from each package's `dependencies`:
+
+| Package | Depends on |
+|---|---|
+| `conformance` | `config`, `diagnostics`, `source-positions`, `writer-kit` |
+| `core` | `conformance` too, among every package below it: the composition root binds conformance's `IDriverRunner` to `ChildProcessDriverRunner` and runs `runConformance` |
+
+- `conformance → config` is for `JsonValue`, the type of a scenario's free-form values, and
+  `conformance → writer-kit` for `IToolCommand`, the command a target's driver states.
+- `targets/typescript` depends on `conformance` only as a `devDependency`, for its specs; its
+  `TypeScriptConformanceDriver` implements writer-kit's `IConformanceDriver`, so the target import rule
+  (only `sdk-model` and `writer-kit`) is unchanged.
+- The conformance fixtures' SDKs are built through the ordinary pipeline into
+  `packages/conformance/.fixtures/<name>/sdk`, and each run is driven from
+  `test/e2e/m2a-conformance.e2e.spec.ts`.

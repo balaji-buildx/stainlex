@@ -288,3 +288,28 @@ file has finished (`sequence.groupOrder: 1`), one file at a time in a single for
   hand. Windows is unaffected.
 - **The mock-server package spawns nothing** (G47-I6). Its spec uses a fake `IProcessLauncher`. Real Prism
   is exercised in `@stainlex/core`, which binds the launcher (`prism-launch.acceptance.spec.ts`).
+
+## Amendment, 2026-11-07 (M2a harness task 19)
+
+This amends §1; the text above stays as written. The rows below are already in
+`tools/check-file-placement.mjs` (harness tasks 11, 16 and 18); this page now states them.
+
+| Filename | Folder | Holds |
+|---|---|---|
+| `*.scripted-server.ts` | `services/` | an `IScriptedServer` adapter, e.g. `node.scripted-server.ts` in `@stainlex/conformance`: the localhost server a conformance scenario scripts |
+| `*.conformance-driver.ts` | `services/` | a target's `IConformanceDriver` (the writer-kit port), e.g. `typescript.conformance-driver.ts` |
+| `*.driver-runner.ts` | `services/` | an `IDriverRunner` adapter, e.g. `child-process.driver-runner.ts` |
+
+- **`IDriverRunner` is bound in core.** The port lives in `@stainlex/conformance`
+  (`ports/driver-runner.port.ts`); `createStainlexCore` binds it to `ChildProcessDriverRunner`, which runs the
+  driver through core's single `ChildProcessService`, so `stop` and `kill` reach it.
+- **`packages/targets/*/conformance/` is a template, under the runtime rule.** It holds a target's
+  conformance driver, compiled beside a generated SDK where no `@stainlex/*` package exists. Like
+  `runtime/`, it is exempt from the placement table, and a non-spec file there may import no `@stainlex/*`
+  package and nothing outside its own `conformance/` tree. Its specs are exempt, as under `src/`.
+- **Data, not source, sits outside placement.** `packages/conformance/scenarios/<row>/<id>.yml` (the
+  scenarios), `packages/conformance/fixtures/<name>/` (the fixtures: `openapi.yml`, `stainless.yml` and
+  `.stainless/workspace.json`) and `packages/conformance/.fixtures/` (the SDKs and drivers built from them on
+  every run, git-ignored, D78) are not under `src/`, so the placement table does not apply to them; the
+  checker also skips any `.fixtures` directory. Their layout is the scenario loader's rule, on the
+  [harness plan](../phase-1/m2a-harness-plan-v1.md#adding-a-scenario).

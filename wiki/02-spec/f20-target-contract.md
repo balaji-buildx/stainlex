@@ -169,3 +169,9 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
 [F14](f14-streaming-and-websockets.md), [F15](f15-file-uploads.md), [F16](f16-errors.md),
 [F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md)
 **Applies:** [P2, P4, P7, P8, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-07 (M2a harness task 19).** The minimal conformance harness is built: the scenario
+format and loader, the scripted localhost server, the TypeScript driver, core's `runConformance`, the `basic`
+fixture and the smoke scenario `harness/harness-smoke-1`, run by `test/e2e/m2a-conformance.e2e.spec.ts`
+([M2a harness plan](../07-implementation/phase-1/m2a-harness-plan-v1.md)). The acceptance criteria above are
+not yet met; they are checked in M2b, when the feature plans' scenarios cover every contract row.
