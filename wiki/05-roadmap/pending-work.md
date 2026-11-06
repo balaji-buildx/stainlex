@@ -36,6 +36,15 @@ stopped by the memory watchdog while other applications held the memory). `m1b-p
 `f237376`; later commits are local. Still open from §0: the benchmark acceptance run, pushing, and deleting
 `.superpowers/sdd/`.
 
+**Dated note, 2026-11-06 (later).** M1b is closed and merged:
+- the benchmark acceptance run passed at `8a64ded` ([benchmark](../07-implementation/phase-1/m1b-benchmark-v1.md));
+- PRs #1 (M1a) and #2 (M1b) are merged into `main` at `e73270d`.
+
+M2 is planned in the approved [M2 design](../07-implementation/phase-1/m2-design-v1.md)
+([D60–D78](../06-decisions/decision-log-phase-1-m2.md)), as three milestones, M2a, M2b and M2c. **M2a starts
+now on `m2a-runtime`, branched off `main`.** The §2 items move into the design's milestones. They are
+ticked off here as they land.
+
 ### Waiting on the user
 - [x] Review the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) and its open
   questions.
