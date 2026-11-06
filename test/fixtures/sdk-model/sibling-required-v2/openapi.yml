@@ -36,6 +36,7 @@ components:
       required: [url]
     ByHost:
       type: object
+      required: [host]
       properties:
         host: { type: string }
     ByUrl:

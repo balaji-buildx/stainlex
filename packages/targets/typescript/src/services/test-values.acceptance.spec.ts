@@ -206,9 +206,10 @@ describe('keywords beside a lone allOf or a union of shared types, under normali
     const resource = files.find((file) => file.path === 'src/resources/posts.ts')?.content;
 
     expect(unwritableShapes).toEqual([]);
-    // `{ url }` also matches the open ByHost, so the required target is U1 and the test is skipped (D4).
-    expect(test).toContain('// skipped: target is a oneOf value that may match ByHost, ByURL');
-    expect(test).toContain("test.skip('create: only required params', async () => {});");
+    // ByHost requires host, so `{ url }` matches ByURL alone and the test is not skipped (U1, D4).
+    expect(test).toContain(
+      "await client.posts.create({ posts: [{ title: 'title' }], target: { url: 'url' } });",
+    );
     expect(resource).toContain('posts: Array<Post>;');
     expect(resource).toContain('target: ByHost | ByURL;');
   });
