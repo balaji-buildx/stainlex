@@ -104,7 +104,8 @@ export function toDriverError(caught: unknown): IDriverError {
 
   const classNames = listClassNames(caught);
   const status: unknown = Reflect.get(caught, 'status');
-  const requestID: unknown = Reflect.get(caught, 'requestID');
+  // The error's own property only, never one it inherits.
+  const requestID: unknown = Object.getOwnPropertyDescriptor(caught, 'requestID')?.value;
   const message: unknown = Reflect.get(caught, 'message');
   const numericStatus = typeof status === 'number' ? status : null;
 

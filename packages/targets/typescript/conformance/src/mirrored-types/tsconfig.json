@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "//": "Checks the template's mirrored types against their sources (mirrored-types.spec.ts). It uses the workspace flags and the `source` condition, so the sources are read as they stand, never from a missing or stale dist/, and are compiled under the flags they are written for. Bundler resolution accepts the template's extensionless imports. conformance/tsconfig.json excludes this folder.",
+  "extends": "../../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"],
+    "noEmit": true,
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": ["*.ts"]
+}

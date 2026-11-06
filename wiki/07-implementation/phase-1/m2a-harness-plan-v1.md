@@ -322,8 +322,8 @@ and [tasks 15–19](m2a-harness-plan-tasks-2-v1.md).
 | 13 | `RequestLogComparisonService` and the driver report schema | The matchers and gap bands |
 | 14 | Writer-kit's `IConformanceDriver`, and the TS driver template's `await` mode, guard and error kinds | `IConformanceDriver`, `IToolCommand` |
 | 15 | The `iterateAll`, `pages`, `abortAfterMs`, `concurrent` and `withResponse` modes | The M2a modes |
-| 16 | `TypeScriptConformanceDriver` and its name map | The neutral-name tables |
-| 17 | `IDriverRunner` and `ScenarioRunService` | — |
+| 16 | `TypeScriptConformanceDriver` and its name map. **Note (2026-11-06, Task 14 review):** the emitted `conformance/tsconfig.json` states `module: commonjs` and `moduleResolution: node` itself rather than inheriting them from `../sdk/tsconfig.json`, and `build/package.json` stays `{"type":"commonjs"}`; the `files()` spec asserts both, because the driver's `__dirname` and its extensionless `await import(...)` need the CommonJS emit | The neutral-name tables |
+| 17 | `IDriverRunner` and `ScenarioRunService`. **Note (2026-11-06, Task 14 review):** when `IDriverInput` lands, add its row to the template's drift check, `packages/targets/typescript/conformance/src/mirrored-types/mirrored-types.spec.ts`: the source `IDriverInput` must be assignable to the template's | — |
 | 18 | Core's `runConformance`, the isolated environment, `buildWithModel` | `IStainlexCore.runConformance` |
 | 19 | The `basic` fixture, `harness-smoke-1` and `test/e2e/m2a-conformance.e2e.spec.ts`; the plan-end gates | The e2e entry every scenario runs through |
 

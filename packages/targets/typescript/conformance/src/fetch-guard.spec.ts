@@ -9,12 +9,20 @@ const fixtureHostSuffix = '.conformance.invalid';
 let unguardedFetch: typeof fetch;
 /** Every URL the stand-in for the real `fetch` was asked for, as text. */
 let fetchedUrls: string[];
+/** Every input the stand-in received, as given. */
+let fetchedInputs: Array<string | URL | Request>;
+/** Every `init` the stand-in received, as given. */
+let fetchedInits: Array<RequestInit | undefined>;
 
 beforeEach(() => {
   unguardedFetch = globalThis.fetch;
   fetchedUrls = [];
-  globalThis.fetch = (input: string | URL | Request): Promise<Response> => {
+  fetchedInputs = [];
+  fetchedInits = [];
+  globalThis.fetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     fetchedUrls.push(input instanceof Request ? input.url : String(input));
+    fetchedInputs.push(input);
+    fetchedInits.push(init);
     return Promise.resolve(new Response('{}'));
   };
 });
@@ -35,12 +43,50 @@ describe('installFetchGuard', () => {
     expect(origins.refusedOrigins).toEqual([]);
   });
 
-  it('rewrites a Request input and keeps its method', async () => {
+  it('keeps a path that starts with // on the server, never on the host it names', async () => {
+    const origins = installFetchGuard(serverOrigin, fixtureHostSuffix);
+
+    await fetch('https://api.conformance.invalid//evil.com/x?a=1');
+
+    expect(fetchedUrls).toEqual([`${serverOrigin}//evil.com/x?a=1`]);
+    expect(origins.requestedOrigins).toEqual(['https://api.conformance.invalid']);
+  });
+
+  it('rewrites a URL object input', async () => {
     installFetchGuard(serverOrigin, fixtureHostSuffix);
 
-    await fetch(new Request('https://api.conformance.invalid/accounts?a=1', { method: 'DELETE' }));
+    await fetch(new URL('https://api.conformance.invalid/accounts?a=1'));
 
     expect(fetchedUrls).toEqual([`${serverOrigin}/accounts?a=1`]);
+  });
+
+  it('rewrites a Request input, keeps its method, and passes init once, unchanged', async () => {
+    installFetchGuard(serverOrigin, fixtureHostSuffix);
+    const init: RequestInit = { headers: { 'x-a': '1' } };
+
+    await fetch(
+      new Request('https://api.conformance.invalid/accounts?a=1', { method: 'DELETE' }),
+      init,
+    );
+
+    expect(fetchedUrls).toEqual([`${serverOrigin}/accounts?a=1`]);
+    expect((fetchedInputs[0] as Request).method).toBe('DELETE');
+    expect(fetchedInits).toEqual([init]);
+  });
+
+  it('rewrites a Request with a streamed body, keeping the body', async () => {
+    installFetchGuard(serverOrigin, fixtureHostSuffix);
+    const body = new Blob(['{"a":1}']).stream();
+    const request = new Request('https://api.conformance.invalid/accounts', {
+      method: 'POST',
+      body,
+      duplex: 'half',
+    });
+
+    await fetch(request);
+
+    expect(fetchedUrls).toEqual([`${serverOrigin}/accounts`]);
+    expect(await (fetchedInputs[0] as Request).text()).toBe('{"a":1}');
   });
 
   it('the guard refuses http://example.com/x and records it', async () => {
@@ -51,6 +97,30 @@ describe('installFetchGuard', () => {
     );
     expect(fetchedUrls).toEqual([]);
     expect(origins.requestedOrigins).toEqual(['http://example.com']);
+    expect(origins.refusedOrigins).toEqual(['http://example.com']);
+  });
+
+  it('refuses http://localhost', async () => {
+    const origins = installFetchGuard(serverOrigin, fixtureHostSuffix);
+
+    await expect(fetch('http://localhost/x')).rejects.toThrow(TypeError);
+    expect(fetchedUrls).toEqual([]);
+    expect(origins.refusedOrigins).toEqual(['http://localhost']);
+  });
+
+  it('refuses every retry of a refused origin, records it once, and still serves a fixture host after', async () => {
+    const origins = installFetchGuard(serverOrigin, fixtureHostSuffix);
+
+    await expect(fetch('http://example.com/x')).rejects.toThrow(TypeError);
+    await expect(fetch('http://example.com/x')).rejects.toThrow(TypeError);
+    await expect(fetch('http://example.com/x')).rejects.toThrow(TypeError);
+    await fetch('https://api.conformance.invalid/accounts');
+
+    expect(fetchedUrls).toEqual([`${serverOrigin}/accounts`]);
+    expect(origins.requestedOrigins).toEqual([
+      'http://example.com',
+      'https://api.conformance.invalid',
+    ]);
     expect(origins.refusedOrigins).toEqual(['http://example.com']);
   });
 });

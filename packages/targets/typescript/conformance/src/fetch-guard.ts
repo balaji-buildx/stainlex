@@ -20,6 +20,8 @@ function recordOrigin(origins: string[], origin: string): void {
  * - Every origin is recorded once, in first-use order.
  * - A host ending in `fixtureHostSuffix` (`.conformance.invalid`, which never resolves) is sent to the
  *   scripted server: the scheme, host and port become `serverOrigin`'s, and the path and query stay.
+ * - A `Request` input is rebuilt on the rewritten URL from its own fields (`new Request(url, request)`,
+ *   which carries a streamed body's `duplex`), and `init` is passed to the real `fetch` once, as given.
  * - Any other origin is recorded as refused, and the fetch rejects with
  *   `TypeError('conformance: refused origin <origin>')` without reaching the network.
  *
@@ -44,7 +46,12 @@ export function installFetchGuard(
       return Promise.reject(new TypeError(`conformance: refused origin ${url.origin}`));
     }
 
-    const rewritten = new URL(`${url.pathname}${url.search}`, serverOrigin);
+    // Assigned rather than resolved against the server, so a path such as `//evil.com/x` stays a
+    // path on the server and cannot name another host.
+    const rewritten = new URL(serverOrigin);
+
+    rewritten.pathname = url.pathname;
+    rewritten.search = url.search;
 
     return unguardedFetch(
       input instanceof Request ? new Request(rewritten, input) : rewritten,

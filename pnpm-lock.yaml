@@ -280,6 +280,9 @@ importers:
       '@stainlex/config':
         specifier: workspace:*
         version: link:../../config
+      '@stainlex/conformance':
+        specifier: workspace:*
+        version: link:../../conformance
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../../diagnostics

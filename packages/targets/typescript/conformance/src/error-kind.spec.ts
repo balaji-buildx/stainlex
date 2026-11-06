@@ -58,4 +58,17 @@ describe('toDriverError', () => {
     expect(toDriverError(withRequestId).requestID).toBe('req_1');
     expect(toDriverError(withNumericId).requestID).toBeNull();
   });
+
+  it('ignores a requestID the error only inherits', () => {
+    const inheritedId = 'req_inherited';
+
+    /** An error whose request id is a prototype getter, not its own property. */
+    class InheritedIdError extends APIConnectionError {
+      get requestID(): string {
+        return inheritedId;
+      }
+    }
+
+    expect(toDriverError(new InheritedIdError({})).requestID).toBeNull();
+  });
 });
