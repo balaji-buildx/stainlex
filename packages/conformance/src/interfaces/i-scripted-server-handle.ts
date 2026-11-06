@@ -8,7 +8,8 @@ export interface IScriptedServerHandle {
   origin: string;
   /**
    * @returns every request received so far, in arrival order, unmatched ones included. A copy, so a
-   *   later request never changes a list already returned.
+   *   later request never changes a list already returned. An entry whose body is still arriving has
+   *   `body: ''`.
    */
   listRecordedRequests(): readonly IRecordedRequest[];
   /** Stops the server and resolves once it has closed. */

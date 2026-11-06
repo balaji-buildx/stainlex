@@ -2,13 +2,13 @@ import type { YamlSourceService } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 
 import type { IConformanceModule } from './interfaces/i-conformance-module.js';
-import { ScenarioConsistencyService } from './services/scenario-consistency.service.js';
 import { NodeScriptedServer } from './services/node.scripted-server.js';
 import { PerformanceClock } from './services/performance.clock.js';
 import { OutcomeComparisonService } from './services/outcome-comparison.service.js';
 import { RequestLogComparisonService } from './services/request-log-comparison.service.js';
-import { ValueMatcherService } from './services/value-matcher.service.js';
+import { ScenarioConsistencyService } from './services/scenario-consistency.service.js';
 import { ScenarioLoaderService } from './services/scenario-loader.service.js';
+import { ValueMatcherService } from './services/value-matcher.service.js';
 
 /**
  * Wires the conformance package for the composition root.

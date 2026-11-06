@@ -1,14 +1,14 @@
 import { request as sendHttpRequest } from 'node:http';
+import { connect, Socket } from 'node:net';
 import { performance } from 'node:perf_hooks';
 
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { Socket } from 'node:net';
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createConformanceModule } from '../conformance.module.js';
 import { gapToleranceAboveMs } from '../constants/gap-tolerance.constant.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
+import type { IRawConnectionOutcome } from '../interfaces/i-raw-connection-outcome.js';
 import type { IScriptedResponse } from '../interfaces/i-scripted-response.js';
 import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
 import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-handle.js';
@@ -80,6 +80,30 @@ function sendRawRequest(url: string, headers: string[], body: string): Promise<n
     });
     outgoing.on('error', reject);
     outgoing.end(body);
+  });
+}
+
+/**
+ * Opens a raw TCP client, sends the given bytes, and reports how the connection ends.
+ *
+ * @param origin - the server's origin.
+ * @param payload - the bytes to send, written as is.
+ * @returns what the client received and how the connection ended.
+ */
+function sendRawBytes(origin: string, payload: string): Promise<IRawConnectionOutcome> {
+  return new Promise((resolve) => {
+    const { port } = new URL(origin);
+    let received = '';
+    let endedCleanly = false;
+    const client = connect(Number(port), '127.0.0.1', () => client.write(payload));
+    client.on('data', (chunk: Buffer) => {
+      received += chunk.toString();
+    });
+    client.on('end', () => {
+      endedCleanly = true;
+    });
+    client.on('error', () => undefined);
+    client.on('close', () => resolve({ received, endedCleanly }));
   });
 }
 
@@ -259,26 +283,68 @@ describe('NodeScriptedServer', () => {
     expect(performance.now() - startedAtMs).toBeLessThan(1000);
   });
 
-  it('resetSocket: the fetch rejects and resetAndDestroy was called', async () => {
+  it('resetSocket: the fetch rejects with ECONNRESET and resetAndDestroy was called', async () => {
     const resetSpy = vi.spyOn(Socket.prototype, 'resetAndDestroy');
     const handle = await startScripted([
       getRoute('/v1/reset', { action: ScriptedAction.resetSocket }),
     ]);
 
-    await expect(fetch(`${handle.origin}/v1/reset`)).rejects.toThrow();
+    const outcome = await fetch(`${handle.origin}/v1/reset`).catch((error: Error) => error);
 
+    expect(outcome).toMatchObject({ cause: { code: 'ECONNRESET' } });
     expect(resetSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('refuse: the fetch rejects, and destroy was called but not resetAndDestroy', async () => {
+  it('refuse: the client sees a clean end with no bytes, and resetAndDestroy was not called', async () => {
     const resetSpy = vi.spyOn(Socket.prototype, 'resetAndDestroy');
-    const destroySpy = vi.spyOn(Socket.prototype, 'destroy');
     const handle = await startScripted([getRoute('/v1/refuse', { action: ScriptedAction.refuse })]);
 
-    await expect(fetch(`${handle.origin}/v1/refuse`)).rejects.toThrow();
+    const outcome = await sendRawBytes(
+      handle.origin,
+      `GET /v1/refuse HTTP/1.1\r\nHost: ${new URL(handle.origin).host}\r\n\r\n`,
+    );
 
-    expect(destroySpy).toHaveBeenCalled();
+    expect(outcome).toEqual({ received: '', endedCleanly: true });
     expect(resetSpy).not.toHaveBeenCalled();
+    expect(handle.listRecordedRequests()).toMatchObject([{ path: '/v1/refuse' }]);
+  });
+
+  it('refuse: the fetch rejects with a closed-socket error', async () => {
+    const handle = await startScripted([getRoute('/v1/refuse', { action: ScriptedAction.refuse })]);
+
+    const outcome = await fetch(`${handle.origin}/v1/refuse`).catch((error: Error) => error);
+
+    expect(outcome).toMatchObject({ cause: { code: 'UND_ERR_SOCKET' } });
+  });
+
+  it('stop resolves within 1000 ms with a delayHeaders 5000 timer pending', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/slow', { action: ScriptedAction.delayHeaders, status: 200, delayMs: 5000 }),
+    ]);
+    void fetch(`${handle.origin}/v1/slow`).catch(() => undefined);
+    await vi.waitFor(() => expect(handle.listRecordedRequests()).toHaveLength(1));
+
+    const startedAtMs = performance.now();
+    await handle.stop();
+
+    expect(performance.now() - startedAtMs).toBeLessThan(1000);
+  });
+
+  it('stop resolves within 1000 ms with a connection held open mid-request', async () => {
+    const handle = await startScripted([
+      { method: 'POST', path: '/v1/partial', responses: [respondWith(200)] },
+    ]);
+    const midRequest = sendRawBytes(
+      handle.origin,
+      `POST /v1/partial HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\nhello`,
+    );
+    await vi.waitFor(() => expect(handle.listRecordedRequests()).toHaveLength(1));
+
+    const startedAtMs = performance.now();
+    await handle.stop();
+
+    expect(performance.now() - startedAtMs).toBeLessThan(1000);
+    await midRequest;
   });
 
   it('stop twice resolves twice', async () => {
@@ -286,5 +352,61 @@ describe('NodeScriptedServer', () => {
 
     await expect(handle.stop()).resolves.toBeUndefined();
     await expect(handle.stop()).resolves.toBeUndefined();
+  });
+
+  it('concurrent requests take the queue in log order', async () => {
+    const handle = await startScripted([getRoute('/v1/q', respondWith(201), respondWith(202))]);
+
+    const statuses = await Promise.all(
+      ['a', 'b'].map(async (name) => (await fetch(`${handle.origin}/v1/q?n=${name}`)).status),
+    );
+
+    const logged = handle.listRecordedRequests();
+    const statusByQuery = new Map([
+      ['n=a', statuses[0]],
+      ['n=b', statuses[1]],
+    ]);
+    expect(logged.map((recorded) => statusByQuery.get(recorded.rawQuery))).toEqual([201, 202]);
+  });
+
+  it('a body response keeps a scripted content-type', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/ct', {
+        action: ScriptedAction.respond,
+        status: 200,
+        headers: { 'Content-Type': 'application/problem+json' },
+        body: { a: 1 },
+      }),
+    ]);
+
+    const response = await fetch(`${handle.origin}/v1/ct`);
+
+    expect(response.headers.get('content-type')).toBe('application/problem+json');
+    expect(await response.text()).toBe('{"a":1}');
+  });
+
+  it('every answer carries connection: close, even when a scripted Connection says otherwise', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/conn', {
+        action: ScriptedAction.respond,
+        status: 200,
+        headers: { Connection: 'keep-alive' },
+      }),
+    ]);
+
+    const response = await fetch(`${handle.origin}/v1/conn`);
+    await response.text();
+
+    expect(response.headers.get('connection')).toBe('close');
+  });
+
+  it('a GET is recorded with an empty body and its host header', async () => {
+    const handle = await startScripted([getRoute('/v1/a', respondWith(200))]);
+
+    await (await fetch(`${handle.origin}/v1/a`)).text();
+
+    const [recorded] = handle.listRecordedRequests();
+    expect(recorded?.body).toBe('');
+    expect(recorded?.headers.host).toBe(new URL(handle.origin).host);
   });
 });

@@ -15,6 +15,7 @@ import {
 } from '../constants/scripted-server.constant.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
+import type { IRequestTarget } from '../interfaces/i-request-target.js';
 import type { IScriptedResponse } from '../interfaces/i-scripted-response.js';
 import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
 import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-handle.js';
@@ -59,6 +60,7 @@ export class NodeScriptedServer implements IScriptedServer {
       recordedRequests: [],
       connectionCount: 0,
       connectionIndexBySocket: new WeakMap<Socket, number>(),
+      pendingDelayTimers: new Set<NodeJS.Timeout>(),
     };
     const server = createServer((request, response) => {
       this.handleRequest(session, request, response);
@@ -77,7 +79,7 @@ export class NodeScriptedServer implements IScriptedServer {
     return {
       origin: `http://${scriptedServerHost}:${port}`,
       listRecordedRequests: () => [...session.recordedRequests],
-      stop: () => (stopping ??= this.closeServer(server)),
+      stop: () => (stopping ??= this.closeServer(server, session)),
     };
   }
 
@@ -102,7 +104,7 @@ export class NodeScriptedServer implements IScriptedServer {
     void text(request).then(
       (body) => {
         session.recordedRequests[slot] = { ...recordedRequest, body };
-        this.answer(request, response, scriptedResponse ?? unmatchedResponse);
+        this.answer(session, request, response, scriptedResponse ?? unmatchedResponse);
       },
       () => undefined,
     );
@@ -119,7 +121,7 @@ export class NodeScriptedServer implements IScriptedServer {
     session: IScriptedServerSession,
     request: IncomingMessage,
   ): IScriptedResponse | undefined {
-    const path = this.splitRequestTarget(request)[0];
+    const { path } = this.splitRequestTarget(request);
     const routeIndex = session.routes.findIndex(
       (route) => route.method.toUpperCase() === request.method && route.path === path,
     );
@@ -151,7 +153,7 @@ export class NodeScriptedServer implements IScriptedServer {
     receivedAtMs: number,
     isUnmatched: boolean,
   ): IRecordedRequest {
-    const [path, rawQuery] = this.splitRequestTarget(request);
+    const { path, rawQuery } = this.splitRequestTarget(request);
     const headers: Record<string, string> = {};
     for (const [name, values] of Object.entries(request.headersDistinct)) {
       headers[name] = (values ?? []).join(', ');
@@ -172,26 +174,28 @@ export class NodeScriptedServer implements IScriptedServer {
    * Splits the request target at its first `?`, keeping both halves exactly as sent.
    *
    * @param request - the request.
-   * @returns the pathname and the raw query, which is empty when there is no `?`.
+   * @returns the pathname and the raw query.
    */
-  private splitRequestTarget(request: IncomingMessage): [string, string] {
+  private splitRequestTarget(request: IncomingMessage): IRequestTarget {
     const target = request.url ?? '';
     const queryStart = target.indexOf('?');
     if (queryStart === -1) {
-      return [target, ''];
+      return { path: target, rawQuery: '' };
     }
-    return [target.slice(0, queryStart), target.slice(queryStart + 1)];
+    return { path: target.slice(0, queryStart), rawQuery: target.slice(queryStart + 1) };
   }
 
   /**
    * Carries out a scripted action: answers at once, answers after `delayMs`, writes nothing (`hang`),
    * or ends the connection without an answer (`resetSocket`, `refuse`).
    *
+   * @param session - the server's state, which tracks the `delayHeaders` timers.
    * @param request - the request, whose socket `resetSocket` and `refuse` end.
    * @param response - where the answer goes.
    * @param scriptedResponse - the action to carry out.
    */
   private answer(
+    session: IScriptedServerSession,
     request: IncomingMessage,
     response: ServerResponse,
     scriptedResponse: IScriptedResponse,
@@ -204,17 +208,34 @@ export class NodeScriptedServer implements IScriptedServer {
         request.socket.resetAndDestroy();
         return;
       case ScriptedAction.refuse:
-        // Closes after the request head with a FIN and no answer (builder's call H-3, D83).
+        // Closes once the request has been read, with a FIN and no answer (builder's call H-3, D83).
         request.socket.destroy();
         return;
       case ScriptedAction.delayHeaders:
-        setTimeout(() => {
-          this.writeResponse(response, scriptedResponse);
-        }, scriptedResponse.delayMs);
+        this.writeResponseLater(session, response, scriptedResponse);
         return;
       case ScriptedAction.respond:
         this.writeResponse(response, scriptedResponse);
     }
+  }
+
+  /**
+   * Writes the response after the scripted delay, unless `stop` clears the timer first.
+   *
+   * @param session - the server's state, which tracks the pending timer.
+   * @param response - where the answer goes.
+   * @param scriptedResponse - a `delayHeaders` action.
+   */
+  private writeResponseLater(
+    session: IScriptedServerSession,
+    response: ServerResponse,
+    scriptedResponse: IScriptedResponse,
+  ): void {
+    const timer = setTimeout(() => {
+      session.pendingDelayTimers.delete(timer);
+      this.writeResponse(response, scriptedResponse);
+    }, scriptedResponse.delayMs);
+    session.pendingDelayTimers.add(timer);
   }
 
   /**
@@ -225,7 +246,14 @@ export class NodeScriptedServer implements IScriptedServer {
    *   `content-type: application/json` unless the scripted headers name a content type.
    */
   private writeResponse(response: ServerResponse, scriptedResponse: IScriptedResponse): void {
-    const headers: OutgoingHttpHeaders = { ...scriptedResponse.headers, connection: 'close' };
+    const headers: OutgoingHttpHeaders = {};
+    for (const [name, value] of Object.entries(scriptedResponse.headers ?? {})) {
+      // The server sets `connection: close` itself, so a scripted one in any case is dropped.
+      if (name.toLowerCase() !== 'connection') {
+        headers[name] = value;
+      }
+    }
+    headers.connection = 'close';
     let payload = scriptedResponse.rawBody;
     if (payload === undefined && scriptedResponse.body !== undefined) {
       payload = JSON.stringify(scriptedResponse.body);
@@ -241,12 +269,18 @@ export class NodeScriptedServer implements IScriptedServer {
   }
 
   /**
-   * Drops every open connection, including a `hang` socket, then closes the server.
+   * Cancels the pending `delayHeaders` timers, drops every open connection, including a `hang`
+   * socket, then closes the server.
    *
    * @param server - the server to close.
+   * @param session - the server's state, whose pending timers are cleared.
    * @returns resolves once it has closed.
    */
-  private closeServer(server: Server): Promise<void> {
+  private closeServer(server: Server, session: IScriptedServerSession): Promise<void> {
+    for (const timer of session.pendingDelayTimers) {
+      clearTimeout(timer);
+    }
+    session.pendingDelayTimers.clear();
     server.closeAllConnections();
     return new Promise((resolve, reject) => {
       server.close((error) => {

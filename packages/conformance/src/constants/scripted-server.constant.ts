@@ -10,4 +10,4 @@ export const scriptedServerHost = '127.0.0.1';
 export const unmatchedRequestStatus = 599;
 
 /** The JSON body sent with {@link unmatchedRequestStatus} (unconfirmed name). */
-export const unmatchedRequestBody = { error: 'unmatched' };
+export const unmatchedRequestBody = { error: 'unmatched' } as const;

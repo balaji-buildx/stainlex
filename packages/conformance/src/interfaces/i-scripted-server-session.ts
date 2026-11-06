@@ -20,4 +20,6 @@ export interface IScriptedServerSession {
   connectionCount: number;
   /** The index each accepted connection was given. */
   connectionIndexBySocket: WeakMap<Socket, number>;
+  /** The `delayHeaders` timers still waiting; `stop` clears them so none fires after it. */
+  pendingDelayTimers: Set<NodeJS.Timeout>;
 }
