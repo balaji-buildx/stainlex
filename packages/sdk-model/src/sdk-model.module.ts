@@ -1,14 +1,12 @@
-import { type IConfigModule, KeyPathService } from '@stainlex/config';
+import type { IConfigModule } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
 
 import { honouredExtensions } from './constants/honoured-extensions.constant.js';
 import type { IModelBuilderParts } from './interfaces/i-model-builder-parts.js';
-import type { ISchemaReaderServices } from './interfaces/i-schema-reader-services.js';
 import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-parts.js';
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-services.js';
 import { BodyParameterService } from './services/body-parameter.service.js';
-import { CarriedExtensionService } from './services/carried-extension.service.js';
 import { ClientModelService } from './services/client-model.service.js';
 import { ConfigKeyOrderService } from './services/config-key-order.service.js';
 import { EndpointAccountingService } from './services/endpoint-accounting.service.js';
@@ -23,37 +21,24 @@ import { ModelDeclarationService } from './services/model-declaration.service.js
 import { ModelReferenceService } from './services/model-reference.service.js';
 import { ModelExtensionService } from './services/model-extension.service.js';
 import { ModelDefinitionService } from './services/model-definition.service.js';
-import { ModelNamingService } from './services/model-naming.service.js';
 import { ModelRecommendationService } from './services/model-recommendation.service.js';
-import { NestedTypeNamingService } from './services/nested-type-naming.service.js';
-import { NormalizerService } from './services/normalizer.service.js';
-import { ObjectConstraintService } from './services/object-constraint.service.js';
-import { ObjectModelService } from './services/object-model.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
-import { ParameterSerialisationService } from './services/parameter-serialisation.service.js';
 import { PaginationMatchService } from './services/pagination-match.service.js';
 import { PaginationPurposeCheckService } from './services/pagination-purpose-check.service.js';
 import { PaginationSchemeService } from './services/pagination-scheme.service.js';
 import { PaginationService } from './services/pagination.service.js';
-import { PrimitiveModelService } from './services/primitive-model.service.js';
 import { DefaultValueService } from './services/default-value.service.js';
-import { PropertyExtensionService } from './services/property-extension.service.js';
-import { EnumModelService } from './services/enum-model.service.js';
 import { MethodBindingService } from './services/method-binding.service.js';
 import { ReadmeExampleService } from './services/readme-example.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResponseEnvelopeService } from './services/response-envelope.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
-import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
-import { SchemaExtensionService } from './services/schema-extension.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
+import { createSchemaModelServices } from './sdk-model-schema.module.js';
 import { SpecBindingService } from './services/spec-binding.service.js';
 import { SpecReachabilityService } from './services/spec-reachability.service.js';
-import { TargetAttributeService } from './services/target-attribute.service.js';
-import { TypeReferenceService } from './services/type-reference.service.js';
-import { UnionModelService } from './services/union-model.service.js';
 
 /**
  * Wires the sdk-model package: constructs its services and hands them to the composition root.
@@ -64,7 +49,7 @@ import { UnionModelService } from './services/union-model.service.js';
  *   that answers which SDK-model edition switches are on.
  * @returns the sdk-model services. All are stateless, so one instance serves the whole run.
  * @remarks
- * `KeyPathService` is constructed here rather than taken from the config module, because it is
+ * `KeyPathService` is constructed in `createSchemaModelServices` rather than taken from the config module, because it is
  * stateless apart from a pattern cache and the config module does not expose it. The config module's
  * key-ownership registry and unhonoured-key report serve the extension scan: one suggests a
  * misspelt name, the other decides F2's severity tier. Every stateless service is built once; most are
@@ -74,7 +59,7 @@ export function createSdkModelModule(
   openapiModule: IOpenapiModule,
   configModule: IConfigModule,
 ): ISdkModelModule {
-  const shared = createSharedServices(openapiModule, configModule);
+  const shared = createSchemaModelServices(openapiModule, configModule);
   const { keyPathService, modelNamingService, specPointerService, schemaDiagnosticService } =
     shared;
   const specReachabilityService = new SpecReachabilityService(specPointerService);
@@ -117,104 +102,6 @@ export function createSdkModelModule(
     parameterSerialisationService: shared.parameterSerialisationService,
   });
   return { sdkModelBuilderService, modelNamingService };
-}
-
-/**
- * Builds the stateless services every part shares, each once.
- *
- * @param openapiModule - the openapi services: the reference resolver and the pointer service.
- * @param configModule - the edition service that answers whether normalizer V2 is on.
- * @returns the shared services.
- */
-function createSharedServices(
-  openapiModule: IOpenapiModule,
-  configModule: IConfigModule,
-): ISdkModelSharedServices {
-  const { specPointerService, referenceResolverService } = openapiModule;
-  const modelNamingService = new ModelNamingService();
-  const schemaDiagnosticService = new SchemaDiagnosticService(specPointerService);
-  const targetAttributeService = new TargetAttributeService();
-  const objectConstraintService = new ObjectConstraintService(referenceResolverService);
-  const { schemaExtensionService, unionModelService, propertyExtensionService } =
-    createSchemaReaders(schemaDiagnosticService, targetAttributeService, modelNamingService);
-  const normalizerService = new NormalizerService({
-    schemaDiagnosticService,
-    schemaExtensionService,
-    modelNamingService,
-    unionModelService,
-    editionService: configModule.editionService,
-    specPointerService,
-    referenceResolverService,
-  });
-  const typeReferenceService = new TypeReferenceService({
-    schemaDiagnosticService,
-    schemaExtensionService,
-    unionModelService,
-    normalizerService,
-    referenceResolverService,
-    specPointerService,
-    enumModelService: new EnumModelService(schemaDiagnosticService),
-    objectModelService: new ObjectModelService(
-      schemaDiagnosticService,
-      normalizerService,
-      propertyExtensionService,
-      objectConstraintService,
-    ),
-    primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
-    objectConstraintService,
-  });
-  return {
-    keyPathService: new KeyPathService(),
-    specPointerService,
-    modelNamingService,
-    schemaDiagnosticService,
-    normalizerService,
-    typeReferenceService,
-    targetAttributeService,
-    propertyExtensionService,
-    schemaExtensionService,
-    nestedTypeNamingService: new NestedTypeNamingService(modelNamingService),
-    carriedExtensionService: new CarriedExtensionService(
-      specPointerService,
-      schemaDiagnosticService,
-      targetAttributeService,
-    ),
-    parameterSerialisationService: new ParameterSerialisationService(
-      schemaDiagnosticService,
-      typeReferenceService,
-    ),
-  };
-}
-
-/**
- * Builds the services that read a schema's extensions.
- *
- * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
- * @param targetAttributeService - resolves the targets a schema is excluded from.
- * @param modelNamingService - names union variants.
- * @returns the schema, union and property readers.
- */
-function createSchemaReaders(
-  schemaDiagnosticService: SchemaDiagnosticService,
-  targetAttributeService: TargetAttributeService,
-  modelNamingService: ModelNamingService,
-): ISchemaReaderServices {
-  const schemaExtensionService = new SchemaExtensionService(
-    schemaDiagnosticService,
-    targetAttributeService,
-  );
-  return {
-    schemaExtensionService,
-    unionModelService: new UnionModelService(
-      modelNamingService,
-      schemaDiagnosticService,
-      schemaExtensionService,
-    ),
-    propertyExtensionService: new PropertyExtensionService(
-      schemaDiagnosticService,
-      schemaExtensionService,
-    ),
-  };
 }
 
 /**

@@ -1,0 +1,149 @@
+import { type IConfigModule, KeyPathService } from '@stainlex/config';
+import type { IOpenapiModule } from '@stainlex/openapi';
+
+import type { ISchemaReaderServices } from './interfaces/i-schema-reader-services.js';
+import type { ITypeReferenceParts } from './interfaces/i-type-reference-parts.js';
+import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-services.js';
+import { CarriedExtensionService } from './services/carried-extension.service.js';
+import { EnumModelService } from './services/enum-model.service.js';
+import { ModelNamingService } from './services/model-naming.service.js';
+import { NestedTypeNamingService } from './services/nested-type-naming.service.js';
+import { NormalizerService } from './services/normalizer.service.js';
+import { ObjectConstraintService } from './services/object-constraint.service.js';
+import { ObjectModelService } from './services/object-model.service.js';
+import { ParameterSerialisationService } from './services/parameter-serialisation.service.js';
+import { PrimitiveModelService } from './services/primitive-model.service.js';
+import { PropertyExtensionService } from './services/property-extension.service.js';
+import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
+import { SchemaExtensionService } from './services/schema-extension.service.js';
+import { TargetAttributeService } from './services/target-attribute.service.js';
+import { TypeReferenceService } from './services/type-reference.service.js';
+import { UnionModelService } from './services/union-model.service.js';
+
+/**
+ * Builds the stateless schema, naming and type services every part shares, each once.
+ *
+ * @param openapiModule - the openapi services: the reference resolver and the pointer service.
+ * @param configModule - the edition service that answers whether normalizer V2 is on.
+ * @returns the shared services.
+ */
+export function createSchemaModelServices(
+  openapiModule: IOpenapiModule,
+  configModule: IConfigModule,
+): ISdkModelSharedServices {
+  const { specPointerService, referenceResolverService } = openapiModule;
+  const modelNamingService = new ModelNamingService();
+  const schemaDiagnosticService = new SchemaDiagnosticService(specPointerService);
+  const targetAttributeService = new TargetAttributeService();
+  const readers = createSchemaReaders(
+    schemaDiagnosticService,
+    targetAttributeService,
+    modelNamingService,
+  );
+  const { schemaExtensionService, propertyExtensionService } = readers;
+  const normalizerService = new NormalizerService({
+    ...readers,
+    schemaDiagnosticService,
+    modelNamingService,
+    editionService: configModule.editionService,
+    specPointerService,
+    referenceResolverService,
+  });
+  const typeReferenceService = createTypeReferenceService(
+    {
+      ...readers,
+      schemaDiagnosticService,
+      normalizerService,
+      referenceResolverService,
+      specPointerService,
+    },
+    propertyExtensionService,
+  );
+  return {
+    keyPathService: new KeyPathService(),
+    specPointerService,
+    modelNamingService,
+    schemaDiagnosticService,
+    normalizerService,
+    typeReferenceService,
+    targetAttributeService,
+    propertyExtensionService,
+    schemaExtensionService,
+    nestedTypeNamingService: new NestedTypeNamingService(modelNamingService),
+    carriedExtensionService: new CarriedExtensionService(
+      specPointerService,
+      schemaDiagnosticService,
+      targetAttributeService,
+    ),
+    parameterSerialisationService: new ParameterSerialisationService(
+      schemaDiagnosticService,
+      typeReferenceService,
+    ),
+  };
+}
+
+/**
+ * Builds the type-reference service with the readers of each kind of type it resolves.
+ *
+ * @param sharedParts - the services the type reference and the readers it builds both use.
+ * @param propertyExtensionService - reads an object's property extensions.
+ * @returns the type-reference service.
+ */
+function createTypeReferenceService(
+  sharedParts: Pick<
+    ITypeReferenceParts,
+    | 'schemaDiagnosticService'
+    | 'schemaExtensionService'
+    | 'unionModelService'
+    | 'normalizerService'
+    | 'referenceResolverService'
+    | 'specPointerService'
+  >,
+  propertyExtensionService: PropertyExtensionService,
+): TypeReferenceService {
+  const { schemaDiagnosticService, normalizerService, referenceResolverService } = sharedParts;
+  const objectConstraintService = new ObjectConstraintService(referenceResolverService);
+  return new TypeReferenceService({
+    ...sharedParts,
+    enumModelService: new EnumModelService(schemaDiagnosticService),
+    objectModelService: new ObjectModelService(
+      schemaDiagnosticService,
+      normalizerService,
+      propertyExtensionService,
+      objectConstraintService,
+    ),
+    primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
+    objectConstraintService,
+  });
+}
+
+/**
+ * Builds the services that read a schema's extensions.
+ *
+ * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
+ * @param targetAttributeService - resolves the targets a schema is excluded from.
+ * @param modelNamingService - names union variants.
+ * @returns the schema, union and property readers.
+ */
+function createSchemaReaders(
+  schemaDiagnosticService: SchemaDiagnosticService,
+  targetAttributeService: TargetAttributeService,
+  modelNamingService: ModelNamingService,
+): ISchemaReaderServices {
+  const schemaExtensionService = new SchemaExtensionService(
+    schemaDiagnosticService,
+    targetAttributeService,
+  );
+  return {
+    schemaExtensionService,
+    unionModelService: new UnionModelService(
+      modelNamingService,
+      schemaDiagnosticService,
+      schemaExtensionService,
+    ),
+    propertyExtensionService: new PropertyExtensionService(
+      schemaDiagnosticService,
+      schemaExtensionService,
+    ),
+  };
+}

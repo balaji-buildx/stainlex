@@ -3,12 +3,16 @@ import { type FSWatcher, readFileSync, type Stats, statSync, watch } from 'node:
 import { createArtefactsModule } from '@stainlex/artefacts';
 import { createConfigModule, type IConfigModule, stainlessConfigSchema } from '@stainlex/config';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
-import { createMockServerModule } from '@stainlex/mock-server';
+import { createMockServerModule, type IMockServer } from '@stainlex/mock-server';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { createTypescriptModule } from '@stainlex/target-typescript';
-import { createWriterKitModule } from '@stainlex/writer-kit';
+import {
+  createWriterKitModule,
+  type ITargetWriter,
+  type IWriterKitModule,
+} from '@stainlex/writer-kit';
 
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
@@ -20,6 +24,7 @@ import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import type { ITargetBuildParts } from './interfaces/i-target-build-parts.js';
 import { BuildInputService } from './services/build-input.service.js';
 import { BuildOutcomeService } from './services/build-outcome.service.js';
 import { BuildSourceService } from './services/build-source.service.js';
@@ -65,33 +70,23 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const version = readGeneratorVersion();
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
   const { mockServer } = createMockServerModule();
-  const targetBuildService = new TargetBuildService({
-    writers,
-    typeScriptWriter,
-    artefactsModule: createArtefactsModule(),
-    outputFileWriterService: writerKitModule.outputFileWriterService,
-    checkCommandRunnerService: new CheckCommandRunnerService(
-      writerKitModule.targetWriterRegistryService,
-      childProcessService,
-      checkCommandTimeoutMs,
-    ),
-    mockServer,
-    generatorVersion: version,
-    specPointerService: openapiModule.specPointerService,
-  });
+  const targetBuildService = createTargetBuildService(
+    {
+      writers,
+      typeScriptWriter,
+      mockServer,
+      generatorVersion: version,
+      specPointerService: openapiModule.specPointerService,
+    },
+    writerKitModule,
+    childProcessService,
+  );
   const workspaceRelativePathService = new WorkspaceRelativePathService();
   const buildService = createBuildService(
-    {
-      configModule,
-      openapiModule,
-      generatorVersion: version,
-      shippedTargets: writers.map((writer) => writer.target),
-      reservedTypeNamesByTarget: new Map(
-        writers.map((writer) => [writer.target, writer.reservedTypeNames]),
-      ),
-    },
+    { configModule, openapiModule, generatorVersion: version },
     { diagnosticsModule, sdkModelBuilderService, targetBuildService },
     workspaceRelativePathService,
+    writers,
   );
   return {
     version,
@@ -105,6 +100,52 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       diagnosticsModule,
       workspaceRelativePathService,
     ),
+    ...createProcessControls(childProcessService, mockServer),
+  };
+}
+
+/**
+ * Wires the target builds: the writers, the artefacts, the output writer and the check runner, which
+ * runs every check command through the one child-process service so `stop` can kill it.
+ *
+ * @param targetParts - the writers, the mock server, the version and the spec pointer service.
+ * @param writerKitModule - the output file writer and the target writer registry the checks resolve
+ *   a target through.
+ * @param childProcessService - runs each check command.
+ * @returns the target build service.
+ */
+function createTargetBuildService(
+  targetParts: Pick<
+    ITargetBuildParts,
+    'writers' | 'typeScriptWriter' | 'mockServer' | 'generatorVersion' | 'specPointerService'
+  >,
+  writerKitModule: IWriterKitModule,
+  childProcessService: ChildProcessService,
+): TargetBuildService {
+  return new TargetBuildService({
+    ...targetParts,
+    artefactsModule: createArtefactsModule(),
+    outputFileWriterService: writerKitModule.outputFileWriterService,
+    checkCommandRunnerService: new CheckCommandRunnerService(
+      writerKitModule.targetWriterRegistryService,
+      childProcessService,
+      checkCommandTimeoutMs,
+    ),
+  });
+}
+
+/**
+ * Binds `stop` and `kill` to the child processes and the mock server they end.
+ *
+ * @param childProcessService - runs every check command.
+ * @param mockServer - the mock server a check starts.
+ * @returns `stop`, which ends the running check, and `kill`, which ends every process now.
+ */
+function createProcessControls(
+  childProcessService: ChildProcessService,
+  mockServer: IMockServer,
+): Pick<IStainlexCore, 'stop' | 'kill'> {
+  return {
     stop: () => childProcessService.stopAll(),
     kill: (): void => {
       childProcessService.killAllNow();
@@ -116,25 +157,38 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
 /**
  * Wires the pipeline runner and the source stages it runs first.
  *
- * @param sourceParts - the config and openapi modules, the version and the shipped targets.
+ * @param sourceParts - the config and openapi modules and the version.
  * @param buildParts - the collector factory, the SDK-model builder and the target builds.
  * @param workspaceRelativePathService - builds each run's path scope; shared with the workspace
  *   commands.
+ * @param writers - the registered writers: their targets are the shipped ones, and each reserves
+ *   type names in its own idiom.
  * @returns the build service.
  */
 function createBuildService(
-  sourceParts: Omit<IBuildSourceParts, 'workspaceRelativePathService' | 'buildInputService'>,
+  sourceParts: Omit<
+    IBuildSourceParts,
+    | 'workspaceRelativePathService'
+    | 'buildInputService'
+    | 'shippedTargets'
+    | 'reservedTypeNamesByTarget'
+  >,
   buildParts: Pick<
     IBuildParts,
     'diagnosticsModule' | 'sdkModelBuilderService' | 'targetBuildService'
   >,
   workspaceRelativePathService: WorkspaceRelativePathService,
+  writers: readonly ITargetWriter[],
 ): BuildService {
   const buildInputService = new BuildInputService();
   return new BuildService({
     ...buildParts,
     buildSourceService: new BuildSourceService({
       ...sourceParts,
+      shippedTargets: writers.map((writer) => writer.target),
+      reservedTypeNamesByTarget: new Map(
+        writers.map((writer) => [writer.target, writer.reservedTypeNames]),
+      ),
       workspaceRelativePathService,
       buildInputService,
     }),

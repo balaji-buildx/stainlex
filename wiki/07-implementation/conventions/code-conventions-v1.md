@@ -247,4 +247,12 @@ This amends §0 above; the text above stays as written.
   from the SDK model and writes into the generated `src/client.ts`; it is never shipped as its own file.
 - The runtime ESLint block also covers `client-base.ts`.
 - The §1 rows for the new adapter suffixes, and their placement checks, are added by the M2a harness plan;
-  the sentence on several `*.module.ts` files a package is added by foundation task 3.
+  the sentence on several `*.module.ts` files a package is added by foundation task 3, below.
+
+## Amendment, 2026-11-06 (M2a foundation task 3, R33)
+
+This amends the §1 `*.module.ts` row; the text above stays as written. A package whose wiring passes the file
+cap splits it across several `*.module.ts` files at `src/`, each exporting one `create…` function. Only the
+entry module (`create…Module`) is exported from `index.ts`. The placement checker already accepts any
+`*.module.ts` at a package root, so it does not change. `sdk-model` is the first split:
+`sdk-model-schema.module.ts` exports `createSchemaModelServices`.

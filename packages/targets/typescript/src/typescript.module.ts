@@ -1,15 +1,14 @@
 import { ModelNamingService } from '@stainlex/sdk-model';
 
-import type { ITestValueParts } from './interfaces/i-test-value-parts.js';
+import { createTypeServices } from './typescript-type.module.js';
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
+import type { ITypeScriptWriterParts } from './interfaces/i-typescript-writer-parts.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
 import { ClientAuthHeaderService } from './services/client-auth-header.service.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
-import { ComposedTypeService } from './services/composed-type.service.js';
-import { IndexSignatureService } from './services/index-signature.service.js';
-import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
+import type { EndpointTestFileService } from './services/endpoint-test-file.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { NamingOverrideService } from './services/naming-override.service.js';
@@ -28,26 +27,11 @@ import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
-import { PatternCharacterService } from './services/pattern-character.service.js';
-import { PatternValueService } from './services/pattern-value.service.js';
-import { ScalarCompositionService } from './services/scalar-composition.service.js';
-import { ScalarValueService } from './services/scalar-value.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
-import { TestValueObjectService } from './services/test-value-object.service.js';
-import { TestValueOmissionService } from './services/test-value-omission.service.js';
-import { TestValueVariantService } from './services/test-value-variant.service.js';
-import { TestValueEntryService } from './services/test-value-entry.service.js';
-import { TestValueMatchService } from './services/test-value-match.service.js';
-import { ScalarMatchService } from './services/scalar-match.service.js';
-import { TestValueCandidateService } from './services/test-value-candidate.service.js';
-import { TestValueService } from './services/test-value.service.js';
-import { TestValueFindingService } from './services/test-value-finding.service.js';
-import { FieldSelectionService } from './services/field-selection.service.js';
-import { ObjectVariantService } from './services/object-variant.service.js';
-import { TypeDeclarationService } from './services/type-declaration.service.js';
-import { TypePositionService } from './services/type-position.service.js';
+import type { TypeDeclarationService } from './services/type-declaration.service.js';
+import type { TypePositionService } from './services/type-position.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
-import { TypeShapeService } from './services/type-shape.service.js';
+import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
 
@@ -64,22 +48,49 @@ import { UnwritableShapeFinderService } from './services/unwritable-shape-finder
 export function createTypescriptModule(): ITypescriptModule {
   const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
   const sourceFileRendererService = new SourceFileRendererService();
-  const [typeDeclarationService, endpointTestFileService, typeShapeService, typePositionService] =
-    createTypeServices(
-      typeScriptNamingService,
-      new NestedTypeDeclarationService(sourceFileRendererService),
-      sourceFileRendererService,
-    );
+  const typeServices = createTypeServices(
+    typeScriptNamingService,
+    new NestedTypeDeclarationService(sourceFileRendererService),
+    sourceFileRendererService,
+  );
   const prettierFormatter = new PrettierFormatter();
+  const typeScriptWriter = new TypeScriptWriter({
+    ...createWriterParts(typeScriptNamingService, sourceFileRendererService, typeServices),
+    formatter: prettierFormatter,
+  });
+  return { typeScriptWriter, prettierFormatter };
+}
+
+/**
+ * Wires every service the writer is built from except its formatter: the resource services, which it
+ * builds around the type services the module has already built.
+ *
+ * @param typeScriptNamingService - cases the names every writer service uses.
+ * @param sourceFileRendererService - renders the declarations every file writer uses.
+ * @param typeServices - the type declaration, endpoint test file, type shape and type position
+ *   services, in the order `createTypeServices` returns them.
+ * @returns the writer's parts other than the formatter, which the caller supplies.
+ */
+function createWriterParts(
+  typeScriptNamingService: TypeScriptNamingService,
+  sourceFileRendererService: SourceFileRendererService,
+  typeServices: [
+    TypeDeclarationService,
+    EndpointTestFileService,
+    TypeShapeService,
+    TypePositionService,
+  ],
+): Omit<ITypeScriptWriterParts, 'formatter'> {
+  const [typeDeclarationService, endpointTestFileService, typeShapeService, typePositionService] =
+    typeServices;
   const resourceServices = createResourceServices(
     typeScriptNamingService,
     sourceFileRendererService,
     typeDeclarationService,
     typePositionService,
   );
-  const [resourceLayoutService, , resourceTypeDeclarationService, resourceFileService] =
-    resourceServices;
-  const typeScriptWriter = new TypeScriptWriter({
+  const [resourceLayoutService, , resourceTypeDeclarationService] = resourceServices;
+  return {
     clientFileService: createClientFileService(
       typeScriptNamingService,
       sourceFileRendererService,
@@ -91,16 +102,9 @@ export function createTypescriptModule(): ITypescriptModule {
       typeScriptNamingService,
       sourceFileRendererService,
     ),
-    resourceFileService,
-    resourceIndexFileService: new ResourceIndexFileService(
-      resourceLayoutService,
-      resourceTypeDeclarationService,
-      sourceFileRendererService,
-    ),
-    resourceLayoutService,
+    ...createResourceFileParts(sourceFileRendererService, resourceServices),
     runtimeFilesService: new RuntimeFilesService(),
     sourceFileRendererService,
-    formatter: prettierFormatter,
     unwritableShapeFinderService: createUnwritableShapeFinderService(
       {
         endpointTestFileService,
@@ -114,8 +118,40 @@ export function createTypescriptModule(): ITypescriptModule {
     ),
     namingOverrideService: new NamingOverrideService(typeScriptNamingService),
     memberExclusionService: new MemberExclusionService(),
-  });
-  return { typeScriptWriter, prettierFormatter };
+  };
+}
+
+/**
+ * Wires the writers of the resource files and of the resource index beside the layout they share.
+ *
+ * @param sourceFileRendererService - renders the index file's declarations.
+ * @param resourceServices - the layout, method, type declaration and resource file services, in the
+ *   order `createResourceServices` returns them.
+ * @returns the resource file, resource index file and resource layout services.
+ */
+function createResourceFileParts(
+  sourceFileRendererService: SourceFileRendererService,
+  resourceServices: [
+    ResourceLayoutService,
+    ResourceMethodService,
+    ResourceTypeDeclarationService,
+    ResourceFileService,
+  ],
+): Pick<
+  ITypeScriptWriterParts,
+  'resourceFileService' | 'resourceIndexFileService' | 'resourceLayoutService'
+> {
+  const [resourceLayoutService, , resourceTypeDeclarationService, resourceFileService] =
+    resourceServices;
+  return {
+    resourceFileService,
+    resourceIndexFileService: new ResourceIndexFileService(
+      resourceLayoutService,
+      resourceTypeDeclarationService,
+      sourceFileRendererService,
+    ),
+    resourceLayoutService,
+  };
 }
 
 /**
@@ -219,79 +255,6 @@ function createResourceServices(
       resourceMethodService,
       sourceFileRendererService,
     ),
-  ];
-}
-
-/**
- * Wires the type writer, the endpoint test writer (through its test value writer) and the type
- * shape lister around one shared literal writer, one shared composed type writer and one shared
- * type position service, so enums and constants are written as the same literals in a declaration
- * and in a generated test, a composition is written and refused by one rule, and a model is written
- * as its params model in every request position by one rule.
- *
- * @param typeScriptNamingService - cases property names and option labels.
- * @param nestedTypeDeclarationService - declares the namespaces of nested types.
- * @param sourceFileRendererService - writes the doc comments of models and properties.
- * @returns the type declaration service, the endpoint test file service, the type shape service and
- *   the type position service, in that order.
- */
-function createTypeServices(
-  typeScriptNamingService: TypeScriptNamingService,
-  nestedTypeDeclarationService: NestedTypeDeclarationService,
-  sourceFileRendererService: SourceFileRendererService,
-): [TypeDeclarationService, EndpointTestFileService, TypeShapeService, TypePositionService] {
-  const literalTypeService = new LiteralTypeService();
-  const typePositionService = new TypePositionService();
-  const indexSignatureService = new IndexSignatureService();
-  const composedTypeService = new ComposedTypeService(
-    typePositionService,
-    indexSignatureService,
-    new ScalarCompositionService(),
-  );
-  const typeDeclarationService = new TypeDeclarationService({
-    typeScriptNamingService,
-    nestedTypeDeclarationService,
-    literalTypeService,
-    composedTypeService,
-    indexSignatureService,
-    typePositionService,
-    sourceFileRendererService,
-  });
-  const patternValueService = new PatternValueService(new PatternCharacterService());
-  const scalarValueService = new ScalarValueService(literalTypeService, patternValueService);
-  const testValueFindingService = new TestValueFindingService();
-  const testValueOmissionService = new TestValueOmissionService();
-  const testValueParts: ITestValueParts = {
-    typeScriptNamingService,
-    scalarValueService,
-    typePositionService,
-    composedTypeService,
-    testValueFindingService,
-    fieldSelectionService: new FieldSelectionService(),
-    objectVariantService: new ObjectVariantService(),
-    testValueEntryService: new TestValueEntryService(testValueFindingService),
-    testValueVariantService: new TestValueVariantService(
-      new TestValueMatchService(typePositionService, new ScalarMatchService(patternValueService)),
-      new TestValueCandidateService(scalarValueService, typePositionService),
-      testValueOmissionService,
-    ),
-    testValueOmissionService,
-  };
-  return [
-    typeDeclarationService,
-    new EndpointTestFileService(
-      typeScriptNamingService,
-      testValueFindingService,
-      new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
-      typePositionService,
-    ),
-    new TypeShapeService(
-      typeDeclarationService,
-      nestedTypeDeclarationService,
-      composedTypeService,
-      typePositionService,
-    ),
-    typePositionService,
   ];
 }
 
