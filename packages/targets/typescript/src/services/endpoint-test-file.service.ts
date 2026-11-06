@@ -318,23 +318,27 @@ export class EndpointTestFileService {
    *
    * @remarks
    * An operation that declares responses, none of them a success (`2xx`, `2XX` or `default`), is
-   * one no mock answers with success: only errors, or a `101` WebSocket upgrade (T16). Whether
-   * Stainless skips such tests is UNCONFIRMED.
+   * one no mock answers with success: only errors, or a `101` WebSocket upgrade (T16). An operation
+   * with `{}` among its security alternatives (optional authentication) still sends the configured
+   * credentials at runtime; only its tests are skipped (T17, F11). Whether Stainless skips either is
+   * UNCONFIRMED.
    *
    * @returns the reason, or `null` when the operation's tests can run.
    */
   private describeOperationSkip(method: IMethodModel): string | null {
-    const { responseStatuses } = method;
+    const { responseStatuses, securityAlternatives } = method;
     const isAnswerable =
       responseStatuses.length === 0 ||
       responseStatuses.includes('default') ||
       findSuccessStatus(responseStatuses) !== undefined;
-    if (isAnswerable) {
-      return null;
+    if (!isAnswerable) {
+      return responseStatuses.includes('101')
+        ? 'a WebSocket upgrade (101), which no mock answers'
+        : 'declared with no success response, so no mock answers it';
     }
-    return responseStatuses.includes('101')
-      ? 'a WebSocket upgrade (101), which no mock answers'
-      : 'declared with no success response, so no mock answers it';
+    return securityAlternatives.some((alternative) => alternative.length === 0)
+      ? 'open to unauthenticated calls ({} among its security alternatives), while the test client sends credentials'
+      : null;
   }
 
   /**

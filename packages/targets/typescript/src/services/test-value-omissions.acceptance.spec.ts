@@ -400,3 +400,50 @@ describe('an operation no mock answers with success (T16)', () => {
     ]);
   });
 });
+
+describe('an operation with optional authentication, `{}` among its security alternatives (T17)', () => {
+  /** `post` accepts a bearer token or none; `put` requires the token. */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    '      security: [{}, { bearer: [] }]',
+    "      responses: { '204': { description: Done. } }",
+    '    put:',
+    '      security: [{ bearer: [] }]',
+    "      responses: { '204': { description: Done. } }",
+    'components:',
+    '  securitySchemes:',
+    '    bearer: { type: http, scheme: bearer }',
+  ].join('\n');
+
+  it('generates its tests as skipped, with a reason and a warning, and leaves a required-auth operation tested', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(
+      specYaml,
+      buildConfigYaml().replace(
+        'targets:',
+        'client_settings:\n  opts:\n    token: { type: string, auth: { security_scheme: bearer } }\ntargets:',
+      ),
+    );
+    const reason =
+      'the operation is open to unauthenticated calls ({} among its security alternatives), while the test client sends credentials';
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain(
+      [
+        `  // skipped: ${reason}`,
+        "  test.skip('create: only required params', async () => {});",
+      ].join('\n'),
+    );
+    expect(tests).toContain("test('update: only required params', async () => {");
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1tails/post',
+        description: `method tails.create: the test is skipped, because ${reason}`,
+      },
+    ]);
+  });
+});
