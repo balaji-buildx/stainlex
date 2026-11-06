@@ -1,5 +1,8 @@
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
+/** The object keywords that name a schema's fields: `properties` and `additionalProperties`. */
+export const fieldKeywords = ['properties', 'additionalProperties'] as const;
+
 /**
  * Whether a schema has fields of its own: `properties` or `additionalProperties`.
  *
@@ -7,7 +10,7 @@ import type { IOpenApiSchema } from '@stainlex/openapi';
  * @returns `true` when it declares either.
  */
 export const hasOwnFields = (schema: IOpenApiSchema): boolean =>
-  schema.properties !== undefined || schema.additionalProperties !== undefined;
+  fieldKeywords.some((keyword) => schema[keyword] !== undefined);
 
 /**
  * Whether a schema is only a `oneOf` or `anyOf`: one with fields or an `allOf` beside it is an
@@ -38,6 +41,10 @@ export const isLoneAllOf = (schema: IOpenApiSchema): boolean => {
  * `anyOf`. The one classification the type builder, the body parameters and envelope unwrapping
  * share (F6, F7).
  *
+ * Fields beside `type: string` do not make an object: the schema follows its `type` and
+ * `PrimitiveModelService` reports the fields as `Schema/KeywordIgnoredForType` (T18, ruling
+ * 2026-11-06; stainlex's own rule, UNCONFIRMED against Stainless).
+ *
  * @param schema - the schema, already resolved if it was a `$ref`.
  * @returns whether it is an object, possibly one whose fields cannot all be named.
  */
@@ -48,7 +55,7 @@ export const isObjectSchema = (schema: IOpenApiSchema): boolean => {
   return (
     schema.type === 'object' ||
     schema.allOf !== undefined ||
-    hasOwnFields(schema) ||
+    (hasOwnFields(schema) && schema.type !== 'string') ||
     (schema['x-stainless-empty-object'] === true && schema.type === undefined)
   );
 };

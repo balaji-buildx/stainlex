@@ -319,3 +319,10 @@ Stainless. The types change no written output; before D2-e such an object blocke
 into it. Such an entry closes the object to its own names, so at least to the names `properties`
 lists, which is the reading a test value is judged by. No written type changes. Stainlex's own reading,
 UNCONFIRMED against Stainless; the name `isClosed` is provisional.
+
+**2026-11-06 (D5, T18; user ruling 2026-11-06): fields beside `type: string`.** A schema with `type: string`
+that also lists `properties` or `additionalProperties` follows its `type`: it is typed, sent and tested
+as a string, never as an object. Each ignored keyword raises the stainlex-only Warning
+`Schema/KeywordIgnoredForType` ([F4](f04-diagnostics.md)), naming the keyword and the type. The benchmark
+has one such schema (load-balancer pools `PATCH`). Other keyword and type pairs are not checked: no evidence
+for them. The rule is stainlex's own, UNCONFIRMED against Stainless.

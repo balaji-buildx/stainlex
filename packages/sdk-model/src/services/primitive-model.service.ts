@@ -1,6 +1,9 @@
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
+
 import { primitiveKindBySchemaType } from '../constants/primitive-kind-by-schema-type.constant.js';
+import { fieldKeywords } from '../constants/schema-shape.constant.js';
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
 import { readValueConstraints } from '../constants/value-constraint-read.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
@@ -17,6 +20,8 @@ import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
  * @remarks
  * - A multi-type schema (`[integer, number]`) stays `unknown`.
  * - A schema with no type information at all is `unknown` with `Schema/ObjectHasNoProperties`.
+ * - Fields beside `type: string` (`properties`, `additionalProperties`) are ignored, each with
+ *   `Schema/KeywordIgnoredForType` (T18).
  * - A 3.1 numeric `exclusiveMinimum` is the bound itself and wins over `minimum`; a 3.0 boolean
  *   only marks `minimum` exclusive.
  */
@@ -53,6 +58,7 @@ export class PrimitiveModelService {
       }
       return this.toUnknown(isNullable);
     }
+    this.reportIgnoredFields(schema, context, walk.jsonPointer);
     return {
       kind: TypeReferenceKind.primitive,
       primitive,
@@ -61,6 +67,26 @@ export class PrimitiveModelService {
       isNullable,
       isRecursionCut: false,
     };
+  }
+
+  /**
+   * Reports each field keyword that reached a scalar type (only `type: string`, by `isObjectSchema`) as ignored: the schema follows its `type`
+   * (T18, ruling 2026-11-06). Stainless's handling is UNCONFIRMED.
+   */
+  private reportIgnoredFields(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    jsonPointer: string,
+  ): void {
+    for (const keyword of fieldKeywords.filter((key) => schema[key] !== undefined)) {
+      this.schemaDiagnosticService.report(context, {
+        code: 'Schema/KeywordIgnoredForType',
+        severity: DiagnosticSeverity.warning,
+        message: `\`${keyword}\` is ignored because the schema's type is \`${String(schema.type)}\`.`,
+        jsonPointer,
+        fix: `Remove ${keyword}, or set type: object if the value is an object.`,
+      });
+    }
   }
 
   /**

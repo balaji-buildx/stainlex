@@ -164,6 +164,14 @@ const specYaml = [
   '          application/json:',
   '            schema: { type: object, required: [name], properties: { name: { type: string } } }',
   "      responses: { '204': { description: ok } }",
+  '  /items/note:',
+  '    patch:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: string, properties: { email: { type: string } } }',
+  "      responses: { '204': { description: ok } }",
   '  /cache/{key}:',
   '    delete:',
   '      parameters:',
@@ -205,6 +213,7 @@ const configLines = [
   '      archive: post /items/{item_id}/archive',
   '      profile: get /items/{item_id}/profile',
   '      lookup: get /items/lookup',
+  '      note: patch /items/note',
 ];
 
 const stubServer = createStubServer();
@@ -215,7 +224,15 @@ type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
 /** The generated client, as the wire tests reach its resources. */
 interface IGeneratedClient {
   items: Record<
-    'createBatch' | 'list' | 'search' | 'tag' | 'delete' | 'dryBatch' | 'profile' | 'lookup',
+    | 'createBatch'
+    | 'list'
+    | 'search'
+    | 'tag'
+    | 'delete'
+    | 'dryBatch'
+    | 'profile'
+    | 'lookup'
+    | 'note',
     GeneratedMethod
   >;
 }
@@ -450,6 +467,19 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(itemsTest).toContain('client.items.lookup()');
     expect(itemsTest).not.toContain('client.items.lookup({');
     expect(stubServer.received).toEqual([{ method: 'GET', url: '/items/lookup', body: null }]);
+  });
+
+  it('a type: string body that lists properties is typed, sent and tested as a string (T18)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const itemsTest = contentOf(files, 'tests/api-resources/items.test.ts');
+    const client = await startClient();
+
+    await client.items.note('hello');
+
+    expect(items).toContain('note(body: string, options?: RequestOptions): APIPromise<void> {');
+    expect(itemsTest).toMatch(/client\.items\.note\('[^']*'\)/);
+    expect(stubServer.received).toEqual([{ method: 'PATCH', url: '/items/note', body: 'hello' }]);
   });
 
   it('a body with no schema is refused, owner F19 (M2)', async () => {

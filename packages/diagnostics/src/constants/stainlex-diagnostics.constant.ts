@@ -44,6 +44,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Unsupported/PropertyNames', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F1' },
   { code: 'Unsupported/NotKeyword', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F35' },
   { code: 'Schema/SiblingKeywordNotApplied', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F7' },
+  { code: 'Schema/KeywordIgnoredForType', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F7' },
   { code: 'Schema/NormalizerV1Difference', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F7' },
   { code: 'Config/SchemaViolation', allowedSeverities: [DiagnosticSeverity.error], owner: 'F2' },
   { code: 'Config/DuplicateKey', allowedSeverities: [DiagnosticSeverity.error], owner: 'F2' },
