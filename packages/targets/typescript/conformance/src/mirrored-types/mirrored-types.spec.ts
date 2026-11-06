@@ -3,6 +3,7 @@ import type {
   ErrorKind as SourceErrorKind,
   IDriverCallOutcome as SourceDriverCallOutcome,
   IDriverError as SourceDriverError,
+  IDriverResponse as SourceDriverResponse,
   IDriverReport as SourceDriverReport,
   IScenarioCall as SourceScenarioCall,
 } from '@stainlex/conformance';
@@ -19,6 +20,7 @@ import type { IConformanceNameMap } from '../interfaces/i-conformance-name-map';
 import type { IConformanceNamePair } from '../interfaces/i-conformance-name-pair';
 import type { IDriverCallOutcome } from '../interfaces/i-driver-call-outcome';
 import type { IDriverError } from '../interfaces/i-driver-error';
+import type { IDriverResponse } from '../interfaces/i-driver-response';
 import type { IDriverReport } from '../interfaces/i-driver-report';
 import type { JsonValue } from '../interfaces/i-json-value';
 import type { IScenarioCall } from '../interfaces/i-scenario-call';
@@ -32,9 +34,9 @@ import type { IScenarioCall } from '../interfaces/i-scenario-call';
  * of `pnpm typecheck`) fails when one drifts. The runtime assertion only keeps the spec a test.
  *
  * - Exact equality: the name-map trio (writer-kit writes it, the template reads it), `JsonValue`, and
- *   `IDriverError` with `ErrorKind` compared by value, because two enums are never assignable.
+ *   `IDriverError` with `ErrorKind` compared by value, `IDriverResponse`, because two enums are never assignable.
  * - Template to source: `IDriverReport` and `IDriverCallOutcome`, which the template writes and the
- *   harness reads. The template's outcome is a subset until the remaining modes (harness Task 15).
+ *   harness reads.
  * - Source to template: `IScenarioCall`, which the harness writes and the template reads. `CallMode`
  *   is assignable to the template's `mode: string`.
  */
@@ -63,12 +65,13 @@ type MirrorChecks = [
   Equals<JsonValue, SourceJsonValue>,
   Equals<`${ErrorKind}`, `${SourceErrorKind}`>,
   Equals<WithKindValues<IDriverError>, WithKindValues<SourceDriverError>>,
+  Equals<IDriverResponse, SourceDriverResponse>,
   IsAssignable<WithKindValues<IDriverCallOutcome>, WithKindValues<SourceDriverCallOutcome>>,
   IsAssignable<WithKindValues<IDriverReport>, WithKindValues<SourceDriverReport>>,
   IsAssignable<SourceScenarioCall, IScenarioCall>,
 ];
 
-const mirrorChecks: MirrorChecks = [true, true, true, true, true, true, true, true, true];
+const mirrorChecks: MirrorChecks = [true, true, true, true, true, true, true, true, true, true];
 
 describe('the mirrored types', () => {
   it('match their sources, as tsc -p conformance/tsconfig.json checks', () => {

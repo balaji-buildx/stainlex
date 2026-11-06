@@ -1,3 +1,11 @@
+import {
+  runAbortAfterMsMode,
+  runAwaitMode,
+  runConcurrentMode,
+  runIterateAllMode,
+  runPagesMode,
+  runWithResponseMode,
+} from './call-modes';
 import { toDriverError } from './error-kind';
 import type { ICallRunReport } from './interfaces/i-call-run-report';
 import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
@@ -7,10 +15,21 @@ import type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome';
 import type { IDriverInput } from './interfaces/i-driver-input';
 import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
 import type { IMappedOptions } from './interfaces/i-mapped-options';
+import type { IModeRun } from './interfaces/i-mode-run';
 import type { IPreparedCall } from './interfaces/i-prepared-call';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
 import type { SdkMethod } from './interfaces/i-sdk-method';
 import type { ISdkModule } from './interfaces/i-sdk-module';
+
+/** The modes this driver runs: the text of the harness's `CallMode`. */
+const callModes: readonly string[] = [
+  'await',
+  'iterateAll',
+  'pages',
+  'abortAfterMs',
+  'concurrent',
+  'withResponse',
+];
 
 /**
  * Renames options from neutral names to the SDK's through the name map's pairs.
@@ -46,7 +65,10 @@ function mapOptionNames(
  * @param memberPath - the member names, the method's own name last.
  * @returns the owning resource and the method, or `null` when the SDK lacks either.
  */
-function resolveMethod(client: object, memberPath: readonly string[]): IPreparedCall | null {
+function resolveMethod(
+  client: object,
+  memberPath: readonly string[],
+): Pick<IPreparedCall, 'owner' | 'method'> | null {
   let owner: unknown = client;
 
   for (const segment of memberPath.slice(0, -1)) {
@@ -59,7 +81,7 @@ function resolveMethod(client: object, memberPath: readonly string[]): IPrepared
 
   const method: unknown = Reflect.get(owner, memberPath[memberPath.length - 1] ?? '');
 
-  return isSdkMethod(method) ? { owner, method, arguments: [] } : null;
+  return isSdkMethod(method) ? { owner, method } : null;
 }
 
 /**
@@ -73,19 +95,17 @@ function isSdkMethod(member: unknown): member is SdkMethod {
 }
 
 /**
- * Lays out a call's arguments: the positional values in `positionalArguments` order; then, when the
- * method takes one, every other argument as one params object keyed by wire name; then the request
- * options.
+ * Lays out a call's leading arguments: the positional values in `positionalArguments` order; then,
+ * when the method takes one, every other argument as one params object keyed by wire name. The
+ * request options follow them at run time.
  *
  * @param method - the method's name-map entry.
  * @param call - the call.
- * @param requestOptions - the request options by SDK name.
- * @returns the arguments.
+ * @returns the leading arguments.
  */
-function buildArguments(
+function buildLeadingArguments(
   method: IConformanceMethodName,
   call: IScenarioCall,
-  requestOptions: IJsonObject,
 ): Array<JsonValue | undefined> {
   const args = call.args ?? {};
   const positionalValues = method.positionalArguments.map((name) => args[name]);
@@ -93,9 +113,7 @@ function buildArguments(
     Object.entries(args).filter(([name]) => !method.positionalArguments.includes(name)),
   );
 
-  return method.hasParamsArgument
-    ? [...positionalValues, params, requestOptions]
-    : [...positionalValues, requestOptions];
+  return method.hasParamsArgument ? [...positionalValues, params] : positionalValues;
 }
 
 /**
@@ -129,27 +147,64 @@ function prepareCall(
     return requestOptions.unknownNames.map((name) => `unknown request option '${name}'`);
   }
 
-  // The one mode of this task; the other M2a modes are added here (harness Task 15).
-  if (call.mode !== 'await') {
-    return [`mode '${call.mode}' is not available in this driver`];
+  const faults = checkMode(call);
+
+  if (faults.length > 0) {
+    return faults;
   }
 
-  return { ...resolved, arguments: buildArguments(method, call, requestOptions.options) };
+  return {
+    ...resolved,
+    leadingArguments: buildLeadingArguments(method, call),
+    requestOptions: requestOptions.options,
+    call,
+  };
 }
 
 /**
- * Runs a prepared call in `await` mode.
+ * Checks a call's mode is one this driver runs and that the mode's number is there.
+ *
+ * @param call - the call.
+ * @returns the faults, none when the call can run.
+ */
+function checkMode(call: IScenarioCall): string[] {
+  if (!callModes.includes(call.mode)) {
+    return [`mode '${call.mode}' is not available in this driver`];
+  }
+
+  if (call.mode === 'abortAfterMs' && call.abortAfterMs === undefined) {
+    return ['mode abortAfterMs needs abortAfterMs'];
+  }
+
+  if (call.mode === 'concurrent' && call.concurrency === undefined) {
+    return ['mode concurrent needs concurrency'];
+  }
+
+  return [];
+}
+
+/**
+ * Runs a prepared call in its mode.
  *
  * @param prepared - the call.
- * @returns the result, `JSON.parse(JSON.stringify(value ?? null))`, or the classified error.
+ * @returns how it ended, and the fault when the SDK lacks what the mode needs.
  */
-async function runAwaitMode(prepared: IPreparedCall): Promise<IDriverCallOutcome> {
-  try {
-    const value: unknown = await prepared.method.apply(prepared.owner, prepared.arguments);
+async function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
+  const { mode, abortAfterMs = 0, concurrency = 0 } = prepared.call;
 
-    return { result: JSON.parse(JSON.stringify(value ?? null)) as JsonValue };
-  } catch (caught) {
-    return { error: toDriverError(caught) };
+  switch (mode) {
+    case 'iterateAll':
+      return runIterateAllMode(prepared);
+    case 'pages':
+      return runPagesMode(prepared);
+    case 'withResponse':
+      return runWithResponseMode(prepared);
+    case 'abortAfterMs':
+      return { outcome: await runAbortAfterMsMode(prepared, abortAfterMs) };
+    case 'concurrent':
+      return { outcome: await runConcurrentMode(prepared, concurrency) };
+    default:
+      return { outcome: await runAwaitMode(prepared) };
   }
 }
 
@@ -175,7 +230,13 @@ async function runEachCall(
       report.faults.push(...prepared.map((fault) => `call ${index}: ${fault}`));
       report.outcomes.push({});
     } else {
-      report.outcomes.push(await runAwaitMode(prepared));
+      const run = await runPreparedCall(prepared);
+
+      report.outcomes.push(run.outcome);
+
+      if (run.fault !== undefined) {
+        report.faults.push(`call ${index}: ${run.fault}`);
+      }
     }
   }
 
@@ -189,8 +250,9 @@ async function runEachCall(
  * - An unknown client option is a fault: no client is built and no call runs.
  * - A constructor that throws gives every call that error as its outcome (kind `client` for a
  *   `<Client>Error`), and no call runs. This is how a scenario expects a missing required option.
- * - An unknown target, a method the SDK lacks, an unknown request option or a mode this driver does
- *   not run is a fault, and that call does not run. Every call that did not run reports `{}`, so the
+ * - An unknown target, a method the SDK lacks, an unknown request option, a mode this driver does
+ *   not run, or what a mode needs and the SDK lacks (`withResponse`, a page) is a fault, and that
+ *   call does not run. Every call that did not run reports `{}`, so the
  *   outcomes stay one per call.
  * - A call that throws or rejects is an outcome, never a fault.
  *

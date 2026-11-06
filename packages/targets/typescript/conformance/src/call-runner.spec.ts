@@ -259,14 +259,171 @@ describe('runCalls', () => {
     expect(receivedOptions).toEqual([]);
   });
 
-  it('a mode this driver does not run yet is a fault', async () => {
+  it('a mode this driver does not run is a fault', async () => {
     const report = await runCalls(
       { default: Acme },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'stream' })]),
+    );
+
+    expect(report.faults).toEqual(["call 0: mode 'stream' is not available in this driver"]);
+    expect(report.outcomes).toEqual([{}]);
+  });
+});
+
+/** Resolves after the event loop has turned, so other started calls can run. */
+function turnEventLoop(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 5);
+  });
+}
+
+/** Thrown, as the SDK does, when the caller's signal aborts. */
+class APIUserAbortError extends Error {}
+
+/** A page of the fake SDK, as `AbstractPage` exposes it. */
+class FakePage {
+  constructor(
+    private readonly items: number[],
+    private readonly next: FakePage | null,
+    private readonly requested: number[],
+  ) {}
+
+  getPaginatedItems(): number[] {
+    return this.items;
+  }
+
+  hasNextPage(): boolean {
+    return this.next !== null;
+  }
+
+  getNextPage(): Promise<FakePage> {
+    this.requested.push(1);
+    return Promise.resolve(this.next ?? this);
+  }
+
+  async *[Symbol.asyncIterator](): AsyncGenerator<number> {
+    yield* this.items;
+    if (this.next !== null) {
+      yield* this.next;
+    }
+  }
+}
+
+/** Builds a client whose `accounts.retrieve` is the given method. */
+function clientWith(retrieve: (...args: unknown[]) => unknown): new (options: IJsonObject) => Acme {
+  return class extends Acme {
+    override readonly accounts = Object.assign(new AccountsResource(), { retrieve });
+  };
+}
+
+describe('runCalls, the iterate, page, abort, concurrent and withResponse modes', () => {
+  it('iterateAll collects [1, 2, 3] across two pages', async () => {
+    const page = new FakePage([1, 2], new FakePage([3], null, []), []);
+    const client = clientWith(() => page);
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'iterateAll' })]),
+    );
+
+    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
+  });
+
+  it('pages returns [[1, 2], [3]] and calls getNextPage once', async () => {
+    const requested: number[] = [];
+    const page = new FakePage([1, 2], new FakePage([3], null, requested), requested);
+    const client = clientWith(() => Promise.resolve(page));
+
+    const report = await runCalls(
+      { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'pages' })]),
     );
 
-    expect(report.faults).toEqual(["call 0: mode 'pages' is not available in this driver"]);
+    expect(report).toEqual({ outcomes: [{ result: [[1, 2], [3]] }], faults: [] });
+    expect(requested).toEqual([1]);
+  });
+
+  it('abortAfterMs 20 passes a signal that aborts, and the rejection is abort', async () => {
+    const signals: AbortSignal[] = [];
+    const client = clientWith((...args) => {
+      const signal = Reflect.get(args[args.length - 1] as object, 'signal') as AbortSignal;
+      signals.push(signal);
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          reject(new APIUserAbortError('Request was aborted.'));
+        });
+      });
+    });
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'abortAfterMs', abortAfterMs: 20 })]),
+    );
+
+    expect(signals[0]?.aborted).toBe(true);
+    expect(report.outcomes[0]?.error?.kind).toBe(ErrorKind.abort);
+    expect(report.faults).toEqual([]);
+  });
+
+  it('concurrent 3 has three calls in flight at once and returns three runs', async () => {
+    let inFlight = 0;
+    let mostInFlight = 0;
+    const client = clientWith(async () => {
+      inFlight += 1;
+      mostInFlight = Math.max(mostInFlight, inFlight);
+      await turnEventLoop();
+      inFlight -= 1;
+      return account;
+    });
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'concurrent', concurrency: 3 })]),
+    );
+
+    expect(mostInFlight).toBe(3);
+    expect(report.outcomes).toEqual([
+      { runs: [{ result: accountResult }, { result: accountResult }, { result: accountResult }] },
+    ]);
+  });
+
+  it("withResponse returns data and {status: 201, headers: {x-a: '1'}}", async () => {
+    const client = clientWith(() =>
+      Object.assign(Promise.resolve(account), {
+        withResponse: () =>
+          Promise.resolve({
+            data: account,
+            response: new Response(null, { status: 201, headers: { 'X-A': '1' } }),
+          }),
+      }),
+    );
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'withResponse' })]),
+    );
+
+    expect(report.outcomes).toEqual([
+      { result: accountResult, response: { status: 201, headers: { 'x-a': '1' } } },
+    ]);
+  });
+
+  it('withResponse missing is a fault', async () => {
+    const client = clientWith(() => Promise.resolve(account));
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'withResponse' })]),
+    );
+
+    expect(report.faults).toEqual(['call 0: withResponse is not available on this SDK']);
     expect(report.outcomes).toEqual([{}]);
   });
 });

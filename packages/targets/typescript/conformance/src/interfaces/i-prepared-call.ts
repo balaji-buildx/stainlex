@@ -1,4 +1,5 @@
-import type { JsonValue } from './i-json-value';
+import type { IJsonObject, JsonValue } from './i-json-value';
+import type { IScenarioCall } from './i-scenario-call';
 import type { SdkMethod } from './i-sdk-method';
 
 /**
@@ -9,6 +10,10 @@ export interface IPreparedCall {
   owner: object;
   /** The method. */
   method: SdkMethod;
-  /** The arguments: positional values, then the params object if any, then the request options. */
-  arguments: Array<JsonValue | undefined>;
+  /** The positional values, then the params object if the method takes one. */
+  leadingArguments: Array<JsonValue | undefined>;
+  /** The mapped request options, the method's last argument. */
+  requestOptions: IJsonObject;
+  /** The scenario call, for its mode and the mode's numbers. */
+  call: IScenarioCall;
 }
