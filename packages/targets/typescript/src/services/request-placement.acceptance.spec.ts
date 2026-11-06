@@ -528,6 +528,14 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(stubServer.received).toEqual([{ method: 'POST', url: '/items/bare', body: { a: 1 } }]);
   });
 
+  it("a caller's own Content-Type wins over the merge-patch+json the method names", async () => {
+    const client = await startClient();
+
+    await client.items.amend({ name: 'n' }, { headers: { 'Content-Type': 'application/json' } });
+
+    expect(stubServer.receivedHeaders[0]).toMatchObject({ 'content-type': 'application/json' });
+  });
+
   it('a schema-less body named body is sent whole beside a destructured params argument', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const items = contentOf(files, 'src/resources/items.ts');

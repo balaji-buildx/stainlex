@@ -11,7 +11,7 @@ import { type IMethodModel, jsonMediaType, toMediaTypeEssence } from '@stainlex/
  * @remarks
  * A server that accepts only `application/merge-patch+json` refuses the runtime's
  * `application/json` with 415, so the method names the type the operation consumes. Stainless's own
- * `Content-Type` for such a method is UNCONFIRMED: this is stainlex's rule (ruling F19).
+ * `Content-Type` for such a method is UNCONFIRMED: this is stainlex's rule (ruling M2-Q46, D79).
  */
 export const resolveContentTypeMediaType = (method: IMethodModel): string | null => {
   const { requestMediaType } = method;

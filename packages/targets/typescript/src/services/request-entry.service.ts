@@ -348,14 +348,17 @@ export class RequestEntryService {
   /**
    * Writes the `key: value` entries of parameters held in locals (bound from a destructured
    * `params`, or positional): the wire name's key, then the local, the local with its default, or
-   * the local `JSON.stringify`d for a JSON-content query parameter.
+   * the local, with its default, `JSON.stringify`d for a JSON-content query parameter.
    */
   private renderLocalEntries(fields: readonly IParameterModel[], casing: ICasingModel): string[] {
     return fields.map((parameter) => {
       const key = this.typeScriptNamingService.toPropertyKey(parameter.wireName);
       const local = this.toLocal(parameter, casing);
       if (isJsonContentQuery(parameter)) {
-        return `${key}: ${local} === undefined ? undefined : JSON.stringify(${local})`;
+        const isDefaulted = parameter.isDefaultSent && parameter.defaultValue !== null;
+        return isDefaulted
+          ? `${key}: JSON.stringify(${local} === undefined ? ${JSON.stringify(parameter.defaultValue)} : ${local})`
+          : `${key}: ${local} === undefined ? undefined : JSON.stringify(${local})`;
       }
       const [sentDefault] = this.renderDefaults([parameter], () => local);
       return sentDefault ?? (key === local ? key : `${key}: ${local}`);

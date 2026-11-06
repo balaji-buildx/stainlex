@@ -81,6 +81,23 @@ const contentSpecYaml = [
 /** A listing whose `filter` query parameter is serialised with `content: text/plain`. */
 const contentTextSpecYaml = contentSpecYaml.replace('application/json:', 'text/plain:');
 
+/** A listing whose JSON-content `filter` query parameter has a default the SDK sends. */
+const contentDefaultSpecYaml = contentSpecYaml
+  .replace(
+    '        - name: filter',
+    '        - name: filter\n          x-stainless-useDefault: true',
+  )
+  .replace(
+    'schema: { type: object, additionalProperties: { type: string } }',
+    'schema: { type: object, additionalProperties: { type: integer }, default: { a: 1 } }',
+  );
+
+/** The config that makes the default-sending `filter` a positional argument of `items.list`. */
+const contentDefaultPositionalConfigYaml = configYaml.replace(
+  'list: get /items',
+  'list: { endpoint: get /items, positional_params: [filter] }',
+);
+
 /** A spec whose one path parameter is serialised with `content` rather than `style`. */
 const contentPathSpecYaml = [
   'openapi: 3.0.3',
@@ -210,6 +227,38 @@ describe('query style in TypeScript (F19, D41)', () => {
       status: 0,
       output: '',
     });
+  });
+
+  it('a content: application/json query parameter with a sent default sends the default stringified, bound and positional', async () => {
+    for (const [configText, call] of [
+      [configYaml, 'client.items.list({})'],
+      [contentDefaultPositionalConfigYaml, 'client.items.list(undefined)'],
+    ] as const) {
+      const files = await typeScriptWriter.write(
+        await buildModel(contentDefaultSpecYaml, configText),
+        context,
+      );
+      stubServer.reset(() => ({ body: {} }));
+      const generated = await importGeneratedClient<IGeneratedClientModule>(
+        files,
+        temporaryDirectory,
+      );
+      const client = new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+
+      await (call === 'client.items.list({})'
+        ? client.items.list({})
+        : (client.items.list as (filter?: unknown) => Promise<unknown>)(undefined));
+      await (call === 'client.items.list({})'
+        ? client.items.list({ filter: { a: 2 } })
+        : (client.items.list as (filter?: unknown) => Promise<unknown>)({ a: 2 }));
+
+      const items = files.find(({ path }) => path === 'src/resources/items.ts')?.content ?? '';
+      expect(items).toContain('filter: JSON.stringify(filter === undefined ? { a: 1 } : filter)');
+      expect(stubServer.received.map(({ url }) => url)).toEqual([
+        '/items?filter=%7B%22a%22%3A1%7D',
+        '/items?filter=%7B%22a%22%3A2%7D',
+      ]);
+    }
   });
 
   it('a content: text/plain query parameter stays refused', async () => {
