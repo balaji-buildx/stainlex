@@ -273,12 +273,16 @@ UNCONFIRMED against Stainless (ruling T11, 2026-11-05).
   this matches what Stainless writes for `skip_test_reason` is UNCONFIRMED.
 - **Warning.** Each left-out entry and each skipped test raises the stainlex-only Warning
   `Test/ValueOmitted` (F4), once per subject, at the value's spec node. It never blocks the target: a
-  target writer reports it through `ITargetWriter.findWarnings`, beside its unwritable shapes.
+  target writer reports it from `ITargetWriter.inspect`, the same pass that lists its unwritable
+  shapes; a target blocked by a shape reports none.
 - **What has no derivation.** A `oneOf` value no candidate makes match one variant alone (U1, the D3
   mark), and, by ruling D2-c, an object whose `required` names a property it does not declare, whose
   `minProperties` it cannot reach, or whose required properties outnumber `maxProperties`. Inside a
-  union, such a variant is skipped for the next one, as a refused variant is (T2); a union with no
-  other variant still refuses. Every other `testValue` refusal still blocks the target.
-- **Limits.** A list holds no optional entry, so a value in a list blocks its holder. A field filled
-  only to reach `minProperties` counts as optional when it is left out, so the object may then fall
-  short of the minimum.
+  union, such a variant is skipped for the next one, as a refused variant is (T2); when every
+  variant is such, the union takes the first variant's value, which is then left out or skips the
+  test. Every other `testValue` refusal still blocks the target.
+- **Limits.** A list holds no optional entry, so a value in a list blocks its holder, unless the list
+  may be empty: then it is sent as `[]`. A field the object's keywords need (a chosen required
+  alternative, or one that reaches `minProperties`) counts as required, so it blocks its object
+  rather than being left out of it. A `oneOf` value is judged exclusive as it is sent, after what has
+  no derivation is taken out. (D4a review, 2026-11-06.)
