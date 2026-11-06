@@ -551,3 +551,40 @@ describe('a required nullable property whose type has no finite value (D4b known
     );
   });
 });
+
+describe('a query parameter whose object holds a list of objects (T15, D4b known gap)', () => {
+  /** `filter` holds `rules`, a list of objects; `meta` holds `tags`, a list of strings. */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    '      parameters:',
+    '        - name: filter',
+    '          in: query',
+    '          schema:',
+    '            type: object',
+    '            properties:',
+    '              rules: { type: array, items: { type: object, properties: { field: { type: string } } } }',
+    '        - name: meta',
+    '          in: query',
+    '          schema: { type: object, properties: { tags: { type: array, items: { type: string } } } }',
+    "      responses: { '204': { description: Done. } }",
+  ].join('\n');
+
+  it('leaves it out as the runtime would refuse it, and keeps an object holding a list of strings', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain("await client.tails.create({ meta: { tags: ['tags'] } });");
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1tails/post/parameters/0',
+        description:
+          'parameter filter of method tails.create: filter is left out of the test with optional params, because filter is a list of objects, which a query string cannot encode',
+      },
+    ]);
+  });
+});
