@@ -46,9 +46,9 @@ import { WorkspaceService } from './services/workspace.service.js';
  * @returns the pipeline every front end calls.
  * @remarks
  * - Every child process (the check commands and Prism) goes through one `ChildProcessService`,
- *   which `IProcessLauncher` is bound to (G47-I6), so `stop` can kill whatever is running. The mock
- *   server is stopped by the check that started it, in a `finally`, once `stop` has ended that
- *   check's test command. `kill` reaches every tree at once, a Prism still starting too.
+ *   which `IProcessLauncher` is bound to (G47-I6). `stop` tree-kills the test command and the mock
+ *   server together; the check's `finally` stop then finds the mock server already exited. `kill`
+ *   reaches every tree at once, a Prism still starting too.
  * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
  *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to

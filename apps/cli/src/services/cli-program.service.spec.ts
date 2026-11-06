@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +8,7 @@ import {
   EnvService,
   type IBuildOutcome,
   type IBuildRequest,
+  type ILaunchedProcess,
   type ISpecOutcome,
   type IStainlexCore,
   MissingOutputPathException,
@@ -19,7 +19,7 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { cliResultSchema } from '../schemas/cli-result.schema.js';
@@ -40,6 +40,16 @@ const parentOfGrandchildScript = [
   "const { writeFileSync } = require('node:fs');",
   "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
   'writeFileSync(process.argv[1], String(grandchild.pid));',
+  "process.on('SIGTERM', () => {});",
+  'setInterval(() => {}, 1000);',
+].join('\n');
+
+/**
+ * A stand-in for Prism: a server process that records its own PID in the file named by its first
+ * argument, ignores SIGTERM and runs until it is killed.
+ */
+const mockServerStandInScript = [
+  "require('node:fs').writeFileSync(process.argv[1], String(process.pid));",
   "process.on('SIGTERM', () => {});",
   'setInterval(() => {}, 1000);',
 ].join('\n');
@@ -104,6 +114,26 @@ async function runHangingCheck(
     outputLimitChars: 1_000,
   });
   return { ...passingOutcome, failedTargets: ['typescript'], isFailing: true };
+}
+
+/**
+ * Launches the Prism stand-in through the service, as the mock-server adapter launches Prism once
+ * core binds `IProcessLauncher` to it (G47-I6).
+ *
+ * @param childProcessService - the service the mock server is launched through.
+ * @param pidFile - where the stand-in records its own PID.
+ * @returns the launched stand-in.
+ */
+function launchMockServerStandIn(
+  childProcessService: ChildProcessService,
+  pidFile: string,
+): ILaunchedProcess {
+  return childProcessService.launch({
+    command: process.execPath,
+    args: ['-e', mockServerStandInScript, pidFile],
+    cwd: temporaryRoot,
+    environment: {},
+  });
 }
 
 /** One CLI run: its exit code, what it printed, and what the pipeline was asked. */
@@ -171,6 +201,15 @@ async function runCli(
 }
 
 describe('CliProgramService', () => {
+  /** The services the signal cases create, killed after each case even when an assertion failed. */
+  const signalledServices: ChildProcessService[] = [];
+
+  afterEach(() => {
+    signalledServices.splice(0).forEach((service) => {
+      service.killAllNow();
+    });
+  });
+
   it('passes the global flags, before or after the command, to the pipeline', async () => {
     const { exitCode, requests } = await runCli([
       '--spec',
@@ -478,12 +517,17 @@ describe('CliProgramService', () => {
     ['SIGTERM', ExitCode.terminated],
     ['SIGINT', ExitCode.interrupted],
   ] as const)(
-    'on %s, kills the check commands it started with their whole tree, then exits %i',
+    'on %s, kills the check commands and the mock server it started with their whole tree, then exits %i',
     { timeout: 60_000 },
     async (signal, expectedExitCode) => {
       const hostProcess = new FakeHostProcess();
       const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+      signalledServices.push(childProcessService);
       const pidFile = join(temporaryRoot, `grandchild-${signal}.pid`);
+      const mockServerPidFile = join(temporaryRoot, `mock-server-${signal}.pid`);
+      // Prism is detached in its own process group on POSIX, so a terminal's signal never reaches
+      // it: only the CLI's stop on the first signal can end it.
+      const mockServer = launchMockServerStandIn(childProcessService, mockServerPidFile);
       // A stand-in for a check command such as Jest: it starts a worker that runs forever, and
       // ignores SIGTERM itself, so only the tree kill can end it.
       const hangingBuild = (): Promise<IBuildOutcome> =>
@@ -507,13 +551,17 @@ describe('CliProgramService', () => {
         new ExitCodeService(),
         hostProcess,
       ).run(['node', 'stainlex', 'build'], temporaryRoot);
-      expect(await waitFor(() => existsSync(pidFile))).toBe(true);
+      expect(await waitFor(() => existsSync(pidFile) && existsSync(mockServerPidFile))).toBe(true);
       const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
-      expect(isRunning(grandchildPid)).toBe(true);
+      const mockServerPid = Number(readFileSync(mockServerPidFile, 'utf8'));
+      expect(isRunning(grandchildPid) && isRunning(mockServerPid)).toBe(true);
       hostProcess.emit(signal);
 
       expect(await running).toBe(expectedExitCode);
       expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+      await mockServer.exited;
+      expect(mockServer.hasExited()).toBe(true);
+      expect(await waitFor(() => !isRunning(mockServerPid))).toBe(true);
       expect(hostProcess.exitCodes).toEqual([]);
       expect(hostProcess.listenerCount('SIGINT') + hostProcess.listenerCount('SIGTERM')).toBe(0);
     },
@@ -526,11 +574,11 @@ describe('CliProgramService', () => {
       const hostProcess = new FakeHostProcess();
       // A grace far longer than the test, so only the repeat signal's kill can end the child.
       const childProcessService = new ChildProcessService(new EnvService(), 600_000);
+      signalledServices.push(childProcessService);
       const pidFile = join(temporaryRoot, 'grandchild-repeat.pid');
-      // A stand-in for Prism: a server process outside the child-process registry.
-      const mockServerStandIn = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
-        stdio: 'ignore',
-      });
+      const mockServerPidFile = join(temporaryRoot, 'mock-server-repeat.pid');
+      // Launched through the registry, as Prism is: the one killAllNow must reach it too.
+      const mockServer = launchMockServerStandIn(childProcessService, mockServerPidFile);
       const hangingBuild = (): Promise<IBuildOutcome> =>
         runHangingCheck(childProcessService, pidFile);
       const stainlexCore: IStainlexCore = {
@@ -542,7 +590,6 @@ describe('CliProgramService', () => {
         stop: () => childProcessService.stopAll(),
         kill: () => {
           childProcessService.killAllNow();
-          mockServerStandIn.kill('SIGKILL');
         },
         ...uncalledWorkspaceMethods,
       };
@@ -553,9 +600,9 @@ describe('CliProgramService', () => {
         new ExitCodeService(),
         hostProcess,
       ).run(['node', 'stainlex', 'build'], temporaryRoot);
-      expect(await waitFor(() => existsSync(pidFile))).toBe(true);
+      expect(await waitFor(() => existsSync(pidFile) && existsSync(mockServerPidFile))).toBe(true);
       const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
-      const mockServerPid = mockServerStandIn.pid ?? 0;
+      const mockServerPid = Number(readFileSync(mockServerPidFile, 'utf8'));
       expect(isRunning(grandchildPid) && isRunning(mockServerPid)).toBe(true);
 
       hostProcess.emit('SIGTERM');
@@ -564,6 +611,8 @@ describe('CliProgramService', () => {
       expect(hostProcess.exitCodes).toEqual([ExitCode.terminated]);
       expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
       expect(await waitFor(() => !isRunning(mockServerPid))).toBe(true);
+      await mockServer.exited;
+      expect(mockServer.hasExited()).toBe(true);
       expect(await running).toBe(ExitCode.terminated);
       expect(hostProcess.listenerCount('SIGINT') + hostProcess.listenerCount('SIGTERM')).toBe(0);
     },

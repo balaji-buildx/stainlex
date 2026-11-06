@@ -1,4 +1,5 @@
 import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -19,6 +20,9 @@ const fixtureSpecPath = fileURLToPath(
 
 /** Prism takes a few seconds to load the spec; each test is given room for two 30 s starts. */
 const integrationTimeoutMs = 70_000;
+
+/** How long a killed Prism has to free its port: far above a kill, far below the case's timeout. */
+const refusalTimeoutMs = 10_000;
 
 /**
  * Finds a port that is free right now, by binding one and releasing it, so a mock already running on
@@ -48,6 +52,27 @@ async function findFreePort(): Promise<number> {
 }
 
 /**
+ * Waits until nothing answers on a server's origin any more, or the time runs out.
+ *
+ * @param baseUrl - the server's origin.
+ * @returns whether it stopped answering within 10 s.
+ */
+async function waitUntilRefused(baseUrl: string): Promise<boolean> {
+  const deadline = Date.now() + refusalTimeoutMs;
+  while (Date.now() < deadline) {
+    const isAnswering = await fetch(baseUrl, { signal: AbortSignal.timeout(500) }).then(
+      () => true,
+      () => false,
+    );
+    if (!isAnswering) {
+      return true;
+    }
+    await delay(100);
+  }
+  return false;
+}
+
+/**
  * Real Prism, started the way `createStainlexCore` binds it: the mock-server module over the one
  * `ChildProcessService` (G47-I6), so `stop` and `kill` reach it with its whole process tree.
  */
@@ -63,6 +88,8 @@ describe('Prism through the one process service', () => {
 
   afterEach(async () => {
     await Promise.all(openHandles.splice(0).map((handle) => handle.stop()));
+    // Whatever a failed case left running, Prism still starting included.
+    childProcessService.killAllNow();
   });
 
   it('serves GET /accounts/acc_1 with status 200', { timeout: integrationTimeoutMs }, async () => {
@@ -115,11 +142,12 @@ describe('Prism through the one process service', () => {
     { timeout: integrationTimeoutMs },
     async () => {
       const handle = await mockServer.start(fixtureSpecPath, await findFreePort());
+      openHandles.push(handle);
 
       childProcessService.killAllNow();
-      await handle.stop();
 
-      await expect(fetch(`${handle.baseUrl}/accounts/acc_1`)).rejects.toThrow();
+      // No handle.stop() here: only killAllNow can free the port before the deadline.
+      expect(await waitUntilRefused(handle.baseUrl)).toBe(true);
     },
   );
 });

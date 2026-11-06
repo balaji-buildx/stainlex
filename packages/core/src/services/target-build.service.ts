@@ -161,8 +161,8 @@ export class TargetBuildService {
    * @param collector - receives a `LinterCommandError` or `TestCommandError` for a failed step.
    * @returns the targets written, the targets whose checks failed or that have an unwritable shape
    *   (`blockedTargets`), and the deliberate failure that stopped the stage, if any: a
-   *   `MissingOutputPathException` (nothing written), an `OutputWriteFailedException` or a
-   *   `MockServerStartException`.
+   *   `MissingOutputPathException` (nothing written), an `OutputWriteFailedException`, a
+   *   `MockServerStartException` or a `CheckCommandUnavailableException` (a missing toolchain).
    */
   async buildTargets(
     inputs: ITargetBuildInputs,

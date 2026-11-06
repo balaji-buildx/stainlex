@@ -214,7 +214,7 @@ describe('PrismMockServer', () => {
 
   it('imports no spawn: every process goes through the launcher', () => {
     const spawningFiles = listSourceFiles(packageSourceDirectory).filter((path) =>
-      /from 'node:child_process'|require\('node:child_process'\)/.test(readFileSync(path, 'utf8')),
+      /['"](?:node:)?child_process['"]/.test(readFileSync(path, 'utf8')),
     );
 
     expect(spawningFiles).toEqual([]);

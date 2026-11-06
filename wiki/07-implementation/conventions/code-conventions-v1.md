@@ -270,8 +270,17 @@ file has finished (`sequence.groupOrder: 1`), one file at a time in a single for
   or a Jest run then outlasted its limit, and `prism.mock-server.spec.ts` and
   `check-command-runner.service.spec.ts` timed out in 2 of 3 full runs while passing alone. Raising the
   limits would only hide that.
-- **Not listed:** a spec that runs a process to completion only for its output, with no clock of its own
-  (`spawnSync` of tsc in a target acceptance spec, a `tools/` script). Those specs stay parallel. Listing
-  them would serialise several minutes of compiling.
+- **Not listed:** a spec that runs a process to completion only for its output, under no limit of its own
+  beyond the project `testTimeout` (30 s). Examples are `spawnSync` of tsc in a target acceptance spec and a
+  `tools/` script. Those specs stay parallel, because they are the CPU load, not its victims, and listing them
+  would serialise several minutes of compiling (about 700 s of test time across the target acceptance specs).
+  Their exposure is the 30 s `testTimeout` alone. If one of them ever times out in a full run, the remedy is
+  to cap `unit`'s worker count (`poolOptions.forks.maxForks`), not to list it here or raise the timeout.
+- **Ctrl-C under a test runner (POSIX).** A process started through `ChildProcessService` leads its own
+  process group, so a terminal's Ctrl-C does not reach it. The CLI ends it: its first SIGINT or SIGTERM
+  calls `stop` (`stopAll`), and a repeat calls `kill` (`killAllNow`) (`CliProgramService.runStoppingOnSignals`,
+  covered by `cli-program.service.spec.ts`). A test harness has no such handler, so an interrupted
+  `unit-process`, e2e or parity run on Linux or macOS can leave Prism or a check command running. Kill it by
+  hand. Windows is unaffected.
 - **The mock-server package spawns nothing** (G47-I6). Its spec uses a fake `IProcessLauncher`. Real Prism
   is exercised in `@stainlex/core`, which binds the launcher (`prism-launch.acceptance.spec.ts`).

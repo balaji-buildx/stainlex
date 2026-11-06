@@ -6,6 +6,9 @@ export interface ILaunchedProcess {
    * Hears what the process writes to stdout and stderr, decoded as UTF-8, in arrival order. A
    * failure to start arrives here as its message, just before the process counts as exited.
    *
+   * Register before the first `await` after the launch: output is drained from the first byte, and
+   * chunks written before a listener is added are not replayed to it.
+   *
    * @param listener - called with each chunk.
    */
   onOutput(listener: (chunk: string) => void): void;

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
 import type { ILaunchRequest } from '@stainlex/mock-server';
 
@@ -63,6 +63,14 @@ async function waitFor(condition: () => boolean): Promise<boolean> {
 describe('ChildProcessService', () => {
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-child-process-'));
   let counter = 0;
+  /** The services the launch cases create, killed after each case even when an assertion failed. */
+  const launchingServices: ChildProcessService[] = [];
+
+  afterEach(() => {
+    launchingServices.splice(0).forEach((service) => {
+      service.killAllNow();
+    });
+  });
 
   afterAll(() => {
     // A killed child can hold its directory for a moment on Windows (EPERM, EBUSY): retry briefly.
@@ -175,6 +183,17 @@ describe('ChildProcessService', () => {
     },
   );
 
+  /**
+   * A service for a launch case, killed with everything it launched after the case.
+   *
+   * @param killGraceMs - the service's grace period after `SIGTERM`.
+   */
+  function createLaunchingService(killGraceMs: number): ChildProcessService {
+    const service = new ChildProcessService(new EnvService(), killGraceMs);
+    launchingServices.push(service);
+    return service;
+  }
+
   /** A request to launch the grandchild-starting script, recording the grandchild's PID. */
   function launchRequest(pidFile: string): ILaunchRequest {
     return {
@@ -186,7 +205,7 @@ describe('ChildProcessService', () => {
   }
 
   it("stop() on a launched process kills its child's child too", { timeout: 60_000 }, async () => {
-    const service = new ChildProcessService(new EnvService(), 1_000);
+    const service = createLaunchingService(1_000);
     const pidFile = nextPidFile();
     const launched = service.launch(launchRequest(pidFile));
     expect(await waitFor(() => existsSync(pidFile))).toBe(true);
@@ -202,7 +221,7 @@ describe('ChildProcessService', () => {
 
   it('killAllNow() reaches a launched process', { timeout: 60_000 }, async () => {
     // A long grace, so only killAllNow can end the SIGTERM-ignoring child within the test.
-    const service = new ChildProcessService(new EnvService(), 600_000);
+    const service = createLaunchingService(600_000);
     const pidFile = nextPidFile();
     const launched = service.launch(launchRequest(pidFile));
     expect(await waitFor(() => existsSync(pidFile))).toBe(true);
@@ -216,7 +235,7 @@ describe('ChildProcessService', () => {
   });
 
   it('hands a launched process its output, and a refused launch its reason, already exited', async () => {
-    const service = new ChildProcessService(new EnvService(), 1_000);
+    const service = createLaunchingService(1_000);
     const chunks: string[] = [];
     const launched = service.launch({
       command: process.execPath,

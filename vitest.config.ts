@@ -3,6 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 /**
  * The specs that start a real process through `ChildProcessService` (`run` or `launch`), Prism among
  * them, and then wait on it against a clock: a readiness limit, a command time limit, a kill grace.
+ * Specs that only `spawnSync` tsc for its output stay in `unit`: they are the CPU load, not its victims.
  * Declared once: the `unit-process` project runs exactly these, and `unit` leaves them out. Code
  * conventions §6 (amendment of 2026-11-06) says when a spec belongs here.
  */
