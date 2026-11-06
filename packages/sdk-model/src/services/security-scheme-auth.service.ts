@@ -5,12 +5,13 @@ import {
   type KeyPathService,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiSecurityScheme, SpecPointerService } from '@stainlex/openapi';
+import type { SpecPointerService } from '@stainlex/openapi';
 
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { SecuritySchemeSourceService } from './security-scheme-source.service.js';
 
 /** The `x-stainless-auth` keys and the JSON kind each value must be (F11). */
 const authKeyKinds: ReadonlyArray<[keyof ISecuritySchemeAuthConfig, string]> = [
@@ -33,11 +34,13 @@ export class SecuritySchemeAuthService {
    * @param specPointerService - writes and locates the extensions' pointers.
    * @param keyPathService - writes the config key paths a finding names.
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
+   * @param securitySchemeSourceService - says which schemes are valid and why a name is unusable.
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly keyPathService: KeyPathService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly securitySchemeSourceService: SecuritySchemeSourceService,
   ) {}
 
   /**
@@ -77,19 +80,18 @@ export class SecuritySchemeAuthService {
   /**
    * Reports each config `security_schemes.<name>.x-stainless-auth` that applies to no scheme the
    * client describes, which would otherwise change nothing silently (P1):
-   * `Security/SchemeNotFound` (Error) for a scheme the spec does not define, and
+   * `Security/SchemeNotFound` (Error) for a scheme no valid scheme of the spec or the config carries, and
    * `Config/NotYetHonoured` (Note: no generated output depends on it) for one no client option
    * supplies.
    *
    * @param describedNames - the schemes the client describes: those its options supply.
-   * @param schemes - the valid schemes the spec and the config define.
    * @param context - the config, its key order and positions, the spec and the collector.
    */
   reportUnappliedConfigAuth(
     describedNames: readonly string[],
-    schemes: ReadonlyMap<string, IOpenApiSecurityScheme>,
     context: IModelDeclarationContext,
   ): void {
+    const schemes = this.securitySchemeSourceService.resolveSchemes(context);
     const configSchemes = context.config.security_schemes ?? {};
     for (const name of context.keyOrder.listChildNames(['security_schemes'])) {
       const hasAuth = configSchemes[name]?.['x-stainless-auth'] !== undefined;
@@ -134,15 +136,26 @@ export class SecuritySchemeAuthService {
     context: IModelDeclarationContext,
   ): void {
     const keyPath = this.keyPathService.format(['security_schemes', name, 'x-stainless-auth']);
+    const location = { spec: null, config: context.configDocument.positions.positionOf(keyPath) };
+    if (isInSpec) {
+      context.collector.add({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.note,
+        message: `${keyPath} is not honoured: no client option supplies ${name}, so no generated output depends on it.`,
+        location,
+        target: null,
+        fix: null,
+      });
+      return;
+    }
+    const { reason, fix } = this.securitySchemeSourceService.describeMissingScheme(name, context);
     context.collector.add({
-      code: isInSpec ? 'Config/NotYetHonoured' : 'Security/SchemeNotFound',
-      severity: isInSpec ? DiagnosticSeverity.note : DiagnosticSeverity.error,
-      message: isInSpec
-        ? `${keyPath} is not honoured: no client option supplies ${name}, so no generated output depends on it.`
-        : `${keyPath} names the security scheme ${name}, which the spec's components.securitySchemes does not define.`,
-      location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+      code: 'Security/SchemeNotFound',
+      severity: DiagnosticSeverity.error,
+      message: `${keyPath} names the security scheme ${name}, ${reason}.`,
+      location,
       target: null,
-      fix: null,
+      fix,
     });
   }
 

@@ -297,6 +297,122 @@ describe('SecuritySchemeSourceService', () => {
     expect(listFindings(diagnostics, 'Security/MissingConfiguration')).toEqual([]);
   });
 
+  it('a config apiKey scheme with no in defaults to header and raises no finding (config reference: in is optional, default header)', async () => {
+    const { model, diagnostics } = await buildVariant({
+      schemes: [bearerScheme],
+      rootSecurity: '[{ BearerAuth: [] }]',
+      options: [bearerOption],
+      configLines: ['security_schemes:', '  BearerAuth: { type: apiKey, name: X-Key }'],
+    });
+
+    expect(model.client.securitySchemes).toMatchObject([
+      {
+        kind: SecuritySchemeKind.apiKey,
+        apiKeyName: 'X-Key',
+        apiKeyLocation: ParameterLocation.header,
+      },
+    ]);
+    expect(listFindings(diagnostics, 'Security/SchemeNotValid')).toEqual([]);
+    expect(listFindings(diagnostics, 'Security/SchemeNotFound')).toEqual([]);
+  });
+
+  it('an internal $ref security scheme is resolved: no SchemeNotFound for a requirement or option naming it', async () => {
+    const { model, diagnostics } = await buildVariant({
+      schemes: [
+        '    Bearer: { $ref: "#/components/securitySchemes/Real" }',
+        '    Real: { type: http, scheme: bearer }',
+      ],
+      rootSecurity: '[{ Bearer: [] }]',
+      options: ['    token: { type: string, auth: { security_scheme: Bearer } }'],
+    });
+
+    expect(model.client.securitySchemes).toMatchObject([
+      { name: 'Bearer', kind: SecuritySchemeKind.bearer },
+    ]);
+    expect(findMethod(model, 'first').securityAlternatives).toEqual([
+      [{ schemeName: 'Bearer', scopes: [] }],
+    ]);
+    expect(listFindings(diagnostics, 'Security/SchemeNotFound')).toEqual([]);
+    expect(listFindings(diagnostics, 'Security/SchemeNotValid')).toEqual([]);
+  });
+
+  it('a $ref security scheme that resolves to nothing is one Security/SchemeNotValid at the scheme', async () => {
+    const { diagnostics } = await buildVariant({
+      schemes: ['    Bearer: { $ref: "#/components/securitySchemes/Gone" }'],
+      rootSecurity: '[{ Bearer: [] }]',
+    });
+
+    expect(listFindings(diagnostics, 'Security/SchemeNotValid')).toEqual([
+      [DiagnosticSeverity.warning, '/components/securitySchemes/Bearer'],
+    ]);
+  });
+
+  it('an invalid scheme named by an option, a requirement and a config x-stainless-auth gets "not valid" SchemeNotFound wording, not "does not define"', async () => {
+    const { diagnostics } = await buildVariant({
+      schemes: ['    Key: { type: apiKey, in: header }', '    Other: { type: http }'],
+      rootSecurity: '[{ Key: [] }]',
+      options: ['    key: { type: string, auth: { security_scheme: Key } }'],
+      configLines: ['security_schemes:', '  Other: { x-stainless-auth: { scheme_keyword: K } }'],
+    });
+
+    expect(listFindings(diagnostics, 'Security/SchemeNotValid')).toHaveLength(2);
+    const messages = diagnostics
+      .filter(({ code }) => code === 'Security/SchemeNotFound')
+      .map(({ message }) => message);
+    expect(messages).toHaveLength(3);
+    for (const message of messages) {
+      expect(message).toContain('is not valid and was skipped (see Security/SchemeNotValid)');
+      expect(message).not.toContain('does not define');
+    }
+  });
+
+  it('an undefined scheme is worded as defined by neither the spec nor the config, and the fix names the valid ones', async () => {
+    const { diagnostics } = await buildVariant({
+      schemes: [bearerScheme],
+      rootSecurity: '[{ Missing: [] }]',
+    });
+
+    const [finding] = diagnostics.filter(({ code }) => code === 'Security/SchemeNotFound');
+    expect(finding?.message).toContain(
+      "neither the spec's components.securitySchemes nor the config's security_schemes defines",
+    );
+    expect(finding?.fix).toBe(
+      'Name one of the schemes the spec or the config defines: BearerAuth.',
+    );
+  });
+
+  it('a config entry with no type but an x-stainless-auth says its other keys are ignored, and the auth still applies', async () => {
+    const { model, diagnostics } = await buildVariant({
+      schemes: [bearerScheme],
+      rootSecurity: '[{ BearerAuth: [] }]',
+      options: [bearerOption],
+      configLines: [
+        'security_schemes:',
+        '  BearerAuth: { description: A token., x-stainless-auth: { scheme_keyword: Token } }',
+      ],
+    });
+
+    expect(model.client.securitySchemes).toMatchObject([{ authKeyword: 'Token' }]);
+    const [finding] = diagnostics.filter(({ code }) => code === 'Security/SchemeNotValid');
+    expect(finding?.message).toContain('its keys other than x-stainless-auth are ignored');
+    expect(finding?.message).not.toContain('is skipped');
+  });
+
+  it('no root security beside only invalid schemes still raises the Note; a config security [] words it for both sources', async () => {
+    const onlyInvalid = await buildVariant({ schemes: ['    Key: { type: apiKey, in: header }'] });
+    const emptyConfigList = await buildVariant({
+      schemes: [bearerScheme],
+      rootSecurity: '[{ BearerAuth: [] }]',
+      configLines: ['security: []'],
+    });
+
+    expect(listFindings(onlyInvalid.diagnostics, 'Security/MissingConfiguration')).toHaveLength(1);
+    const [note] = emptyConfigList.diagnostics.filter(
+      ({ code }) => code === 'Security/MissingConfiguration',
+    );
+    expect(note?.message).toContain('in the spec or the config');
+  });
+
   it('a config using security and security_schemes.*.flows.*.tokenUrl raises no Config/NotYetHonoured', () => {
     const { yamlSourceService } = createSourcePositionsModule();
     const configModule = createConfigModule(yamlSourceService);

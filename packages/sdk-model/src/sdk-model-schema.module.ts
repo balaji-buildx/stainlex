@@ -21,6 +21,7 @@ import { NamingOverrideExtensionService } from './services/naming-override-exten
 import { PropertyExtensionService } from './services/property-extension.service.js';
 import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
 import { SchemaExtensionService } from './services/schema-extension.service.js';
+import { SecuritySchemeCheckService } from './services/security-scheme-check.service.js';
 import { SecuritySchemeSourceService } from './services/security-scheme-source.service.js';
 import { TargetAttributeService } from './services/target-attribute.service.js';
 import { TypeReferenceService } from './services/type-reference.service.js';
@@ -43,6 +44,7 @@ export function createSchemaModelServices(
   const targetAttributeService = new TargetAttributeService();
   const carriedServices = createCarriedServices(
     specPointerService,
+    referenceResolverService,
     schemaDiagnosticService,
     targetAttributeService,
   );
@@ -96,12 +98,14 @@ export function createSchemaModelServices(
  * paths findings name, the security schemes and root list, and the carried extensions.
  *
  * @param specPointerService - writes and locates JSON pointers.
+ * @param referenceResolverService - follows a security scheme written as a `$ref`.
  * @param schemaDiagnosticService - records findings at their spec pointer.
  * @param targetAttributeService - reads `skip`, `only` and `deprecated` values.
  * @returns the key-path, security-source and carried-extension services.
  */
 function createCarriedServices(
   specPointerService: SpecPointerService,
+  referenceResolverService: ReferenceResolverService,
   schemaDiagnosticService: SchemaDiagnosticService,
   targetAttributeService: TargetAttributeService,
 ): Pick<
@@ -113,6 +117,7 @@ function createCarriedServices(
     specPointerService,
     keyPathService,
     schemaDiagnosticService,
+    new SecuritySchemeCheckService(referenceResolverService),
   );
   return {
     keyPathService,

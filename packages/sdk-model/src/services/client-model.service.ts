@@ -85,7 +85,6 @@ export class ClientModelService {
     this.parts.securitySchemeAuthService.reportDigestSchemes(securitySchemes, context);
     this.parts.securitySchemeAuthService.reportUnappliedConfigAuth(
       options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
-      specSchemes,
       context,
     );
     return {
@@ -144,8 +143,9 @@ export class ClientModelService {
   }
 
   /**
-   * Raises `Security/SchemeNotFound` for each option whose `auth.security_scheme` names a scheme the
-   * spec does not define, at that key (F11; ruling G44).
+   * Raises `Security/SchemeNotFound` for each option whose `auth.security_scheme` names a scheme no
+   * valid scheme of the spec or the config carries, at that key, saying whether it is undefined or
+   * was skipped as not valid (F11; ruling G44).
    *
    * @param options - the client options, in source order.
    * @param schemes - the valid schemes the spec and the config define.
@@ -158,7 +158,6 @@ export class ClientModelService {
     schemes: ReadonlyMap<string, IOpenApiSecurityScheme>,
     context: ISdkModelBuildContext,
   ): void {
-    const definedNames = [...schemes.keys()];
     for (const option of options) {
       const name = option.securitySchemeName;
       if (name === null || schemes.has(name)) {
@@ -171,16 +170,17 @@ export class ClientModelService {
         'auth',
         'security_scheme',
       ]);
+      const { reason, fix } = this.parts.securitySchemeSourceService.describeMissingScheme(
+        name,
+        context,
+      );
       context.collector.add({
         code: 'Security/SchemeNotFound',
         severity: DiagnosticSeverity.error,
-        message: `${keyPath} names the security scheme ${name}, which the spec's components.securitySchemes does not define.`,
+        message: `${keyPath} names the security scheme ${name}, ${reason}.`,
         location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
         target: null,
-        fix:
-          definedNames.length === 0
-            ? 'Define the scheme under components.securitySchemes in the spec.'
-            : `Name one of the schemes the spec defines: ${definedNames.join(', ')}.`,
+        fix,
       });
     }
   }

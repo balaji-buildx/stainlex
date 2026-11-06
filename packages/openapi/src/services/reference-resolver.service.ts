@@ -6,11 +6,13 @@ import type { IOpenApiParameter } from '../interfaces/i-openapi-parameter.js';
 import type { IOpenApiRequestBody } from '../interfaces/i-openapi-request-body.js';
 import type { IOpenApiResponse } from '../interfaces/i-openapi-response.js';
 import type { IOpenApiSchema } from '../interfaces/i-openapi-schema.js';
+import type { IOpenApiSecurityScheme } from '../interfaces/i-openapi-security-scheme.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import {
   openApiParameterObjectSchema,
   openApiRequestBodyObjectSchema,
   openApiResponseObjectSchema,
+  openApiSecuritySchemeObjectSchema,
   openApiSchemaObjectSchema,
 } from '../schemas/openapi-document.schema.js';
 import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
@@ -29,6 +31,7 @@ export class ReferenceResolverService {
   private readonly validateParameter: ValidateFunction<IOpenApiParameter>;
   private readonly validateRequestBody: ValidateFunction<IOpenApiRequestBody>;
   private readonly validateResponse: ValidateFunction<IOpenApiResponse>;
+  private readonly validateSecurityScheme: ValidateFunction<IOpenApiSecurityScheme>;
 
   /**
    * @param ajv - the shared Ajv instance. It must allow union types.
@@ -44,6 +47,9 @@ export class ReferenceResolverService {
     this.validateParameter = ajv.compile<IOpenApiParameter>(openApiParameterObjectSchema);
     this.validateRequestBody = ajv.compile<IOpenApiRequestBody>(openApiRequestBodyObjectSchema);
     this.validateResponse = ajv.compile<IOpenApiResponse>(openApiResponseObjectSchema);
+    this.validateSecurityScheme = ajv.compile<IOpenApiSecurityScheme>(
+      openApiSecuritySchemeObjectSchema,
+    );
   }
 
   /**
@@ -166,6 +172,20 @@ export class ReferenceResolverService {
    */
   lookUp(spec: ISpecDocument, reference: string): IOpenApiSchema | null {
     return this.lookUpAs(spec, reference, this.validateSchema);
+  }
+
+  /**
+   * Looks a reference up in the spec as a security scheme without reporting anything: the caller
+   * reports a scheme it cannot use (F11).
+   *
+   * @param spec - the spec the reference appears in.
+   * @param reference - the `$ref` value, for example `#/components/securitySchemes/Bearer`.
+   * @returns the scheme the reference points at, which may itself be a bare `$ref` (a hop in a
+   *   chain), or `null` when it points at nothing, at the wrong kind of node, or at another
+   *   document. One hop only, as `resolve`.
+   */
+  lookUpSecurityScheme(spec: ISpecDocument, reference: string): IOpenApiSecurityScheme | null {
+    return this.lookUpAs(spec, reference, this.validateSecurityScheme);
   }
 
   /**

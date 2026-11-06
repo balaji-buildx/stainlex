@@ -30,6 +30,7 @@ import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SecurityRoleCheckService } from './security-role-check.service.js';
 import { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
+import { SecuritySchemeCheckService } from './security-scheme-check.service.js';
 import { SecuritySchemeSourceService } from './security-scheme-source.service.js';
 import { defaultCasing } from './type-reference.spec-support.js';
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
@@ -43,6 +44,12 @@ const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocum
 const keyPathService = new KeyPathService();
 const configKeyOrderService = new ConfigKeyOrderService(keyPathService);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
+const securitySchemeSourceService = new SecuritySchemeSourceService(
+  openapiModule.specPointerService,
+  keyPathService,
+  schemaDiagnosticService,
+  new SecuritySchemeCheckService(openapiModule.referenceResolverService),
+);
 const clientModelService = new ClientModelService({
   modelNamingService: new ModelNamingService(),
   keyPathService,
@@ -50,12 +57,9 @@ const clientModelService = new ClientModelService({
     openapiModule.specPointerService,
     keyPathService,
     schemaDiagnosticService,
+    securitySchemeSourceService,
   ),
-  securitySchemeSourceService: new SecuritySchemeSourceService(
-    openapiModule.specPointerService,
-    keyPathService,
-    schemaDiagnosticService,
-  ),
+  securitySchemeSourceService,
   securityRoleCheckService: new SecurityRoleCheckService(keyPathService),
   specPointerService: openapiModule.specPointerService,
 });
@@ -265,7 +269,7 @@ describe('ClientModelService', () => {
         code: 'Security/SchemeNotFound',
         severity: DiagnosticSeverity.error,
         message:
-          "client_settings.opts.secret.auth.security_scheme names the security scheme Missing, which the spec's components.securitySchemes does not define.",
+          "client_settings.opts.secret.auth.security_scheme names the security scheme Missing, which neither the spec's components.securitySchemes nor the config's security_schemes defines.",
       },
       {
         code: 'Security/DigestAuthNotSupported',
@@ -315,7 +319,7 @@ describe('ClientModelService', () => {
         code: 'Security/SchemeNotFound',
         severity: DiagnosticSeverity.error,
         message:
-          "client_settings.opts.api_key.auth.security_scheme names the security scheme BearerAuht, which the spec's components.securitySchemes does not define.",
+          "client_settings.opts.api_key.auth.security_scheme names the security scheme BearerAuht, which neither the spec's components.securitySchemes nor the config's security_schemes defines.",
         location: {
           spec: null,
           config: {
@@ -326,7 +330,7 @@ describe('ClientModelService', () => {
           },
         },
         target: null,
-        fix: 'Name one of the schemes the spec defines: BearerAuth.',
+        fix: 'Name one of the schemes the spec or the config defines: BearerAuth.',
       },
     ]);
   });

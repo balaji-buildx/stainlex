@@ -304,6 +304,14 @@ export const openApiParameterObjectSchema: SchemaObject = buildKindGuard('parame
 });
 
 /**
+ * The JSON Schema for one security scheme object, used as a type guard when a `$ref` is resolved:
+ * `type` identifies a scheme, which no other component has.
+ */
+export const openApiSecuritySchemeObjectSchema: SchemaObject = buildKindGuard('securityScheme', {
+  required: ['type'],
+});
+
+/**
  * The JSON Schema for one request body object, used as a type guard when a `$ref` is resolved:
  * `content` identifies a request body, which no schema has.
  */
