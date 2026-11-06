@@ -263,3 +263,22 @@ stainlex's own, UNCONFIRMED against Stainless (D41), and a fixed function of the
   a closed variant refuses can be exclusive (I3). The character appended to leave another variant's
   pattern is now a dot first and a space last (a header loses a trailing space), and lengths are
   counted by code point.
+
+**2026-11-06 (D4a, T11, D2-c): values with no valid derivation.** Each rule is stainlex's own,
+UNCONFIRMED against Stainless (ruling T11, 2026-11-05).
+- **Omit or skip.** A test value that nothing valid satisfies is left out with its nearest optional
+  property or params field, in the test with optional params. When every holder up to the parameter is
+  required (a path parameter, a required field, the body as a whole), the test is generated as skipped:
+  a `// skipped: <reason>` comment above `test.skip('<title>', async () => {});`, with no body. Whether
+  this matches what Stainless writes for `skip_test_reason` is UNCONFIRMED.
+- **Warning.** Each left-out entry and each skipped test raises the stainlex-only Warning
+  `Test/ValueOmitted` (F4), once per subject, at the value's spec node. It never blocks the target: a
+  target writer reports it through `ITargetWriter.findWarnings`, beside its unwritable shapes.
+- **What has no derivation.** A `oneOf` value no candidate makes match one variant alone (U1, the D3
+  mark), and, by ruling D2-c, an object whose `required` names a property it does not declare, whose
+  `minProperties` it cannot reach, or whose required properties outnumber `maxProperties`. Inside a
+  union, such a variant is skipped for the next one, as a refused variant is (T2); a union with no
+  other variant still refuses. Every other `testValue` refusal still blocks the target.
+- **Limits.** A list holds no optional entry, so a value in a list blocks its holder. A field filled
+  only to reach `minProperties` counts as optional when it is left out, so the object may then fall
+  short of the minimum.
