@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { ArrayFormat, type ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -22,8 +22,13 @@ const compileTimeoutMs = 60_000;
 
 const clientBaseTemplateService = new ClientBaseTemplateService([], new RuntimeFilesService());
 const service = new MultipartFormatFillService(clientBaseTemplateService);
-/** The model is not read until task 67's multipart settings are wired. */
-const model = {} as ISdkModel;
+/** Builds an SDK model whose only member read here is its multipart array format. */
+function buildModel(arrayFormat: ArrayFormat): ISdkModel {
+  return { multipartSettings: { arrayFormat } } as ISdkModel;
+}
+
+/** A model with the default multipart settings, `brackets` (F15 contract 4, M2-Q44). */
+const defaultModel = buildModel(ArrayFormat.brackets);
 
 /** Reads the whole runtime tree as `src/` files, the template and client stand-in included. */
 function readRuntimeTree(): IOutputFile[] {
@@ -77,11 +82,11 @@ describe('the uploads template, runtime/src/internal/uploads.ts', () => {
 
 describe('MultipartFormatFillService', () => {
   it('the default fill is brackets, and leaves the template less its marker', () => {
-    const [file] = service.fillUploadsTemplate(model, [
+    const [file] = service.fillUploadsTemplate(defaultModel, [
       { path: uploadsPath, content: readTemplate() },
     ]);
 
-    expect(service.listSlotFills(model)).toEqual([
+    expect(service.listSlotFills(defaultModel)).toEqual([
       { slot: UploadsSlot.multipartArrayFormat, code: "'brackets'" },
     ]);
     expect(file?.content).toBe(
@@ -89,9 +94,20 @@ describe('MultipartFormatFillService', () => {
     );
   });
 
+  it('multipart_settings.array_format repeat fills repeat (M2-Q21)', () => {
+    const [file] = service.fillUploadsTemplate(buildModel(ArrayFormat.repeat), [
+      { path: uploadsPath, content: readTemplate() },
+    ]);
+
+    expect(file?.content).toMatch(
+      /export const multipartArrayFormat: MultipartArrayFormat =\s+'repeat';/,
+    );
+    expect(file?.content).not.toContain('@stainlex-slot');
+  });
+
   it('fills only src/internal/uploads.ts', () => {
     const other = { path: 'src/internal/utils/query.ts', content: '/* @stainlex-slot x */ 1' };
 
-    expect(service.fillUploadsTemplate(model, [other])).toEqual([other]);
+    expect(service.fillUploadsTemplate(defaultModel, [other])).toEqual([other]);
   });
 });

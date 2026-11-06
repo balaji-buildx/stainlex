@@ -10,22 +10,13 @@ import type { ClientBaseTemplateService } from './client-base-template.service.j
 const uploadsTemplatePath = 'src/internal/uploads.ts';
 
 /**
- * The array format every SDK writes multipart bodies with until the SDK model carries
- * `multipart_settings` (task 67): `brackets`, TypeScript's documented default (F15 contract 4) and
- * the template's stand-in, so this fill only removes the marker.
- */
-const defaultMultipartFills: ReadonlyArray<IClientBaseSlotFill<UploadsSlot>> = [
-  { slot: UploadsSlot.multipartArrayFormat, code: "'brackets'" },
-];
-
-/**
  * Fills the uploads template, `runtime/src/internal/uploads.ts`, with the SDK's multipart array
  * format (F15 contracts 3 and 4, M2-Q21; ruling 21-a), so no SDK ships its slot marker.
  *
  * @remarks
- * Every SDK gets `brackets` for now. Once task 67's `ISdkModel.multipartSettings` is merged, the fill
- * becomes `model.multipartSettings.arrayFormat`, which already defaults to `brackets` (M2-Q44).
- * Unconfirmed name.
+ * The value is the SDK model's `multipartSettings.arrayFormat`: the configured
+ * `multipart_settings.array_format`, else `brackets` (M2-Q44), which is the template's stand-in, so a
+ * default config only removes the marker. Unconfirmed name.
  */
 export class MultipartFormatFillService implements IClientBaseSlotWriter<UploadsSlot> {
   /**
@@ -36,11 +27,16 @@ export class MultipartFormatFillService implements IClientBaseSlotWriter<Uploads
   /**
    * Lists the code of each uploads slot.
    *
-   * @param _model - the SDK model; not read until it carries `multipartSettings` (task 67).
-   * @returns the multipart array format, `'brackets'`.
+   * @param model - the SDK model, whose `multipartSettings.arrayFormat` is written.
+   * @returns the multipart array format as a string literal, for example `'brackets'`.
    */
-  listSlotFills(_model: ISdkModel): ReadonlyArray<IClientBaseSlotFill<UploadsSlot>> {
-    return defaultMultipartFills;
+  listSlotFills(model: ISdkModel): ReadonlyArray<IClientBaseSlotFill<UploadsSlot>> {
+    return [
+      {
+        slot: UploadsSlot.multipartArrayFormat,
+        code: `'${model.multipartSettings.arrayFormat}'`,
+      },
+    ];
   }
 
   /**
