@@ -45,6 +45,16 @@ export enum ClientBaseSlot {
    * rather than taken from an environment, and every option's resolved value.
    */
   withOptionsCarry = 'withOptionsCarry',
+  /**
+   * Block: the body of `defaultQuery()`: the options sent as query parameters, then the
+   * `defaultQuery` option (F10 contract 6).
+   */
+  defaultQuery = 'defaultQuery',
+  /**
+   * Block: entries of the client's own header group, after `Accept`: the configured default
+   * headers, then the options sent as headers (F10 contracts 6 and 7).
+   */
+  defaultHeaders = 'defaultHeaders',
   /** Block: `static <Client> = this` and the error classes. */
   statics = 'statics',
 }

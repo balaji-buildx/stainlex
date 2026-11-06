@@ -175,6 +175,8 @@ export class ClientClassService implements IClientBaseSlotWriter {
       `@param {number} [opts.timeout=${client.timeoutMs}] - The time limit on each attempt, in milliseconds.`,
       '@param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.',
       `@param {number} [opts.maxRetries=${client.retryPolicy.maxRetries}] - How many times a transient failure is retried.`,
+      '@param {HeadersLike} opts.defaultHeaders - Headers sent with every request.',
+      '@param {Record<string, string | undefined>} opts.defaultQuery - Query parameters sent with every request.',
     ];
     return this.parts.sourceFileRendererService
       .renderDocComment(`${this.buildClassDocComment(client)}\n\n${parameterDocs.join('\n')}`)

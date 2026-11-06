@@ -19,6 +19,7 @@ import { NamingOverrideService } from './services/naming-override.service.js';
 import { NamingOverrideShapeService } from './services/naming-override-shape.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
+import { OptionTransportService } from './services/option-transport.service.js';
 import { PageFieldService } from './services/page-field.service.js';
 import { PageNavigationService } from './services/page-navigation.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
@@ -192,7 +193,12 @@ function createClientFileParts(
   ITypeScriptWriterParts,
   'clientFileService' | 'clientBaseTemplateService' | 'runtimeFilesService'
 > {
-  const { resourceLayoutService, resourceMethodService, resourceFileService } = resourceServices;
+  const {
+    resourceLayoutService,
+    resourceMethodService,
+    resourceFileService,
+    optionTransportService,
+  } = resourceServices;
   const clientClassService = new ClientClassService(
     typeScriptNamingService,
     typeDeclarationService,
@@ -213,6 +219,7 @@ function createClientFileParts(
         clientClassService,
         new ClientBaseUrlService(typeScriptNamingService),
         new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
+        optionTransportService,
       ],
       runtimeFilesService,
     ),
@@ -257,12 +264,17 @@ function createResourceServices(
   typePositionService: TypePositionService,
 ): IResourceServices {
   const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
+  const optionTransportService = new OptionTransportService(typeScriptNamingService);
   const resourceMethodService = new ResourceMethodService({
     typeScriptNamingService,
     typeDeclarationService,
     typePositionService,
     sourceFileRendererService,
-    requestEntryService: new RequestEntryService(typeScriptNamingService, typeDeclarationService),
+    requestEntryService: new RequestEntryService(
+      typeScriptNamingService,
+      typeDeclarationService,
+      optionTransportService,
+    ),
     literalTypeService: new LiteralTypeService(),
   });
   const resourceTypeDeclarationService = new ResourceTypeDeclarationService(
@@ -281,6 +293,7 @@ function createResourceServices(
       resourceMethodService,
       sourceFileRendererService,
     ),
+    optionTransportService,
   };
 }
 

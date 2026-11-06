@@ -3,7 +3,7 @@ import { clientHttpHelperMethods } from './client-http-helpers.constant.js';
 /**
  * The members every generated client inherits from its base class besides its options and
  * resources: the resolved defaults, the options they were resolved from (`_options`), the
- * constructor, `withOptions`, the authentication and request machinery, one
+ * constructor, `withOptions`, `defaultQuery` (task 26), the authentication and request machinery, one
  * HTTP helper per method and the page-list helpers (F13, D62). A `$client` method with one of these
  * names would replace one, or clash with a private one, so it is refused. The per-scheme auth
  * helpers are named after the client's security schemes and are listed with them.
@@ -16,6 +16,7 @@ export const clientMemberNames: readonly string[] = [
   '_options',
   'constructor',
   'withOptions',
+  'defaultQuery',
   'validateHeaders',
   'authHeaders',
   'stringifyQuery',
@@ -41,7 +42,7 @@ export const clientMemberNames: readonly string[] = [
 
 /**
  * The names the client constructor already takes besides the members of the client class:
- * `ClientOptions.environment`; `opts`, the binding the constructor gathers its other options in; and
+ * `ClientOptions.environment` and `ClientOptions.defaultHeaders` (task 26); `opts`, the binding the constructor gathers its other options in; and
  * `environmentURL`, the local the server variables are filled into (task 25). An option with one of
  * these names would declare `environment` twice in `ClientOptions`, or bind `opts` or
  * `environmentURL` twice, so it is refused. Resources and `$client` methods may use them: none is a
@@ -52,4 +53,9 @@ export const clientMemberNames: readonly string[] = [
  * has no such option, and `environmentURL` also without server variables. Refusing more than needed
  * is safe; it never writes a client that does not compile.
  */
-export const constructorOptionNames: readonly string[] = ['environment', 'opts', 'environmentURL'];
+export const constructorOptionNames: readonly string[] = [
+  'environment',
+  'defaultHeaders',
+  'opts',
+  'environmentURL',
+];

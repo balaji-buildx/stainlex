@@ -5,7 +5,7 @@ import type { JsonValue } from './i-json-value.js';
  * One `client_settings.opts.<name>` entry: a client constructor argument (F10).
  *
  * @remarks
- * Only the keys stainlex honours are typed. The transport keys stay in the runtime object and are
+ * Only the keys stainlex honours are typed. `required_in_tests` stays in the runtime object and is
  * reported as not yet honoured.
  */
 export interface IClientOptionConfig {
@@ -25,4 +25,12 @@ export interface IClientOptionConfig {
   readonly server_variable?: string;
   /** Whether the caller may leave the option out: `true` makes it optional (F10 target contract 2). */
   readonly nullable?: boolean;
+  /** The header that carries the option's value on every request (F10 target contract 6). */
+  readonly send_in_header?: string;
+  /** The query parameter the option's value fills on every request (F10 target contract 6). */
+  readonly send_as_query_param?: string;
+  /** The body property the option's value fills on every JSON-object body (F10 target contract 6). */
+  readonly send_as_body_param?: string;
+  /** The path parameter the option's value fills when the call gives none (F10 target contract 6). */
+  readonly send_as_path_param?: string;
 }

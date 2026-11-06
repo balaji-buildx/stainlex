@@ -314,6 +314,7 @@ describe('SecurityRequirementService', () => {
           example: null,
           defaultValue: null,
           serverVariable: null,
+          transport: null,
         },
       ],
       [[{ schemeName: 'OAuth', scopes: [] }], [{ schemeName: 'ApiKeyAuth', scopes: [] }]],

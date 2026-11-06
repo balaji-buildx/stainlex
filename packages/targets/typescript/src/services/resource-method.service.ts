@@ -21,6 +21,7 @@ import {
 } from '../constants/params-argument.constant.js';
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
+import { toPathFallbackMethod } from '../constants/path-transport.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IRequestEntries } from '../interfaces/i-request-entries.js';
@@ -45,6 +46,9 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  * path fields build the path, query fields go in `query` and the rest is the `body`, as the
  * reference SDK writes it (`const { include, ...body } = params`).
  *
+ * A path parameter a client option fills (`send_as_path_param`) is optional in the signature and the
+ * params type, falling back to the option (`toPathFallbackMethod`; ruling N6, UNCONFIRMED).
+ *
  * A soft-required parameter is required in the signature, and an unwrapped response is unwrapped
  * from its envelope (F6). A method that ignores its JSON response sends an `Accept` of any media
  * type (erratum 40-R2), and one whose success media type is not `application/json` asks for that
@@ -65,9 +69,9 @@ export class ResourceMethodService {
    *
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method, for error
    *   messages.
-   * @param method - the method.
-   * @param model - the SDK model, whose casing words the method and argument names and whose models
-   *   say whether a composed body requires a field.
+   * @param modelMethod - the method, as the SDK model holds it.
+   * @param model - the SDK model, whose casing words the method and argument names, whose models
+   *   say whether a composed body requires a field, and whose client options a request falls back to.
    * @param clientReference - how the method reaches the client's HTTP helpers: `this._client` in a
    *   resource class, `this` in the client class itself.
    * @returns the member. Its doc comment is the `@deprecated` tag, or none: the SDK model carries
@@ -79,11 +83,12 @@ export class ResourceMethodService {
    */
   buildMethodMember(
     ownerPath: string,
-    method: IMethodModel,
+    modelMethod: IMethodModel,
     model: ISdkModel,
     clientReference: string,
   ): ITypeScriptMember {
-    const { casing } = model;
+    const { casing, client } = model;
+    const method = toPathFallbackMethod(modelMethod, client);
     const requestScope = this.parts.typePositionService.buildScope(
       TypePosition.request,
       model.models,
@@ -98,7 +103,7 @@ export class ResourceMethodService {
     const [statements, entries] = this.parts.requestEntryService.renderRequestEntries(
       method,
       paramsArgument,
-      { casing, requestScope, isParamsRequired },
+      { casing, requestScope, isParamsRequired, client, clientReference },
     );
     const signature = [
       ...this.renderPositionalArguments(method, casing, requestScope, isParamsRequired),
@@ -107,10 +112,9 @@ export class ResourceMethodService {
         : [this.renderParamsArgument(subject, method, paramsArgument, requestScope)]),
       'options?: RequestOptions',
     ];
-    const requestOptions = this.renderRequestOptions(method, entries);
     const methodName = this.parts.typeScriptNamingService.toCamelCase(method.name, casing);
     const path = this.parts.requestEntryService.renderPath(method, casing, requestScope);
-    const request = `${path}, ${requestOptions}`;
+    const request = `${path}, ${this.renderRequestOptions(method, entries)}`;
     const [returnType, listCall] =
       method.pagination === null
         ? [`APIPromise<${this.renderResponseType(method, responseScope)}>`, null]

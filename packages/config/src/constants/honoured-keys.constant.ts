@@ -62,6 +62,14 @@
  * for an environment URL with a `{var}` no option fills (ruling N7, D82) and for one that does not
  * parse once each `{var}` is replaced, and `Environment/ProtocolRelativeURL` for one starting `//`.
  *
+ * An option's `send_in_header`, `send_as_query_param`, `send_as_body_param` and
+ * `send_as_path_param`, and `client_settings.default_headers` with every header name under it, are
+ * F10's (M2a task 26): the option's value is sent on every request as that header, query
+ * parameter, body property or path parameter, and the default headers on every request. How a
+ * target writes each transport is UNCONFIRMED (ruling N6, D82). The SDK model refuses a second
+ * transport key on one option, and a default header whose value is not a string, with
+ * `Config/NotYetHonoured`.
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -92,6 +100,11 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.example',
   'client_settings.opts.*.default',
   'client_settings.opts.*.server_variable',
+  'client_settings.opts.*.send_in_header',
+  'client_settings.opts.*.send_as_query_param',
+  'client_settings.opts.*.send_as_body_param',
+  'client_settings.opts.*.send_as_path_param',
+  'client_settings.default_headers',
   'client_settings.default_client_name',
   'client_settings.default_env_prefix',
   'query_settings',

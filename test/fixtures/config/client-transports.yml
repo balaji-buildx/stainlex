@@ -1,0 +1,24 @@
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+client_settings:
+  default_headers:
+    X-Acme-Source: sdk
+    x.dotted-name: one
+  opts:
+    acme_version:
+      type: string
+      send_in_header: Acme-Version
+    trace:
+      type: string
+      send_as_query_param: trace
+    tenant:
+      type: string
+      send_as_body_param: tenant
+    account_id:
+      type: string
+      send_as_path_param: account_id
+targets:
+  typescript:
+    package_name: acme

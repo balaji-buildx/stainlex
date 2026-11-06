@@ -7,6 +7,7 @@ import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
+import { findPathTransportOption } from '../constants/path-transport.constant.js';
 import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceMethodService } from './resource-method.service.js';
@@ -74,6 +75,7 @@ export class ResourceFileService {
         this.importFrom(filePath, 'src/core/resource.ts', ['APIResource']),
         this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
         ...this.buildHeaderImports(filePath, methods),
+        ...this.buildErrorImports(filePath, methods, model),
         this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
         ...this.buildPageImports(filePath, methods, model),
         ...children.map((child) =>
@@ -237,6 +239,31 @@ export class ResourceFileService {
         method.parameters.some(({ location }) => location === ParameterLocation.header),
     )
       ? [this.importFrom(fromPath, 'src/internal/headers.ts', ['buildHeaders'])]
+      : [];
+  }
+
+  /**
+   * Imports the error classes as `Errors` when a method of the file checks a path parameter a client
+   * option fills, which throws `<Client>Error` when neither the call nor the option gives it (F10
+   * contract 6). The client file's own methods use the template's `Errors` import.
+   */
+  private buildErrorImports(
+    fromPath: string,
+    methods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): ITypeScriptImport[] {
+    const isErrorThrown = methods.some(({ parameters }) =>
+      parameters.some(
+        (parameter) => findPathTransportOption(parameter, model.client) !== undefined,
+      ),
+    );
+    return isErrorThrown
+      ? [
+          this.sourceFileRendererService.buildNamespaceImport(
+            this.resourceLayoutService.toModuleSpecifier(fromPath, 'src/core/error.ts'),
+            'Errors',
+          ),
+        ]
       : [];
   }
 

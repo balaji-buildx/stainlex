@@ -211,6 +211,7 @@ describe('ClientModelService', () => {
           example: null,
           defaultValue: null,
           serverVariable: null,
+          transport: null,
         },
       ],
       securitySchemes: [
@@ -227,6 +228,7 @@ describe('ClientModelService', () => {
       ],
       testCredentialOptionNames: ['api_key'],
       isPerEndpointSecurity: false,
+      defaultHeaders: [],
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
       timeoutMs: 60000,

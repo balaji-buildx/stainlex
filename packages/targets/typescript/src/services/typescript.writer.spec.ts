@@ -732,6 +732,7 @@ describe('TypeScriptWriter client base (D71)', () => {
       '_options',
       'authHeaders',
       'bearerAuth',
+      'defaultQuery',
       'makeStatusError',
       'prepareOptions',
       'prepareRequest',

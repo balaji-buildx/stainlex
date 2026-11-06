@@ -7,6 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { toPathFallbackMethod } from '../constants/path-transport.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
@@ -122,7 +123,9 @@ export class ResourceTypeDeclarationService {
       ...declaringMethods.flatMap((method) =>
         this.buildResponseDeclarations(method, responseScope),
       ),
-      ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method, requestScope)),
+      ...declaringMethods.flatMap((method) =>
+        this.buildParamsDeclarations(toPathFallbackMethod(method, model.client), requestScope),
+      ),
       ...this.buildPageAliasDeclarations(declaringMethods, model),
     ];
   }
@@ -310,7 +313,10 @@ export class ResourceTypeDeclarationService {
     ];
   }
 
-  /** Declares a method's params type when it has one, written in a request scope. */
+  /**
+   * Declares a method's params type when it has one, written in a request scope. A path field a
+   * client option fills arrives optional (`toPathFallbackMethod`).
+   */
   private buildParamsDeclarations(
     { paramsTypeName, parameters, paramsComposedModels }: IMethodModel,
     requestScope: ITypeScope,

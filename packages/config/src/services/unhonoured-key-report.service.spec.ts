@@ -125,6 +125,10 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('client-keys.yml')).toEqual([]);
   });
 
+  it('default_headers, its header names and the four send_* option keys raise nothing (F10, M2a task 26)', () => {
+    expect(reportFixture('client-transports.yml')).toEqual([]);
+  });
+
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });

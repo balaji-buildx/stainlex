@@ -44,6 +44,7 @@ const tokenOption: IClientOptionModel = {
   example: null,
   defaultValue: null,
   serverVariable: null,
+  transport: null,
 };
 
 /** Builds an SDK model whose client has the schemes and options given, and nothing else. */
@@ -57,6 +58,7 @@ function buildModel(
     options,
     securitySchemes,
     testCredentialOptionNames: [],
+    defaultHeaders: [],
     environments: [],
     retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
     isPerEndpointSecurity: false,

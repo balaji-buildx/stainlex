@@ -24,6 +24,7 @@ import type { IRequestEntries } from '../interfaces/i-request-entries.js';
 import type { IRequestEntryContext } from '../interfaces/i-request-entry-context.js';
 import type { IRequestFills } from '../interfaces/i-request-fills.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { OptionTransportService } from './option-transport.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -58,6 +59,13 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * comma-joined by `toString()`. A header that `positional_params` names is a local sent the same
  * way (UNCONFIRMED, D38).
  *
+ * The options the client sends with every request join it here (F10 contract 6, ruling N6,
+ * UNCONFIRMED): one sent as a body property is the first entry of every JSON-object body, so the
+ * call's own value wins, and one that fills a path parameter is that parameter's value when the call
+ * leaves it out. A positional argument is assigned it (`accountID ??= this._client.accountID ??
+ * undefined`), a destructured field defaults to it, and with neither the method throws
+ * `<Client>Error` before anything is sent.
+ *
  * Every local, and every params field's key, is named like `IParameterModel.name`; every key sent is
  * its wire name. A renamed field is destructured into its local and sent as `wire: local`
  * (erratum 40-R1), as the reference SDK destructures `betas` (`const { betas, ...query } = params`).
@@ -67,10 +75,13 @@ export class RequestEntryService {
    * @param typeScriptNamingService - cases the locals and writes the property keys.
    * @param typeDeclarationService - says which parameters are params fields, and writes the literal
    *   of a filled constant.
+   * @param optionTransportService - writes the options sent as body properties and the path
+   *   parameters they fill.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly typeDeclarationService: TypeDeclarationService,
+    private readonly optionTransportService: OptionTransportService,
   ) {}
 
   /**
@@ -78,7 +89,8 @@ export class RequestEntryService {
    *
    * @param method - the method.
    * @param paramsArgument - the params argument's name, or `null` when there is none.
-   * @param context - the casing, the request scope and whether the argument is required.
+   * @param context - the casing, the request scope, whether the argument is required, and the
+   *   client whose options the request falls back to.
    * @returns the statements, then the options and the header entries, in order, without
    *   `...options`.
    */
@@ -109,13 +121,21 @@ export class RequestEntryService {
         ...this.renderFills(method, ParameterLocation.body, requestScope),
         ...this.renderLocalEntries(placedAt(ParameterLocation.body), casing),
       ],
+      bodyDefaults: this.optionTransportService.listBodyDefaults(context),
       wholeBodyLocal: wholeBody === undefined ? null : this.toLocal(wholeBody, casing),
     };
     const [statements, options] =
       paramsArgument === mixedParamsArgument
         ? this.renderMixedEntries(method, fields, fills, context)
         : [[], this.renderUnmixedEntries(paramsArgument, fields, fills)];
-    return [statements, { options, headers: this.renderHeaderEntries(method, context) }];
+    return [
+      [
+        ...this.optionTransportService.renderPathFallbacks(positional, context),
+        ...statements,
+        ...this.optionTransportService.renderPathChecks(method.parameters, context),
+      ],
+      { options, headers: this.renderHeaderEntries(method, context) },
+    ];
   }
 
   /**
@@ -186,10 +206,9 @@ export class RequestEntryService {
         ...fills.query,
         ...queryDefaults,
       ]),
-      ...this.renderEntry(
-        bodyArgument,
+      ...this.renderBodyEntry(
         paramsArgument === bodyArgument ? bodyArgument : fills.wholeBodyLocal,
-        fills.body,
+        fills,
       ),
     ];
   }
@@ -204,10 +223,11 @@ export class RequestEntryService {
     method: IMethodModel,
     fields: readonly IParameterModel[],
     fills: IRequestFills,
-    { casing, isParamsRequired }: IRequestEntryContext,
+    context: IRequestEntryContext,
   ): [string[], string[]] {
+    const { casing, isParamsRequired } = context;
     const boundFields = listBoundFields(method);
-    const pathBindings = this.renderBindings(boundFields, ParameterLocation.path, casing);
+    const pathBindings = this.renderPathBindings(boundFields, context);
     const queryBindings = this.renderBindings(boundFields, ParameterLocation.query, casing);
     const headerBindings = this.renderBindings(boundFields, ParameterLocation.header, casing);
     const queryFields = fields.filter(({ location }) => location === ParameterLocation.query);
@@ -227,7 +247,7 @@ export class RequestEntryService {
             ...this.renderLocalEntries(boundQueryFields, casing),
             ...fills.query,
           ]),
-          ...this.renderEntry(bodyArgument, bodyArgument, fills.body),
+          ...this.renderBodyEntry(bodyArgument, fills),
         ],
       ];
     }
@@ -248,9 +268,44 @@ export class RequestEntryService {
           ...queryDefaults,
           ...this.renderLocalEntries(boundQueryFields, casing),
         ]),
-        ...this.renderEntry(bodyArgument, fills.wholeBodyLocal, fills.body),
+        ...this.renderBodyEntry(fills.wholeBodyLocal, fills),
       ],
     ];
+  }
+
+  /**
+   * Writes the `body` option. A JSON-object body (the params object, or the entries the SDK adds)
+   * starts with the options sent as body properties. A body sent whole is sent as the caller gave
+   * it, because it need not be an object (ruling N6, UNCONFIRMED).
+   *
+   * @param base - the expression of the object the caller's fields are in, or `null` when none is.
+   * @param fills - the entries the SDK adds, and the local of a body sent whole.
+   * @returns the option, or none when the method sends no body.
+   */
+  private renderBodyEntry(base: string | null, fills: IRequestFills): string[] {
+    const isObjectBody = base === null ? fills.body.length > 0 : base !== fills.wholeBodyLocal;
+    if (!isObjectBody || fills.bodyDefaults.length === 0) {
+      return this.renderEntry(bodyArgument, base, fills.body);
+    }
+    const spread = base === null ? [] : [`...${base}`];
+    return [`${bodyArgument}: { ${[...fills.bodyDefaults, ...spread, ...fills.body].join(', ')} }`];
+  }
+
+  /**
+   * Writes the destructuring bindings of the path fields, each defaulting to the option that fills
+   * it, if any: `account_id: accountID = this._client.accountID ?? undefined`.
+   */
+  private renderPathBindings(
+    fields: readonly IParameterModel[],
+    context: IRequestEntryContext,
+  ): string[] {
+    return fields
+      .filter(({ location }) => location === ParameterLocation.path)
+      .map((field) => {
+        const [binding = ''] = this.renderBindings([field], ParameterLocation.path, context.casing);
+        const fallback = this.optionTransportService.renderPathFallback(field, context);
+        return fallback === null ? binding : `${binding} = ${fallback}`;
+      });
   }
 
   /**

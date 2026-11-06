@@ -71,6 +71,20 @@ export interface ClientOptions {
    */
   // @stainlex-slot-end
   maxRetries?: number | undefined;
+
+  /**
+   * Headers sent with every request, after the client's own and its credentials.
+   *
+   * A request removes one by setting it to `null` in its own `headers`.
+   */
+  defaultHeaders?: HeadersLike | undefined;
+
+  /**
+   * Query parameters sent with every request.
+   *
+   * A request removes one by setting it to `undefined` in its own `query`.
+   */
+  defaultQuery?: Record<string, string | undefined> | undefined;
 }
 
 /** A function with the signature of the global `fetch`, which the client sends requests with. */
@@ -134,6 +148,8 @@ export class BaseStainlexClient {
    * @param {number} [opts.timeout=60000] - The time limit on each attempt, in milliseconds.
    * @param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.
    * @param {number} [opts.maxRetries=2] - How many times a transient failure is retried.
+   * @param {HeadersLike} opts.defaultHeaders - Headers sent with every request.
+   * @param {Record<string, string | undefined>} opts.defaultQuery - Query parameters sent with every request.
    */
   // @stainlex-slot-end
   constructor({
@@ -212,6 +228,16 @@ export class BaseStainlexClient {
   // @stainlex-slot-end
 
   /**
+   * The query parameters sent with every request: the options the client sends as query parameters,
+   * then the `defaultQuery` option.
+   */
+  protected defaultQuery(): Record<string, unknown> | undefined {
+    // @stainlex-slot defaultQuery
+    return this._options.defaultQuery;
+    // @stainlex-slot-end
+  }
+
+  /**
    * Encodes a request's query string. Override it to encode a query another way.
    */
   protected stringifyQuery(query: object): string {
@@ -231,17 +257,19 @@ export class BaseStainlexClient {
   }
 
   /**
-   * The URL a request is sent to: the path on the base URL, unless it is absolute, with the query the
-   * path already carries overlaid by the call's own.
+   * The URL a request is sent to: the path on the base URL, unless it is absolute, with its query
+   * built from the query the path already carries, then `defaultQuery()`, then the call's own, later
+   * winning. A call's `undefined` removes a parameter.
    */
   buildURL(path: string, query: object | null | undefined): string {
     const url =
       isAbsoluteURL(path) ?
         new URL(path)
       : new URL(this.baseURL + (this.baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
-    if (query !== null && query !== undefined && !isEmptyObj(query)) {
+    const defaultQuery = this.defaultQuery();
+    if (!isEmptyObj(defaultQuery) || !isEmptyObj(query)) {
       const pathQuery = Object.fromEntries(url.searchParams);
-      url.search = this.stringifyQuery({ ...pathQuery, ...query });
+      url.search = this.stringifyQuery({ ...pathQuery, ...defaultQuery, ...query });
     }
     return url.toString();
   }
@@ -486,13 +514,19 @@ export class BaseStainlexClient {
   }
 
   /**
-   * Merges a request's headers, later winning: `Accept`, the credentials, the body's headers, then the
-   * call's own.
+   * Merges a request's headers, later winning: the client's own (`Accept`, the configured default
+   * headers and the options sent as headers), the credentials, the `defaultHeaders` option, the
+   * body's headers, then the call's own. A `null` removes a header an earlier group set.
    */
   private async buildHeaders(options: FinalRequestOptions, bodyHeaders: HeadersLike): Promise<Headers> {
     const headers = buildHeaders([
-      { Accept: 'application/json' },
+      {
+        Accept: 'application/json',
+        // @stainlex-slot defaultHeaders
+        // @stainlex-slot-end
+      },
       await this.authHeaders(options),
+      this._options.defaultHeaders,
       bodyHeaders,
       options.headers,
     ]);

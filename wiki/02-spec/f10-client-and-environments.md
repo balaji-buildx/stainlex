@@ -67,6 +67,8 @@ Every other runtime feature reads its settings from the client this feature buil
      `WithHeaderDel`) removes the header entirely.
    - Merge precedence: client defaults, then resource defaults, then auth ([F11](f11-authentication.md)),
      then platform headers ([F18](f18-escape-hatches.md)), then per-request.
+   - **Amended 2026-11-07 (D67, M2a task 26):** the order is Anthropic's. See the task 26 note under
+     "Stainless behaviour honoured".
 8. **Copy with options.**
    - The client offers a copy with overridden options, so the original is never mutated.
    - Setting an environment on the copy clears an inherited base URL.
@@ -135,6 +137,32 @@ Every other runtime feature reads its settings from the client this feature buil
   - A `baseURL` that the `withOptions` override gives wins over the environment the original was
     built with: the copy does not inherit that environment, so it does not throw Ambiguous URL
     (ruling OD-21). An override of `baseURL: null` keeps the inherited environment.
+- **Note, 2026-11-07 (M2a task 26, rulings D67 and N6).** Contract 7's merge order is amended to the
+  reference SDK's (D67; [AN-M2a row 3](../03-stainless-reference/typescript-output-observed.md)). Later
+  wins:
+  1. the idempotency header (F12, task 29);
+  2. the client's own group: `Accept`, the platform headers (F18, task 32), then
+     `client_settings.default_headers` in config order, then each `send_in_header` option;
+  3. the credentials (F11);
+  4. the caller's `defaultHeaders` option;
+  5. the body's headers;
+  6. the per-request headers.
+
+  These are stainlex's own and UNCONFIRMED against Stainless:
+  - Resource `default_request_options.headers` go after the client defaults (D67; written by task 27).
+  - The four option transports (ruling N6, D82). TypeScript writes them as follows:
+    - a header option is an entry of the client's own group;
+    - a query option is a member of `defaultQuery()`, before the `defaultQuery` option, which the
+      call's query overrides (a call's `undefined` removes it);
+    - a body option is the first property of every JSON-object body, so the call's own value wins. A
+      body sent whole is not joined, because it need not be an object;
+    - a path option makes the path parameter optional in the signature and the params type. The call's
+      value wins, and with neither the method throws `<Client>Error` before anything is sent.
+  - An option that resolves to `null` sends nothing, in every place.
+  - A second `send_*` key on one option is `Config/NotYetHonoured` (Error) at that key. The first, in
+    source order, is the transport.
+  - A `default_headers` value that is not a string is `Config/NotYetHonoured` (Error) at its key, and
+    is not sent. The reference describes the key as a string map.
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 

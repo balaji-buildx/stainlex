@@ -27,7 +27,8 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
  *
  * @remarks
  * It reads only the keys it honours: `organization.name`, `client_settings.default_client_name` and
- * `client_settings.default_env_prefix`, with the options built by `ClientOptionModelService` and the
+ * `client_settings.default_env_prefix`, with the options and `client_settings.default_headers` built
+ * by `ClientOptionModelService` and the
  * environments by `EnvironmentModelService`. Everything else is a default:
  * - the class name is `default_client_name` in PascalCase, `organization.name` when it is unset;
  * - the prefix is `default_env_prefix` in upper snake case, `organization.name` when it is unset. An
@@ -104,6 +105,7 @@ export class ClientModelService {
         alternatives,
       ),
       isPerEndpointSecurity,
+      defaultHeaders: this.parts.clientOptionModelService.buildDefaultHeaders(context),
       environments: this.parts.environmentModelService.buildEnvironments(context, options),
       retryPolicy: { ...retryDefaults },
       timeoutMs: timeoutDefaultMs,

@@ -1,0 +1,175 @@
+import {
+  type ICasingModel,
+  type IClientModel,
+  type IClientOptionModel,
+  type IParameterModel,
+  type ISdkModel,
+  OptionTransportLocation,
+} from '@stainlex/sdk-model';
+
+import { findPathTransportOption } from '../constants/path-transport.constant.js';
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
+import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
+import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
+import type { IRequestEntryContext } from '../interfaces/i-request-entry-context.js';
+import type { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/** How the client base reaches its own option fields. */
+const clientSelfReference = 'this';
+
+/**
+ * Writes what the client sends on every request besides the caller's own values (F10 contracts 6
+ * and 7): `client_settings.default_headers`, and each option's `send_in_header`,
+ * `send_as_query_param`, `send_as_body_param` and `send_as_path_param`. Unconfirmed name.
+ *
+ * @remarks
+ * Every form is UNCONFIRMED against Stainless (ruling N6, D82), and follows the reference SDK's
+ * places for its own fixed values (AN-M2a row 3):
+ * - the default headers, then the header options, are entries of the client's own header group,
+ *   after `Accept`, so the credentials, the `defaultHeaders` option and the call's headers all win
+ *   over them (D67);
+ * - the query options are `defaultQuery()`, before the `defaultQuery` option, which the call's query
+ *   overrides;
+ * - a body option is the first property of every JSON-object body, under the call's own value;
+ * - a path option is the value of a path parameter the call leaves out.
+ *
+ * An option that resolves to `null` sends nothing in any of the four places.
+ */
+export class OptionTransportService implements IClientBaseSlotWriter {
+  /**
+   * @param typeScriptNamingService - cases option names and writes property keys.
+   */
+  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
+
+  /** {@inheritDoc IClientBaseSlotWriter.listSlotFills} */
+  listSlotFills(model: ISdkModel): readonly IClientBaseSlotFill[] {
+    const { client } = model;
+    const headerEntries = [
+      ...client.defaultHeaders.map(
+        ({ name, value }) =>
+          `${this.typeScriptNamingService.toPropertyKey(name)}: ${JSON.stringify(value)},`,
+      ),
+      ...this.listTransportOptions(client, OptionTransportLocation.header).map(
+        (option) =>
+          `${this.renderTransportKey(option)}: ${this.renderOptionRead(option, model.casing, clientSelfReference)}?.toString(),`,
+      ),
+    ];
+    const queryEntries = this.listTransportOptions(client, OptionTransportLocation.query).map(
+      (option) =>
+        `${this.renderTransportKey(option)}: ${this.renderOptionRead(option, model.casing, clientSelfReference)} ?? undefined,`,
+    );
+    return [
+      { slot: ClientBaseSlot.defaultHeaders, code: headerEntries.join('\n') },
+      {
+        slot: ClientBaseSlot.defaultQuery,
+        code:
+          queryEntries.length === 0
+            ? 'return this._options.defaultQuery;'
+            : ['return {', ...queryEntries, '...this._options.defaultQuery,', '};'].join('\n'),
+      },
+    ];
+  }
+
+  /**
+   * Writes the entries every JSON-object body starts with: one per option sent as a body property,
+   * `tenant: this._client.tenant ?? undefined`, which the call's own properties follow and override.
+   *
+   * @param context - the client, how the method reaches it, and the casing.
+   * @returns the entries, in option order; empty when no option is sent in the body.
+   */
+  listBodyDefaults(context: IRequestEntryContext): string[] {
+    return this.listTransportOptions(context.client, OptionTransportLocation.body).map(
+      (option) =>
+        `${this.renderTransportKey(option)}: ${this.renderOptionRead(option, context.casing, context.clientReference)} ?? undefined`,
+    );
+  }
+
+  /**
+   * Writes the value a path parameter falls back to when the call leaves it out: the option that
+   * fills it, `this._client.accountId ?? undefined`.
+   *
+   * @param parameter - a path parameter.
+   * @param context - the client, how the method reaches it, and the casing.
+   * @returns the expression, or `null` when no option fills the parameter.
+   */
+  renderPathFallback(parameter: IParameterModel, context: IRequestEntryContext): string | null {
+    const option = findPathTransportOption(parameter, context.client);
+    return option === undefined
+      ? null
+      : `${this.renderOptionRead(option, context.casing, context.clientReference)} ?? undefined`;
+  }
+
+  /**
+   * Writes the assignment that gives each positional path argument an option fills the option's
+   * value when the call leaves it out: `accountID ??= this._client.accountID ?? undefined`. A
+   * destructured path field gets the fallback as its binding's default instead.
+   *
+   * @param positional - the method's positional arguments.
+   * @param context - the client, how the method reaches it, and the casing of the locals.
+   * @returns the statements, in argument order; none when no option fills one.
+   */
+  renderPathFallbacks(
+    positional: readonly IParameterModel[],
+    context: IRequestEntryContext,
+  ): string[] {
+    return positional.flatMap((parameter) => {
+      const fallback = this.renderPathFallback(parameter, context);
+      return fallback === null ? [] : [`${this.toLocal(parameter, context)} ??= ${fallback};`];
+    });
+  }
+
+  /**
+   * Writes the checks that throw `<Client>Error` before anything is sent when a path parameter an
+   * option fills is given neither by the call nor by the option.
+   *
+   * @param parameters - the method's parameters.
+   * @param context - the client, whose error class is thrown and whose option is named, and the
+   *   casing of the locals.
+   * @returns the statements, in parameter order; none when no option fills a path parameter.
+   */
+  renderPathChecks(
+    parameters: readonly IParameterModel[],
+    context: IRequestEntryContext,
+  ): string[] {
+    return parameters.flatMap((parameter) => {
+      const option = findPathTransportOption(parameter, context.client);
+      if (option === undefined) {
+        return [];
+      }
+      const optionName = this.typeScriptNamingService.toOptionName(option, context.casing);
+      const message = `The ${parameter.wireName} path parameter is missing; pass it to the call, or set the ${optionName} client option.`;
+      return [
+        `if (${this.toLocal(parameter, context)} === undefined) {`,
+        `throw new Errors.${context.client.className}Error(${JSON.stringify(message)});`,
+        '}',
+      ];
+    });
+  }
+
+  /** Names the local that holds a parameter, as `RequestEntryService` does: its SDK name, camelCased. */
+  private toLocal(parameter: IParameterModel, context: IRequestEntryContext): string {
+    return this.typeScriptNamingService.toCamelCase(parameter.name, context.casing);
+  }
+
+  /** Lists the options sent in one place, in option order. */
+  private listTransportOptions(
+    client: IClientModel,
+    location: OptionTransportLocation,
+  ): IClientOptionModel[] {
+    return client.options.filter(({ transport }) => transport?.location === location);
+  }
+
+  /** Writes the key an option is sent under: its transport name, quoted when it must be. */
+  private renderTransportKey(option: IClientOptionModel): string {
+    return this.typeScriptNamingService.toPropertyKey(option.transport?.name ?? option.name);
+  }
+
+  /** Writes the read of an option's field through a reference to the client. */
+  private renderOptionRead(
+    option: IClientOptionModel,
+    casing: ICasingModel,
+    reference: string,
+  ): string {
+    return `${reference}.${this.typeScriptNamingService.toOptionName(option, casing)}`;
+  }
+}
