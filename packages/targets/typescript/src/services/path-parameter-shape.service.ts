@@ -1,6 +1,5 @@
 import {
   type IMethodModel,
-  type IModelDefinition,
   ParameterLocation,
   type TypeReference,
   TypeReferenceKind,
@@ -8,13 +7,21 @@ import {
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import type { MethodShapeFactory } from '../interfaces/i-method-shape-factory.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { ComposedTypeService } from './composed-type.service.js';
 
 /**
  * Lists the path parameters of a method that no URL segment can carry, for `MethodShapeService`
  * (F19).
  */
 export class PathParameterShapeService {
+  /**
+   * @param composedTypeService - decides what an `allOf` composition is, so a path parameter that
+   *   composes scalars is a scalar and not an object.
+   */
+  constructor(private readonly composedTypeService: ComposedTypeService) {}
+
   /**
    * Lists the path parameters that are a list or an object: a URL segment is one scalar, and no
    * Stainless source says how a list or an object is serialised into one, so the writer refuses it
@@ -28,7 +35,7 @@ export class PathParameterShapeService {
     return method.parameters
       .filter(({ location }) => location === ParameterLocation.path)
       .flatMap(({ wireName, type, specPointer }) => {
-        const nonScalar = this.describeNonScalarType(type, scope.definitions, new Set());
+        const nonScalar = this.describeNonScalarType(type, scope, new Set());
         return nonScalar === null
           ? []
           : [
@@ -43,34 +50,35 @@ export class PathParameterShapeService {
 
   /**
    * Says whether a type is a list or an object, following a reference to a declared model and its
-   * aliases to what it is.
+   * aliases to what it is. A composition (`allOf`) is read through
+   * `ComposedTypeService.resolveScalarComposition`, never a second copy of its rule.
    *
    * @param type - the type.
-   * @param definitions - every declared model, by name.
+   * @param scope - where the type is written, and every declared model by name.
    * @param visited - the models already followed, which ends an alias cycle.
-   * @returns `a list`, `an object`, or `null` for a scalar, an enum, a model that is not found and
-   *   anything else a URL segment can hold.
+   * @returns `a list`, `an object`, a composition no one value satisfies, or `null` for a scalar,
+   *   an enum, a model that is not found and anything else a URL segment can hold.
    */
   private describeNonScalarType(
     type: TypeReference,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    scope: ITypeScope,
     visited: Set<string>,
   ): string | null {
     if (type.kind === TypeReferenceKind.array) {
       return 'a list';
     }
     if (type.kind === TypeReferenceKind.object) {
-      return 'an object';
+      return this.describeComposition(type, scope);
     }
     if (type.kind === TypeReferenceKind.union) {
       return (
         type.variants
-          .map((variant) => this.describeNonScalarType(variant.type, definitions, new Set(visited)))
+          .map((variant) => this.describeNonScalarType(variant.type, scope, new Set(visited)))
           .find((described) => described !== null) ?? null
       );
     }
     return type.kind === TypeReferenceKind.model
-      ? this.describeNonScalarModel(type.name, definitions, visited)
+      ? this.describeNonScalarModel(type.name, scope, visited)
       : null;
   }
 
@@ -78,25 +86,44 @@ export class PathParameterShapeService {
    * Says whether a declared model is a list or an object, following its alias to its target.
    *
    * @param name - the model's name.
-   * @param definitions - every declared model, by name.
+   * @param scope - where the model is written, and every declared model by name.
    * @param visited - the models already followed, which ends an alias cycle.
-   * @returns `a list`, `an object`, or `null` for a scalar, an enum or a model that is not found.
+   * @returns what `describeNonScalarType` returns for the model.
    */
   private describeNonScalarModel(
     name: string,
-    definitions: ReadonlyMap<string, IModelDefinition>,
+    scope: ITypeScope,
     visited: Set<string>,
   ): string | null {
-    const definition = definitions.get(name);
+    const definition = scope.definitions.get(name);
     if (definition === undefined || visited.has(name)) {
       return null;
     }
     visited.add(name);
     if (definition.aliasOf !== null) {
-      return this.describeNonScalarModel(definition.aliasOf, definitions, visited);
+      return this.describeNonScalarModel(definition.aliasOf, scope, visited);
     }
     return definition.nonObjectType === null
-      ? 'an object'
-      : this.describeNonScalarType(definition.nonObjectType, definitions, visited);
+      ? this.describeComposition(definition, scope)
+      : this.describeNonScalarType(definition.nonObjectType, scope, visited);
+  }
+
+  /**
+   * Says what an object-typed path parameter is once its composition is read: an object when every
+   * part is object-shaped, a list when the parts compose lists, a scalar when they compose scalars.
+   *
+   * @param source - the object type or the declared model.
+   * @param scope - where the type is written.
+   * @returns `an object`, `a list`, a composition no one value satisfies, or `null` for a scalar.
+   */
+  private describeComposition(source: IComposedTypeSource, scope: ITypeScope): string | null {
+    const composition = this.composedTypeService.resolveScalarComposition(source, scope);
+    if (composition === null) {
+      return 'an object';
+    }
+    if (composition.valueType === null) {
+      return `a composition no one value satisfies (${composition.refusal})`;
+    }
+    return composition.valueType.kind === TypeReferenceKind.array ? 'a list' : null;
   }
 }

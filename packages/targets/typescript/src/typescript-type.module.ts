@@ -81,6 +81,7 @@ export function createTypeServices(
       typePositionService,
     ),
     typePositionService,
+    composedTypeService,
   };
 }
 

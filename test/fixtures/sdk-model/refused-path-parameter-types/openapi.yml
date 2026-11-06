@@ -63,6 +63,20 @@ paths:
       responses:
         '204':
           description: Fetched.
+  /mixtures/{mixture}:
+    get:
+      operationId: getByMixture
+      parameters:
+        - name: mixture
+          in: path
+          required: true
+          schema:
+            allOf:
+              - { type: string }
+              - { type: integer }
+      responses:
+        '204':
+          description: Fetched.
 components:
   schemas:
     Choice:

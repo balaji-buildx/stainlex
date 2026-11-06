@@ -9,6 +9,7 @@ import { ClientAuthHeaderService } from './services/client-auth-header.service.j
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
+import type { ComposedTypeService } from './services/composed-type.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { NamingOverrideService } from './services/naming-override.service.js';
@@ -81,8 +82,13 @@ function createWriterParts(
   sourceFileRendererService: SourceFileRendererService,
   typeServices: ITypeServices,
 ): Omit<ITypeScriptWriterParts, 'formatter'> {
-  const { typeDeclarationService, endpointTestFileService, typeShapeService, typePositionService } =
-    typeServices;
+  const {
+    typeDeclarationService,
+    endpointTestFileService,
+    typeShapeService,
+    typePositionService,
+    composedTypeService,
+  } = typeServices;
   const resourceServices = createResourceServices(
     typeScriptNamingService,
     sourceFileRendererService,
@@ -115,6 +121,7 @@ function createWriterParts(
       },
       typeScriptNamingService,
       typeShapeService,
+      composedTypeService,
     ),
     namingOverrideService: new NamingOverrideService(typeScriptNamingService),
     memberExclusionService: new MemberExclusionService(),
@@ -247,6 +254,7 @@ function createResourceServices(
  *   service.
  * @param typeScriptNamingService - cases option and method names as the client class does.
  * @param typeShapeService - lists what a type, an object or a namespace of nested types cannot hold.
+ * @param composedTypeService - decides what a composed path parameter is.
  * @returns the finder.
  */
 function createUnwritableShapeFinderService(
@@ -260,6 +268,7 @@ function createUnwritableShapeFinderService(
   >,
   typeScriptNamingService: TypeScriptNamingService,
   typeShapeService: TypeShapeService,
+  composedTypeService: ComposedTypeService,
 ): UnwritableShapeFinderService {
   const { resourceLayoutService, typeDeclarationService } = writers;
   return new UnwritableShapeFinderService({
@@ -268,7 +277,7 @@ function createUnwritableShapeFinderService(
     methodShapeService: new MethodShapeService(
       typeDeclarationService,
       typeScriptNamingService,
-      new PathParameterShapeService(),
+      new PathParameterShapeService(composedTypeService),
     ),
     typeShapeService,
     namingOverrideShapeService: new NamingOverrideShapeService(),

@@ -50,8 +50,54 @@ paths:
       responses:
         '204':
           description: Fetched.
+  /identifiers/{identifier}:
+    get:
+      operationId: retrieveIdentifier
+      parameters:
+        - name: identifier
+          in: path
+          required: true
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Identifier'
+              - { type: string, readOnly: true }
+      responses:
+        '204':
+          description: Retrieved.
+  /uuids/{uuid}:
+    get:
+      operationId: retrieveUuid
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema:
+            allOf:
+              - { type: string, minLength: 36 }
+              - $ref: '#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: Retrieved.
+  /handles/{handle}:
+    get:
+      operationId: retrieveHandle
+      parameters:
+        - { name: handle, in: path, required: true, schema: { $ref: '#/components/schemas/Handle' } }
+      responses:
+        '204':
+          description: Retrieved.
 components:
   schemas:
+    Identifier:
+      type: string
+      maxLength: 32
+    Uuid:
+      type: string
+      format: uuid
+    Handle:
+      allOf:
+        - $ref: '#/components/schemas/Identifier'
+        - { type: string, readOnly: true }
     Mode:
       type: string
       enum: [fast, slow]

@@ -9,9 +9,10 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { UnwritableShapeKind } from '@stainlex/writer-kit';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 
 const fixtureRoot = fileURLToPath(
@@ -26,8 +27,21 @@ const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
 );
 const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-path-types-'));
+const stubServer = createStubServer();
 
-afterAll(() => {
+/** The part of the generated `src/client.ts` the wire test imports. */
+interface IGeneratedClientModule {
+  Pathtypes: new (options: { apiKey: string; baseURL: string; maxRetries: number }) => {
+    identifiers: { retrieve: (identifier: string) => Promise<unknown> };
+  };
+}
+
+beforeAll(async () => {
+  await stubServer.start();
+});
+
+afterAll(async () => {
+  await stubServer.stop();
   rmSync(temporaryDirectory, { recursive: true, force: true });
 });
 
@@ -94,7 +108,11 @@ describe('path parameters that are an array or an object (F19)', () => {
   it('refuses each, as pathParameterType owned by F19, so it never reaches encodeURIComponent', async () => {
     const model = await buildModel('refused-path-parameter-types');
 
-    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
+    const refusals = typeScriptWriter
+      .findUnwritableShapes(model)
+      .filter(({ specPointer }) => specPointer?.includes('mixtures') !== true);
+
+    expect(refusals).toEqual([
       {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1things~1{ids}/get/parameters/0',
@@ -143,6 +161,68 @@ describe('path parameters that are an array or an object (F19)', () => {
         description:
           'method things.by_choice: path parameter choice is an object, which no URL segment carries without a serialisation Stainless does not document',
       },
+    ]);
+  });
+});
+
+describe('a path parameter that is an allOf of scalars (F19)', () => {
+  it('writes a scalar allOf path parameter, encoded with encodeURIComponent(identifier), and compiles', async () => {
+    const model = await buildModel('path-parameter-types');
+    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const identifiers = files.find((file) => file.path === 'src/resources/identifiers.ts')?.content;
+    const uuids = files.find((file) => file.path === 'src/resources/uuids.ts')?.content;
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(identifiers).toContain('encodeURIComponent(identifier)');
+    expect(uuids).toContain('encodeURIComponent(uuid)');
+    expect(compileStrictly(files, temporaryDirectory, 'pathtypes')).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('a declared model that is a scalar allOf is a scalar path parameter', async () => {
+    const model = await buildModel('path-parameter-types');
+    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const resource = files.find((file) => file.path === 'src/resources/things.ts')?.content;
+
+    expect(resource).toContain('retrieveHandle(handle: Handle,');
+    expect(resource).toContain('encodeURIComponent(handle)');
+  });
+
+  it('allOf [string, integer] stays refused as pathParameterType: a composition no one value satisfies', async () => {
+    const model = await buildModel('refused-path-parameter-types');
+    const [mixture] = typeScriptWriter
+      .findUnwritableShapes(model)
+      .filter(
+        ({ kind, specPointer }) =>
+          kind === UnwritableShapeKind.pathParameterType &&
+          specPointer?.includes('mixtures') === true,
+      );
+
+    expect(mixture?.description).toContain(
+      'method things.by_mixture: path parameter mixture is a composition no one value satisfies (',
+    );
+  });
+
+  it('identifiers.retrieve sends GET /identifiers/<value> to the stub server', async () => {
+    const model = await buildModel('path-parameter-types');
+    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    stubServer.reset(() => ({ body: {}, status: 204 }));
+    const generated = await importGeneratedClient<IGeneratedClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new generated.Pathtypes({
+      apiKey: 'test',
+      baseURL: stubServer.baseUrl,
+      maxRetries: 0,
+    });
+
+    await client.identifiers.retrieve('a b/c');
+
+    expect(stubServer.received.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'GET /identifiers/a%20b%2Fc',
     ]);
   });
 });

@@ -1,3 +1,4 @@
+import type { ComposedTypeService } from '../services/composed-type.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
 import type { TypeDeclarationService } from '../services/type-declaration.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
@@ -16,4 +17,6 @@ export interface ITypeServices {
   typeShapeService: TypeShapeService;
   /** Builds the scope each type is written in. */
   typePositionService: TypePositionService;
+  /** Writes and refuses compositions. */
+  composedTypeService: ComposedTypeService;
 }
