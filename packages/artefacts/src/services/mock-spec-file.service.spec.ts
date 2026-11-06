@@ -86,6 +86,62 @@ describe('MockSpecFileService', () => {
     });
   });
 
+  it('drops readOnly from a component schema, which a $ref target never applies to a request (ruling 6)', () => {
+    const components: IJsonObject = {
+      schemas: {
+        Rule: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { id: { $ref: '#/components/schemas/Id' } },
+        },
+        Id: { type: 'string', minLength: 32, readOnly: true },
+      },
+    };
+    const decorated = { ...spec, bundledDocument: { ...spec.bundledDocument, components } };
+
+    const { content } = service.build(decorated);
+
+    expect(JSON.parse(content)).toMatchObject({
+      components: { schemas: { Id: { type: 'string', minLength: 32 } } },
+    });
+    expect(JSON.parse(content)).not.toMatchObject({
+      components: { schemas: { Id: { readOnly: true } } },
+    });
+  });
+
+  it('keeps readOnly on the property itself, beside its $ref and in an allOf entry beside it (ruling 6)', () => {
+    const components: IJsonObject = {
+      schemas: {
+        Rule: {
+          type: 'object',
+          properties: {
+            own: { type: 'string', readOnly: true },
+            sibling: { $ref: '#/components/schemas/Id', readOnly: true },
+            composed: { allOf: [{ $ref: '#/components/schemas/Id' }, { readOnly: true }] },
+          },
+        },
+        Id: { type: 'string' },
+      },
+    };
+    const decorated = { ...spec, bundledDocument: { ...spec.bundledDocument, components } };
+
+    const { content } = service.build(decorated);
+
+    expect(JSON.parse(content)).toMatchObject({
+      components: {
+        schemas: {
+          Rule: {
+            properties: {
+              own: { readOnly: true },
+              sibling: { readOnly: true },
+              composed: { allOf: [{ $ref: '#/components/schemas/Id' }, { readOnly: true }] },
+            },
+          },
+        },
+      },
+    });
+  });
+
   it('drops the requestBody of a GET or HEAD operation, which the SDK never sends, and keeps a POST one (T14)', () => {
     const body: IJsonObject = {
       required: true,

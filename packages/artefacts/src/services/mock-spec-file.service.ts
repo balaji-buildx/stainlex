@@ -45,11 +45,14 @@ export class MockSpecFileService {
    * every run.
    *
    * A `required` list drops the names of its `readOnly` properties (`dropReadOnlyRequirements`),
-   * and a `GET` or `HEAD` operation its `requestBody` (`dropBodilessRequestBodies`).
+   * and a `GET` or `HEAD` operation its `requestBody` (`dropBodilessRequestBodies`). A component
+   * schema loses its own top-level `readOnly` (`dropTargetReadOnlyMarkers`).
    */
   build(spec: ISpecDocument): IOutputFile {
     const content = JSON.stringify(
-      this.dropReadOnlyRequirements(this.dropBodilessRequestBodies(spec.bundledDocument), false),
+      this.dropTargetReadOnlyMarkers(
+        this.dropReadOnlyRequirements(this.dropBodilessRequestBodies(spec.bundledDocument), false),
+      ),
       (key, value: JsonValue) => (key.startsWith(stainlessExtensionPrefix) ? undefined : value),
       2,
     );
@@ -116,6 +119,39 @@ export class MockSpecFileService {
         : [];
     });
     return { ...pathItem, ...Object.fromEntries(operations) };
+  }
+
+  /**
+   * Copies the document, dropping `readOnly` from the top level of every `components.schemas` entry.
+   *
+   * @param document - the document, after `dropReadOnlyRequirements`.
+   * @returns the copy; every other key is kept in place.
+   * @remarks
+   * A `readOnly` reached only through a `$ref` target is ignored for requests (`isRequestReadOnly`,
+   * ruling 6 of 2026-11-05), but Prism reads it as the referencing property's own, drops the property
+   * from the request schema, and `additionalProperties: false` then refuses it with 422. Such a marker
+   * sits at the top level of a component schema, so it goes; the markers `isRequestReadOnly` honours
+   * (on a property's own node, a `{$ref, readOnly}` sibling or an `allOf` entry beside the `$ref`) sit
+   * deeper and stay. `readOnly` does not affect response validation. Stainless's equivalent is
+   * UNCONFIRMED.
+   */
+  private dropTargetReadOnlyMarkers(document: JsonValue): JsonValue {
+    if (!isJsonObject(document) || !isJsonObject(document.components)) {
+      return document;
+    }
+    const { components } = document;
+    if (!isJsonObject(components.schemas)) {
+      return document;
+    }
+    const schemas = Object.fromEntries(
+      Object.entries(components.schemas).map(([name, schema]) => [
+        name,
+        isJsonObject(schema)
+          ? Object.fromEntries(Object.entries(schema).filter(([key]) => key !== 'readOnly'))
+          : schema,
+      ]),
+    );
+    return { ...document, components: { ...components, schemas } };
   }
 
   /**
