@@ -2,9 +2,8 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { ITargetCheckCommand } from '../interfaces/i-target-check-command.js';
-import type { ITargetWarning } from '../interfaces/i-target-warning.js';
+import type { ITargetInspection } from '../interfaces/i-target-inspection.js';
 import type { ITargetWriterContext } from '../interfaces/i-target-writer-context.js';
-import type { IUnwritableShape } from '../interfaces/i-unwritable-shape.js';
 
 /**
  * Turns the SDK model into the files of one target language's SDK.
@@ -30,22 +29,14 @@ export interface ITargetWriter {
   /** The commands that lint and test this target's output, run by the check runner in order. */
   readonly checkCommands: readonly ITargetCheckCommand[];
   /**
-   * Lists every shape of the SDK model this writer cannot write yet, so core reports each one at
-   * the SDK-model stage, in `lint` and `build` alike, and does not build the target (design §3C).
+   * Inspects the SDK model in one pass: the shapes this writer cannot write yet, and the Warnings
+   * it raises about what it writes. Core reports both at the SDK-model stage, in `lint` and `build`
+   * alike, and does not build a target with any shape (design §3C); a warning never stops it.
    *
    * @param model - the SDK model.
-   * @returns the shapes, in model order, each once. Empty means `write` writes every field of the
-   *   model this target reads: a model field is written or listed here, never dropped.
+   * @returns the shapes and the warnings.
    */
-  findUnwritableShapes(model: ISdkModel): readonly IUnwritableShape[];
-  /**
-   * Lists the Warnings this writer raises about what it writes, so core reports each one at the
-   * SDK-model stage, in `lint` and `build` alike. A warning never stops the target from being built.
-   *
-   * @param model - the SDK model.
-   * @returns the warnings, in model order, each once.
-   */
-  findWarnings(model: ISdkModel): readonly ITargetWarning[];
+  inspect(model: ISdkModel): ITargetInspection;
   /**
    * Produces the SDK's files.
    *

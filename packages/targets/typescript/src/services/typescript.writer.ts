@@ -6,7 +6,7 @@ import {
   type ITargetCheckCommand,
   type ITargetWriter,
   type ITargetWriterContext,
-  type ITargetWarning,
+  type ITargetInspection,
   type IUnwritableShape,
   TargetCheckStep,
   UnwritableSdkModelException,
@@ -63,14 +63,19 @@ export class TypeScriptWriter implements ITargetWriter {
    */
   constructor(private readonly parts: ITypeScriptWriterParts) {}
 
-  /** {@inheritDoc ITargetWriter.findUnwritableShapes} */
-  findUnwritableShapes(model: ISdkModel): readonly IUnwritableShape[] {
-    return this.parts.unwritableShapeFinderService.findUnwritableShapes(this.toWrittenModel(model));
+  /** {@inheritDoc ITargetWriter.inspect} */
+  inspect(model: ISdkModel): ITargetInspection {
+    return this.parts.unwritableShapeFinderService.inspect(this.toWrittenModel(model));
   }
 
-  /** {@inheritDoc ITargetWriter.findWarnings} */
-  findWarnings(model: ISdkModel): readonly ITargetWarning[] {
-    return this.parts.unwritableShapeFinderService.findWarnings(this.toWrittenModel(model));
+  /**
+   * Lists the shapes of the SDK model this writer cannot write yet: `inspect`'s shapes.
+   *
+   * @param model - the SDK model.
+   * @returns the shapes, in model order, each once.
+   */
+  findUnwritableShapes(model: ISdkModel): readonly IUnwritableShape[] {
+    return this.inspect(model).shapes;
   }
 
   /**

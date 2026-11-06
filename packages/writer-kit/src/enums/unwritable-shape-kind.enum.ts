@@ -3,7 +3,7 @@
  *
  * @remarks
  * Every refusal a writer makes is one of these, found at the SDK-model stage by the writer's
- * `findUnwritableShapes`, so `lint` and `build` report the same `Unsupported/NotYetWritten` findings.
+ * `ITargetWriter.inspect`, so `lint` and `build` report the same `Unsupported/NotYetWritten` findings.
  * One kind per distinct refusal, so a finding can be told apart without parsing its text.
  */
 export enum UnwritableShapeKind {

@@ -13,6 +13,7 @@ import {
 import { type ISdkModel, mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  type ITargetWarning,
   type ITargetWriter,
   type IUnwritableShape,
   TargetCheckStep,
@@ -71,8 +72,9 @@ export class TargetBuildService {
   constructor(private readonly parts: ITargetBuildParts) {}
 
   /**
-   * Asks each enabled, shipped target's writer for the shapes of the SDK model it cannot write yet,
-   * and reports each one, so `lint` and `build` agree (design §3C).
+   * Asks each enabled, shipped target's writer to inspect the SDK model once, and reports each shape
+   * it cannot write yet, so `lint` and `build` agree (design §3C). A target with no shape also has
+   * its Warnings reported, at Warning severity (D4); a blocked target's are not, as it is not written.
    *
    * @param model - the SDK model.
    * @param sources - the enabled targets, and the spec and config that locate each finding.
@@ -89,9 +91,14 @@ export class TargetBuildService {
     return this.parts.writers
       .filter((writer) => sources.enabledTargets.includes(writer.target))
       .filter((writer) => {
-        const shapes = writer.findUnwritableShapes(model);
+        const { shapes, warnings } = writer.inspect(model);
         for (const shape of shapes) {
           collector.add(this.toUnwritableShapeDiagnostic(writer, shape, sources));
+        }
+        if (shapes.length === 0) {
+          for (const warning of warnings) {
+            collector.add(this.toTargetWarningDiagnostic(writer, warning, sources));
+          }
         }
         return shapes.length > 0;
       })
@@ -99,37 +106,27 @@ export class TargetBuildService {
   }
 
   /**
-   * Asks each enabled, shipped target's writer for the Warnings it raises about what it writes, and
-   * reports each one at Warning severity. A warning never stops a target from being built.
-   *
-   * @param model - the SDK model.
-   * @param sources - the enabled targets, and the spec and config that locate each finding.
-   * @param collector - receives one finding per warning, with the warning's code, naming the target,
-   *   located at the warning's spec node, else at `targets.<target>`.
+   * Describes one Warning a writer raises at Warning severity, located at its spec node, else at
+   * `targets.<target>`.
    */
-  reportTargetWarnings(
-    model: ISdkModel,
+  private toTargetWarningDiagnostic(
+    writer: ITargetWriter,
+    warning: ITargetWarning,
     sources: IBuildSources,
-    collector: DiagnosticCollector,
-  ): void {
+  ): IDiagnostic {
     const { spec, configDocument } = sources.modelSource;
-    for (const writer of this.parts.writers) {
-      const { target } = writer;
-      const warnings = sources.enabledTargets.includes(target) ? writer.findWarnings(model) : [];
-      for (const { code, specPointer, description } of warnings) {
-        collector.add({
-          code,
-          severity: DiagnosticSeverity.warning,
-          message: `The ${target} target: ${description}.`,
-          location:
-            specPointer === null
-              ? { spec: null, config: configDocument.positions.positionOf(`targets.${target}`) }
-              : this.parts.specPointerService.locateNode(spec.positions, specPointer),
-          target,
-          fix: null,
-        });
-      }
-    }
+    const { target } = writer;
+    return {
+      code: warning.code,
+      severity: DiagnosticSeverity.warning,
+      message: `The ${target} target: ${warning.description}.`,
+      location:
+        warning.specPointer === null
+          ? { spec: null, config: configDocument.positions.positionOf(`targets.${target}`) }
+          : this.parts.specPointerService.locateNode(spec.positions, warning.specPointer),
+      target,
+      fix: null,
+    };
   }
 
   /** Describes one unwritable shape as its `Unsupported/NotYetWritten` finding. */

@@ -606,8 +606,7 @@ async function writeThingsTests(specYaml: string): Promise<IWrittenThingsTests> 
   const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
   return {
     tests: files.find(({ path }) => path.endsWith('things.test.ts'))?.content ?? '',
-    warnings: typeScriptWriter.findWarnings(model),
-    shapes: typeScriptWriter.findUnwritableShapes(model),
+    ...typeScriptWriter.inspect(model),
   };
 }
 

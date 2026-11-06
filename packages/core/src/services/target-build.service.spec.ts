@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { type IMockServer, PrismMockServer } from '@stainlex/mock-server';
+import { TypeScriptWriter } from '@stainlex/target-typescript';
 import {
   OutputFileWriterService,
   OutputWriteFailedException,
@@ -124,7 +125,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
 
-  it('reports a Test/ValueOmitted Warning at lint for a body no value satisfies, and blocks no target (D4)', async () => {
+  it('reports a Test/ValueOmitted Warning at lint for a body no value satisfies, from one inspection, and blocks no target (D4)', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       replaceOnce(
         text,
@@ -157,7 +158,11 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       ),
     );
 
+    const inspect = vi.spyOn(TypeScriptWriter.prototype, 'inspect');
+
     const { diagnostics } = await core.lint(request);
+
+    expect(inspect).toHaveBeenCalledTimes(1);
 
     const omissions = diagnostics.filter(({ code }) => code === 'Test/ValueOmitted');
     expect(omissions).toHaveLength(1);

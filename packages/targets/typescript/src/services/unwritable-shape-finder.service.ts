@@ -8,7 +8,7 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import {
-  type ITargetWarning,
+  type ITargetInspection,
   type IUnwritableShape,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
@@ -38,23 +38,25 @@ export class UnwritableShapeFinderService {
   constructor(private readonly parts: IUnwritableShapeFinderParts) {}
 
   /**
-   * Lists every unwritable shape of a model.
+   * Lists every unwritable shape of a model, and the Warnings its generated tests raise, in one pass
+   * (D4 review I2).
    *
    * @param model - the SDK model.
    * @returns the shapes in model order: the package, the client, the layout, each written method in
    *   layout order (the client's last), each written model, then the excluded models used; each
-   *   once.
+   *   once. The warnings are the `Test/ValueOmitted` of each written method's tests, in the same
+   *   method order (T11, D4).
    */
-  findUnwritableShapes(model: ISdkModel): IUnwritableShape[] {
+  inspect(model: ISdkModel): ITargetInspection {
     const { clientShapeService, resourceLayoutService } = this.parts;
     const locations = resourceLayoutService.listWrittenResources(model);
     const responseScope = this.parts.typePositionService.buildScope(
       TypePosition.response,
       model.models,
     );
-    const methodShapes = this.flatMapWrittenMethods(model, (ownerPath, method) =>
-      this.listMethodShapes(ownerPath, method, model, responseScope),
-    );
+    const methods = this.flatMapWrittenMethods(model, (ownerPath, method) => [
+      this.inspectMethod(ownerPath, method, model, responseScope),
+    ]);
     const writtenModels = model.models.filter(
       ({ excludedTargets }) => !excludedTargets.includes(typescriptTarget),
     );
@@ -62,31 +64,21 @@ export class UnwritableShapeFinderService {
       ...this.listPackageShapes(model),
       ...clientShapeService.listClientShapes(model),
       ...resourceLayoutService.listLayoutShapes(locations, model),
-      ...methodShapes,
+      ...methods.flatMap(({ shapes }) => shapes),
       ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
       ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
       ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(locations, model),
     ];
     const seen = new Set<string>();
-    return shapes.filter(({ kind, specPointer, description }) => {
-      const key = `${kind} ${specPointer ?? ''} ${description}`;
-      const isNew = !seen.has(key);
-      seen.add(key);
-      return isNew;
-    });
-  }
-
-  /**
-   * Lists the Warnings the generated tests raise: the `Test/ValueOmitted` of each written method's
-   * tests (T11, D4).
-   *
-   * @param model - the SDK model.
-   * @returns the warnings, each written method in layout order (the client's last).
-   */
-  findWarnings(model: ISdkModel): ITargetWarning[] {
-    return this.flatMapWrittenMethods(model, (ownerPath, method) =>
-      this.parts.endpointTestFileService.listTestWarnings(ownerPath, method, model),
-    );
+    return {
+      shapes: shapes.filter(({ kind, specPointer, description }) => {
+        const key = `${kind} ${specPointer ?? ''} ${description}`;
+        const isNew = !seen.has(key);
+        seen.add(key);
+        return isNew;
+      }),
+      warnings: methods.flatMap(({ warnings }) => warnings),
+    };
   }
 
   /**
@@ -128,20 +120,22 @@ export class UnwritableShapeFinderService {
 
   /**
    * Lists what one written method cannot be written with: its own shapes, then its parameters'
-   * types and its params type's nested types, then its response type's.
+   * types and its params type's nested types, then its response type's, then its tests'; and the
+   * Warnings its tests raise.
    */
-  private listMethodShapes(
+  private inspectMethod(
     ownerPath: string,
     method: IMethodModel,
     model: ISdkModel,
     responseScope: ITypeScope,
-  ): IUnwritableShape[] {
+  ): ITargetInspection {
     const { methodShapeService, typeShapeService, typeDeclarationService, typePositionService } =
       this.parts;
     const requestScope = typePositionService.changePosition(responseScope, TypePosition.request);
     const subject = `method ${ownerPath}.${method.name}`;
     const fields = method.parameters.filter(isParamsField);
-    return [
+    const tests = this.parts.endpointTestFileService.inspectTests(ownerPath, method, model);
+    const shapes = [
       ...methodShapeService.listMethodShapes(ownerPath, method, model.casing, responseScope),
       ...typeShapeService.listNestingShapes(
         subject,
@@ -160,9 +154,10 @@ export class UnwritableShapeFinderService {
           )),
       ...this.listResponseShapes(method, subject, responseScope),
       ...this.listMethodConflictShapes(method, subject, requestScope),
-      ...this.parts.endpointTestFileService.listTestShapes(ownerPath, method, model),
+      ...tests.shapes,
       ...this.parts.namingOverrideShapeService.listMethodShapes(subject, method),
     ];
+    return { shapes, warnings: tests.warnings };
   }
 
   /**

@@ -13,8 +13,7 @@ const typescriptWriter: ITargetWriter = {
     { step: TargetCheckStep.lint, command: 'tsc', args: ['--noEmit'] },
     { step: TargetCheckStep.test, command: 'jest', args: [] },
   ],
-  findUnwritableShapes: () => [],
-  findWarnings: () => [],
+  inspect: () => ({ shapes: [], warnings: [] }),
   write: () => Promise.resolve([]),
 };
 

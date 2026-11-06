@@ -11,6 +11,7 @@ import {
 } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  type ITargetInspection,
   type ITargetWarning,
   type IUnwritableShape,
   UnwritableSdkModelException,
@@ -108,33 +109,19 @@ export class EndpointTestFileService {
   }
 
   /**
-   * Lists what the test values of a method cannot be derived for, by running the render that
-   * writes them over both test variants, so the refusal and the written value come from one
-   * traversal. Nothing is written.
+   * Inspects a method's tests by running the render that writes them over both test variants, so
+   * the refusal, the omission and the written value come from one traversal. Nothing is written.
    *
    * @param ownerPath - the dotted resource path the method is on, or `client`.
    * @param method - the method.
    * @param model - the SDK model.
-   * @returns the shapes the render recorded, in parameter order, possibly repeated.
+   * @returns the shapes the render recorded, in parameter order, possibly repeated; and the
+   *   `Test/ValueOmitted` Warnings (T11, D4), one per optional entry or parameter left out of the
+   *   test with optional params and one per value that skips a test, each once.
    */
-  listTestShapes(ownerPath: string, method: IMethodModel, model: ISdkModel): IUnwritableShape[] {
+  inspectTests(ownerPath: string, method: IMethodModel, model: ISdkModel): ITargetInspection {
     const shapes: IUnwritableShape[] = [];
-    this.buildFindingArguments(ownerPath, method, model, shapes);
-    return shapes;
-  }
-
-  /**
-   * Lists the `Test/ValueOmitted` Warnings of a method's tests (T11, D4): one per optional entry or
-   * parameter left out of the test with optional params, and one per value that skips a test, each
-   * once, by the same render that writes the tests.
-   *
-   * @param ownerPath - the dotted resource path the method is on, or `client`.
-   * @param method - the method.
-   * @param model - the SDK model.
-   * @returns the warnings, in parameter order, each once.
-   */
-  listTestWarnings(ownerPath: string, method: IMethodModel, model: ISdkModel): ITargetWarning[] {
-    const warnings = this.buildFindingArguments(ownerPath, method, model, []).flatMap(
+    const warnings = this.buildFindingArguments(ownerPath, method, model, shapes).flatMap(
       ({ leftOut, blocking }) => [
         ...leftOut.map(({ wireName, cause }) =>
           this.toWarning(cause, `${wireName} is left out of the test with optional params`),
@@ -142,13 +129,16 @@ export class EndpointTestFileService {
         ...blocking.map((cause) => this.toWarning(cause, 'the test is skipped')),
       ],
     );
-    return warnings.filter(
-      (warning, index) =>
-        warnings.findIndex(
-          ({ specPointer, description }) =>
-            specPointer === warning.specPointer && description === warning.description,
-        ) === index,
-    );
+    return {
+      shapes,
+      warnings: warnings.filter(
+        (warning, index) =>
+          warnings.findIndex(
+            ({ specPointer, description }) =>
+              specPointer === warning.specPointer && description === warning.description,
+          ) === index,
+      ),
+    };
   }
 
   /** Builds both test variants' arguments with findings collected into `shapes`. */
