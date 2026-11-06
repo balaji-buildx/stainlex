@@ -5,10 +5,15 @@ import {
   type ISdkModel,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
+import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
+import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
+import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { ClientClassService } from './client-class.service.js';
@@ -16,20 +21,29 @@ import type { ResourceFileService } from './resource-file.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
+/** The generated client file. */
+const clientFilePath = 'src/client.ts';
+
 /**
- * Builds `src/client.ts`, the client class and its options, and `src/index.ts`, the package's entry
- * point, in the layout of lithic-node v0.143.0.
+ * A module of the SDK runtime. The client base template imports every runtime binding the client
+ * and its own methods use, so the client's imports never name one a second time.
+ */
+const runtimeModuleSpecifierPattern = /^\.\/(core|internal)\//;
+
+/**
+ * Builds `src/client.ts`, the filled client base followed by the client class, and `src/index.ts`,
+ * the package's entry point, in the reference SDK's layout; and fills the client base template's
+ * slots for the client's imports, its `environments` map and its options (D71).
  *
  * @remarks
- * The client file declares the `environments` map, the `ClientOptions` interface and the client
- * class. The request machinery lives in the runtime files, so the generated client only resolves its
- * options and hands them to `makeRequest`.
+ * The request machinery lives in the client base template, `runtime/src/client-base.ts`, so the
+ * client file only supplies what differs per SDK.
  */
-export class ClientFileService {
+export class ClientFileService implements IClientBaseSlotWriter {
   /**
    * @param typeScriptNamingService - cases option names.
    * @param clientClassService - builds the client class itself, and writes option types.
-   * @param sourceFileRendererService - describes the import statements.
+   * @param sourceFileRendererService - describes and renders the import statements and declarations.
    * @param resourceFileService - imports the types the client's own methods use.
    */
   constructor(
@@ -39,60 +53,44 @@ export class ClientFileService {
     private readonly resourceFileService: ResourceFileService,
   ) {}
 
+  /** {@inheritDoc IClientBaseSlotWriter.listSlotFills} */
+  listSlotFills(model: ISdkModel): readonly IClientBaseSlotFill[] {
+    const { client } = model;
+    return [
+      { slot: ClientBaseSlot.clientImports, code: this.renderClientImports(model) },
+      {
+        slot: ClientBaseSlot.environments,
+        code: this.renderDeclarations([
+          this.buildEnvironmentsDeclaration(client),
+          this.buildDeclaration(TypeScriptDeclarationKind.typeAlias, 'Environment', {
+            initializer: 'keyof typeof environments',
+          }),
+        ]),
+      },
+      {
+        slot: ClientBaseSlot.clientOptions,
+        code: this.buildClientOptionsMembers(client, model.casing)
+          .map(
+            ({ docComment, code }) =>
+              `${this.sourceFileRendererService.renderDocComment(docComment)}${code}`,
+          )
+          .join('\n\n'),
+      },
+    ];
+  }
+
   /**
    * Builds the client file.
    *
    * @param model - the SDK model.
-   * @returns the source file at `src/client.ts`. A client with no environment, so no default base
-   *   URL, is listed by `ClientClassService.listClientShapes` first.
+   * @param clientBase - the filled client base, from `ClientBaseTemplateService.buildClientBase`.
+   * @returns `src/client.ts`, unformatted: the client base, then the client class that extends it.
    */
-  buildClientFile(model: ISdkModel): ITypeScriptSourceFile {
-    const { client } = model;
-    const isBase64Written = client.securitySchemes.some(
-      ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && !isBase64Disabled,
-    );
-    const isPaginated = model.paginationSchemes.length > 0;
-    return {
-      path: 'src/client.ts',
-      imports: [
-        this.sourceFileRendererService.buildNamespaceImport('./core/error', 'Errors'),
-        this.sourceFileRendererService.buildNamedImport('./core/api-promise', ['APIPromise']),
-        ...(isPaginated
-          ? [this.sourceFileRendererService.buildNamespaceImport('./core/pagination', 'Pagination')]
-          : []),
-        ...(isBase64Written
-          ? [
-              this.sourceFileRendererService.buildNamedImport('./internal/utils/base64', [
-                'toBase64',
-              ]),
-            ]
-          : []),
-        this.sourceFileRendererService.buildNamedImport('./internal/utils/env', ['readEnv']),
-        this.sourceFileRendererService.buildNamedImport('./internal/headers', ['type HeadersLike']),
-        this.sourceFileRendererService.buildNamedImport('./internal/request-options', [
-          'makeRequest',
-          ...(isPaginated ? ['sendRequest'] : []),
-          'type FinalRequestOptions',
-          'type RequestOptions',
-        ]),
-        this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
-        ...this.resourceFileService.buildClientMethodImports(model),
-      ],
-      declarations: [
-        this.buildEnvironmentsDeclaration(client),
-        this.buildDeclaration(TypeScriptDeclarationKind.typeAlias, 'Environment', {
-          initializer: 'keyof typeof environments',
-        }),
-        this.buildDeclaration(TypeScriptDeclarationKind.interface, 'ClientOptions', {
-          isExported: true,
-          members: this.buildClientOptionsMembers(client, model.casing),
-        }),
-        this.clientClassService.buildClientClassDeclaration(
-          model,
-          isPaginated ? this.buildListMembers(client) : [],
-        ),
-      ],
-    };
+  buildClientFile(model: ISdkModel, clientBase: string): IOutputFile {
+    const clientClass = this.renderDeclarations([
+      this.clientClassService.buildClientClassDeclaration(model),
+    ]);
+    return { path: clientFilePath, content: `${clientBase}\n${clientClass}\n` };
   }
 
   /**
@@ -132,32 +130,32 @@ export class ClientFileService {
   }
 
   /**
-   * Writes the client's page-list helpers, as the reference SDK's client has them (F13):
-   * `getAPIList(path, Page, opts)` for a `GET` list, and `requestAPIList(Page, options)`, which
-   * sends the request and wraps it in a `PagePromise` that builds the page class from the response.
+   * Writes the client's own imports, after the template's: the resources, `toBase64` when a basic
+   * scheme encodes its credentials, and the types the client's own methods use.
    */
-  private buildListMembers(client: IClientModel): ITypeScriptMember[] {
-    const typeParameters =
-      'PageClass extends Pagination.AbstractPage<Item> = Pagination.AbstractPage<Item>';
-    return [
-      {
-        docComment: null,
-        code: [
-          `getAPIList<Item, ${typeParameters}>(path: string, Page: Pagination.PageConstructor<PageClass>, opts?: RequestOptions): Pagination.PagePromise<PageClass, Item> {`,
-          "return this.requestAPIList(Page, { method: 'get', path, ...opts });",
-          '}',
-        ].join('\n'),
-      },
-      {
-        docComment: null,
-        code: [
-          `requestAPIList<Item = unknown, ${typeParameters}>(Page: Pagination.PageConstructor<PageClass>, options: FinalRequestOptions): Pagination.PagePromise<PageClass, Item> {`,
-          `const request = sendRequest(options, ${this.clientClassService.renderRequestDefaults(client)});`,
-          'return new Pagination.PagePromise<PageClass, Item>(this, request, Page);',
-          '}',
-        ].join('\n'),
-      },
+  private renderClientImports(model: ISdkModel): string {
+    const isBase64Written = model.client.securitySchemes.some(
+      ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && !isBase64Disabled,
+    );
+    const imports: ITypeScriptImport[] = [
+      this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
+      ...(isBase64Written
+        ? [this.sourceFileRendererService.buildNamedImport('./internal/utils/base64', ['toBase64'])]
+        : []),
+      ...this.resourceFileService
+        .buildClientMethodImports(model)
+        .filter(({ moduleSpecifier }) => !runtimeModuleSpecifierPattern.test(moduleSpecifier)),
     ];
+    return this.sourceFileRendererService
+      .render({ path: clientFilePath, imports, declarations: [] })
+      .content.trimEnd();
+  }
+
+  /** Renders declarations as whole lines, with no trailing newline, as a block fill is written. */
+  private renderDeclarations(declarations: readonly ITypeScriptDeclaration[]): string {
+    return this.sourceFileRendererService
+      .render({ path: clientFilePath, imports: [], declarations })
+      .content.trimEnd();
   }
 
   /**
@@ -174,7 +172,8 @@ export class ClientFileService {
   }
 
   /**
-   * Declares the constructor options: one per config option, then the options every client has.
+   * Declares the constructor options that differ per SDK: one per config option, then the
+   * environment and the base URL. The template declares the options every client has after them.
    */
   private buildClientOptionsMembers(
     client: IClientModel,
@@ -192,15 +191,6 @@ export class ClientFileService {
       {
         docComment: `A base URL to use instead of the environment's. It cannot be combined with \`environment\`.\n\nDefaults to process.env['${client.environmentVariablePrefix}_BASE_URL'].`,
         code: 'baseURL?: string | null | undefined;',
-      },
-      {
-        docComment:
-          'The time limit on each attempt of a request, in milliseconds.\n\nA timed-out attempt is retried, so a whole call can take several times this long.\n\n@unit milliseconds',
-        code: 'timeout?: number | undefined;',
-      },
-      {
-        docComment: `How many times a request is retried after a transient failure: a lost connection, a\ntimeout, or a 408, 409, 429 or 5xx response.\n\n@default ${client.retryPolicy.maxRetries}`,
-        code: 'maxRetries?: number | undefined;',
       },
     ];
   }

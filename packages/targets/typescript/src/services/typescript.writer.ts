@@ -28,7 +28,8 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  *
  * @remarks
  * Only the client, the entry point, the resource files and the page classes are generated in
- * `src/`; everything else there is a runtime file copied from `runtime/src/`. Each resource also gets an endpoint test file
+ * `src/`; everything else there is a runtime file copied from `runtime/src/`. The client file starts
+ * with the client base template, `runtime/src/client-base.ts`, filled from the SDK model (D71). Each resource also gets an endpoint test file
  * under `tests/api-resources/` (F35). Every file is stamped with the generator version and
  * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
  *
@@ -117,13 +118,20 @@ export class TypeScriptWriter implements ITargetWriter {
       clientFileService,
       resourceFileService,
       resourceIndexFileService,
+      runtimeFilesService,
       sourceFileRendererService,
     } = this.parts;
     const locations = this.parts.resourceLayoutService.listWrittenResources(model);
     const topLevelFile = resourceFileService.buildTopLevelFile(model);
     const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
+    const clientFile = clientFileService.buildClientFile(
+      model,
+      this.parts.clientBaseTemplateService.buildClientBase(
+        model,
+        await runtimeFilesService.readClientBaseTemplate(),
+      ),
+    );
     const generatedFiles = [
-      clientFileService.buildClientFile(model),
       clientFileService.buildIndexFile(model),
       ...locations.map((location) =>
         resourceFileService.buildResourceFile(location, locations, model),
@@ -134,13 +142,15 @@ export class TypeScriptWriter implements ITargetWriter {
       ...(pagesFile === null ? [] : [pagesFile]),
       resourceIndexFileService.buildResourceIndexFile(locations, model),
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
-    const runtimeFiles = await this.parts.runtimeFilesService.readRuntimeFiles(
-      model.client.className,
-      model.paginationSchemes.length > 0,
-    );
+    const runtimeFiles = await runtimeFilesService.readRuntimeFiles(model.client.className);
     const header = `// File generated from our OpenAPI spec by stainlex ${context.generatorVersion}.\n\n`;
     return Promise.all(
-      [...generatedFiles, ...runtimeFiles, ...this.buildTestFiles(locations, model)].map((file) =>
+      [
+        clientFile,
+        ...generatedFiles,
+        ...runtimeFiles,
+        ...this.buildTestFiles(locations, model),
+      ].map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),
       ),
     );

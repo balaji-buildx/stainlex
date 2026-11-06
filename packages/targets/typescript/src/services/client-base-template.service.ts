@@ -1,4 +1,8 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
+
+import { runtimePlaceholders } from '../constants/runtime-placeholders.constant.js';
 import { ClientBaseSlotFault } from '../enums/client-base-slot-fault.enum.js';
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { ClientBaseSlotException } from '../exceptions/client-base-slot.exception.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import type { IClientBaseSlotSite } from '../interfaces/i-client-base-slot-site.js';
@@ -40,10 +44,37 @@ const leftoverMarkerPattern = /@stainlex-slot(?:-end)?(?: (\S+))?/;
  */
 export class ClientBaseTemplateService {
   /**
-   * @param slotWriters - the writers that fill the slots from the SDK model; read by the writer
-   * switch (task 22), which builds the client base from them.
+   * @param slotWriters - the writers that fill the client base template's slots from the SDK model;
+   * no two fill one slot.
    */
-  constructor(readonly slotWriters: readonly IClientBaseSlotWriter[]) {}
+  constructor(private readonly slotWriters: readonly IClientBaseSlotWriter[]) {}
+
+  /**
+   * Builds the client base of one SDK: the template with its placeholders renamed for the SDK's
+   * client class, then every `ClientBaseSlot` filled by the slot writers.
+   *
+   * @param model - the SDK model the writer writes.
+   * @param template - the client base template's text, `runtime/src/client-base.ts`.
+   * @returns the top of the generated `src/client.ts`, up to and including `Base<Client>`.
+   * @remarks
+   * The placeholders are renamed before the slots are filled, so a user's text in a fill, such as a
+   * description that mentions `StainlexClient`, is written as it is.
+   * @throws {ClientBaseSlotException} when the template's markers and the writers' fills do not
+   * match one for one.
+   */
+  buildClientBase(model: ISdkModel, template: string): string {
+    const { className } = model.client;
+    const renamedTemplate = runtimePlaceholders.reduce(
+      (renamed, { pattern, prefix, suffix }) =>
+        renamed.replace(pattern, `${prefix}${className}${suffix}`),
+      template,
+    );
+    return this.fillTemplate(
+      renamedTemplate,
+      Object.values(ClientBaseSlot),
+      this.slotWriters.flatMap((slotWriter) => slotWriter.listSlotFills(model)),
+    );
+  }
 
   /**
    * Fills every slot of the template. A block fill replaces the marker lines and everything between

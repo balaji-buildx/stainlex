@@ -6,6 +6,7 @@ import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 import type { ITypeScriptWriterParts } from './interfaces/i-typescript-writer-parts.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
 import { ClientAuthHeaderService } from './services/client-auth-header.service.js';
+import { ClientBaseTemplateService } from './services/client-base-template.service.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
@@ -111,7 +112,7 @@ function createWriterParts(
   );
   const { resourceLayoutService, resourceTypeDeclarationService } = resourceServices;
   return {
-    clientFileService: createClientFileService(
+    ...createClientFileParts(
       typeScriptNamingService,
       sourceFileRendererService,
       typeDeclarationService,
@@ -171,31 +172,41 @@ function createResourceFileParts(
 
 /**
  * Wires the client file writer around the client class writer, which reads the resource layout and
- * writes each resource's methods on the client.
+ * writes each resource's methods on the client, and the client base template's filler around the
+ * three writers that fill its slots: the client file, the client class and the auth members (D71).
  *
  * @param typeScriptNamingService - cases the client's names.
- * @param sourceFileRendererService - renders the client file's declarations.
+ * @param sourceFileRendererService - renders the client file's declarations and doc comments.
  * @param typeDeclarationService - declares and writes the types the client names.
  * @param resourceServices - the layout, method, type declaration and resource file services.
- * @returns the client file service.
+ * @returns the client file service and the client base template service.
  */
-function createClientFileService(
+function createClientFileParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeDeclarationService: TypeDeclarationService,
   resourceServices: IResourceServices,
-): ClientFileService {
+): Pick<ITypeScriptWriterParts, 'clientFileService' | 'clientBaseTemplateService'> {
   const { resourceLayoutService, resourceMethodService, resourceFileService } = resourceServices;
-  return new ClientFileService(
+  const clientClassService = new ClientClassService(
     typeScriptNamingService,
-    new ClientClassService(typeScriptNamingService, typeDeclarationService, {
-      resourceLayoutService,
-      resourceMethodService,
-      clientAuthHeaderService: new ClientAuthHeaderService(typeScriptNamingService),
-    }),
+    typeDeclarationService,
+    { resourceLayoutService, resourceMethodService },
+  );
+  const clientFileService = new ClientFileService(
+    typeScriptNamingService,
+    clientClassService,
     sourceFileRendererService,
     resourceFileService,
   );
+  return {
+    clientFileService,
+    clientBaseTemplateService: new ClientBaseTemplateService([
+      clientFileService,
+      clientClassService,
+      new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
+    ]),
+  };
 }
 
 /**

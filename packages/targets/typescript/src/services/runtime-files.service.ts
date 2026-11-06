@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { paginationRuntimeFilePath } from '../constants/resource-file-paths.constant.js';
+import { runtimePlaceholders } from '../constants/runtime-placeholders.constant.js';
 
 /** `runtime/src/`, resolved the same way from `src/services/` and from `dist/services/`. */
 const defaultRuntimeSourceDirectory = fileURLToPath(new URL('../../runtime/src/', import.meta.url));
@@ -15,26 +15,26 @@ const defaultRuntimeSourceDirectory = fileURLToPath(new URL('../../runtime/src/'
  */
 const clientStandInPath = 'client.d.ts';
 
+/**
+ * The client base template (D71). It is filled and written into the generated `src/client.ts`, never
+ * shipped as a file of its own, which would be a public path the reference SDK does not have (P2).
+ */
+const clientBaseTemplatePath = 'client-base.ts';
+
 /** The runtime's own unit tests. They test the runtime here and never ship. */
 const runtimeSpecSuffix = '.spec.ts';
 
-/** The runtime's placeholder for the client class, renamed to the SDK's client class on copy. */
-const clientPlaceholderPattern = /\bStainlexClient\b/g;
-
-/** The runtime's placeholder for the root error class, renamed to `<Client>Error` on copy. */
-const errorPlaceholderPattern = /\bStainlexError\b/g;
-
 /**
- * Copies the SDK runtime files (`runtime/src/**`) into the SDK's `src/`, renaming the client
- * placeholders where the SDK model says to (architecture v2, SDK runtime files).
+ * Copies the SDK runtime files (`runtime/src/**`) into the SDK's `src/`, renaming the runtime's
+ * placeholders for the SDK (architecture v2, SDK runtime files), and reads the client base template.
  *
  * @remarks
- * The runtime files are hand-written SDK code shaped like lithic-node v0.143.0, so apart from the two
- * placeholder names they are copied byte for byte. `StainlexClient` becomes the client class
- * (`Acme`), which `core/resource.ts` types its client as; `StainlexError` becomes the root error
- * class (`AcmeError`, F16). The runtime's specs and its client stand-in are left behind, and so is
- * `core/pagination.ts` in an SDK with no pagination scheme, whose client has no `requestAPIList`
- * for it to call (F13).
+ * The runtime files are hand-written SDK code shaped like the reference SDK, so apart from the three
+ * placeholder names they are copied byte for byte: `BaseStainlexClient` becomes `Base<Client>`, which
+ * the runtime types its client as; `StainlexClient` becomes the client class; `StainlexError` becomes
+ * the root error class (F16). The runtime's specs, its client stand-in and the client base template
+ * are left behind. `core/pagination.ts` ships in every SDK, paginated or not, as the reference's
+ * does, because the client base's `getAPIList` and `requestAPIList` use it (N1).
  */
 export class RuntimeFilesService {
   /**
@@ -46,25 +46,34 @@ export class RuntimeFilesService {
    * Reads every runtime file that ships, renamed for one SDK.
    *
    * @param clientClassName - the SDK's client class, for example `Acme`.
-   * @param isPaginated - whether the SDK has a pagination scheme, so ships the page machinery.
    * @returns the files at `src/<path inside runtime/src>`, sorted by path so output order never
    *   depends on the file system (P3).
    */
-  async readRuntimeFiles(clientClassName: string, isPaginated: boolean): Promise<IOutputFile[]> {
-    const relativePaths = (await this.listShippedPaths())
-      .filter((path) => isPaginated || path !== paginationRuntimeFilePath)
-      .sort();
+  async readRuntimeFiles(clientClassName: string): Promise<IOutputFile[]> {
+    const relativePaths = (await this.listShippedPaths()).sort();
     return Promise.all(
       relativePaths.map(async (relativePath) => {
         const content = await readFile(join(this.runtimeSourceDirectory, relativePath), 'utf8');
         return {
           path: `src/${relativePath}`,
-          content: content
-            .replace(clientPlaceholderPattern, clientClassName)
-            .replace(errorPlaceholderPattern, `${clientClassName}Error`),
+          content: runtimePlaceholders.reduce(
+            (renamed, { pattern, prefix, suffix }) =>
+              renamed.replace(pattern, `${prefix}${clientClassName}${suffix}`),
+            content,
+          ),
         };
       }),
     );
+  }
+
+  /**
+   * Reads the client base template, `runtime/src/client-base.ts`, as written: placeholders and slot
+   * markers included, for `ClientBaseTemplateService.buildClientBase` to rename and fill.
+   *
+   * @returns the template's text.
+   */
+  async readClientBaseTemplate(): Promise<string> {
+    return readFile(join(this.runtimeSourceDirectory, clientBaseTemplatePath), 'utf8');
   }
 
   /**
@@ -82,6 +91,11 @@ export class RuntimeFilesService {
           .split(sep)
           .join('/'),
       )
-      .filter((path) => path !== clientStandInPath && !path.endsWith(runtimeSpecSuffix));
+      .filter(
+        (path) =>
+          path !== clientStandInPath &&
+          path !== clientBaseTemplatePath &&
+          !path.endsWith(runtimeSpecSuffix),
+      );
   }
 }

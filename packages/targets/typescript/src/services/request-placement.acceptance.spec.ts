@@ -372,7 +372,9 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(items).toMatch(
       /listNotes\(\s*since: string \| undefined,\s*query: ItemListNotesParams,/,
     );
-    expect(client).toContain("import { buildHeaders } from './internal/headers';");
+    expect(client).toContain(
+      "import { buildHeaders, type HeadersLike, type NullableHeaders } from './internal/headers';",
+    );
     expect(client).toContain('purge(key: string, options?: RequestOptions): APIPromise<void> {');
   });
 

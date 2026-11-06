@@ -2,6 +2,7 @@ import {
   type ICasingModel,
   type IClientModel,
   type IClientOptionModel,
+  type ISdkModel,
   type ISecuritySchemeModel,
   CredentialRole,
   defaultInitialisms,
@@ -11,7 +12,9 @@ import {
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { ClientAuthHeaderService } from './client-auth-header.service.js';
+import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The casing of a config with no `custom_casings`. */
@@ -37,12 +40,12 @@ const tokenOption: IClientOptionModel = {
   isRequired: true,
 };
 
-/** Builds a client model that has only the parts the auth writer reads. */
-function buildClient(
+/** Builds an SDK model whose client has the schemes and options given, and nothing else. */
+function buildModel(
   securitySchemes: readonly ISecuritySchemeModel[],
   options: readonly IClientOptionModel[],
-): IClientModel {
-  return {
+): ISdkModel {
+  const client: IClientModel = {
     className: 'Acme',
     environmentVariablePrefix: 'ACME',
     options,
@@ -54,22 +57,39 @@ function buildClient(
     timeoutMs: 60000,
     methods: [],
   };
+  return {
+    client,
+    resources: [],
+    models: [],
+    casing,
+    packageConstants: [],
+    configuredEndpointCount: 0,
+    specHash: '',
+    configHash: '',
+    targetPackages: [],
+    docsUrl: null,
+    readmeExamples: [],
+    paginationSchemes: [],
+  };
 }
 
 describe('ClientAuthHeaderService', () => {
   const service = new ClientAuthHeaderService(
     new TypeScriptNamingService(new ModelNamingService()),
+    new SourceFileRendererService(),
   );
 
-  it('writes a bearer header with the token option', () => {
-    const member = service.buildAuthHeadersMember(
-      buildClient([bearerScheme], [tokenOption]),
-      casing,
-    );
+  it('fills authMembers with validateHeaders, authHeaders and a protected async helper per scheme', () => {
+    const [fill, ...others] = service.listSlotFills(buildModel([bearerScheme], [tokenOption]));
 
-    expect(member).toEqual({
-      docComment: null,
-      code: `protected authHeaders(): HeadersLike {\nreturn { Authorization: \`Bearer \${this.token}\` };\n}`,
-    });
+    expect(others).toEqual([]);
+    expect(fill?.slot).toBe(ClientBaseSlot.authMembers);
+    expect(fill?.code).toContain('protected validateHeaders(_headers: NullableHeaders): void {');
+    expect(fill?.code).toContain(
+      'protected async authHeaders(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {\nreturn buildHeaders([await this.bearerAuth(opts)]);\n}',
+    );
+    expect(fill?.code).toContain(
+      `protected async bearerAuth(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {\nreturn buildHeaders([{ Authorization: \`Bearer \${this.token}\` }]);\n}`,
+    );
   });
 });

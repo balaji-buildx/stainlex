@@ -15,6 +15,3 @@ export const resourceIndexFilePath = 'src/resources/index.ts';
  * and `<pkg>/core/pagination` lacks the classes.
  */
 export const paginationFilePath = 'src/pagination.ts';
-
-/** The runtime file of the page machinery, which ships only in an SDK with a pagination scheme. */
-export const paginationRuntimeFilePath = 'core/pagination.ts';

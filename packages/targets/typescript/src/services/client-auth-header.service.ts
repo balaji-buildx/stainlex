@@ -1,6 +1,7 @@
 import {
   type ICasingModel,
   type IClientModel,
+  type ISdkModel,
   type ISecuritySchemeModel,
   CredentialRole,
   ParameterLocation,
@@ -9,8 +10,11 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
+import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
+import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
 import type { ICredentialReference } from '../interfaces/i-credential-reference.js';
-import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
+import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
@@ -22,37 +26,94 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
 const unencodedBasicDocComment =
   'The credentials the client sends. `disable_base64` sends the basic pair as `username:password`, unencoded: a character outside Latin-1 makes the request fail when it is sent.';
 
+/** What `authHeaders` says it returns. */
+const authHeadersDocComment =
+  "The credentials a request carries: each security scheme's headers, merged in scheme order.";
+
+/**
+ * `validateHeaders`, which runs on a request's merged headers before it is sent. It checks nothing
+ * until F11 decides which credentials a request must carry.
+ */
+const validateHeadersMember = [
+  '/**',
+  ' * Checks the merged headers of a request before it is sent. No credential is required yet.',
+  ' */',
+  'protected validateHeaders(_headers: NullableHeaders): void {',
+  '// Nothing is checked until credentials are required (F11).',
+  '}',
+].join('\n');
+
+/** The parameters and return type `authHeaders` and every scheme's helper share, after the name. */
+const authMemberSignature = '(opts: FinalRequestOptions): Promise<NullableHeaders | undefined>';
+
 /** The characters a template literal reads as code: a backslash, a backtick and `${`. */
 const templateSpecialPattern = /[\\`]|\$\{/g;
 
 /**
- * Writes the client's authentication members: `authHeaders()`, the credentials each security
- * scheme sends (F11).
+ * Writes the client's authentication members into the client base template's `authMembers` slot
+ * (F11, N9, protocol X2): `validateHeaders`, `authHeaders`, and one helper per security scheme that
+ * returns the headers the scheme sends.
  *
  * @remarks
- * The single owner of the generated client's auth members, split out of `ClientClassService` so the
- * template's slot fill and further credential kinds extend it without touching the client class.
+ * The single owner of the `authMembers` fill (CP2): further credential kinds extend this writer, and
+ * no other writer fills the slot. Each helper is `protected async <scheme name camelCased>(opts)`,
+ * and `authHeaders` merges the helpers' headers in scheme order. A digest scheme writes no helper.
  */
-export class ClientAuthHeaderService {
+export class ClientAuthHeaderService implements IClientBaseSlotWriter {
   /**
-   * @param typeScriptNamingService - cases the option names the credentials are read from.
+   * @param typeScriptNamingService - cases the option names the credentials are read from, and the
+   *   scheme names the helpers take.
+   * @param sourceFileRendererService - renders the members' doc comments.
    */
-  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
+  constructor(
+    private readonly typeScriptNamingService: TypeScriptNamingService,
+    private readonly sourceFileRendererService: SourceFileRendererService,
+  ) {}
+
+  /** {@inheritDoc IClientBaseSlotWriter.listSlotFills} */
+  listSlotFills(model: ISdkModel): readonly IClientBaseSlotFill[] {
+    const { client, casing } = model;
+    const schemes = client.securitySchemes.filter(({ kind }) => kind !== SecuritySchemeKind.digest);
+    const members = [
+      validateHeadersMember,
+      this.buildAuthHeadersMember(client, schemes, casing),
+      ...schemes.map((scheme) => this.buildSchemeMember(client, scheme, casing)),
+    ];
+    return [{ slot: ClientBaseSlot.authMembers, code: members.join('\n\n') }];
+  }
 
   /**
-   * Writes `authHeaders()`: the credentials each security scheme sends (F11).
+   * Writes `authHeaders`, which merges the headers of every scheme's helper, later winning. Under
+   * `disable_base64` its doc comment says how an unencoded basic pair fails.
    */
-  buildAuthHeadersMember(client: IClientModel, casing: ICasingModel): ITypeScriptMember {
-    const entries = client.securitySchemes
-      .filter(({ kind }) => kind !== SecuritySchemeKind.digest)
-      .map((scheme) => this.renderAuthHeader(client, scheme, casing));
+  private buildAuthHeadersMember(
+    client: IClientModel,
+    schemes: readonly ISecuritySchemeModel[],
+    casing: ICasingModel,
+  ): string {
     const hasUnencodedBasic = client.securitySchemes.some(
       ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && isBase64Disabled,
     );
-    return {
-      docComment: hasUnencodedBasic ? unencodedBasicDocComment : null,
-      code: `protected authHeaders(): HeadersLike {\nreturn { ${entries.join(', ')} };\n}`,
-    };
+    const docComment = hasUnencodedBasic ? unencodedBasicDocComment : authHeadersDocComment;
+    const helperCalls = schemes.map(
+      ({ name }) => `await this.${this.typeScriptNamingService.toCamelCase(name, casing)}(opts)`,
+    );
+    return `${this.sourceFileRendererService.renderDocComment(docComment)}protected async authHeaders${authMemberSignature} {\nreturn buildHeaders([${helperCalls.join(', ')}]);\n}`;
+  }
+
+  /**
+   * Writes one scheme's helper, named after the scheme, which returns the header it sends.
+   */
+  private buildSchemeMember(
+    client: IClientModel,
+    scheme: ISecuritySchemeModel,
+    casing: ICasingModel,
+  ): string {
+    const docComment = this.sourceFileRendererService.renderDocComment(
+      `The headers the \`${scheme.name}\` security scheme sends.`,
+    );
+    const helperName = this.typeScriptNamingService.toCamelCase(scheme.name, casing);
+    return `${docComment}protected async ${helperName}${authMemberSignature} {\nreturn buildHeaders([{ ${this.renderAuthHeader(client, scheme, casing)} }]);\n}`;
   }
 
   /**
@@ -106,7 +167,7 @@ export class ClientAuthHeaderService {
    * Writes `Authorization: <keyword> base64(username:password)`, the keyword being `Basic` unless
    * replaced, and the pair left unencoded under `disable_base64`. An unencoded pair with a
    * character outside Latin-1 makes `Headers` throw when the request is sent; the generated
-   * `authHeaders()` documents that (UNCONFIRMED against Stainless, D38), and nothing here checks it.
+   * `authHeaders` documents that (UNCONFIRMED against Stainless, D38), and nothing here checks it.
    */
   private renderBasicHeader(
     client: IClientModel,
@@ -157,7 +218,7 @@ export class ClientAuthHeaderService {
   }
 
   /**
-   * Writes one header of `authHeaders()`, which is left unset when an optional credential it is
+   * Writes the header of one scheme's helper, which is left unset when an optional credential it is
    * made of is `null`.
    */
   private renderHeaderEntry(

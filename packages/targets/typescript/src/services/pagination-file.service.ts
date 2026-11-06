@@ -5,6 +5,7 @@ import type {
 } from '@stainlex/sdk-model';
 
 import { paginationFilePath } from '../constants/resource-file-paths.constant.js';
+import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
@@ -79,7 +80,12 @@ export class PaginationFileService {
           ...renderer.buildNamedImport('./internal/request-options', ['FinalRequestOptions']),
           isTypeOnly: true,
         },
-        { ...renderer.buildNamedImport('./client', [model.client.className]), isTypeOnly: true },
+        {
+          ...renderer.buildNamedImport('./client', [
+            `${clientBaseClassPrefix}${model.client.className}`,
+          ]),
+          isTypeOnly: true,
+        },
       ],
       declarations: [
         ...this.pageFieldService.buildHelperDeclarations(model.paginationSchemes),
@@ -165,7 +171,7 @@ export class PaginationFileService {
     return {
       docComment: null,
       code: [
-        `constructor(client: ${model.client.className}, response: Response, body: unknown, options: FinalRequestOptions) {`,
+        `constructor(client: ${clientBaseClassPrefix}${model.client.className}, response: Response, body: unknown, options: FinalRequestOptions) {`,
         'super(client, response, body, options);',
         `const page = body as ${bodyType};`,
         '',

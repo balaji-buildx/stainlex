@@ -291,6 +291,9 @@ export class ClientShapeService {
     const { client, casing } = model;
     const takenNames = [
       ...clientMemberNames,
+      ...client.securitySchemes.map(({ name }) =>
+        this.typeScriptNamingService.toCamelCase(name, casing),
+      ),
       ...client.options.map((option) => this.typeScriptNamingService.toOptionName(option, casing)),
       ...this.resourceLayoutService
         .listWrittenResources(model)

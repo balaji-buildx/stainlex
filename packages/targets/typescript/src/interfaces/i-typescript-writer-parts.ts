@@ -1,5 +1,6 @@
 import type { IFormatter } from '@stainlex/writer-kit';
 
+import type { ClientBaseTemplateService } from '../services/client-base-template.service.js';
 import type { ClientFileService } from '../services/client-file.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
 import type { MemberExclusionService } from '../services/member-exclusion.service.js';
@@ -21,6 +22,8 @@ import type { UnwritableShapeFinderService } from '../services/unwritable-shape-
  * parameter cap.
  */
 export interface ITypeScriptWriterParts {
+  /** Fills the client base template, the top of `src/client.ts` (D71). */
+  clientBaseTemplateService: ClientBaseTemplateService;
   /** Builds `src/client.ts` and `src/index.ts`. */
   clientFileService: ClientFileService;
   /** Builds `tests/api-resources/*.test.ts`. */
@@ -33,7 +36,7 @@ export interface ITypeScriptWriterParts {
   resourceIndexFileService: ResourceIndexFileService;
   /** Lists the written resources and where their files go. */
   resourceLayoutService: ResourceLayoutService;
-  /** Copies the SDK runtime files. */
+  /** Copies the SDK runtime files and reads the client base template. */
   runtimeFilesService: RuntimeFilesService;
   /** Renders the source model to text. */
   sourceFileRendererService: SourceFileRendererService;

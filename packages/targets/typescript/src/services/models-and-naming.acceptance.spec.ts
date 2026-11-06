@@ -319,7 +319,7 @@ describe('models and naming (F7)', () => {
 
     expect(model.models.map(({ name }) => name)).toContain('ACMEClient');
     expect(contentOf(files, 'src/resources/shared.ts')).toContain('export interface ACMEClient {');
-    expect(contentOf(files, 'src/client.ts')).toContain('export class ACME {');
+    expect(contentOf(files, 'src/client.ts')).toContain('export class ACME extends BaseACME {');
   });
 
   it("f7-acceptance-5: the synthetic fixture's exported type names equal the committed list, each name derived from an F7 rule", async () => {
@@ -545,7 +545,7 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     );
   });
 
-  it('the acme M1 models SDK compiles under strict tsc', async () => {
+  it('the acme m1 fixture compiles under the SDK flags and plain strict', async () => {
     const { files } = await buildFixture();
 
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });

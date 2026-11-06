@@ -1,4 +1,3 @@
-import type { ClientAuthHeaderService } from '../services/client-auth-header.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { ResourceMethodService } from '../services/resource-method.service.js';
 
@@ -15,6 +14,4 @@ export interface IClientClassParts {
   resourceLayoutService: ResourceLayoutService;
   /** Writes the client's own methods (`$client`, F6). */
   resourceMethodService: ResourceMethodService;
-  /** Writes the client's authentication members. */
-  clientAuthHeaderService: ClientAuthHeaderService;
 }

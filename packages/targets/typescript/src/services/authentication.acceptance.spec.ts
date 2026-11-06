@@ -1,7 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
@@ -9,9 +8,10 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
@@ -42,7 +42,14 @@ interface IBuiltSdk {
   files: readonly IOutputFile[];
 }
 
-afterAll(() => {
+const stubServer = createStubServer();
+
+beforeAll(async () => {
+  await stubServer.start();
+});
+
+afterAll(async () => {
+  await stubServer.stop();
   rmSync(temporaryDirectory, { recursive: true, force: true });
 });
 
@@ -145,10 +152,13 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
   return file.content;
 }
 
+/** The credential headers a request can carry, lowercase as the stub server records them. */
+const credentialHeaderNames: readonly string[] = ['authorization', 'x-api-key'];
+
 /** The part of a generated client these tests call. */
 interface IGeneratedClient {
-  /** The credentials the client sends on every request. */
-  authHeaders(): Record<string, string | null | undefined>;
+  /** Sends a `GET` to a path on the client's base URL. */
+  get(path: string): PromiseLike<unknown>;
 }
 
 /** The part of a generated `src/client.ts` these tests import. */
@@ -158,28 +168,28 @@ interface IGeneratedClientModule {
 }
 
 /**
- * Writes a generated SDK to a fresh directory, imports its client and builds the headers it would
- * send for the options given, so a test sees what a request carries rather than the code that
+ * Writes a generated SDK to a fresh directory, imports its client and sends one request to the stub
+ * server with the options given, so a test sees what a request carries rather than the code that
  * writes it.
  *
  * @param files - the writer's output.
- * @param options - the client's constructor options.
- * @returns the headers `authHeaders()` returns.
+ * @param options - the client's constructor options, besides its base URL.
+ * @returns the credential headers the request carried, by lowercase name.
  */
 async function sendHeaders(
   files: readonly IOutputFile[],
   options: Record<string, string>,
-): Promise<Record<string, string | null | undefined>> {
-  const directory = mkdtempSync(join(temporaryDirectory, 'run-'));
-  for (const file of files.filter(({ path }) => path.startsWith('src/'))) {
-    const target = join(directory, file.path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, file.content);
-  }
-  const generated = await vi.importActual<IGeneratedClientModule>(
-    pathToFileURL(join(directory, 'src/client.ts')).href,
+): Promise<Record<string, string>> {
+  const generated = await importGeneratedClient<IGeneratedClientModule>(files, temporaryDirectory);
+  stubServer.reset(() => ({ body: {} }));
+  await new generated.Acme({ ...options, baseURL: stubServer.baseUrl }).get('/probe');
+  const [received = {}] = stubServer.receivedHeaders;
+  return Object.fromEntries(
+    credentialHeaderNames.flatMap((name) => {
+      const value = received[name];
+      return typeof value === 'string' ? [[name, value]] : [];
+    }),
   );
-  return new generated.Acme(options).authHeaders();
 }
 
 /**
@@ -217,9 +227,9 @@ describe('authentication in TypeScript (F11, F10)', () => {
     });
 
     expect(contentOf(files, 'src/client.ts')).toContain(
-      `return { Authorization: \`Token \${this.token}\` };`,
+      `return buildHeaders([{ Authorization: \`Token \${this.token}\` }]);`,
     );
-    expect(await sendHeaders(files, { token: 'abc' })).toEqual({ Authorization: 'Token abc' });
+    expect(await sendHeaders(files, { token: 'abc' })).toEqual({ authorization: 'Token abc' });
     expectCompiles(files);
   });
 
@@ -227,7 +237,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
     const { files } = await buildSdk({ schemes: bearerScheme, options: [tokenOption] });
 
     expect(contentOf(files, 'src/client.ts')).toContain(
-      `return { Authorization: \`Bearer \${this.token}\` };`,
+      `return buildHeaders([{ Authorization: \`Bearer \${this.token}\` }]);`,
     );
   });
 
@@ -239,11 +249,11 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
     const client = contentOf(files, 'src/client.ts');
     expect(client).toContain(
-      `return { Authorization: \`Basic \${this.username}:\${this.password}\` };`,
+      `return buildHeaders([{ Authorization: \`Basic \${this.username}:\${this.password}\` }]);`,
     );
     expect(client).not.toContain('toBase64');
     expect(await sendHeaders(files, { username: 'u', password: 'p' })).toEqual({
-      Authorization: 'Basic u:p',
+      authorization: 'Basic u:p',
     });
     expectCompiles(files);
   });
@@ -256,12 +266,12 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
     const client = contentOf(files, 'src/client.ts');
     expect(client).toContain(
-      `return { Authorization: \`Credentials \${toBase64(\`\${this.username}:\${this.password}\`)}\` };`,
+      `return buildHeaders([{ Authorization: \`Credentials \${toBase64(\`\${this.username}:\${this.password}\`)}\` }]);`,
     );
     expect(client).toContain("import { toBase64 } from './internal/utils/base64';");
     expect(contentOf(files, 'src/internal/utils/base64.ts')).toContain('export const toBase64');
     expect(await sendHeaders(files, { username: 'u', password: 'p' })).toEqual({
-      Authorization: 'Credentials dTpw',
+      authorization: 'Credentials dTpw',
     });
     expectCompiles(files);
   });
@@ -269,7 +279,9 @@ describe('authentication in TypeScript (F11, F10)', () => {
   it('an apiKey header scheme sends X-Api-Key', async () => {
     const { files } = await buildSdk({ schemes: apiKeyScheme, options: [apiKeyOption] });
 
-    expect(contentOf(files, 'src/client.ts')).toContain("return { 'X-Api-Key': this.apiKey };");
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "return buildHeaders([{ 'X-Api-Key': this.apiKey }]);",
+    );
     expectCompiles(files);
   });
 
@@ -279,9 +291,14 @@ describe('authentication in TypeScript (F11, F10)', () => {
       options: [tokenOption, apiKeyOption],
     });
 
-    expect(contentOf(files, 'src/client.ts')).toContain(
-      `return { Authorization: \`Bearer \${this.token}\`, 'X-Api-Key': this.apiKey };`,
+    const client = contentOf(files, 'src/client.ts');
+    expect(client).toContain(
+      'return buildHeaders([await this.bearerAuth(opts), await this.keyAuth(opts)]);',
     );
+    expect(await sendHeaders(files, { token: 'abc', apiKey: 'k' })).toEqual({
+      authorization: 'Bearer abc',
+      'x-api-key': 'k',
+    });
     expect(model.client.isPerEndpointSecurity).toBe(false);
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
     expectCompiles(files);
@@ -312,7 +329,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
     const client = contentOf(files, 'src/client.ts');
     expect(client).toContain('token: string | null;');
     expect(client).toContain(
-      `return { Authorization: this.token === null ? undefined : \`Bearer \${this.token}\` };`,
+      `return buildHeaders([{ Authorization: this.token === null ? undefined : \`Bearer \${this.token}\` }]);`,
     );
     expect(client).not.toContain('option is missing');
     expectCompiles(files);
@@ -372,7 +389,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
     expect(await sendHeaders(files, { token: 'abc', user: 'u', pass: 'p' })).toEqual({
-      Authorization: 'Bearer abc',
+      authorization: 'Bearer abc',
     });
     expectCompiles(files);
   });

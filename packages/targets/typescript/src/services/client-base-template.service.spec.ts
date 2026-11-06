@@ -5,6 +5,7 @@ import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { ClientBaseSlotException } from '../exceptions/client-base-slot.exception.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import { ClientBaseTemplateService } from './client-base-template.service.js';
+import { RuntimeFilesService } from './runtime-files.service.js';
 
 /** The client base template's slot set. */
 const clientBaseSlots = Object.values(ClientBaseSlot);
@@ -340,5 +341,19 @@ describe('ClientBaseTemplateService.fillTemplate', () => {
       slot: 'indexFormat',
       fault: ClientBaseSlotFault.missing,
     });
+  });
+});
+
+describe('the client base template, runtime/src/client-base.ts', () => {
+  it('every ClientBaseSlot has one marker in client-base.ts', async () => {
+    const template = await new RuntimeFilesService().readClientBaseTemplate();
+    const emptyFills = clientBaseSlots.map((slot) => ({ slot, code: '' }));
+
+    for (const slot of clientBaseSlots) {
+      expect(template.match(new RegExp(`@stainlex-slot ${slot}\\b`, 'g')), slot).toHaveLength(1);
+    }
+    expect(() =>
+      new ClientBaseTemplateService([]).fillTemplate(template, clientBaseSlots, emptyFills),
+    ).not.toThrow();
   });
 });

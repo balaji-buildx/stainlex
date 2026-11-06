@@ -25,12 +25,17 @@ import {
   type IUnwritableShape,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
+import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { replaceOnce } from '../../../../../test/support/replace-once.mjs';
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
+import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import { createTypescriptModule } from '../typescript.module.js';
+import { ClientBaseTemplateService } from './client-base-template.service.js';
+import { RuntimeFilesService } from './runtime-files.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -145,6 +150,47 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
   return file.content;
 }
 
+/** One named member of a class declaration, as the TypeScript compiler reads it. */
+interface IClassMember {
+  /** The member's name. */
+  name: string;
+  /** Its accessibility; a member with no modifier is public. */
+  access: 'public' | 'protected' | 'private';
+  /** Whether it is declared `async`. */
+  isAsync: boolean;
+}
+
+/**
+ * Lists the named members of one class in a source text, with their accessibility.
+ *
+ * @param source - the source text.
+ * @param className - the class to read.
+ * @returns the members in declaration order; the constructor, which has no name, is left out.
+ */
+function listClassMembers(source: string, className: string): IClassMember[] {
+  const sourceFile = ts.createSourceFile('client.ts', source, ts.ScriptTarget.Latest, true);
+  const declaration = sourceFile.statements.find(
+    (statement): statement is ts.ClassDeclaration =>
+      ts.isClassDeclaration(statement) && statement.name?.text === className,
+  );
+  if (declaration === undefined) {
+    throw new Error(`${className} is not declared`);
+  }
+  return declaration.members.flatMap((member): IClassMember[] => {
+    if (member.name === undefined || !ts.isIdentifier(member.name)) {
+      return [];
+    }
+    const flags = ts.getCombinedModifierFlags(member);
+    let access: IClassMember['access'] = 'public';
+    if ((flags & ts.ModifierFlags.Private) !== 0) {
+      access = 'private';
+    } else if ((flags & ts.ModifierFlags.Protected) !== 0) {
+      access = 'protected';
+    }
+    return [{ name: member.name.text, access, isAsync: (flags & ts.ModifierFlags.Async) !== 0 }];
+  });
+}
+
 /**
  * Builds a map whose values have a type.
  *
@@ -197,20 +243,22 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/errors.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/internal/types.ts, src/internal/utils/base64.ts, src/internal/utils/env.ts, src/internal/utils/sleep.ts, src/internal/utils/values.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
+  it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual([
       'src/client.ts',
       'src/core/api-promise.ts',
       'src/core/error.ts',
+      'src/core/pagination.ts',
       'src/core/resource.ts',
       'src/index.ts',
       'src/internal/errors.ts',
       'src/internal/headers.ts',
+      'src/internal/parse.ts',
       'src/internal/request-options.ts',
-      'src/internal/retry.ts',
       'src/internal/types.ts',
       'src/internal/utils/base64.ts',
       'src/internal/utils/env.ts',
+      'src/internal/utils/query.ts',
       'src/internal/utils/sleep.ts',
       'src/internal/utils/values.ts',
       'src/resources/accounts.ts',
@@ -222,7 +270,7 @@ describe('TypeScriptWriter', () => {
   it('client.ts declares export class Acme with baseURL default https://api.acme.example', () => {
     const client = contentOf(files, 'src/client.ts');
 
-    expect(client).toContain('export class Acme {');
+    expect(client).toContain('export class Acme extends BaseAcme {');
     expect(client).toContain("production: 'https://api.acme.example'");
     expect(client).toContain("readEnv('ACME_BASE_URL')");
   });
@@ -246,8 +294,8 @@ describe('TypeScriptWriter', () => {
 
     expect(client).toContain('static DEFAULT_TIMEOUT = 60000;');
     expect(client).toContain('this.maxRetries = opts.maxRetries ?? 2;');
-    expect(client).toContain('initialRetryDelayMs: 500');
-    expect(client).toContain('maxRetryDelayMs: 8000');
+    expect(client).toContain('const initialRetryDelay = 0.5;');
+    expect(client).toContain('const maxRetryDelay = 8;');
   });
 
   it('accounts.ts declares retrieve(accountID: string, options?: RequestOptions)', () => {
@@ -282,7 +330,7 @@ describe('TypeScriptWriter', () => {
   it('roots the error hierarchy at AcmeError and leaves no runtime placeholder behind', () => {
     expect(contentOf(files, 'src/core/error.ts')).toContain('export class AcmeError extends Error');
     expect(contentOf(files, 'src/core/resource.ts')).toContain(
-      "import type { Acme } from '../client';",
+      "import type { BaseAcme } from '../client';",
     );
     expect(contentOf(files, 'src/index.ts')).toContain('AcmeError,');
     expect(contentOf(files, 'src/index.ts')).toContain(
@@ -586,5 +634,136 @@ describe('TypeScriptWriter', () => {
     expect(findShapes({ ...model, targetPackages: [] })).toEqual([
       expect.objectContaining({ kind: UnwritableShapeKind.noPackageName, specPointer: null }),
     ]);
+  });
+});
+
+describe('TypeScriptWriter client base (D71)', () => {
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
+  let model: ISdkModel;
+  let files: readonly IOutputFile[];
+
+  beforeAll(async () => {
+    model = await buildFixtureModel();
+    files = await typeScriptWriter.write(model, context);
+  });
+
+  it('src/client.ts declares BaseAcme and Acme extends BaseAcme, in the pinned order', () => {
+    const client = contentOf(files, 'src/client.ts');
+    const landmarks = [
+      "import * as Errors from './core/error';",
+      "import * as API from './resources/index';",
+      'const environments = {',
+      'export interface ClientOptions {',
+      'export class BaseAcme {',
+      'export class Acme extends BaseAcme {',
+      'accounts: API.Accounts = new API.Accounts(this);',
+    ];
+
+    const offsets = landmarks.map((landmark) => client.indexOf(landmark));
+
+    expect(
+      offsets.every((offset) => offset >= 0),
+      offsets.join(', '),
+    ).toBe(true);
+    expect(offsets).toEqual([...offsets].sort((first, second) => first - second));
+  });
+
+  it('no SDK file contains @stainlex-slot, and none ships client-base.ts or client.d.ts', () => {
+    for (const file of files) {
+      expect(file.content, file.path).not.toContain('@stainlex-slot');
+    }
+    expect(files.map(({ path }) => path)).not.toContain('src/client-base.ts');
+    expect(files.map(({ path }) => path)).not.toContain('src/client.d.ts');
+  });
+
+  it('BaseStainlexClient becomes BaseAcme in every copied file', () => {
+    for (const path of [
+      'src/core/api-promise.ts',
+      'src/core/pagination.ts',
+      'src/internal/parse.ts',
+    ]) {
+      expect(contentOf(files, path), path).toContain("import type { BaseAcme } from '../client';");
+    }
+    for (const file of files) {
+      expect(file.content, file.path).not.toContain('Stainlex');
+    }
+  });
+
+  it('an unpaginated SDK ships core/pagination.ts but does not export PagePromise', () => {
+    expect(model.paginationSchemes).toEqual([]);
+    expect(contentOf(files, 'src/core/pagination.ts')).toContain('export class PagePromise');
+    expect(contentOf(files, 'src/index.ts')).not.toContain('PagePromise');
+  });
+
+  it('the members have the pinned modifiers', () => {
+    const members = listClassMembers(contentOf(files, 'src/client.ts'), 'BaseAcme');
+
+    expect(members.filter(({ access }) => access === 'public').map(({ name }) => name)).toEqual(
+      expect.arrayContaining([
+        'buildURL',
+        'request',
+        'getAPIList',
+        'requestAPIList',
+        'fetchWithTimeout',
+        'buildRequest',
+        'get',
+        'post',
+        'patch',
+        'put',
+        'delete',
+      ]),
+    );
+    expect(
+      members
+        .filter(({ access }) => access === 'protected')
+        .map(({ name }) => name)
+        .sort(),
+    ).toEqual([
+      'authHeaders',
+      'bearerAuth',
+      'makeStatusError',
+      'prepareOptions',
+      'prepareRequest',
+      'stringifyQuery',
+      'validateHeaders',
+    ]);
+    expect(
+      members
+        .filter(({ access }) => access === 'private')
+        .map(({ name }) => name)
+        .sort(),
+    ).toEqual([
+      '_makeAbort',
+      'buildBody',
+      'buildHeaders',
+      'calculateDefaultRetryTimeoutMillis',
+      'fetch',
+      'makeRequest',
+      'methodRequest',
+      'retryRequest',
+      'shouldRetry',
+    ]);
+    expect(members.filter(({ isAsync }) => isAsync).map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['authHeaders', 'bearerAuth']),
+    );
+  });
+
+  it('buildClientBase renames the placeholders before it fills, so a fill is written verbatim', async () => {
+    const template = await new RuntimeFilesService().readClientBaseTemplate();
+    const clientBaseTemplateService = new ClientBaseTemplateService([
+      {
+        listSlotFills: (): IClientBaseSlotFill[] =>
+          Object.values(ClientBaseSlot).map((slot) => ({
+            slot,
+            code: slot === ClientBaseSlot.statics ? '// StainlexClient, as a user wrote it' : '',
+          })),
+      },
+    ]);
+
+    const clientBase = clientBaseTemplateService.buildClientBase(model, template);
+
+    expect(clientBase).toContain('export class BaseAcme {');
+    expect(clientBase).toContain('// StainlexClient, as a user wrote it');
+    expect(clientBase).not.toContain('BaseStainlexClient');
   });
 });

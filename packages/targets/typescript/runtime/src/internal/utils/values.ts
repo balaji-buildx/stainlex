@@ -1,5 +1,3 @@
-import { StainlexError } from '../../core/error';
-
 /** A URL scheme at the start of a string, such as `https://`. */
 const startsWithSchemeRegexp = /^[a-z][a-z0-9+.-]*:\/\//i;
 
@@ -24,27 +22,6 @@ export const isEmptyObj = (obj: object | null | undefined): boolean => {
     return false;
   }
   return true;
-};
-
-/**
- * Whether an object has a key of its own, not one it inherits.
- */
-export const hasOwn = <T extends object = object>(obj: T, key: PropertyKey): key is keyof T =>
-  Object.prototype.hasOwnProperty.call(obj, key);
-
-/**
- * Returns a number that is an integer of 0 or more.
- *
- * @throws StainlexError when the value is not an integer, or is negative.
- */
-export const validatePositiveInteger = (name: string, n: unknown): number => {
-  if (typeof n !== 'number' || !Number.isInteger(n)) {
-    throw new StainlexError(`${name} must be an integer`);
-  }
-  if (n < 0) {
-    throw new StainlexError(`${name} must be a positive integer`);
-  }
-  return n;
 };
 
 /**
