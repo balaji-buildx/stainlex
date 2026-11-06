@@ -1,4 +1,5 @@
 import { APIConnectionError, APIConnectionTimeoutError, APIError, APIUserAbortError } from '../core/error';
+import { sleep } from './utils/sleep';
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -27,8 +28,6 @@ export type RetryOptions = RetryPolicy & {
 
 /** The longest server-directed delay (`retry-after-ms` / `retry-after`) that is honoured. */
 const maxServerDelayMs = 60 * 1000;
-
-export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Whether a failed response is worth retrying: 408, 409, 429 and every 5xx are, unless the server says

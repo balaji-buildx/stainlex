@@ -258,8 +258,8 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expect(client).toContain(
       `return { Authorization: \`Credentials \${toBase64(\`\${this.username}:\${this.password}\`)}\` };`,
     );
-    expect(client).toContain("import { toBase64 } from './internal/base64';");
-    expect(contentOf(files, 'src/internal/base64.ts')).toContain('export const toBase64');
+    expect(client).toContain("import { toBase64 } from './internal/utils/base64';");
+    expect(contentOf(files, 'src/internal/utils/base64.ts')).toContain('export const toBase64');
     expect(await sendHeaders(files, { username: 'u', password: 'p' })).toEqual({
       Authorization: 'Credentials dTpw',
     });

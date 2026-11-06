@@ -2,8 +2,8 @@ import { APIUserAbortError, StainlexError } from '../core/error';
 import { APIPromise } from '../core/api-promise';
 import { buildHeaders, type HeadersLike } from './headers';
 import { fetchWithRetries, type Fetch, type RetryPolicy } from './retry';
-
-export type HTTPMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
+import type { FinalizedRequestInit, HTTPMethod } from './types';
+import { isAbsoluteURL } from './utils/values';
 
 export type FinalRequestOptions = RequestOptions & { method: HTTPMethod; path: string };
 
@@ -115,8 +115,6 @@ export const defaultParseResponse = async <Rsp>(props: APIResponseProps): Promis
   }
 };
 
-const isAbsoluteURL = (path: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(path);
-
 const buildURL = (baseURL: string, path: string, query: object | undefined | null): string => {
   const url =
     isAbsoluteURL(path) ?
@@ -189,7 +187,10 @@ const isPlainObject = (value: unknown): value is object =>
   value !== null &&
   (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
-const buildRequestInit = (options: FinalRequestOptions, defaults: ClientRequestDefaults): RequestInit => {
+const buildRequestInit = (
+  options: FinalRequestOptions,
+  defaults: ClientRequestDefaults,
+): FinalizedRequestInit => {
   const hasBody = options.body !== undefined;
   const headers = buildHeaders([
     { Accept: 'application/json', 'Content-Type': hasBody ? 'application/json' : undefined },
@@ -198,7 +199,7 @@ const buildRequestInit = (options: FinalRequestOptions, defaults: ClientRequestD
   ]);
   return {
     method: options.method.toUpperCase(),
-    headers,
+    headers: headers.values,
     ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
   };
 };

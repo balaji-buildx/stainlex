@@ -197,18 +197,22 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/base64.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
+  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/errors.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/internal/types.ts, src/internal/utils/base64.ts, src/internal/utils/env.ts, src/internal/utils/sleep.ts, src/internal/utils/values.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual([
       'src/client.ts',
       'src/core/api-promise.ts',
       'src/core/error.ts',
       'src/core/resource.ts',
       'src/index.ts',
-      'src/internal/base64.ts',
-      'src/internal/env.ts',
+      'src/internal/errors.ts',
       'src/internal/headers.ts',
       'src/internal/request-options.ts',
       'src/internal/retry.ts',
+      'src/internal/types.ts',
+      'src/internal/utils/base64.ts',
+      'src/internal/utils/env.ts',
+      'src/internal/utils/sleep.ts',
+      'src/internal/utils/values.ts',
       'src/resources/accounts.ts',
       'src/resources/index.ts',
       'tests/api-resources/accounts.test.ts',
@@ -221,6 +225,12 @@ describe('TypeScriptWriter', () => {
     expect(client).toContain('export class Acme {');
     expect(client).toContain("production: 'https://api.acme.example'");
     expect(client).toContain("readEnv('ACME_BASE_URL')");
+  });
+
+  it('the generated client imports readEnv from ./internal/utils/env', () => {
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "import { readEnv } from './internal/utils/env';",
+    );
   });
 
   it('client.ts reads ACME_API_KEY, names it when missing, and sends it as a bearer token', () => {

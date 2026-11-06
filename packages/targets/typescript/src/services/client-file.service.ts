@@ -61,9 +61,13 @@ export class ClientFileService {
           ? [this.sourceFileRendererService.buildNamespaceImport('./core/pagination', 'Pagination')]
           : []),
         ...(isBase64Written
-          ? [this.sourceFileRendererService.buildNamedImport('./internal/base64', ['toBase64'])]
+          ? [
+              this.sourceFileRendererService.buildNamedImport('./internal/utils/base64', [
+                'toBase64',
+              ]),
+            ]
           : []),
-        this.sourceFileRendererService.buildNamedImport('./internal/env', ['readEnv']),
+        this.sourceFileRendererService.buildNamedImport('./internal/utils/env', ['readEnv']),
         this.sourceFileRendererService.buildNamedImport('./internal/headers', ['type HeadersLike']),
         this.sourceFileRendererService.buildNamedImport('./internal/request-options', [
           'makeRequest',
