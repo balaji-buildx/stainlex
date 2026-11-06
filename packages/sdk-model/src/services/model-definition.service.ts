@@ -224,7 +224,7 @@ export class ModelDefinitionService {
       namingOverrides:
         reference === null || schema === null
           ? []
-          : this.parts.schemaExtensionService.readNamingOverrides(
+          : this.parts.namingOverrideExtensionService.readNamingOverrides(
               schema,
               reference.slice('#'.length),
               context,

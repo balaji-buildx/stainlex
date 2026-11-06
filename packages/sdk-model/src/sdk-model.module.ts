@@ -14,6 +14,7 @@ import { EndpointAccountingService } from './services/endpoint-accounting.servic
 import { EndpointShapeReportService } from './services/endpoint-shape-report.service.js';
 import { EndpointShapeService } from './services/endpoint-shape.service.js';
 import { ExtensionScanService } from './services/extension-scan.service.js';
+import { ExtensionScopeService } from './services/extension-scope.service.js';
 import { MethodExtensionService } from './services/method-extension.service.js';
 import { MethodParameterService } from './services/method-parameter.service.js';
 import { MethodTypeNamingService } from './services/method-type-naming.service.js';
@@ -35,6 +36,7 @@ import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResponseEnvelopeService } from './services/response-envelope.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
+import { SecurityRoleCheckService } from './services/security-role-check.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
 import { SpecBindingService } from './services/spec-binding.service.js';
@@ -63,6 +65,7 @@ export function createSdkModelModule(
   const { keyPathService, modelNamingService, specPointerService, schemaDiagnosticService } =
     shared;
   const specReachabilityService = new SpecReachabilityService(specPointerService);
+  const extensionValueService = new ExtensionValueService(openapiModule.referenceResolverService);
   const endpointAccountingService = new EndpointAccountingService(
     specPointerService,
     keyPathService,
@@ -81,7 +84,8 @@ export function createSdkModelModule(
         keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
         unhonouredKeyReportService: configModule.unhonouredKeyReportService,
         specReachabilityService,
-        extensionValueService: new ExtensionValueService(openapiModule.referenceResolverService),
+        extensionValueService,
+        extensionScopeService: new ExtensionScopeService(specPointerService, extensionValueService),
       },
       honouredExtensions,
     ),
@@ -204,7 +208,7 @@ function createModelParts(
       specPointerService,
       typeReferenceService: shared.typeReferenceService,
       nestedTypeNamingService: shared.nestedTypeNamingService,
-      schemaExtensionService: shared.schemaExtensionService,
+      namingOverrideExtensionService: shared.namingOverrideExtensionService,
       modelNamingService: shared.modelNamingService,
     }),
     modelRecommendationService: new ModelRecommendationService(
@@ -239,11 +243,16 @@ function createSpecBindingParts(
       ),
       schemaDiagnosticService,
     ),
-    clientModelService: new ClientModelService(
-      shared.modelNamingService,
+    clientModelService: new ClientModelService({
+      modelNamingService: shared.modelNamingService,
       keyPathService,
-      new SecuritySchemeAuthService(specPointerService, keyPathService, schemaDiagnosticService),
+      securitySchemeAuthService: new SecuritySchemeAuthService(
+        specPointerService,
+        keyPathService,
+        schemaDiagnosticService,
+      ),
+      securityRoleCheckService: new SecurityRoleCheckService(keyPathService),
       specPointerService,
-    ),
+    }),
   };
 }

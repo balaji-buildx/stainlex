@@ -29,6 +29,7 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
+import { ExtensionScopeService } from './extension-scope.service.js';
 import { ExtensionValueService } from './extension-value.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
@@ -43,6 +44,7 @@ const unhonouredKeyReportService = new UnhonouredKeyReportService(
   honouredKeys,
   undocumentedEffectKeys,
 );
+const extensionValueService = new ExtensionValueService(openapiModule.referenceResolverService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-extension-scan-'));
 const typescriptOnly: IExtensionScanTargets = {
   enabledTargets: ['typescript'],
@@ -118,7 +120,8 @@ async function scan(
       keyOwnershipRegistryService,
       unhonouredKeyReportService,
       specReachabilityService: new SpecReachabilityService(specPointerService),
-      extensionValueService: new ExtensionValueService(openapiModule.referenceResolverService),
+      extensionValueService,
+      extensionScopeService: new ExtensionScopeService(specPointerService, extensionValueService),
     },
     options.scopedHonoured ??
       (options.honoured ?? []).map((name) => ({ name, scope: HonouredExtensionScope.anywhere })),

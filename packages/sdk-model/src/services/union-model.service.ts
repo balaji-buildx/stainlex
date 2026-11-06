@@ -13,6 +13,7 @@ import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js'
 import type { IUnionVariantSource } from '../interfaces/i-union-variant-source.js';
 import type { ModelNamingService } from './model-naming.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { NamingOverrideExtensionService } from './naming-override-extension.service.js';
 import type { SchemaExtensionService } from './schema-extension.service.js';
 
 /** A reference to a component schema, whose last segment is the variant's ref name. */
@@ -43,12 +44,14 @@ export class UnionModelService {
   /**
    * @param modelNamingService - PascalCases a title or ref name.
    * @param schemaDiagnosticService - raises the union findings once per entry.
-   * @param schemaExtensionService - reads the naming overrides a variant carries itself.
+   * @param schemaExtensionService - reads a variant's deprecation and excluded targets.
+   * @param namingOverrideExtensionService - reads the naming overrides a variant carries itself.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly schemaExtensionService: SchemaExtensionService,
+    private readonly namingOverrideExtensionService: NamingOverrideExtensionService,
   ) {}
 
   /**
@@ -72,7 +75,7 @@ export class UnionModelService {
     const [onlyVariant, ...otherVariants] = variants;
     if (otherVariants.length === 0 && schema.discriminator === undefined) {
       if (onlyVariant !== undefined) {
-        this.schemaExtensionService.reportCollapsedVariantNamingOverrides(
+        this.namingOverrideExtensionService.reportCollapsedVariantNamingOverrides(
           onlyVariant.type,
           onlyVariant.written,
           onlyVariant.jsonPointer,
@@ -214,7 +217,7 @@ export class UnionModelService {
         variant.jsonPointer,
         context,
       ),
-      namingOverrides: this.schemaExtensionService.readVariantNamingOverrides(
+      namingOverrides: this.namingOverrideExtensionService.readVariantNamingOverrides(
         variant.type,
         variant.written,
         variant.jsonPointer,

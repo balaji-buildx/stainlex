@@ -3,6 +3,7 @@ import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { NamingOverrideExtensionService } from '../services/naming-override-extension.service.js';
 import type { NestedTypeNamingService } from '../services/nested-type-naming.service.js';
 import type { NormalizerService } from '../services/normalizer.service.js';
 import type { ParameterSerialisationService } from '../services/parameter-serialisation.service.js';
@@ -35,8 +36,10 @@ export interface ISdkModelSharedServices {
   targetAttributeService: TargetAttributeService;
   /** Reads a property's extensions. */
   propertyExtensionService: PropertyExtensionService;
-  /** Reads the extensions any schema carries: its naming overrides. */
+  /** Reads the extensions any schema carries: its deprecation, skip and array suffix. */
   schemaExtensionService: SchemaExtensionService;
+  /** Reads a schema's naming overrides and hands them to the type that carries them. */
+  namingOverrideExtensionService: NamingOverrideExtensionService;
   /** Names the nested types of a named type. */
   nestedTypeNamingService: NestedTypeNamingService;
   /** Reads the extensions the SDK model carries for other targets. */

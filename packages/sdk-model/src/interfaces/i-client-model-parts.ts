@@ -1,0 +1,23 @@
+import type { KeyPathService } from '@stainlex/config';
+import type { SpecPointerService } from '@stainlex/openapi';
+
+import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { SecurityRoleCheckService } from '../services/security-role-check.service.js';
+import type { SecuritySchemeAuthService } from '../services/security-scheme-auth.service.js';
+
+/**
+ * The services the client model is built with, grouped because they travel together and the
+ * constructor would otherwise pass the parameter cap.
+ */
+export interface IClientModelParts {
+  /** PascalCases the organisation name. */
+  modelNamingService: ModelNamingService;
+  /** Writes the key path a finding sits on. */
+  keyPathService: KeyPathService;
+  /** Resolves each scheme's `x-stainless-auth`, the config winning. */
+  securitySchemeAuthService: SecuritySchemeAuthService;
+  /** Checks that the options supplying a scheme's credentials fill its roles (F11). */
+  securityRoleCheckService: SecurityRoleCheckService;
+  /** Writes each scheme's pointer, which locates findings about it. */
+  specPointerService: SpecPointerService;
+}

@@ -103,7 +103,11 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     const walk = this.startWalk(location);
     const pointer = this.findUncarriedPointer(written, walk.jsonPointer, context);
     if (pointer !== null) {
-      this.parts.schemaExtensionService.reportUncarriedNamingOverrides(schema, pointer, context);
+      this.parts.namingOverrideExtensionService.reportUncarriedNamingOverrides(
+        schema,
+        pointer,
+        context,
+      );
     }
     return this.parts.objectModelService.buildObject(schema, context, walk, this);
   }

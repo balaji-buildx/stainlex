@@ -2,8 +2,8 @@ import type { EditionService } from '@stainlex/config';
 import type { ReferenceResolverService, SpecPointerService } from '@stainlex/openapi';
 
 import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { NamingOverrideExtensionService } from '../services/naming-override-extension.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
-import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { UnionModelService } from '../services/union-model.service.js';
 
 /**
@@ -20,7 +20,7 @@ export interface INormalizerParts {
   /** Raises `Schema/NormalizerV1Difference` once per schema. */
   schemaDiagnosticService: SchemaDiagnosticService;
   /** Reports the naming overrides of a union V1 merges away, which nothing carries then. */
-  schemaExtensionService: SchemaExtensionService;
+  namingOverrideExtensionService: NamingOverrideExtensionService;
   /** Cases a shared type's name. */
   modelNamingService: ModelNamingService;
   /**

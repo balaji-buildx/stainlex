@@ -193,13 +193,17 @@ export class NormalizerService {
     variantPointer: string,
     context: ISchemaContext,
   ): void {
-    const { schemaExtensionService, schemaDiagnosticService } = this.parts;
-    schemaExtensionService.reportUncarried(
+    const { namingOverrideExtensionService, schemaDiagnosticService } = this.parts;
+    namingOverrideExtensionService.reportUncarried(
       variant.type.namingOverrides,
       schemaDiagnosticService.toSchemaPointer(variant.reference),
       context,
     );
-    schemaExtensionService.reportUncarried(variant.namingOverrides, variantPointer, context);
+    namingOverrideExtensionService.reportUncarried(
+      variant.namingOverrides,
+      variantPointer,
+      context,
+    );
   }
 
   /** The variants of a merged union, their discriminator values kept only for the same property. */

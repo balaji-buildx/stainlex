@@ -1,6 +1,6 @@
-import type { IClientOptionConfig, IStainlessConfig, KeyPathService } from '@stainlex/config';
+import type { IClientOptionConfig, IStainlessConfig } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiSecurityScheme, SpecPointerService } from '@stainlex/openapi';
+import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
 
 import { credentialRoleByConfigRole } from '../constants/credential-roles.constant.js';
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
@@ -8,14 +8,13 @@ import { retryDefaults, timeoutDefaultMs } from '../constants/retry-defaults.con
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
+import type { IClientModelParts } from '../interfaces/i-client-model-parts.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { IEnvironmentModel } from '../interfaces/i-environment-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
-import type { ModelNamingService } from './model-naming.service.js';
-import type { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
 
 /** The scalar each `client_settings.opts.*.type` value names. */
 const primitiveKindByOptionType: Readonly<Record<IClientOptionConfig['type'], PrimitiveKind>> = {
@@ -57,18 +56,9 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
  */
 export class ClientModelService {
   /**
-   * @param modelNamingService - PascalCases the organisation name.
-   * @param keyPathService - writes the key path a finding sits on.
-   * @param securitySchemeAuthService - resolves each scheme's `x-stainless-auth`, the config
-   *   winning.
-   * @param specPointerService - writes each scheme's pointer, which locates findings about it.
+   * @param parts - the naming, key-path, pointer and security services the client model is built with.
    */
-  constructor(
-    private readonly modelNamingService: ModelNamingService,
-    private readonly keyPathService: KeyPathService,
-    private readonly securitySchemeAuthService: SecuritySchemeAuthService,
-    private readonly specPointerService: SpecPointerService,
-  ) {}
+  constructor(private readonly parts: IClientModelParts) {}
 
   /**
    * Builds the client model of one config.
@@ -89,14 +79,14 @@ export class ClientModelService {
     const options = this.buildOptions(config, keyOrder);
     const securitySchemes = this.buildSecuritySchemes(options, context);
     this.reportMissingSecuritySchemes(options, context);
-    this.securitySchemeAuthService.reportInvalidRoles(options, securitySchemes, context);
-    this.securitySchemeAuthService.reportDigestSchemes(securitySchemes, context);
-    this.securitySchemeAuthService.reportUnappliedConfigAuth(
+    this.parts.securityRoleCheckService.reportInvalidRoles(options, securitySchemes, context);
+    this.parts.securitySchemeAuthService.reportDigestSchemes(securitySchemes, context);
+    this.parts.securitySchemeAuthService.reportUnappliedConfigAuth(
       options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
       context,
     );
     return {
-      className: this.modelNamingService.resolveTypeName(organizationName, context.casing),
+      className: this.parts.modelNamingService.resolveTypeName(organizationName, context.casing),
       environmentVariablePrefix: organizationName
         .replace(environmentVariableSeparatorPattern, '_')
         .toUpperCase(),
@@ -170,7 +160,7 @@ export class ClientModelService {
       if (name === null || schemes[name] !== undefined) {
         continue;
       }
-      const keyPath = this.keyPathService.format([
+      const keyPath = this.parts.keyPathService.format([
         'client_settings',
         'opts',
         option.name,
@@ -205,8 +195,12 @@ export class ClientModelService {
       const kind = scheme === undefined ? [] : this.toSchemeKind(name, scheme);
       return kind.map((schemeKind) => ({
         ...schemeKind,
-        specPointer: this.specPointerService.format(['components', 'securitySchemes', name]),
-        ...this.securitySchemeAuthService.resolveAuth(name, scheme?.['x-stainless-auth'], context),
+        specPointer: this.parts.specPointerService.format(['components', 'securitySchemes', name]),
+        ...this.parts.securitySchemeAuthService.resolveAuth(
+          name,
+          scheme?.['x-stainless-auth'],
+          context,
+        ),
       }));
     });
   }

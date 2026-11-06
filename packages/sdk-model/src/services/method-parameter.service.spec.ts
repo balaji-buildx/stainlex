@@ -23,6 +23,7 @@ import { BodyParameterService } from './body-parameter.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
 import { ParameterSerialisationService } from './parameter-serialisation.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
+import { NamingOverrideExtensionService } from './naming-override-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
@@ -40,7 +41,11 @@ const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const propertyExtensionService = new PropertyExtensionService(
   schemaDiagnosticService,
-  new SchemaExtensionService(schemaDiagnosticService, new TargetAttributeService()),
+  new SchemaExtensionService(
+    schemaDiagnosticService,
+    new TargetAttributeService(),
+    new NamingOverrideExtensionService(schemaDiagnosticService),
+  ),
 );
 const methodParameterService = new MethodParameterService({
   typeReferenceService,

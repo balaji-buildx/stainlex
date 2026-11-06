@@ -14,6 +14,7 @@ import { ObjectModelService } from './services/object-model.service.js';
 import { ParameterSerialisationService } from './services/parameter-serialisation.service.js';
 import { PrimitiveModelService } from './services/primitive-model.service.js';
 import { PropertyExtensionService } from './services/property-extension.service.js';
+import { NamingOverrideExtensionService } from './services/naming-override-extension.service.js';
 import { SchemaDiagnosticService } from './services/schema-diagnostic.service.js';
 import { SchemaExtensionService } from './services/schema-extension.service.js';
 import { TargetAttributeService } from './services/target-attribute.service.js';
@@ -40,7 +41,8 @@ export function createSchemaModelServices(
     targetAttributeService,
     modelNamingService,
   );
-  const { schemaExtensionService, propertyExtensionService } = readers;
+  const { schemaExtensionService, namingOverrideExtensionService, propertyExtensionService } =
+    readers;
   const normalizerService = new NormalizerService({
     ...readers,
     schemaDiagnosticService,
@@ -69,6 +71,7 @@ export function createSchemaModelServices(
     targetAttributeService,
     propertyExtensionService,
     schemaExtensionService,
+    namingOverrideExtensionService,
     nestedTypeNamingService: new NestedTypeNamingService(modelNamingService),
     carriedExtensionService: new CarriedExtensionService(
       specPointerService,
@@ -94,6 +97,7 @@ function createTypeReferenceService(
     ITypeReferenceParts,
     | 'schemaDiagnosticService'
     | 'schemaExtensionService'
+    | 'namingOverrideExtensionService'
     | 'unionModelService'
     | 'normalizerService'
     | 'referenceResolverService'
@@ -130,16 +134,22 @@ function createSchemaReaders(
   targetAttributeService: TargetAttributeService,
   modelNamingService: ModelNamingService,
 ): ISchemaReaderServices {
+  const namingOverrideExtensionService = new NamingOverrideExtensionService(
+    schemaDiagnosticService,
+  );
   const schemaExtensionService = new SchemaExtensionService(
     schemaDiagnosticService,
     targetAttributeService,
+    namingOverrideExtensionService,
   );
   return {
     schemaExtensionService,
+    namingOverrideExtensionService,
     unionModelService: new UnionModelService(
       modelNamingService,
       schemaDiagnosticService,
       schemaExtensionService,
+      namingOverrideExtensionService,
     ),
     propertyExtensionService: new PropertyExtensionService(
       schemaDiagnosticService,

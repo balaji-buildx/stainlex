@@ -12,6 +12,7 @@ import { ObjectConstraintService } from './object-constraint.service.js';
 import { ObjectModelService } from './object-model.service.js';
 import { PrimitiveModelService } from './primitive-model.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
+import { NamingOverrideExtensionService } from './naming-override-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
@@ -28,9 +29,13 @@ import { UnionModelService } from './union-model.service.js';
 export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeReferenceService {
   const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
   const modelNamingService = new ModelNamingService();
+  const namingOverrideExtensionService = new NamingOverrideExtensionService(
+    schemaDiagnosticService,
+  );
   const schemaExtensionService = new SchemaExtensionService(
     schemaDiagnosticService,
     new TargetAttributeService(),
+    namingOverrideExtensionService,
   );
   const objectConstraintService = new ObjectConstraintService(
     openapiModule.referenceResolverService,
@@ -39,6 +44,7 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     modelNamingService,
     schemaDiagnosticService,
     schemaExtensionService,
+    namingOverrideExtensionService,
   );
   const normalizerService = new NormalizerService({
     editionService: createConfigModule(createSourcePositionsModule().yamlSourceService)
@@ -46,7 +52,7 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     specPointerService: openapiModule.specPointerService,
     referenceResolverService: openapiModule.referenceResolverService,
     schemaDiagnosticService,
-    schemaExtensionService,
+    namingOverrideExtensionService,
     modelNamingService,
     unionModelService,
   });
@@ -55,6 +61,7 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     specPointerService: openapiModule.specPointerService,
     schemaDiagnosticService,
     schemaExtensionService,
+    namingOverrideExtensionService,
     enumModelService: new EnumModelService(schemaDiagnosticService),
     unionModelService,
     objectModelService: new ObjectModelService(

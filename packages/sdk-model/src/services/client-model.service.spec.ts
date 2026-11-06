@@ -28,6 +28,7 @@ import { ClientModelService } from './client-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SecurityRoleCheckService } from './security-role-check.service.js';
 import { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
 import { defaultCasing } from './type-reference.spec-support.js';
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
@@ -41,16 +42,17 @@ const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocum
 const keyPathService = new KeyPathService();
 const configKeyOrderService = new ConfigKeyOrderService(keyPathService);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
-const clientModelService = new ClientModelService(
-  new ModelNamingService(),
+const clientModelService = new ClientModelService({
+  modelNamingService: new ModelNamingService(),
   keyPathService,
-  new SecuritySchemeAuthService(
+  securitySchemeAuthService: new SecuritySchemeAuthService(
     openapiModule.specPointerService,
     keyPathService,
     schemaDiagnosticService,
   ),
-  openapiModule.specPointerService,
-);
+  securityRoleCheckService: new SecurityRoleCheckService(keyPathService),
+  specPointerService: openapiModule.specPointerService,
+});
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-model-'));
 
 afterAll(() => {
