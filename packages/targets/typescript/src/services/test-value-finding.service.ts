@@ -85,16 +85,6 @@ export class TestValueFindingService {
   }
 
   /**
-   * Records a value no test can send as a `testValue` finding when the finder runs this render, and
-   * leaves the value out (`null`). A test being written throws instead: the finder refuses the shape
-   * first, so reaching it there is a bug.
-   *
-   * @param name - the property or parameter the value is for.
-   * @param reason - what no value can satisfy, as `a string whose pattern …`.
-   * @returns `null`.
-   * @throws UnwritableSdkModelException when no finding is being collected.
-   */
-  /**
    * Finds why no test of an operation can pass against a mock, whatever values it sends, as a value
    * with no valid derivation that skips both its tests and is named `the operation`
    * (`describeOperationSkip`).
@@ -129,6 +119,17 @@ export class TestValueFindingService {
     };
   }
 
+  /**
+   * Records a value no test can send as a `testValue` finding when the finder runs this render, and
+   * leaves the value out (`null`). A test being written throws instead: the finder refuses the shape
+   * first, so reaching it there is a bug.
+   *
+   * @param name - the property or parameter the value is for.
+   * @param reason - what no value can satisfy, as `a string whose pattern …`.
+   * @param context - the render's findings, or none when a test is being written.
+   * @returns `null`.
+   * @throws UnwritableSdkModelException when no finding is being collected.
+   */
   recordValueRefusal(name: string, reason: string, context: ITestValueContext): null {
     const { findings } = context;
     if (findings === null) {
