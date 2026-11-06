@@ -59,10 +59,14 @@ export interface IStainlessConfig {
   /** Suppression of individual diagnostics (F4). */
   readonly diagnostics?: IDiagnosticsConfig;
   /**
-   * Security scheme definitions by name, which override the spec's. Only their `x-stainless-auth`
-   * is read (F8, F11).
+   * Security scheme definitions by name, which replace or overlay the spec's (F8, F11).
    */
   readonly security_schemes?: Record<string, ISecuritySchemeConfig>;
+  /**
+   * The root security requirements, which replace the spec's: alternatives, each mapping scheme
+   * names to scopes (F11).
+   */
+  readonly security?: ReadonlyArray<Readonly<Record<string, readonly string[]>>>;
   /** The page schemes paginated methods return: one scheme, or a list of named ones (F13). */
   readonly pagination?: IPaginationSchemeConfig | readonly IPaginationSchemeConfig[];
 }

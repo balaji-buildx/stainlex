@@ -13,8 +13,10 @@ import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMediaTypeModel } from '../interfaces/i-media-type-model.js';
 import type { IMethodExampleModel } from '../interfaces/i-method-example-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { SecuritySchemeSourceService } from './security-scheme-source.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
 
 /**
@@ -38,24 +40,26 @@ export class CarriedExtensionService {
    * @param specPointerService - writes the extensions' pointers.
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
    * @param targetAttributeService - reads an `x-stainless-only` list as the targets it leaves out.
+   * @param securitySchemeSourceService - resolves an operation's effective security.
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly targetAttributeService: TargetAttributeService,
+    private readonly securitySchemeSourceService: SecuritySchemeSourceService,
   ) {}
 
   /**
    * Reads the carried extensions of an endpoint's operation.
    *
    * @param endpoint - the endpoint a method is bound to.
-   * @param context - the spec and the collector.
+   * @param context - the config, the spec and the collector.
    * @returns the method's snippets, examples, request and success response media types, declared
    *   response statuses, and effective security alternatives.
    */
   readOperationExtensions(
     endpoint: IEndpoint,
-    context: ISpecContext,
+    context: IModelDeclarationContext,
   ): Pick<
     IMethodModel,
     | 'snippets'
@@ -82,45 +86,12 @@ export class CarriedExtensionService {
       requestMediaTypes: this.listMediaTypes(endpoint.requestBody?.content ?? null),
       responseMediaTypes: this.listMediaTypes(endpoint.successResponse?.content ?? null),
       responseStatuses: Object.keys(operation.responses ?? {}),
-      securityAlternatives: this.listSecurityAlternatives(endpoint, context),
+      securityAlternatives: this.securitySchemeSourceService.resolveEffectiveSecurity(
+        operation.security,
+        ['paths', endpoint.path, endpoint.httpMethod, 'security'],
+        context,
+      ),
     };
-  }
-
-  /**
-   * Lists the alternatives of an operation's effective security: its own `security`, else the
-   * document's, and raises `Security/SchemeNotFound` for each scheme name the spec does not define.
-   *
-   * @remarks
-   * An undefined name stays in its alternative, which no client option can satisfy (an option that
-   * names it raises the same finding), so it is never read as no authentication. The finding sits
-   * at the name inside the list that holds it, so a root list that many operations inherit is
-   * reported once.
-   */
-  private listSecurityAlternatives(endpoint: IEndpoint, context: ISpecContext): string[][] {
-    const { document } = context.spec;
-    const definedNames = Object.keys(document.components?.securitySchemes ?? {});
-    const listSegments =
-      endpoint.operation.security === undefined
-        ? ['security']
-        : ['paths', endpoint.path, endpoint.httpMethod, 'security'];
-    const requirements = endpoint.operation.security ?? document.security ?? [];
-    return requirements.map((requirement, index) =>
-      Object.keys(requirement).map((name) => {
-        if (!definedNames.includes(name)) {
-          this.schemaDiagnosticService.report(context, {
-            code: 'Security/SchemeNotFound',
-            severity: DiagnosticSeverity.error,
-            message: `The security requirement names ${name}, which components.securitySchemes does not define, so no client option can satisfy it.`,
-            jsonPointer: this.specPointerService.format([...listSegments, String(index), name]),
-            fix:
-              definedNames.length === 0
-                ? 'Define the scheme under components.securitySchemes in the spec.'
-                : `Name one of the schemes the spec defines: ${definedNames.join(', ')}.`,
-          });
-        }
-        return name;
-      }),
-    );
   }
 
   /** Reads a mapping of language to code: `x-stainless-snippets`, or an example's `request`. */

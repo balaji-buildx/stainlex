@@ -188,7 +188,9 @@ export class ClientShapeService {
     return this.resourceLayoutService.listWrittenMethods(methods).map((method) => ({
       subject: `method ${ownerPath}.${method.name}`,
       specPointer: method.specPointer,
-      alternatives: method.securityAlternatives,
+      alternatives: method.securityAlternatives.map((alternative) =>
+        alternative.map(({ schemeName }) => schemeName),
+      ),
     }));
   }
 

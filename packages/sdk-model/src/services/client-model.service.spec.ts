@@ -30,6 +30,7 @@ import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SecurityRoleCheckService } from './security-role-check.service.js';
 import { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
+import { SecuritySchemeSourceService } from './security-scheme-source.service.js';
 import { defaultCasing } from './type-reference.spec-support.js';
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 
@@ -46,6 +47,11 @@ const clientModelService = new ClientModelService({
   modelNamingService: new ModelNamingService(),
   keyPathService,
   securitySchemeAuthService: new SecuritySchemeAuthService(
+    openapiModule.specPointerService,
+    keyPathService,
+    schemaDiagnosticService,
+  ),
+  securitySchemeSourceService: new SecuritySchemeSourceService(
     openapiModule.specPointerService,
     keyPathService,
     schemaDiagnosticService,
@@ -198,6 +204,7 @@ describe('ClientModelService', () => {
           apiKeyLocation: null,
           authKeyword: null,
           isBase64Disabled: false,
+          tokenUrl: null,
         },
       ],
       isPerEndpointSecurity: false,
@@ -277,6 +284,7 @@ describe('ClientModelService', () => {
         apiKeyLocation: ParameterLocation.header,
         authKeyword: null,
         isBase64Disabled: false,
+        tokenUrl: null,
       },
       {
         name: 'DigestAuth',
@@ -286,6 +294,7 @@ describe('ClientModelService', () => {
         apiKeyLocation: null,
         authKeyword: null,
         isBase64Disabled: false,
+        tokenUrl: null,
       },
     ]);
     expect(client.options.map((option) => option.securitySchemeName)).toEqual([
@@ -405,7 +414,10 @@ describe('ClientModelService', () => {
     {
       label: 'an OAuth2 scheme with no client secret, at its first option',
       name: 'OAuth',
-      scheme: { type: 'oauth2' } as const,
+      scheme: {
+        type: 'oauth2',
+        flows: { clientCredentials: { tokenUrl: 'https://auth.example.com/token', scopes: {} } },
+      } as const,
       options: ['    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }'],
       message:
         'client_settings.opts.id.auth.role: OAuth needs exactly one option with the role client_secret; 0 supply it.',

@@ -5,7 +5,7 @@ import {
   type KeyPathService,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { SpecPointerService } from '@stainlex/openapi';
+import type { IOpenApiSecurityScheme, SpecPointerService } from '@stainlex/openapi';
 
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
@@ -82,20 +82,21 @@ export class SecuritySchemeAuthService {
    * supplies.
    *
    * @param describedNames - the schemes the client describes: those its options supply.
+   * @param schemes - the valid schemes the spec and the config define.
    * @param context - the config, its key order and positions, the spec and the collector.
    */
   reportUnappliedConfigAuth(
     describedNames: readonly string[],
+    schemes: ReadonlyMap<string, IOpenApiSecurityScheme>,
     context: IModelDeclarationContext,
   ): void {
-    const specSchemes = context.spec.document.components?.securitySchemes ?? {};
     const configSchemes = context.config.security_schemes ?? {};
     for (const name of context.keyOrder.listChildNames(['security_schemes'])) {
       const hasAuth = configSchemes[name]?.['x-stainless-auth'] !== undefined;
       if (!hasAuth || describedNames.includes(name)) {
         continue;
       }
-      this.reportUnappliedAuth(name, Object.hasOwn(specSchemes, name), context);
+      this.reportUnappliedAuth(name, schemes.has(name), context);
     }
   }
 

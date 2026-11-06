@@ -188,10 +188,8 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
-  it('honours security_schemes.*.x-stainless-auth (F8) and still reports the rest of the scheme entry', () => {
-    expect(summarise(reportFixture('security-scheme-auth.yml'))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'security_schemes.KeyAuth.type'],
-    ]);
+  it('honours security_schemes.*.x-stainless-auth (F8) and the rest of the scheme entry (F11)', () => {
+    expect(summarise(reportFixture('security-scheme-auth.yml'))).toEqual([]);
   });
 
   it('reports nothing for an empty document', () => {

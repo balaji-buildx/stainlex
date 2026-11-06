@@ -6,7 +6,8 @@ import {
   credentialRolesBySchemeKind,
   exactlyOnceSchemeKinds,
 } from '../constants/credential-roles.constant.js';
-import type { CredentialRole } from '../enums/credential-role.enum.js';
+import { CredentialRole } from '../enums/credential-role.enum.js';
+import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
@@ -14,7 +15,8 @@ import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model
 /**
  * Checks that the options supplying a security scheme's credentials fill its roles (F11): each
  * option's `auth.role` is one its scheme's kind takes, and a basic or OAuth2 scheme has each of its
- * roles supplied by exactly one option.
+ * roles supplied by exactly one option. An OAuth2 scheme with no client-credentials flow takes one
+ * `value` option, sent as a bearer token (F11: the user brings their own token).
  */
 export class SecurityRoleCheckService {
   /**
@@ -37,7 +39,10 @@ export class SecurityRoleCheckService {
     context: IModelDeclarationContext,
   ): void {
     for (const scheme of schemes) {
-      const roles = credentialRolesBySchemeKind[scheme.kind];
+      const isTokenSupplied = scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl === null;
+      const roles = isTokenSupplied
+        ? [CredentialRole.value]
+        : credentialRolesBySchemeKind[scheme.kind];
       if (roles === undefined) {
         continue;
       }
@@ -45,7 +50,7 @@ export class SecurityRoleCheckService {
         ({ securitySchemeName }) => securitySchemeName === scheme.name,
       );
       const hasRoleNotTaken = this.reportRolesNotTaken(scheme, roles, suppliers, context);
-      if (!hasRoleNotTaken && exactlyOnceSchemeKinds.includes(scheme.kind)) {
+      if (!hasRoleNotTaken && !isTokenSupplied && exactlyOnceSchemeKinds.includes(scheme.kind)) {
         this.reportRolesNotOnceSupplied(scheme, roles, suppliers, context);
       }
     }

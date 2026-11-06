@@ -255,6 +255,7 @@ function createSpecBindingParts(
         keyPathService,
         schemaDiagnosticService,
       ),
+      securitySchemeSourceService: shared.securitySchemeSourceService,
       securityRoleCheckService: new SecurityRoleCheckService(keyPathService),
       specPointerService,
     }),

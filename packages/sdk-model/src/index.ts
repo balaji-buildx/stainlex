@@ -63,6 +63,7 @@ export type { ISdkModel } from './interfaces/i-sdk-model.js';
 export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
 export type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 export type { ISdkModelSource } from './interfaces/i-sdk-model-source.js';
+export type { ISecurityRequirementModel } from './interfaces/i-security-requirement-model.js';
 export type { ISecuritySchemeModel } from './interfaces/i-security-scheme-model.js';
 export type { ITargetMessageModel } from './interfaces/i-target-message-model.js';
 export type { ITerraformPropertyModel } from './interfaces/i-terraform-property-model.js';

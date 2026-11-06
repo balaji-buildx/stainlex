@@ -39,7 +39,12 @@
  *
  * `security_schemes.*.x-stainless-auth` is F8's (M1a task 20): its `scheme_keyword` and
  * `disable_base64` are read into the SDK model's security schemes, winning over the spec's
- * `x-stainless-auth`. The rest of a `security_schemes` entry stays unhonoured (F11).
+ * `x-stainless-auth`.
+ *
+ * `security` and the rest of `security_schemes.*` are F11's (M2a task 40): an entry that sets `type`
+ * replaces the spec scheme whole, and `security` replaces the spec's root list. `authorizationUrl`
+ * and the authorization-code and implicit flows generate nothing (F11 must-do), and `refreshUrl`
+ * is unused because a client-credentials grant issues no refresh token (RFC 6749 section 4.4.3).
  *
  * `client_settings.opts.*.auth.role` and `client_settings.opts.*.nullable` are F11's and F10's (M1b task 42):
  * the part of the credentials an option supplies, and whether it may be left out.
@@ -126,6 +131,20 @@ export const honouredKeys: readonly string[] = [
   'settings.unwrap_multiproperty_response_fields',
   'unspecified_endpoints',
   'unspecified_endpoints[]',
+  'security',
+  'security[]',
+  'security_schemes.*',
+  'security_schemes.*.type',
+  'security_schemes.*.description',
+  'security_schemes.*.scheme',
+  'security_schemes.*.bearerFormat',
+  'security_schemes.*.in',
+  'security_schemes.*.name',
+  'security_schemes.*.flows',
+  'security_schemes.*.flows.*.authorizationUrl',
+  'security_schemes.*.flows.*.tokenUrl',
+  'security_schemes.*.flows.*.refreshUrl',
+  'security_schemes.*.flows.*.scopes',
   'security_schemes.*.x-stainless-auth.scheme_keyword',
   'security_schemes.*.x-stainless-auth.disable_base64',
   'resources.$client',

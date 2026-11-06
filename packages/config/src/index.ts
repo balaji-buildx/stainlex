@@ -36,6 +36,7 @@ export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-t
 export type { IMethodConfig } from './interfaces/i-method-config.js';
 export type { IPaginationSchemeConfig } from './interfaces/i-pagination-scheme-config.js';
 export type { ISecuritySchemeAuthConfig } from './interfaces/i-security-scheme-auth-config.js';
+export type { IOAuthFlowConfig } from './interfaces/i-oauth-flow-config.js';
 export type { ISecuritySchemeConfig } from './interfaces/i-security-scheme-config.js';
 export type { ICasingConfig } from './interfaces/i-casing-config.js';
 export type { IConstantsConfig } from './interfaces/i-constants-config.js';

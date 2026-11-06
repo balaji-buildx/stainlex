@@ -7,6 +7,7 @@ import type { IMethodPaginationModel } from './i-method-pagination-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IParameterModel } from './i-parameter-model.js';
+import type { ISecurityRequirementModel } from './i-security-requirement-model.js';
 import type { TypeReference } from './i-type-reference.js';
 import type { IUnmodelledShape } from './i-unmodelled-shape.js';
 
@@ -152,13 +153,14 @@ export interface IMethodModel {
    */
   responseStatuses: readonly string[];
   /**
-   * The alternatives of the operation's effective security, each the scheme names it requires
-   * together (an AND set): the operation's own `security`, else the document's. An empty
+   * The alternatives of the operation's effective security, each the schemes (with their scopes) it
+   * requires together (an AND set): the operation's own `security`, else the config's root
+   * `security`, else the document's. An empty
    * alternative is `{}`, no authentication. Empty when no security applies. A scheme name the spec's
    * `components.securitySchemes` does not define stays in its alternative, which no option can
    * satisfy, and raises `Security/SchemeNotFound` (F11).
    */
-  securityAlternatives: ReadonlyArray<readonly string[]>;
+  securityAlternatives: ReadonlyArray<readonly ISecurityRequirementModel[]>;
   /**
    * The page the method returns, or `null` when it is not paginated (F13). An alias carries its
    * target's. A paginated method resolves to a page of {@link IMethodPaginationModel.itemType}

@@ -10,6 +10,7 @@ import type { ParameterSerialisationService } from '../services/parameter-serial
 import type { PropertyExtensionService } from '../services/property-extension.service.js';
 import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
+import type { SecuritySchemeSourceService } from '../services/security-scheme-source.service.js';
 import type { TargetAttributeService } from '../services/target-attribute.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
 
@@ -24,6 +25,8 @@ export interface ISdkModelSharedServices {
   keyPathService: KeyPathService;
   /** Writes and locates JSON pointers. */
   specPointerService: SpecPointerService;
+  /** Resolves the security schemes and root security list from the spec and the config (F11). */
+  securitySchemeSourceService: SecuritySchemeSourceService;
   /** Names models, type prefixes and methods' types. */
   modelNamingService: ModelNamingService;
   /** Records schema findings at their spec pointer. */

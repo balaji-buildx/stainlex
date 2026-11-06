@@ -77,12 +77,15 @@ export class ClientModelService {
     const { config, keyOrder } = context;
     const organizationName = config.organization.name;
     const options = this.buildOptions(config, keyOrder);
-    const securitySchemes = this.buildSecuritySchemes(options, context);
-    this.reportMissingSecuritySchemes(options, context);
+    const specSchemes = this.parts.securitySchemeSourceService.resolveSchemes(context);
+    const securitySchemes = this.buildSecuritySchemes(options, specSchemes, context);
+    this.reportMissingSecuritySchemes(options, specSchemes, context);
+    this.parts.securitySchemeSourceService.reportMissingRootSecurity(context);
     this.parts.securityRoleCheckService.reportInvalidRoles(options, securitySchemes, context);
     this.parts.securitySchemeAuthService.reportDigestSchemes(securitySchemes, context);
     this.parts.securitySchemeAuthService.reportUnappliedConfigAuth(
       options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
+      specSchemes,
       context,
     );
     return {
@@ -145,19 +148,20 @@ export class ClientModelService {
    * spec does not define, at that key (F11; ruling G44).
    *
    * @param options - the client options, in source order.
+   * @param schemes - the valid schemes the spec and the config define.
    * @param context - the spec, the config positions and the collector.
    * @remarks
    * Without it, a misspelt scheme leaves the option sending no credential at all, silently (P1).
    */
   private reportMissingSecuritySchemes(
     options: readonly IClientOptionModel[],
+    schemes: ReadonlyMap<string, IOpenApiSecurityScheme>,
     context: ISdkModelBuildContext,
   ): void {
-    const schemes = context.spec.document.components?.securitySchemes ?? {};
-    const definedNames = Object.keys(schemes);
+    const definedNames = [...schemes.keys()];
     for (const option of options) {
       const name = option.securitySchemeName;
-      if (name === null || schemes[name] !== undefined) {
+      if (name === null || schemes.has(name)) {
         continue;
       }
       const keyPath = this.parts.keyPathService.format([
@@ -186,12 +190,12 @@ export class ClientModelService {
    */
   private buildSecuritySchemes(
     options: readonly IClientOptionModel[],
+    schemes: ReadonlyMap<string, IOpenApiSecurityScheme>,
     context: ISdkModelBuildContext,
   ): ISecuritySchemeModel[] {
-    const schemes = context.spec.document.components?.securitySchemes ?? {};
     const names = [...new Set(options.flatMap((option) => option.securitySchemeName ?? []))];
     return names.flatMap((name) => {
-      const scheme = schemes[name];
+      const scheme = schemes.get(name);
       const kind = scheme === undefined ? [] : this.toSchemeKind(name, scheme);
       return kind.map((schemeKind) => ({
         ...schemeKind,
@@ -214,10 +218,36 @@ export class ClientModelService {
   ): Array<Omit<ISecuritySchemeModel, 'authKeyword' | 'isBase64Disabled' | 'specPointer'>> {
     const apiKeyLocation = parameterLocationByIn.get(scheme.in ?? '');
     if (scheme.type === 'apiKey' && scheme.name !== undefined && apiKeyLocation !== undefined) {
-      return [{ name, kind: SecuritySchemeKind.apiKey, apiKeyName: scheme.name, apiKeyLocation }];
+      return [
+        {
+          name,
+          kind: SecuritySchemeKind.apiKey,
+          apiKeyName: scheme.name,
+          apiKeyLocation,
+          tokenUrl: null,
+        },
+      ];
     }
     const kind = this.resolveSchemeKind(scheme);
-    return kind === undefined ? [] : [{ name, kind, apiKeyName: null, apiKeyLocation: null }];
+    return kind === undefined
+      ? []
+      : [
+          {
+            name,
+            kind,
+            apiKeyName: null,
+            apiKeyLocation: null,
+            tokenUrl: this.resolveTokenUrl(scheme),
+          },
+        ];
+  }
+
+  /**
+   * Reads an OAuth2 scheme's `clientCredentials` token URL as written, or `null` when the scheme
+   * has no such flow: the user then brings their own token (F11).
+   */
+  private resolveTokenUrl(scheme: IOpenApiSecurityScheme): string | null {
+    return scheme.type === 'oauth2' ? (scheme.flows?.clientCredentials?.tokenUrl ?? null) : null;
   }
 
   /**

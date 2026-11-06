@@ -4,6 +4,7 @@ import type { SpecPointerService } from '@stainlex/openapi';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { SecurityRoleCheckService } from '../services/security-role-check.service.js';
 import type { SecuritySchemeAuthService } from '../services/security-scheme-auth.service.js';
+import type { SecuritySchemeSourceService } from '../services/security-scheme-source.service.js';
 
 /**
  * The services the client model is built with, grouped because they travel together and the
@@ -16,6 +17,8 @@ export interface IClientModelParts {
   keyPathService: KeyPathService;
   /** Resolves each scheme's `x-stainless-auth`, the config winning. */
   securitySchemeAuthService: SecuritySchemeAuthService;
+  /** Resolves the schemes and root security list the spec and the config define (F11). */
+  securitySchemeSourceService: SecuritySchemeSourceService;
   /** Checks that the options supplying a scheme's credentials fill its roles (F11). */
   securityRoleCheckService: SecurityRoleCheckService;
   /** Writes each scheme's pointer, which locates findings about it. */

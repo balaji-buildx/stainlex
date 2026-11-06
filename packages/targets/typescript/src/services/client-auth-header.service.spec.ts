@@ -25,6 +25,7 @@ const bearerScheme: ISecuritySchemeModel = {
   apiKeyLocation: null,
   authKeyword: null,
   isBase64Disabled: false,
+  tokenUrl: null,
 };
 
 const tokenOption: IClientOptionModel = {
