@@ -527,7 +527,7 @@ describe('PaginationService: fix round 1 (F13)', () => {
     );
 
     expect(findingsOf(diagnostics, paginationFindings)).toEqual([
-      ['Config/NotYetHonoured', 'error', 'pagination[0]'],
+      ['Pagination/MissingProperty', 'error', 'pagination[0].response'],
     ]);
     expect(model.paginationSchemes).toEqual([]);
   });
