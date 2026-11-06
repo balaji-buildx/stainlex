@@ -122,6 +122,8 @@ Reconciled by the controller on 2026-11-06 (rulings R1–R12); each item says ho
    makes it an `IClientBaseSlotWriter` for the `authMembers` slot; protocol tasks 43 and 45 grow it. There is
    no second unit. Scheme helpers are named camelCase(scheme name), and `__security` keys use the same names
    (protocol X2).
+   **Note, 2026-11-06 (ruling OD-5):** helpers take an `Auth` suffix unless the name ends in it; `__security`
+   keys stay the plain camelCase(scheme name) (client plan CP2).
 7. **The D74 private real-API check (resolved, R9)** ran at `f7feb15` and passed
    (`check-results/2026-11-06-f7feb15.json`). Nothing is left to schedule.
 

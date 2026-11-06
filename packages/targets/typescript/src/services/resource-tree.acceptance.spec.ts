@@ -305,6 +305,26 @@ describe('the resource tree in TypeScript (F6)', () => {
     ).toMatch(/fooBar is already a member/);
   });
 
+  it('lists a top-level resource named like a member of the client base, such as fetch', async () => {
+    const config = readFixtureConfig().replace(
+      'targets:',
+      ['  fetch:', '    methods:', '      list: get /accounts/internal', 'targets:'].join('\n'),
+    );
+    const { model } = await buildModel(config);
+
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.clientMemberCollision,
+    );
+    expect(shape).toEqual({
+      kind: UnwritableShapeKind.clientMemberCollision,
+      specPointer: null,
+      configKeyPath: 'resources.fetch',
+      owner: 'F21 (M2)',
+      description: 'resource fetch: fetch is already a member of the client class',
+    });
+  });
+
   it('lists a custom resource until F37, rather than writing it', async () => {
     const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8').replace(
       '    description: Accounts hold money.',

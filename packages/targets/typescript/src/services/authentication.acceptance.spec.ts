@@ -285,6 +285,19 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expectCompiles(files);
   });
 
+  it('a scheme and an option both named api_key write apiKeyAuth beside the apiKey field, and the SDK compiles', async () => {
+    const { files } = await buildSdk({
+      schemes: ['    api_key:', '      type: apiKey', '      in: header', '      name: X-Api-Key'],
+      options: ['    api_key: { type: string, auth: { security_scheme: api_key } }'],
+    });
+
+    const client = contentOf(files, 'src/client.ts');
+    expect(client).toContain('apiKey: string;');
+    expect(client).toContain('return buildHeaders([await this.apiKeyAuth(opts)]);');
+    expect(await sendHeaders(files, { apiKey: 'k' })).toEqual({ 'x-api-key': 'k' });
+    expectCompiles(files);
+  });
+
   it('bearer and apiKey both supplied send both headers before 2026-01-30', async () => {
     const { model, files } = await buildSdk({
       schemes: [...bearerScheme, ...apiKeyScheme],

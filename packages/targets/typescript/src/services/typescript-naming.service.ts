@@ -1,5 +1,8 @@
 import type { ICasingModel, IClientOptionModel, ModelNamingService } from '@stainlex/sdk-model';
 
+/** The suffix of every security scheme's credential helper on the client base (ruling OD-5). */
+const authHelperSuffix = 'Auth';
+
 /** Splits a config or wire name into words: snake_case, kebab-case, dots or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
 
@@ -42,6 +45,20 @@ export class TypeScriptNamingService {
    */
   toOptionName(option: IClientOptionModel, casing: ICasingModel): string {
     return this.toCamelCase(option.name, casing);
+  }
+
+  /**
+   * Names a security scheme's credential helper on the client base, after the reference SDK's
+   * `apiKeyAuth` and `bearerAuth` (ruling OD-5): the scheme name camelCased, with `Auth` appended
+   * unless it already ends in `Auth`, so it never takes an option's own name.
+   *
+   * @param schemeName - the security scheme's name, for example `api_key` or `BearerAuth`.
+   * @param casing - the SDK model's casing.
+   * @returns the helper's name: `apiKeyAuth` for `api_key`, `bearerAuth` for `BearerAuth`.
+   */
+  toAuthHelperName(schemeName: string, casing: ICasingModel): string {
+    const name = this.toCamelCase(schemeName, casing);
+    return name.endsWith(authHelperSuffix) ? name : `${name}${authHelperSuffix}`;
   }
 
   /**

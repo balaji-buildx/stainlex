@@ -56,7 +56,8 @@ const templateSpecialPattern = /[\\`]|\$\{/g;
  *
  * @remarks
  * The single owner of the `authMembers` fill (CP2): further credential kinds extend this writer, and
- * no other writer fills the slot. Each helper is `protected async <scheme name camelCased>(opts)`,
+ * no other writer fills the slot. Each helper is `protected async <scheme>Auth(opts)`, named by
+ * `TypeScriptNamingService.toAuthHelperName` (ruling OD-5),
  * and `authHeaders` merges the helpers' headers in scheme order. A digest scheme writes no helper.
  */
 export class ClientAuthHeaderService implements IClientBaseSlotWriter {
@@ -96,7 +97,8 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     );
     const docComment = hasUnencodedBasic ? unencodedBasicDocComment : authHeadersDocComment;
     const helperCalls = schemes.map(
-      ({ name }) => `await this.${this.typeScriptNamingService.toCamelCase(name, casing)}(opts)`,
+      ({ name }) =>
+        `await this.${this.typeScriptNamingService.toAuthHelperName(name, casing)}(opts)`,
     );
     return `${this.sourceFileRendererService.renderDocComment(docComment)}protected async authHeaders${authMemberSignature} {\nreturn buildHeaders([${helperCalls.join(', ')}]);\n}`;
   }
@@ -112,7 +114,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     const docComment = this.sourceFileRendererService.renderDocComment(
       `The headers the \`${scheme.name}\` security scheme sends.`,
     );
-    const helperName = this.typeScriptNamingService.toCamelCase(scheme.name, casing);
+    const helperName = this.typeScriptNamingService.toAuthHelperName(scheme.name, casing);
     return `${docComment}protected async ${helperName}${authMemberSignature} {\nreturn buildHeaders([{ ${this.renderAuthHeader(client, scheme, casing)} }]);\n}`;
   }
 

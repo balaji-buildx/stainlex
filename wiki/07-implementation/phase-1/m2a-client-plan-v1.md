@@ -132,6 +132,11 @@ reconcile.
   `ClientAuthHeaderService`; task 22 makes it the `IClientBaseSlotWriter` for `authMembers`; protocol tasks
   43 and 45 grow it. There is no second unit (`filledTwice` would fail the build). Each scheme helper is
   `protected async <camelCase(scheme name)>(opts)`, and `__security` keys use the same names (protocol X2).
+  **Note, 2026-11-06 (ruling OD-5, task 22 fix round 1):** a helper is camelCase(scheme name) plus
+  `Auth`, unless it already ends in `Auth` (`api_key` → `apiKeyAuth`, `BearerAuth` → `bearerAuth`), after AN,
+  so it never collides with an option field. `__security` keys stay the plain camelCase(scheme name). A
+  top-level resource whose property is a `Base<Client>` member (`fetch`, `request`, …) is refused as
+  `clientMemberCollision` (F21, UNCONFIRMED).
 - **CP3. Harness plan (tasks 10–19), consumed as its "The scenario format" section defines it:**
   - `IScenario` and its parts;
   - `ContractRow`, `CallMode`, `ScriptedAction`, `ErrorKind` and `GapKind`;

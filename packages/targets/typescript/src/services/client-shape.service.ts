@@ -79,6 +79,7 @@ export class ClientShapeService {
       ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(scheme)),
       ...this.listUnsatisfiedSecurityShapes(model),
       ...this.listMethodNameShapes(model),
+      ...this.listResourceNameShapes(model),
     ];
   }
 
@@ -286,13 +287,41 @@ export class ClientShapeService {
     );
   }
 
+  /**
+   * Lists each top-level resource whose property, once cased, is a member of the client base, such
+   * as `fetch` or `request`, which it would replace or clash with (ruling OD-5; UNCONFIRMED against
+   * Stainless).
+   */
+  private listResourceNameShapes(model: ISdkModel): IUnwritableShape[] {
+    const baseMemberNames = [
+      ...clientMemberNames,
+      ...model.client.securitySchemes.map(({ name }) =>
+        this.typeScriptNamingService.toAuthHelperName(name, model.casing),
+      ),
+    ];
+    return this.resourceLayoutService
+      .listWrittenResources(model)
+      .flatMap(({ names, propertyPath }) =>
+        names.length === 1 && baseMemberNames.includes(propertyPath.join('.'))
+          ? [
+              toUnwritableShape(
+                UnwritableShapeKind.clientMemberCollision,
+                null,
+                `resource ${names.join('.')}: ${propertyPath.join('.')} is already a member of the client class`,
+                `resources.${names.join('.')}`,
+              ),
+            ]
+          : [],
+      );
+  }
+
   /** Lists each client method named, once cased, like another member of the client. */
   private listMethodNameShapes(model: ISdkModel): IUnwritableShape[] {
     const { client, casing } = model;
     const takenNames = [
       ...clientMemberNames,
       ...client.securitySchemes.map(({ name }) =>
-        this.typeScriptNamingService.toCamelCase(name, casing),
+        this.typeScriptNamingService.toAuthHelperName(name, casing),
       ),
       ...client.options.map((option) => this.typeScriptNamingService.toOptionName(option, casing)),
       ...this.resourceLayoutService

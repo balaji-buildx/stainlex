@@ -53,7 +53,7 @@ export enum UnwritableShapeKind {
   customResource = 'customResource',
   /** Two things the target would write to one file. */
   filePathCollision = 'filePathCollision',
-  /** A client method named like another member of the client. */
+  /** A client method, or a top-level resource, named like another member of the client. */
   clientMemberCollision = 'clientMemberCollision',
   /**
    * A security scheme whose credentials the target cannot send: only bearer, basic and header API

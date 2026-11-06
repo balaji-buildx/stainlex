@@ -176,6 +176,8 @@ This is one commit. The new `APIPromise(client, responsePromise, parseResponse)`
     no-ops);
   - in `authMembers`: `validateHeaders`, a no-op until F11; `async authHeaders(opts)`; and one
     `protected async <schemeName camelCased>(opts)` per scheme.
+    **Note, 2026-11-06 (ruling OD-5):** the helper is `<schemeName camelCased>Auth`, with no second
+    `Auth` when the name already ends in it (client plan CP2).
 - **Private:** `methodRequest`, `makeRequest`, `retryRequest`, `shouldRetry`,
   `calculateDefaultRetryTimeoutMillis`, `buildHeaders`, `buildBody` and `_makeAbort`.
 - **Arriving later, with their features:** `withOptions` and `defaultQuery` (tasks 25 and 26),
