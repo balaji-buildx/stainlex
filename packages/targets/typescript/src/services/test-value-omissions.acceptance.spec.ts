@@ -628,3 +628,36 @@ describe('a model-level omission reached by two operations (review M1)', () => {
     expect(warnings.map(({ specPointer }) => specPointer)).toEqual(['/components/schemas/Node']);
   });
 });
+
+describe('the operations T16 keeps (review M2)', () => {
+  /** A spec whose `post` and `put` declare the response statuses given. */
+  const buildStatusSpec = (postStatuses: string, putStatuses: string): string =>
+    [
+      'openapi: 3.0.3',
+      'info: { title: Tail API, version: 1.0.0 }',
+      'paths:',
+      '  /tails:',
+      '    post:',
+      `      responses: { ${postStatuses} }`,
+      '    put:',
+      `      responses: { ${putStatuses} }`,
+    ].join('\n');
+
+  it.each([
+    [
+      'default only, and the 2XX range',
+      'default: { description: Any. }',
+      "'2XX': { description: Fine. }",
+    ],
+    [
+      'a 101 beside a 2xx, and a 204 beside errors',
+      "'101': { description: Upgraded. }, '200': { description: Fine. }",
+      "'204': { description: Done. }, '410': { description: Gone. }",
+    ],
+  ])('keeps the tests of %s', async (_case, postStatuses, putStatuses) => {
+    const { tests, warnings } = await writeTailsTests(buildStatusSpec(postStatuses, putStatuses));
+
+    expect(tests).not.toContain('test.skip');
+    expect(warnings).toEqual([]);
+  });
+});
