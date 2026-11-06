@@ -1,4 +1,5 @@
 import type { PrettierFormatter } from '../services/prettier.formatter.js';
+import type { TypeScriptConformanceDriver } from '../services/typescript.conformance-driver.js';
 import type { TypeScriptNamingService } from '../services/typescript-naming.service.js';
 import type { TypeScriptWriter } from '../services/typescript.writer.js';
 
@@ -15,4 +16,9 @@ export interface ITypescriptModule {
    * way.
    */
   typeScriptNamingService: TypeScriptNamingService;
+  /**
+   * The `typescript` conformance driver (F20, D69): its files, compile command and run command for
+   * one fixture SDK, with names mapped by the writer's own services.
+   */
+  typeScriptConformanceDriver: TypeScriptConformanceDriver;
 }

@@ -33,6 +33,7 @@ import type { TypeDeclarationService } from './services/type-declaration.service
 import type { TypePositionService } from './services/type-position.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
+import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
 import { createTypeServices } from './typescript-type.module.js';
@@ -43,9 +44,10 @@ import { createTypeServices } from './typescript-type.module.js';
  *
  * @param modelNamingService - the model naming service the writer's TypeScript naming service
  *   wraps, so type names and the names the writer writes never disagree.
- * @returns the TypeScript writer, its formatter and its naming service. Every service is
- *   stateless apart from the formatter's cached Prettier configuration, so one instance serves the
- *   whole run.
+ * @returns the TypeScript writer, its formatter, its naming service and its conformance driver,
+ *   which maps names with the writer's own layout and naming services. Every service is stateless
+ *   apart from the formatter's cached Prettier configuration and the writer's model memos, so one
+ *   instance serves the whole run.
  * @remarks
  * A target writer reads only the SDK model it is given at `write` time (architecture v2, goal 2),
  * and its runtime files and Prettier configuration ship in this package. The model naming service
@@ -60,11 +62,23 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     sourceFileRendererService,
   );
   const prettierFormatter = new PrettierFormatter();
-  const typeScriptWriter = new TypeScriptWriter({
-    ...createWriterParts(typeScriptNamingService, sourceFileRendererService, typeServices),
-    formatter: prettierFormatter,
-  });
-  return { typeScriptWriter, prettierFormatter, typeScriptNamingService };
+  const writerParts = createWriterParts(
+    typeScriptNamingService,
+    sourceFileRendererService,
+    typeServices,
+  );
+  const typeScriptWriter = new TypeScriptWriter({ ...writerParts, formatter: prettierFormatter });
+  const typeScriptConformanceDriver = new TypeScriptConformanceDriver(
+    typeScriptNamingService,
+    writerParts.resourceLayoutService,
+    writerParts.memberExclusionService,
+  );
+  return {
+    typeScriptWriter,
+    prettierFormatter,
+    typeScriptNamingService,
+    typeScriptConformanceDriver,
+  };
 }
 
 /**

@@ -74,4 +74,10 @@ describe('createTypescriptModule', () => {
 
     expect(files.some((file) => file.content.includes(stubSuffix))).toBe(true);
   });
+
+  it('createTypescriptModule returns a driver for typescript', () => {
+    const { typeScriptConformanceDriver } = createTypescriptModule(new ModelNamingService());
+
+    expect(typeScriptConformanceDriver.target).toBe('typescript');
+  });
 });

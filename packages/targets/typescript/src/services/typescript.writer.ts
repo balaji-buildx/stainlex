@@ -15,7 +15,10 @@ import {
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import {
+  typescriptCompilerCommand,
+  typescriptTarget,
+} from '../constants/typescript-target.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
@@ -48,7 +51,7 @@ export class TypeScriptWriter implements ITargetWriter {
   readonly checkCommands: readonly ITargetCheckCommand[] = [
     {
       step: TargetCheckStep.lint,
-      command: 'typescript/bin/tsc',
+      command: typescriptCompilerCommand,
       args: ['--noEmit', '-p', 'tsconfig.json'],
     },
     {

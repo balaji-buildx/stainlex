@@ -43,7 +43,8 @@ const projectRoot = resolveProjectRoot();
  * `node.file-system.ts` (the `IClock`, `IRandom`, `IFormatter` and `IFileSystem` adapters) are,
  * `node.remote-document-fetcher.ts` (the `IRemoteDocumentFetcher` adapter, M1a) and
  * `node.file-watcher.ts` (the `IFileWatcher` adapter behind `lint --watch`, M1a) and
- * `node.scripted-server.ts` (the `IScriptedServer` adapter of the conformance harness, M2a).
+ * `node.scripted-server.ts` (the `IScriptedServer` adapter of the conformance harness, M2a) and
+ * `typescript.conformance-driver.ts` (a target's `IConformanceDriver`, M2a).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -59,6 +60,7 @@ const folderBySuffix = [
   { suffix: '.remote-document-fetcher.ts', folder: 'services' },
   { suffix: '.file-watcher.ts', folder: 'services' },
   { suffix: '.scripted-server.ts', folder: 'services' },
+  { suffix: '.conformance-driver.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },
