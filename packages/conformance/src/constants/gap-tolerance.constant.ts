@@ -11,5 +11,15 @@ export const gapToleranceBelowMs = 25;
 /** How far above `baseMs` a measured gap may fall, in milliseconds: scheduling and I/O slack (D68). */
 export const gapToleranceAboveMs = 250;
 
+/**
+ * How long the runner waits for the server's chunked responses to close after the driver has exited,
+ * in milliseconds (D68).
+ *
+ * @remarks
+ * The driver's exit closes its sockets, so a response normally settles within a few milliseconds. The
+ * band only bounds a scenario whose client never closes. Hitting it is a failure, never a pass.
+ */
+export const responseSettleTimeoutMs = 5000;
+
 /** The lowest fraction of `baseMs` a jittered backoff may wait (D68). */
 export const backoffJitterFloor = 0.75;

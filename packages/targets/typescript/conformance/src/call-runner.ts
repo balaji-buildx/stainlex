@@ -253,9 +253,9 @@ async function runEachCall(
  * - A constructor that throws gives every call that error as its outcome (kind `client` for a
  *   `<Client>Error`), and no call runs. This is how a scenario expects a missing required option.
  * - An unknown target, a method the SDK lacks, an unknown request option, a mode this driver does
- *   not run, or what a mode needs and the SDK lacks (`withResponse`, a page, a stream) is a fault, and that
- *   call does not run. Every call that did not run reports `{}`, so the
- *   outcomes stay one per call.
+ *   not run, or what a mode needs and the SDK lacks (`withResponse`, a page, a stream) is a fault,
+ *   and that call does not run. Every call that did not run reports `{}`, so the outcomes stay one
+ *   per call.
  * - A call that throws or rejects is an outcome, never a fault.
  *
  * @param sdk - the SDK's entry module.

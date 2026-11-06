@@ -1,11 +1,13 @@
 import type { Ajv, ValidateFunction } from 'ajv';
 
 import { fixtureHostSuffix, scenarioTimeoutMs } from '../constants/conformance-run.constant.js';
+import { responseSettleTimeoutMs } from '../constants/gap-tolerance.constant.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { IDriverReport } from '../interfaces/i-driver-report.js';
 import type { IDriverRunOutcome } from '../interfaces/i-driver-run-outcome.js';
 import type { IDriverRunRequest } from '../interfaces/i-driver-run-request.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
+import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { IScenarioResult } from '../interfaces/i-scenario-result.js';
 import type { IScenarioRunContext } from '../interfaces/i-scenario-run-context.js';
 import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-handle.js';
@@ -67,19 +69,46 @@ export class ScenarioRunService {
     try {
       const outcome = await this.driverRunner.run(this.toRunRequest(loaded, context, handle));
       const report = this.readReport(outcome);
-      failures =
-        typeof report === 'string'
-          ? [report]
-          : this.requestLogComparisonService.compare(
-              scenario.expect,
-              handle.listRecordedRequests(),
-              report,
-            );
+      failures = await this.compareSettledLog(handle, scenario.expect, report);
     } finally {
       await handle.stop();
     }
     const { id, row } = loaded;
     return { id, fixture: scenario.fixture, row, isPassed: failures.length === 0, failures };
+  }
+
+  /**
+   * Waits for the server's chunked responses to log their end, then compares the log.
+   *
+   * @remarks
+   * The wait comes first so a response closing a moment after the driver exited is never read as
+   * `null` (D68 band). A response still open at the band is a failure of its own, never a pass.
+   *
+   * @param handle - the running server.
+   * @param expectation - what the scenario expects.
+   * @param report - the validated driver report, or the one failure that says why there is none.
+   * @returns one sentence per failure.
+   */
+  private async compareSettledLog(
+    handle: IScriptedServerHandle,
+    expectation: IScenarioExpectation,
+    report: IDriverReport | string,
+  ): Promise<string[]> {
+    const isSettled = await handle.settle(responseSettleTimeoutMs);
+    if (typeof report === 'string') {
+      return [report];
+    }
+    const failures = this.requestLogComparisonService.compare(
+      expectation,
+      handle.listRecordedRequests(),
+      report,
+    );
+    if (!isSettled) {
+      failures.push(
+        `a response did not settle within ${responseSettleTimeoutMs} ms of the driver exiting`,
+      );
+    }
+    return failures;
   }
 
   /** Refuses a divergence for the target being run; M2a selects none (F20 policy rule 2). */

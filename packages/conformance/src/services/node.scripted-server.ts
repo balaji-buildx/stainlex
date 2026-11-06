@@ -62,6 +62,7 @@ export class NodeScriptedServer implements IScriptedServer {
       connectionCount: 0,
       connectionIndexBySocket: new WeakMap<Socket, number>(),
       pendingDelayTimers: new Set<NodeJS.Timeout>(),
+      pendingChunkResponses: new Set<Promise<void>>(),
     };
     const server = createServer((request, response) => {
       this.handleRequest(session, request, response);
@@ -80,6 +81,7 @@ export class NodeScriptedServer implements IScriptedServer {
     return {
       origin: `http://${scriptedServerHost}:${port}`,
       listRecordedRequests: () => [...session.recordedRequests],
+      settle: (timeoutMs) => this.settleChunkResponses(session, timeoutMs),
       stop: () => (stopping ??= this.closeServer(server, session)),
     };
   }
@@ -291,9 +293,12 @@ export class NodeScriptedServer implements IScriptedServer {
    * @remarks
    * A chunk counts once its write has completed. When the response closes, the log entry at `slot` is
    * replaced, never changed in place, with `finished` when the body had been fully written, else
-   * `closedByClient`, and the chunk count so far. A closed response gets no further writes.
+   * `closedByClient`, and the chunk count so far. A closed response gets no further writes. The close
+   * handler resolves a promise held in `pendingChunkResponses` after it writes the entry, which is
+   * what `settle` waits for.
    *
-   * @param session - the server's state, which tracks the pending chunk timer and holds the log.
+   * @param session - the server's state, which tracks the pending chunk timer and response and holds the
+   *   log.
    * @param slot - the request's index in the log.
    * @param response - where the answer goes.
    * @param scriptedResponse - a `chunks` action.
@@ -306,15 +311,20 @@ export class NodeScriptedServer implements IScriptedServer {
   ): void {
     const { chunks = [], chunkDelayMs = 0 } = scriptedResponse;
     let chunksWritten = 0;
-    response.once('close', () => {
-      const responseEnd = response.writableFinished
-        ? ResponseEnd.finished
-        : ResponseEnd.closedByClient;
-      const recordedRequest = session.recordedRequests[slot];
-      if (recordedRequest !== undefined) {
-        session.recordedRequests[slot] = { ...recordedRequest, responseEnd, chunksWritten };
-      }
+    const closed = new Promise<void>((resolve) => {
+      response.once('close', () => {
+        const responseEnd = response.writableFinished
+          ? ResponseEnd.finished
+          : ResponseEnd.closedByClient;
+        const recordedRequest = session.recordedRequests[slot];
+        if (recordedRequest !== undefined) {
+          session.recordedRequests[slot] = { ...recordedRequest, responseEnd, chunksWritten };
+        }
+        session.pendingChunkResponses.delete(closed);
+        resolve();
+      });
     });
+    session.pendingChunkResponses.add(closed);
     response.writeHead(
       scriptedResponse.status ?? unmatchedRequestStatus,
       this.toResponseHeaders(scriptedResponse),
@@ -342,6 +352,34 @@ export class NodeScriptedServer implements IScriptedServer {
       session.pendingDelayTimers.add(timer);
     };
     writeChunkAt(0);
+  }
+
+  /**
+   * Waits for every open `chunks` response to close, or for the timeout.
+   *
+   * @param session - the server's state, whose `pendingChunkResponses` are awaited.
+   * @param timeoutMs - the longest to wait.
+   * @returns `true` once every response has closed and logged its end, `false` on timeout. The timer
+   *   is always cleared, so it never keeps the process alive.
+   */
+  private async settleChunkResponses(
+    session: IScriptedServerSession,
+    timeoutMs: number,
+  ): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => {
+        resolve(false);
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([
+        Promise.all(session.pendingChunkResponses).then(() => true),
+        timedOut,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**

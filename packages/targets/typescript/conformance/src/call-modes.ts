@@ -161,6 +161,7 @@ export async function runPagesMode(prepared: IPreparedCall): Promise<IModeRun> {
  * @returns the outcome; an aborted call is the `abort` error.
  */
 export async function runAbortAfterMsMode(prepared: IPreparedCall): Promise<IDriverCallOutcome> {
+  // The default only satisfies the optional type; `checkMode` has already refused a call without it.
   const { abortAfterMs = 0 } = prepared.call;
   const controller = new AbortController();
   const timer = setTimeout(() => {
@@ -181,6 +182,7 @@ export async function runAbortAfterMsMode(prepared: IPreparedCall): Promise<IDri
  * @returns the outcome whose `runs` hold each invocation's outcome, in start order.
  */
 export async function runConcurrentMode(prepared: IPreparedCall): Promise<IDriverCallOutcome> {
+  // The default only satisfies the optional type; `checkMode` has already refused a call without it.
   const { concurrency = 0 } = prepared.call;
   const started = Array.from({ length: concurrency }, () => runAwaitMode(prepared));
 

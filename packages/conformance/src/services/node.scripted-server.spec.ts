@@ -6,7 +6,11 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createConformanceModule } from '../conformance.module.js';
-import { gapToleranceAboveMs, gapToleranceBelowMs } from '../constants/gap-tolerance.constant.js';
+import {
+  gapToleranceAboveMs,
+  gapToleranceBelowMs,
+  responseSettleTimeoutMs,
+} from '../constants/gap-tolerance.constant.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import type { IRawConnectionOutcome } from '../interfaces/i-raw-connection-outcome.js';
@@ -444,11 +448,10 @@ describe('NodeScriptedServer chunks', () => {
     expect(received).toEqual(['a', 'b']);
     expect(gapMs).toBeGreaterThanOrEqual(50 - gapToleranceBelowMs);
     expect(gapMs).toBeLessThanOrEqual(50 + gapToleranceAboveMs);
-    await vi.waitFor(() =>
-      expect(handle.listRecordedRequests()).toMatchObject([
-        { responseEnd: ResponseEnd.finished, chunksWritten: 2 },
-      ]),
-    );
+    await handle.settle(responseSettleTimeoutMs);
+    expect(handle.listRecordedRequests()).toMatchObject([
+      { responseEnd: ResponseEnd.finished, chunksWritten: 2 },
+    ]);
   });
 
   it('a client abort after chunk 1 of 5 records closedByClient and chunksWritten < 5', async () => {
@@ -468,9 +471,51 @@ describe('NodeScriptedServer chunks', () => {
     controller.abort();
 
     expect(new TextDecoder().decode(first?.value)).toBe('1');
-    await vi.waitFor(() =>
-      expect(handle.listRecordedRequests()[0]?.responseEnd).toBe(ResponseEnd.closedByClient),
-    );
+    await handle.settle(responseSettleTimeoutMs);
+    expect(handle.listRecordedRequests()[0]?.responseEnd).toBe(ResponseEnd.closedByClient);
     expect(handle.listRecordedRequests()[0]?.chunksWritten).toBeLessThan(5);
+  });
+
+  it('settle waits for a client that closes after settle began, then the log says closedByClient', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/stream', {
+        action: ScriptedAction.chunks,
+        status: 200,
+        chunks: ['1', '2', '3'],
+        chunkDelayMs: 1000,
+      }),
+    ]);
+    const controller = new AbortController();
+    const response = await fetch(`${handle.origin}/v1/stream`, { signal: controller.signal });
+    await response.body?.getReader().read();
+
+    const settling = handle.settle(responseSettleTimeoutMs);
+    controller.abort();
+
+    await expect(settling).resolves.toBe(true);
+    expect(handle.listRecordedRequests()[0]?.responseEnd).toBe(ResponseEnd.closedByClient);
+  });
+
+  it('settle resolves false at the timeout and leaves responseEnd null while a client holds the stream', async () => {
+    const handle = await startScripted([
+      getRoute('/v1/stream', {
+        action: ScriptedAction.chunks,
+        status: 200,
+        chunks: ['1', '2'],
+        chunkDelayMs: 5000,
+      }),
+    ]);
+    const response = await fetch(`${handle.origin}/v1/stream`);
+    await response.body?.getReader().read();
+
+    await expect(handle.settle(50)).resolves.toBe(false);
+    expect(handle.listRecordedRequests()[0]?.responseEnd).toBeNull();
+  });
+
+  it('settle resolves true at once when no chunks response is open', async () => {
+    const handle = await startScripted([getRoute('/v1/a', respondWith(200))]);
+    await (await fetch(`${handle.origin}/v1/a`)).text();
+
+    await expect(handle.settle(responseSettleTimeoutMs)).resolves.toBe(true);
   });
 });

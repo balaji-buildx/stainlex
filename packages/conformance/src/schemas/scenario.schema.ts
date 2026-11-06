@@ -125,7 +125,7 @@ const scriptedResponseSchema: SchemaObject = {
       body: anyJson,
       rawBody: text,
       delayMs: milliseconds,
-      chunks: { type: 'array', items: text },
+      chunks: { type: 'array', items: text, minItems: 1 },
       chunkDelayMs: milliseconds,
     },
     ['action'],

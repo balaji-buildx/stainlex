@@ -22,4 +22,9 @@ export interface IScriptedServerSession {
   connectionIndexBySocket: WeakMap<Socket, number>;
   /** The `delayHeaders` and `chunks` timers still waiting; `stop` clears them so none fires after it. */
   pendingDelayTimers: Set<NodeJS.Timeout>;
+  /**
+   * One promise per `chunks` response still open. Each resolves in the response's `close` handler,
+   * after the log entry is written, and removes itself, so `settle` can wait for the log to be final.
+   */
+  pendingChunkResponses: Set<Promise<void>>;
 }
