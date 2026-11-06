@@ -118,3 +118,20 @@ dropped scheme names the spec does not define. It no longer does: such a name st
 `pages_upload_token` therefore fail lint. The harness prunes the methods located by `Security/SchemeNotFound` the
 same way it prunes `Unsupported/NotYetWritten`, so the pruned method count falls by those 3 (the generator absorbs
 nothing).
+
+**Appended 2026-11-06: acceptance run passes.** At commit `8a64ded` (branch `m1-pipeline`, the M1b test-value
+fixes D1–D6), on the same machine (13th Gen Intel Core i5-13450HX, Windows 11, Node v24.16.0), three runs per
+command, with a 6 GiB heap cap per process:
+
+| Command | Methods | Median wall time | Max RSS |
+|---|---|---|---|
+| `lint`, full config | 3,645 | 92.4 s | 1.89 GiB |
+| `build`, pruned config | 3,296 | 367.0 s | 3.75 GiB |
+
+`buildFailedTargets` is empty: the generated TypeScript SDK passes its type-check and all of its generated tests
+against the Prism mock (6,592 generated tests, none failed; the run records no per-test counts, and the run at
+`92f91ec` had 40 skipped). The build time
+is now the time of a build that passes its checks. The pruned config leaves out 349 of the 3,645 methods: those
+the writer cannot write yet (`Unsupported/NotYetWritten`) and those reaching such a shape through a `$ref`.
+The run before this one, at `92f91ec`, failed 6 tests; the two causes (the mock honouring a `readOnly` only on a
+`$ref` target, and a `not` over `anyOf` alternatives) were fixed in D6.
