@@ -259,8 +259,10 @@ describe('ScalarValueService', () => {
         'a string whose pattern ^[a-z]{3}$ has no value the generator reaches between minLength 5 and maxLength none',
       );
       expect(
-        service.describeUnsatisfiable(primitive(PrimitiveKind.string, null, { pattern: '^a\bb$' })),
-      ).toBe('a string whose pattern ^a\bb$ refuses the value the generator writes for it');
+        service.describeUnsatisfiable(
+          primitive(PrimitiveKind.string, null, { pattern: '^a\\bb$' }),
+        ),
+      ).toBe('a string whose pattern ^a\\bb$ refuses the value the generator writes for it');
       expect(
         service.describeUnsatisfiable(primitive(PrimitiveKind.integer, null, { minimum: 5 })),
       ).toBe('a schema of type integer whose bounds leave no value a test can send');

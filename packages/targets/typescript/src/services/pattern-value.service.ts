@@ -85,11 +85,7 @@ export class PatternValueService {
     if (this.compile(pattern) === null || this.walk(pattern, 0, 0) === null) {
       return PatternFailure.unwritableConstruct;
     }
-    const raises = [
-      (extra: number): string | null => this.walk(pattern, extra, 0),
-      (extra: number): string | null => this.walk(pattern, 0, extra),
-    ];
-    for (const raise of raises) {
+    for (const raise of this.raiseWalks(pattern)) {
       const candidate = this.reachLength(raise, minLength ?? 0);
       if (candidate !== null) {
         return maxLength !== null && this.measure(candidate) > maxLength
@@ -128,17 +124,26 @@ export class PatternValueService {
     maxLength: number | null,
     matcher: RegExp,
   ): string | null {
-    const raises = [
-      (extra: number): string | null => this.walk(pattern, extra, 0),
-      (extra: number): string | null => this.walk(pattern, 0, extra),
-    ];
-    for (const raise of raises) {
+    for (const raise of this.raiseWalks(pattern)) {
       const candidate = this.reachLength(raise, required);
       if (candidate !== null) {
         return this.isAccepted(candidate, matcher, maxLength) ? candidate : null;
       }
     }
     return null;
+  }
+
+  /**
+   * The two ways the walk is raised, in order: the first unbounded quantifier, then the bounded ones.
+   *
+   * @param pattern - the regular expression.
+   * @returns walks of the pattern that take the number of extra repetitions.
+   */
+  private raiseWalks(pattern: string): Array<(extra: number) => string | null> {
+    return [
+      (extra: number): string | null => this.walk(pattern, extra, 0),
+      (extra: number): string | null => this.walk(pattern, 0, extra),
+    ];
   }
 
   /**

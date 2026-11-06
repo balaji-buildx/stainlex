@@ -105,6 +105,7 @@ describe('PatternValueService', () => {
     expect(service.explainFailure('^(?=a)a$', null, null)).toBe(PatternFailure.unwritableConstruct);
     expect(service.explainFailure('^[a-z]{3}$', 5, null)).toBe(PatternFailure.unreachedLength);
     expect(service.explainFailure('^[a-z]{3}$', null, 2)).toBe(PatternFailure.unreachedLength);
-    expect(service.explainFailure('^a\bb$', null, null)).toBe(PatternFailure.valueRejected);
+    expect(service.generate('^a\\bb$', null, null)).toBeNull();
+    expect(service.explainFailure('^a\\bb$', null, null)).toBe(PatternFailure.valueRejected);
   });
 });
