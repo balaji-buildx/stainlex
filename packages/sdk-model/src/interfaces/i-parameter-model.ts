@@ -1,6 +1,7 @@
 import type { JsonValue } from '@stainlex/config';
 
 import type { ParameterLocation } from '../enums/parameter-location.enum.js';
+import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
 /**
@@ -11,6 +12,13 @@ export interface IParameterModel {
   /** The name exactly as it travels on the wire. A target writer applies its own casing. */
   wireName: string;
   /**
+   * The name the SDK gives it: the string `x-stainless-param` on the Parameter Object or on its own
+   * schema (erratum 40-R1: Anthropic's `anthropic-beta` is the argument `betas`), else
+   * {@link wireName}. A target writer names the argument or params field by it and sends the value
+   * as {@link wireName}. A body field is never renamed: the extension renames only a parameter.
+   */
+  name: string;
+  /**
    * The JSON pointer of the spec node it comes from, which locates findings about it: the parameter
    * (`/paths/~1items/get/parameters/0`, or `/components/parameters/Cursor` through a `$ref`), or for
    * a body field its property schema; for a body that is one parameter, the body's schema.
@@ -20,12 +28,20 @@ export interface IParameterModel {
   location: ParameterLocation;
   /** The parameter's type. */
   type: TypeReference;
+  /**
+   * The media type a parameter written with `content` instead of `style` is serialised in
+   * (`application/json`, usually), which sends the value as one string of that type; `null` for a
+   * parameter serialised by `style` and for a body field (F19).
+   */
+  contentMediaType: string | null;
   /** Whether the caller must supply it. A path parameter always must. */
   isRequired: boolean;
   /**
    * Whether it is a positional argument rather than a field of the params object. By default only
    * the last parameter of the path template is; `positional_params` replaces that list, and
-   * `settings.positional_params: false` empties it (F6).
+   * `settings.positional_params: false` empties it (F6). The one parameter that holds a whole body
+   * (`IMethodModel.bodyParameterName`) is always positional, after the listed ones: it has no params
+   * object to be a field of (UNCONFIRMED, D38, ruling M48: no whole body was observed).
    */
   isPositional: boolean;
   /**
@@ -48,4 +64,14 @@ export interface IParameterModel {
    * `null` (F13).
    */
   paginationPurpose: string | null;
+  /**
+   * A body field's deprecation, as {@link IPropertyModel.deprecation}. `null` for every other
+   * parameter: a parameter's own `deprecated` is not read yet.
+   */
+  deprecation: IDeprecationModel | null;
+  /**
+   * A body field's excluded targets, as {@link IPropertyModel.excludedTargets}. Empty for every other
+   * parameter: a parameter's own `x-stainless-skip` is not read.
+   */
+  excludedTargets: readonly string[];
 }

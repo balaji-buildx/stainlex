@@ -1,7 +1,7 @@
 ---
 id: F13
 title: Pagination
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F6, F7, F10]
@@ -45,7 +45,9 @@ the user can iterate item by item across every page, or step through by hand.
 - **Match methods to schemes.**
   - A method named `list_*` is paginated automatically when exactly one scheme matches its request
     parameters and response fields by name and type.
-  - Whether a method named plain `list` is matched too is UNCONFIRMED. Stainlex matches it.
+  - A method named plain `list` is matched too. The pagination guide names only `list_`, but the
+    config reference matches every method, and real configs opt plain `list` out with
+    `paginated: false` (raw 09 §15).
   - `paginated: true` opts any other method in. `paginated: <name>` pins one scheme.
   - Matching outcomes:
     - several schemes match: `Method/MatchedMultiplePages` (Warning)
@@ -135,6 +137,51 @@ the user can iterate item by item across every page, or step through by hand.
 4. An empty first page stops immediately. With `continue_on_empty_items: true`, it fetches the next page.
 5. A method `list_cards` with no `paginated` key, whose response matches the only scheme, is paginated
    in every target.
+
+**M1b status** (2026-11-03, `in-progress`). M1b task 43 built F13 for TypeScript:
+- The config's `pagination` (one scheme or a list) is read into the SDK model's schemes, each
+  fragment's `x-stainless-pagination-property` through the one reader F8 uses. All five checks
+  above raise their codes at the config key. A scheme without `items` or without the field its kind
+  pages by is `Config/NotYetHonoured`, because stainlex does not infer an untagged field's purpose
+  (UNCONFIRMED).
+- Methods are matched as above. Fields are compared by type family, and a fragment with no `type`
+  fits any field (UNCONFIRMED). A method whose response is unwrapped from an envelope (by
+  `unwrap_response` or `settings.unwrap_response_fields`) is not paged: when a scheme would page it
+  but for the unwrap, that is `Config/NotYetHonoured` (Error) at the method (ruling T43-a). Only the
+  next-page parameters and the items array are compared then, since the envelope's other fields are
+  not in the SDK model (UNCONFIRMED). `Pagination/NotConfigured` is raised once, when a method would
+  be matched but no `pagination` exists, or it is an empty list (UNCONFIRMED: the catalogue does not
+  say when it fires).
+- TypeScript ships `AbstractPage` and `PagePromise` in the runtime's `core/pagination.ts`, in the
+  reference SDK's shape (raw 09 [AN]), only in an SDK with a scheme. The page classes are generated
+  into `src/pagination.ts`, which also re-exports `./core/pagination`, so `<pkg>/pagination` offers
+  everything the reference's does (ruling T43-b). **Known cost of R25:** the runtime owns
+  `core/pagination.ts`, so `<pkg>/core/pagination` lacks the per-scheme classes the reference keeps
+  there. A paginated method returns `PagePromise<Page<Item>, Item>` through the client's
+  `getAPIList` or `requestAPIList`.
+- `has_next_page: false` is checked when the next request is formed, so `getNextPage()` raises on
+  the last page as contract 4 requires. A `Link` header is read for its `rel="next"` target
+  (UNCONFIRMED). The single scheme of the one-scheme form is named `page` when it sets no name
+  (UNCONFIRMED). `required` only drops the `?` from the field's declaration (UNCONFIRMED).
+- An `offset` page that is empty under `continue_on_empty_items` advances by the requested page size
+  (its `max_per_page` parameter); with none known, paging stops (UNCONFIRMED, ruling T43-c). This
+  applies only to a scheme with a stop field: without one, `continue_on_empty_items` is refused (I1).
+- A `cursor_url` next URL is requested as given, absolute URLs included, so the client's
+  authentication headers go to whatever host the field or `Link` header names. The reference SDK's
+  absolute-URL handling does the same.
+
+Still to build: Python and Go; the per-item `<Items>Page` type alias the reference declares beside
+each list method; `max_per_page` in docs.
+
+**M1b status** (2026-11-04, task 48). Acceptance 1–5 pass in TypeScript as `f13-acceptance-N`
+(task 43). Acceptance 5 says "in every target", so Python and Go hold it open
+([F22](f22-python.md), [F23](f23-go.md), phase 2). Left for M2, owner F13 ([pending work](../05-roadmap/pending-work.md) §2): the per-item
+`<Items>Page` alias and `max_per_page` in docs; a method a scheme would page but whose response is
+unwrapped (ruling T43-a); the `x-stainless-pagination-property` keys other than `purpose` on a spec
+schema; and `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field
+(`has_next_page`, or the total or page count), which is refused with `Config/NotYetHonoured` (Error)
+at the key since the M1b final fix wave (I1): the scheme still pages, and an empty page stops it, so
+the SDK never requests forever.
 
 ---
 

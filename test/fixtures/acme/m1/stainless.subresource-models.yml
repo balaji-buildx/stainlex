@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://app.stainless.com/config.schema.json
+# The acme fixture with models declared under sub-resources (M1b task 31): `account` under
+# accounts.ledgers (used by the parent accounts.retrieve), `card` three levels down under
+# accounts.ledgers.entries (used by the sibling cards resource) and `address` under $shared.
+organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }
+environments: { production: https://api.acme.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  $shared:
+    models: { address: Address }
+  accounts:
+    methods:
+      retrieve: get /accounts/{account_id}
+      list: get /accounts
+    subresources:
+      ledgers:
+        models: { account: Account }
+        methods:
+          create: post /accounts
+        subresources:
+          entries:
+            models: { card: '#/components/schemas/Card' }
+  cards:
+    methods:
+      issue: post /cards
+      retrieve: get /cards/{card_id}
+targets:
+  typescript: { package_name: acme }

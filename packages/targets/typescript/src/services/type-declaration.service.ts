@@ -1,23 +1,30 @@
 import {
   type IModelDefinition,
+  type IModelTypeReference,
   type IObjectTypeReference,
   type IParameterModel,
   type IPropertyModel,
+  isParameterRequiredInSignature,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
-  writerGlobalTypeNames,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { listParamsLocations } from '../constants/params-argument.constant.js';
+import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
+import { arrayTypeName, mapTypeName } from '../constants/reserved-type-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
+import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
+import type { ITypeDeclarationParts } from '../interfaces/i-type-declaration-parts.js';
 import type { ITypeMemberWriter } from '../interfaces/i-type-member-writer.js';
+import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
-import type { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
-import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
  * Writes the SDK model's types as TypeScript: type expressions, model interfaces and params
@@ -29,143 +36,146 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * as they are in the spec.
  *
  * F7's shapes, by the writer rule:
- * - an enum keeps M0's output, its primitive type, until F21's literal unions (M1b; a ruling);
- * - a constant is its literal type (`'model'`);
- * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`;
- * - a union, an `allOf` composing declared models, a part no object can merge (`unmergedTypes`) and
- *   properties beside `additionalProperties` (D41) are never widened to `unknown` or emptied:
- *   `TypeShapeService` lists them for `UnwritableShapeFinderService`, and a
- *   target with any is not written. The writing methods guard against them with
- *   `UnwritableSdkModelException` only where they could not go on.
+ * - an enum is a union of its members' literals (`'end_turn' | 'max_tokens'`) and a constant is its
+ *   literal type (`'model'`), both written by `LiteralTypeService`;
+ * - a declared model that is an enum, a constant, a primitive or an array is a type alias
+ *   (`export type StopReason = …;`);
+ * - an object with no properties and `additionalProperties` is a map, `Record<string, T>`; a declared
+ *   map model is an interface of only the index signature;
+ * - properties beside `additionalProperties` (D41) are the properties and then an index signature
+ *   (`[k: string]: T`), written by `IndexSignatureService` and widened so it compiles under `strict`;
+ *   `additionalProperties: false` writes none;
+ * - an `allOf` composing declared models, and a part no object can merge (`unmergedTypes`), are
+ *   written by `ComposedTypeService`: `interface X extends A, B` for a model whose composed models
+ *   are all interfaces, else `A & B & { … } & (U)`;
  *
- * F8's carried fields, by the same rule: an `x-stainless-empty-object` object (F19) is listed too.
- * The Go, Terraform and pagination fields change nothing here.
+ * A model with a `param_model` is written as its params model in a request position (F7, F21), so
+ * every writing method takes the scope that says where the type is written
+ * (`TypePositionService`); a declared model is written as its spec authors it, in a response scope.
+ *
+ * An `x-stainless-empty-object` object is an interface of no properties, named like any nested type
+ * (F19). The Go, Terraform and pagination fields change nothing here.
  */
-export class TypeDeclarationService implements ITypeMemberWriter {
+export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer {
   /**
-   * @param typeScriptNamingService - writes wire names as property keys.
-   * @param nestedTypeDeclarationService - declares the namespaces of nested types.
+   * @param parts - the services that write each kind of type, and name the model a reference is
+   *   written as.
    */
-  constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly nestedTypeDeclarationService: NestedTypeDeclarationService,
-  ) {}
+  constructor(private readonly parts: ITypeDeclarationParts) {}
 
   /**
    * Writes a type reference as a TypeScript type expression.
    *
    * @param reference - the type to write.
+   * @param scope - where the type is written, which says what a model is written as.
    * @returns the expression, for example `string`, `Account | null` or `Array<string>`.
-   * @throws UnwritableSdkModelException for a union, which `TypeShapeService.listTypeShapes` lists
-   *   first.
    */
-  renderType(reference: TypeReference): string {
-    const type = this.renderNonNullableType(reference);
+  renderType(reference: TypeReference, scope: ITypeScope): string {
+    const type = this.renderNonNullableType(reference, scope);
     return reference.isNullable ? `${type} | null` : type;
   }
 
   /**
-   * Lists the declared models a type reference uses, so the file using it can import them.
-   *
-   * @param reference - the type to search.
-   * @returns the model names, in the order they appear, possibly repeated.
-   */
-  listModelNames(reference: TypeReference): string[] {
-    switch (reference.kind) {
-      case TypeReferenceKind.primitive:
-        return [];
-      case TypeReferenceKind.model:
-        return [reference.name];
-      case TypeReferenceKind.array:
-        return this.listModelNames(reference.items);
-      case TypeReferenceKind.object:
-        return this.listObjectModelNames(reference);
-      case TypeReferenceKind.union:
-        return reference.variants.flatMap((variant) => this.listModelNames(variant.type));
-      case TypeReferenceKind.enum:
-      case TypeReferenceKind.constant:
-        return [];
-    }
-  }
-
-  /**
-   * Lists the declared models an inline object uses: those it composes, then its properties' and
-   * its extra properties'.
-   */
-  private listObjectModelNames(reference: IObjectTypeReference): string[] {
-    return [
-      ...reference.composedModels.map(({ name }) => name),
-      ...reference.properties.flatMap((property) => this.listModelNames(property.type)),
-      ...(reference.additionalProperties === null
-        ? []
-        : this.listModelNames(reference.additionalProperties)),
-    ];
-  }
-
-  /**
-   * Writes a constant's value as a TypeScript literal: a string single-quoted, as the formatter
-   * would write it.
-   *
-   * @param value - the constant's value.
-   * @returns the literal, for example `'model'`, `3` or `true`.
-   */
-  renderLiteral(value: string | number | boolean): string {
-    return typeof value === 'string' ? `'${value.replace(/[\\']/g, '\\$&')}'` : String(value);
-  }
-
-  /**
-   * Declares a model: an exported interface of its properties, or a type alias of the model an alias
-   * model re-exports. A deprecated model's doc comment carries `@deprecated` and its message.
+   * Declares a model: an exported interface of its properties, a type alias of the model an alias
+   * model re-exports, or a type alias of its enum, constant, primitive or array type. A deprecated
+   * model's doc comment carries `@deprecated` and its message. A model composing declared models
+   * extends them when they are all interfaces, else it is a type alias of the intersection.
    *
    * @param model - the declared model.
+   * @param scope - a response scope: a model is written as its spec authors it. Holds every declared
+   *   model of the SDK model, which says what an interface can extend.
    * @returns the declaration, one member per property in spec order.
-   * @throws UnwritableSdkModelException for a model whose schema is not an object, which the
-   *   unwritable-shape finder lists first.
+   * @throws UnwritableSdkModelException for a `nonObjectType` that is an inline object, which
+   *   `ModelDefinitionService` never builds.
    */
-  buildModelDeclaration(model: IModelDefinition): ITypeScriptDeclaration {
-    const docComment = this.buildModelDocComment(model);
-    if (model.aliasOf !== null) {
-      return {
-        ...this.buildInterface(model.name, docComment, []),
-        kind: TypeScriptDeclarationKind.typeAlias,
-        initializer: model.aliasOf,
-      };
-    }
-    if (model.nonObjectType !== null) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `model ${model.name}`,
-        `its schema is a ${model.nonObjectType.kind}, not an object`,
-      );
-    }
-    return this.buildInterface(
-      model.name,
-      docComment,
-      model.properties.map((property) => this.buildPropertyMember(property)),
+  buildModelDeclaration(model: IModelDefinition, scope: ITypeScope): ITypeScriptDeclaration {
+    const docComment = this.parts.sourceFileRendererService.buildDocComment(
+      model.description,
+      model.deprecation,
     );
+    const { aliasOf, nonObjectType } = model;
+    if (aliasOf !== null) {
+      return this.buildTypeAlias(model.name, docComment, aliasOf);
+    }
+    if (nonObjectType !== null) {
+      if (!this.isTypeAliasType(nonObjectType)) {
+        throw new UnwritableSdkModelException(
+          typescriptTarget,
+          `model ${model.name}`,
+          'its non-object type is an inline object, which no model definition holds',
+        );
+      }
+      return this.buildTypeAlias(model.name, docComment, this.renderType(nonObjectType, scope));
+    }
+    return this.buildObjectDeclaration(model.name, docComment, model, scope);
+  }
+
+  /**
+   * Declares an object that may compose declared models: an interface with the models as its
+   * `extends`, or a type alias of the intersection when an interface cannot extend them.
+   */
+  private buildObjectDeclaration(
+    name: string,
+    docComment: string | null,
+    source: IComposedTypeSource,
+    scope: ITypeScope,
+  ): ITypeScriptDeclaration {
+    const heritage = this.parts.composedTypeService.buildHeritage(source, scope);
+    if (this.isComposed(source) && heritage === null) {
+      return this.buildTypeAlias(name, docComment, this.renderComposedObject(source, scope));
+    }
+    return { ...this.buildInterface(name, docComment, this.buildMembers(source, scope)), heritage };
+  }
+
+  /**
+   * Whether a declared model whose schema is not an object is written as a type alias: an enum, a
+   * constant, a primitive, an array, a union, or another model. A schema that collapses to another
+   * declared model (a lone `allOf` part, or an `anyOf` of the model and `null`) is written
+   * `export type OnlyCard = Card` (M1b task 48), one rule for both. Stainless's form is UNCONFIRMED
+   * (D38, open question Q33). For it: the published Anthropic SDK writes a config alias model so
+   * (`MessageStreamEvent = RawMessageStreamEvent`), and only an alias carries `| null`. Against it,
+   * for the lone `allOf`: an `allOf` with a model entry is observed as `interface X extends Model`
+   * (TypeScript output observed; Q28), so `interface OnlyCard extends Card {}` is the other candidate,
+   * for the user to choose.
+   *
+   * @param type - the model's `nonObjectType`.
+   * @returns `true` for a type alias: every kind but an inline object.
+   */
+  isTypeAliasType(type: TypeReference): boolean {
+    return type.kind !== TypeReferenceKind.object;
   }
 
   /**
    * Declares a method's response type under its inferred name: an interface for an object with
-   * named properties only, else a type alias of the type.
+   * named properties only, else a type alias of the type. An object composing models or holding a
+   * part no object can merge is a type alias of the intersection.
    *
    * @param name - the inferred name, for example `AccountListResponse`.
    * @param type - the response type, which is not a model.
+   * @param scope - a response scope: a model is written as its own name.
    * @returns the declaration.
    */
-  buildResponseDeclaration(name: string, type: TypeReference): ITypeScriptDeclaration {
-    if (this.isInterfaceResponse(type)) {
-      return this.buildInterface(
-        name,
-        null,
-        type.properties.map((property) => this.buildPropertyMember(property)),
-      );
+  buildResponseDeclaration(
+    name: string,
+    type: TypeReference,
+    scope: ITypeScope,
+  ): ITypeScriptDeclaration {
+    if (type.kind === TypeReferenceKind.object && this.isComposed(type)) {
+      const nullable = type.isNullable ? ' | null' : '';
+      const composed = this.renderComposedObject(type, scope);
+      return this.buildTypeAlias(name, null, `${composed}${nullable}`);
     }
-    return {
-      ...this.buildInterface(name, null, []),
-      kind: TypeScriptDeclarationKind.typeAlias,
-      initializer: this.renderType(type),
-    };
+    if (this.isInterfaceResponse(type)) {
+      return this.buildInterface(name, null, this.buildMembers(type, scope));
+    }
+    return this.buildTypeAlias(name, null, this.renderType(type, scope));
+  }
+
+  /** Whether a type composes declared models or holds a part no object can merge. */
+  private isComposed(
+    source: Pick<IComposedTypeSource, 'composedModels' | 'unmergedTypes'>,
+  ): boolean {
+    return source.composedModels.length > 0 || source.unmergedTypes.length > 0;
   }
 
   /**
@@ -174,63 +184,116 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    * `AccountCreateParams.Address` (F7).
    *
    * @param rootName - the named type, for example `AccountCreateParams`.
-   * @param properties - its properties, whose named inline objects are declared, at every depth.
-   * @returns the namespace, or nothing when no property holds a named object. A nested object an
+   * @param holders - the properties, or the union, whose named inline objects are declared, at every
+   *   depth.
+   * @param scope - where the named type is written: its nested types' members are written in it.
+   * @returns the namespace, or nothing when none holds a named object. A nested object an
    *   interface cannot hold, or one named like a model it uses, is listed by
    *   `TypeShapeService.listNestedShapes` first.
    */
   buildNestedNamespaces(
     rootName: string,
-    properties: readonly IPropertyModel[],
+    holders: readonly INestedTypeHolder[],
+    scope: ITypeScope,
   ): ITypeScriptDeclaration[] {
-    return this.nestedTypeDeclarationService.buildNestedNamespaces(rootName, properties, this);
+    return this.parts.nestedTypeDeclarationService.buildNestedNamespaces(
+      rootName,
+      holders,
+      scope,
+      this,
+    );
   }
 
   /**
-   * Whether the caller must pass a parameter: it is required on the wire, or soft-required, which
-   * the signature requires without the wire enforcing it (F6). The one rule every params field,
-   * params argument and generated test follows.
+   * Reads a method's response type as what holds the inline objects its namespace declares: an
+   * object's properties, a union itself (its inline object variants are nested types), or an array
+   * itself (its inline item is the nested `<Response>Item`).
    *
-   * @param parameter - the parameter.
-   * @returns whether the signature requires it.
+   * @param responseType - the response type.
+   * @param specPointer - the method's pointer, which locates a union's findings.
+   * @returns the holders; none for any other type.
    */
-  isRequiredInSignature(parameter: IParameterModel): boolean {
-    return parameter.isRequired || parameter.isSoftRequired;
+  toResponseHolders(
+    responseType: TypeReference,
+    specPointer: string | null,
+  ): readonly INestedTypeHolder[] {
+    if (
+      responseType.kind === TypeReferenceKind.union ||
+      responseType.kind === TypeReferenceKind.array
+    ) {
+      return [{ type: responseType, specPointer }];
+    }
+    return responseType.kind === TypeReferenceKind.object ? responseType.properties : [];
   }
 
   /**
-   * Declares a method's params type as an exported interface.
+   * Whether a method whose body composes declared models has a required field among theirs, so its
+   * params argument cannot be left out.
+   *
+   * @param composedModels - the models, `IMethodModel.paramsComposedModels`.
+   * @param scope - a request scope: a composed model with a params model counts as that model.
+   * @returns `true` when one of their fields is required.
+   */
+  hasRequiredComposedProperty(
+    composedModels: readonly IModelTypeReference[],
+    scope: ITypeScope,
+  ): boolean {
+    return this.parts.composedTypeService.hasRequiredProperty({ composedModels }, scope);
+  }
+
+  /**
+   * Declares a method's params type as an exported interface, extending the models its body
+   * composes, or as a type alias of the intersection when an interface cannot extend them.
    *
    * @param name - the params type's name, for example `AccountCreateParams`.
    * @param parameters - the parameters it holds: every non-positional one, in SDK model order. A
    *   soft-required one is a required field (F6).
-   * @returns the interface declaration.
+   * @param composedModels - the models the body composes, `IMethodModel.paramsComposedModels`.
+   * @param scope - a request scope: a model with a params model is written as it. Holds every
+   *   declared model of the SDK model, which says what an interface can extend.
+   * @returns the declaration.
    */
   buildParamsDeclaration(
     name: string,
     parameters: readonly IParameterModel[],
+    composedModels: readonly IModelTypeReference[],
+    scope: ITypeScope,
   ): ITypeScriptDeclaration {
-    const members = this.toParamsProperties(parameters).map((property) =>
-      this.buildPropertyMember(property),
-    );
-    return this.buildInterface(name, null, members);
+    const source = {
+      properties: this.toParamsProperties(
+        parameters,
+        listParamsLocations(parameters, composedModels).length > 1,
+      ),
+      additionalProperties: null,
+      isClosed: false,
+      composedModels,
+      unmergedTypes: [],
+      objectConstraints: null,
+    };
+    return this.buildObjectDeclaration(name, null, source, scope);
   }
 
   /**
-   * Reads a params type's fields as the properties of its interface: each required when the
-   * signature requires it (`isRequiredInSignature`), undocumented, with no Terraform data.
+   * Reads a params type's fields as the properties of its interface: each keyed by the name the SDK
+   * gives it, required when the signature requires it (`isParameterRequiredInSignature`),
+   * undocumented but for its deprecation, with no Terraform data.
    *
    * @param parameters - the non-positional parameters, in SDK model order.
+   * @param isMixed - whether the params object mixes locations (`listParamsLocations`), so each
+   *   field's doc comment says where it travels.
    * @returns one property per parameter, in the same order.
    */
-  toParamsProperties(parameters: readonly IParameterModel[]): IPropertyModel[] {
+  toParamsProperties(parameters: readonly IParameterModel[], isMixed = false): IPropertyModel[] {
     return parameters.map((parameter) => ({
-      wireName: parameter.wireName,
+      wireName: parameter.name,
       specPointer: parameter.specPointer,
       type: parameter.type,
-      isRequired: this.isRequiredInSignature(parameter),
-      description: null,
+      isRequired: isParameterRequiredInSignature(parameter),
+      isReadOnly: false,
+      description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
       paginationPurpose: parameter.paginationPurpose,
+      deprecation: parameter.deprecation,
+      excludedTargets: parameter.excludedTargets,
       terraform: null,
     }));
   }
@@ -238,26 +301,23 @@ export class TypeDeclarationService implements ITypeMemberWriter {
   /**
    * Writes a type expression without its `| null`.
    */
-  private renderNonNullableType(reference: TypeReference): string {
+  private renderNonNullableType(reference: TypeReference, scope: ITypeScope): string {
+    const { literalTypeService, typePositionService } = this.parts;
     switch (reference.kind) {
       case TypeReferenceKind.primitive:
         return this.renderPrimitive(reference.primitive);
       case TypeReferenceKind.model:
-        return reference.name;
+        return typePositionService.resolveModelName(reference.name, scope);
       case TypeReferenceKind.array:
-        return `${writerGlobalTypeNames.array}<${this.renderType(reference.items)}>`;
+        return `${typePositionService.qualifyGlobalName(arrayTypeName, scope)}<${this.renderType(reference.items, scope)}>`;
       case TypeReferenceKind.object:
-        return this.renderObjectReference(reference);
+        return this.renderObjectReference(reference, scope);
       case TypeReferenceKind.enum:
-        return this.renderPrimitive(reference.primitive);
+        return literalTypeService.renderEnum(reference);
       case TypeReferenceKind.constant:
-        return this.renderLiteral(reference.value);
+        return literalTypeService.renderConstant(reference);
       case TypeReferenceKind.union:
-        throw new UnwritableSdkModelException(
-          typescriptTarget,
-          `a union of ${reference.variants.map(({ name }) => name).join(', ')}`,
-          'union types are listed by TypeShapeService.listTypeShapes',
-        );
+        return literalTypeService.renderUnion(reference, this, scope);
     }
   }
 
@@ -265,27 +325,48 @@ export class TypeDeclarationService implements ITypeMemberWriter {
    * Writes an object: by its nested name when it has one (`AccountCreateParams.Address`), else
    * inline.
    */
-  private renderObjectReference(reference: IObjectTypeReference): string {
+  private renderObjectReference(reference: IObjectTypeReference, scope: ITypeScope): string {
     const { nestedName } = reference;
     return nestedName === null
-      ? this.renderObject(reference)
+      ? this.renderObject(reference, scope)
       : [...nestedName.parentNames, nestedName.name].join('.');
   }
 
   /**
-   * Writes an inline object: its properties, or a map when it has only `additionalProperties`.
+   * Writes an inline object: its properties and their index signature, a map when it has only
+   * `additionalProperties`, or the intersection when it composes declared models or holds a part no
+   * object can merge.
    */
-  private renderObject(reference: IObjectTypeReference): string {
-    const { properties, additionalProperties } = reference;
-    if (additionalProperties !== null) {
-      return `${writerGlobalTypeNames.map}<string, ${this.renderType(additionalProperties)}>`;
+  private renderObject(reference: IObjectTypeReference, scope: ITypeScope): string {
+    const { additionalProperties } = reference;
+    if (additionalProperties !== null && this.parts.indexSignatureService.isMap(reference)) {
+      return `${this.parts.typePositionService.qualifyGlobalName(mapTypeName, scope)}<string, ${this.renderType(additionalProperties, scope)}>`;
     }
-    return `{ ${properties.map((property) => this.buildPropertyMember(property).code).join(' ')} }`;
+    return this.parts.composedTypeService.renderComposed(
+      reference,
+      this.renderProperties(reference, scope),
+      this,
+      scope,
+    );
+  }
+
+  /** {@inheritDoc ITypeMemberWriter.renderComposedObject} */
+  renderComposedObject(source: IComposedTypeSource, scope: ITypeScope): string {
+    const members = this.parts.nestedTypeDeclarationService.renderMembers(source, scope, this);
+    return this.parts.composedTypeService.renderComposed(source, `{\n${members}\n}`, this, scope);
+  }
+
+  /** Writes properties as an object type: `{ id: string; name?: string; [k: string]: string; }`. */
+  private renderProperties(source: IComposedTypeSource, scope: ITypeScope): string {
+    return `{ ${this.buildMembers(source, scope)
+      .map(({ code }) => code)
+      .join(' ')} }`;
   }
 
   /**
    * Whether a response type is declared as an interface of its properties: a non-nullable object
-   * with no `additionalProperties`; any other is a type alias.
+   * that is not a map, composing no model and holding no part no object can merge; any other is a
+   * type alias.
    *
    * @param type - the response type.
    * @returns `true` for an interface.
@@ -294,14 +375,16 @@ export class TypeDeclarationService implements ITypeMemberWriter {
     return (
       type.kind === TypeReferenceKind.object &&
       !type.isNullable &&
-      type.additionalProperties === null
+      !this.parts.indexSignatureService.isMap(type) &&
+      type.composedModels.length === 0 &&
+      type.unmergedTypes.length === 0
     );
   }
 
   /**
    * Writes a scalar as its TypeScript type. JSON has one number type, so integers are `number`.
    */
-  private renderPrimitive(primitive: PrimitiveKind): string {
+  renderPrimitive(primitive: PrimitiveKind): string {
     switch (primitive) {
       case PrimitiveKind.string:
         return 'string';
@@ -316,25 +399,50 @@ export class TypeDeclarationService implements ITypeMemberWriter {
   }
 
   /** {@inheritDoc ITypeMemberWriter.buildPropertyMember} */
-  buildPropertyMember(property: IPropertyModel): ITypeScriptMember {
-    const key = this.typeScriptNamingService.toPropertyKey(property.wireName);
+  buildPropertyMember(property: IPropertyModel, scope: ITypeScope): ITypeScriptMember {
+    const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
     const optionalMarker = property.isRequired ? '' : '?';
     return {
-      docComment: property.description,
-      code: `${key}${optionalMarker}: ${this.renderType(property.type)};`,
+      docComment: this.parts.sourceFileRendererService.buildDocComment(
+        property.description,
+        property.deprecation,
+      ),
+      code: `${key}${optionalMarker}: ${this.renderType(property.type, scope)};`,
     };
   }
 
+  /** {@inheritDoc ITypeMemberWriter.buildMembers} */
+  buildMembers(source: IComposedTypeSource, scope: ITypeScope): ITypeScriptMember[] {
+    const { additionalProperties } = source;
+    const { composedTypeService, indexSignatureService } = this.parts;
+    return [
+      ...source.properties.map((property) => this.buildPropertyMember(property, scope)),
+      ...(additionalProperties === null
+        ? []
+        : [
+            indexSignatureService.buildIndexSignature(
+              additionalProperties,
+              scope,
+              composedTypeService.listPartMembers(source, scope),
+              this,
+            ),
+          ]),
+    ];
+  }
+
   /**
-   * Writes a model's doc comment: its description, then `@deprecated` with any message.
+   * Builds an exported type alias declaration.
    */
-  private buildModelDocComment(model: IModelDefinition): string | null {
-    if (model.deprecation === null) {
-      return model.description;
-    }
-    const deprecated =
-      model.deprecation === '' ? '@deprecated' : `@deprecated ${model.deprecation}`;
-    return model.description === null ? deprecated : `${model.description}\n\n${deprecated}`;
+  private buildTypeAlias(
+    name: string,
+    docComment: string | null,
+    initializer: string,
+  ): ITypeScriptDeclaration {
+    return {
+      ...this.buildInterface(name, docComment, []),
+      kind: TypeScriptDeclarationKind.typeAlias,
+      initializer,
+    };
   }
 
   /**

@@ -14,6 +14,7 @@ import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definitio
 // prettier-ignore
 export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Config/NotYetHonoured', allowedSeverities: [DiagnosticSeverity.note, DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F2' },
+  { code: 'Config/KeyNotApplicable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
   { code: 'Config/DiscoveryStep', allowedSeverities: [DiagnosticSeverity.note], owner: 'F2' },
   { code: 'Config/UndocumentedKey', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F2' },
   { code: 'Config/WorkspaceFileShadowed', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F2' },
@@ -41,6 +42,9 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'OAS/ExtensionOverriddenByConfig', allowedSeverities: [DiagnosticSeverity.note], owner: 'F8' },
   { code: 'Unsupported/EmptyAdditionalProperties', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F1' },
   { code: 'Unsupported/PropertyNames', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F1' },
+  { code: 'Unsupported/NotKeyword', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F35' },
+  { code: 'Schema/SiblingKeywordNotApplied', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F7' },
+  { code: 'Schema/KeywordIgnoredForType', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F7' },
   { code: 'Schema/NormalizerV1Difference', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F7' },
   { code: 'Config/SchemaViolation', allowedSeverities: [DiagnosticSeverity.error], owner: 'F2' },
   { code: 'Config/DuplicateKey', allowedSeverities: [DiagnosticSeverity.error], owner: 'F2' },
@@ -68,4 +72,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Unsupported/ConstantNotEmitted', allowedSeverities: [DiagnosticSeverity.note], owner: 'F7' },
   { code: 'Method/RequestBodyWithoutContent', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
   { code: 'Response/OnlyDefaultResponse', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
+  { code: 'Parameter/StyleNotHonoured', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F19' },
+  { code: 'Build/TestsSkipped', allowedSeverities: [DiagnosticSeverity.note], owner: 'F42' },
+  { code: 'Test/ValueOmitted', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F35' },
 ];

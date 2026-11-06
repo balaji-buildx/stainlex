@@ -7,42 +7,41 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * @remarks
  * Declared once, so every `Unsupported/NotYetWritten` of one kind names the same owner. An owner the
  * plan does not pin (the HTTP verbs, the media types, the layout collisions, the client member
- * collisions, a `$ref` the SDK model cannot follow) is the closest feature page's, UNCONFIRMED
- * (D38).
+ * collisions, a type nested past `typeNestingLimit`) is the
+ * closest feature page's, UNCONFIRMED (D38).
  */
 const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
-  [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (M1b)',
-  [UnwritableShapeKind.unresolvedReference]: 'F1 (M1b)',
+  [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (M2)',
   [UnwritableShapeKind.httpMethod]: 'F21 (M2)',
   [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M2)',
   [UnwritableShapeKind.nonJsonResponse]: 'F14, F15 (M2)',
-  [UnwritableShapeKind.sentDefault]: 'F19 (M1b)',
-  [UnwritableShapeKind.excludedMediaType]: 'F8 (M1b)',
-  [UnwritableShapeKind.namingOverride]: 'F7 (M1b)',
-  [UnwritableShapeKind.wholeBodyParameter]: 'F19 (M1b)',
-  [UnwritableShapeKind.requiredConstant]: 'F19 (M1b)',
-  [UnwritableShapeKind.positionalOutsidePath]: 'F6, F21 (M1b)',
-  [UnwritableShapeKind.nonPositionalPathParameter]: 'F6, F21 (M1b)',
-  [UnwritableShapeKind.paramsLocation]: 'F19 (M1b)',
-  [UnwritableShapeKind.unnamedParams]: 'F7 (M1b)',
-  [UnwritableShapeKind.union]: 'F21 (M1b)',
-  [UnwritableShapeKind.emptyObject]: 'F19 (M1b)',
-  [UnwritableShapeKind.intersection]: 'F21 (M1b)',
-  [UnwritableShapeKind.composition]: 'F21 (M1b)',
-  [UnwritableShapeKind.propertiesWithAdditionalProperties]: 'F7 (M1b)',
-  [UnwritableShapeKind.paramsModel]: 'F21 (M1b)',
-  [UnwritableShapeKind.nonObjectModel]: 'F21 (M1b)',
-  [UnwritableShapeKind.arraySuffix]: 'F21 (M1b)',
+  [UnwritableShapeKind.excludedMediaType]: 'F15 (M2)',
+  [UnwritableShapeKind.excludedResponseMediaType]: 'F15 (M2)',
+  [UnwritableShapeKind.namingOverride]: 'F7 (M2)',
+  [UnwritableShapeKind.paramsLocation]: 'F10, F19 (M2)',
+  [UnwritableShapeKind.unsafeLocalName]: 'F21 (M2)',
+  [UnwritableShapeKind.duplicateParamsField]: 'F21 (M2)',
+  [UnwritableShapeKind.intersection]: 'F21 (M2)',
+  [UnwritableShapeKind.indexSignatureConflict]: 'F21 (M2)',
+  [UnwritableShapeKind.aliasCycle]: 'F21 (M2)',
   [UnwritableShapeKind.hiddenModel]: 'F21 (M2)',
   [UnwritableShapeKind.excludedModelUsed]: 'F21 (M2)',
+  [UnwritableShapeKind.contentSerialisedParameter]: 'F19 (M2)',
+  [UnwritableShapeKind.pathParameterType]: 'F19 (M2)',
   [UnwritableShapeKind.customResource]: 'F37 (phase 2)',
   [UnwritableShapeKind.filePathCollision]: 'F21 (M2)',
   [UnwritableShapeKind.clientMemberCollision]: 'F21 (M2)',
-  [UnwritableShapeKind.securityScheme]: 'F11 (M1b)',
-  [UnwritableShapeKind.multipleSecuritySchemes]: 'F11 (M1b)',
-  [UnwritableShapeKind.authKeyword]: 'F11 (M1b)',
+  [UnwritableShapeKind.unsupportedSecurityScheme]: 'F11 (M2)',
+  [UnwritableShapeKind.misplacedAuthKey]: 'F11 (M2)',
+  [UnwritableShapeKind.missingCredentialOption]: 'F11 (M2)',
+  [UnwritableShapeKind.multipleSecuritySchemes]: 'F11 (M2)',
+  [UnwritableShapeKind.duplicateAuthHeader]: 'F11 (M2)',
   [UnwritableShapeKind.noEnvironment]: 'F10 (M2)',
   [UnwritableShapeKind.noPackageName]: 'F34 (M2)',
+  [UnwritableShapeKind.nestingDepth]: 'F21 (M2)',
+  [UnwritableShapeKind.unsatisfiableComposition]: 'F35 (M2)',
+  [UnwritableShapeKind.emptyUnion]: 'F7 (M2)',
+  [UnwritableShapeKind.testValue]: 'F35 (M2)',
 };
 
 /**

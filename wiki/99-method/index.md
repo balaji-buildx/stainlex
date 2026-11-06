@@ -16,7 +16,7 @@ for it is here.
 |---|---|
 | [Research method](research-method.md) | Sources in order of authority, the three research rounds, the rules every researcher followed, and the known limits. |
 | [Coverage](coverage.md) | Proof that every documented Stainless key, extension, target and workflow feature maps to a reference page, a stainlex feature and a migration row, and the gaps that remain. |
-| [`raw/`](#the-raw-evidence) | Eight research records. Immutable. |
+| [`raw/`](#the-raw-evidence) | Nine research records. Immutable. |
 
 ---
 
@@ -36,3 +36,4 @@ for it is here.
 | [06-spec-targets-workflow-research.md](raw/06-spec-targets-workflow-research.md) | 2 | Research behind F20–F46: per-language targets, artefacts, workflow and platform |
 | [07-reference-research.md](raw/07-reference-research.md) | 2 | Research behind the Stainless reference, including the **machine config schema recovered from a 2026-05-17 Wayback capture** |
 | [08-migration-research.md](raw/08-migration-research.md) | 2 | Research behind migration: export, repo adoption on real Stainless repos, publishing handover |
+| [09-m1b-research.md](raw/09-m1b-research.md) | M1b | Research behind the M1b unknowns (Task 25, D38): the 19 rows Q11–Q29, from the live Stainless docs and public generated SDKs, with every dead end |

@@ -1,13 +1,15 @@
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
 import { primitiveKindBySchemaType } from '../constants/primitive-kind-by-schema-type.constant.js';
+import { fieldKeywords } from '../constants/schema-shape.constant.js';
 import { schemaTypingKeys } from '../constants/schema-typing-keys.constant.js';
+import { readValueConstraints } from '../constants/value-constraint-read.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IPrimitiveTypeReference } from '../interfaces/i-primitive-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
-import type { IValueConstraintsModel } from '../interfaces/i-value-constraints-model.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 
 /**
@@ -17,6 +19,8 @@ import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
  * @remarks
  * - A multi-type schema (`[integer, number]`) stays `unknown`.
  * - A schema with no type information at all is `unknown` with `Schema/ObjectHasNoProperties`.
+ * - Fields beside `type: string` (`properties`, `additionalProperties`) are ignored, each with
+ *   `Schema/KeywordIgnoredForType` (T18).
  * - A 3.1 numeric `exclusiveMinimum` is the bound itself and wins over `minimum`; a 3.0 boolean
  *   only marks `minimum` exclusive.
  */
@@ -53,13 +57,43 @@ export class PrimitiveModelService {
       }
       return this.toUnknown(isNullable);
     }
+    this.reportIgnoredFields(schema, context, walk.jsonPointer);
     return {
       kind: TypeReferenceKind.primitive,
       primitive,
       format: schema.format ?? null,
-      constraints: this.buildConstraints(schema),
+      constraints: readValueConstraints(schema),
       isNullable,
+      isRecursionCut: false,
     };
+  }
+
+  /**
+   * Reports each field keyword of a schema typed as a scalar as ignored: the schema follows its
+   * `type` (T18, ruling 2026-11-06). Only `type: string` reaches here with fields, because
+   * `isObjectSchema` types any other schema with fields as an object.
+   *
+   * @param schema - the schema, typed as a scalar.
+   * @param context - the spec, the collector and the findings already raised.
+   * @param jsonPointer - the schema's pointer; each finding sits at its keyword below it, so one
+   *   schema raises one finding per ignored keyword (D5 review I1).
+   * @remarks
+   * Stainless's handling of such a schema is UNCONFIRMED.
+   */
+  private reportIgnoredFields(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    jsonPointer: string,
+  ): void {
+    for (const keyword of fieldKeywords.filter((key) => schema[key] !== undefined)) {
+      this.schemaDiagnosticService.report(context, {
+        code: 'Schema/KeywordIgnoredForType',
+        severity: DiagnosticSeverity.warning,
+        message: `\`${keyword}\` is ignored because the schema's type is \`${String(schema.type)}\`.`,
+        jsonPointer: `${jsonPointer}/${keyword}`,
+        fix: `Remove ${keyword}, or set type: object if the value is an object.`,
+      });
+    }
   }
 
   /**
@@ -75,44 +109,18 @@ export class PrimitiveModelService {
       format: null,
       constraints: null,
       isNullable,
+      isRecursionCut: false,
     };
   }
 
   /**
-   * Reads a scalar's bounds, lengths and pattern into one form.
+   * Builds the `unknown` a recursive schema that is not a model is cut to, where it recurs
+   * (ruling D1-a).
    *
-   * @returns the constraints, or `null` when the schema states none.
+   * @param isNullable - whether `null` is also a valid value.
+   * @returns `unknown`, with no format and no constraints, marked `isRecursionCut`.
    */
-  private buildConstraints(schema: IOpenApiSchema): IValueConstraintsModel | null {
-    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength } = schema;
-    const stated = [minimum, maximum, exclusiveMinimum, exclusiveMaximum, minLength, maxLength];
-    if (stated.every((value) => value === undefined) && schema.pattern === undefined) {
-      return null;
-    }
-    return {
-      minimum: this.readBound(minimum, exclusiveMinimum),
-      maximum: this.readBound(maximum, exclusiveMaximum),
-      isMinimumExclusive: this.isExclusive(exclusiveMinimum),
-      isMaximumExclusive: this.isExclusive(exclusiveMaximum),
-      minLength: minLength ?? null,
-      maxLength: maxLength ?? null,
-      pattern: schema.pattern ?? null,
-    };
-  }
-
-  /**
-   * Reads a numeric bound: a 3.1 numeric `exclusiveMinimum` is the bound itself and wins over
-   * `minimum`; a 3.0 boolean only marks `minimum` exclusive.
-   */
-  private readBound(
-    inclusive: number | undefined,
-    exclusive: boolean | number | undefined,
-  ): number | null {
-    return typeof exclusive === 'number' ? exclusive : (inclusive ?? null);
-  }
-
-  /** Whether a bound is exclusive: a 3.1 number, or a 3.0 `true`. */
-  private isExclusive(exclusive: boolean | number | undefined): boolean {
-    return exclusive !== undefined && exclusive !== false;
+  toRecursionCut(isNullable: boolean): IPrimitiveTypeReference {
+    return { ...this.toUnknown(isNullable), isRecursionCut: true };
   }
 }

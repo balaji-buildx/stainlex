@@ -1,0 +1,246 @@
+import {
+  type IArrayTypeReference,
+  type IModelTypeReference,
+  type IObjectConstraintsModel,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import { TypePosition } from '../enums/type-position.enum.js';
+import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
+import type { ITestObjectValue } from '../interfaces/i-test-object-value.js';
+import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
+import type { TestValue } from '../interfaces/i-test-value.js';
+import type { ScalarMatchService } from './scalar-match.service.js';
+import type { TypePositionService } from './type-position.service.js';
+
+/**
+ * Decides whether a structured test value may satisfy a type, as the generated tests' mock server
+ * validates a request (T8b): the type, enum and constant, a string's format, pattern and lengths and
+ * a number's bounds (`ScalarMatchService`); a list's items and item counts; an object's properties,
+ * required names, extra properties and object keywords (T4, T5, T6); a model, through its
+ * definition; a union, through its variants. A `discriminator` is ignored, as Prism ignores it.
+ *
+ * @remarks
+ * The answer leans one way: `false` only when the value is certainly refused, so a value proved to
+ * match one variant of a `oneOf` alone does. Whatever cannot be judged is accepted: an `unknown`, a
+ * format of no known shape (`formatShapePatterns`), a pattern that does not compile, a model that is
+ * not found or is entered again without the value going deeper, the typed extra properties of an
+ * object that composes other parts, and a `oneOf` nested in a variant, read as an `anyOf`. A closed
+ * object (`isClosed`) refuses a property it does not declare. A
+ * `readOnly` property is not required, because the mock spec drops it from `required` (T3). A
+ * parameter is judged as the text the mock coerces (D3 I2). Stateless and deterministic (P3).
+ * Stainlex's own reading, UNCONFIRMED against Stainless and against Steady.
+ */
+export class TestValueMatchService {
+  /**
+   * @param typePositionService - names the model a reference is checked against.
+   * @param scalarMatchService - judges a scalar against a primitive, an enum or a constant.
+   */
+  constructor(
+    private readonly typePositionService: TypePositionService,
+    private readonly scalarMatchService: ScalarMatchService,
+  ) {}
+
+  /**
+   * Whether a value may satisfy a type.
+   *
+   * @param value - the value.
+   * @param type - the type.
+   * @param matchScope - where the value is written, and whether the mock coerces it.
+   * @returns `false` only when the value is certainly refused.
+   */
+  matches(value: TestValue, type: TypeReference, matchScope: ITestValueMatchScope): boolean {
+    if (value.kind === TestValueKind.ambiguous) {
+      return this.matches(value.value, type, matchScope);
+    }
+    if (value.kind === TestValueKind.scalar && value.value === null) {
+      const isUnknown =
+        type.kind === TypeReferenceKind.primitive && type.primitive === PrimitiveKind.unknown;
+      return type.isNullable || isUnknown || type.kind === TypeReferenceKind.model;
+    }
+    return this.matchesType(value, type, matchScope);
+  }
+
+  /**
+   * Whether an object value may satisfy what a composed type is made of: the object an object
+   * variant is merged into (T7).
+   *
+   * @param value - the value.
+   * @param source - the object's properties, parts and keywords.
+   * @param matchScope - where the value is written, and whether the mock coerces it.
+   * @returns `false` only when the value is certainly refused.
+   */
+  matchesSource(
+    value: TestValue,
+    source: IComposedTypeSource,
+    matchScope: ITestValueMatchScope,
+  ): boolean {
+    const inner = value.kind === TestValueKind.ambiguous ? value.value : value;
+    return this.matchesObjectValue(inner, source, matchScope);
+  }
+
+  /** Checks a value that is not `null` against a type, by the type's kind. */
+  private matchesType(
+    value: TestValue,
+    type: TypeReference,
+    matchScope: ITestValueMatchScope,
+  ): boolean {
+    switch (type.kind) {
+      case TypeReferenceKind.primitive:
+        return this.scalarMatchService.matchesPrimitive(value, type, matchScope.isCoerced);
+      case TypeReferenceKind.enum:
+      case TypeReferenceKind.constant:
+        return this.scalarMatchService.matchesLiteral(value, type, matchScope.isCoerced);
+      case TypeReferenceKind.array:
+        return this.matchesList(value, type, matchScope);
+      case TypeReferenceKind.object:
+        return this.matchesObjectValue(value, type, matchScope);
+      case TypeReferenceKind.model:
+        return this.matchesModel(value, type, matchScope);
+      case TypeReferenceKind.union:
+        return type.variants.some(({ type: variantType }) =>
+          this.matches(value, variantType, matchScope),
+        );
+    }
+  }
+
+  /** Checks a value against an object type: an object value whose entries satisfy it. */
+  private matchesObjectValue(
+    value: TestValue,
+    source: IComposedTypeSource,
+    matchScope: ITestValueMatchScope,
+  ): boolean {
+    return value.kind === TestValueKind.object && this.matchesObject(value, source, matchScope);
+  }
+
+  /** Checks a list's item count and every item. */
+  private matchesList(
+    value: TestValue,
+    type: IArrayTypeReference,
+    matchScope: ITestValueMatchScope,
+  ): boolean {
+    if (value.kind !== TestValueKind.list) {
+      return false;
+    }
+    const count = value.items.length;
+    const isCountHeld = count >= (type.minItems ?? 0) && count <= (type.maxItems ?? Infinity);
+    return isCountHeld && value.items.every((item) => this.matches(item, type.items, matchScope));
+  }
+
+  /**
+   * Checks an object's declared properties that it has, the required ones it lacks, its extra
+   * properties, its composed models and other parts, and its object keywords.
+   */
+  private matchesObject(
+    value: ITestObjectValue,
+    source: IComposedTypeSource,
+    matchScope: ITestValueMatchScope,
+  ): boolean {
+    const arePropertiesHeld = source.properties.every((property) => {
+      const entry = value.entries.find(({ wireName }) => wireName === property.wireName);
+      return entry === undefined
+        ? !property.isRequired || property.isReadOnly
+        : this.matches(entry.value, property.type, matchScope);
+    });
+    const arePartsHeld =
+      this.typePositionService
+        .resolveComposedModels(source.composedModels, matchScope.typeScope)
+        .every((model) => this.matchesModel(value, model, matchScope)) &&
+      source.unmergedTypes.every((part) => this.matches(value, part, matchScope));
+    return (
+      arePropertiesHeld &&
+      arePartsHeld &&
+      this.areExtrasHeld(value, source, matchScope) &&
+      this.areConstraintsHeld(
+        value.entries.map(({ wireName }) => wireName),
+        source.objectConstraints,
+      )
+    );
+  }
+
+  /**
+   * Checks the entries no property declares: none may be there when the object is closed (D3 I3),
+   * and each must satisfy a typed `additionalProperties`, only for an object that composes no other
+   * part, whose own properties are then all it declares.
+   */
+  private areExtrasHeld(
+    value: ITestObjectValue,
+    source: IComposedTypeSource,
+    matchScope: ITestValueMatchScope,
+  ): boolean {
+    const { additionalProperties, properties } = source;
+    const declared = properties.map(({ wireName }) => wireName);
+    const extras = value.entries.filter(({ wireName }) => !declared.includes(wireName));
+    const isOwnOnly = source.composedModels.length === 0 && source.unmergedTypes.length === 0;
+    if (source.isClosed) {
+      return extras.length === 0;
+    }
+    return (
+      additionalProperties === null ||
+      !isOwnOnly ||
+      extras.every((entry) => this.matches(entry.value, additionalProperties, matchScope))
+    );
+  }
+
+  /**
+   * Checks an object's keywords against the names it has: `minProperties` and `maxProperties`, the
+   * required names no property declares, each set of alternatives (exactly one filled for a `oneOf`,
+   * at least one for an `anyOf`) and the forbidden sets.
+   */
+  private areConstraintsHeld(
+    names: readonly string[],
+    constraints: IObjectConstraintsModel | null,
+  ): boolean {
+    if (constraints === null) {
+      return true;
+    }
+    const isFilled = (set: readonly string[]): boolean => set.every((name) => names.includes(name));
+    const { minProperties, maxProperties } = constraints;
+    const isCountHeld =
+      names.length >= (minProperties ?? 0) && names.length <= (maxProperties ?? Infinity);
+    const areAlternativesHeld = constraints.requiredAlternatives.every(
+      ({ alternatives, isExclusive }) => {
+        const filled = alternatives.filter(isFilled).length;
+        return isExclusive ? filled === 1 : filled > 0;
+      },
+    );
+    return (
+      isCountHeld &&
+      isFilled(constraints.undeclaredRequired) &&
+      areAlternativesHeld &&
+      !constraints.forbiddenSets.some(isFilled)
+    );
+  }
+
+  /**
+   * Checks a value against a declared model, as the test value fills it: the params model in a
+   * request scope, then the model as its spec authors it.
+   */
+  private matchesModel(
+    value: TestValue,
+    reference: IModelTypeReference,
+    matchScope: ITestValueMatchScope,
+  ): boolean {
+    const { typeScope, enteredModels } = matchScope;
+    const name = this.typePositionService.resolveModelName(reference.name, typeScope);
+    const definition = typeScope.definitions.get(name);
+    if (definition === undefined || enteredModels.includes(name)) {
+      return true;
+    }
+    const inside: ITestValueMatchScope = {
+      ...matchScope,
+      typeScope: this.typePositionService.changePosition(typeScope, TypePosition.response),
+      enteredModels: [...enteredModels, name],
+    };
+    if (definition.aliasOf !== null) {
+      return this.matchesModel(value, { ...reference, name: definition.aliasOf }, inside);
+    }
+    if (definition.nonObjectType !== null) {
+      return this.matches(value, definition.nonObjectType, inside);
+    }
+    return this.matchesObjectValue(value, definition, inside);
+  }
+}

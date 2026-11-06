@@ -1,0 +1,17 @@
+# Two declared models whose schemas collapse to each other: a type alias cycle (task 48 fix round 1).
+edition: 2026-05-06
+organization: { name: aliases }
+environments: { production: https://api.aliases.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ALIASES_API_KEY }
+resources:
+  cards:
+    models:
+      card: Card
+      front_card: FrontCard
+      back_card: BackCard
+    methods:
+      retrieve: get /cards/{card_id}
+targets:
+  typescript: { package_name: aliases }

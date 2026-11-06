@@ -1,6 +1,8 @@
 import type { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
+import type { INamingOverrideModel } from './i-naming-override-model.js';
 import type { INestedTypeNameModel } from './i-nested-type-name-model.js';
+import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IPropertyModel } from './i-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
@@ -23,6 +25,13 @@ export interface IObjectTypeReference {
    * for `true`, `null` when it is absent or `false`. With no `properties`, the object is a map.
    */
   additionalProperties: TypeReference | null;
+  /**
+   * Whether `additionalProperties: false` closes the object: on its own schema, or on an `allOf` entry
+   * merged into it, which closes the object to the names that entry declares and so, at least, to
+   * the names `properties` lists (D3 I3). Read so a target can tell whether a value with a property
+   * the object does not declare is refused; the written types do not change with it.
+   */
+  isClosed: boolean;
   /** The declared models an `allOf` composes into this object, in `allOf` order. */
   composedModels: readonly IModelTypeReference[];
   /**
@@ -31,6 +40,11 @@ export interface IObjectTypeReference {
    * own fields. A writer that cannot express the intersection refuses them, so none is dropped.
    */
   unmergedTypes: readonly TypeReference[];
+  /**
+   * What its schema says of its properties as a whole (`minProperties`, `not`, required names no
+   * property declares, alternative required sets), or `null` when it says none of them.
+   */
+  objectConstraints: IObjectConstraintsModel | null;
   /** Whether `null` is also a valid value. */
   isNullable: boolean;
   /**
@@ -44,4 +58,16 @@ export interface IObjectTypeReference {
    * cannot start a type.
    */
   nestedName: INestedTypeNameModel | null;
+  /**
+   * `x-stainless-typescript-use-array-suffix` on its schema: as an array's item, its nested name is
+   * the property's singular plus `Item` (`requests` gives `RequestItem`; Cloudflare's
+   * `Request.RequestItem`, erratum 33-R2). Kept for SDKs that already export such names.
+   */
+  hasArraySuffix: boolean;
+  /**
+   * The `x-stainless-naming` overrides of the schema it is typed from, in the order the spec writes
+   * them (F7, F8; erratum 33-R1). Every target's entries are carried (D31); each writer acts on its
+   * own, or refuses them. Empty for the root of a declared model's type, whose model carries them.
+   */
+  namingOverrides: readonly INamingOverrideModel[];
 }

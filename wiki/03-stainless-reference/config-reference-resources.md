@@ -171,3 +171,43 @@ resource [WS].
   [diagnostics catalogue](diagnostics-catalogue.md).
 - **Unconfirmed keys.** A method-level `cli.error_format` is mentioned in the description of
   `targets.cli.default_error_format` but is not defined. It is UNCONFIRMED.
+
+## Research of 2026-11-02 (Task 25)
+
+These findings come from the live [R] and from public generated SDKs. They were retrieved 2026-11-02;
+the raw notes are in [raw evidence 09](../99-method/raw/09-m1b-research.md), and the TypeScript shapes in
+[TypeScript output observed](typescript-output-observed.md).
+
+- **What makes a model, and the role of `deduplicate`.** Declaring a model covers only references that are
+  referentially equal to its schema, which in practice means `$ref`s to it. An equal copy that is not a
+  `$ref` becomes the model only when it is listed in `deduplicate`. Without a model, the extensions page
+  says a schema is inlined wherever it is used.
+- **`standalone_api` in TypeScript.**
+  - Isaacus sets `standalone_api: true` on `classifications.universal`. Its TypeScript SDK still writes
+    `UniversalCreateParams`: the resource's own name stays, and the ancestor is dropped, as TypeScript
+    does by default.
+  - [R]'s sentence says the flag drops every prefix. Its Go example seems to show the opposite (true
+    gives `ExternalCustomerListParams`). This is not resolved.
+  - **UNCONFIRMED:** any effect of the flag on TypeScript names.
+- **`use_namespace_in_type_names`.** When the key is absent, TypeScript does not prefix ancestors' names.
+  Go always does.
+- **`openapi_uri` queries.** JMESPath and JSONPath-plus are both valid, and a query must match exactly
+  one schema. How a JMESPath value is told apart from a JSONPath-plus value is UNCONFIRMED.
+- **`force_params_generation` and `param_model`.** What these keys mean is confirmed. Their TypeScript
+  output was not found in any public SDK, so it is UNCONFIRMED.
+  - Paired `X` and `XParam` types are common in TypeScript SDKs, but the key that produces them is
+    unknown.
+- **Links to a model declared under a sub-resource.** The cited forms are `<resource>.<model>` and
+  `$resource.$model`. Spelling a link to a sub-resource model as `<resource>.<subresource>.<model>`,
+  in an alias's `to`, a `param_model` or an `x-stainless-model` path, is UNCONFIRMED (stainlex
+  accepts it, M1b task 31).
+- **`custom: true`.** The resource's generated code is replaced by hand-written code supplied through the
+  `customer_code` key.
+- **`skip` and `only`.** One rule is documented: when both are set, `skip` is respected, and
+  `Unsupported/SkipAndOnly` [W] is raised. The diagnostic names no scope. Resources, methods and models
+  describe `skip` and `only` with the same wording, and no source gives a different rule for any of them.
+- **`paginated` and plain `list`.** The pagination guide names only the `list_` prefix as matched
+  automatically. [R] says an omitted `paginated` is decided by matching the configured pages.
+  - Real configs set `paginated: false` on methods named plain `list`, for example
+    `lightsparkdev-grid-api` and `OneBusAway-sdk-config`. That is evidence that plain `list` is matched
+    too.

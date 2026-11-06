@@ -1,10 +1,10 @@
 import type { ITargetMessageModel } from './i-target-message-model.js';
 
 /**
- * Why a resource or method is deprecated, per target (F6, `deprecated`).
+ * Why a resource, method, model or property is deprecated, per target (F6, F7, F8, `deprecated`).
  *
  * @remarks
- * A target writer marks the resource or method deprecated in its own idiom with the message
+ * A target writer marks what is deprecated in its own idiom with the message
  * `byTarget` gives for its target, else `defaultMessage`. `deprecated` written as a string is that
  * string for every target; written as a map, its `default` is `defaultMessage` and each other key is
  * one `byTarget` entry.

@@ -57,6 +57,7 @@ async function writeFixture(configName: string): Promise<readonly IOutputFile[]>
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
     },
     collector,
   );

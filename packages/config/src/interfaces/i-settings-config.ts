@@ -3,8 +3,8 @@
  *
  * @remarks
  * The schema types every documented `settings` key; this interface lists the three that
- * `EditionService` reads and the three the SDK model reads for methods (F6). `normalizer` accepts
- * `v1` and `v2` (D34).
+ * `EditionService` reads, the three the SDK model reads for methods (F6) and the one it reads for
+ * model recommendations (F7). `normalizer` accepts `v1` and `v2` (D34).
  */
 export interface ISettingsConfig {
   /** `false` opts out of per-endpoint security, which edition `2026-01-30` switches on (F11). */
@@ -22,4 +22,6 @@ export interface ISettingsConfig {
   readonly unwrap_multiproperty_response_fields?: boolean;
   /** `false`, the only valid value, makes every parameter a named argument SDK-wide (F6). */
   readonly positional_params?: false;
+  /** `true` recommends every schema that could be a model, not only repeated ones (F7). */
+  readonly suggest_all_potential_models?: boolean;
 }

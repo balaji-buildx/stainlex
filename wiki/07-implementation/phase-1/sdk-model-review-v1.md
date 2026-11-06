@@ -343,6 +343,10 @@ for ruling M45 (section 2.7).
 
 ---
 
+## Sign-off
+
+**Closed (2026-11-06).** Questions 2.2–2.6 and the "key cannot apply" code (2.7) were resolved during M1b: no `''` pointer remains, defaults are type-checked, `skip` wins everywhere (D47), subresource models are built (task 31), enums are written as unions (task 26), and `Config/KeyNotApplicable` exists (D49); `writerGlobalTypeNames` became the per-target `reservedTypeNamesByTarget` (task 32). The user accepted the remaining recommendations of 2.1 and 2.7 ([D59](../../06-decisions/decision-log-phase-1.md)).
+
 ## Related
 
 - [M1 design v1](m1-design-v1.md) §3, §9 and §11 · [M1a model plan v1](m1a-model-plan-v1.md)

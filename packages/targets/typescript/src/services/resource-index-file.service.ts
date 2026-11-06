@@ -47,13 +47,13 @@ export class ResourceIndexFileService {
       .filter(({ names }) => names.length === 1)
       .map((location) => this.buildLocationExport(resourceIndexFilePath, location, model));
     const modelOnlyExports = resourceLayoutService
-      .listModelOnlyResourceNames(model)
-      .map((resourceName) =>
+      .listModelOnlyResourcePaths(model)
+      .map((resourcePath) =>
         this.buildReExport(
           resourceIndexFilePath,
-          resourceLayoutService.toTopLevelFilePath(resourceName),
+          resourceLayoutService.toModelOnlyFilePath(resourcePath),
           resourceLayoutService
-            .listWrittenModels(resourceName, model)
+            .listWrittenModels(resourcePath, model)
             .map(({ name }) => `type ${name}`),
         ),
       );
@@ -125,10 +125,9 @@ export class ResourceIndexFileService {
     model: ISdkModel,
   ): ITypeScriptImport {
     const { resource } = location;
-    const modelNames =
-      location.names.length === 1
-        ? this.resourceLayoutService.listWrittenModels(resource.name, model).map(({ name }) => name)
-        : [];
+    const modelNames = this.resourceLayoutService
+      .listWrittenModels(location.names, model)
+      .map(({ name }) => name);
     const typeNames = [
       ...modelNames,
       ...this.resourceTypeDeclarationService.listMethodTypeNames(

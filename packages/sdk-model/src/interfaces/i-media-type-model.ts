@@ -1,5 +1,5 @@
 /**
- * One media type a method's request body may be sent as (F8).
+ * One media type a method's request body or success response may be sent as (F8).
  */
 export interface IMediaTypeModel {
   /** The media type, for example `multipart/form-data`. */

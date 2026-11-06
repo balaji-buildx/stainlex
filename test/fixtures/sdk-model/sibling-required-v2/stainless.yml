@@ -1,0 +1,14 @@
+# A body whose items are a lone allOf of a shared type with a required beside it, and a union of shared types with one (T2, D2 I4), under normalizer V2.
+edition: 2026-05-06
+organization: { name: testvalues }
+environments: { production: https://api.testvalues.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: TESTVALUES_API_KEY }
+resources:
+  posts:
+    models: { by_host: ByHost, by_url: ByUrl }
+    methods:
+      create: post /posts
+targets:
+  typescript: { package_name: testvalues }

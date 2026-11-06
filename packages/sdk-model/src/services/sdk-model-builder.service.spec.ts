@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -71,6 +72,7 @@ async function loadSource(
     config,
     editions: configModule.editionService.resolve(config, collector, configDocument.positions),
     extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+    reservedTypeNames: [],
   };
 }
 
@@ -118,6 +120,7 @@ describe('SdkModelBuilderService', () => {
     expect(retrieve?.parameters).toEqual([
       {
         wireName: 'account_id',
+        name: 'account_id',
         specPointer: '/paths/~1accounts~1{account_id}/get/parameters/0',
         location: ParameterLocation.path,
         type: {
@@ -126,12 +129,16 @@ describe('SdkModelBuilderService', () => {
           format: null,
           constraints: null,
           isNullable: false,
+          isRecursionCut: false,
         },
+        contentMediaType: null,
         isRequired: true,
         isPositional: true,
         defaultValue: null,
         isDefaultSent: false,
         paginationPurpose: null,
+        excludedTargets: [],
+        deprecation: null,
         isSoftRequired: false,
       },
     ]);
@@ -165,13 +172,18 @@ describe('SdkModelBuilderService', () => {
   it('retrieve and create both return the declared model Account', async () => {
     const { model } = await buildFixture();
 
-    const accountReference = { kind: TypeReferenceKind.model, name: 'Account', isNullable: false };
+    const accountReference = {
+      kind: TypeReferenceKind.model,
+      name: 'Account',
+      isNullable: false,
+      isEmptyObject: false,
+    };
     expect(model.resources[0]?.methods.map((method) => method.responseType)).toEqual([
       accountReference,
       accountReference,
     ]);
-    expect(model.models.map((definition) => [definition.name, definition.resourceName])).toEqual([
-      ['Account', 'accounts'],
+    expect(model.models.map((definition) => [definition.name, definition.resourcePath])).toEqual([
+      ['Account', ['accounts']],
     ]);
   });
 
@@ -183,6 +195,7 @@ describe('SdkModelBuilderService', () => {
       primitive: PrimitiveKind.string,
       format: null,
       constraints: null,
+      isRecursionCut: false,
     };
     expect(model.models[0]?.properties).toEqual([
       {
@@ -192,7 +205,10 @@ describe('SdkModelBuilderService', () => {
         isRequired: true,
         description: null,
         paginationPurpose: null,
+        excludedTargets: [],
+        deprecation: null,
         terraform: null,
+        isReadOnly: false,
       },
       {
         wireName: 'name',
@@ -201,7 +217,10 @@ describe('SdkModelBuilderService', () => {
         isRequired: true,
         description: null,
         paginationPurpose: null,
+        excludedTargets: [],
+        deprecation: null,
         terraform: null,
+        isReadOnly: false,
       },
       {
         wireName: 'nickname',
@@ -210,7 +229,10 @@ describe('SdkModelBuilderService', () => {
         isRequired: true,
         description: null,
         paginationPurpose: null,
+        excludedTargets: [],
+        deprecation: null,
         terraform: null,
+        isReadOnly: false,
       },
     ]);
   });
@@ -260,6 +282,31 @@ describe('SdkModelBuilderService', () => {
       securitySchemes: [{ name: 'BearerAuth', kind: SecuritySchemeKind.bearer }],
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
     });
+  });
+
+  it.each([
+    ['no edition', '', false],
+    ['edition 2026-01-30', 'edition: 2026-01-30\n', true],
+    [
+      'edition 2026-01-30 with per_endpoint_security: false',
+      'edition: 2026-01-30\nsettings: { per_endpoint_security: false }\n',
+      false,
+    ],
+  ])('client.isPerEndpointSecurity under %s is %s', async (_label, configHead, expected) => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-builder-edition-'));
+    const configPath = join(directory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      `${configHead}${readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')}`,
+    );
+
+    const model = sdkModelBuilderService.build(
+      await loadSource(configPath),
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+    rmSync(directory, { recursive: true, force: true });
+
+    expect(model.client.isPerEndpointSecurity).toBe(expected);
   });
 
   it('retry policy is 2 / 500 / 8000 and timeoutMs 60000', async () => {

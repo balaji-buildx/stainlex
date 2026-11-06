@@ -1,15 +1,17 @@
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { paginationPurposes } from '../constants/pagination-purposes.constant.js';
 import type { IExtensionChoiceRule } from '../interfaces/i-extension-choice-rule.js';
+import type { IPaginationPropertyModel } from '../interfaces/i-pagination-property-model.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { ITerraformPropertyModel } from '../interfaces/i-terraform-property-model.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { SchemaExtensionService } from './schema-extension.service.js';
 
 /** The values `x-stainless-terraform-configurability` takes, and its code for any other (F29). */
 const configurabilityRule: IExtensionChoiceRule = {
@@ -28,12 +30,16 @@ const computedConfigurabilities: readonly string[] = ['computed', 'computed_opti
 
 /**
  * Reads the extensions a property's (or a parameter's) schema hands to the SDK model for a later
- * feature to act on (F8, D31): its pagination purpose (F13) and its Terraform attribute (F29).
+ * feature to act on (F8, D31): its pagination purpose (F13) and its Terraform attribute (F29); and a
+ * property's deprecation and excluded targets.
  *
  * @remarks
+ * - A property's deprecation is read from the schema as written, so a `$ref` property is not
+ *   deprecated by the model it names; `SchemaExtensionService` reads it.
  * - `x-stainless-pagination-property` is read for its `purpose`; one without a documented `purpose`
- *   is `OAS/ExtensionShapeInvalid` (Warning). Its other keys belong to F13 and are reported as
- *   `Config/NotYetHonoured` (Note: nothing paginates before F13).
+ *   is `OAS/ExtensionShapeInvalid` (Warning). Its other keys act only in a `pagination` scheme's
+ *   fragments, which `PaginationSchemeService` reads through {@link toPaginationProperty}; on a spec
+ *   schema they are reported as `Config/NotYetHonoured` (Note).
  * - A configurability that is not one of the four, or a collection type that is not `list` or
  *   `set`, is `Terraform/XStainlessConfigurabilityInvalid` or `Terraform/XStainlessCollectionInvalid`
  *   (Warning) and ignored.
@@ -44,8 +50,12 @@ const computedConfigurabilities: readonly string[] = ['computed', 'computed_opti
 export class PropertyExtensionService {
   /**
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
+   * @param schemaExtensionService - reads a property's deprecation.
    */
-  constructor(private readonly schemaDiagnosticService: SchemaDiagnosticService) {}
+  constructor(
+    private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly schemaExtensionService: SchemaExtensionService,
+  ) {}
 
   /**
    * Reads a property schema's carried extensions.
@@ -53,15 +63,25 @@ export class PropertyExtensionService {
    * @param node - the property's schema.
    * @param jsonPointer - the schema's pointer, where its findings are located.
    * @param context - the spec and the collector.
-   * @returns its pagination purpose and Terraform attribute.
+   * @returns its pagination purpose, deprecation, excluded targets and Terraform attribute.
    */
   readPropertyExtensions(
     node: OpenApiSchemaNode,
     jsonPointer: string,
     context: ISpecContext,
-  ): Pick<IPropertyModel, 'paginationPurpose' | 'terraform'> {
+  ): Pick<IPropertyModel, 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'> {
     return {
       paginationPurpose: this.readPaginationPurpose(node, jsonPointer, context),
+      deprecation: this.schemaExtensionService.readDeprecation(
+        typeof node === 'boolean' ? undefined : node,
+        jsonPointer,
+        context,
+      ),
+      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
+        node,
+        jsonPointer,
+        context,
+      ),
       terraform: typeof node === 'boolean' ? null : this.readTerraform(node, jsonPointer, context),
     };
   }
@@ -80,14 +100,15 @@ export class PropertyExtensionService {
     context: ISpecContext,
   ): string | null {
     const value = typeof node === 'object' ? node['x-stainless-pagination-property'] : undefined;
-    if (value === undefined || !this.isJsonObject(value)) {
+    if (value === undefined || !isJsonObject(value)) {
       return null;
     }
     const extensionPointer = `${jsonPointer}/x-stainless-pagination-property`;
     this.reportUnreadPaginationKeys(value, extensionPointer, context);
     const { purpose } = value;
-    if (typeof purpose === 'string' && paginationPurposes.includes(purpose)) {
-      return purpose;
+    const { paginationPurpose } = this.toPaginationProperty(value);
+    if (paginationPurpose !== null) {
+      return paginationPurpose;
     }
     this.schemaDiagnosticService.report(context, {
       code: 'OAS/ExtensionShapeInvalid',
@@ -97,6 +118,31 @@ export class PropertyExtensionService {
       fix: `Use one of: ${paginationPurposes.join(', ')}.`,
     });
     return null;
+  }
+
+  /**
+   * Reads an `x-stainless-pagination-property` block (F13): the one place its keys are read, so
+   * every reader agrees on what a block says.
+   *
+   * @param value - the block.
+   * @returns its purpose when it is a documented one (else `null`), `from_header` when it is a
+   *   string, and `is_top_level_array` and `required` when they are `true`. The caller reports a
+   *   key of the wrong shape where the block is written.
+   */
+  toPaginationProperty(
+    value: IJsonObject,
+  ): Pick<
+    IPaginationPropertyModel,
+    'paginationPurpose' | 'fromHeader' | 'isTopLevelArray' | 'isRequired'
+  > {
+    const { purpose, from_header: fromHeader } = value;
+    return {
+      paginationPurpose:
+        typeof purpose === 'string' && paginationPurposes.includes(purpose) ? purpose : null,
+      fromHeader: typeof fromHeader === 'string' ? fromHeader : null,
+      isTopLevelArray: value.is_top_level_array === true,
+      isRequired: value.required === true,
+    };
   }
 
   /**
@@ -134,34 +180,25 @@ export class PropertyExtensionService {
    * @param parameter - the parameter.
    * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
    * @param context - the schema context, whose declared models a `$ref` may name.
-   * @param schemaPointer - where the parameter's own schema is written.
    * @returns the schema to type the parameter from. When it is a `$ref` to a declared model, the
-   *   reference is kept and the flag is refused with `Config/NotYetHonoured` (Error), because
-   *   inlining the model would lose its name and a model type carries no empty-object mark (F19).
+   *   reference is kept with the flag beside it, so the type is the model by name with
+   *   `isEmptyObject` set (F19, M58): inlining the model would lose its name.
    */
   applyParameterEmptyObject(
     parameter: IOpenApiParameter,
     resolved: IOpenApiSchema | null,
     context: ISchemaContext,
-    schemaPointer: string,
   ): IOpenApiSchema | undefined {
     const { schema } = parameter;
     if (parameter['x-stainless-empty-object'] !== true || schema === undefined) {
       return schema;
     }
-    const modelName =
-      schema.$ref === undefined ? undefined : context.modelNamesByReference.get(schema.$ref);
-    if (modelName === undefined) {
-      return { ...(resolved ?? schema), 'x-stainless-empty-object': true };
-    }
-    this.schemaDiagnosticService.report(context, {
-      code: 'Config/NotYetHonoured',
-      severity: DiagnosticSeverity.error,
-      message: `x-stainless-empty-object on a parameter whose schema is the declared model ${modelName} is not honoured yet (F19), so the parameter keeps the model.`,
-      jsonPointer: `${schemaPointer.replace(/\/schema$/, '')}/x-stainless-empty-object`,
-      fix: `Mark the ${modelName} schema with x-stainless-empty-object instead.`,
-    });
-    return schema;
+    const isDeclaredModel =
+      schema.$ref !== undefined && context.modelNamesByReference.has(schema.$ref);
+    return {
+      ...(isDeclaredModel ? schema : (resolved ?? schema)),
+      'x-stainless-empty-object': true,
+    };
   }
 
   /**
@@ -205,9 +242,10 @@ export class PropertyExtensionService {
   }
 
   /**
-   * Reports each `x-stainless-pagination-property` key other than `purpose`, which pagination
-   * (F13) reads and the SDK model does not carry yet. Nothing paginates before F13, so no generated
-   * output depends on them: a Note.
+   * Reports each `x-stainless-pagination-property` key other than `purpose` on a spec schema.
+   * Pagination (F13) reads those keys in a scheme's `request` and `response` fragments; on a spec
+   * schema no generated output depends on them, so this is a Note (where Stainless reads them is
+   * UNCONFIRMED, D38).
    */
   private reportUnreadPaginationKeys(
     value: IJsonObject,
@@ -218,7 +256,7 @@ export class PropertyExtensionService {
       this.schemaDiagnosticService.report(context, {
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.note,
-        message: `x-stainless-pagination-property.${key} is not honoured yet (F13); nothing paginates until it is.`,
+        message: `x-stainless-pagination-property.${key} on a spec schema is not honoured (F13): stainlex reads it in a pagination scheme's request and response.`,
         jsonPointer: `${extensionPointer}/${key}`,
         fix: null,
       });
@@ -308,9 +346,5 @@ export class PropertyExtensionService {
       fix: null,
     });
     return false;
-  }
-
-  private isJsonObject(value: JsonValue): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 }

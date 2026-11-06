@@ -1,0 +1,19 @@
+# An allOf of scalars no one value satisfies, which the TypeScript writer refuses (P5).
+edition: 2026-05-06
+organization: { name: refused }
+environments: { production: https://api.refused.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: REFUSED_API_KEY }
+resources:
+  rules:
+    models:
+      string_and_list: StringAndList
+      string_and_union: StringAndUnion
+      string_and_count: StringAndCount
+      disjoint_kinds: DisjointKinds
+      string_and_object: StringAndObject
+    methods:
+      list: get /rules
+targets:
+  typescript: { package_name: refused }

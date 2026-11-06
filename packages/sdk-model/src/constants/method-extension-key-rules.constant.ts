@@ -34,6 +34,10 @@ export const methodExtensionKeyRules: Readonly<Record<string, IExtensionShapeRul
     isSatisfiedBy: (value) => typeof value === 'string' || typeof value === 'boolean',
   },
   body_param_name: stringRule,
+  paginated: {
+    description: 'a boolean or a scheme name',
+    isSatisfiedBy: (value) => typeof value === 'string' || typeof value === 'boolean',
+  },
 };
 
 /**

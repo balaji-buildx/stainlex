@@ -1,9 +1,9 @@
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
 
 import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
-import { nodeKindPlacements } from '../constants/node-kind-placements.constant.js';
+import { findSuccessStatus } from '../constants/openapi.constant.js';
 import { specDataKeys, specNodeChildren } from '../constants/spec-node-children.constant.js';
 import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
 import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
@@ -23,6 +23,19 @@ const stainlessExtensionPrefix = 'x-stainless-';
 
 /** A component schema's pointer: `/components/schemas/<name>`, and nothing beneath it. */
 const componentSchemaPointerPattern = /^\/components\/schemas\/[^/]+$/;
+
+/** The nodes, beside a declared model's schema, that `x-stainless-skip` and its siblings exclude (D47). */
+const targetInclusionSiteKinds: readonly SpecNodeKind[] = [
+  SpecNodeKind.property,
+  SpecNodeKind.unionVariant,
+];
+
+/** The nodes, beside a declared model's schema, whose deprecation the SDK model reads (F6, F8). */
+const deprecationSiteKinds: readonly SpecNodeKind[] = [
+  SpecNodeKind.operation,
+  SpecNodeKind.property,
+  SpecNodeKind.unionVariant,
+];
 
 /**
  * Reads every `x-stainless-*` extension of a spec and checks it against F8's catalogue: where it
@@ -86,6 +99,7 @@ export class ExtensionScanService {
       sites: [],
       requestBodyReferences: new Set(),
       parameterSchemaReferences: new Set(),
+      successResponsePointers: new Set(),
       overriddenPointers: new Set(),
     };
     this.collectSites(spec.bundledDocument, SpecNodeKind.root, [], walk);
@@ -123,7 +137,7 @@ export class ExtensionScanService {
     segments: readonly string[],
     walk: IExtensionWalk,
   ): void {
-    if (this.isJsonArray(value)) {
+    if (isJsonArray(value)) {
       const itemKind = specNodeChildren[kind].other;
       if (itemKind !== null) {
         value.forEach((item, index) => {
@@ -133,10 +147,6 @@ export class ExtensionScanService {
     } else if (typeof value === 'object' && value !== null) {
       this.collectEntries({ node: value, kind, segments }, walk);
     }
-  }
-
-  private isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-    return Array.isArray(value);
   }
 
   /**
@@ -166,8 +176,14 @@ export class ExtensionScanService {
     }
   }
 
-  /** Records the `$ref` a request body's or a parameter's schema is written as. */
+  /**
+   * Records the `$ref` a request body's or a parameter's schema is written as, and an operation's
+   * success response.
+   */
   private recordReferences(owner: IExtensionNode, walk: IExtensionWalk): void {
+    if (owner.kind === SpecNodeKind.operation) {
+      this.recordSuccessResponse(owner, walk);
+    }
     const reference = owner.node.$ref;
     if (typeof reference !== 'string') {
       return;
@@ -177,6 +193,28 @@ export class ExtensionScanService {
     }
     if (owner.kind === SpecNodeKind.parameterSchema) {
       walk.parameterSchemaReferences.add(reference);
+    }
+  }
+
+  /**
+   * Records an operation's success response, as `EndpointShapeService` chooses it (its first `2xx`
+   * or `2XX` status in code-unit order), and the `components.responses` entry it `$ref`s.
+   */
+  private recordSuccessResponse(operation: IExtensionNode, walk: IExtensionWalk): void {
+    const { responses } = operation.node;
+    if (responses === undefined || !isJsonObject(responses)) {
+      return;
+    }
+    const status = findSuccessStatus(Object.keys(responses));
+    if (status === undefined) {
+      return;
+    }
+    const segments = [...operation.segments, 'responses', status];
+    walk.successResponsePointers.add(this.parts.specPointerService.format(segments));
+    const response = responses[status];
+    const reference = response !== undefined && isJsonObject(response) ? response.$ref : undefined;
+    if (typeof reference === 'string' && reference.startsWith('#/')) {
+      walk.successResponsePointers.add(reference.slice(1));
     }
   }
 
@@ -233,7 +271,7 @@ export class ExtensionScanService {
     if (definition === undefined) {
       return this.buildUndocumentedFinding(site.name);
     }
-    const placements = this.listNodePlacements(site, walk);
+    const placements = this.parts.extensionValueService.listNodePlacements(site, walk);
     if (this.parts.extensionValueService.isReplaced(site, walk.overriddenPointers)) {
       return {
         code: 'OAS/ExtensionMisplaced',
@@ -259,54 +297,81 @@ export class ExtensionScanService {
         fix: null,
       };
     }
-    return this.isHonoured(site, placements, context)
+    return this.isHonoured(site, walk, context)
       ? null
       : this.buildNotYetHonouredFinding(definition, context, isWritten);
+  }
+
+  /** The owner a not-yet-honoured finding names: the honoured list's remaining owner, else the catalogue's. */
+  private resolveRemainingOwner(definition: IExtensionDefinition): string {
+    const honoured = this.honouredExtensions.find(({ name }) => name === definition.name);
+    return honoured?.remainingOwner ?? definition.owner;
   }
 
   /** Whether an extension is honoured where it sits: listed, and inside its scope. */
   private isHonoured(
     site: IExtensionSite,
-    placements: readonly ExtensionPlacement[],
+    walk: IExtensionWalk,
     context: IExtensionScanContext,
   ): boolean {
     const honoured = this.honouredExtensions.find(({ name }) => name === site.name);
-    return honoured !== undefined && this.isWithinScope(honoured.scope, site, placements, context);
+    return honoured !== undefined && this.isWithinScope(honoured.scope, site, walk, context);
   }
 
   /** Whether an extension sits where its honoured scope says it takes effect. */
   private isWithinScope(
     scope: HonouredExtensionScope,
     site: IExtensionSite,
-    placements: readonly ExtensionPlacement[],
+    walk: IExtensionWalk,
     context: IExtensionScanContext,
   ): boolean {
     const schemaPointer = this.parts.extensionValueService.toReplacedPointer(site.nodePointer);
     const isDeclaredModelSchema = context.writtenModelReferences.includes(`#${schemaPointer}`);
-    switch (scope) {
-      case HonouredExtensionScope.anywhere:
-        return true;
-      case HonouredExtensionScope.componentSchema:
-        return componentSchemaPointerPattern.test(schemaPointer);
-      case HonouredExtensionScope.declaredModelSchema:
-        return isDeclaredModelSchema;
-      case HonouredExtensionScope.paramsTypeName:
-        return this.isParamsTypeName(site, placements);
-      case HonouredExtensionScope.requestMediaType:
-        return site.kind === SpecNodeKind.requestBodyMediaType;
-      case HonouredExtensionScope.declaredModelSchemaOrOperation:
-        return isDeclaredModelSchema || placements.includes(ExtensionPlacement.operation);
-    }
+    const checkByScope: Readonly<Record<HonouredExtensionScope, () => boolean>> = {
+      [HonouredExtensionScope.anywhere]: () => true,
+      [HonouredExtensionScope.componentSchema]: () =>
+        componentSchemaPointerPattern.test(schemaPointer),
+      [HonouredExtensionScope.declaredModelSchema]: () => isDeclaredModelSchema,
+      [HonouredExtensionScope.deprecationPlacement]: () =>
+        this.isDeprecationSite(site, isDeclaredModelSchema),
+      [HonouredExtensionScope.targetInclusionPlacement]: () =>
+        isDeclaredModelSchema || targetInclusionSiteKinds.includes(site.kind),
+      [HonouredExtensionScope.paramName]: () => this.isParamName(site, walk),
+      [HonouredExtensionScope.bodyMediaType]: () =>
+        site.kind === SpecNodeKind.requestBodyMediaType || this.isSuccessMediaType(site, walk),
+      [HonouredExtensionScope.undeclaredSchema]: () => !isDeclaredModelSchema,
+    };
+    return checkByScope[scope]();
   }
 
-  /** Whether an extension is a string on a request body's schema: a params type name. */
-  private isParamsTypeName(
-    site: IExtensionSite,
-    placements: readonly ExtensionPlacement[],
-  ): boolean {
+  /** Whether a node reads a deprecation: a declared model's schema, an operation, a property or a variant. */
+  private isDeprecationSite(site: IExtensionSite, isDeclaredModelSchema: boolean): boolean {
+    return isDeclaredModelSchema || deprecationSiteKinds.includes(site.kind);
+  }
+
+  /**
+   * Whether an extension is a string the SDK model reads as a name: on a request body's schema, its
+   * params type's (a body sent whole with no params type reports it, `MethodBindingService`); on a
+   * parameter or its own schema, the parameter's.
+   */
+  private isParamName(site: IExtensionSite, walk: IExtensionWalk): boolean {
+    const placements = this.parts.extensionValueService.listNodePlacements(site, walk);
+    const isNamePlacement = [
+      ExtensionPlacement.requestBodySchema,
+      ExtensionPlacement.parameter,
+      ExtensionPlacement.parameterSchema,
+    ].some((placement) => placements.includes(placement));
+    return typeof site.node[site.name] === 'string' && isNamePlacement;
+  }
+
+  /** Whether an extension sits on a media type of an operation's success response. */
+  private isSuccessMediaType(site: IExtensionSite, walk: IExtensionWalk): boolean {
+    const segments = this.parts.specPointerService.parse(site.nodePointer) ?? [];
+    const responsePointer = this.parts.specPointerService.format(segments.slice(0, -2));
     return (
-      placements.includes(ExtensionPlacement.requestBodySchema) &&
-      typeof site.node[site.name] === 'string'
+      site.kind === SpecNodeKind.mediaType &&
+      segments.at(-2) === 'content' &&
+      walk.successResponsePointers.has(responsePointer)
     );
   }
 
@@ -341,65 +406,8 @@ export class ExtensionScanService {
     return {
       code: 'Config/NotYetHonoured',
       severity: outcome.severity,
-      message: `${definition.name} is not honoured yet (${definition.owner}); ${outcome.reason}.`,
+      message: `${definition.name} is not honoured yet (${this.resolveRemainingOwner(definition)}); ${outcome.reason}.`,
       fix: null,
     };
-  }
-
-  /**
-   * Lists every placement an object holds: the ones its position gives it, plus the ones its own
-   * content adds.
-   */
-  private listNodePlacements(
-    site: IExtensionSite,
-    walk: IExtensionWalk,
-  ): readonly ExtensionPlacement[] {
-    const placements = [...(nodeKindPlacements[site.kind] ?? [])];
-    const reference = `#${this.parts.extensionValueService.toReplacedPointer(site.nodePointer)}`;
-    if (site.kind === SpecNodeKind.schema && walk.requestBodyReferences.has(reference)) {
-      placements.push(ExtensionPlacement.requestBodySchema);
-    }
-    if (site.kind === SpecNodeKind.schema && walk.parameterSchemaReferences.has(reference)) {
-      placements.push(ExtensionPlacement.paginationProperty);
-    }
-    return [...placements, ...this.listContentPlacements(site.node, placements)];
-  }
-
-  /**
-   * Lists what an object's own `enum`, `const` and `type` add to the placements its position gave it.
-   *
-   * @remarks
-   * A `const` is a one-value enum: the reference Anthropic spec puts `x-stainless-nominal` on
-   * `{const, description}` union variants (UNCONFIRMED, D38).
-   */
-  private listContentPlacements(
-    node: IJsonObject,
-    placements: readonly ExtensionPlacement[],
-  ): readonly ExtensionPlacement[] {
-    const contentPlacements: ExtensionPlacement[] = [];
-    const enumValues = this.listEnumValues(node);
-    if (placements.includes(ExtensionPlacement.schema) && enumValues !== null) {
-      contentPlacements.push(ExtensionPlacement.enumSchema);
-      if (enumValues.length === 1) {
-        contentPlacements.push(ExtensionPlacement.singleValueEnum);
-      }
-    }
-    if (placements.includes(ExtensionPlacement.property) && this.isArrayType(node.type)) {
-      contentPlacements.push(ExtensionPlacement.arrayProperty);
-    }
-    return contentPlacements;
-  }
-
-  /** Reads a schema's `enum`, or its `const` as the one-value enum it is; `null` for neither. */
-  private listEnumValues(node: IJsonObject): readonly JsonValue[] | null {
-    if (Object.hasOwn(node, 'const')) {
-      return [node.const ?? null];
-    }
-    const enumValues = node.enum;
-    return enumValues !== undefined && this.isJsonArray(enumValues) ? enumValues : null;
-  }
-
-  private isArrayType(type: JsonValue | undefined): boolean {
-    return type === 'array' || (Array.isArray(type) && type.includes('array'));
   }
 }

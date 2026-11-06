@@ -1,3 +1,5 @@
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,8 +10,11 @@ import {
   createSdkModelModule,
   type IMethodModel,
   type ISdkModel,
+  type ISecuritySchemeModel,
+  type TypeReference,
   ParameterLocation,
   SecuritySchemeKind,
+  TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -19,35 +24,63 @@ import {
   type IUnwritableShape,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
+import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
+import { replaceOnce } from '../../../../../test/support/replace-once.mjs';
 import { createTypescriptModule } from '../typescript.module.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 const context = { generatorVersion: '0.0.0-test' };
+/** The 300-level fixture runs the whole spec stage on a large nested schema, which takes seconds. */
+const deepBuildTimeoutMs = 30_000;
+
+/**
+ * Describes a second scheme: an API key in the header `X-Admin-Key`, so it writes a header of its
+ * own beside a bearer scheme's `Authorization`.
+ *
+ * @param scheme - the scheme to copy the spec pointer from.
+ * @returns the API-key scheme `AdminAuth`.
+ */
+function toAdminKeyScheme(scheme: ISecuritySchemeModel): ISecuritySchemeModel {
+  return {
+    ...scheme,
+    name: 'AdminAuth',
+    kind: SecuritySchemeKind.apiKey,
+    apiKeyName: 'X-Admin-Key',
+    apiKeyLocation: ParameterLocation.header,
+  };
+}
+const deepFixtureDirectory = mkdtempSync(join(tmpdir(), 'stainlex-deep-nesting-'));
+
+afterAll(() => {
+  rmSync(deepFixtureDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
 
 /**
  * Builds the SDK model of the acme M0 fixture through the real pipeline, so the writer is tested
  * against the wire names, positional flags and params type names the SDK model really produces.
  *
+ * @param directory - the fixture's directory, holding `openapi.yml` and `stainless.yml`.
  * @returns the fixture's SDK model.
  */
-async function buildFixtureModel(): Promise<ISdkModel> {
+async function buildFixtureModel(directory: string = fixtureDirectory): Promise<ISdkModel> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(fixtureDirectory, 'stainless.yml'),
+    join(directory, 'stainless.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
     {
-      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      specPaths: [join(directory, 'openapi.yml')],
       allowRemoteRefs: false,
       readPaths: [],
       transforms: [],
@@ -65,9 +98,35 @@ async function buildFixtureModel(): Promise<ISdkModel> {
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
     },
     collector,
   );
+}
+
+/**
+ * Builds the acme M0 fixture with an object property nested `depth` levels deep in the `Account`
+ * model, each level an inline object the writer declares as a nested type.
+ *
+ * @param depth - how many object levels to nest.
+ * @returns the variant's SDK model.
+ */
+async function buildDeeplyNestedModel(depth: number): Promise<ISdkModel> {
+  const levels = Array.from({ length: depth }, (_, level) => {
+    const indent = ' '.repeat(8 + level * 4);
+    return [`${indent}level${String(level)}:`, `${indent}  type: object`, `${indent}  properties:`];
+  });
+  const leafIndent = ' '.repeat(8 + depth * 4);
+  const nested = [...levels.flat(), `${leafIndent}leaf:`, `${leafIndent}  type: string`];
+  const spec = replaceOnce(
+    readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
+    '          nullable: true\n',
+    ['          nullable: true', ...nested, ''].join('\n'),
+  );
+  const directory = mkdtempSync(join(deepFixtureDirectory, `depth-${String(depth)}-`));
+  writeFileSync(join(directory, 'openapi.yml'), spec);
+  copyFileSync(join(fixtureDirectory, 'stainless.yml'), join(directory, 'stainless.yml'));
+  return buildFixtureModel(directory);
 }
 
 /**
@@ -85,6 +144,29 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
   return file.content;
 }
 
+/**
+ * Builds a map whose values have a type.
+ *
+ * @param valueType - the values' type.
+ * @returns the map: an object with no properties and that type for its extra properties.
+ */
+function mapOf(valueType: TypeReference): TypeReference {
+  return {
+    kind: TypeReferenceKind.object,
+    properties: [],
+    additionalProperties: valueType,
+    isClosed: false,
+    composedModels: [],
+    unmergedTypes: [],
+    objectConstraints: null,
+    isNullable: false,
+    isEmptyObject: false,
+    nestedName: null,
+    namingOverrides: [],
+    hasArraySuffix: false,
+  };
+}
+
 describe('TypeScriptWriter', () => {
   const { typeScriptWriter } = createTypescriptModule();
   let model: ISdkModel;
@@ -99,24 +181,29 @@ describe('TypeScriptWriter', () => {
     expect(typeScriptWriter.target).toBe('typescript');
   });
 
-  it('declares tsc as the lint step and jest as the test step, as package bin specifiers', () => {
+  it('declares tsc as the lint step and jest as the test step, as package bin specifiers, with jest held to its default worker count, capped at 4', () => {
     expect(typeScriptWriter.checkCommands).toEqual([
       {
         step: TargetCheckStep.lint,
         command: 'typescript/bin/tsc',
         args: ['--noEmit', '-p', 'tsconfig.json'],
       },
-      { step: TargetCheckStep.test, command: 'jest/bin/jest.js', args: ['--ci'] },
+      {
+        step: TargetCheckStep.test,
+        command: 'jest/bin/jest.js',
+        args: ['--ci', `--maxWorkers=${resolveJestWorkerCount(availableParallelism())}`],
+      },
     ]);
   });
 
-  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
+  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/base64.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual([
       'src/client.ts',
       'src/core/api-promise.ts',
       'src/core/error.ts',
       'src/core/resource.ts',
       'src/index.ts',
+      'src/internal/base64.ts',
       'src/internal/env.ts',
       'src/internal/headers.ts',
       'src/internal/request-options.ts',
@@ -246,25 +333,73 @@ describe('TypeScriptWriter', () => {
     };
   }
 
+  it(
+    'refuses a model nested 300 levels deep, which would exhaust the formatter, located at the model',
+    async () => {
+      const deepModel = await buildDeeplyNestedModel(300);
+
+      expect(findShapes(deepModel)).toEqual([
+        {
+          kind: UnwritableShapeKind.nestingDepth,
+          specPointer: '/components/schemas/Account',
+          configKeyPath: null,
+          owner: 'F21 (M2)',
+          description: `model Account: types nested 301 levels deep, deeper than the ${String(typeNestingLimit)} levels it formats`,
+        },
+      ]);
+    },
+    deepBuildTimeoutMs,
+  );
+
+  it('writes a model nested exactly to the limit', async () => {
+    const limitModel = await buildDeeplyNestedModel(typeNestingLimit - 1);
+
+    expect(findShapes(limitModel)).toEqual([]);
+  });
+
+  it('refuses a map response whose values nest past the limit, as build would fail to format it', () => {
+    const leafType = model.models[0]?.properties[0]?.type;
+    if (leafType === undefined) {
+      throw new Error('the acme Account model has no property');
+    }
+    const mapResponse = Array.from({ length: 300 }).reduce<TypeReference>(
+      (valueType) => mapOf(valueType),
+      leafType,
+    );
+    const mapModel = withMethods((method) =>
+      method.name === 'retrieve'
+        ? { ...method, responseType: mapResponse, responseTypeName: null }
+        : method,
+    );
+
+    expect(findShapes(mapModel)).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.nestingDepth,
+        description: `the response of method accounts.retrieve: types nested 300 levels deep, deeper than the ${String(typeNestingLimit)} levels it formats`,
+      }),
+    ]);
+  });
+
   it('lists a security scheme it cannot write rather than dropping the credential', () => {
-    const basicModel: ISdkModel = {
+    const oauth2Model: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.basic,
+          kind: SecuritySchemeKind.oauth2,
         })),
       },
     };
 
-    expect(findShapes(basicModel)).toEqual([
+    expect(findShapes(oauth2Model)).toEqual([
       {
-        kind: UnwritableShapeKind.securityScheme,
+        kind: UnwritableShapeKind.unsupportedSecurityScheme,
         specPointer: '/components/securitySchemes/BearerAuth',
         configKeyPath: null,
-        owner: 'F11 (M1b)',
-        description: 'security scheme BearerAuth: basic credentials; M0 writes bearer tokens only',
+        owner: 'F11 (M2)',
+        description:
+          'security scheme BearerAuth: oauth2 credentials; only bearer, basic and header API-key credentials are written',
       },
     ]);
   });
@@ -283,7 +418,7 @@ describe('TypeScriptWriter', () => {
         kind: UnwritableShapeKind.paramsLocation,
         specPointer: '/paths/~1accounts/post',
         configKeyPath: null,
-        owner: 'F19 (M1b)',
+        owner: 'F10, F19 (M2)',
         description: 'method accounts.create: params sent in header',
       },
     ]);
@@ -365,34 +500,34 @@ describe('TypeScriptWriter', () => {
       expect.objectContaining({
         kind: UnwritableShapeKind.jsonBodyWithoutFields,
         specPointer: '/paths/~1accounts/post/requestBody',
-        owner: 'F19 (M1b)',
+        owner: 'F19 (M2)',
       }),
     ]);
   });
 
   it('refuses to write a model with an unwritable shape: an internal guard that exits 1', async () => {
-    const basicModel: ISdkModel = {
+    const oauth2Model: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.basic,
+          kind: SecuritySchemeKind.oauth2,
         })),
       },
     };
 
-    const writing = typeScriptWriter.write(basicModel, context);
+    const writing = typeScriptWriter.write(oauth2Model, context);
 
     await expect(writing).rejects.toMatchObject({
       code: 'unwritableSdkModel',
       exitCode: 1,
       target: 'typescript',
     });
-    await expect(writing).rejects.toThrow('security scheme BearerAuth: basic credentials');
+    await expect(writing).rejects.toThrow('security scheme BearerAuth: oauth2 credentials');
   });
 
-  it('lists two security schemes rather than letting one Authorization header replace the other', () => {
+  it('lists two security schemes under per-endpoint security rather than sending every credential', () => {
     const [scheme] = model.client.securitySchemes;
     const [option] = model.client.options;
     if (scheme === undefined || option === undefined) {
@@ -406,47 +541,17 @@ describe('TypeScriptWriter', () => {
           ...model.client.options,
           { ...option, name: 'admin_key', securitySchemeName: 'AdminAuth' },
         ],
-        securitySchemes: [scheme, { ...scheme, name: 'AdminAuth' }],
+        securitySchemes: [scheme, toAdminKeyScheme(scheme)],
+        isPerEndpointSecurity: true,
       },
     };
 
     expect(findShapes(twoSchemeModel)).toEqual([
       expect.objectContaining({
         kind: UnwritableShapeKind.multipleSecuritySchemes,
-        description: 'client Acme: 2 security schemes would each set the Authorization header',
-      }),
-    ]);
-  });
-
-  it('lists params that have no params type name rather than typing them never', () => {
-    const unnamedParamsModel = withMethods((method) => ({ ...method, paramsTypeName: null }));
-
-    expect(findShapes(unnamedParamsModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.unnamedParams,
-        description: 'method accounts.create: non-positional parameters without a params type name',
-      }),
-    ]);
-  });
-
-  it('lists a reference the SDK model could not follow at its node (Important 1)', () => {
-    const unresolvedModel = withMethods((method) => ({
-      ...method,
-      unmodelledShapes:
-        method.name === 'create'
-          ? [
-              {
-                kind: UnmodelledShapeKind.unresolvedReference,
-                specPointer: '/paths/~1accounts/post/requestBody',
-              },
-            ]
-          : [],
-    }));
-
-    expect(findShapes(unresolvedModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.unresolvedReference,
-        specPointer: '/paths/~1accounts/post/requestBody',
+        owner: 'F11 (M2)',
+        description:
+          'client Acme: 2 security schemes under per-endpoint security, which sends each operation only the credentials its own security lists',
       }),
     ]);
   });

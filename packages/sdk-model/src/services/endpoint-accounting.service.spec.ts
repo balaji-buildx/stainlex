@@ -30,6 +30,7 @@ const endpointAccountingService = new EndpointAccountingService(
   new KeyPathService(),
   new EndpointShapeService(
     openapiModule.specPointerService,
+    openapiModule.referenceResolverService,
     new SchemaDiagnosticService(openapiModule.specPointerService),
   ),
 );
@@ -78,7 +79,10 @@ async function loadSpec(): Promise<ISpecDocument> {
 
 describe('EndpointAccountingService', () => {
   it('lists every spec endpoint in path source order', async () => {
-    const endpoints = endpointAccountingService.listEndpoints(await loadSpec());
+    const endpoints = endpointAccountingService.listEndpoints(
+      await loadSpec(),
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
 
     expect(endpoints.map((endpoint) => [endpoint.httpMethod, endpoint.path])).toEqual([
       [HttpMethod.get, '/accounts/{account_id}'],
@@ -89,8 +93,8 @@ describe('EndpointAccountingService', () => {
 
   it('reports each unbound endpoint as Endpoint/NotConfigured and counts the bound ones', async () => {
     const spec = await loadSpec();
-    const endpoints = endpointAccountingService.listEndpoints(spec);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const endpoints = endpointAccountingService.listEndpoints(spec, collector);
 
     const configuredEndpointCount = endpointAccountingService.reportNotConfigured(
       spec,

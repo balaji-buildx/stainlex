@@ -74,9 +74,9 @@ export class ResourceLayoutService {
     const claims: IFilePathClaim[] = [];
     const collisionShapes = [
       ...this.listPathClaims(locations, model),
-      ...this.listModelOnlyResourceNames(model).map((resourceName) => ({
-        path: this.toTopLevelFilePath(resourceName),
-        owner: `the models of ${resourceName}`,
+      ...this.listModelOnlyResourcePaths(model).map((resourcePath) => ({
+        path: this.toModelOnlyFilePath(resourcePath),
+        owner: `the models of ${resourcePath.join('.')}`,
       })),
     ].flatMap((claim) => {
       const owner = this.findPathOwner(claim.path, claims);
@@ -171,62 +171,62 @@ export class ResourceLayoutService {
   }
 
   /**
-   * Lists the models a resource name declares that the SDK writes, in the SDK model's order.
+   * Lists the models a resource declares that the SDK writes, in the SDK model's order.
    *
-   * @param resourceName - the declaring resource's snake_case name, as `IModelDefinition` gives it.
+   * @param resourcePath - the declaring resource's snake_case names from the top, as
+   *   `IModelDefinition.resourcePath` gives them.
    * @param model - the SDK model.
    * @returns the models not excluded from TypeScript.
    */
-  listWrittenModels(resourceName: string, model: ISdkModel): IModelDefinition[] {
+  listWrittenModels(resourcePath: readonly string[], model: ISdkModel): IModelDefinition[] {
     return model.models.filter(
-      (definition) => definition.resourceName === resourceName && this.isWritten(definition),
+      (definition) =>
+        this.isSamePath(definition.resourcePath, resourcePath) && this.isWritten(definition),
     );
   }
 
   /**
-   * Lists the resource names that declare written models but are not written resources, such as
+   * Lists the resources that declare written models but are not written resources, such as
    * `$shared`, or a resource excluded from TypeScript whose models others use.
    *
    * @param model - the SDK model.
-   * @returns the names, in the order their first model comes.
+   * @returns the resource paths, in the order their first model comes.
    */
-  listModelOnlyResourceNames(model: ISdkModel): string[] {
-    const resourceNames = model.resources
-      .filter((resource) => this.isWritten(resource))
-      .map(({ name }) => name);
-    const modelResourceNames = model.models
-      .filter((definition) => this.isWritten(definition))
-      .map(({ resourceName }) => resourceName)
-      .filter((resourceName) => !resourceNames.includes(resourceName));
-    return [...new Set(modelResourceNames)];
+  listModelOnlyResourcePaths(model: ISdkModel): Array<readonly string[]> {
+    const modelOnlyPaths = new Map<string, readonly string[]>();
+    for (const definition of model.models) {
+      const { resourcePath } = definition;
+      if (this.isWritten(definition) && this.findWrittenLocation(resourcePath, model) === null) {
+        modelOnlyPaths.set(resourcePath.join('.'), resourcePath);
+      }
+    }
+    return [...modelOnlyPaths.values()];
   }
 
   /**
-   * Finds the file that declares a resource name's models: the written top-level resource's file,
-   * else that name's models-only file.
+   * Finds the file that declares a resource's models: the written resource's file, else that
+   * resource's models-only file.
    *
-   * @param resourceName - the declaring resource's snake_case name.
+   * @param resourcePath - the declaring resource's snake_case names from the top.
    * @param model - the SDK model.
    * @returns the file's path.
    */
-  resolveModelFilePath(resourceName: string, model: ISdkModel): string {
-    const resource = model.resources.find(
-      (candidate) => candidate.name === resourceName && this.isWritten(candidate),
+  resolveModelFilePath(resourcePath: readonly string[], model: ISdkModel): string {
+    return (
+      this.findWrittenLocation(resourcePath, model)?.filePath ??
+      this.toModelOnlyFilePath(resourcePath)
     );
-    return resource === undefined
-      ? this.toTopLevelFilePath(resourceName)
-      : this.toLocation(resource, [], model).filePath;
   }
 
   /**
-   * The path of a file named after a top-level name, `src/resources/<kebab-name>.ts`: a resource's
-   * file, the re-export of a resource with sub-resources, or a models-only file.
+   * The path of a models-only file, `src/resources/<kebab-names...>.ts`.
    *
-   * @param name - the snake_case name.
+   * @param resourcePath - the declaring resource's snake_case names from the top.
    * @returns the path.
    */
-  toTopLevelFilePath(name: string): string {
-    return `src/resources/${this.typeScriptNamingService.toFileName(name)}.ts`;
+  toModelOnlyFilePath(resourcePath: readonly string[]): string {
+    const segments = resourcePath.map((name) => this.typeScriptNamingService.toFileName(name));
+    return `src/resources/${segments.join('/')}.ts`;
   }
 
   /**
@@ -237,8 +237,44 @@ export class ResourceLayoutService {
    * @returns the relative, extensionless specifier, for example `../../core/resource`.
    */
   toModuleSpecifier(fromPath: string, toPath: string): string {
-    const relative = posix.relative(posix.dirname(fromPath), toPath.replace(/\.ts$/, ''));
+    const target = toPath.replace(/\.ts$/, '');
+    // Relative to the target's directory, then its name: a file beside a directory of its own name
+    // (`shelves.ts` and `shelves/bins.ts`) would otherwise give the empty path `./`.
+    const relative = posix.join(
+      posix.relative(posix.dirname(fromPath), posix.dirname(target)),
+      posix.basename(target),
+    );
     return relative.startsWith('.') ? relative : `./${relative}`;
+  }
+
+  /** Whether two resource paths name the same resource. */
+  private isSamePath(first: readonly string[], second: readonly string[]): boolean {
+    return first.length === second.length && first.every((name, index) => name === second[index]);
+  }
+
+  /**
+   * Walks down the written resources along a path.
+   *
+   * @returns the written resource's location, or `null` when the path names no written resource
+   *   (`$shared`, or a resource TypeScript excludes, which takes its sub-resources with it).
+   */
+  private findWrittenLocation(
+    resourcePath: readonly string[],
+    model: ISdkModel,
+  ): IResourceLocation | null {
+    let resources = model.resources;
+    let location: IResourceLocation | null = null;
+    for (const name of resourcePath) {
+      const resource = resources.find(
+        (candidate) => candidate.name === name && this.isWritten(candidate),
+      );
+      if (resource === undefined) {
+        return null;
+      }
+      location = this.toLocation(resource, location?.names ?? [], model);
+      resources = resource.subresources;
+    }
+    return location;
   }
 
   /** Whether the SDK writes something: its `excludedTargets` does not name `typescript`. */

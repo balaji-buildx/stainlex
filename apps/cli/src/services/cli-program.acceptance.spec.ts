@@ -12,14 +12,18 @@ import { ExitCode } from '../enums/exit-code.enum.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
+import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
-/** A config edit that leaves the acme config with exactly one Warning, `Config/UndocumentedKey`. */
-const misspellClientSettings = (text: string): string =>
-  text.replace('client_settings:', 'client_setings:');
+/**
+ * A config edit that leaves the acme config with exactly one Warning, `Config/UndocumentedKey`: a
+ * misspelt `client_setings` beside the real block, which keeps the API-key option.
+ */
+const addMisspeltClientSettings = (text: string): string =>
+  replaceOnce(text, 'client_settings:', 'client_setings: {}\nclient_settings:');
 
 /** A transform that removes `Account.nickname` from the acme spec. */
 const removeNicknameTransform = [
@@ -32,7 +36,7 @@ const removeNicknameTransform = [
 
 /** An invalid config: `package_name` must be a string. */
 const invalidPackageName = (text: string): string =>
-  text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }');
+  replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }');
 
 /** A component schema that is a remote `$ref`. The `http:` URL is refused before any request. */
 const remoteCardSchema = "    Card:\n      $ref: 'http://example.invalid/card.yaml'\n";
@@ -112,7 +116,7 @@ describe('stainlex CLI acceptance', () => {
   }
 
   it('f42-acceptance-3: lint --fail-on warning exits 1 with one warning and 0 with --fail-on error', async () => {
-    const directory = prepareFixture(misspellClientSettings);
+    const directory = prepareFixture(addMisspeltClientSettings);
 
     const atWarning = await runCli(directory, ['lint', '--fail-on', 'warning']);
     const atError = await runCli(directory, ['lint', '--fail-on', 'error']);
@@ -123,7 +127,7 @@ describe('stainlex CLI acceptance', () => {
   });
 
   it('f42-acceptance-5: lint --format json validates against schema --result', async () => {
-    const directory = prepareFixture(misspellClientSettings);
+    const directory = prepareFixture(addMisspeltClientSettings);
 
     const schema = await runCli(directory, ['schema', '--result']);
     const lint = await runCli(directory, ['lint', '--format', 'json', '--fail-on', 'warning']);
@@ -138,8 +142,8 @@ describe('stainlex CLI acceptance', () => {
   });
 
   it('f4-acceptance-4 (CLI): two lint --format json runs from two copies are byte-identical', async () => {
-    const firstCopy = prepareFixture(misspellClientSettings);
-    const secondCopy = prepareFixture(misspellClientSettings);
+    const firstCopy = prepareFixture(addMisspeltClientSettings);
+    const secondCopy = prepareFixture(addMisspeltClientSettings);
 
     const first = await runCli(firstCopy, ['lint', '--format', 'json']);
     const second = await runCli(secondCopy, ['lint', '--format', 'json']);
@@ -149,7 +153,7 @@ describe('stainlex CLI acceptance', () => {
   });
 
   it('every location is relative to the workspace root, POSIX-separated', async () => {
-    const directory = prepareFixture(misspellClientSettings);
+    const directory = prepareFixture(addMisspeltClientSettings);
 
     const lint = await runCli(directory, ['lint', '--format', 'json']);
 
@@ -182,7 +186,7 @@ describe('stainlex CLI acceptance', () => {
   });
 
   it('spec --transformed still prints the document when a diagnostic at --fail-on exits 1, with the diagnostic on stderr', async () => {
-    const directory = prepareFixture(misspellClientSettings);
+    const directory = prepareFixture(addMisspeltClientSettings);
 
     const run = await runCli(directory, ['spec', '--transformed', '--fail-on', 'warning']);
 
@@ -218,7 +222,7 @@ describe('stainlex CLI acceptance', () => {
   it('--allow-remote-refs reaches the loader: the remote document is fetched, not refused', async () => {
     const directory = prepareFixture((text) => text);
     editFile(directory, 'openapi.yml', (text) =>
-      text.replace('  securitySchemes:', `${remoteCardSchema}  securitySchemes:`),
+      replaceOnce(text, '  securitySchemes:', `${remoteCardSchema}  securitySchemes:`),
     );
 
     const refused = await runCli(directory, ['lint', '--format', 'json']);
@@ -268,7 +272,7 @@ describe('stainlex CLI acceptance', () => {
   it('outputPathOverlap names the output path and what it overlaps relative to the workspace root', async () => {
     const directory = prepareFixture((text) => text);
     editFile(directory, '.stainless/workspace.json', (text) =>
-      text.replace('"../out/typescript"', '"../"'),
+      replaceOnce(text, '"../out/typescript"', '"../"'),
     );
 
     const run = await runCli(directory, ['lint', '--format', 'json']);

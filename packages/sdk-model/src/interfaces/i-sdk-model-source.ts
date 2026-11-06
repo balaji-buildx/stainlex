@@ -23,4 +23,9 @@ export interface ISdkModelSource {
   editions: IResolvedEditions;
   /** The enabled and generated targets that set the severity of an unhonoured spec extension. */
   extensionScanTargets: IExtensionScanTargets;
+  /**
+   * The type names the generated targets' writers name unqualified in members, sorted and without
+   * repeats (D46). A nested type is never given one of them.
+   */
+  reservedTypeNames: readonly string[];
 }

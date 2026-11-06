@@ -64,11 +64,14 @@ async function typeUnion(
     collector,
     reportedSchemaFindings: new Set(),
     modelNamesByReference,
+    modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: true,
     sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
+    direction: null,
     casing: defaultCasing,
+    reservedTypeNames: [],
+    generatedTargets: ['typescript'],
   };
   const type = typeReferenceService.buildTypeReference(schema, context, [
     'components',
@@ -176,6 +179,13 @@ describe('UnionModelService', () => {
       discriminatorProperty: 'type',
       variants: [{ name: 'Card', discriminatorValue: 'card' }],
     });
+  });
+
+  it('marks a oneOf exclusive and an anyOf not, so a test value can match one variant only (T8a)', async () => {
+    const oneOf = await typeUnion({ oneOf: [{ type: 'string' }, { type: 'integer' }] });
+    const anyOf = await typeUnion({ anyOf: [{ type: 'string' }, { type: 'integer' }] });
+
+    expect([oneOf.type, anyOf.type]).toMatchObject([{ isExclusive: true }, { isExclusive: false }]);
   });
 
   it('a variant that is itself a union raises no missing-property warning', async () => {

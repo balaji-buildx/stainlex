@@ -1,4 +1,6 @@
 import type { IParameterModel } from './i-parameter-model.js';
+import type { IModelTypeReference } from './i-model-type-reference.js';
+import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 
 /**
  * The parameters built for one method, with the name of the one that holds a body that is not an
@@ -13,4 +15,14 @@ export interface IMethodParameters {
   parameters: IParameterModel[];
   /** The body parameter's name when the body is not an object, else `null`. */
   bodyParameterName: string | null;
+  /**
+   * The declared models an object body composes through `allOf`, in `allOf` order; empty for any
+   * other body (F7).
+   */
+  composedModels: readonly IModelTypeReference[];
+  /**
+   * What an object body whose fields are parameters says of its properties as a whole; `null` for
+   * any other body, or one that says nothing (T4).
+   */
+  objectConstraints: IObjectConstraintsModel | null;
 }

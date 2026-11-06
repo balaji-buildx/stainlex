@@ -13,6 +13,7 @@ import {
 import { type ISdkModel, mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  type ITargetWarning,
   type ITargetWriter,
   type IUnwritableShape,
   TargetCheckStep,
@@ -22,6 +23,7 @@ import { MissingOutputPathException } from '../exceptions/missing-output-path.ex
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
+import type { ITargetCheckRun } from '../interfaces/i-target-check-run.js';
 import type { ITargetBuildParts } from '../interfaces/i-target-build-parts.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
@@ -50,7 +52,8 @@ const checkDirectoryPrefix = 'stainlex-check-';
  *   developer's own mock on the default port cannot fail the build. The mock is stopped in a
  *   `finally`, so a failing or throwing test step never leaves a Prism process behind.
  * - The test step is skipped when the lint step fails: a test run over code that does not compile
- *   only repeats the same finding.
+ *   only repeats the same finding. Under `--skip-tests` it is skipped when lint passes too, with a
+ *   `Build/TestsSkipped` Note per target built; the lint step still runs and still fails the build.
  * - The checks run from a new directory outside the SDK's tree that holds the target's check-only
  *   configs, which give the toolchain to the checks by absolute path from stainlex's installation
  *   (ruling G42). A build therefore works wherever the SDK is written, with no `node_modules` above
@@ -69,8 +72,9 @@ export class TargetBuildService {
   constructor(private readonly parts: ITargetBuildParts) {}
 
   /**
-   * Asks each enabled, shipped target's writer for the shapes of the SDK model it cannot write yet,
-   * and reports each one, so `lint` and `build` agree (design §3C).
+   * Asks each enabled, shipped target's writer to inspect the SDK model once, and reports each shape
+   * it cannot write yet, so `lint` and `build` agree (design §3C). A target with no shape also has
+   * its Warnings reported, at Warning severity (D4); a blocked target's are not, as it is not written.
    *
    * @param model - the SDK model.
    * @param sources - the enabled targets, and the spec and config that locate each finding.
@@ -87,13 +91,42 @@ export class TargetBuildService {
     return this.parts.writers
       .filter((writer) => sources.enabledTargets.includes(writer.target))
       .filter((writer) => {
-        const shapes = writer.findUnwritableShapes(model);
+        const { shapes, warnings } = writer.inspect(model);
         for (const shape of shapes) {
           collector.add(this.toUnwritableShapeDiagnostic(writer, shape, sources));
+        }
+        if (shapes.length === 0) {
+          for (const warning of warnings) {
+            collector.add(this.toTargetWarningDiagnostic(writer, warning, sources));
+          }
         }
         return shapes.length > 0;
       })
       .map(({ target }) => target);
+  }
+
+  /**
+   * Describes one Warning a writer raises at Warning severity, located at its spec node, else at
+   * `targets.<target>`.
+   */
+  private toTargetWarningDiagnostic(
+    writer: ITargetWriter,
+    warning: ITargetWarning,
+    sources: IBuildSources,
+  ): IDiagnostic {
+    const { spec, configDocument } = sources.modelSource;
+    const { target } = writer;
+    return {
+      code: warning.code,
+      severity: DiagnosticSeverity.warning,
+      message: `The ${target} target: ${warning.description}.`,
+      location:
+        warning.specPointer === null
+          ? { spec: null, config: configDocument.positions.positionOf(`targets.${target}`) }
+          : this.parts.specPointerService.locateNode(spec.positions, warning.specPointer),
+      target,
+      fix: null,
+    };
   }
 
   /** Describes one unwritable shape as its `Unsupported/NotYetWritten` finding. */
@@ -204,9 +237,12 @@ export class TargetBuildService {
       prepared.temporaryPath,
       (workingDirectory) =>
         this.runChecks(
-          writer.target,
-          workingDirectory,
-          join(prepared.temporaryPath, mockSpecFile.path),
+          {
+            target: writer.target,
+            workingDirectory,
+            mockSpecPath: join(prepared.temporaryPath, mockSpecFile.path),
+            isTestStepSkipped: inputs.isTestStepSkipped,
+          },
           collector,
         ),
     ).catch(async (error: unknown) => {
@@ -220,7 +256,31 @@ export class TargetBuildService {
       return null;
     }
     await outputFileWriterService.commit(prepared);
+    if (inputs.isTestStepSkipped) {
+      this.raiseTestsSkippedNote(writer.target, collector);
+    }
     return { target: writer.target, outputPath, fileCount: prepared.files.length };
+  }
+
+  /**
+   * Raises the `Build/TestsSkipped` Note for a target whose output is committed.
+   *
+   * @remarks
+   * Raised only after the commit, so a target that fails to commit leaves no Note: F04 and F42
+   * promise one per target built.
+   *
+   * @param target - the target built without running its tests.
+   * @param collector - receives the Note.
+   */
+  private raiseTestsSkippedNote(target: string, collector: DiagnosticCollector): void {
+    collector.add({
+      code: 'Build/TestsSkipped',
+      severity: DiagnosticSeverity.note,
+      message: `The SDK's tests were not run for the ${target} target because of --skip-tests.`,
+      location: { spec: null, config: null },
+      target,
+      fix: null,
+    });
   }
 
   /**
@@ -314,20 +374,22 @@ export class TargetBuildService {
   }
 
   /**
-   * Runs the lint step, then the test step against a mock server.
+   * Runs the lint step, then the test step against a mock server, unless the tests are skipped.
    *
-   * @param target - the target being checked.
-   * @param workingDirectory - where the commands run.
-   * @param mockSpecPath - the spec the mock server serves.
+   * @param checkRun - the target, where its commands run, the mock server's spec and whether the
+   *   test step is skipped.
    * @param collector - receives a failed step's diagnostic.
-   * @returns `true` when both passed.
+   * @returns `true` when every step that ran passed.
+   * @remarks
+   * Under `--skip-tests` the run ends after a passing lint step; `buildTarget` raises the
+   * `Build/TestsSkipped` Note once the output is committed. No mock server is started, and a failed lint still
+   * fails the build.
    */
   private async runChecks(
-    target: string,
-    workingDirectory: string,
-    mockSpecPath: string,
+    checkRun: ITargetCheckRun,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
+    const { target, workingDirectory, mockSpecPath } = checkRun;
     const { checkCommandRunnerService, mockServer } = this.parts;
     const lintPassed = await checkCommandRunnerService.run(
       { target, step: TargetCheckStep.lint, workingDirectory, environment: {} },
@@ -335,6 +397,9 @@ export class TargetBuildService {
     );
     if (!lintPassed) {
       return false;
+    }
+    if (checkRun.isTestStepSkipped) {
+      return true;
     }
     const mockServerHandle = await mockServer.start(mockSpecPath, await this.findFreePort());
     try {

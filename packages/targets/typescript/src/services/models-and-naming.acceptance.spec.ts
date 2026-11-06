@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
@@ -11,11 +11,17 @@ import {
   type IDiagnostic,
 } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel, TypeReferenceKind } from '@stainlex/sdk-model';
+import {
+  createSdkModelModule,
+  type ISdkModel,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
@@ -23,11 +29,8 @@ import { requireShape } from './unwritable-shape.spec-support.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
 );
-/**
- * The fixture's config without the methods TypeScript cannot write until M1b, which its
- * `stainless.yml` binds for the M1a end-to-end test.
- */
-const fixtureConfigPath = join(fixtureDirectory, 'stainless.buildable.yml');
+/** The fixture's config, which TypeScript writes in full since M1b task 37. */
+const fixtureConfigPath = join(fixtureDirectory, 'stainless.yml');
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -71,7 +74,7 @@ afterAll(() => {
  * Builds the acme M1 fixture through the real pipeline and writes its TypeScript SDK.
  *
  * @param specPath - the root spec, relative to the fixture directory.
- * @param configPath - the config, absolute; the fixture's buildable config by default.
+ * @param configPath - the config, absolute; the fixture's `stainless.yml` by default.
  * @returns the SDK model, the written files and the findings.
  */
 async function buildFixture(
@@ -101,6 +104,7 @@ async function buildFixture(
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
     },
     collector,
   );
@@ -191,8 +195,13 @@ describe('models and naming (F7)', () => {
     const accounts = model.resources.find((resource) => resource.name === 'accounts');
     const responseOf = (methodName: string): unknown =>
       accounts?.methods.find((method) => method.name === methodName)?.responseType;
-    const accountReference = { kind: TypeReferenceKind.model, name: 'Account', isNullable: false };
-    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
+    const accountReference = {
+      kind: TypeReferenceKind.model,
+      name: 'Account',
+      isNullable: false,
+      isEmptyObject: false,
+    };
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
 
     expect(responseOf('retrieve')).toEqual(accountReference);
     expect(responseOf('create')).toEqual(accountReference);
@@ -207,11 +216,94 @@ describe('models and naming (F7)', () => {
     expect(accountsFile).toContain('export type AccountListResponse = Array<Account>;');
   });
 
-  it('f7-acceptance-2: inlining Account with no config change gives byte-identical TypeScript output', async () => {
-    const referenced = await buildFixture();
-    const inlined = await buildFixture('inlined/models.yaml');
+  it('f7-acceptance-2: a declared model covers only $refs to its schema, so inline copies of Account get inferred names, and the SDK compiles', async () => {
+    const { files, shapes } = await buildFixture('inlined/models.yaml');
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
 
-    expect(inlined.files).toEqual(referenced.files);
+    expect(shapes).toEqual([]);
+    expect(accountsFile).toMatch(
+      /retrieve\(accountID: string, options\?: RequestOptions\): APIPromise<AccountRetrieveResponse>/,
+    );
+    expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<AccountCreateResponse>/);
+    expect(accountsFile).toContain('export interface AccountRetrieveResponse {');
+    expect(accountsFile).toContain(
+      'export type AccountListResponse = Array<AccountListResponse.AccountListResponseItem>;',
+    );
+    expect(accountsFile).toMatch(
+      /export namespace AccountListResponse \{\s+export interface AccountListResponseItem \{\s+id: string;/,
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('f7-acceptance-2: listing the inline copies of Account in its deduplicate makes retrieve, create and list return Account again, and the SDK compiles', async () => {
+    const responseSchema = (path: string, verb: string): string =>
+      `#/paths/${path}/${verb}/responses/200/content/application~1json/schema`;
+    const inlineCopies = [
+      responseSchema('~1accounts~1{account_id}', 'get'),
+      responseSchema('~1accounts', 'post'),
+      `${responseSchema('~1accounts', 'get')}/items`,
+    ];
+    const configPath = writeConfigVariant(
+      '',
+      'models: { account: Account }',
+      `models: { account: { openapi_uri: Account, deduplicate: ['${inlineCopies.join("', '")}'] } }`,
+    );
+    const { model, files, shapes, diagnostics } = await buildFixture(
+      'inlined/models.yaml',
+      configPath,
+    );
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
+
+    expect(shapes).toEqual([]);
+    expect(
+      diagnostics.filter(({ code }) => ['Model/NotFound', 'Config/NotYetHonoured'].includes(code)),
+    ).toEqual([]);
+    expect(
+      model.resources
+        .find((resource) => resource.name === 'accounts')
+        ?.methods.map(({ name, responseType }) => [name, responseType]),
+    ).toEqual([
+      [
+        'retrieve',
+        { kind: TypeReferenceKind.model, name: 'Account', isNullable: false, isEmptyObject: false },
+      ],
+      [
+        'create',
+        { kind: TypeReferenceKind.model, name: 'Account', isNullable: false, isEmptyObject: false },
+      ],
+      [
+        'list',
+        expect.objectContaining({
+          kind: TypeReferenceKind.array,
+          items: {
+            kind: TypeReferenceKind.model,
+            name: 'Account',
+            isNullable: false,
+            isEmptyObject: false,
+          },
+        }),
+      ],
+    ]);
+    expect(accountsFile).toMatch(
+      /retrieve\(accountID: string, options\?: RequestOptions\): APIPromise<Account>/,
+    );
+    expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<Account>/);
+    expect(accountsFile).toContain('export type AccountListResponse = Array<Account>;');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it('force_params_generation sets isParamsForced and changes no TypeScript', async () => {
+    const plain = await buildFixture();
+    const configPath = writeConfigVariant(
+      '',
+      'models: { account: Account }',
+      'models: { account: { openapi_uri: Account, force_params_generation: true } }',
+    );
+    const forced = await buildFixture('openapi/models.yaml', configPath);
+
+    expect(forced.model.models.find(({ name }) => name === 'Account')?.isParamsForced).toBe(true);
+    expect(forced.files).toEqual(plain.files);
+    expect(forced.files.length).toBeGreaterThan(0);
   });
 
   it('f7-acceptance-3: custom_casings acme pascal ACME renders AcmeClient as ACMEClient', async () => {
@@ -281,23 +373,66 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(shape.description).toMatch(/model Card: it is excluded from typescript/);
   });
 
-  it('refuses a model with a param_model, whose conversion helpers are not written yet', async () => {
+  it('writes a model with a param_model as its own interface and lists nothing for the link', async () => {
     const configPath = writeConfigVariant(
       '',
       cardModelEntry,
       "card: { openapi_uri: '#/components/schemas/Card', param_model: $shared.address }",
     );
+    const { shapes, files } = await buildFixture('openapi/models.yaml', configPath);
 
-    expect((await buildFixture('openapi/models.yaml', configPath)).shapes).toContainEqual(
-      expect.objectContaining({
-        kind: UnwritableShapeKind.paramsModel,
-        description: 'model Card: param_model Address needs conversion helpers',
-      }),
-    );
+    expect(shapes).toEqual([]);
+    expect(contentOf(files, 'src/resources/cards.ts')).toContain('export interface Card {');
   });
+
+  it('a typescript type_name on a declared model renames its interface and every use: other files, its nested types and an alias; the SDK compiles', async () => {
+    const specPath = join(temporaryDirectory, 'renamed-address.yaml');
+    const spec = readFileSync(join(fixtureDirectory, 'openapi/models.yaml'), 'utf8')
+      .replace(
+        "      $ref: './schemas/account.yaml#/Account'\n",
+        '      type: object\n      properties: { id: { type: string } }\n',
+      )
+      .replace(
+        '    Address:\n      type: object\n',
+        [
+          '    Address:',
+          '      type: object',
+          '      x-stainless-naming: { typescript: { type_name: PostalAddress }, go: { type_name: GoAddress } }',
+          '',
+        ].join('\n'),
+      )
+      .replace(
+        '        city:\n          type: string\n',
+        [
+          '        city:',
+          '          type: string',
+          '        geo:',
+          '          type: object',
+          '          properties: { lat: { type: number } }',
+          '',
+        ].join('\n'),
+      );
+    writeFileSync(specPath, spec);
+    const { files, shapes, model } = await buildFixture(relative(fixtureDirectory, specPath));
+    const sharedFile = contentOf(files, 'src/resources/shared.ts');
+    const cardsFile = contentOf(files, 'src/resources/cards.ts');
+
+    expect(model.models.map(({ name }) => name)).toContain('Address');
+    expect(shapes).toEqual([]);
+    expect(sharedFile).toContain('export interface PostalAddress {');
+    expect(sharedFile).toContain('geo?: PostalAddress.Geo;');
+    expect(sharedFile).toMatch(/export namespace PostalAddress \{\s+export interface Geo \{/);
+    expect(sharedFile).not.toMatch(/\bAddress\b/);
+    expect(cardsFile).toContain("import type { PostalAddress } from './shared';");
+    expect(cardsFile).toContain('billing_address?: PostalAddress;');
+    expect(cardsFile).toContain('export type CardAddress = PostalAddress;');
+    expect(cardsFile).not.toMatch(/\bAddress\b/);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
   it('writes nested inline objects as <Parent>.<Property> types in a namespace under their parent', async () => {
     const { files } = await buildFixture();
-    const accountsFile = contentOf(files, 'src/resources/accounts.ts');
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
 
     expect(accountsFile).toContain('address?: AccountCreateParams.Address;');
     expect(accountsFile).toMatch(
@@ -335,8 +470,8 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     ).toEqual([
       'The nested type Address.Address would have the name of an ancestor, so it is named Address2.',
       'The nested type AddressCreateParams.Scope would have the name of a sibling, so it is named Scope2.',
-      'The nested type AddressCreateParams.Record would have the name of a built-in type, so it is named Record2.',
-      'The nested type AddressCreateParams.Array would have the name of a built-in type, so it is named Array2.',
+      'The nested type AddressCreateParams.Record would have the name of Record, a type name a target writer reserves, so it is named Record2.',
+      'The nested type AddressCreateParams.Array would have the name of Array, a type name a target writer reserves, so it is named Array2.',
     ]);
     expect(addressesFile).toContain('address?: Address.Address2;');
     expect(addressesFile).toContain('geo?: Address.Address2.Geo;');
@@ -345,6 +480,66 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(addressesFile).toContain('labels?: Record<string, string>;');
     expect(addressesFile).toContain('array?: AddressCreateParams.Array2;');
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('writes an enum model as a union of literals that its users and its generated test share, and the SDK compiles', async () => {
+    const { files, shapes } = await buildFixture();
+    const cardsFile = contentOf(files, 'src/resources/cards.ts');
+
+    expect(shapes).toEqual([]);
+    expect(cardsFile).toContain("export type CardStatus = 'active' | 'frozen' | 'closed';");
+    expect(cardsFile).toContain('status?: CardStatus;');
+    expect(contentOf(files, 'tests/api-resources/cards.test.ts')).toContain("status: 'active'");
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('imports the model an array model holds, and lists an excluded one it holds as used', async () => {
+    const { model } = await buildFixture();
+    const card = model.models.find(({ name }) => name === 'Card');
+    if (card === undefined) {
+      throw new Error('the acme M1 fixture declares Card');
+    }
+    const arrayOf = (name: string): TypeReference => ({
+      kind: TypeReferenceKind.array,
+      items: { kind: TypeReferenceKind.model, name, isNullable: false, isEmptyObject: false },
+      minItems: null,
+      maxItems: null,
+      isNullable: false,
+      namingOverrides: [],
+    });
+    const extra = { ...card, name: 'Extra', resourcePath: ['accounts'], properties: [] };
+    const extraList = {
+      ...card,
+      name: 'ExtraList',
+      properties: [],
+      nonObjectType: arrayOf('Extra'),
+    };
+    const spare = {
+      ...card,
+      name: 'Spare',
+      properties: [],
+      excludedTargets: [typescriptTarget],
+    };
+    const spareList = { ...extraList, name: 'SpareList', nonObjectType: arrayOf('Spare') };
+
+    const written = await typeScriptWriter.write(
+      { ...model, models: [...model.models, extra, extraList] },
+      context,
+    );
+    const shapes = typeScriptWriter.findUnwritableShapes({
+      ...model,
+      models: [...model.models, spare, spareList],
+    });
+
+    expect(contentOf(written, 'src/resources/cards.ts')).toContain(
+      "import type { Extra } from './accounts/accounts';",
+    );
+    expect(contentOf(written, 'src/resources/cards.ts')).toContain(
+      'export type ExtraList = Array<Extra>;',
+    );
+    expect(requireShape(shapes, UnwritableShapeKind.excludedModelUsed).description).toMatch(
+      /^model Spare: it is excluded from typescript/,
+    );
   });
 
   it('the acme M1 models SDK compiles under strict tsc', async () => {

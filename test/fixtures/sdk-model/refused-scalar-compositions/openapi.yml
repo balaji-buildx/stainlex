@@ -1,0 +1,75 @@
+openapi: 3.1.0
+info:
+  title: Refused scalar compositions API
+  version: 1.0.0
+paths:
+  /rules:
+    get:
+      operationId: listRules
+      parameters:
+        - { name: a, in: query, required: true, schema: { $ref: '#/components/schemas/StringAndList' } }
+        - { name: b, in: query, required: true, schema: { $ref: '#/components/schemas/StringAndUnion' } }
+        - { name: c, in: query, required: true, schema: { $ref: '#/components/schemas/StringAndCount' } }
+        - { name: d, in: query, required: true, schema: { $ref: '#/components/schemas/DisjointKinds' } }
+        - { name: e, in: query, required: true, schema: { $ref: '#/components/schemas/StringAndObject' } }
+        - name: inline_count
+          in: query
+          required: true
+          schema:
+            allOf:
+              - type: string
+              - type: integer
+      responses:
+        '204':
+          description: Listed.
+  /outcomes:
+    get:
+      operationId: listOutcomes
+      responses:
+        '200':
+          description: The outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseOnly'
+components:
+  schemas:
+    StringAndList:
+      allOf:
+        - type: string
+        - type: array
+          items:
+            type: string
+    StringAndUnion:
+      allOf:
+        - type: string
+        - oneOf:
+            - type: string
+            - type: integer
+    StringAndCount:
+      allOf:
+        - type: string
+        - type: integer
+    DisjointKinds:
+      allOf:
+        - type: string
+          enum: [alpha, beta]
+        - type: string
+          enum: [gamma, delta]
+    StringAndObject:
+      allOf:
+        - type: string
+        - type: object
+          properties:
+            id:
+              type: string
+    ResponseOnly:
+      allOf:
+        - type: string
+        - type: integer
+    Unused:
+      allOf:
+        - type: string
+        - type: array
+          items:
+            type: string

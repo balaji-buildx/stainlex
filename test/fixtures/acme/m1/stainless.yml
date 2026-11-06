@@ -1,11 +1,18 @@
 # yaml-language-server: $schema=https://app.stainless.com/config.schema.json
-# accounts.cards.retrieve, cards.freeze and payment_sources.retrieve are shapes TypeScript cannot
-# write until M1b (Unsupported/NotYetWritten); stainless.buildable.yml leaves them out.
+# stainless.yml: every method TypeScript writes. accounts.cards.retrieve (two path parameters) and
+# cards.freeze (a path, a query and a body parameter) have been written since M1b task 37.
 organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }
 environments: { production: https://api.acme.example }
 client_settings:
   opts:
     api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+pagination:
+  - name: single_page
+    type: fake_page
+    response:
+      items:
+        type: array
+        x-stainless-pagination-property: { purpose: items, is_top_level_array: true }
 resources:
   $shared:
     models: { address: Address }
@@ -22,6 +29,7 @@ resources:
   cards:
     models:
       card: '#/components/schemas/Card'
+      card_status: '#/components/schemas/CardStatus'
       card_address: { type: alias, to: $shared.address }
     methods:
       issue: post /cards

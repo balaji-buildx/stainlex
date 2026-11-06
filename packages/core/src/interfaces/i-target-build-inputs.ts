@@ -22,4 +22,9 @@ export interface ITargetBuildInputs {
   blockedTargets: readonly string[];
   /** Where each target is written, from the workspace file. */
   targetOutputPaths: readonly ITargetOutputPath[];
+  /**
+   * Whether each target's test step is skipped (`build --skip-tests`): its lint step still runs, and
+   * a `Build/TestsSkipped` Note is raised for each target built.
+   */
+  isTestStepSkipped: boolean;
 }

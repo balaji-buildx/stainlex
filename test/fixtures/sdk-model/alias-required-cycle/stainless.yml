@@ -1,0 +1,13 @@
+# Two declared models, each a lone allOf of the other with a required beside it, are still an alias cycle (D2 N1).
+organization: { name: testvalues }
+environments: { production: https://api.testvalues.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: TESTVALUES_API_KEY }
+resources:
+  posts:
+    models: { a: A, b: B }
+    methods:
+      create: post /posts
+targets:
+  typescript: { package_name: testvalues }

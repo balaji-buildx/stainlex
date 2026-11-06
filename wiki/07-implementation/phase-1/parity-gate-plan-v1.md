@@ -164,3 +164,59 @@ The v1 text above is kept. These changes came out of building M0:
   Note (F2's tiers judge by reach), and the M0 build needs no adaptation. When a later config reaches one,
   add a named adaptation here, removed by its honouring feature (F6, F7, F13).
 
+## 11. Amendments during M1b (2026-11-04)
+
+- **`dropBoundsExcludingZero` is removed** by M1b Task 44 (F35, D41). Generated test values now respect a
+  parameter's bounds, lengths, formats and pattern, so `models.list({ limit: 1 })` satisfies `minimum: 1` and the
+  build's own test step passes against the unadapted spec. The build case passes without it (40 passed,
+  2 skipped). The §10 bullet above records why it existed and is kept as history.
+- **M1 cases green; the current milestone is M1** (M1b Task 45). `currentMilestone` is `M1`. The derived
+  config gains its M1 row: `messages` (`create`, `count_tokens`, 46 models) and its nested `batches`
+  (`retrieve`, 2 models). Every rule, with the counts, is in `anthropic-0.85.0/derivation-log.md`. A model
+  is kept only when the spec has a component of that name. The 125 `api.md` names with no component are
+  counted in the surface cases' output and never fail them.
+- **`flattenSubresources` is deleted** (F6). Nested resources are honoured, so `messages.batches` builds
+  nested, and `wire.messages.batches.retrieve.nested-resource` passes through `client.messages.batches`.
+  This retires the §4 row; `stripHeaderParameters` stays until M2.
+- **One casing is declared (D53).** `custom_casings: { pdf: { initialism: true } }`, because `pdf` is not
+  in Stainless's default initialism set (Q26) and `api.md` writes `Base64PDFSource` and `URLPDFSource`.
+  `URL` is a default and needs nothing. Without the entry, stainlex writes `Base64PdfSource` and
+  `URLPdfSource`, and `surface.acronym-casing` fails on those spellings.
+- **The two planned surface cases of §10 become real cases.** `surface.api-md-type-names` checks that
+  every `api.md` type name under `Messages`, `Messages > Batches` and `Models` that the spec has as a
+  component is exported, with that spelling, as a top-level type or interface of a generated
+  `src/resources/**/*.ts` file. The files are parsed with the TypeScript compiler API, with no type check.
+  `surface.acronym-casing` checks that the names with a run of capitals are exported exactly, and that no
+  spelling differing only in case is exported.
+- **`api.md` is fetched, not committed.** It is MIT, from Anthropic's `anthropic-sdk-typescript` at tag
+  `sdk-v0.85.0` (commit `43686025cc44`). `reference.json` pins it by SHA-256 (`apiMdUrl`, `apiMdSha256`,
+  `apiMdCacheFile`), and `pnpm parity:fetch` stores it in `.cache/` beside the spec. A missing or changed
+  copy fails the whole run's set-up and names the command. This replaces §2's "only when M2's compile
+  check needs them" for `api.md`; the SDK's tests are still fetched only at M2.
+- **Results at M1** (2026-11-04): all 23 M0 and 6 M1 cases pass (18 wire, 4 refuse, 1 build at M0; 4 wire
+  and 2 surface at M1). The 9 M2 and 2 M3 cases fail as expected, so no case is promoted, and 2 are skipped
+  as `needsRealConfig`. Vitest counts 40 passed and 2 skipped. No owning-package fix was needed: the four
+  M1 wire cases and the build passed at the first run of the widened config, and the only failures were
+  the two surface cases, which failed on the casing until `pdf` was declared.
+- **Task 45 fix round 1 (2026-11-04).**
+  - D53 covers every run of capitals in an in-scope `api.md` name. So `json` is declared as well
+    (`custom_casings: { pdf: …, json: { initialism: true } }`): the default set has `jsonl` but not `json`,
+    and `InputJSONDelta` and `JSONOutputFormat` show the run.
+  - The derivation keeps a name whose component differs from it only in the case of letters inside its
+    runs of capitals. That adds `json_output_format: JsonOutputFormat`, which the real SDK exports as
+    `JSONOutputFormat`.
+  - The surface cases now check 56 names and exclude 124, and they assert both counts. They also assert
+    the four checked names with a run of capitals: `Base64PDFSource`, `JSONOutputFormat`,
+    `URLImageSource` and `URLPDFSource`.
+  - A unit spec beside the runner, `parity-workspace.spec.ts`, pins both `api.md` refusals and the
+    `pnpm parity:fetch` text. `pnpm test:parity` now counts 42 passed and 2 skipped. The parity cases are
+    unchanged: 23 M0 and 6 M1 pass.
+- **The R17 erratum expectations** (proof plan errata, Task 45) are re-derived only as far as `api.md`
+  reaches. The surface cases check top-level names only, so they do not exercise three rules:
+  - nested array items named for the singular of their property;
+  - array-response items named `<Response>Item`;
+  - inline union variants declared as namespace members.
+
+  No in-scope `api.md` name is one of these. The generated M1 surface does write union variants as
+  namespace members (`export namespace ContentBlock`). The acme `exported-type-names.json` that pins all
+  three rules stays Task 33's (R17).

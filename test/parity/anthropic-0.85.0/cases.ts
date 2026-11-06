@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { Milestone } from '../enums/milestone.enum.js';
 import { ParityCaseKind } from '../enums/parity-case-kind.enum.js';
+import { SurfaceCheck } from '../enums/surface-check.enum.js';
 import { WireAspect } from '../enums/wire-aspect.enum.js';
 import type { IBuildCase } from '../interfaces/i-build-case.js';
 import type { IGeneratedClient } from '../interfaces/i-generated-client.js';
@@ -11,6 +12,8 @@ import type { IInjectedResponse } from '../interfaces/i-injected-response.js';
 import type { IMessageCreateBody } from '../interfaces/i-message-create-body.js';
 import type { IPlannedCase } from '../interfaces/i-planned-case.js';
 import type { IRefuseCase } from '../interfaces/i-refuse-case.js';
+import type { ISurfaceCase } from '../interfaces/i-surface-case.js';
+import type { ISurfaceExpectation } from '../interfaces/i-surface-expectation.js';
 import type { IWireCase } from '../interfaces/i-wire-case.js';
 import type { ParityCase } from '../parity-case.js';
 import { perRequestHeaderName } from '../wire-comparison.js';
@@ -401,27 +404,49 @@ const laterWireCases: readonly IWireCase[] = [
   },
 ];
 
+/** The `api.md` headings the M1 derived config builds (derivation log, M1 row). */
+const m1ApiMdHeadings: readonly string[] = ['Messages', 'Messages > Batches', 'Models'];
+
 /**
- * Later cases whose check cannot be written yet. Each always fails, and is replaced by a real case
- * when its milestone builds what it names.
+ * What the M1 headings yield from the pinned `api.md` and spec (derivation log, M1 row): 56 names a
+ * spec component names, 124 that none does, and the four checked names with a run of capitals.
  */
-const plannedCases: readonly IPlannedCase[] = [
+const m1SurfaceExpectation: ISurfaceExpectation = {
+  checkedNameCount: 56,
+  excludedNameCount: 124,
+  initialismNames: ['Base64PDFSource', 'JSONOutputFormat', 'URLImageSource', 'URLPDFSource'],
+};
+
+/**
+ * M1 surface cases: the generated SDK exports the `api.md` type names of the resources the derived
+ * config builds, with Stainless's casing (parity gate plan §5, M1; proof plan Review Focus 1 and 2).
+ */
+const m1SurfaceCases: readonly ISurfaceCase[] = [
   {
     id: 'surface.api-md-type-names',
     kind: ParityCaseKind.surface,
     dueAt: Milestone.m1,
     needsRealConfig: false,
-    plannedWork:
-      'fetch api.md at tag sdk-v0.85.0 and check that every type name it lists exists in the generated SDK',
+    check: SurfaceCheck.apiMdTypeNames,
+    headings: m1ApiMdHeadings,
+    expected: m1SurfaceExpectation,
   },
   {
     id: 'surface.acronym-casing',
     kind: ParityCaseKind.surface,
     dueAt: Milestone.m1,
     needsRealConfig: false,
-    plannedWork:
-      "check Stainless's casing of acronyms, for example Base64PDFSource rather than Base64PdfSource (F7)",
+    check: SurfaceCheck.acronymCasing,
+    headings: m1ApiMdHeadings,
+    expected: m1SurfaceExpectation,
   },
+];
+
+/**
+ * Later cases whose check cannot be written yet. Each always fails, and is replaced by a real case
+ * when its milestone builds what it names.
+ */
+const plannedCases: readonly IPlannedCase[] = [
   {
     id: 'wire.beta.files.upload.multipart',
     kind: ParityCaseKind.wire,
@@ -493,5 +518,6 @@ export const parityCases: readonly ParityCase[] = [
   ...m0RefuseCases,
   m0BuildCase,
   ...laterWireCases,
+  ...m1SurfaceCases,
   ...plannedCases,
 ];

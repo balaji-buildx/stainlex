@@ -4,11 +4,19 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
     "types": ["node"],
     "noEmit": true,
     "declaration": false,
     "sourceMap": false
   },
-  "include": ["tools/**/*.ts", "test/**/*.ts", "vitest.config.ts"],
-  "exclude": ["test/fixtures", "test/e2e/.tmp", "test/parity/.tmp", "test/parity/.cache"]
+  "include": ["tools/**/*.ts", "test/**/*.ts", "test/**/*.mts", "vitest.config.ts"],
+  "exclude": [
+    "test/fixtures",
+    "test/e2e/.tmp",
+    "test/parity/.tmp",
+    "test/parity/.cache",
+    "test/benchmark/.tmp",
+    "test/benchmark/.cache"
+  ]
 }

@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info: { title: Alias cycle API, version: 1.0.0 }
+paths:
+  /posts:
+    post:
+      operationId: createPost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                a: { $ref: '#/components/schemas/A' }
+      responses:
+        '204': { description: Done. }
+components:
+  schemas:
+    A:
+      allOf:
+        - $ref: '#/components/schemas/B'
+      required: [x]
+    B:
+      allOf:
+        - $ref: '#/components/schemas/A'
+      required: [y]

@@ -110,6 +110,7 @@ code, except at Fatal severity.
 | Code | Severity | Raised when | Specified on |
 |---|---|---|---|
 | `Config/NotYetHonoured` | Warning if it enables a target not yet shipped (target skipped); Error if it changes a generated target's output; Note otherwise | A documented key's owning feature has not shipped | [F2](f02-config-file.md), [key mapping](../04-migration/key-mapping.md) |
+| `Config/KeyNotApplicable` | Error | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
 | `Config/DiscoveryStep` | Note | `--verbose` is on and a discovery step found the config file; it names the step and the workspace-relative path | [F2](f02-config-file.md) |
 | `Config/UndocumentedKey` | Warning; **Error** for an unknown target name ([D18](../06-decisions/decision-log.md)) | A config key or `x-stainless-*` extension appears in no documented Stainless source | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Config/WorkspaceFileShadowed` | Warning | `.stainlex/workspace.json` and `.stainless/workspace.json` sit in the same directory, so the `.stainlex` one wins | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
@@ -137,6 +138,9 @@ code, except at Fatal severity.
 | `OAS/ExtensionOverriddenByConfig` | Note | The config and an `x-stainless-*` extension configure the same thing and no documented code covers it (for example `x-stainless-auth` in `security_schemes` and in `components.securitySchemes`); the config wins | [F8](f08-openapi-extensions.md) |
 | `Unsupported/EmptyAdditionalProperties` | Warning | A schema uses `additionalProperties: {}` | [F1](f01-openapi-ingestion.md) |
 | `Unsupported/PropertyNames` | Warning | A schema uses `propertyNames` | [F1](f01-openapi-ingestion.md) |
+| `Unsupported/NotKeyword` | Warning | A schema uses a `not` other than `{required: [...]}` or an `anyOf` of such sets, the forms generated test values honour (T6, 2026-11-05; `anyOf` form added 2026-11-06) | [F35](f35-tests-and-mock-server.md) |
+| `Schema/SiblingKeywordNotApplied` | Warning | A keyword beside a lone `allOf` entry is one the entry's type cannot take: a `pattern` or `format` beside an entry with a different one, or a scalar keyword beside a declared model or shared type (T2, 2026-11-05) | [F7](f07-models-and-naming.md) |
+| `Schema/KeywordIgnoredForType` | Warning | A schema keyword cannot apply to the schema's declared `type`, so it is ignored and the schema follows `type`; the message names the keyword and the type. Raised for `properties` or `additionalProperties` beside `type: string` (T18, 2026-11-06). Stainlex-only: Stainless's handling is UNCONFIRMED | [F7](f07-models-and-naming.md) |
 | `Schema/NormalizerV1Difference` | Warning | Normalizer V1 is on and one of its documented bugs changes the output at this schema; V2 would not ([D42](../06-decisions/decision-log-phase-1.md)) | [F7](f07-models-and-naming.md) |
 | `Config/SchemaViolation` | Error | A config value fails the bundled JSON schema | [F2](f02-config-file.md) |
 | `Config/DuplicateKey` | Error | A mapping key appears twice in the config | [F2](f02-config-file.md) |
@@ -164,6 +168,9 @@ code, except at Fatal severity.
 | `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; reserved, as no shipped target lacks them in M1a (ruling M70) | [F7](f07-models-and-naming.md) |
 | `Method/RequestBodyWithoutContent` | Error | An operation's `requestBody` has no `content`, or an empty one, so the method has no body (ruling M70) | [F6](f06-resources-and-methods.md) |
 | `Response/OnlyDefaultResponse` | Error | An operation declares only a `default` response, so it has no success response to type (UNCONFIRMED, D38; ruling M70) | [F6](f06-resources-and-methods.md) |
+| `Parameter/StyleNotHonoured` | Warning | A parameter's `style`, `explode` or `allowReserved` differs from what the SDK sends, so the SDK sends its own encoding; it is located at the key and says what is sent instead. Stainlex-only: whether Stainless reads `style` is UNCONFIRMED ([Q22](../06-decisions/open-questions.md), M1b task 38) | [F19](f19-serialisation-and-presence.md) |
+| `Build/TestsSkipped` | Note | `stainlex build --skip-tests` skipped a target's test step, so its SDK's tests were not run; one per target built, naming the target. The lint step (the type-check) still ran. Stainlex-only: Stainless has no such flag (2026-11-05) | [F42](f42-stainlex-cli.md) |
+| `Test/ValueOmitted` | Warning | A generated endpoint test has a value with no valid derivation, so the nearest optional property or parameter holding it is left out of the test with optional params, or, when every holder is required, the test is generated as skipped with the reason; one per left-out entry or skipped test, naming it. Stainlex-only: the rule is UNCONFIRMED against Stainless (ruling T11, 2026-11-05) | [F35](f35-tests-and-mock-server.md) |
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.

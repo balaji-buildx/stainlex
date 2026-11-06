@@ -224,6 +224,24 @@ export class SpecDiagnosticService {
     );
   }
 
+  /**
+   * Records a `not` that is not the `{required: [...]}` form stainlex models, so it is not applied
+   * to generated test values (T6). The run carries on.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `not` key, and the transform that wrote it, if any.
+   */
+  reportNotKeyword(collector: DiagnosticCollector, location: IDiagnosticLocation): void {
+    collector.add(
+      this.buildLocated(
+        'Unsupported/NotKeyword',
+        DiagnosticSeverity.warning,
+        location,
+        'The schema uses a `not` that is not `{required: [...]}`, so stainlex does not apply it to generated test values, which may then match it.',
+      ),
+    );
+  }
+
   private build(
     code: string,
     severity: DiagnosticSeverity,

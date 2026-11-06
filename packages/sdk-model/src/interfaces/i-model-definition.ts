@@ -1,25 +1,30 @@
+import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { INamingOverrideModel } from './i-naming-override-model.js';
+import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IPropertyModel } from './i-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
 /**
- * A model declared under `resources.<r>.models` (F7): one named type that every method using its
- * schema shares.
+ * A model declared under `resources.<r>.models`, or under a sub-resource's `models` (F7): one named
+ * type that every method using its schema shares.
  */
 export interface IModelDefinition {
   /** The type name, PascalCase: `account` in the config becomes `Account`. */
   name: string;
   /**
    * The JSON pointer of its schema, which locates findings about it, for example
-   * `/components/schemas/Account`; empty for an alias model, which has no schema of its own.
+   * `/components/schemas/Account`; `null` for an alias model, which has no schema of its own and so
+   * no spec location. The SDK model's own findings about an alias sit at its declaration.
    */
-  specPointer: string;
+  specPointer: string | null;
   /**
-   * The snake_case name of the resource that declares it, for example `accounts`, so a target
-   * writer can place the model in that resource's file without reading the config.
+   * The snake_case names of the resource that declares it, from the top of `resources` down, for
+   * example `['accounts', 'cards']` for `resources.accounts.subresources.cards.models`, or
+   * `['$shared']`, so a target writer can place the model in that resource's file without reading
+   * the config.
    */
-  resourceName: string;
+  resourcePath: readonly string[];
   /** The schema's properties, in the order the spec lists them, with its `allOf` merged in. */
   properties: readonly IPropertyModel[];
   /**
@@ -27,15 +32,23 @@ export interface IModelDefinition {
    * when it is absent or `false` (D41).
    */
   additionalProperties: TypeReference | null;
+  /**
+   * Whether `additionalProperties: false` closes the model: on its own schema, or on an `allOf` entry
+   * merged into it, which closes the model to the names that entry declares and so, at least, to
+   * the names `properties` lists (D3 I3). Read so a target can tell whether a value with a property
+   * the object does not declare is refused; the written types do not change with it.
+   */
+  isClosed: boolean;
   /** The declared models the schema's `allOf` composes into it, in `allOf` order (F7). */
   composedModels: readonly IModelTypeReference[];
   /** The parts of the schema no object can merge, as `IObjectTypeReference.unmergedTypes` (F7). */
   unmergedTypes: readonly TypeReference[];
+  /** What the schema says of its properties as a whole, as `IObjectTypeReference.objectConstraints`. */
+  objectConstraints: IObjectConstraintsModel | null;
   /**
    * The model's type when its schema is not an object (a union, an enum, a constant, a scalar, an
    * array or another model), or `null` for an object model, whose type is its properties. An
-   * `x-stainless-empty-object` schema is here too, as the object it is (`isEmptyObject`), because an
-   * interface of no properties would not say it is deliberately empty (F19).
+   * `x-stainless-empty-object` schema is an object model of no properties (F19).
    */
   nonObjectType: TypeReference | null;
   /** The schema's `description`, or `null` when it has none. */
@@ -46,11 +59,11 @@ export interface IModelDefinition {
    */
   aliasOf: string | null;
   /**
-   * The deprecation message, `''` for a model deprecated without one, or `null` when it is not
-   * deprecated: from `deprecated` in the config, else the schema's `deprecated` and
-   * `x-stainless-deprecation-message`.
+   * Its deprecation, or `null` when it is not deprecated: from `deprecated` in the config, a message
+   * or a per-language map, else the schema's `deprecated` and `x-stainless-deprecation-message`
+   * (`defaultMessage` is `''` for a deprecation without a message).
    */
-  deprecation: string | null;
+  deprecation: IDeprecationModel | null;
   /** The type name of the model's params counterpart, from `param_model`, or `null`. */
   paramsModelName: string | null;
   /**
@@ -62,10 +75,11 @@ export interface IModelDefinition {
   /** `force_generation: true`: the model is generated even when no endpoint uses it. */
   isForced: boolean;
   /**
-   * `x-stainless-typescript-use-array-suffix`: the legacy `Item` suffix where the model is an array
-   * element (F21, M1b).
+   * `force_params_generation: true`: the model's params form is generated even when no endpoint
+   * uses it. Read into the model only: no target writes a params form of a model yet (ruling M19,
+   * research follow-up 36-R1).
    */
-  hasArraySuffix: boolean;
+  isParamsForced: boolean;
   /**
    * `x-stainless-go-rename-response-model`: the model keeps its earlier Go name once it appears in
    * responses (F23; D31: carried only).

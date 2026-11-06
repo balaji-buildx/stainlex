@@ -1,6 +1,12 @@
 import type { IJsonObject, IReadmeExampleRequestConfig, KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
+import {
+  isParameterFilledBySdk,
+  isParameterRequiredInSignature,
+  isParamsField,
+  isPositionalArgument,
+} from '../constants/parameter-presence.constant.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IReadmeExampleModel } from '../interfaces/i-readme-example-model.js';
@@ -166,13 +172,26 @@ export class ReadmeExampleService {
     method: IMethodModel,
     context: IModelDeclarationContext,
   ): IJsonObject {
-    const known = new Set(method.parameters.map(({ wireName }) => wireName));
+    const known = new Set(
+      method.parameters
+        .filter((parameter) => !isParameterFilledBySdk(parameter))
+        .map(({ wireName }) => wireName),
+    );
+    const filled = new Set(
+      method.parameters.filter(isParameterFilledBySdk).map(({ wireName }) => wireName),
+    );
     const entries = Object.entries(request.params ?? {});
     for (const [name] of entries.filter(([candidate]) => !known.has(candidate))) {
+      const isFilled = filled.has(name);
+      const reason = isFilled
+        ? `which the SDK fills in itself (x-stainless-const) and the caller does not pass`
+        : `which is not a parameter of ${method.name}`;
       this.report(context, 'ReadmeExample/UnknownProperty', ['params', name], {
         severity: DiagnosticSeverity.note,
-        message: `The README example passes ${name}, which is not a parameter of ${method.name}, so it is left out of the call.`,
-        fix: `Remove ${name}, or name a parameter of ${method.name}.`,
+        message: `The README example passes ${name}, ${reason}, so it is left out of the call.`,
+        fix: isFilled
+          ? `Remove ${name}; the SDK sends it.`
+          : `Remove ${name}, or name a parameter of ${method.name}.`,
         target: null,
       });
     }
@@ -180,8 +199,9 @@ export class ReadmeExampleService {
   }
 
   /**
-   * Whether the example gives every positional and required param a value, reporting each it does
-   * not.
+   * Whether the example gives every param the signature needs a value, reporting each it does not:
+   * each positional argument, and each params field the signature requires, soft-required ones
+   * included. A constant the SDK fills in is neither.
    */
   private hasEveryNeededParam(
     params: IJsonObject,
@@ -189,8 +209,10 @@ export class ReadmeExampleService {
     context: IModelDeclarationContext,
   ): boolean {
     const missing = method.parameters.filter(
-      ({ wireName, isPositional, isRequired }) =>
-        (isPositional || isRequired) && params[wireName] === undefined,
+      (parameter) =>
+        (isPositionalArgument(parameter) ||
+          (isParamsField(parameter) && isParameterRequiredInSignature(parameter))) &&
+        params[parameter.wireName] === undefined,
     );
     for (const { wireName } of missing) {
       this.report(context, 'ReadmeExample/MissingParam', ['params'], {
@@ -214,16 +236,18 @@ export class ReadmeExampleService {
     finding: Pick<IDiagnostic, 'severity' | 'message' | 'fix' | 'target'>,
   ): void {
     const slotTokens = [...exampleSlotTokens, defaultSlotName];
-    const { positions } = context.configDocument;
+    const { configDocument } = context;
+    const keyLocation = this.keyPathService.locateConfigKey(configDocument, [
+      ...slotTokens,
+      ...keyNames,
+    ]);
     context.collector.add({
       ...finding,
       code,
-      location: {
-        spec: null,
-        config:
-          positions.positionOf(this.keyPathService.format([...slotTokens, ...keyNames])) ??
-          positions.positionOf(this.keyPathService.format(slotTokens)),
-      },
+      location:
+        keyLocation.config === null
+          ? this.keyPathService.locateConfigKey(configDocument, slotTokens)
+          : keyLocation,
     });
   }
 }

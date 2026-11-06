@@ -12,9 +12,9 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
+import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
-import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
@@ -72,6 +72,7 @@ async function buildShapes(configFile = 'stainless.yml'): Promise<IShapesBuild> 
       config,
       editions,
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
     },
     collector,
   );
@@ -165,6 +166,7 @@ describe('enums, unions, composition and value constraints (F7)', () => {
         { value: 'active', name: null, description: null, deprecation: null },
         { value: 'closed', name: null, description: null, deprecation: null },
       ],
+      namingOverrides: [],
     });
   });
 
@@ -218,6 +220,7 @@ describe('enums, unions, composition and value constraints (F7)', () => {
         pattern: '^pay_[a-z0-9]+$',
       },
       isNullable: false,
+      isRecursionCut: false,
     });
     expect(typeOf(properties, 'amount')).toMatchObject({
       constraints: { minimum: 1, maximum: 1000000, isMaximumExclusive: true, pattern: null },
@@ -241,7 +244,12 @@ describe('enums, unions, composition and value constraints (F7)', () => {
     expect(modelInfo?.properties.map(({ wireName, type }) => [wireName, type])).toEqual([
       [
         'capabilities',
-        { kind: TypeReferenceKind.model, name: 'ModelCapabilities', isNullable: true },
+        {
+          kind: TypeReferenceKind.model,
+          name: 'ModelCapabilities',
+          isNullable: true,
+          isEmptyObject: false,
+        },
       ],
       [
         'id',
@@ -251,11 +259,18 @@ describe('enums, unions, composition and value constraints (F7)', () => {
           format: null,
           constraints: null,
           isNullable: false,
+          isRecursionCut: false,
         },
       ],
       [
         'type',
-        { kind: TypeReferenceKind.constant, value: 'model', isNullable: false, isNominal: false },
+        {
+          kind: TypeReferenceKind.constant,
+          value: 'model',
+          isNullable: false,
+          isNominal: false,
+          isAutoFilled: false,
+        },
       ],
     ]);
   });
@@ -269,17 +284,23 @@ describe('enums, unions, composition and value constraints (F7)', () => {
     });
   });
 
-  it('a request body with properties beside a oneOf has no body fields and is recorded as unmodelled', async () => {
+  it('a request body with properties beside a oneOf is one positional body parameter, sent whole', async () => {
     const { model } = await buildShapes('body-union.stainless.yml');
 
     const create = model.resources[0]?.methods[0];
 
-    expect(create?.parameters).toEqual([]);
-    expect(create?.unmodelledShapes).toEqual([
-      {
-        kind: UnmodelledShapeKind.jsonBodyWithoutFields,
-        specPointer: '/paths/~1payments/post/requestBody',
-      },
+    expect(create).toMatchObject({
+      bodyParameterName: 'body',
+      paramsTypeName: null,
+      unmodelledShapes: [],
+    });
+    expect(create?.parameters).toEqual([
+      expect.objectContaining({
+        wireName: 'body',
+        location: ParameterLocation.body,
+        isPositional: true,
+      }),
     ]);
+    expect(create?.parameters[0]?.type.kind).toBe(TypeReferenceKind.object);
   });
 });

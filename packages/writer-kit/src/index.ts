@@ -8,6 +8,8 @@ export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
+export type { ITargetInspection } from './interfaces/i-target-inspection.js';
+export type { ITargetWarning } from './interfaces/i-target-warning.js';
 export type { ITargetWriterContext } from './interfaces/i-target-writer-context.js';
 export type { IUnwritableShape } from './interfaces/i-unwritable-shape.js';
 export type { IWriterKitModule } from './interfaces/i-writer-kit-module.js';

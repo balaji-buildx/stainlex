@@ -1,0 +1,15 @@
+# A query parameter beside a body that only composes models: refused in task 28, written since task 37.
+edition: 2026-05-06
+organization: { name: compositions }
+environments: { production: https://api.compositions.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: COMPOSITIONS_API_KEY }
+resources:
+  accounts:
+    models:
+      opt: Opt
+    methods:
+      lookup: post /lookups
+targets:
+  typescript: { package_name: compositions }

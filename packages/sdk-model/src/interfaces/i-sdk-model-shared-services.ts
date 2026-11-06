@@ -1,0 +1,46 @@
+import type { KeyPathService } from '@stainlex/config';
+import type { SpecPointerService } from '@stainlex/openapi';
+
+import type { CarriedExtensionService } from '../services/carried-extension.service.js';
+import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { NestedTypeNamingService } from '../services/nested-type-naming.service.js';
+import type { NormalizerService } from '../services/normalizer.service.js';
+import type { ParameterSerialisationService } from '../services/parameter-serialisation.service.js';
+import type { PropertyExtensionService } from '../services/property-extension.service.js';
+import type { SchemaExtensionService } from '../services/schema-extension.service.js';
+import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
+import type { TargetAttributeService } from '../services/target-attribute.service.js';
+import type { TypeReferenceService } from '../services/type-reference.service.js';
+
+/**
+ * The stateless services the sdk-model module builds once and hands to every part that needs them.
+ *
+ * @remarks
+ * One instance each, so no wiring function builds a second copy of a service another already has.
+ */
+export interface ISdkModelSharedServices {
+  /** Writes and locates config key paths. */
+  keyPathService: KeyPathService;
+  /** Writes and locates JSON pointers. */
+  specPointerService: SpecPointerService;
+  /** Names models, type prefixes and methods' types. */
+  modelNamingService: ModelNamingService;
+  /** Records schema findings at their spec pointer. */
+  schemaDiagnosticService: SchemaDiagnosticService;
+  /** Names shared types and resolves descriptions under normalizer V2 (F7, D34, D42). */
+  normalizerService: NormalizerService;
+  /** Types each schema. */
+  typeReferenceService: TypeReferenceService;
+  /** Reads `skip`, `only` and `deprecated` values. */
+  targetAttributeService: TargetAttributeService;
+  /** Reads a property's extensions. */
+  propertyExtensionService: PropertyExtensionService;
+  /** Reads the extensions any schema carries: its naming overrides. */
+  schemaExtensionService: SchemaExtensionService;
+  /** Names the nested types of a named type. */
+  nestedTypeNamingService: NestedTypeNamingService;
+  /** Reads the extensions the SDK model carries for other targets. */
+  carriedExtensionService: CarriedExtensionService;
+  /** Resolves each query parameter's encoding and refuses non-default `query_settings`. */
+  parameterSerialisationService: ParameterSerialisationService;
+}

@@ -186,8 +186,8 @@ describe('ResourceTreeService', () => {
     });
     expect(model.resources.map(({ name }) => name)).toEqual(['accounts']);
     expect(model.client.methods).toEqual([]);
-    expect(model.models.map(({ name, resourceName }) => [name, resourceName])).toEqual([
-      ['Account', '$shared'],
+    expect(model.models.map(({ name, resourcePath }) => [name, resourcePath])).toEqual([
+      ['Account', ['$shared']],
     ]);
   });
 
@@ -235,20 +235,24 @@ describe('ResourceTreeService', () => {
     expect(findResource(model.resources, 'accounts').methods[0]?.excludedTargets).toEqual(['go']);
   });
 
-  it('models declared under a sub-resource are Config/NotYetHonoured, never silently dropped', async () => {
-    const { diagnostics } = await buildWithResources([
+  it('reads models declared under sub-resources at any depth, with the path of their resource', async () => {
+    const { model, diagnostics } = await buildWithResources([
       '  accounts:',
       '    methods:',
       '      retrieve: get /accounts/{id}',
       '    subresources:',
       '      cards:',
       '        models: { account: Account }',
+      '        subresources:',
+      '          details:',
+      '            models: { detail: Account }',
     ]);
 
-    expect(diagnostics.find(({ code }) => code === 'Config/NotYetHonoured')).toMatchObject({
-      severity: 'error',
-      location: { config: { keyPath: 'resources.accounts.subresources.cards.models' } },
-    });
+    expect(model.models.map(({ name, resourcePath }) => [name, resourcePath])).toEqual([
+      ['Account', ['accounts', 'cards']],
+      ['Detail', ['accounts', 'cards', 'details']],
+    ]);
+    expect(diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
   });
 
   it('an alias to a missing method, to another alias, or to another resource is Method/AliasTargetInvalid', async () => {
@@ -270,7 +274,10 @@ describe('ResourceTreeService', () => {
     expect(findResource(model.resources, 'accounts').methods.map(({ name }) => name)).toEqual([
       'retrieve',
       'get',
-    ]);
+    ]); // An alias of an alias names a method that exists, so the message says why it is refused (#28).
+    expect(diagnostics[0]?.message).toBe(
+      "The alias resources.accounts.methods.fetch points to 'get', which is itself an alias; an alias must point to an http method of the same resource.",
+    );
   });
 
   it('a malformed endpoint is Endpoint/NotHttp, a path without / is Method/PathNotValid, websocket is Config/NotYetHonoured', async () => {
@@ -333,7 +340,7 @@ describe('ResourceTreeService', () => {
     ]);
   });
 
-  it('keys $client and $shared cannot apply are Config/NotYetHonoured, never silently dropped', async () => {
+  it('keys $client and $shared cannot apply are Config/KeyNotApplicable, never silently dropped', async () => {
     const { diagnostics } = await buildWithResources([
       '  $client:',
       '    description: The client.',
@@ -352,18 +359,21 @@ describe('ResourceTreeService', () => {
 
     expect(
       listTreeFindings(diagnostics)
-        .filter(({ code }) => code === 'Config/NotYetHonoured')
-        .map(({ location }) => location.config?.keyPath),
-    ).toEqual([
-      'resources.$client.description',
-      'resources.$client.custom',
-      'resources.$client.deprecated',
-      'resources.$shared.description',
-      'resources.$shared.skip',
-    ]);
+        .filter(({ code }) => code === 'Config/KeyNotApplicable')
+        .map(({ location, severity }) => [location.config?.keyPath, severity]),
+    ).toEqual(
+      [
+        'resources.$client.description',
+        'resources.$client.custom',
+        'resources.$client.deprecated',
+        'resources.$shared.description',
+        'resources.$shared.skip',
+      ].map((keyPath) => [keyPath, DiagnosticSeverity.error]),
+    );
+    expect(listCodes(diagnostics)).not.toContain('Config/NotYetHonoured');
   });
 
-  it('to on an http method and endpoint on an alias are Config/NotYetHonoured, never silently dropped', async () => {
+  it('to on an http method is Config/KeyNotApplicable, and so is endpoint on an alias', async () => {
     const { diagnostics } = await buildWithResources([
       '  accounts:',
       '    methods:',
@@ -374,8 +384,8 @@ describe('ResourceTreeService', () => {
     expect(
       listTreeFindings(diagnostics).map(({ code, location }) => [code, location.config?.keyPath]),
     ).toEqual([
-      ['Config/NotYetHonoured', 'resources.accounts.methods.retrieve.to'],
-      ['Config/NotYetHonoured', 'resources.accounts.methods.fetch.endpoint'],
+      ['Config/KeyNotApplicable', 'resources.accounts.methods.retrieve.to'],
+      ['Config/KeyNotApplicable', 'resources.accounts.methods.fetch.endpoint'],
     ]);
   });
 

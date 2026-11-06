@@ -1,11 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { JsonValue } from '@stainlex/config';
+import { isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 
 import type { IKeyPointers } from '../interfaces/i-key-pointers.js';
 import type { IRootMerge } from '../interfaces/i-root-merge.js';
 import type { ComponentPlacementService } from './component-placement.service.js';
-import type { ReferenceTargetService } from './reference-target.service.js';
 import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import type { SpecPointerService } from './spec-pointer.service.js';
 
@@ -44,14 +43,12 @@ export class SpecTopLevelMergeService {
   /**
    * @param specPointerService - writes JSON pointers.
    * @param specDiagnosticService - records the conflicts.
-   * @param componentPlacementService - names locations and narrows objects.
-   * @param referenceTargetService - narrows arrays.
+   * @param componentPlacementService - names locations.
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly specDiagnosticService: SpecDiagnosticService,
     private readonly componentPlacementService: ComponentPlacementService,
-    private readonly referenceTargetService: ReferenceTargetService,
   ) {}
 
   /**
@@ -123,7 +120,7 @@ export class SpecTopLevelMergeService {
   private mergeTags(merge: IRootMerge): void {
     const { tags } = merge.run;
     const rootTags = merge.root.data.tags;
-    if (rootTags === undefined || !this.referenceTargetService.isJsonArray(rootTags)) {
+    if (rootTags === undefined || !isJsonArray(rootTags)) {
       return;
     }
     rootTags.forEach((tag, index) => {
@@ -170,10 +167,9 @@ export class SpecTopLevelMergeService {
   }
 
   private hasSameName(known: JsonValue, tag: JsonValue): boolean {
-    const { componentPlacementService } = this;
     return (
-      componentPlacementService.isJsonObject(known) &&
-      componentPlacementService.isJsonObject(tag) &&
+      isJsonObject(known) &&
+      isJsonObject(tag) &&
       typeof tag.name === 'string' &&
       known.name === tag.name
     );

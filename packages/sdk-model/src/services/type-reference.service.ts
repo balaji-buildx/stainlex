@@ -1,8 +1,15 @@
-import type { JsonValue } from '@stainlex/config';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import {
+  hasOwnFields,
+  isLoneAllOf,
+  isObjectSchema,
+  isPureUnion,
+  isShareableSchema,
+} from '../constants/schema-shape.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
+import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js';
@@ -18,17 +25,21 @@ import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.j
  * - Every `$ref` reached goes through `ReferenceResolverService`, so a dangling one is reported as
  *   `OAS/ReferenceNotFound` rather than silently becoming a hole in the SDK (F1). A reference to a
  *   declared model becomes a model reference without being opened, so models are shared. A chain of
- *   references is followed hop by hop. An undeclared reference is expanded inline; one met again
+ *   references is followed hop by hop. A schema a model's `deduplicate` lists is that model where it
+ *   is written inline too. An undeclared reference is expanded inline; one met again
  *   while it is still being expanded is a recursive schema that is not a model,
  *   `Schema/RecursiveMustBeModel`, and a schema that is its own `$ref` is
- *   `Schema/DirectlyReferencesSelf`. Both are ignored: their type is `unknown`.
+ *   `Schema/DirectlyReferencesSelf`. Both are ignored: their type is `unknown`, the first marked
+ *   `isRecursionCut` (ruling D1-a), where a test value has no valid derivation.
  * - `x-stainless-any` makes a schema `unknown` and silences `Schema/ObjectHasNoProperties`, which a
  *   bare `{}` and an object schema with no properties raise.
  * - A `const` or an `enum` is typed by `EnumModelService`; `oneOf` and `anyOf` by
  *   `UnionModelService`; an object and its `allOf` by `ObjectModelService`. Those take this service
  *   as their `ISchemaTypeBuilder` per call, so none of them depends on it.
  * - A single `allOf` entry with no properties beside it is that entry's type, made nullable by the
- *   outer schema (UNCONFIRMED, D38: the common "`$ref` with a description" wrapper).
+ *   outer schema (UNCONFIRMED, D38: the common "`$ref` with a description" wrapper). The scalar
+ *   keywords and the `required` beside it apply to that type (T2, `ObjectModelService.buildLoneAllOf`). A `required` beside a `oneOf` or
+ *   `anyOf` applies to every object variant, or to the one entry it collapses to (T2).
  * - Under normalizer V2 a `$ref`'d object schema that is not a model is one shared type, named by
  *   `NormalizerService` at each use; under V1 it is expanded at each use, with
  *   `Schema/NormalizerV1Difference` (D34, D42). The root of a method's or model's type and an
@@ -37,9 +48,6 @@ import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.j
  *   arrays carry `minItems` and `maxItems`.
  */
 export class TypeReferenceService implements ISchemaTypeBuilder {
-  /** Each fingerprinted schema's fingerprint, so a schema met again is not serialised again. */
-  private readonly fingerprints = new WeakMap<IOpenApiSchema, string>();
-
   /**
    * @param parts - the reference resolver, the pointer service, the schema diagnostics and the enum,
    *   union and object services.
@@ -61,7 +69,13 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   ): TypeReference {
     const walk = this.startWalk(location);
     if (node !== undefined && typeof node !== 'boolean' && node.$ref !== undefined) {
-      return this.buildFromReference(node, context, walk, false);
+      const type = this.buildFromReference(node, context, walk, false);
+      return this.parts.schemaExtensionService.applySchemaExtensions(
+        type,
+        node,
+        walk.jsonPointer,
+        context,
+      );
     }
     return this.buildType(node, context, walk);
   }
@@ -72,19 +86,56 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    * @param schema - the object schema, already resolved if it was a `$ref`.
    * @param context - the spec, the collector, the declared models and the variant-naming order.
    * @param location - the JSON pointer segments of where the schema sits.
+   * @param written - the schema as the spec writes it there, which may be a `$ref` to `schema`.
    * @returns its properties in spec order, its extra-properties type and its composed models.
+   * @remarks
+   * Only a request body's fields are read this way, so its type carries nothing. When the body is
+   * a declared model's schema (a `$ref` to it, possibly through bare `$ref`s), the model carries the
+   * schema's own `x-stainless-naming`; any other body's is reported as not honoured rather than
+   * dropped (P1), at the component a `$ref` names.
    */
   buildObject(
     schema: IOpenApiSchema,
     context: ISchemaContext,
     location: readonly string[],
+    written: IOpenApiSchema,
   ): IObjectTypeReference {
-    return this.parts.objectModelService.buildObject(
-      schema,
-      context,
-      this.startWalk(location),
-      this,
-    );
+    const walk = this.startWalk(location);
+    const pointer = this.findUncarriedPointer(written, walk.jsonPointer, context);
+    if (pointer !== null) {
+      this.parts.schemaExtensionService.reportUncarriedNamingOverrides(schema, pointer, context);
+    }
+    return this.parts.objectModelService.buildObject(schema, context, walk, this);
+  }
+
+  /**
+   * Finds where a body schema's uncarried `x-stainless-naming` is written, following its chain of
+   * bare `$ref`s without reporting, as `findSchema` reads.
+   *
+   * @param schema - the body schema as written.
+   * @param jsonPointer - where it is written.
+   * @param context - the spec and the declared models.
+   * @returns `null` when the chain reaches a declared model, which carries the overrides; else the
+   *   pointer of the component at the chain's end, which holds them, or `jsonPointer` when the
+   *   schema is no `$ref`, so the finding points at a node that exists.
+   */
+  private findUncarriedPointer(
+    schema: IOpenApiSchema,
+    jsonPointer: string,
+    context: ISchemaContext,
+  ): string | null {
+    const followedReferences: string[] = [];
+    let pointer = jsonPointer;
+    let current: IOpenApiSchema | null = schema;
+    while (current?.$ref !== undefined && !followedReferences.includes(current.$ref)) {
+      if (context.modelNamesByReference.has(current.$ref)) {
+        return null;
+      }
+      followedReferences.push(current.$ref);
+      pointer = this.parts.schemaDiagnosticService.toSchemaPointer(current.$ref);
+      current = this.parts.referenceResolverService.lookUp(context.spec, current.$ref);
+    }
+    return pointer;
   }
 
   /**
@@ -145,49 +196,6 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     return current;
   }
 
-  /**
-   * Writes a schema's shape as a string that two equal schemas share, whatever their key order.
-   *
-   * @param schema - the schema, as it is written (a `$ref` is not followed).
-   * @returns its JSON with every object's keys sorted. Used to compare shapes, never as output.
-   */
-  fingerprintSchema(schema: IOpenApiSchema): string {
-    const cached = this.fingerprints.get(schema);
-    if (cached !== undefined) {
-      return cached;
-    }
-    const fingerprint = JSON.stringify(schema, (_key: string, value: JsonValue): JsonValue =>
-      typeof value === 'object' && value !== null && !Array.isArray(value)
-        ? Object.fromEntries(
-            Object.entries(value).sort(([left], [right]) => (left < right ? -1 : 1)),
-          )
-        : value,
-    );
-    this.fingerprints.set(schema, fingerprint);
-    return fingerprint;
-  }
-
-  /**
-   * Whether a schema is typed as an object: `type: object`, an `allOf`, fields of its own, or
-   * `x-stainless-empty-object` without a `type` (F8, F19), and not an array or a bare `oneOf` /
-   * `anyOf`. The one classification the type builder, the body
-   * parameters and envelope unwrapping share (F6, F7).
-   *
-   * @param schema - the schema, already resolved if it was a `$ref`.
-   * @returns whether it is an object, possibly one whose fields cannot all be named.
-   */
-  isObjectSchema(schema: IOpenApiSchema): boolean {
-    if (schema.type === 'array' || this.isPureUnion(schema)) {
-      return false;
-    }
-    return (
-      schema.type === 'object' ||
-      schema.allOf !== undefined ||
-      this.hasOwnFields(schema) ||
-      (schema['x-stainless-empty-object'] === true && schema.type === undefined)
-    );
-  }
-
   /** {@inheritDoc ISchemaTypeBuilder.buildType} */
   buildType(
     node: OpenApiSchemaNode | undefined,
@@ -197,10 +205,17 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (node === undefined || typeof node === 'boolean') {
       return this.parts.primitiveModelService.toUnknown(false);
     }
-    if (node.$ref !== undefined) {
-      return this.buildFromReference(node, context, walk, true);
-    }
-    return this.buildFromSchema(node, context, walk);
+    const type =
+      node.$ref === undefined
+        ? (this.findDeduplicatedModel(node, context, walk) ??
+          this.buildFromSchema(node, context, walk))
+        : this.buildFromReference(node, context, walk, true);
+    return this.parts.schemaExtensionService.applySchemaExtensions(
+      type,
+      node,
+      walk.jsonPointer,
+      context,
+    );
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.followUndeclared} */
@@ -258,17 +273,33 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   ): TypeReference {
     const reference = node.$ref ?? '';
     const isNullable = node.nullable === true;
+    const isEmptyObject = node['x-stainless-empty-object'] === true;
     const modelName = this.findNamedType(reference, context, canShare);
     if (modelName !== null) {
-      return { kind: TypeReferenceKind.model, name: modelName, isNullable };
+      return { kind: TypeReferenceKind.model, name: modelName, isNullable, isEmptyObject };
     }
     const target = this.followUndeclared(reference, context, walk);
-    if (target === null) {
-      return this.parts.primitiveModelService.toUnknown(isNullable);
-    }
-    const sharedName = canShare ? this.shareReference(reference, target, context, walk) : null;
+    const sharedName =
+      canShare && target !== null ? this.shareReference(reference, target, context, walk) : null;
     if (sharedName !== null) {
-      return { kind: TypeReferenceKind.model, name: sharedName, isNullable };
+      return { kind: TypeReferenceKind.model, name: sharedName, isNullable, isEmptyObject };
+    }
+    return this.expandUndeclared(node, target, context, walk);
+  }
+
+  /** {@inheritDoc ISchemaTypeBuilder.expandUndeclared} */
+  expandUndeclared(
+    node: IOpenApiSchema,
+    target: IOpenApiSchema | null,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): TypeReference {
+    const reference = node.$ref ?? '';
+    const isNullable = node.nullable === true;
+    if (target === null) {
+      return walk.expandingReferences.includes(reference)
+        ? this.parts.primitiveModelService.toRecursionCut(isNullable)
+        : this.parts.primitiveModelService.toUnknown(isNullable);
     }
     const resolved = this.buildType(target, context, this.enterReference(reference, walk));
     return isNullable ? { ...resolved, isNullable } : resolved;
@@ -282,14 +313,6 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (schema['x-stainless-any'] === true) {
       return this.parts.primitiveModelService.toUnknown(schema.nullable === true);
     }
-    const shapeModelName = this.findModelByShape(schema, context, walk);
-    if (shapeModelName !== null) {
-      return {
-        kind: TypeReferenceKind.model,
-        name: shapeModelName,
-        isNullable: schema.nullable === true,
-      };
-    }
     const valueListType = this.parts.enumModelService.buildValueListType(
       schema,
       walk.jsonPointer,
@@ -298,14 +321,44 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (valueListType !== null) {
       return valueListType;
     }
-    if (this.isPureUnion(schema)) {
-      return this.parts.unionModelService.buildUnion(schema, context, walk, this);
+    if (isPureUnion(schema)) {
+      const union = this.parts.unionModelService.buildUnion(schema, context, walk, this);
+      return this.parts.normalizerService.mergeReferencedUnion(
+        this.parts.objectConstraintService.requireProperties(union, schema, context),
+        schema,
+        context,
+        walk.jsonPointer,
+      );
     }
-    if (this.isLoneAllOf(schema)) {
-      const entry = this.buildType(schema.allOf?.[0], context, this.enterChild(walk, 'allOf', '0'));
-      return schema.nullable === true ? { ...entry, isNullable: true } : entry;
+    if (isLoneAllOf(schema)) {
+      return this.parts.objectModelService.buildLoneAllOf(schema, context, walk, this);
     }
     return this.buildStructuredType(schema, context, walk);
+  }
+
+  /**
+   * Types an inline schema that a declared model's `deduplicate` lists by its pointer as that model.
+   *
+   * @returns the model reference, or `null` for a schema no model lists, and for the root of the
+   *   model being defined, which is the model itself.
+   */
+  private findDeduplicatedModel(
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    walk: ISchemaWalk,
+  ): IModelTypeReference | null {
+    const modelName =
+      walk.jsonPointer === context.ownModelPointer
+        ? undefined
+        : context.modelNamesByDuplicatePointer.get(walk.jsonPointer);
+    return modelName === undefined
+      ? null
+      : {
+          kind: TypeReferenceKind.model,
+          name: modelName,
+          isNullable: schema.nullable === true,
+          isEmptyObject: schema['x-stainless-empty-object'] === true,
+        };
   }
 
   /**
@@ -326,8 +379,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   }
 
   /**
-   * Hands a use of a referenced schema to the normalizer when it is one V2 shares: an object with
-   * properties that is neither `x-stainless-any` nor a copy of a declared model.
+   * Hands a use of a referenced schema to the normalizer when it is one V2 shares
+   * (`isShareableSchema`).
    *
    * @returns the shared type's name under V2; `null` under V1 (which warns) or for another schema.
    */
@@ -337,29 +390,9 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     context: ISchemaContext,
     walk: ISchemaWalk,
   ): string | null {
-    const isShareable =
-      target.properties !== undefined &&
-      target['x-stainless-any'] !== true &&
-      !context.modelNamesByShape.has(this.fingerprintSchema(target));
-    return isShareable
+    return isShareableSchema(target)
       ? this.parts.normalizerService.shareReference(reference, target, context, walk.jsonPointer)
       : null;
-  }
-
-  /**
-   * Finds the declared model an inline object schema is a copy of, so it is that model (F7). The
-   * schema at the root of a model's own definition is that model, not a use of one.
-   */
-  private findModelByShape(
-    schema: IOpenApiSchema,
-    context: ISchemaContext,
-    walk: ISchemaWalk,
-  ): string | null {
-    const isOwnSchema = walk.jsonPointer === context.ownModelPointer;
-    if (schema.properties === undefined || isOwnSchema || context.modelNamesByShape.size === 0) {
-      return null;
-    }
-    return context.modelNamesByShape.get(this.fingerprintSchema(schema)) ?? null;
   }
 
   /**
@@ -374,9 +407,9 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     if (schema.type === 'array') {
       return this.buildArray(schema, context, walk);
     }
-    if (this.isObjectSchema(schema)) {
+    if (isObjectSchema(schema)) {
       const isEmptyByDesign = schema['x-stainless-empty-object'] === true;
-      if (schema.allOf === undefined && !this.hasOwnFields(schema) && !isEmptyByDesign) {
+      if (schema.allOf === undefined && !hasOwnFields(schema) && !isEmptyByDesign) {
         this.parts.schemaDiagnosticService.reportNoProperties(
           context,
           walk.jsonPointer,
@@ -399,27 +432,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       minItems: schema.minItems ?? null,
       maxItems: schema.maxItems ?? null,
       isNullable: schema.nullable === true,
+      namingOverrides: [],
     };
-  }
-
-  /**
-   * Whether a schema is only a `oneOf` or `anyOf`: one with fields or an `allOf` beside it is an
-   * object that composes the union instead.
-   */
-  private isPureUnion(schema: IOpenApiSchema): boolean {
-    const hasUnion = schema.oneOf !== undefined || schema.anyOf !== undefined;
-    return hasUnion && schema.allOf === undefined && !this.hasOwnFields(schema);
-  }
-
-  /** Whether a schema is one `allOf` entry and nothing that would add fields or a union beside it. */
-  private isLoneAllOf(schema: IOpenApiSchema): boolean {
-    const hasUnion = schema.oneOf !== undefined || schema.anyOf !== undefined;
-    return schema.allOf?.length === 1 && !hasUnion && !this.hasOwnFields(schema);
-  }
-
-  /** Whether a schema has fields of its own: `properties` or `additionalProperties`. */
-  private hasOwnFields(schema: IOpenApiSchema): boolean {
-    return schema.properties !== undefined || schema.additionalProperties !== undefined;
   }
 
   private startWalk(location: readonly string[]): ISchemaWalk {

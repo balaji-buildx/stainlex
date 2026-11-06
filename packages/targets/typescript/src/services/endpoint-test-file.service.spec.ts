@@ -23,11 +23,23 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
+import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
-import { NestedTypeDeclarationService } from './nested-type-declaration.service.js';
+import { ComposedTypeService } from './composed-type.service.js';
+import { ScalarCompositionService } from './scalar-composition.service.js';
+import { IndexSignatureService } from './index-signature.service.js';
+import { LiteralTypeService } from './literal-type.service.js';
+import { PatternCharacterService } from './pattern-character.service.js';
+import { PatternValueService } from './pattern-value.service.js';
+import { ScalarValueService } from './scalar-value.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
-import { SourceFileRendererService } from './source-file-renderer.service.js';
-import { TypeDeclarationService } from './type-declaration.service.js';
+import { TestValueObjectService } from './test-value-object.service.js';
+import { testValueParts as sharedTestValueParts } from './test-value.spec-support.js';
+import { TestValueService } from './test-value.service.js';
+import { TestValueFindingService } from './test-value-finding.service.js';
+import { FieldSelectionService } from './field-selection.service.js';
+import { ObjectVariantService } from './object-variant.service.js';
+import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -40,12 +52,14 @@ const text: IPrimitiveTypeReference = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 
 const nodeModelReference: TypeReference = {
   kind: TypeReferenceKind.model,
   name: 'Node',
   isNullable: false,
+  isEmptyObject: false,
 };
 
 /**
@@ -85,6 +99,7 @@ async function loadAcmeModel(): Promise<ISdkModel> {
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
     },
     collector,
   );
@@ -101,15 +116,19 @@ function buildParameter(
 ): IParameterModel {
   return {
     wireName,
+    name: wireName,
     specPointer: '',
     location,
     type,
+    contentMediaType: null,
     isRequired,
     isPositional: false,
     isSoftRequired: false,
     defaultValue: null,
     isDefaultSent: false,
     paginationPurpose: null,
+    deprecation: null,
+    excludedTargets: [],
   };
 }
 
@@ -141,9 +160,14 @@ function buildMethod(
     deprecation: null,
     isDocumented: true,
     snippets: [],
+    responseStatuses: ['200'],
+    securityAlternatives: [],
     examples: [],
     requestMediaTypes: [],
-    namingOverrides: [],
+    responseMediaTypes: [],
+    paramsComposedModels: [],
+    paramsObjectConstraints: null,
+    pagination: null,
   };
 }
 
@@ -193,12 +217,32 @@ function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTe
 }
 
 describe('EndpointTestFileService', () => {
+  const typePositionService = new TypePositionService();
+  const composedTypeService = new ComposedTypeService(
+    typePositionService,
+    new IndexSignatureService(),
+    new ScalarCompositionService(),
+  );
+  const testValueParts: ITestValueParts = {
+    typeScriptNamingService,
+    scalarValueService: new ScalarValueService(
+      new LiteralTypeService(),
+      new PatternValueService(new PatternCharacterService()),
+    ),
+    typePositionService,
+    composedTypeService,
+    testValueFindingService: new TestValueFindingService(),
+    fieldSelectionService: new FieldSelectionService(),
+    objectVariantService: new ObjectVariantService(),
+    testValueEntryService: sharedTestValueParts.testValueEntryService,
+    testValueVariantService: sharedTestValueParts.testValueVariantService,
+    testValueOmissionService: sharedTestValueParts.testValueOmissionService,
+  };
   const service = new EndpointTestFileService(
     typeScriptNamingService,
-    new TypeDeclarationService(
-      typeScriptNamingService,
-      new NestedTypeDeclarationService(new SourceFileRendererService()),
-    ),
+    testValueParts.testValueFindingService,
+    new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
+    typePositionService,
   );
   const [accounts] = acme.resources;
   if (accounts === undefined) {
@@ -299,7 +343,10 @@ describe('EndpointTestFileService', () => {
           isRequired: true,
           description: null,
           paginationPurpose: null,
+          excludedTargets: [],
+          deprecation: null,
           terraform: null,
+          isReadOnly: false,
         },
         {
           wireName: 'zip',
@@ -308,15 +355,22 @@ describe('EndpointTestFileService', () => {
           isRequired: false,
           description: null,
           paginationPurpose: null,
+          excludedTargets: [],
+          deprecation: null,
           terraform: null,
+          isReadOnly: false,
         },
       ],
       additionalProperties: null,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [],
+      objectConstraints: null,
       isNullable: true,
       nestedName: null,
       isEmptyObject: false,
+      namingOverrides: [],
+      hasArraySuffix: false,
     };
     const { model, resource } = buildThingsModel([
       buildMethod('make', [
@@ -335,6 +389,7 @@ describe('EndpointTestFileService', () => {
             minItems: null,
             maxItems: null,
             isNullable: false,
+            namingOverrides: [],
           },
           true,
         ),
@@ -355,18 +410,20 @@ describe('EndpointTestFileService', () => {
     const node: IModelDefinition = {
       name: 'Node',
       specPointer: '',
-      resourceName: 'thing_items',
+      resourcePath: ['thing_items'],
       description: null,
       additionalProperties: null,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [],
+      objectConstraints: null,
       nonObjectType: null,
       aliasOf: null,
       deprecation: null,
       paramsModelName: null,
       excludedTargets: [],
       isForced: false,
-      hasArraySuffix: false,
+      isParamsForced: false,
       keepsGoParamsName: false,
       namingOverrides: [],
       properties: [
@@ -377,7 +434,10 @@ describe('EndpointTestFileService', () => {
           isRequired: true,
           description: null,
           paginationPurpose: null,
+          excludedTargets: [],
+          deprecation: null,
           terraform: null,
+          isReadOnly: false,
         },
         {
           wireName: 'parent',
@@ -386,7 +446,10 @@ describe('EndpointTestFileService', () => {
           isRequired: false,
           description: null,
           paginationPurpose: null,
+          excludedTargets: [],
+          deprecation: null,
           terraform: null,
+          isReadOnly: false,
         },
       ],
     };

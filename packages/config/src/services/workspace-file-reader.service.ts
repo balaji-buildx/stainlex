@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 
 import type { DiagnosticCollector, IConfigLocation } from '@stainlex/diagnostics';
 import {
@@ -21,6 +21,7 @@ import type { IFoundWorkspaceFile } from '../interfaces/i-found-workspace-file.j
 import type { ILoadedWorkspaceFile } from '../interfaces/i-loaded-workspace-file.js';
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
 import { workspaceFileSchema } from '../schemas/workspace-file.schema.js';
+import { toPosixPath } from '../constants/posix-path.constant.js';
 import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
 import type { KeyPathService } from './key-path.service.js';
 
@@ -85,12 +86,12 @@ export class WorkspaceFileReaderService {
       };
     }
     const root = this.resolveProjectRoot(found.path);
-    const shownPath = this.toPosixPath(relative(root, found.path));
+    const shownPath = toPosixPath(relative(root, found.path));
     if (found.shadowedPath !== null) {
       this.configDiagnosticService.reportWorkspaceFileShadowed(
         collector,
         shownPath,
-        this.toPosixPath(relative(root, found.shadowedPath)),
+        toPosixPath(relative(root, found.shadowedPath)),
       );
     }
     const parsed = this.parse(
@@ -101,8 +102,8 @@ export class WorkspaceFileReaderService {
     const file = this.validate(parsed, shownPath, collector);
     const generatorVersion = this.reportSpecialKeys(file, parsed, shownPath, collector);
     return {
-      path: this.toPosixPath(found.path),
-      rootDirectory: this.toPosixPath(root),
+      path: toPosixPath(found.path),
+      rootDirectory: toPosixPath(root),
       file,
       generatorVersion,
       generatorVersionLocation:
@@ -280,7 +281,7 @@ export class WorkspaceFileReaderService {
     if (file.generator_version === undefined) {
       return null;
     }
-    if (path === this.toPosixPath(stainlexWorkspaceFileName)) {
+    if (path === toPosixPath(stainlexWorkspaceFileName)) {
       return file.generator_version;
     }
     this.configDiagnosticService.reportMisplacedGeneratorVersion(
@@ -294,9 +295,5 @@ export class WorkspaceFileReaderService {
   private locateKey(parsed: IParsedYaml, path: string, key: string): IConfigLocation {
     const position = parsed.positionOf([key]);
     return { file: path, line: position?.line ?? 1, column: position?.column ?? 1, keyPath: key };
-  }
-
-  private toPosixPath(path: string): string {
-    return path.split(sep).join('/');
   }
 }

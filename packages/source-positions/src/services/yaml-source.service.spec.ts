@@ -1,9 +1,14 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import { YamlSyntaxException } from '../exceptions/yaml-syntax.exception.js';
 import { YamlSourceService } from './yaml-source.service.js';
 
 const file = 'stainless.yml';
+const aliasBomb = readFileSync(
+  new URL('../../../../test/fixtures/yaml/alias-bomb.yaml', import.meta.url),
+);
 const nestedSource = [
   'organization:',
   '  name: acme',
@@ -132,6 +137,16 @@ describe('YamlSourceService', () => {
     if (raised instanceof YamlSyntaxException) {
       expect(raised.position).toEqual({ file, line: 2, column: 1 });
       expect(raised.reason).not.toBe('');
+    }
+  });
+
+  it('throws YamlSyntaxException at the first alias for an alias bomb, keeping the parser reason', () => {
+    const raised = captureError(() => service.parse(file, aliasBomb));
+
+    expect(raised).toBeInstanceOf(YamlSyntaxException);
+    if (raised instanceof YamlSyntaxException) {
+      expect(raised.position).toEqual({ file, line: 5, column: 10 });
+      expect(raised.reason).toMatch(/^Excessive alias count/);
     }
   });
 });

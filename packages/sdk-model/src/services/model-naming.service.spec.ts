@@ -24,6 +24,7 @@ const text: IPrimitiveTypeReference = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 
 /**
@@ -31,22 +32,39 @@ const text: IPrimitiveTypeReference = {
  *
  * @param rootName - the named root type.
  * @param collisions - receives each collision.
+ * @param reservedTypeNames - the names the writers reserve; none by default.
  * @returns the scope.
  */
-function scopeOf(rootName: string, collisions: string[]): INestedNamingScope {
+function scopeOf(
+  rootName: string,
+  collisions: string[],
+  reservedTypeNames: readonly string[] = [],
+): INestedNamingScope {
   return {
     parentNames: [rootName],
     casing: defaultCasing,
-    reportCollision: (parentNames, name, fallback, clash): void => {
+    reservedTypeNames,
+    reportCollision: ({ parentNames, name, fallback, clash }): void => {
       collisions.push(`${[...parentNames, name].join('.')} -> ${fallback} (${clash})`);
     },
   };
 }
 
 /** A property's pointer and carried extensions, when neither matters to the test. */
-const carriedNone: Pick<IPropertyModel, 'specPointer' | 'paginationPurpose' | 'terraform'> = {
+const carriedNone: Pick<
+  IPropertyModel,
+  | 'specPointer'
+  | 'paginationPurpose'
+  | 'deprecation'
+  | 'excludedTargets'
+  | 'terraform'
+  | 'isReadOnly'
+> = {
   specPointer: '',
+  isReadOnly: false,
   paginationPurpose: null,
+  excludedTargets: [],
+  deprecation: null,
   terraform: null,
 };
 
@@ -58,14 +76,18 @@ const carriedNone: Pick<IPropertyModel, 'specPointer' | 'paginationPurpose' | 't
  */
 function buildObject(properties: readonly IPropertyModel[]): IObjectTypeReference {
   return {
+    namingOverrides: [],
     kind: TypeReferenceKind.object,
     properties,
     additionalProperties: null,
+    isClosed: false,
     composedModels: [],
     unmergedTypes: [],
+    objectConstraints: null,
     isNullable: false,
     nestedName: null,
     isEmptyObject: false,
+    hasArraySuffix: false,
   };
 }
 
@@ -87,6 +109,18 @@ function buildCasing(customCasings: IStainlessConfig['custom_casings']): ICasing
 }
 
 describe('ModelNamingService', () => {
+  it('resolveTitleName re-cases CustomerPOBox as CustomerPoBox and spaced titles as words (ruling M8)', () => {
+    expect(modelNamingService.resolveTitleName('CustomerPOBox', defaultCasing)).toBe(
+      'CustomerPoBox',
+    );
+    expect(modelNamingService.resolveTitleName('card payment', defaultCasing)).toBe('CardPayment');
+    expect(modelNamingService.resolveTitleName('APIKeyAuth', defaultCasing)).toBe('APIKeyAuth');
+  });
+
+  it('resolveTitleName pins the UNCONFIRMED plural-initialism output: URLs is UrLs', () => {
+    expect(modelNamingService.resolveTitleName('URLs', defaultCasing)).toBe('UrLs');
+  });
+
   it("resolveParamsTypeName('Account','create') is AccountCreateParams", () => {
     expect(modelNamingService.resolveParamsTypeName('Account', 'create', defaultCasing)).toBe(
       'AccountCreateParams',
@@ -111,10 +145,11 @@ describe('ModelNamingService', () => {
     );
   });
 
-  it('standalone_api drops the type prefix, and use_namespace_in_type_names keeps the ancestors', () => {
+  it('standalone_api keeps only the resource own name, and use_namespace_in_type_names keeps the ancestors', () => {
     const chain = ['messages', 'batches'];
 
-    expect(modelNamingService.resolveTypePrefix(chain, true, true, defaultCasing)).toBe('');
+    expect(modelNamingService.resolveTypePrefix(chain, true, true, defaultCasing)).toBe('Batch');
+    expect(modelNamingService.resolveTypePrefix(chain, true, false, defaultCasing)).toBe('Batch');
     expect(modelNamingService.resolveTypePrefix(chain, false, false, defaultCasing)).toBe('Batch');
     expect(modelNamingService.resolveTypePrefix(chain, false, true, defaultCasing)).toBe(
       'MessageBatch',
@@ -216,6 +251,7 @@ describe('ModelNamingService', () => {
       { wireName: 'geo', type: geo, isRequired: false, description: null, ...carriedNone },
     ]);
     const scopes: IArrayTypeReference = {
+      namingOverrides: [],
       kind: TypeReferenceKind.array,
       items: address,
       minItems: null,
@@ -260,6 +296,7 @@ describe('ModelNamingService', () => {
       { wireName: 'name', type: text, isRequired: true, description: null, ...carriedNone },
     ]);
     const scopes: IArrayTypeReference = {
+      namingOverrides: [],
       kind: TypeReferenceKind.array,
       items: scope,
       minItems: null,
@@ -311,4 +348,70 @@ describe('ModelNamingService', () => {
     });
     expect(collisions).toEqual(['Address.Address -> Address2 (an ancestor)']);
   });
+
+  it("gives a nested name a writer's reserved name the next free number, whatever the name is", () => {
+    const widget = buildObject([
+      { wireName: 'name', type: text, isRequired: true, description: null, ...carriedNone },
+    ]);
+    const properties = [
+      { wireName: 'widget', type: widget, isRequired: false, description: null, ...carriedNone },
+      { wireName: 'record', type: widget, isRequired: false, description: null, ...carriedNone },
+    ];
+    const reserved: string[] = [];
+    const unreserved: string[] = [];
+
+    const reservedNames = nestedTypeNamingService
+      .nameNestedProperties(properties, scopeOf('Params', reserved, ['Widget']))
+      .map(({ type }) => (type.kind === TypeReferenceKind.object ? type.nestedName?.name : null));
+    const unreservedNames = nestedTypeNamingService
+      .nameNestedProperties(properties, scopeOf('Params', unreserved))
+      .map(({ type }) => (type.kind === TypeReferenceKind.object ? type.nestedName?.name : null));
+
+    expect(reservedNames).toEqual(['Widget2', 'Record']);
+    expect(reserved).toEqual([
+      'Params.Widget -> Widget2 (Widget, a type name a target writer reserves)',
+    ]);
+    expect(unreservedNames).toEqual(['Widget', 'Record']);
+    expect(unreserved).toEqual([]);
+  });
+
+  it('gives a property record, which cases to Record, Record2 when the writer reserves Record', () => {
+    const labels = buildObject([
+      { wireName: 'name', type: text, isRequired: true, description: null, ...carriedNone },
+    ]);
+    const collisions: string[] = [];
+
+    const [property] = nestedTypeNamingService.nameNestedProperties(
+      [{ wireName: 'record', type: labels, isRequired: false, description: null, ...carriedNone }],
+      scopeOf('Params', collisions, ['Array', 'Record']),
+    );
+
+    expect(property?.type).toMatchObject({ nestedName: { name: 'Record2' } });
+    expect(collisions).toEqual([
+      'Params.Record -> Record2 (Record, a type name a target writer reserves)',
+    ]);
+  });
+});
+
+describe('ModelNamingService model links (T31-a, UNCONFIRMED nested form)', () => {
+  it.each([
+    [['accounts'], 'card', 'accounts.card'],
+    [['$shared'], 'address', '$shared.address'],
+    [['accounts', 'cards'], 'card', 'accounts.cards.card'],
+  ])('round-trips %j and %s through formatModelLink and parseModelLink', (path, name, link) => {
+    const written = modelNamingService.formatModelLink(path, name);
+
+    expect(written).toBe(link);
+    expect(modelNamingService.parseModelLink(written)).toEqual({
+      resourcePath: path,
+      configName: name,
+    });
+  });
+
+  it.each(['card', 'accounts.', '.card', 'accounts..card', 'accounts .card', ''])(
+    'parses %j as no model link, so a model with no resource never round-trips',
+    (link) => {
+      expect(modelNamingService.parseModelLink(link)).toBeNull();
+    },
+  );
 });

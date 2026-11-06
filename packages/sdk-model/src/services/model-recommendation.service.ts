@@ -10,6 +10,12 @@ import type { SpecReachabilityService } from './spec-reachability.service.js';
 /** How many methods must use a schema before a model is recommended for it (S15: "3+ uses"). */
 const recommendationThreshold = 3;
 
+/**
+ * How many methods must use a schema under `settings.suggest_all_potential_models`: one, so every
+ * candidate is recommended, not only repeated ones (erratum 36-R2).
+ */
+const suggestAllThreshold = 1;
+
 /** A component schema's pointer: `/components/schemas/<name>`, and nothing beneath it. */
 const componentSchemaPointerPattern = /^\/components\/schemas\/[^/]+$/;
 
@@ -20,8 +26,12 @@ const componentSchemaPointerPattern = /^\/components\/schemas\/[^/]+$/;
  * A method uses every component schema its operation, or its path item's parameters, reaches
  * through `$ref`s, transitively; a declared model is a stopping point, because what is inside it is
  * the model's business, not the method's. A schema used by three or more methods is
- * `Model/Recommended` (Note), in the order its first user comes in the config. The wider candidate
- * set `settings.suggest_all_potential_models` asks for is UNCONFIRMED, so that key is a D22 Warning.
+ * `Model/Recommended` (Note), in the order its first user comes in the config.
+ *
+ * `settings.suggest_all_potential_models: true` recommends every such schema that one method uses,
+ * still as a Note (erratum 36-R2). Which schemas Stainless counts as candidates is UNCONFIRMED:
+ * stainlex keeps the candidates above, undeclared component schemas a method reaches, so an unused
+ * or an inline schema is never recommended.
  */
 export class ModelRecommendationService {
   /**
@@ -34,7 +44,8 @@ export class ModelRecommendationService {
   ) {}
 
   /**
-   * Reports each undeclared component schema that three or more methods use.
+   * Reports each undeclared component schema that three or more methods use, or one or more under
+   * `settings.suggest_all_potential_models`.
    *
    * @param resources - the mapped resources, whose methods are counted in config order.
    * @param context - the spec, the declared models and the collector.
@@ -92,12 +103,24 @@ export class ModelRecommendationService {
     );
   }
 
+  /**
+   * Raises `Model/Recommended` (Note) for a schema that enough methods use: three, or one under
+   * `settings.suggest_all_potential_models`.
+   *
+   * @param pointer - the component schema's pointer.
+   * @param methodPaths - the dotted paths of the methods that use it, in config order.
+   * @param context - the config, the spec and the collector.
+   */
   private reportIfShared(
     pointer: string,
     methodPaths: readonly string[],
     context: ISdkModelBuildContext,
   ): void {
-    if (methodPaths.length < recommendationThreshold) {
+    const threshold =
+      context.config.settings?.suggest_all_potential_models === true
+        ? suggestAllThreshold
+        : recommendationThreshold;
+    if (methodPaths.length < threshold) {
       return;
     }
     context.collector.add({

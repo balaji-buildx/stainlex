@@ -7,15 +7,11 @@
  */
 export enum UnmodelledShapeKind {
   /**
-   * A JSON request body that yields no body parameter: an object whose fields cannot all be named
-   * (free-form, or composing a model or a union), or a body with no schema. A body that is not an
-   * object is one parameter instead (`IMethodModel.bodyParameterName`).
+   * A JSON request body that yields no body parameter: a body with no schema, an object with
+   * properties or composed models beside `additionalProperties` (ruling R34), an object with no
+   * property, or an `x-stainless-empty-object` body. A body whose fields cannot be named one by one
+   * (not an object, a map, or one with a part no object can merge) is one parameter instead
+   * (`IMethodModel.bodyParameterName`).
    */
   jsonBodyWithoutFields = 'jsonBodyWithoutFields',
-  /**
-   * A parameter, request body or success response written as a `$ref` the SDK model cannot follow:
-   * to a node outside its `components` section (`#/components/schemas/X` as a parameter, or
-   * `#/paths/…`), a dangling one, or a loop.
-   */
-  unresolvedReference = 'unresolvedReference',
 }

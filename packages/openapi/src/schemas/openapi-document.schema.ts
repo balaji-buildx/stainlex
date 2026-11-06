@@ -1,12 +1,20 @@
 import type { SchemaObject } from 'ajv';
 
+/** A value of any JSON kind: an extension whose shape its read site checks (`IOpenApiSchema`). */
+const anyJson: SchemaObject = {};
+
+/** A non-negative integer, as every OpenAPI length and count is. */
+const count: SchemaObject = { type: 'integer', minimum: 0 };
+
 /**
  * The JSON Schema for an OpenAPI schema object, held by reference under `$defs/schema`.
  *
  * @remarks
  * Recursive, with `$ref` back to itself, which Ajv's `JSONSchemaType` cannot express. It is
  * therefore a plain `SchemaObject`, compiled as a type guard for `IOpenApiSchema`, and the two are
- * kept aligned by hand: every key of `IOpenApiSchema` is listed here with the same type.
+ * kept aligned by hand: every key of `IOpenApiSchema` is listed here, which
+ * `openapi-document.schema.spec.ts` checks. Each OpenAPI key has the interface's type; each
+ * extension is plain JSON, as the interface types it, and is checked where it is read.
  */
 const schemaDefinition: SchemaObject = {
   type: 'object',
@@ -25,6 +33,56 @@ const schemaDefinition: SchemaObject = {
     allOf: { type: 'array', items: { $ref: '#/$defs/schemaNode' } },
     anyOf: { type: 'array', items: { $ref: '#/$defs/schemaNode' } },
     oneOf: { type: 'array', items: { $ref: '#/$defs/schemaNode' } },
+    discriminator: { $ref: '#/$defs/discriminator' },
+    title: { type: 'string' },
+    const: anyJson,
+    minimum: { type: 'number' },
+    maximum: { type: 'number' },
+    exclusiveMinimum: { type: ['boolean', 'number'] },
+    exclusiveMaximum: { type: ['boolean', 'number'] },
+    minLength: count,
+    maxLength: count,
+    pattern: { type: 'string' },
+    minItems: count,
+    maxItems: count,
+    minProperties: count,
+    maxProperties: count,
+    not: { $ref: '#/$defs/schemaNode' },
+    readOnly: { type: 'boolean' },
+    writeOnly: { type: 'boolean' },
+    deprecated: { type: 'boolean' },
+    default: anyJson,
+    'x-stainless-variantName': anyJson,
+    'x-stainless-renameMap': anyJson,
+    'x-stainless-enum-deprecations': anyJson,
+    'x-stainless-const': anyJson,
+    'x-stainless-any': anyJson,
+    'x-stainless-model': anyJson,
+    'x-stainless-skip': anyJson,
+    'x-stainless-model-skip': anyJson,
+    'x-stainless-model-only': anyJson,
+    'x-stainless-deprecation-message': anyJson,
+    'x-stainless-param': anyJson,
+    'x-enum-descriptions': anyJson,
+    'x-stainless-override-schema': anyJson,
+    'x-stainless-empty-object': anyJson,
+    'x-stainless-nominal': anyJson,
+    'x-stainless-pagination-property': anyJson,
+    'x-stainless-naming': anyJson,
+    'x-stainless-typescript-use-array-suffix': anyJson,
+    'x-stainless-go-rename-response-model': anyJson,
+    'x-stainless-terraform-configurability': anyJson,
+    'x-stainless-collection-type': anyJson,
+    'x-stainless-terraform-always-send': anyJson,
+  },
+};
+
+/** How a `oneOf` or `anyOf` picks its variant (`IOpenApiDiscriminator`). */
+const discriminatorDefinition: SchemaObject = {
+  type: 'object',
+  properties: {
+    propertyName: { type: 'string' },
+    mapping: { type: 'object', additionalProperties: { type: 'string' } },
   },
 };
 
@@ -134,6 +192,7 @@ const securitySchemeDefinition: SchemaObject = {
  */
 export const openApiDefinitions: SchemaObject = {
   schema: schemaDefinition,
+  discriminator: discriminatorDefinition,
   schemaNode: schemaNodeDefinition,
   mediaTypeMap: mediaTypeMapDefinition,
   parameter: parameterDefinition,
@@ -219,3 +278,44 @@ export const versionProbeSchema: SchemaObject = {
     swaggerVersion: { type: ['string', 'number'] },
   },
 };
+
+/**
+ * Wraps a definition so that a node reached by `$ref` must be of its kind: a bare `$ref` (a hop in a
+ * chain) passes, and any other node must satisfy `identifies`. The shared definitions stay open,
+ * because an inline node that lacks its identifying key is a finding of its own, not a wrong target.
+ */
+function buildKindGuard(definition: string, identifies: SchemaObject): SchemaObject {
+  return {
+    type: 'object',
+    allOf: [{ $ref: `#/$defs/${definition}` }, { if: { required: ['$ref'] }, else: identifies }],
+    $defs: openApiDefinitions,
+  };
+}
+
+/** Keys only a schema object has, so a node holding one is not a response. */
+const schemaOnlyKeys = ['type', 'properties', 'items', 'allOf', 'oneOf', 'anyOf'];
+
+/**
+ * The JSON Schema for one parameter object, used as a type guard when a `$ref` is resolved: `in`
+ * identifies a parameter, which no schema has.
+ */
+export const openApiParameterObjectSchema: SchemaObject = buildKindGuard('parameter', {
+  required: ['in'],
+});
+
+/**
+ * The JSON Schema for one request body object, used as a type guard when a `$ref` is resolved:
+ * `content` identifies a request body, which no schema has.
+ */
+export const openApiRequestBodyObjectSchema: SchemaObject = buildKindGuard('requestBody', {
+  required: ['content'],
+});
+
+/**
+ * The JSON Schema for one response object, used as a type guard when a `$ref` is resolved: `content`
+ * or `description` and none of the keys only a schema has (a schema may carry a `description`).
+ */
+export const openApiResponseObjectSchema: SchemaObject = buildKindGuard('response', {
+  anyOf: [{ required: ['content'] }, { required: ['description'] }],
+  not: { anyOf: schemaOnlyKeys.map((key) => ({ required: [key] })) },
+});

@@ -1,20 +1,19 @@
 /**
  * The object form of a `resources.<r>.models.<name>` entry (F7).
- *
- * @remarks
- * `deduplicate` and `force_params_generation` are typed so the union validates, but the SDK model
- * does not read them yet, so they stay reported as not yet honoured (P1).
  */
 export interface IModelConfig {
   /** `model` when absent; `alias` re-exports the model `to` names under a second name. */
   readonly type?: 'model' | 'alias';
   /** The schema the model binds to: a reference, a bare name or a JSONPath query. */
   readonly openapi_uri?: string;
-  /** Schemas that render as this model although they are not `$ref`-identical. Not read yet. */
+  /**
+   * Schemas that render as this model although they are not `$ref`s to its schema: each a reference
+   * or a bare schema name (UNCONFIRMED forms); a JSONPath or JMESPath query is not honoured yet.
+   */
   readonly deduplicate?: readonly string[];
   /** Generates the model even when no endpoint uses it. */
   readonly force_generation?: boolean;
-  /** Generates the params form even when no endpoint uses it. Not read yet. */
+  /** Generates the params form even when no endpoint uses it. */
   readonly force_params_generation?: boolean;
   /** The `<resource>.<model>` that is the params form of this model. */
   readonly param_model?: string;

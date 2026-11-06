@@ -2,10 +2,13 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode, SpecPointerService } from '@stainlex/openapi';
 
+import { isObjectSchema } from '../constants/schema-shape.constant.js';
+import { HttpMethod } from '../enums/http-method.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEnvelopePart } from '../interfaces/i-envelope-part.js';
+import { SchemaDirection } from '../enums/schema-direction.enum.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IResponseEnvelopeOutcome } from '../interfaces/i-response-envelope-outcome.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -20,7 +23,7 @@ const responseAsItIs: IResponseEnvelopeOutcome = {
 
 /**
  * The type of a JSON success response with no schema: `unknown`, which
- * `EndpointAccountingService.reportSpecShapes` reports as `Schema/TypeMissing` (P12).
+ * `EndpointShapeReportService.reportSpecShapes` reports as `Schema/TypeMissing` (P12).
  */
 const untypedJsonResponse: IResponseEnvelopeOutcome = {
   ...responseAsItIs,
@@ -30,6 +33,7 @@ const untypedJsonResponse: IResponseEnvelopeOutcome = {
     format: null,
     constraints: null,
     isNullable: false,
+    isRecursionCut: false,
   },
 };
 
@@ -74,7 +78,9 @@ export class ResponseEnvelopeService {
    * @param endpoint - the endpoint it calls, whose success response is typed.
    * @param context - the build context, whose collector receives the envelope findings.
    * @returns the type the method resolves to, the property unwrapped and whether it is required. A
-   *   JSON success response with no schema is `unknown`; no JSON success response is no type.
+   *   JSON success response with no schema is `unknown`, but no type on a `DELETE` (erratum 40-R2,
+   *   Cloudflare's DELETEs; every other verb stays `unknown`, UNCONFIRMED); no JSON success response
+   *   is no type.
    */
   buildResponseType(
     source: IMethodBindingSource,
@@ -85,7 +91,8 @@ export class ResponseEnvelopeService {
     const schema = successResponse?.jsonSchema ?? null;
     if (successResponse === null || schema === null) {
       this.reportNotObject(source, context);
-      return successResponse?.isJson === true ? untypedJsonResponse : responseAsItIs;
+      const isTyped = successResponse?.isJson === true && endpoint.httpMethod !== HttpMethod.delete;
+      return isTyped ? untypedJsonResponse : responseAsItIs;
     }
     return this.buildSchemaResponseType(source, schema, successResponse.schemaLocation, context);
   }
@@ -104,19 +111,24 @@ export class ResponseEnvelopeService {
     location: readonly string[],
     context: ISdkModelBuildContext,
   ): IResponseEnvelopeOutcome {
+    const responseContext = { ...context, direction: SchemaDirection.response };
     const parts = this.listEnvelopeParts(schema, location, context);
     const property = this.selectEnvelopeProperty(source, parts, context);
     const owner = property === null ? undefined : this.findPropertyOwner(parts, property);
     if (property === null || owner === undefined) {
       return {
         ...responseAsItIs,
-        responseType: this.typeReferenceService.buildTypeReference(schema, context, location),
+        responseType: this.typeReferenceService.buildTypeReference(
+          schema,
+          responseContext,
+          location,
+        ),
       };
     }
     return {
       responseType: this.typeReferenceService.buildTypeReference(
         owner.schema.properties?.[property],
-        context,
+        responseContext,
         [...owner.location, 'properties', property],
       ),
       responseEnvelopeProperty: property,
@@ -139,7 +151,7 @@ export class ResponseEnvelopeService {
   ): IEnvelopePart[] {
     const envelope = this.typeReferenceService.resolveSchema(schema, context);
     const isNullable = schema.nullable === true || envelope?.nullable === true;
-    if (envelope === null || isNullable || !this.typeReferenceService.isObjectSchema(envelope)) {
+    if (envelope === null || isNullable || !isObjectSchema(envelope)) {
       return [];
     }
     const envelopeLocation = this.locateSchema(schema, location);
@@ -334,12 +346,10 @@ export class ResponseEnvelopeService {
         [source.annotationPointer, ...keyNames].join('/'),
       );
     }
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(
-        this.keyPathService.format([...source.methodTokens, ...keyNames]),
-      ),
-    };
+    return this.keyPathService.locateConfigKey(context.configDocument, [
+      ...source.methodTokens,
+      ...keyNames,
+    ]);
   }
 
   /**

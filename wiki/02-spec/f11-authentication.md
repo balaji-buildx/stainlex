@@ -135,6 +135,60 @@ scheme.
 5. A token endpoint returning 503 twice and then 200 succeeds, after two retries spaced by the F12
    backoff.
 
+**M1b status** (2026-11-04, tasks 42 and 48, `in-progress`). M1b task 42 built TypeScript
+authentication for a bearer scheme, a basic scheme and an API key in a header. It reads
+`scheme_keyword` and `disable_base64` from `x-stainless-auth` (the config's wins) and
+`client_settings.opts.*.auth.role` and `nullable`. Acceptance 1 passes as `f11-acceptance-1`. Several
+schemes without per-endpoint security send every supplied credential, in option order. Two supplied
+schemes that write the same header name are refused as `multipleSecuritySchemes` (ruling T42-b). A
+digest scheme raises `Security/DigestAuthNotSupported` (Warning) and is skipped for TypeScript
+(ruling T42-a). Left, owner F11 (M2): OAuth2, an API key outside a header and per-endpoint security,
+each refused as `securityScheme` or `multipleSecuritySchemes`, and acceptance 2–5 ([pending work](../05-roadmap/pending-work.md) §2).
+Ruling P12-b: a config in which no option supplies every scheme of any one alternative of some written
+operation's effective security (its own `security`, else the root list; `{}` or an empty list needs none)
+is refused as `securityScheme`, because the client would send no credential (UNCONFIRMED, D38: Stainless
+may build such a config as a credential-less SDK). A scheme name the spec does
+not define stays in its alternative and raises `Security/SchemeNotFound` at that list (ruling P12-d).
+
+**Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind
+`securityScheme`, which the M1b entries on this page name, is split into three, each owned by F11 (M2):
+`unsupportedSecurityScheme` (a scheme whose credentials the TypeScript writer cannot send: only bearer,
+basic and header API keys are written), `misplacedAuthKey` (an `x-stainless-auth` key on a scheme it does
+not apply to) and `missingCredentialOption` (ruling P12-b: operations need credentials no client option
+supplies). M10: a digest scheme does not count as supplied for TypeScript, because digest is not written
+for it (`Security/DigestAuthNotSupported`, ruling T42-a). A client option bound to a digest scheme sends
+nothing, so an operation only digest authenticates is refused as `missingCredentialOption`, and the message
+says why the digest option does not count; an operation that offers digest or another alternative passes
+once the other alternative is supplied. An operation that alternatively needs no authentication is
+unaffected. Refusing is the P1-safe reading, and stays UNCONFIRMED (D38): no Stainless source says what it
+builds for a digest-only operation.
+
+**Note 2026-11-05** (second split, [D57](../06-decisions/decision-log-phase-1.md)). The earlier text on this page that refuses two supplied schemes writing the same header name as `multipleSecuritySchemes` (ruling T42-b) is now `duplicateAuthHeader`; `multipleSecuritySchemes` stays for several schemes under per-endpoint security. Wherever this page says `securityScheme`, read `unsupportedSecurityScheme`, `misplacedAuthKey` or `missingCredentialOption` (D57), the three kinds the ruling above splits it into. The text above is left as first written.
+
+**M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). Ruling P12, recorded
+above, is merged (91cc376): a config whose options supply no alternative of a written operation's
+security is refused as `securityScheme`, and an undefined scheme name raises `Security/SchemeNotFound`.
+Parked for M2, owner F11 and F20: generated test clients set only required options, so a client whose
+credential options are all `nullable` sends nothing in its tests (ruling P12-c). The M0 end-to-end case
+4b relies on that gap and needs a new trigger once it is fixed (ruling P12-e). Also for M2: the shipped
+SDK's comment on a non-Latin-1 basic credential under `disable_base64` lacks its UNCONFIRMED label and
+has no generate-time diagnostic, and `disable_base64` on a bearer or API-key scheme is refused without
+a cited source (task 42; [pending work](../05-roadmap/pending-work.md) §2).
+
+**M1b final fix wave** (2026-11-04). The P12-b refusal shape is located at `client_settings.opts`,
+and its message's three-operation example cut and its once-per-scheme list are tested. Refusing
+`disable_base64` beside a bearer token or an API key is labelled UNCONFIRMED (D38) in code as well as
+here. The non-Latin-1 note under `disable_base64` keeps its UNCONFIRMED label on this page only: a
+label must not ship into a customer's SDK runtime file.
+
+**Note 2026-11-06** (D4b, T17, ruling 2026-11-05, narrowed by user ruling I1 the same day). This
+applies to an operation whose only security alternative is `{}` (`security: [{}]`, no
+authentication). The runtime is unchanged: it still sends the configured credentials, as the rules
+above say. Only the operation's generated endpoint tests are written as skipped, with the reason and
+the stainlex-only Warning `Test/ValueOmitted` ([F35](f35-tests-and-mock-server.md)). An operation with
+`{}` beside a real alternative (optional authentication) keeps its tests, because the mock accepts
+the credential alternative. Stainless's behaviour here is UNCONFIRMED.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)

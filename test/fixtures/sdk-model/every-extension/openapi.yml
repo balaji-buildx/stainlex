@@ -16,7 +16,6 @@ components:
       x-stainless-skip: [go]
       x-stainless-model-skip: [python]
       x-stainless-model-only: [typescript, go, python]
-      x-stainless-typescript-use-array-suffix: true
       x-stainless-go-rename-response-model: true
       x-stainless-naming: { go: { type_name: GoWidget } }
       required: [id]
@@ -29,6 +28,12 @@ components:
           type: array
           items: { type: string }
           x-stainless-collection-type: set
+        parts:
+          type: array
+          items:
+            type: object
+            x-stainless-typescript-use-array-suffix: true
+            properties: { name: { type: string } }
         next_page:
           type: string
           x-stainless-pagination-property: { purpose: next_cursor_field }

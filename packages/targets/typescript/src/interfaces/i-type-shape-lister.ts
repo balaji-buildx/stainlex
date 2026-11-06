@@ -1,5 +1,8 @@
-import type { IObjectTypeReference, TypeReference } from '@stainlex/sdk-model';
+import type { TypeReference } from '@stainlex/sdk-model';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
+
+import type { IComposedTypeSource } from './i-composed-type-source.js';
+import type { ITypeScope } from './i-type-scope.js';
 
 /**
  * What listing a namespace's unwritable nested types needs: what an object or a type cannot hold,
@@ -10,23 +13,17 @@ import type { IUnwritableShape } from '@stainlex/writer-kit';
  */
 export interface ITypeShapeLister {
   /**
-   * Lists what an object's type would lose: composed models, parts no object can merge, extra
-   * properties beside named ones (always, for an interface), and an `x-stainless-empty-object`
-   * object, none written before M1b.
+   * Lists what the types of an object's members cannot hold: its properties' types, then its extra
+   * properties' type.
    *
-   * @param subject - what holds the object, for the descriptions, for example `nested type A.B`.
-   * @param reference - the object's parts.
-   * @param isInterface - whether it is declared as an interface, which cannot hold extra properties.
-   * @param specPointer - the spec node that locates the findings, or `null`.
-   * @returns one shape per part it would lose, in that order.
+   * @param subject - what holds the object, for the descriptions.
+   * @param members - the object, or the model.
+   * @param specPointer - the spec node that locates a finding on the extras' type, or `null`.
+   * @returns the shapes, property by property.
    */
-  listObjectShapes(
+  listMemberTypeShapes(
     subject: string,
-    reference: Pick<
-      IObjectTypeReference,
-      'composedModels' | 'unmergedTypes' | 'additionalProperties' | 'properties' | 'isEmptyObject'
-    >,
-    isInterface: boolean,
+    members: Pick<IComposedTypeSource, 'properties' | 'additionalProperties'>,
     specPointer: string | null,
   ): IUnwritableShape[];
   /**
@@ -48,7 +45,8 @@ export interface ITypeShapeLister {
    * Lists the declared models a type uses.
    *
    * @param reference - the type.
+   * @param scope - where the type is written.
    * @returns the model names, in the order they appear, possibly repeated.
    */
-  listModelNames(reference: TypeReference): string[];
+  listModelNames(reference: TypeReference, scope: ITypeScope): string[];
 }

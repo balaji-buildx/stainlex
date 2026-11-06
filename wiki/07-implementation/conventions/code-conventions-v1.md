@@ -215,6 +215,22 @@ Corrected in place where the page was wrong about what M0 built. Rulings G*n* ar
 - §1: a row for the `.remote-document-fetcher.ts` suffix, the `IRemoteDocumentFetcher` adapter
   (M1a spec plan, Task 10).
 
+## Ratified after M1b (2026-11-05): a memo on a stateless service
+
+Decided by the user on 2026-11-05 (M1b names page, decision M6; [D57](../../06-decisions/decision-log-phase-1.md)).
+Services are stateless, so a shared service may hold no mutable state of its own. One exception is
+ratified: a service may keep a `WeakMap` memo only when all three conditions hold.
+
+| Condition | Why |
+|---|---|
+| The memoised function is **pure**: the same input always gives the same result. | A memo of anything else would make output depend on call order, which breaks determinism ([P3](../../01-principles/principles.md)). |
+| The memo is **keyed by an immutable input object**, such as the SDK model. | A `WeakMap` entry is released with its key, and an immutable key means a hit can never be stale. |
+| The memo is the service's **only state**. | A second field makes the service stateful, and the exception no longer describes it. |
+
+Three services use it today: `TypePositionService`, `MemberExclusionService` and `NamingOverrideService`.
+A service that needs anything else (a counter, a cache keyed by a string, a memo of an impure call) is
+not covered by this ruling. Compute the value once in the caller and pass it in.
+
 ## Related
 
 - [Naming conventions](naming-conventions-v1.md): what to call things, once you know where they go

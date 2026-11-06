@@ -1,35 +1,37 @@
+import type { IResourceConfig } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
+import { reservedNamePrefix } from '../constants/reserved-resource-names.constant.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IModelDeclarationParts } from '../interfaces/i-model-declaration-parts.js';
 import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
 
-/** Where a bare model value such as `Account` points: `#/components/schemas/<value>`. */
-const componentSchemasSegments = ['components', 'schemas'];
-
-/** The first character of a JSONPath model value, `$.components.schemas.Account`. */
-const jsonPathRoot = '$';
-
 /**
- * Reads the declared models: every `resources.<r>.models` entry, then every `x-stainless-model`
- * (F7, F8), with the schema each one names and the attributes its declaration gives.
+ * Reads the declared models: every `resources.<r>.models` entry, at any depth of `subresources`,
+ * then every `x-stainless-model` (F7, F8), with the schema each one names and the attributes its
+ * declaration gives.
  *
  * @remarks
- * A model value is a reference (`#/components/schemas/Account`), a bare schema name (`Account`), a
- * JSONPath (`$…`) that must match exactly one schema (else `Model/NotFound`), or the object form.
- * A JMESPath value is not told apart from a bare name, so it is reported as `OAS/ReferenceNotFound`
- * rather than ignored. `type: alias` declares an alias, resolved by `ModelDefinitionService`.
+ * `ModelReferenceService` turns each `openapi_uri` and each `deduplicate` entry into a canonical
+ * reference, refusing what it cannot read. `type: alias` declares an alias, resolved by
+ * `ModelDefinitionService`.
+ *
+ * A listed copy renders as the model wherever the type walk meets it. An inline request-body root
+ * listed in `deduplicate` changes nothing, because a body is flattened into parameters whether or
+ * not it is a model, as a `$ref` body to the model is.
  *
  * Two declarations with one type name are `Model/DuplicateName` (the later is dropped); two models
- * of one schema are `Model/DuplicateDefinition` (both kept, the first holding the schema's uses).
+ * of one schema, by its own reference or a `deduplicate` entry, are `Model/DuplicateDefinition`
+ * (both kept, the first holding the schema's uses).
  * An `x-stainless-model` naming a model the config already declares adds nothing: the config wins.
  */
 export class ModelDeclarationService {
   /**
-   * @param parts - the pointer and JSONPath services, the type-reference service that follows each
-   *   reference, the naming and schema-diagnostic services and the key-path writer.
+   * @param parts - the model-reference service that reads each schema value, the type-reference
+   *   service that follows each reference, the attribute, extension, naming and schema-diagnostic
+   *   services and the key-path writer.
    */
   constructor(private readonly parts: IModelDeclarationParts) {}
 
@@ -50,26 +52,62 @@ export class ModelDeclarationService {
     return this.dropDuplicates([...configModels, ...specModels], context);
   }
 
-  /** Lists the `resources.<r>.models` entries in source order, `$shared` included. */
+  /**
+   * Lists the models of every resource in source order, `$shared` included: a resource's own, then
+   * those of its sub-resources, to any depth.
+   */
   private listConfigSources(context: IModelDeclarationContext): IModelDeclarationSource[] {
     const { config, keyOrder } = context;
-    return keyOrder.listChildNames(['resources']).flatMap((resourceName) =>
-      keyOrder.listChildNames(['resources', resourceName, 'models']).flatMap((configName) => {
-        const value = config.resources?.[resourceName]?.models?.[configName];
-        if (value === undefined) {
-          return [];
-        }
-        const keyTokens = ['resources', resourceName, 'models', configName];
-        return [
-          {
-            resourceName,
-            configName,
-            modelConfig: typeof value === 'string' ? { openapi_uri: value } : value,
-            location: this.locateConfigKey(keyTokens, context),
-          },
-        ];
-      }),
-    );
+    return keyOrder
+      .listChildNames(['resources'])
+      .flatMap((name) =>
+        this.listResourceSources(['resources', name], [name], config.resources?.[name], context),
+      );
+  }
+
+  /**
+   * Lists one resource's `models` entries, then its sub-resources', depth first. A sub-resource
+   * named with the reserved `$` prefix is refused by the resource tree, so its models are not read.
+   *
+   * @param keyTokens - the resource's config key tokens, for example `['resources', 'accounts']`.
+   * @param resourcePath - the resource's names from the top, for example `['accounts']`.
+   * @param resourceConfig - the resource's config, or `undefined` when its value is empty.
+   * @param context - the declaration context.
+   */
+  private listResourceSources(
+    keyTokens: readonly string[],
+    resourcePath: readonly string[],
+    resourceConfig: IResourceConfig | undefined,
+    context: IModelDeclarationContext,
+  ): IModelDeclarationSource[] {
+    const { keyOrder } = context;
+    const ownSources = keyOrder.listChildNames([...keyTokens, 'models']).flatMap((configName) => {
+      const value = resourceConfig?.models?.[configName];
+      if (value === undefined) {
+        return [];
+      }
+      return [
+        {
+          resourcePath,
+          configName,
+          modelConfig: typeof value === 'string' ? { openapi_uri: value } : value,
+          location: this.locateConfigKey([...keyTokens, 'models', configName], context),
+        },
+      ];
+    });
+    const subresourceTokens = [...keyTokens, 'subresources'];
+    const subresourceSources = keyOrder
+      .listChildNames(subresourceTokens)
+      .filter((name) => !name.startsWith(reservedNamePrefix))
+      .flatMap((name) =>
+        this.listResourceSources(
+          [...subresourceTokens, name],
+          [...resourcePath, name],
+          resourceConfig?.subresources?.[name],
+          context,
+        ),
+      );
+    return [...ownSources, ...subresourceSources];
   }
 
   /**
@@ -84,7 +122,11 @@ export class ModelDeclarationService {
     const { modelConfig } = source;
     if (modelConfig.type === 'alias') {
       if (modelConfig.to === undefined) {
-        this.reportNotFound(source, 'is an alias that gives no to', context);
+        this.parts.modelReferenceService.reportNotFound(
+          source,
+          'is an alias that gives no to',
+          context,
+        );
         return [];
       }
       return [
@@ -95,7 +137,7 @@ export class ModelDeclarationService {
         ),
       ];
     }
-    const reference = this.resolveReference(source, context);
+    const reference = this.parts.modelReferenceService.resolveReference(source, context);
     const schema =
       reference === null
         ? null
@@ -116,7 +158,7 @@ export class ModelDeclarationService {
       ...target,
       name: this.parts.modelNamingService.resolveTypeName(source.configName, context.casing),
       configName: source.configName,
-      resourceName: source.resourceName,
+      resourcePath: source.resourcePath,
       location: source.location,
     };
   }
@@ -127,7 +169,15 @@ export class ModelDeclarationService {
     schema: IOpenApiSchema | null,
     reference: string | null,
     context: IModelDeclarationContext,
-  ): Pick<IDeclaredModel, 'paramsModelTarget' | 'deprecation' | 'excludedTargets' | 'isForced'> {
+  ): Pick<
+    IDeclaredModel,
+    | 'paramsModelTarget'
+    | 'deprecation'
+    | 'excludedTargets'
+    | 'isForced'
+    | 'isParamsForced'
+    | 'duplicateReferences'
+  > {
     const { modelAttributeService, schemaDiagnosticService } = this.parts;
     const { modelConfig } = source;
     const schemaPointer =
@@ -136,47 +186,18 @@ export class ModelDeclarationService {
       paramsModelTarget: modelConfig.param_model ?? null,
       deprecation: modelAttributeService.resolveDeprecation(source, schema, schemaPointer, context),
       excludedTargets: modelAttributeService.resolveExcludedTargets(
-        modelConfig,
+        source,
         schema,
         schemaPointer,
         context,
       ),
       isForced: modelConfig.force_generation === true,
+      isParamsForced: modelConfig.force_params_generation === true,
+      duplicateReferences: this.parts.modelReferenceService.resolveDuplicateReferences(
+        source,
+        context,
+      ),
     };
-  }
-
-  /**
-   * Turns a model's schema value into a canonical reference.
-   *
-   * @returns the reference, or `null` when there is no value or a JSONPath does not match exactly
-   *   one schema (`Model/NotFound`).
-   */
-  private resolveReference(
-    source: IModelDeclarationSource,
-    context: IModelDeclarationContext,
-  ): string | null {
-    const value = source.modelConfig.openapi_uri;
-    if (value === undefined) {
-      this.reportNotFound(source, 'gives no openapi_uri', context);
-      return null;
-    }
-    if (value.startsWith('#')) {
-      return value;
-    }
-    if (!value.startsWith(jsonPathRoot)) {
-      return `#${this.parts.specPointerService.format([...componentSchemasSegments, value])}`;
-    }
-    const pointers = this.parts.transformTargetService.selectPointers(
-      context.spec.bundledDocument,
-      value,
-    );
-    if (pointers?.length !== 1) {
-      const matched =
-        pointers === null ? 'cannot be evaluated' : `matches ${String(pointers.length)} schemas`;
-      this.reportNotFound(source, `${value} ${matched}, and must match exactly one`, context);
-      return null;
-    }
-    return `#${pointers[0] ?? ''}`;
   }
 
   /**
@@ -197,7 +218,7 @@ export class ModelDeclarationService {
         context.collector.add({
           code: 'Model/DuplicateName',
           severity: DiagnosticSeverity.error,
-          message: `The model ${model.resourceName}.${model.configName} is named ${model.name}, as ${sameName.resourceName}.${sameName.configName} already is, so it is left out.`,
+          message: `The model ${this.parts.modelNamingService.formatModelLink(model.resourcePath, model.configName)} is named ${model.name}, as ${this.parts.modelNamingService.formatModelLink(sameName.resourcePath, sameName.configName)} already is, so it is left out.`,
           location: model.location,
           target: null,
           fix: 'Give one of the two models another name.',
@@ -207,22 +228,24 @@ export class ModelDeclarationService {
     return kept;
   }
 
-  /** Reports a model whose schema, by reference or by shape, an earlier model already names. */
+  /**
+   * Reports a model that covers a schema reference an earlier model already covers, by its own
+   * reference or a `deduplicate` entry. A model covers only the `$ref`s to its own schema and the
+   * schemas it deduplicates, so two models whose schemas are merely equal each keep their own
+   * (erratum 33-R3(1), ruling R8).
+   */
   private reportSharedSchema(
     model: IDeclaredModel,
     earlierModels: readonly IDeclaredModel[],
     context: IModelDeclarationContext,
   ): void {
-    const { typeReferenceService } = this.parts;
-    const shape =
-      model.schema === null ? null : typeReferenceService.fingerprintSchema(model.schema);
-    const earlier = earlierModels.find(
-      (candidate) =>
-        candidate.schema !== null &&
-        (candidate.reference === model.reference ||
-          typeReferenceService.fingerprintSchema(candidate.schema) === shape),
+    const coveredReferences = this.listCoveredReferences(model);
+    const earlier = earlierModels.find((candidate) =>
+      this.listCoveredReferences(candidate).some((reference) =>
+        coveredReferences.includes(reference),
+      ),
     );
-    if (shape !== null && earlier !== undefined) {
+    if (earlier !== undefined) {
       context.collector.add({
         code: 'Model/DuplicateDefinition',
         severity: DiagnosticSeverity.warning,
@@ -234,30 +257,17 @@ export class ModelDeclarationService {
     }
   }
 
-  private reportNotFound(
-    source: IModelDeclarationSource,
-    problem: string,
-    context: IModelDeclarationContext,
-  ): void {
-    context.collector.add({
-      code: 'Model/NotFound',
-      severity: DiagnosticSeverity.error,
-      message: `The model ${source.resourceName}.${source.configName} ${problem}, so it is left out.`,
-      location: source.location,
-      target: null,
-      fix: 'Name exactly one schema: a #/components/schemas reference, a bare schema name or a JSONPath.',
-    });
+  /** Lists the schema references a model covers: its own, then its `deduplicate` entries'. */
+  private listCoveredReferences(model: IDeclaredModel): readonly string[] {
+    return model.reference === null
+      ? model.duplicateReferences
+      : [model.reference, ...model.duplicateReferences];
   }
 
   private locateConfigKey(
     keyTokens: readonly string[],
     context: IModelDeclarationContext,
   ): IDiagnosticLocation {
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(
-        this.parts.keyPathService.format(keyTokens),
-      ),
-    };
+    return this.parts.keyPathService.locateConfigKey(context.configDocument, keyTokens);
   }
 }

@@ -9,10 +9,26 @@ export enum HonouredExtensionScope {
   componentSchema = 'componentSchema',
   /** On the schema of a declared model, which it configures. */
   declaredModelSchema = 'declaredModelSchema',
-  /** On a request body's schema, as a string naming its params type. */
-  paramsTypeName = 'paramsTypeName',
-  /** On a media type of a request body, which a method's request media types carry. */
-  requestMediaType = 'requestMediaType',
-  /** On the schema of a declared model, or on an operation, which a model or method carries. */
-  declaredModelSchemaOrOperation = 'declaredModelSchemaOrOperation',
+  /**
+   * On an operation, a declared model's schema, a property or a union variant, which carry a
+   * deprecation.
+   */
+  deprecationPlacement = 'deprecationPlacement',
+  /**
+   * On a declared model's schema, a property or a union variant, which are excluded from the targets
+   * the extension names.
+   */
+  targetInclusionPlacement = 'targetInclusionPlacement',
+  /**
+   * As a string: on a request body's schema, naming its params type; on a parameter or its own
+   * schema, renaming the parameter (erratum 40-R1).
+   */
+  paramName = 'paramName',
+  /**
+   * On a media type of a request body or of an operation's success response, which a method's
+   * request and response media types carry.
+   */
+  bodyMediaType = 'bodyMediaType',
+  /** On a schema that is not a declared model's: an inline schema or an undeclared component. */
+  undeclaredSchema = 'undeclaredSchema',
 }

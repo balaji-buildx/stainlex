@@ -1,4 +1,4 @@
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
 
 import { pathItemMethods } from '../constants/path-item-method.constant.js';
 import {
@@ -228,10 +228,6 @@ export class Swagger2PointerMapService {
   }
 
   private toObject(value: JsonValue | undefined): IJsonObject | null {
-    return this.isObject(value) ? value : null;
-  }
-
-  private isObject(value: JsonValue | undefined): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
+    return isJsonObject(value) ? value : null;
   }
 }

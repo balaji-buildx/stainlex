@@ -1,9 +1,11 @@
 import type { JsonValue } from '@stainlex/config';
-import type {
-  IMethodModel,
-  IReadmeExampleModel,
-  IResourceModel,
-  ISdkModel,
+import {
+  type IMethodModel,
+  type IReadmeExampleModel,
+  type IResourceModel,
+  type ISdkModel,
+  isParamsField,
+  isPositionalArgument,
 } from '@stainlex/sdk-model';
 import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 
@@ -39,7 +41,7 @@ export class ReadmeExampleCallService {
   build(model: ISdkModel, example: IReadmeExampleModel): IReadmeExampleCall {
     const method = this.requireMethod(model, example);
     const positionalArguments = method.parameters
-      .filter((parameter) => parameter.isPositional)
+      .filter(isPositionalArgument)
       .map(({ wireName }) => {
         const value = example.params[wireName];
         if (value === undefined) {
@@ -83,27 +85,28 @@ export class ReadmeExampleCallService {
   }
 
   /**
-   * Builds the params object literal from the method's non-positional parameters.
+   * Builds the params object literal from the method's non-positional parameters: each value read
+   * by its wire name, as the example's `params` give it, and keyed by the name the SDK gives it.
    *
    * @returns the object literal; `{}` when the method has a params object and the example sets no
    *   field, so a per-request options argument still lands in the right position; or `null` when the
    *   method has no params object.
    */
   private buildFields(method: IMethodModel, example: IReadmeExampleModel): string | null {
-    const fields = method.parameters
-      .filter((parameter) => !parameter.isPositional)
-      .flatMap((parameter) => {
-        const value = example.params[parameter.wireName];
-        return value === undefined
-          ? []
-          : [
-              `${this.typeScriptNamingService.toPropertyKey(parameter.wireName)}: ${this.toLiteral(value)}`,
-            ];
-      });
+    const fields = method.parameters.filter(isParamsField).flatMap((parameter) => {
+      const value = example.params[parameter.wireName];
+      return value === undefined
+        ? []
+        : [
+            `${this.typeScriptNamingService.toPropertyKey(parameter.name)}: ${this.toLiteral(value)}`,
+          ];
+    });
     if (fields.length > 0) {
       return `{ ${fields.join(', ')} }`;
     }
-    return method.paramsTypeName === null ? null : '{}';
+    const hasParamsObject =
+      method.paramsComposedModels.length > 0 || method.parameters.some(isParamsField);
+    return hasParamsObject ? '{}' : null;
   }
 
   /**

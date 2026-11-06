@@ -6,8 +6,8 @@ import type { IDiagnosticLocation } from '@stainlex/diagnostics';
  * or an `x-stainless-model` extension.
  */
 export interface IModelDeclarationSource {
-  /** The snake_case name of the declaring resource, for example `accounts` or `$shared`. */
-  resourceName: string;
+  /** As `IModelDefinition.resourcePath`, for example `['accounts', 'cards']` or `['$shared']`. */
+  resourcePath: readonly string[];
   /** The snake_case model name, for example `account`. */
   configName: string;
   /** The entry in object form: a string entry is read as its `openapi_uri`. */

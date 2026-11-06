@@ -201,3 +201,7 @@ Publishing mechanics shared by all targets: [repo and release](../repo-and-relea
 
 - **UNCONFIRMED:** whether `package_manager: npm` was valid; the TypeScript compiler floor (4.9 observed
   only); exact `defaultHeaders` / `defaultQuery` client options (raw 02 gap).
+- **Observed output.** The TypeScript shapes seen in public Stainless SDKs are on their own page,
+  [TypeScript output observed](../typescript-output-observed.md). It covers enum widening, nested names,
+  index signatures, empty objects, `allOf`, mixed-location requests, schemaless responses, page classes and
+  auth headers, as researched on 2026-11-02.

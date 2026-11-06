@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 
 /** An object response with one property, as YAML lines under the operation. */
@@ -78,19 +79,61 @@ describe('MethodTypeNamingService', () => {
     ]);
   });
 
-  it('standalone_api drops the resource from inferred names', async () => {
+  it("standalone_api keeps the resource's own name and drops its ancestors, even under use_namespace_in_type_names", async () => {
     const { model } = await buildInlineSdkModel(
-      specWithPosts(['accounts']),
+      specWithPosts(['universal']),
       configWith(
-        '  accounts:\n    standalone_api: true\n    methods:\n      create: post /accounts\n',
+        [
+          '  classifications:',
+          '    subresources:',
+          '      universal:',
+          '        standalone_api: true',
+          '        use_namespace_in_type_names: true',
+          '        methods:',
+          '          create: post /universal',
+          '',
+        ].join('\n'),
       ),
+    );
+    const [method] = model.resources[0]?.subresources[0]?.methods ?? [];
+
+    expect([method?.paramsTypeName, method?.responseTypeName]).toEqual([
+      'UniversalCreateParams',
+      'UniversalCreateResponse',
+    ]);
+  });
+
+  it('names the inline item of an array response <Response>Item, a member of the response type', async () => {
+    const spec = [
+      'openapi: 3.0.3',
+      'info: { title: Naming API, version: 1.0.0 }',
+      'paths:',
+      '  /scans:',
+      '    get:',
+      '      responses:',
+      "        '200':",
+      '          description: OK.',
+      '          content:',
+      '            application/json:',
+      '              schema:',
+      '                type: array',
+      '                items: { type: object, properties: { id: { type: string } } }',
+      '',
+    ].join('\n');
+    const { model } = await buildInlineSdkModel(
+      spec,
+      configWith('  scans:\n    methods:\n      list: get /scans\n'),
     );
     const [method] = model.resources[0]?.methods ?? [];
 
-    expect([method?.paramsTypeName, method?.responseTypeName]).toEqual([
-      'CreateParams',
-      'CreateResponse',
-    ]);
+    expect(method?.responseTypeName).toBe('ScanListResponse');
+    expect(method?.responseType).toMatchObject({
+      kind: TypeReferenceKind.array,
+      items: {
+        kind: TypeReferenceKind.object,
+        nestedName: { parentNames: ['ScanListResponse'], name: 'ScanListResponseItem' },
+      },
+    });
   });
 
   it('x-stainless-param names the params type', async () => {
@@ -112,7 +155,7 @@ describe('MethodTypeNamingService', () => {
 
     expect(model.resources[0]?.methods[0]?.paramsTypeName).toBe('AccountCreateParams');
     expect(notHonoured.map(({ message }) => message)).toEqual([
-      'x-stainless-param is not honoured yet (F7); it would change the typescript output, which must match Stainless.',
+      'x-stainless-param is not honoured yet (F8 (M2)); it would change the typescript output, which must match Stainless.',
     ]);
   });
 
@@ -147,9 +190,7 @@ describe('MethodTypeNamingService', () => {
   it('a name that cannot start a type is Schema/CannotInferName with a placeholder', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
       specWithPosts(['accounts']),
-      configWith(
-        '  accounts:\n    standalone_api: true\n    methods:\n      2fa: post /accounts\n',
-      ),
+      configWith("  '3ds':\n    methods:\n      2fa: post /accounts\n"),
     );
     const [method] = model.resources[0]?.methods ?? [];
 

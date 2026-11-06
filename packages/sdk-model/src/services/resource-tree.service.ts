@@ -1,44 +1,19 @@
-import type { IResourceConfig, KeyPathService } from '@stainlex/config';
+import type { IResourceConfig } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
+import {
+  clientResourceName,
+  reservedNamePrefix,
+  sharedResourceName,
+} from '../constants/reserved-resource-names.constant.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ModelNamingService } from './model-naming.service.js';
 import type { ResourceMappingService } from './resource-mapping.service.js';
+import type { ResourceTreeReportService } from './resource-tree-report.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
-
-/** The reserved resource whose methods sit directly on the client (F6). */
-const clientResourceName = '$client';
-
-/** The reserved resource that holds models shared across resources, and never methods (F6). */
-const sharedResourceName = '$shared';
-
-/**
- * The resource keys each reserved resource cannot apply, refused rather than ignored (P1):
- * `$client` is no resource class, and `$shared` holds models only.
- */
-const unappliedKeysByReservedName: ReadonlyMap<string, readonly string[]> = new Map([
-  [
-    clientResourceName,
-    [
-      'subresources',
-      'description',
-      'custom',
-      'deprecated',
-      'standalone_api',
-      'use_namespace_in_type_names',
-    ],
-  ],
-  [sharedResourceName, ['subresources', 'description', 'custom', 'skip', 'only', 'deprecated']],
-]);
-
-/** The first character of a reserved resource name. */
-const reservedNamePrefix = '$';
-
-/** A snake_case name: lowercase words of letters and digits joined by single underscores. */
-const snakeCasePattern = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 
 /**
  * Builds the resource tree from `resources` (F6): the resources, nested to any depth through
@@ -53,24 +28,26 @@ const snakeCasePattern = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
  * - A sub-resource named like a method of the same resource, or a top-level resource named like a
  *   `$client` method, is `Resource/HasConflict` (Error), and both are left out, so neither shadows
  *   the other (UNCONFIRMED, D38: which one Stainless keeps is not documented).
- * - Refused with `Config/NotYetHonoured` (Error) rather than ignored: `models` declared under a
- *   sub-resource (F7 reads top-level models), a `$`-reserved name used as a sub-resource, and the
- *   keys a reserved resource cannot apply (`$client`: `subresources`, `description`, `custom`,
+ * - Refused with `Config/NotYetHonoured` (Error) rather than ignored: a `$`-reserved name used as a
+ *   sub-resource. Reported with `Config/KeyNotApplicable` (Error, D49) and ignored: the keys a
+ *   reserved resource cannot apply (`$client`: `subresources`, `description`, `custom`,
  *   `deprecated` and the type-name keys; `$shared`: `subresources`, `description`, `custom`, `skip`,
  *   `only` and `deprecated`) (UNCONFIRMED, D38).
  * - A conflicting method is left out before mapping, so it claims no type name and raises nothing
  *   of its own, and an alias of it is left out too.
  * - Each resource's excluded targets include its ancestors', and its methods' include its own.
+ *
+ * `ResourceTreeReportService` words and locates these findings; this service decides what is built.
  */
 export class ResourceTreeService {
   /**
-   * @param keyPathService - writes the key path a finding sits on.
+   * @param resourceTreeReportService - locates and reports what the tree leaves out or flags.
    * @param modelNamingService - names each resource's type prefix.
    * @param targetAttributeService - reads each resource's excluded targets and deprecation.
    * @param resourceMappingService - maps each resource's methods.
    */
   constructor(
-    private readonly keyPathService: KeyPathService,
+    private readonly resourceTreeReportService: ResourceTreeReportService,
     private readonly modelNamingService: ModelNamingService,
     private readonly targetAttributeService: TargetAttributeService,
     private readonly resourceMappingService: ResourceMappingService,
@@ -84,14 +61,11 @@ export class ResourceTreeService {
    */
   buildTree(context: ISdkModelBuildContext): IResourceTree {
     const names = context.keyOrder.listChildNames(['resources']);
-    for (const [reservedName, keyNames] of unappliedKeysByReservedName) {
-      this.refuseUnappliedKeys(reservedName, keyNames, context);
-    }
-    this.reportSharedMethods(context);
+    this.resourceTreeReportService.reportReservedResources(context);
     const resourceNames = names.filter(
       (name) => name !== clientResourceName && name !== sharedResourceName,
     );
-    const conflictingNames = this.reportConflicts(
+    const conflictingNames = this.resourceTreeReportService.reportConflicts(
       ['resources', clientResourceName],
       resourceNames,
       ['resources'],
@@ -118,7 +92,7 @@ export class ResourceTreeService {
     inheritedTargets: readonly string[],
     context: ISdkModelBuildContext,
   ): IResourceModel | null {
-    const location = this.locate(keyTokens, context);
+    const location = this.resourceTreeReportService.locate(keyTokens, context);
     if (!this.isBuildable(keyTokens, location, context)) {
       return null;
     }
@@ -126,11 +100,12 @@ export class ResourceTreeService {
     const excludedTargets = this.targetAttributeService.resolveExcludedTargets(
       config ?? {},
       inheritedTargets,
-      location,
-      context.collector,
+      () => {
+        this.targetAttributeService.reportSkipAndOnly(location, context.collector);
+      },
     );
     const subresourceTokens = [...keyTokens, 'subresources'];
-    const conflictingNames = this.reportConflicts(
+    const conflictingNames = this.resourceTreeReportService.reportConflicts(
       keyTokens,
       context.keyOrder.listChildNames(subresourceTokens),
       subresourceTokens,
@@ -173,7 +148,7 @@ export class ResourceTreeService {
   ): IMethodModel[] {
     const keyTokens = ['resources', clientResourceName];
     const config = context.config.resources?.[clientResourceName];
-    this.reportMethodNames(keyTokens, context);
+    this.resourceTreeReportService.reportMethodNames(keyTokens, context);
     return this.resourceMappingService.mapMethods(
       {
         keyTokens,
@@ -183,8 +158,12 @@ export class ResourceTreeService {
         excludedTargets: this.targetAttributeService.resolveExcludedTargets(
           config ?? {},
           [],
-          this.locate(keyTokens, context),
-          context.collector,
+          () => {
+            this.targetAttributeService.reportSkipAndOnly(
+              this.resourceTreeReportService.locate(keyTokens, context),
+              context.collector,
+            );
+          },
         ),
       },
       context,
@@ -222,134 +201,16 @@ export class ResourceTreeService {
       return false;
     }
     if (isNested && name.startsWith(reservedNamePrefix)) {
-      this.refuse(
-        location,
+      this.resourceTreeReportService.refuse(
+        keyTokens,
         `${name} is reserved at the top level of resources only, so this sub-resource is not generated`,
         context,
       );
       return false;
     }
-    this.reportNotSnakeCase(name, location, context);
-    this.reportMethodNames(keyTokens, context);
-    if (isNested && context.keyOrder.listChildNames([...keyTokens, 'models']).length > 0) {
-      this.refuse(
-        this.locate([...keyTokens, 'models'], context),
-        'models declared under a sub-resource are not read yet (F7), so they are not generated',
-        context,
-      );
-    }
+    this.resourceTreeReportService.reportNotSnakeCase(name, location, context);
+    this.resourceTreeReportService.reportMethodNames(keyTokens, context);
     return true;
-  }
-
-  /**
-   * Reports each name a resource's methods share with the resources beside them, which would make
-   * one shadow the other.
-   *
-   * @param methodOwnerTokens - the key tokens of the resource (or `$client`) the methods belong to.
-   * @param resourceNames - the resource names beside them: its sub-resources, or the top level.
-   * @param resourceParentTokens - the key tokens the resource names sit under, for the location.
-   * @param context - the build context.
-   * @returns the shared names, each reported once as `Resource/HasConflict`.
-   */
-  private reportConflicts(
-    methodOwnerTokens: readonly string[],
-    resourceNames: readonly string[],
-    resourceParentTokens: readonly string[],
-    context: ISdkModelBuildContext,
-  ): string[] {
-    const methodNames = context.keyOrder.listChildNames([...methodOwnerTokens, 'methods']);
-    const conflictingNames = resourceNames.filter((name) => methodNames.includes(name));
-    for (const name of conflictingNames) {
-      context.collector.add({
-        code: 'Resource/HasConflict',
-        severity: DiagnosticSeverity.error,
-        message: `The resource ${name} has the name of a method beside it, so neither is generated.`,
-        location: this.locate([...resourceParentTokens, name], context),
-        target: null,
-        fix: 'Rename the resource or the method.',
-      });
-    }
-    return conflictingNames;
-  }
-
-  /** Reports each method name of a resource that is not snake_case. */
-  private reportMethodNames(keyTokens: readonly string[], context: ISdkModelBuildContext): void {
-    const methodsTokens = [...keyTokens, 'methods'];
-    for (const methodName of context.keyOrder.listChildNames(methodsTokens)) {
-      this.reportNotSnakeCase(
-        methodName,
-        this.locate([...methodsTokens, methodName], context),
-        context,
-      );
-    }
-  }
-
-  /** Reports a resource or method name that is not snake_case (Note); it is kept as written. */
-  private reportNotSnakeCase(
-    name: string,
-    location: IDiagnosticLocation,
-    context: ISdkModelBuildContext,
-  ): void {
-    if (snakeCasePattern.test(name)) {
-      return;
-    }
-    context.collector.add({
-      code: 'Name/NotSnakeCase',
-      severity: DiagnosticSeverity.note,
-      message: `The name ${name} is not snake_case.`,
-      location,
-      target: null,
-      fix: null,
-    });
-  }
-
-  /** Reports every method under `$shared`, which holds models only (ruling M39). */
-  private reportSharedMethods(context: ISdkModelBuildContext): void {
-    const methodsTokens = ['resources', sharedResourceName, 'methods'];
-    for (const methodName of context.keyOrder.listChildNames(methodsTokens)) {
-      context.collector.add({
-        code: 'Resource/SharedHasMethod',
-        severity: DiagnosticSeverity.error,
-        message: `${sharedResourceName} holds models only, so its method ${methodName} is not generated.`,
-        location: this.locate([...methodsTokens, methodName], context),
-        target: null,
-        fix: 'Move the method to a resource, or to $client to put it on the client.',
-      });
-    }
-  }
-
-  /** Refuses each key a reserved resource sets but cannot apply. */
-  private refuseUnappliedKeys(
-    reservedName: string,
-    keyNames: readonly string[],
-    context: ISdkModelBuildContext,
-  ): void {
-    const keyTokens = ['resources', reservedName];
-    for (const keyName of context.keyOrder.listChildNames(keyTokens)) {
-      if (keyNames.includes(keyName)) {
-        this.refuse(
-          this.locate([...keyTokens, keyName], context),
-          `${keyName} does not apply to ${reservedName}, so it is ignored`,
-          context,
-        );
-      }
-    }
-  }
-
-  /** Raises `Config/NotYetHonoured` (Error) for a key the SDK model reads but cannot build yet. */
-  private refuse(
-    location: IDiagnosticLocation,
-    reason: string,
-    context: ISdkModelBuildContext,
-  ): void {
-    context.collector.add({
-      code: 'Config/NotYetHonoured',
-      severity: DiagnosticSeverity.error,
-      message: `${location.config?.keyPath ?? 'This key'} is not honoured yet: ${reason}.`,
-      location,
-      target: null,
-      fix: null,
-    });
   }
 
   /**
@@ -384,16 +245,5 @@ export class ResourceTreeService {
   /** The resource names along a resource's key tokens: `accounts`, then `cards`, and so on. */
   private listResourceNames(keyTokens: readonly string[]): string[] {
     return keyTokens.filter((_token, index) => index % 2 === 1);
-  }
-
-  /** Locates a key of the config. */
-  private locate(
-    keyTokens: readonly string[],
-    context: ISdkModelBuildContext,
-  ): IDiagnosticLocation {
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(this.keyPathService.format(keyTokens)),
-    };
   }
 }

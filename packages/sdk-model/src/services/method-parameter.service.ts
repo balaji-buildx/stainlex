@@ -1,28 +1,25 @@
-import type { KeyPathService } from '@stainlex/config';
+import type { JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
-import type { IOpenApiParameter, IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
+import type { IOpenApiParameter, IOpenApiSchema } from '@stainlex/openapi';
 
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
-import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
+import type { IMethodParameterParts } from '../interfaces/i-method-parameter-parts.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
-import type { PropertyExtensionService } from './property-extension.service.js';
-import type { TypeReferenceService } from './type-reference.service.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
+import { fallbackBodyParameterName } from './body-parameter.service.js';
 
 /** A `{name}` placeholder in a path template. */
 const pathTemplatePlaceholderPattern = /\{([^{}]+)\}/g;
 
 /** The type of a parameter with no schema, which `Parameter/MissingSchema` reports (P12). */
 const missingParameterSchema: IOpenApiSchema = { type: 'string' };
-
-/** The name of a body that is not an object when `body_param_name` does not name it (F6). */
-const fallbackBodyParameterName = 'body';
 
 /**
  * Builds the parameters of a method from its endpoint and its config (F6).
@@ -33,38 +30,35 @@ const fallbackBodyParameterName = 'body';
  *   unknown name is `Parameter/NotFound` and ignored); `settings.positional_params: false` empties
  *   the default list. A method's own list wins over the setting (UNCONFIRMED, D38). A name matches
  *   the first parameter of that wire name in spec order (UNCONFIRMED, D38).
- * - A JSON object request body becomes one `body` parameter per property, so a target writer can
- *   build the params type, and tests with only the required parameters, from parameters alone.
- * - A JSON body that is not an object (an array, a union, a scalar) becomes one parameter holding
- *   the whole body, named by `body_param_name`, else `body` with `Method/BodyRootParamUnnamed`.
- *   `body_param_name` on a method without such a body is `Config/NotYetHonoured`, not ignored.
+ * - The request body's parameters come from `BodyParameterService`. A body sent whole is one
+ *   positional parameter, after the listed positional ones. One with no `body_param_name` is
+ *   `Method/BodyRootParamUnnamed`, and `body_param_name` on a method without such a body is
+ *   `Config/NotYetHonoured`, not ignored.
+ * - A string `x-stainless-param` on a parameter, or on its own schema (Anthropic writes it in the
+ *   schema's `x-stainless-override-schema`), is the name the SDK gives it (erratum 40-R1); the
+ *   Parameter Object's wins over its schema's (UNCONFIRMED, D38). `false` there names nothing and is
+ *   `Config/NotYetHonoured` (the extension scan).
  * - `x-stainless-soft-required` on a parameter makes it soft-required (F6). Its schema's `default`,
  *   `x-stainless-useDefault` and pagination purpose are carried for F19 and F13 (F8), and its
  *   `x-stainless-empty-object` applies to its schema.
  * - A parameter, request body or response written as a `$ref` into `components` is read as the
  *   component it names (ruling S6). A parameter with no valid `in` or no `name` is left out, and one
- *   with no schema is typed `string`; `EndpointAccountingService.reportSpecShapes` reports each
+ *   with no schema is typed `string`; `EndpointShapeReportService.reportSpecShapes` reports each
  *   (P12). A body is JSON when `isJsonMediaType` says so, parameters and case included.
- * - A JSON object body that composes a declared model through `allOf`, has a part no object can
- *   merge (a `oneOf` beside its `properties`, a union `allOf` entry), or has
- *   `additionalProperties`, yields no body parameter either: its fields cannot all be named, so the
+ * - A JSON object body that composes declared models through `allOf` gets its own properties as
+ *   parameters, and the models as the method's `paramsComposedModels` (F7). One that has a part no
+ *   object can merge (a `oneOf` beside its `properties`, a union `allOf` entry), or has
+ *   `additionalProperties`, yields no body parameter: its fields cannot all be named, so the
  *   method records it as unmodelled rather than dropping part of it (F7, D41). So does an
  *   `x-stainless-empty-object` body, which no writer can send as fields (F19). A body property's
  *   Terraform extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
  */
 export class MethodParameterService {
   /**
-   * @param typeReferenceService - types each parameter and body property.
-   * @param keyPathService - writes the key paths that locate the config findings.
-   * @param propertyExtensionService - reads each parameter schema's pagination purpose.
-   * @param specPointerService - writes each parameter schema's pointer.
+   * @param parts - the type-reference, key-path, property-extension and pointer services, and the
+   *   request-body parameter builder.
    */
-  constructor(
-    private readonly typeReferenceService: TypeReferenceService,
-    private readonly keyPathService: KeyPathService,
-    private readonly propertyExtensionService: PropertyExtensionService,
-    private readonly specPointerService: SpecPointerService,
-  ) {}
+  constructor(private readonly parts: IMethodParameterParts) {}
 
   /**
    * Builds every parameter of one method.
@@ -81,7 +75,11 @@ export class MethodParameterService {
     endpoint: IEndpoint,
     context: ISdkModelBuildContext,
   ): IMethodParameters {
-    const body = this.buildBodyParameters(endpoint, context, source.declaration.body_param_name);
+    const body = this.parts.bodyParameterService.buildBodyParameters(
+      endpoint,
+      context,
+      source.declaration.body_param_name,
+    );
     const parameters = [
       ...endpoint.parameters.flatMap((parameter) => this.toParameterModel(parameter, context)),
       ...body.parameters,
@@ -90,11 +88,14 @@ export class MethodParameterService {
     return {
       parameters: this.applyPositionalNames(parameters, source, endpoint, context),
       bodyParameterName: body.bodyParameterName,
+      composedModels: body.composedModels,
+      objectConstraints: body.objectConstraints,
     };
   }
 
   /**
-   * Marks the positional parameters and moves them first, in argument order.
+   * Marks the positional parameters and moves them first, in argument order: the listed ones, then
+   * a body sent whole, which is positional already.
    *
    * @remarks
    * A name the method lists that matches no parameter is `Parameter/NotFound` and ignored; a
@@ -126,9 +127,11 @@ export class MethodParameterService {
         this.reportUnknownPositionalName(source, name, index, context);
       }
     });
+    const others = parameters.filter((parameter) => !positional.includes(parameter));
     return [
       ...positional.map((parameter) => ({ ...parameter, isPositional: true })),
-      ...parameters.filter((parameter) => !positional.includes(parameter)),
+      ...others.filter(({ isPositional }) => isPositional),
+      ...others.filter(({ isPositional }) => !isPositional),
     ];
   }
 
@@ -157,7 +160,7 @@ export class MethodParameterService {
     const tokens = [
       ...source.methodTokens,
       'positional_params',
-      this.keyPathService.toToken(String(index), true),
+      this.parts.keyPathService.toToken(String(index), true),
     ];
     context.collector.add({
       code: 'Parameter/NotFound',
@@ -194,7 +197,7 @@ export class MethodParameterService {
       context.collector.add({
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.error,
-        message: `${source.annotationPointer === null ? this.keyPathService.format(tokens) : 'x-stainless-method.body_param_name'} is ignored: the method has no JSON request body that is not an object.`,
+        message: `${source.annotationPointer === null ? this.parts.keyPathService.format(tokens) : 'x-stainless-method.body_param_name'} is ignored: the method has no JSON request body that is not an object.`,
         location: this.locate(source, tokens, ['body_param_name'], context),
         target: null,
         fix: 'Remove body_param_name.',
@@ -213,15 +216,12 @@ export class MethodParameterService {
     context: ISdkModelBuildContext,
   ): IDiagnosticLocation {
     if (source.annotationPointer !== null) {
-      return this.specPointerService.locateNode(
+      return this.parts.specPointerService.locateNode(
         context.spec.positions,
         [source.annotationPointer, ...keyNames].join('/'),
       );
     }
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(this.keyPathService.format(keyTokens)),
-    };
+    return this.parts.keyPathService.locateConfigKey(context.configDocument, keyTokens);
   }
 
   /**
@@ -252,7 +252,7 @@ export class MethodParameterService {
   /** The pointer segments of the schema that types a parameter. */
   private locateParameterSchema(specPointer: string, contentMediaType: string | null): string[] {
     return [
-      ...(this.specPointerService.parse(specPointer) ?? []),
+      ...(this.parts.specPointerService.parse(specPointer) ?? []),
       ...(contentMediaType === null ? ['schema'] : ['content', contentMediaType, 'schema']),
     ];
   }
@@ -276,32 +276,43 @@ export class MethodParameterService {
     if (location === undefined || parameter.name === undefined) {
       return [];
     }
-    const resolved = this.typeReferenceService.findSchema(parameter.schema, context);
-    const { propertyExtensionService } = this;
+    const resolved = this.parts.typeReferenceService.findSchema(parameter.schema, context);
+    const { propertyExtensionService } = this.parts;
     const schemaLocation = this.locateParameterSchema(specPointer, contentMediaType);
-    const schemaPointer = this.specPointerService.format(schemaLocation);
+    const schemaPointer = this.parts.specPointerService.format(schemaLocation);
+    const type = this.toNonNullablePathType(
+      this.parts.typeReferenceService.buildTypeReference(
+        propertyExtensionService.applyParameterEmptyObject(parameter, resolved, context),
+        context,
+        schemaLocation,
+      ),
+      location,
+    );
+    const extensions = propertyExtensionService.readParameterExtensions(
+      parameter,
+      resolved,
+      schemaPointer,
+      context,
+    );
+    this.parts.parameterSerialisationService.reportStyle(entry, resolved, location, context);
     return [
       {
         wireName: parameter.name,
+        name: this.readSdkName(node, parameter.name),
         specPointer,
         location,
-        type: this.typeReferenceService.buildTypeReference(
-          propertyExtensionService.applyParameterEmptyObject(
-            parameter,
-            resolved,
-            context,
-            schemaPointer,
-          ),
-          context,
-          schemaLocation,
-        ),
+        type,
+        contentMediaType,
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
-        ...propertyExtensionService.readParameterExtensions(
-          parameter,
-          resolved,
-          schemaPointer,
+        deprecation: null,
+        excludedTargets: [],
+        ...extensions,
+        defaultValue: this.checkSentDefault(
+          type,
+          extensions,
+          this.locateDefault(schema, schemaPointer),
           context,
         ),
       },
@@ -309,94 +320,62 @@ export class MethodParameterService {
   }
 
   /**
-   * Builds the body's parameters: one per property of an object body, or one holding a JSON body
-   * that is not an object, named by `body_param_name` or the fallback.
+   * Makes a path parameter's type non-nullable. A path parameter is always present in the path, so
+   * `nullable` has no value to add, and a `null` cannot be encoded into a URL (UNCONFIRMED: no
+   * Stainless source says how a nullable path parameter is typed).
    *
-   * @param endpoint - the endpoint.
-   * @param context - the schema context.
-   * @param configuredName - the method's `body_param_name`, if it sets one.
+   * @param type - the parameter's type.
+   * @param location - where the parameter travels.
+   * @returns the type, with `isNullable` cleared for a path parameter.
    */
-  private buildBodyParameters(
-    endpoint: IEndpoint,
-    context: ISchemaContext,
-    configuredName: string | undefined,
-  ): IMethodParameters {
-    const { requestBody } = endpoint;
-    const bodySchema = requestBody?.jsonSchema ?? null;
-    if (requestBody === null || bodySchema === null) {
-      return { parameters: [], bodyParameterName: null };
-    }
-    const schema = this.typeReferenceService.resolveSchema(bodySchema, context);
-    if (schema === null) {
-      return { parameters: [], bodyParameterName: null };
-    }
-    if (this.typeReferenceService.isObjectSchema(schema)) {
-      return {
-        parameters: this.buildBodyFields(requestBody, schema, context),
-        bodyParameterName: null,
-      };
-    }
-    const bodyParameterName = configuredName ?? fallbackBodyParameterName;
-    return {
-      parameters: [
-        this.buildWholeBodyParameter(requestBody, bodySchema, bodyParameterName, context),
-      ],
-      bodyParameterName,
-    };
-  }
-
-  /** Builds the one parameter that holds a JSON body that is not an object. */
-  private buildWholeBodyParameter(
-    requestBody: IEndpointBody,
-    bodySchema: IOpenApiSchema,
-    bodyParameterName: string,
-    context: ISchemaContext,
-  ): IParameterModel {
-    const schemaLocation = requestBody.schemaLocation;
-    return {
-      wireName: bodyParameterName,
-      specPointer: this.specPointerService.format(schemaLocation),
-      location: ParameterLocation.body,
-      type: this.typeReferenceService.buildTypeReference(bodySchema, context, schemaLocation),
-      isRequired: requestBody.isRequired,
-      isPositional: false,
-      isSoftRequired: false,
-      defaultValue: null,
-      isDefaultSent: false,
-      paginationPurpose: null,
-    };
+  private toNonNullablePathType(type: TypeReference, location: ParameterLocation): TypeReference {
+    return location === ParameterLocation.path ? { ...type, isNullable: false } : type;
   }
 
   /**
-   * Builds one body parameter per property of an object body, or none when its fields cannot all
-   * be named.
+   * Reads the name the SDK gives a parameter: a string `x-stainless-param` on the Parameter Object,
+   * else on its own schema, else its wire name (erratum 40-R1).
+   *
+   * @param parameter - the Parameter Object as written, its `$ref` followed.
+   * @param wireName - its `name`.
    */
-  private buildBodyFields(
-    requestBody: IEndpointBody,
-    schema: IOpenApiSchema,
-    context: ISchemaContext,
-  ): IParameterModel[] {
-    const body = this.typeReferenceService.buildObject(schema, context, requestBody.schemaLocation);
-    const hasUnnamedParts = body.composedModels.length > 0 || body.unmergedTypes.length > 0;
-    if (hasUnnamedParts || body.additionalProperties !== null || body.isEmptyObject) {
-      return [];
-    }
-    this.propertyExtensionService.reportUncarriedTerraform(
-      body.properties,
-      this.specPointerService.format(requestBody.schemaLocation),
-      context,
+  private readSdkName(parameter: IOpenApiParameter, wireName: string): string {
+    const name = [parameter['x-stainless-param'], parameter.schema?.['x-stainless-param']].find(
+      (candidate) => typeof candidate === 'string' && candidate !== '',
     );
-    return body.properties.map((property) => ({
-      wireName: property.wireName,
-      specPointer: property.specPointer,
-      location: ParameterLocation.body,
-      type: property.type,
-      isRequired: property.isRequired,
-      isPositional: false,
-      isSoftRequired: false,
-      defaultValue: null,
-      isDefaultSent: false,
-      paginationPurpose: property.paginationPurpose,
-    }));
+    return typeof name === 'string' ? name : wireName;
+  }
+
+  /**
+   * Locates a parameter's schema `default`: in the parameter's own schema, else in the schema its
+   * `$ref` names (the first hop, when the reference is a chain).
+   */
+  private locateDefault(schema: IOpenApiSchema, schemaPointer: string): string {
+    const reference = schema.$ref ?? '';
+    const owner =
+      schema.default === undefined ? reference.slice(reference.indexOf('#') + 1) : schemaPointer;
+    return `${owner}/default`;
+  }
+
+  /**
+   * Checks the default of a parameter the SDK sends against the parameter's type.
+   *
+   * @param type - the parameter's type.
+   * @param extensions - the parameter's carried default and whether it is sent.
+   * @param defaultPointer - the JSON pointer of the `default`, which locates the finding.
+   * @param context - the spec and the collector.
+   * @returns the default; `null` when there is none, and when a sent one does not fit the type
+   *   (`OAS/InvalidDefault`).
+   */
+  private checkSentDefault(
+    type: TypeReference,
+    extensions: Pick<IParameterModel, 'defaultValue' | 'isDefaultSent'>,
+    defaultPointer: string,
+    context: ISchemaContext,
+  ): JsonValue | null {
+    const { defaultValue, isDefaultSent } = extensions;
+    return isDefaultSent && defaultValue !== null
+      ? this.parts.defaultValueService.checkDefault(type, defaultValue, defaultPointer, context)
+      : defaultValue;
   }
 }

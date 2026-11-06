@@ -536,4 +536,26 @@ describe('SpecBundlerService remote references', () => {
     expect(diagnostics[0]?.message).toContain('YAML or JSON');
     expect(spec?.sourceFiles).toHaveLength(1);
   });
+
+  it('a fetched alias bomb is Schema/ExternalReference at the $ref, not an internal error', async () => {
+    const aliasBomb = readFileSync(
+      new URL('../../../../test/fixtures/yaml/alias-bomb.yaml', import.meta.url),
+      'utf8',
+    );
+    const fetcher = new FakeRemoteDocumentFetcher(
+      new Map([['https://example.com/x.yaml', `${cardBody}${aliasBomb}`]]),
+    );
+
+    const { spec, diagnostics } = await loadRemote(['root.yaml'], fetcher, true);
+
+    expect(spec).not.toBeNull();
+    expect(
+      diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.location.spec?.line]),
+    ).toEqual([
+      ['Schema/ExternalReference', 14],
+      ['Schema/ExternalReference', 22],
+    ]);
+    expect(diagnostics[0]?.message).toContain('Excessive alias count');
+    expect(spec?.sourceFiles).toHaveLength(1);
+  });
 });

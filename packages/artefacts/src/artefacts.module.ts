@@ -1,3 +1,4 @@
+import { SpecPointerService } from '@stainlex/openapi';
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { TypeScriptNamingService } from '@stainlex/target-typescript';
 
@@ -23,7 +24,7 @@ export function createArtefactsModule(): IArtefactsModule {
   const readmeExampleCallService = new ReadmeExampleCallService(typeScriptNamingService);
   const typeScriptPackageFilesService = new TypeScriptPackageFilesService();
   return {
-    mockSpecFileService: new MockSpecFileService(),
+    mockSpecFileService: new MockSpecFileService(new SpecPointerService()),
     readmeExampleCallService,
     readmeFileService: new ReadmeFileService(
       typeScriptNamingService,

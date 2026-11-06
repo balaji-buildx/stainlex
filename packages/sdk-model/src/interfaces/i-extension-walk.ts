@@ -14,6 +14,11 @@ export interface IExtensionWalk {
    */
   parameterSchemaReferences: Set<string>;
   /**
+   * The pointer of each operation's success response (its first `2xx` or `2XX` status), and of the
+   * `components.responses` entry it `$ref`s: the responses whose media types the SDK model reads.
+   */
+  successResponsePointers: Set<string>;
+  /**
    * The pointer of every schema a valid `x-stainless-override-schema` replaces (F8): an extension
    * at or beneath one, outside its override, is never read by generation. A lookup only.
    */

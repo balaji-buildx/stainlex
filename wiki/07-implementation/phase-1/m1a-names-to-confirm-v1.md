@@ -188,6 +188,10 @@ or `Config/InapplicableKey` [E].
 
 ---
 
+## Sign-off
+
+**Confirmed (2026-11-06).** The user accepted every name on this page as listed ([D59](../../06-decisions/decision-log-phase-1.md)). Names renamed later in M1b went through their own confirmation on the [M1b names page](m1b-names-to-confirm-v1.md).
+
 ## Related
 
 - [`ISdkModel` review v1](sdk-model-review-v1.md) · [M1a model plan v1](m1a-model-plan-v1.md)

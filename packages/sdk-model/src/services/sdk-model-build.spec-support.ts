@@ -29,11 +29,13 @@ export interface IInlineBuild {
  *
  * @param specYaml - the whole spec.
  * @param configYaml - the whole config.
+ * @param generatedTargets - the targets with a writer; `typescript` unless a spec says otherwise.
  * @returns the model and every finding.
  */
 export async function buildInlineSdkModel(
   specYaml: string,
   configYaml: string,
+  generatedTargets: readonly string[] = ['typescript'],
 ): Promise<IInlineBuild> {
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-sdk-model-build-'));
   const specPath = join(directory, 'openapi.yml');
@@ -41,7 +43,7 @@ export async function buildInlineSdkModel(
   writeFileSync(specPath, specYaml);
   writeFileSync(configPath, configYaml);
   try {
-    return await buildFromFiles(specPath, configPath);
+    return await buildFromFiles(specPath, configPath, generatedTargets);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -52,9 +54,14 @@ export async function buildInlineSdkModel(
  *
  * @param specPath - the spec's path.
  * @param configPath - the config's path.
+ * @param generatedTargets - the targets with a writer.
  * @returns the model and every finding.
  */
-async function buildFromFiles(specPath: string, configPath: string): Promise<IInlineBuild> {
+async function buildFromFiles(
+  specPath: string,
+  configPath: string,
+  generatedTargets: readonly string[],
+): Promise<IInlineBuild> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -77,7 +84,8 @@ async function buildFromFiles(specPath: string, configPath: string): Promise<IIn
       configDocument,
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
-      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets },
+      reservedTypeNames: ['Array', 'Record'],
     },
     collector,
   );

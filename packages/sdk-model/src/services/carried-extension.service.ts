@@ -1,24 +1,25 @@
-import { type IJsonObject, type JsonValue, languageNames } from '@stainlex/config';
+import {
+  type IJsonObject,
+  isJsonArray,
+  isJsonObject,
+  type JsonValue,
+  languageNames,
+} from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiMediaType, SpecPointerService } from '@stainlex/openapi';
 
-import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import type { ICodeSnippetModel } from '../interfaces/i-code-snippet-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMediaTypeModel } from '../interfaces/i-media-type-model.js';
 import type { IMethodExampleModel } from '../interfaces/i-method-example-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
-import type { INamingOverrideModel } from '../interfaces/i-naming-override-model.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
 
-/** A name category of `x-stainless-naming`, such as `type_name`: a snake_case word, never a number. */
-const nameCategoryPattern = /^[a-z][a-z0-9_]*$/;
-
 /**
- * Reads the extensions an operation, or a declared model's schema, hands to the SDK model for a
- * later feature to act on (F8, D31): snippets, examples, request media types and naming overrides.
+ * Reads the extensions an operation hands to the SDK model for a later feature to act on (F8, D31):
+ * snippets, examples, request and success response media types, and effective security.
  *
  * @remarks
  * - `x-stainless-snippets` maps a language to code. A key that is not a language, or a value that is
@@ -30,10 +31,7 @@ const nameCategoryPattern = /^[a-z][a-z0-9_]*$/;
  *   misshapen part, is `OAS/ExtensionShapeInvalid` and that part is skipped.
  * - Each request body media type is listed, with the targets its `x-stainless-only` leaves out.
  *   Media type keys begin with a letter, so the content mapping keeps the spec's order.
- * - `x-stainless-naming` maps a language to a mapping of name category to name. A key that is not a
- *   language, a category that is not a snake_case name (the categories are UNCONFIRMED, D38), or a
- *   name that is not a string, is `OAS/ExtensionShapeInvalid` and skipped; so no key is
- *   integer-like and the order is the spec's (P3). `node` is read as `typescript`.
+ * - `x-stainless-naming` is read on schemas only, by `SchemaExtensionService` (erratum 33-R1).
  */
 export class CarriedExtensionService {
   /**
@@ -52,12 +50,21 @@ export class CarriedExtensionService {
    *
    * @param endpoint - the endpoint a method is bound to.
    * @param context - the spec and the collector.
-   * @returns the method's snippets, examples, request media types and naming overrides.
+   * @returns the method's snippets, examples, request and success response media types, declared
+   *   response statuses, and effective security alternatives.
    */
   readOperationExtensions(
     endpoint: IEndpoint,
     context: ISpecContext,
-  ): Pick<IMethodModel, 'snippets' | 'examples' | 'requestMediaTypes' | 'namingOverrides'> {
+  ): Pick<
+    IMethodModel,
+    | 'snippets'
+    | 'examples'
+    | 'requestMediaTypes'
+    | 'responseMediaTypes'
+    | 'responseStatuses'
+    | 'securityAlternatives'
+  > {
     const { operation } = endpoint;
     const pointerOf = (name: string): string =>
       this.specPointerService.format(['paths', endpoint.path, endpoint.httpMethod, name]);
@@ -72,48 +79,48 @@ export class CarriedExtensionService {
         pointerOf('x-stainless-examples'),
         context,
       ),
-      requestMediaTypes: this.listRequestMediaTypes(endpoint.requestBody?.content ?? null),
-      namingOverrides: this.readNamingOverrides(
-        operation['x-stainless-naming'],
-        pointerOf('x-stainless-naming'),
-        context,
-      ),
+      requestMediaTypes: this.listMediaTypes(endpoint.requestBody?.content ?? null),
+      responseMediaTypes: this.listMediaTypes(endpoint.successResponse?.content ?? null),
+      responseStatuses: Object.keys(operation.responses ?? {}),
+      securityAlternatives: this.listSecurityAlternatives(endpoint, context),
     };
   }
 
   /**
-   * Reads an `x-stainless-naming` value.
+   * Lists the alternatives of an operation's effective security: its own `security`, else the
+   * document's, and raises `Security/SchemeNotFound` for each scheme name the spec does not define.
    *
-   * @param value - the value, untrusted, if there is one.
-   * @param jsonPointer - the extension's pointer, where its findings are located.
-   * @param context - the spec and the collector.
-   * @returns one override per language and category, in the order the spec writes them.
+   * @remarks
+   * An undefined name stays in its alternative, which no client option can satisfy (an option that
+   * names it raises the same finding), so it is never read as no authentication. The finding sits
+   * at the name inside the list that holds it, so a root list that many operations inherit is
+   * reported once.
    */
-  readNamingOverrides(
-    value: JsonValue | undefined,
-    jsonPointer: string,
-    context: ISpecContext,
-  ): INamingOverrideModel[] {
-    if (value === undefined || !this.isJsonObject(value)) {
-      return [];
-    }
-    return Object.entries(value).flatMap(([language, names]) => {
-      if (!languageNames.includes(language) || !this.isJsonObject(names)) {
-        this.reportShape(
-          `${jsonPointer}/${language}`,
-          'a mapping of name category to name, under a known language',
-          context,
-        );
-        return [];
-      }
-      return Object.entries(names).flatMap(([category, name]) => {
-        if (typeof name !== 'string' || !nameCategoryPattern.test(category)) {
-          this.reportShape(`${jsonPointer}/${language}/${category}`, 'a string', context);
-          return [];
+  private listSecurityAlternatives(endpoint: IEndpoint, context: ISpecContext): string[][] {
+    const { document } = context.spec;
+    const definedNames = Object.keys(document.components?.securitySchemes ?? {});
+    const listSegments =
+      endpoint.operation.security === undefined
+        ? ['security']
+        : ['paths', endpoint.path, endpoint.httpMethod, 'security'];
+    const requirements = endpoint.operation.security ?? document.security ?? [];
+    return requirements.map((requirement, index) =>
+      Object.keys(requirement).map((name) => {
+        if (!definedNames.includes(name)) {
+          this.schemaDiagnosticService.report(context, {
+            code: 'Security/SchemeNotFound',
+            severity: DiagnosticSeverity.error,
+            message: `The security requirement names ${name}, which components.securitySchemes does not define, so no client option can satisfy it.`,
+            jsonPointer: this.specPointerService.format([...listSegments, String(index), name]),
+            fix:
+              definedNames.length === 0
+                ? 'Define the scheme under components.securitySchemes in the spec.'
+                : `Name one of the schemes the spec defines: ${definedNames.join(', ')}.`,
+          });
         }
-        return [{ target: nodeTargetSynonyms[language] ?? language, category, name }];
-      });
-    });
+        return name;
+      }),
+    );
   }
 
   /** Reads a mapping of language to code: `x-stainless-snippets`, or an example's `request`. */
@@ -122,7 +129,7 @@ export class CarriedExtensionService {
     jsonPointer: string,
     context: ISpecContext,
   ): ICodeSnippetModel[] {
-    if (value === undefined || !this.isJsonObject(value)) {
+    if (value === undefined || !isJsonObject(value)) {
       return [];
     }
     return Object.entries(value).flatMap(([target, code]) => {
@@ -143,11 +150,11 @@ export class CarriedExtensionService {
     if (value === undefined || value === null || typeof value !== 'object') {
       return [];
     }
-    const entries: ReadonlyArray<[JsonValue, string]> = this.isJsonArray(value)
+    const entries: ReadonlyArray<[JsonValue, string]> = isJsonArray(value)
       ? value.map((example, index) => [example, `${jsonPointer}/${String(index)}`])
       : [[value, jsonPointer]];
     return entries.flatMap(([example, examplePointer]) => {
-      if (!this.isJsonObject(example)) {
+      if (!isJsonObject(example)) {
         this.reportShape(examplePointer, 'a mapping of title, request and response', context);
         return [];
       }
@@ -165,7 +172,7 @@ export class CarriedExtensionService {
     if (title !== undefined && typeof title !== 'string') {
       this.reportShape(`${jsonPointer}/title`, 'a string', context);
     }
-    if (request !== undefined && !this.isJsonObject(request)) {
+    if (request !== undefined && !isJsonObject(request)) {
       this.reportShape(`${jsonPointer}/request`, 'a mapping of language to code', context);
     }
     return {
@@ -175,14 +182,17 @@ export class CarriedExtensionService {
     };
   }
 
-  /** Lists a request body's media types, each with the targets its `x-stainless-only` leaves out. */
-  private listRequestMediaTypes(
+  /**
+   * Lists a request body's or success response's media types, each with the targets its
+   * `x-stainless-only` leaves out.
+   */
+  private listMediaTypes(
     content: Readonly<Record<string, IOpenApiMediaType>> | null,
   ): IMediaTypeModel[] {
     return Object.entries(content ?? {}).map(([mediaType, entry]) => {
       const only = entry['x-stainless-only'];
       const languages =
-        only !== undefined && this.isJsonArray(only)
+        only !== undefined && isJsonArray(only)
           ? only.flatMap((language) => (typeof language === 'string' ? [language] : []))
           : undefined;
       return { mediaType, excludedTargets: this.targetAttributeService.readOnly(languages) };
@@ -198,13 +208,5 @@ export class CarriedExtensionService {
       jsonPointer,
       fix: null,
     });
-  }
-
-  private isJsonObject(value: JsonValue): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !this.isJsonArray(value);
-  }
-
-  private isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-    return Array.isArray(value);
   }
 }

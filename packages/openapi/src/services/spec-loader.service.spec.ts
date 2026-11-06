@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -121,6 +121,23 @@ describe('SpecLoaderService', () => {
     ]);
   });
 
+  it('stops on an alias bomb with a fatal at its first alias, never an internal error', async () => {
+    const aliasBomb = readFileSync(fixturePath('../yaml/alias-bomb.yaml'), 'utf8');
+    const root = writeText(
+      'alias-bomb.yaml',
+      ['openapi: 3.1.0', 'info: { title: t, version: "1" }', 'paths: {}', aliasBomb].join('\n'),
+    );
+
+    const outcome = await load(root);
+
+    expect(outcome.stopped).toBeInstanceOf(PipelineStoppedException);
+    expect(outcome.stopped?.diagnostic).toMatchObject({
+      code: 'OpenAPISpecFatalError',
+      location: { spec: { file: toPosixPath(root), line: 8, column: 10, jsonPointer: '' } },
+    });
+    expect(outcome.stopped?.diagnostic.message).toContain('Excessive alias count');
+  });
+
   it('loads YAML and JSON specs identically', async () => {
     const fromYaml = await load(fixturePath('accounts.yaml'));
     const fromJson = await load(fixturePath('accounts.json'));
@@ -205,6 +222,39 @@ describe('SpecLoaderService', () => {
     expect(diagnostics[0]?.message).toContain("must have required property 'info'");
     expect(diagnostics[1]?.message).toContain('/paths/~1a/get/tags: must be array');
     expect(diagnostics[1]?.location.spec).toMatchObject({ line: 5, column: 7 });
+  });
+
+  it('checks every typed schema key: a discriminator, title, bound, length or flag of the wrong type is OAS/NotValid', async () => {
+    const { spec, diagnostics } = await load(
+      writeText(
+        'schema-keys.yaml',
+        [
+          'openapi: 3.1.0',
+          'info: { title: t, version: "1" }',
+          'paths: {}',
+          'components:',
+          '  schemas:',
+          '    Pet: { oneOf: [{ type: string }, { type: integer }], discriminator: { propertyName: 5 } }',
+          "    Flagged: { type: string, deprecated: 'yes', title: 5, readOnly: 'no' }",
+          "    Bounded: { type: integer, minimum: '5', exclusiveMinimum: 'x', maxLength: 1.5 }",
+          '',
+        ].join('\n'),
+      ),
+    );
+
+    expect(spec).toBeNull();
+    expect(diagnostics.map((diagnostic) => diagnostic.location.spec?.jsonPointer)).toEqual([
+      '/components/schemas/Pet/discriminator/propertyName',
+      '/components/schemas/Flagged/deprecated',
+      '/components/schemas/Flagged/title',
+      '/components/schemas/Flagged/readOnly',
+      '/components/schemas/Bounded/minimum',
+      '/components/schemas/Bounded/exclusiveMinimum',
+      '/components/schemas/Bounded/maxLength',
+    ]);
+    expect(new Set(diagnostics.map((diagnostic) => diagnostic.code))).toEqual(
+      new Set(['OAS/NotValid']),
+    );
   });
 
   it('an unquoted number as info.version is one non-fatal OAS/NotValid error', async () => {

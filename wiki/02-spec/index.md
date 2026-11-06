@@ -35,10 +35,13 @@ A feature is `built` when every acceptance criterion and every Must-do the page 
 assigns to another feature or milestone do not hold it back (ruling M74, M1a model plan ledger).
 The `in-progress` features are the ones the M0 walking skeleton built in part
 ([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)), whose scope table says how much of
-each, and F8, which M1a started. M1a built F1, F2 and F5 (`built`). F2, F3, F4, F6, F7 and F8 end with
+each, F8, which M1a started, and F19, which M1b task 37 started. M1a built F1, F2 and F5 (`built`). F2, F3, F4, F6, F7 and F8 end with
 an **M1a status** note on what M1a built and what is left, and F42's status note covers M1a too.
 F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where it
 departs from the page; F37's note gives the M0 limit that stands in for it.
+At the M1b close (2026-11-04), F6, F7, F8, F11, F13, F19, F21 and F35 end with an **M1b status** note on
+what M1b built and what holds the page at `in-progress`, with its owner. No status changed: under
+ruling M74 each of them still owns an item for M2 or a later phase.
 
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
@@ -62,13 +65,13 @@ documented key at exactly one owning feature.
 | **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | in-progress |
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | in-progress |
-| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | specified |
+| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | in-progress |
 | **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | specified |
 | **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | specified |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | specified |
 | **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | specified |
-| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | specified |
+| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | in-progress |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | specified |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
 | **F22** | [Python target](f22-python.md) | target | 2 | specified |

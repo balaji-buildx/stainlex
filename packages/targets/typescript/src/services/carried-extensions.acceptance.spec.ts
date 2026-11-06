@@ -11,6 +11,7 @@ import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -43,6 +44,10 @@ interface ISpecExtensions {
   widgetKind?: string;
   /** Lines added to the `Widget.tags` array property, indented ten spaces. */
   widgetTags?: string;
+  /** Lines added to the `Widget.shape` union property, indented ten spaces. */
+  widgetShape?: string;
+  /** More `Widget` properties, after `shape`, indented eight spaces. */
+  widgetProperties?: string;
   /** Lines added to the `Gadget` schema, a declared model no method uses, indented six spaces. */
   gadget?: string;
 }
@@ -77,7 +82,9 @@ ${extensions.widgetId ?? ''}        kind:
 ${extensions.widgetKind ?? ''}        tags:
           type: array
           items: { type: string }
-${extensions.widgetTags ?? ''}    Gadget:
+${extensions.widgetTags ?? ''}        shape:
+          anyOf: [{ type: string }, { type: integer }]
+${extensions.widgetShape ?? ''}${extensions.widgetProperties ?? ''}    Gadget:
       type: object
 ${extensions.gadget ?? ''}      properties:
         id: { type: string }
@@ -107,9 +114,10 @@ ${extensions.multipartMediaType ?? ''}            schema: { type: object, proper
  * Builds a spec's SDK model through the real pipeline.
  *
  * @param specYaml - the spec.
+ * @param configLines - top-level lines appended to the config, ending in a newline; none by default.
  * @returns the SDK model.
  */
-async function buildModel(specYaml: string): Promise<ISdkModel> {
+async function buildModel(specYaml: string, configLines = ''): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
@@ -130,7 +138,7 @@ async function buildModel(specYaml: string): Promise<ISdkModel> {
       '    methods:',
       '      list: get /widgets',
       '      create: post /widgets',
-      '',
+      configLines,
     ].join('\n'),
   );
   const collector = new DiagnosticCollector(diagnosticCatalogue);
@@ -156,6 +164,7 @@ async function buildModel(specYaml: string): Promise<ISdkModel> {
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
       extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
     },
     collector,
   );
@@ -189,7 +198,6 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
       listOperation: [
         '      x-stainless-snippets: { python: client.widgets.list() }',
         '      x-stainless-examples: { title: List, request: { python: client.widgets.list() } }',
-        '      x-stainless-naming: { go: { method_name: All } }',
         '',
       ].join('\n'),
       pageSize: '          x-stainless-useDefault: true\n',
@@ -200,6 +208,73 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
 
     expect(carrying).toEqual(plain);
   });
+
+  it('x-stainless-naming go on an inline union is carried and changes no TypeScript', async () => {
+    const plain = await writeWidgets({});
+    const model = await buildModel(
+      widgetSpec({ widgetShape: '          x-stainless-naming: { go: { type_name: GoShape } }\n' }),
+    );
+    const shape = model.models
+      .find(({ name }) => name === 'Widget')
+      ?.properties.find(({ wireName }) => wireName === 'shape');
+
+    expect(shape?.type).toMatchObject({
+      kind: 'union',
+      namingOverrides: [{ target: 'go', category: 'type_name', name: 'GoShape' }],
+    });
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(await typeScriptWriter.write(model, context)).toEqual(plain);
+  });
+
+  it('the array suffix names an item its singular plus Item: Request.RequestItem, and the SDK compiles', async () => {
+    const model = await buildModel(
+      widgetSpec({
+        widgetProperties: [
+          '        request:',
+          '          type: object',
+          '          properties:',
+          '            requests:',
+          '              type: array',
+          '              items:',
+          '                type: object',
+          '                x-stainless-typescript-use-array-suffix: true',
+          '                properties: { url: { type: string } }',
+          '',
+        ].join('\n'),
+      }),
+    );
+    const files = await typeScriptWriter.write(model, context);
+    const widgets = files.find(({ path }) => path === 'src/resources/widgets.ts')?.content ?? '';
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(widgets).toContain('requests?: Array<Widget.Request.RequestItem>;');
+    expect(widgets).toMatch(
+      /export namespace Request \{\s+export interface RequestItem \{\s+url\?: string;/,
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it.each([
+    ['widget', '', 'Widget'],
+    ['api', '', 'API'],
+    ['api_widget', '', 'APIWidget'],
+    ['acme', 'custom_casings:\n  acme: { pascal: ACME }\n', 'ACME'],
+  ])(
+    'a typescript type_name %s is cased as every name is, custom_casings and initialisms included (M76)',
+    async (typeName, configLines, expected) => {
+      const model = await buildModel(
+        widgetSpec({
+          widget: `      x-stainless-naming: { typescript: { type_name: ${typeName} } }\n`,
+        }),
+        configLines,
+      );
+      const files = await typeScriptWriter.write(model, context);
+
+      expect(files.find(({ path }) => path === 'src/resources/widgets.ts')?.content).toContain(
+        `export interface ${expected} {`,
+      );
+    },
+  );
 
   it('lists nothing on a model TypeScript does not write', async () => {
     const plain = await writeWidgets({});
@@ -220,40 +295,28 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
 
   it.each([
     [
-      'an auth scheme keyword',
-      { scheme: '      x-stainless-auth: { scheme_keyword: Token }\n' },
-      UnwritableShapeKind.authKeyword,
-      'F11 (M1b)',
-    ],
-    [
-      'an empty-object model',
-      { widget: '      x-stainless-empty-object: true\n' },
-      UnwritableShapeKind.emptyObject,
-      'F19 (M1b)',
-    ],
-    [
-      'a default the SDK sends',
-      { pageSize: '          x-stainless-useDefault: true\n', pageSizeSchema: ', default: 20' },
-      UnwritableShapeKind.sentDefault,
-      'F19 (M1b)',
-    ],
-    [
-      'the legacy array suffix',
-      { widget: '      x-stainless-typescript-use-array-suffix: true\n' },
-      UnwritableShapeKind.arraySuffix,
-      'F21 (M1b)',
-    ],
-    [
       'a media type kept from TypeScript',
       { jsonMediaType: '            x-stainless-only: [python]\n' },
       UnwritableShapeKind.excludedMediaType,
-      'F8 (M1b)',
+      'F15 (M2)',
     ],
     [
-      'a TypeScript naming override',
+      'a TypeScript naming override on an inline schema',
+      { widgetKind: '          x-stainless-naming: { typescript: { type_name: Kind } }\n' },
+      UnwritableShapeKind.namingOverride,
+      'F7 (M2)',
+    ],
+    [
+      "a TypeScript type_name that renames a model to another model's name",
       { widget: '      x-stainless-naming: { node: { type_name: Gadget } }\n' },
       UnwritableShapeKind.namingOverride,
-      'F7 (M1b)',
+      'F7 (M2)',
+    ],
+    [
+      'a TypeScript naming override of a model in another category',
+      { widget: '      x-stainless-naming: { typescript: { property_name: Thing } }\n' },
+      UnwritableShapeKind.namingOverride,
+      'F7 (M2)',
     ],
   ])('lists %s until its owner lands', async (_label, extensions: ISpecExtensions, kind, owner) => {
     const model = await buildModel(widgetSpec(extensions));

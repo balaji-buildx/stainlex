@@ -1,6 +1,6 @@
 # The acme M1 models spec: F7's declared, shared, alias and x-stainless-model models and inferred names.
-# Also four shapes TypeScript writes only from M1b: two path parameters, query and body together,
-# properties beside additionalProperties, and a union response (the M1a e2e test).
+# Also three shapes TypeScript writes only from M1b: two path parameters, query and body together,
+# and properties beside additionalProperties (the M1a e2e test); the union response is written.
 # openapi/root.yaml is the split twin of the M0 spec (F1) and stays as it is.
 openapi: 3.0.3
 info:
@@ -88,6 +88,8 @@ paths:
                   type: string
                 billing_address:
                   $ref: '#/components/schemas/Address'
+                status:
+                  $ref: '#/components/schemas/CardStatus'
       responses:
         '200':
           description: The issued card.
@@ -259,6 +261,14 @@ components:
           $ref: '#/components/schemas/Merchant'
         billing_address:
           $ref: '#/components/schemas/Address'
+        status:
+          $ref: '#/components/schemas/CardStatus'
+    CardStatus:
+      type: string
+      enum:
+        - active
+        - frozen
+        - closed
     BankAccount:
       type: object
       required:

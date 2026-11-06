@@ -121,6 +121,8 @@ paths:
                   type: string
                 billing_address:
                   $ref: '#/components/schemas/Address'
+                status:
+                  $ref: '#/components/schemas/CardStatus'
       responses:
         '200':
           description: The issued card.
@@ -144,6 +146,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Card'
+  /payment_sources/{source_id}:
+    get:
+      operationId: getPaymentSource
+      parameters:
+        - name: source_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A card or a bank account.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Card'
+                  - $ref: '#/components/schemas/BankAccount'
   /api_keys:
     post:
       operationId: createApiKey
@@ -215,6 +235,24 @@ components:
           $ref: '#/components/schemas/Merchant'
         billing_address:
           $ref: '#/components/schemas/Address'
+        status:
+          $ref: '#/components/schemas/CardStatus'
+    CardStatus:
+      type: string
+      enum:
+        - active
+        - frozen
+        - closed
+    BankAccount:
+      type: object
+      required:
+        - id
+        - sort_code
+      properties:
+        id:
+          type: string
+        sort_code:
+          type: string
     Merchant:
       x-stainless-model: cards.merchant
       type: object

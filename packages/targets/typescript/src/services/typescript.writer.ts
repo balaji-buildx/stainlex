@@ -1,15 +1,20 @@
+import { availableParallelism } from 'node:os';
+
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
   type ITargetCheckCommand,
   type ITargetWriter,
   type ITargetWriterContext,
+  type ITargetInspection,
   type IUnwritableShape,
   TargetCheckStep,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
+import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
@@ -19,8 +24,8 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * model alone (F21).
  *
  * @remarks
- * Only the client, the entry point and the resource files are generated in `src/`; everything else
- * there is a runtime file copied from `runtime/src/`. Each resource also gets an endpoint test file
+ * Only the client, the entry point, the resource files and the page classes are generated in
+ * `src/`; everything else there is a runtime file copied from `runtime/src/`. Each resource also gets an endpoint test file
  * under `tests/api-resources/` (F35). Every file is stamped with the generator version and
  * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
  *
@@ -28,9 +33,17 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * with Node, so checking an SDK needs no network and no shell. They run from a directory holding
  * check-only configs that point them at the output (ruling G42), so `tsconfig.json` and Jest's
  * config there are those configs, not the SDK's own.
+ *
+ * Jest runs `min(4, max(CPUs - 1, 1))` workers (`resolveJestWorkerCount`): each ts-jest worker
+ * type-checks the whole SDK, about 830 MB for Cloudflare's 3,400 methods, and Jest's default of one
+ * worker per core but one took 11 GB on the benchmark. The cap lowers the count on machines with
+ * 6 or more CPUs and never raises it above Jest's default on smaller ones; it changes nothing the
+ * SDK ships.
  */
 export class TypeScriptWriter implements ITargetWriter {
   readonly target = typescriptTarget;
+
+  readonly reservedTypeNames = reservedTypeNames;
 
   readonly checkCommands: readonly ITargetCheckCommand[] = [
     {
@@ -38,7 +51,11 @@ export class TypeScriptWriter implements ITargetWriter {
       command: 'typescript/bin/tsc',
       args: ['--noEmit', '-p', 'tsconfig.json'],
     },
-    { step: TargetCheckStep.test, command: 'jest/bin/jest.js', args: ['--ci'] },
+    {
+      step: TargetCheckStep.test,
+      command: 'jest/bin/jest.js',
+      args: ['--ci', `--maxWorkers=${resolveJestWorkerCount(availableParallelism())}`],
+    },
   ];
 
   /**
@@ -46,23 +63,46 @@ export class TypeScriptWriter implements ITargetWriter {
    */
   constructor(private readonly parts: ITypeScriptWriterParts) {}
 
-  /** {@inheritDoc ITargetWriter.findUnwritableShapes} */
+  /** {@inheritDoc ITargetWriter.inspect} */
+  inspect(model: ISdkModel): ITargetInspection {
+    return this.parts.unwritableShapeFinderService.inspect(this.toWrittenModel(model));
+  }
+
+  /**
+   * Lists the shapes of the SDK model this writer cannot write yet: `inspect`'s shapes.
+   *
+   * @param model - the SDK model.
+   * @returns the shapes, in model order, each once.
+   */
   findUnwritableShapes(model: ISdkModel): readonly IUnwritableShape[] {
-    return this.parts.unwritableShapeFinderService.findUnwritableShapes(model);
+    return this.inspect(model).shapes;
+  }
+
+  /**
+   * Turns the SDK model into the one the writer writes: the declared models a TypeScript `type_name`
+   * renames renamed, then the members excluded from TypeScript omitted.
+   */
+  private toWrittenModel(model: ISdkModel): ISdkModel {
+    return this.parts.memberExclusionService.omitExcludedMembers(
+      this.parts.namingOverrideService.applyTypeNameOverrides(model),
+    );
   }
 
   /**
    * Writes the SDK's source files.
    *
-   * @param model - the SDK model, with no shape `findUnwritableShapes` lists.
+   * @param sdkModel - the SDK model, with no shape `findUnwritableShapes` lists; the writer writes
+   *   it with the declared models a TypeScript `type_name` renames renamed and the members excluded
+   *   from TypeScript omitted.
    * @param context - the generator version, stamped into every file's header.
    * @returns the generated and runtime files, formatted.
    * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape
    *   `findUnwritableShapes` lists, which core never writes: a shape is refused, never written as
    *   code that compiles and cannot work (P1).
    */
-  async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const [unwritableShape] = this.findUnwritableShapes(model);
+  async write(sdkModel: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
+    const [unwritableShape] = this.findUnwritableShapes(sdkModel);
+    const model = this.toWrittenModel(sdkModel);
     if (unwritableShape !== undefined) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
@@ -78,6 +118,7 @@ export class TypeScriptWriter implements ITargetWriter {
     } = this.parts;
     const locations = this.parts.resourceLayoutService.listWrittenResources(model);
     const topLevelFile = resourceFileService.buildTopLevelFile(model);
+    const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
     const generatedFiles = [
       clientFileService.buildClientFile(model),
       clientFileService.buildIndexFile(model),
@@ -87,10 +128,12 @@ export class TypeScriptWriter implements ITargetWriter {
       ...resourceIndexFileService.buildSubresourceIndexFiles(locations, model),
       ...resourceFileService.buildModelOnlyFiles(model),
       ...(topLevelFile === null ? [] : [topLevelFile]),
+      ...(pagesFile === null ? [] : [pagesFile]),
       resourceIndexFileService.buildResourceIndexFile(locations, model),
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
     const runtimeFiles = await this.parts.runtimeFilesService.readRuntimeFiles(
       model.client.className,
+      model.paginationSchemes.length > 0,
     );
     const header = `// File generated from our OpenAPI spec by stainlex ${context.generatorVersion}.\n\n`;
     return Promise.all(

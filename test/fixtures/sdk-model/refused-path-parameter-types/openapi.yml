@@ -1,0 +1,78 @@
+openapi: 3.1.0
+info:
+  title: Refused path parameter types API
+  version: 1.0.0
+paths:
+  /things/{ids}:
+    get:
+      operationId: getByIds
+      parameters:
+        - { name: ids, in: path, required: true, schema: { type: array, items: { type: string } } }
+      responses:
+        '204':
+          description: Fetched.
+  /filters/{filter}:
+    get:
+      operationId: getByFilter
+      parameters:
+        - name: filter
+          in: path
+          required: true
+          schema:
+            type: object
+            properties:
+              name: { type: string }
+      responses:
+        '204':
+          description: Fetched.
+  /records/{record}:
+    get:
+      operationId: getByRecord
+      parameters:
+        - { name: record, in: path, required: true, schema: { $ref: '#/components/schemas/Record' } }
+      responses:
+        '204':
+          description: Fetched.
+  /record-lists/{records}:
+    get:
+      operationId: getByRecords
+      parameters:
+        - { name: records, in: path, required: true, schema: { $ref: '#/components/schemas/Records' } }
+      responses:
+        '204':
+          description: Fetched.
+  /eithers/{either}:
+    get:
+      operationId: getByEither
+      parameters:
+        - name: either
+          in: path
+          required: true
+          schema:
+            oneOf:
+              - { type: string }
+              - { type: object, properties: { name: { type: string } } }
+      responses:
+        '204':
+          description: Fetched.
+  /choices/{choice}:
+    get:
+      operationId: getByChoice
+      parameters:
+        - { name: choice, in: path, required: true, schema: { $ref: '#/components/schemas/Choice' } }
+      responses:
+        '204':
+          description: Fetched.
+components:
+  schemas:
+    Choice:
+      oneOf:
+        - { $ref: '#/components/schemas/Record' }
+        - { type: string }
+    Record:
+      type: object
+      properties:
+        name: { type: string }
+    Records:
+      type: array
+      items: { type: string }

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -158,6 +158,26 @@ describe('ConfigLoaderService', () => {
       expect(raised.diagnostic).toBe(fatal);
       expect(raised.exitCode).toBe(1);
     }
+  });
+
+  it('an alias bomb in stainless.yml raises UserGeneratedFatalError at its first alias, never an exception', () => {
+    const path = join(temporaryDirectory, 'alias-bomb.yml');
+    const aliasBomb = readFileSync(
+      new URL('../../../../test/fixtures/yaml/alias-bomb.yaml', import.meta.url),
+    );
+    writeFileSync(path, aliasBomb);
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const raised = captureError(() => loader.load(path, collector));
+
+    expect(raised).toBeInstanceOf(PipelineStoppedException);
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'UserGeneratedFatalError',
+        location: { spec: null, config: { file: path, line: 5, column: 10, keyPath: '' } },
+      }),
+    ]);
+    expect(collector.list()[0]?.message).toContain('Excessive alias count');
   });
 
   it('throws ConfigFileNotFoundException (exit 2), not an internal fault, for a directory', () => {

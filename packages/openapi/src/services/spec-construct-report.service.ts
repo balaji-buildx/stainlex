@@ -1,5 +1,6 @@
 import type { DiagnosticCollector, IDiagnosticLocation } from '@stainlex/diagnostics';
 
+import { listForbiddenPropertySets } from '../constants/forbidden-property-set.constant.js';
 import type { IConstructReportRun } from '../interfaces/i-construct-report-run.js';
 import type { IOpenApiComponents } from '../interfaces/i-openapi-components.js';
 import type { IOpenApiDocument } from '../interfaces/i-openapi-document.js';
@@ -48,8 +49,9 @@ export class SpecConstructReportService {
   ) {}
 
   /**
-   * Raises `Unsupported/EmptyAdditionalProperties` for each `additionalProperties: {}` and
-   * `Unsupported/PropertyNames` for each `propertyNames`, both Warnings.
+   * Raises `Unsupported/EmptyAdditionalProperties` for each `additionalProperties: {}`,
+   * `Unsupported/PropertyNames` for each `propertyNames`, and `Unsupported/NotKeyword` for each
+   * `not` that is not `{required: [...]}` (T6), all Warnings.
    *
    * @param document - the normalised document.
    * @param positions - where each node sits, for the findings' locations.
@@ -175,7 +177,7 @@ export class SpecConstructReportService {
   private reportOwnConstructs(
     run: IConstructReportRun,
     segments: readonly string[],
-    { additionalProperties, propertyNames }: IOpenApiSchema,
+    { additionalProperties, propertyNames, not }: IOpenApiSchema,
   ): void {
     if (
       typeof additionalProperties === 'object' &&
@@ -190,6 +192,12 @@ export class SpecConstructReportService {
       this.specDiagnosticService.reportPropertyNames(
         run.collector,
         this.locate(run, [...segments, 'propertyNames']),
+      );
+    }
+    if (not !== undefined && listForbiddenPropertySets(not).length === 0) {
+      this.specDiagnosticService.reportNotKeyword(
+        run.collector,
+        this.locate(run, [...segments, 'not']),
       );
     }
   }

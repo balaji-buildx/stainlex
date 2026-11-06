@@ -16,4 +16,10 @@ export interface IBuildRequest {
   allowRemoteRefs: boolean;
   /** The lowest severity that fails the run (`--fail-on`). */
   failOn: FailOnThreshold;
+  /**
+   * Whether `build --skip-tests` is on: each target's test step is skipped, so no Jest or mock
+   * server starts, while its lint (type-check) step still runs and still fails the build. Read by
+   * the write-targets stage only; `lint` and every other command pass `false`.
+   */
+  isTestStepSkipped: boolean;
 }

@@ -60,7 +60,9 @@ implementation of the [target contract](f20-target-contract.md).
   `migrated_version` generate `MIGRATION.md` describing the move.
 - **Legacy naming.** The `x-stainless-typescript-use-array-suffix` extension, owned by
   [F8](f08-openapi-extensions.md), must be honoured exactly here, because SDKs that used it already
-  export those names.
+  export those names. M1b task 33 names an inline array item that carries it as its property's
+  singular plus `Item` (Cloudflare's `Request.RequestItem`; erratum 33-R2). On a declared model it
+  is `Config/NotYetHonoured`, because no source shows what it does to a name the config gives.
 - **MCP server.** `options.mcp_server` adds `packages/mcp-server`; it is specified by
   [F31](f31-mcp-server.md).
 
@@ -143,6 +145,56 @@ implementation of the [target contract](f20-target-contract.md).
   `// File generated from our OpenAPI spec by stainlex <version>.`, has no cited source and awaits the
   user's confirmation of its wording.
 
+**M1b status** (2026-11-03, task 37, parameters from several locations). A params argument is named
+`body` or `query` when every field travels there, as before, and `params` when its fields travel in
+more than one place or any of them builds the path. A `params` argument is destructured in the
+method (`const { customer_id: customerID, dry_run: dryRun, ...body } = params;`): path fields build
+the path, query fields go in `query: { … }` and the rest is the `body`; with no body the rest is the
+`query`; a params argument none of whose fields is required is read as `params ?? {}`. The
+destructured key is the wire name and its local is the camelCased name the path template uses.
+Each field's doc comment starts with `Path param:`, `Query param:` or `Body param:` when the object
+mixes locations, followed by the description in the reference SDK
+([observed](../03-stainless-reference/typescript-output-observed.md), AN). The SDK model carries no
+parameter description yet, so the comment is the prefix alone: that bare form is not observed,
+UNCONFIRMED (D38). A params field that would be a reserved word or a name the method already uses
+(`params`, `options`, `body`, `query`, a positional parameter, another field's local) as its
+destructured local is refused (`Unsupported/NotYetWritten`, owner F21 (M2)), not renamed: how Stainless
+renames it is UNCONFIRMED (D38). A header or cookie parameter is still refused
+(`Unsupported/NotYetWritten`, owner F10, F19 (M2)).
+
+**M1b status** (2026-11-03, task 43, pagination). Departures from the reference SDK's public
+surface (`@anthropic-ai/sdk@0.85.0`), each forced by stainlex's own runtime:
+- `<pkg>/core/pagination` holds `AbstractPage`, `PagePromise` and `PageRequestOptions` but not the
+  per-scheme page classes, which the reference keeps there. The runtime owns that file (ruling R25),
+  so the classes are generated into `src/pagination.ts`, which re-exports `./core/pagination`:
+  `<pkg>/pagination` matches the reference's (ruling T43-b).
+- `core/pagination.ts` also exports `PageConstructor`, the constructor type of a page class, which
+  the reference spells `new (...args: any[]) => PageClass` inline.
+- `APIResponseProps`, `sendRequest` and `defaultParseResponse(props)` live in
+  `internal/request-options.ts`, where the reference keeps `defaultParseResponse(client, props)` in
+  `internal/parse.ts`; stainlex has no `parse.ts` yet.
+- A generated page constructor takes `body: unknown` and casts it; `PagePromise` sets
+  `Symbol.species` to `Promise`, because the runtime's `APIPromise` is executor-based; `has_next_page`
+  is checked in `nextPageRequestOptions()`, so `getNextPage()` raises on the last page (F13 contract 4).
+
+**M1b status** (2026-11-04, task 48). M1b wrote in TypeScript the shapes its plans name (tasks 26–44), bar those its rulings moved to M2:
+enums, unions, compositions, params models, index signatures, sub-resource models, naming overrides,
+the array suffix, deprecation, target inclusion, parameters from several places, query styles,
+presence extensions, whole bodies, authentication, pagination and spec-respecting test values. The
+acme M1 fixture's `stainless.yml` builds with no Error, compiles under the SDK's flags and as a
+plain-`strict` consumer (ruling R35), and its generated tests pass against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). The
+Anthropic 0.85.0 parity cases pass (40 passed, 2 skipped; task 45). No unwritable-shape kind is owned
+by M1b any more, checked for every kind by `unwritable-shape-owners.constant.spec.ts` (ruling R29).
+Task 48 wrote the last one, a declared model whose schema is another model, as a type alias
+(UNCONFIRMED, D38, [Q33](../06-decisions/open-questions.md)), and removed the `nonObjectModel` kind. Left for M2: none of acceptance 1–6
+is claimed yet; the shapes refused with owner F21 (M2) (`httpMethod`, `unsafeLocalName`,
+`intersection`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`,
+`nestingDepth`); and parameter descriptions after the `Path param:` prefix ([pending work](../05-roadmap/pending-work.md) §2).
+
+**M1b close, review** (2026-11-04, task 48 fix round 1). A type alias cycle between declared models
+(`type A = B; type B = A | null`, TS2456) is refused as `aliasCycle`, owner F21 (M2), name to confirm.
+The lone-`allOf` alias form waits on the user's choice ([Q33](../06-decisions/open-questions.md)).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),
@@ -151,3 +203,41 @@ implementation of the [target contract](f20-target-contract.md).
 [F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md),
 [F20](f20-target-contract.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind
+`unsafeLocalName` is split: it keeps a reserved or already used local name, and the new
+`duplicateParamsField` takes two params fields of one name. Both are owned by F21 (M2), so the list of
+F21 (M2) shapes above gains `duplicateParamsField`. In the second split the same day, `intersection`
+keeps `allOf` parts that declare one property with different types, and the new
+`indexSignatureConflict` takes a property or signature that does not fit a composed model's index
+signature, and extra properties beside a part no object can merge. It is owned by F21 (M2), so the
+list also gains `indexSignatureConflict`.
+
+**2026-11-05 (D2, T2 and T3): request types.** Two changes to the TypeScript public surface (P2), both
+from the SDK model:
+- A params type, and the inline types nested in a request body, leave out a property marked `readOnly`
+  in an inline `allOf` entry beside its `$ref`, as [F19](f19-serialisation-and-presence.md) rule 7 says;
+  before, such a field was a required member (`id: string & string`). A `readOnly` reached only through
+  a `$ref`'s target does not remove the field (ruling 2026-11-05, fix round 1). See the F19 note of the
+  same date.
+- A property a `required` names is now required (`?` dropped) when the `required` sits beside a lone
+  `allOf` entry, beside a `oneOf` or `anyOf` (on every object variant, or the one entry it collapses
+  to), or in a `$ref`'d `allOf` entry while another entry declares the property. A `required` name no
+  entry declares adds no property (ruling 2026-11-05). Both readings are stainlex's own, UNCONFIRMED
+  against Stainless. When the entry or a variant is a declared model or a shared type (normalizer V2),
+  its type is unchanged: a use is written `Model`, and a declared model that is such an `allOf` stays
+  D56's alias `type X = Model` (`| null` when nullable). Only the test value requires the names of it
+  (fix rounds 1 and 2, I4 and N1).
+
+**2026-11-06 (D5, T12 and T13): `Accept` and empty JSON bodies.** Both rules are stainlex's own,
+UNCONFIRMED against Stainless.
+- **`Accept` (T12).** A method whose success media type is not `application/json` in essence, such as
+  `application/scim+json`, sends that media type, as the spec writes it, in `Accept`. It is merged under
+  the caller's headers with `buildHeaders`, as the 40-R2 `Accept: '*/*'` is, on plain and paginated
+  calls alike. Before, it sent the runtime default `application/json`, which a mock serving only
+  `application/scim+json` refused with 406 (benchmark: "Unable to find content for application/json").
+  The 40-R2 case still sends `*/*`. The `Content-Type` of such a body is still `application/json`,
+  which Prism accepts.
+- **Empty JSON body (T13).** The runtime's `parseResponse` resolves a JSON response to `undefined` when
+  its `content-length` is `0` or its body is empty, instead of failing in `response.json()`. The exact
+  code of Stainless's published runtime is UNCONFIRMED.

@@ -16,4 +16,11 @@ export interface IPrimitiveTypeReference {
   constraints: IValueConstraintsModel | null;
   /** Whether `null` is also a valid value. */
   isNullable: boolean;
+  /**
+   * Whether this is the `unknown` a recursive schema that is not a model is cut to, where it recurs
+   * (`Schema/RecursiveMustBeModel`; ruling D1-a). A test value has no valid derivation for it, so it
+   * is left out with its nearest optional holder, or skips the test (F35). `false` for any other
+   * scalar, `unknown` included.
+   */
+  isRecursionCut: boolean;
 }

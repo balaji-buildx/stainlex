@@ -16,6 +16,11 @@ export enum ExtensionPlacement {
   parameter = 'parameter',
   /** The schema of a request body's media type, or a component schema such a media type references. */
   requestBodySchema = 'requestBodySchema',
+  /**
+   * A parameter's own schema, or the `x-stainless-override-schema` that replaces it: where
+   * Anthropic's spec writes `x-stainless-param` (erratum 40-R1). A component schema it `$ref`s is not.
+   */
+  parameterSchema = 'parameterSchema',
   /** A media type object. */
   mediaType = 'mediaType',
   /** A schema with an `enum`. */

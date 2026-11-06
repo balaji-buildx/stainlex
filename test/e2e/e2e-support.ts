@@ -12,6 +12,14 @@ import {
   type IChildProcessOutcome,
 } from '@stainlex/core';
 import { createMockServerModule } from '@stainlex/mock-server';
+import { Ajv } from 'ajv';
+
+import type { IJsonReport } from '../../apps/cli/src/interfaces/i-json-report.js';
+import { cliResultSchema } from '../../apps/cli/src/schemas/cli-result.schema.js';
+import {
+  compileStrictly,
+  type ICompileOutcome,
+} from '../../packages/targets/typescript/src/services/typescript-compile.spec-support.js';
 
 /**
  * What the end-to-end suites share: running the built CLI and the toolchain as child processes,
@@ -72,6 +80,20 @@ export interface IGeneratedTestRun {
   report: IJestSummary | null;
 }
 
+/** One CLI run: how it ended and its result, validated against the published result schema. */
+export interface ICliRun {
+  /** How the CLI ended and what it printed. */
+  outcome: IChildProcessOutcome;
+  /** Its `--format json` result. */
+  result: IJsonReport;
+}
+
+/** The codes only `build` can raise: its target's check commands, which `lint` never runs. */
+export const checkCommandCodes: readonly string[] = ['LinterCommandError', 'TestCommandError'];
+
+const ajv = new Ajv({ allErrors: true });
+const validateCliResult = ajv.compile(cliResultSchema);
+
 /**
  * Returns a suite's scratch directory, `test/e2e/.tmp/<suite>`.
  *
@@ -93,6 +115,35 @@ export function copyFixture(fixtureDirectory: string, directory: string): string
   rmSync(directory, { recursive: true, force: true });
   cpSync(fixtureDirectory, directory, { recursive: true });
   return directory;
+}
+
+/**
+ * Runs the CLI with `--format json` and validates its result against `cliResultSchema`, the schema
+ * `stainlex schema --result` prints (F42 acceptance 5).
+ *
+ * @param cwd - where it runs.
+ * @param args - the command line after `stainlex`, without `--format`.
+ * @returns how it ended and its result.
+ */
+export async function runJson(cwd: string, args: readonly string[]): Promise<ICliRun> {
+  const outcome = await runCli(cwd, [...args, '--format', 'json']);
+  const parsed: unknown = JSON.parse(outcome.stdout);
+  if (!validateCliResult(parsed)) {
+    throw new Error(
+      `the result does not fit the result schema: ${ajv.errorsText(validateCliResult.errors)}`,
+    );
+  }
+  return { outcome, result: parsed };
+}
+
+/**
+ * Drops the findings only a build's check commands raise.
+ *
+ * @param result - a `build` result.
+ * @returns its other findings, in order.
+ */
+export function withoutCheckCommandFindings(result: IJsonReport): IJsonReport['diagnostics'] {
+  return result.diagnostics.filter(({ code }) => !checkCommandCodes.includes(code));
 }
 
 /**
@@ -172,6 +223,28 @@ export function listFiles(root: string): string[] {
     .filter((entry) => entry.isFile())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
     .sort();
+}
+
+/**
+ * Type-checks a built SDK, as it sits on disk, under both kinds of consumer's flags (R35): the
+ * SDK's own, then a tsconfig that sets only `strict`, with `skipLibCheck` off. Its `src/` and
+ * generated `tests/` are checked, the tests against the SDK's own entry point.
+ *
+ * @param outputPath - the directory the build wrote the SDK to.
+ * @param scratchDirectory - an existing directory to compile in, kept apart from the build.
+ * @param packageName - the SDK's package name, which its generated tests import.
+ * @returns tsc's exit status and its output, which is empty on success.
+ */
+export function compileBuiltSdk(
+  outputPath: string,
+  scratchDirectory: string,
+  packageName: string,
+): ICompileOutcome {
+  const files = listFiles(outputPath).map((path) => ({
+    path,
+    content: readFileSync(join(outputPath, path), 'utf8'),
+  }));
+  return compileStrictly(files, scratchDirectory, packageName);
 }
 
 /**

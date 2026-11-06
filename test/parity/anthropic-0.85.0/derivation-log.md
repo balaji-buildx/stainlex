@@ -6,7 +6,7 @@ listed here so a mismatch can be traced to the derivation rather than to stainle
 
 | Input | Source |
 |---|---|
-| `api.md` | The SDK repository at tag `sdk-v0.85.0`. It is not in the npm package |
+| `api.md` | The SDK repository at tag `sdk-v0.85.0` (commit `43686025cc44`), MIT. It is not in the npm package. Pinned in `reference.json` by its SHA-256 and fetched by `pnpm parity:fetch` into the git-ignored `.cache/`; never committed |
 | `package.json` | The same tag |
 | The spec | The archived spec pinned in `reference.json` by its SHA-256 |
 
@@ -37,10 +37,59 @@ The committed config holds only what the current milestone builds.
 
 | Milestone | Resources kept | Why |
 |---|---|---|
-| **M0** | `models`: `retrieve`, `list`, and its 7 models | The parity gate plan's M0 wire cases are `models.retrieve` and `models.list` |
-| M1 | adds `messages` (`create`, `count_tokens`) and its nested `batches` | Wire cases for `messages.create`, `countTokens` and nested resources (F6, F7) |
+| M0 | `models`: `retrieve`, `list`, and its 7 models | The parity gate plan's M0 wire cases are `models.retrieve` and `models.list` |
+| **M1** | adds `messages` (`create`, `count_tokens`) with 46 models, and its nested `batches` (`retrieve`) with 2 | Wire cases for `messages.create`, `countTokens` and nested resources (F6, F7), and the `api.md` surface cases |
 | M2 | adds `beta` and its nested `models`, `messages`, `files` and `skills` | Multipart, binary, JSONL, streaming and pagination (F13–F15) |
 | M3 | every resource and `$shared` | All 33 methods as wire cases |
 
 The refuse cases do not use this block. Each one replaces `resources` with its own one-method variant,
 defined in `cases.ts`.
+
+## The M1 widening (2026-11-04)
+
+`api.md` was fetched from
+`https://raw.githubusercontent.com/anthropics/anthropic-sdk-typescript/sdk-v0.85.0/api.md` on 2026-11-04
+(SHA-256 `76296e8d…17c93e73`). The M1 rows apply the rules above to three `api.md` headings, matched by
+their full path (`Messages > Batches` is not `Beta > Messages > Batches`).
+
+| Heading | Methods kept | Types listed | Kept as models | Dropped (no component) |
+|---|---|---|---|---|
+| `Messages` | `create: post /v1/messages`, `count_tokens: post /v1/messages/count_tokens` | 167 (164 distinct) | 47 | 117 |
+| `Messages > Batches` | `retrieve: get /v1/messages/batches/{message_batch_id}` | 9 | 2 | 7 |
+| `Models` | unchanged from M0 | 7 | 7 | 0 |
+
+- **Methods.** Only the methods the M1 wire cases call are kept. `stream` has no endpoint and is a
+  hand-written helper. The other five `batches` methods (`create`, `list`, `delete`, `cancel`, `results`)
+  wait for later milestones: `results` answers JSONL (F14) and `list` is paginated (F13).
+- **Models.** A name is kept when the unadapted spec has a component that names it: one of the same name,
+  or one that differs from it only in the case of letters inside the `api.md` name's runs of capitals,
+  since that difference is the initialism a casing declares (D53). The value is the component's name, and
+  the key is the snake_case of the `api.md` name. Models are listed in `api.md` order. One name is kept by
+  the case rule: `JSONOutputFormat`, whose component is `JsonOutputFormat` (`json_output_format:
+  JsonOutputFormat`). `ToolSearchToolBm25_20251119` is not: its component is
+  `ToolSearchToolBM25_20251119`, and `api.md` shows no run of capitals where the two differ.
+- **A name listed twice is kept once.** `Messages` lists `MessageDeltaEvent`, `ContentBlockStartEvent`
+  and `ContentBlockStopEvent` twice (once among the types, once among the stream-event aliases at the end).
+- **snake_case keys.** A name is split into words at each capitalised word (`Base64ImageSource` is
+  `base64`, `image`, `source`). A run of capitals is split by taking off, from its front, each initialism
+  in Stainless's default set, and what is left is one more word. So `URLPDFSource` is `url`, `pdf`,
+  `source`, and its key is `url_pdf_source`. The model's type name is cased from this key.
+- **Nesting.** `batches` is kept under `messages.subresources`, as `api.md`'s heading depth gives it. The
+  `flattenSubresources` adaptation, which hoisted it to `messages_batches`, is deleted at M1 (F6).
+
+### Casings (D53)
+
+Each run of capitals in an in-scope `api.md` name, whether or not the name is kept as a model, is checked
+against Stainless's default initialism set (Stainless config reference, `custom_casings`; Q26). A run
+not in the set is declared as `custom_casings.<term>: { initialism: true }`.
+
+| Run | Names that show it | In the default set? | Declared |
+|---|---|---|---|
+| `PDF` | `Base64PDFSource`, `URLPDFSource` | no (Q26) | `pdf: { initialism: true }` |
+| `URL` | `URLImageSource`, `URLPDFSource` | yes | nothing |
+| `JSON` | `InputJSONDelta`, `JSONOutputFormat` | no: the set has `jsonl`, not `json` | `json: { initialism: true }` |
+
+`MCP` shows a run only under `Beta`, outside the M1 headings, so it is not declared. Without the `pdf`
+entry, stainlex writes `Base64PdfSource` and `URLPdfSource`. Without the `json` entry and the
+`json_output_format` model, `JSONOutputFormat` is not exported. `surface.acronym-casing` fails on
+exactly these.

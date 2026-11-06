@@ -113,4 +113,36 @@ describe('ModelRecommendationService', () => {
 
     expect(diagnostics.filter(({ code }) => code === 'Model/Recommended')).toEqual([]);
   });
+
+  it('settings.suggest_all_potential_models recommends every schema a method uses, not only repeated ones, as a Note', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      specYaml,
+      `organization: { name: ledger }
+environments: {}
+readme: {}
+settings: { suggest_all_potential_models: true }
+resources:
+${ledgerMethods}`,
+    );
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Model/Recommended')
+        .map(({ severity, message }) => [severity, message]),
+    ).toEqual([
+      [
+        'note',
+        "The schema '#/components/schemas/Money' is used by 3 methods (ledgers.retrieve, transfers.create, fees.retrieve) but is not a model.",
+      ],
+      [
+        'note',
+        "The schema '#/components/schemas/Note' is used by 2 methods (ledgers.retrieve, transfers.create) but is not a model.",
+      ],
+    ]);
+    expect(
+      diagnostics.filter(
+        ({ location }) => location.config?.keyPath === 'settings.suggest_all_potential_models',
+      ),
+    ).toEqual([]);
+  });
 });

@@ -1,8 +1,9 @@
-import type {
-  IJsonObject,
-  IMethodConfig,
-  JsonValue,
-  KeyOwnershipRegistryService,
+import {
+  type IJsonObject,
+  type IMethodConfig,
+  isJsonObject,
+  type JsonValue,
+  type KeyOwnershipRegistryService,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
@@ -61,8 +62,8 @@ export class MethodExtensionService {
     if (typeof extension === 'string') {
       return { path: extension, declaration: {} };
     }
-    const path = this.isJsonObject(extension) ? extension.path : undefined;
-    if (!this.isJsonObject(extension) || typeof path !== 'string') {
+    const path = isJsonObject(extension) ? extension.path : undefined;
+    if (!isJsonObject(extension) || typeof path !== 'string') {
       this.reportInvalidSyntax(
         jsonPointer,
         'x-stainless-method must be "<resource>.<method>", or a mapping with that path',
@@ -158,7 +159,7 @@ export class MethodExtensionService {
    * @param context - the spec and the collector.
    */
   reportUnreadKeys(extension: JsonValue, jsonPointer: string, context: ISpecContext): void {
-    if (!this.isJsonObject(extension)) {
+    if (!isJsonObject(extension)) {
       return;
     }
     Object.keys(extension).forEach((key) => {
@@ -194,7 +195,7 @@ export class MethodExtensionService {
 
   /** Reads the method keys of a checked mapping, whose values have their shapes. */
   private toMethodConfig(value: IJsonObject): IMethodConfig {
-    const { skip, document, unwrap_response: unwrapResponse } = value;
+    const { skip, document, unwrap_response: unwrapResponse, paginated } = value;
     return {
       skip: typeof skip === 'boolean' ? skip : this.targetAttributeService.readTextList(skip),
       only: this.targetAttributeService.readTextList(value.only),
@@ -206,14 +207,8 @@ export class MethodExtensionService {
           ? unwrapResponse
           : undefined,
       body_param_name: this.targetAttributeService.readText(value.body_param_name),
+      paginated:
+        typeof paginated === 'string' || typeof paginated === 'boolean' ? paginated : undefined,
     };
-  }
-
-  private isJsonObject(value: JsonValue): value is IJsonObject {
-    return typeof value === 'object' && value !== null && !this.isJsonArray(value);
-  }
-
-  private isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-    return Array.isArray(value);
   }
 }

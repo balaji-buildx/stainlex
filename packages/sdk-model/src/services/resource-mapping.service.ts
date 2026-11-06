@@ -27,11 +27,13 @@ const aliasMethodType = 'alias';
  *   out, so no target writes a method it cannot.
  * - An `alias` method (`to`) is resolved after every other method, because it may come before its
  *   target in source order. It takes its target's endpoint, parameters, unwrapped response and type
- *   names unchanged and claims no type name of its own; its own `endpoint`, `positional_params`,
- *   `unwrap_response` and `body_param_name` are `Config/NotYetHonoured` (Error). A `to` that names
+ *   names unchanged and claims no type name of its own. Its own `endpoint` can never apply
+ *   (`Config/KeyNotApplicable`, Error, D49); its `positional_params`, `unwrap_response` and
+ *   `body_param_name` are `Config/NotYetHonoured` (Error). A `to` that names
  *   no method of the same resource, or a method that is not `http`, is `Method/AliasTargetInvalid`
  *   (Error). An alias of an `http` method whose endpoint did not bind is left out without a second
  *   finding.
+ * - `to` on an `http` method can never apply: `Config/KeyNotApplicable` (Error, D49).
  * - Each method's own `skip`, `only`, `deprecated` and `document` are read here; its excluded targets
  *   include its resource's.
  * - The methods operations declare with `x-stainless-method` (F8) follow the configured ones, in
@@ -90,7 +92,11 @@ export class ResourceMappingService {
         resourceKeyTokens: scope.keyTokens,
         name,
         declaration: this.readDeclaration(scope, name),
-        location: this.locate([...scope.keyTokens, 'methods', name], context),
+        location: this.keyPathService.locateConfigKey(context.configDocument, [
+          ...scope.keyTokens,
+          'methods',
+          name,
+        ]),
         annotationPointer: null,
       }));
     const specMethods = context.specMethodDeclarations.filter(
@@ -120,26 +126,30 @@ export class ResourceMappingService {
     }
     this.reportIgnoredKey(
       [...methodTokens, 'to'],
-      declaration.to !== undefined,
+      declaration.to === undefined ? null : 'Config/KeyNotApplicable',
       'an http method is not an alias, so to does not apply',
       context,
     );
     const endpoint = this.resolveEndpoint(declaration, location, context);
-    return endpoint === null
-      ? null
-      : {
-          ...this.methodBindingService.bindMethod(
-            {
-              typePrefix: scope.typePrefix,
-              methodTokens,
-              declaration,
-              annotationPointer: method.annotationPointer,
-            },
-            endpoint,
-            context,
-          ),
-          ...this.readAttributes(scope, declaration, location, context),
-        };
+    if (endpoint === null) {
+      return null;
+    }
+    const boundMethod = this.methodBindingService.bindMethod(
+      {
+        typePrefix: scope.typePrefix,
+        methodTokens,
+        declaration,
+        annotationPointer: method.annotationPointer,
+      },
+      endpoint,
+      context,
+    );
+    const attributes = this.readAttributes(scope, declaration, location, context);
+    return {
+      ...boundMethod,
+      ...attributes,
+      deprecation: attributes.deprecation ?? boundMethod.deprecation,
+    };
   }
 
   /**
@@ -168,53 +178,73 @@ export class ResourceMappingService {
       };
     }
     if (!this.isHttpMethod(scope, target)) {
-      this.reportInvalidAliasTarget(target, location, context);
+      this.reportInvalidAliasTarget(scope, target, location, context);
     }
     return null;
   }
 
   /**
-   * Reports the keys an alias cannot apply: it calls its target's endpoint with its target's
-   * parameters and response, so `endpoint`, `positional_params`, `unwrap_response` and
-   * `body_param_name` are its target's to set (Ruling M45).
+   * Reports the keys an alias does not apply. Its `endpoint` can never apply, because an alias
+   * binds through `to` (`Config/KeyNotApplicable`, D49, ruling T36-b). Its `positional_params`,
+   * `unwrap_response` and `body_param_name` are not honoured on an alias yet
+   * (`Config/NotYetHonoured`): the alias calls its target with the target's own, and whether
+   * Stainless lets an alias override them is UNCONFIRMED.
    */
   private reportIgnoredAliasKeys(
     methodTokens: readonly string[],
     declaration: IMethodConfig,
     context: ISdkModelBuildContext,
   ): void {
-    const setTargetKeys: ReadonlyArray<[string, boolean]> = [
-      ['endpoint', declaration.endpoint !== undefined],
+    this.reportIgnoredKey(
+      [...methodTokens, 'endpoint'],
+      declaration.endpoint === undefined ? null : 'Config/KeyNotApplicable',
+      'an alias binds the endpoint of the method it points to, so endpoint does not apply',
+      context,
+    );
+    const overrideKeys: ReadonlyArray<[string, boolean]> = [
       ['positional_params', declaration.positional_params !== undefined],
       ['unwrap_response', declaration.unwrap_response !== undefined],
       ['body_param_name', declaration.body_param_name !== undefined],
     ];
-    for (const [key, isSet] of setTargetKeys) {
+    for (const [key, isSet] of overrideKeys) {
       this.reportIgnoredKey(
         [...methodTokens, key],
-        isSet,
-        `an alias calls the method it points to as that method is configured, so ${key} does not apply`,
+        isSet ? 'Config/NotYetHonoured' : null,
+        `${key} is not honoured on an alias yet, so the alias calls the method it points to with that method's own`,
         context,
       );
     }
   }
 
   /**
-   * Reports an alias whose `to` is missing or names no `http` method of the same resource.
+   * Reports an alias whose `to` is missing or names no `http` method of the same resource. An
+   * alias of another alias names a method that exists, so its message says why it is refused.
    */
   private reportInvalidAliasTarget(
+    scope: IResourceScope,
     target: string | null,
     location: IDiagnosticLocation,
     context: ISdkModelBuildContext,
   ): void {
+    const alias = location.config?.keyPath ?? 'method';
     context.collector.add({
       code: 'Method/AliasTargetInvalid',
       severity: DiagnosticSeverity.error,
-      message: `The alias ${location.config?.keyPath ?? 'method'} must point to an http method of the same resource, but its to is ${target === null ? 'missing' : `'${target}'`}.`,
+      message: this.isAliasMethod(scope, target)
+        ? `The alias ${alias} points to '${target}', which is itself an alias; an alias must point to an http method of the same resource.`
+        : `The alias ${alias} must point to an http method of the same resource, but its to is ${target === null ? 'missing' : `'${target}'`}.`,
       location,
       target: null,
       fix: 'Set to to the name of an http method in this resource.',
     });
+  }
+
+  /** Whether a resource declares an `alias` method of this name. */
+  private isAliasMethod(scope: IResourceScope, methodName: string | null): boolean {
+    if (methodName === null || !Object.hasOwn(scope.config?.methods ?? {}, methodName)) {
+      return false;
+    }
+    return this.readDeclaration(scope, methodName).type === aliasMethodType;
   }
 
   /**
@@ -260,22 +290,24 @@ export class ResourceMappingService {
    * Reports a key a method's variant cannot apply, which is ignored rather than dropped silently.
    *
    * @param keyTokens - the key's tokens.
-   * @param isSet - whether the method sets it; nothing is reported otherwise.
+   * @param code - `Config/KeyNotApplicable` for a key that can never apply (D49),
+   *   `Config/NotYetHonoured` for one not honoured yet, or `null` when the method does not set it,
+   *   so nothing is reported.
    * @param reason - why it does not apply, as a clause.
    * @param context - the build context.
    */
   private reportIgnoredKey(
     keyTokens: readonly string[],
-    isSet: boolean,
+    code: string | null,
     reason: string,
     context: ISdkModelBuildContext,
   ): void {
-    if (!isSet) {
+    if (code === null) {
       return;
     }
-    const location = this.locate(keyTokens, context);
+    const location = this.keyPathService.locateConfigKey(context.configDocument, keyTokens);
     context.collector.add({
-      code: 'Config/NotYetHonoured',
+      code,
       severity: DiagnosticSeverity.error,
       message: `${location.config?.keyPath ?? keyTokens.join('.')} is ignored: ${reason}.`,
       location,
@@ -316,8 +348,9 @@ export class ResourceMappingService {
       excludedTargets: this.targetAttributeService.resolveExcludedTargets(
         declaration,
         scope.excludedTargets,
-        location,
-        context.collector,
+        () => {
+          this.targetAttributeService.reportSkipAndOnly(location, context.collector);
+        },
       ),
       deprecation: this.targetAttributeService.resolveDeprecation(declaration.deprecated),
       isDocumented: declaration.document !== false,
@@ -331,16 +364,5 @@ export class ResourceMappingService {
     const methods = scope.config?.methods ?? {};
     const entry = Object.hasOwn(methods, methodName) ? methods[methodName] : undefined;
     return typeof entry === 'string' ? { endpoint: entry } : (entry ?? {});
-  }
-
-  /** Locates a key of the config. */
-  private locate(
-    keyTokens: readonly string[],
-    context: ISdkModelBuildContext,
-  ): IDiagnosticLocation {
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(this.keyPathService.format(keyTokens)),
-    };
   }
 }

@@ -19,6 +19,7 @@ import { createStainlexCore } from './core.module.js';
 import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 import { SpecFileNotFoundException } from '@stainlex/config';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
+import { replaceOnce } from '../../../test/support/replace-once.mjs';
 
 const fixtureDirectory = fileURLToPath(new URL('../../../test/fixtures/acme/m0/', import.meta.url));
 
@@ -61,6 +62,7 @@ describe('createStainlexCore', () => {
       isVerbose: false,
       allowRemoteRefs: false,
       failOn,
+      isTestStepSkipped: false,
     };
   }
 
@@ -117,7 +119,11 @@ describe('createStainlexCore', () => {
     mkdirSync(join(request.startDirectory, '.stainlex'));
     writeFileSync(
       join(request.startDirectory, '.stainlex/workspace.json'),
-      workspaceText.replace('{', `{"generator_version":"${version}",`),
+      replaceOnce(
+        workspaceText,
+        '{"openapi_spec"',
+        `{"generator_version":"${version}","openapi_spec"`,
+      ),
     );
   }
 
@@ -176,7 +182,8 @@ ${text}`,
 
   it('lint reports a skipped target edition switch as a Note, like the skipped key, and passes', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace(
+      replaceOnce(
+        text,
         'typescript: { package_name: acme }',
         'typescript: { package_name: acme, skip: true, edition: typescript.2025-10-10 }',
       ),
@@ -267,7 +274,7 @@ ${text}`,
     const request = prepareFixture(
       'stainless.yml',
       (text) =>
-        `${text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }')}diagnostics:\n  ignored:\n    Model/Recommended: true\n`,
+        `${replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }')}diagnostics:\n  ignored:\n    Model/Recommended: true\n`,
     );
 
     const outcome = await core.lint(request);
@@ -279,7 +286,7 @@ ${text}`,
 
   it('stops before the SDK model on an invalid config: failing, nothing written', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+      replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
     );
 
     const outcome = await core.build(request);
@@ -295,7 +302,7 @@ ${text}`,
     const request = prepareFixture(
       'stainless.yml',
       (text) =>
-        text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+        replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
       FailOnThreshold.never,
     );
 
@@ -308,7 +315,7 @@ ${text}`,
   it('fails a build on a spec that is not valid OpenAPI even with --fail-on never', async () => {
     const request = prepareFixture(
       'openapi.yml',
-      (text) => text.replace('title: Acme API', 'title: [Acme API]'),
+      (text) => replaceOnce(text, 'title: Acme API', 'title: [Acme API]'),
       FailOnThreshold.never,
     );
 
@@ -322,7 +329,7 @@ ${text}`,
     const request = prepareFixture(
       'stainless.yml',
       (text) =>
-        text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+        replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
       FailOnThreshold.never,
     );
 
@@ -338,7 +345,7 @@ ${text}`,
     const invalidConfig = prepareFixture(
       'stainless.yml',
       (text) =>
-        text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+        replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
       FailOnThreshold.never,
     );
     const fatal = prepareFixture(
@@ -413,7 +420,7 @@ ${text}`,
   it("returns a missing spec as the outcome's error, with the config findings kept", async () => {
     // A finding of stage 3 (validation), which runs before the spec is looked for in stage 5.
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+      replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
     );
     rmSync(join(request.startDirectory, '.stainless'), { recursive: true });
     rmSync(join(request.startDirectory, 'openapi.yml'));
@@ -469,7 +476,7 @@ ${text}`,
 
   it('writes nothing for a target with skip: true', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace('typescript: { package_name: acme }', 'typescript: { skip: true }'),
+      replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { skip: true }'),
     );
 
     const outcome = await core.build(request);

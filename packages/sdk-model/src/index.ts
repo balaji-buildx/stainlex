@@ -5,12 +5,27 @@ export {
   testBaseUrlVariable,
 } from './constants/mock-server-address.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
-export { isJsonMediaType, jsonMediaType } from './constants/openapi.constant.js';
-export { writerGlobalTypeNames } from './constants/writer-global-type-names.constant.js';
+export {
+  bodilessHttpMethods,
+  declaresSuccessResponse,
+  isJsonMediaType,
+  jsonMediaType,
+  toMediaTypeEssence,
+} from './constants/openapi.constant.js';
+export {
+  isParameterFilledBySdk,
+  isParameterRequiredInSignature,
+  isParamsField,
+  isPositionalArgument,
+} from './constants/parameter-presence.constant.js';
+export { noValueConstraints } from './constants/no-value-constraints.constant.js';
+export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
 export { HttpMethod } from './enums/http-method.enum.js';
+export { PaginationKind } from './enums/pagination-kind.enum.js';
 export { ParameterLocation } from './enums/parameter-location.enum.js';
 export { PrimitiveKind } from './enums/primitive-kind.enum.js';
+export { CredentialRole } from './enums/credential-role.enum.js';
 export { SecuritySchemeKind } from './enums/security-scheme-kind.enum.js';
 export { TypeReferenceKind } from './enums/type-reference-kind.enum.js';
 export { UnmodelledShapeKind } from './enums/unmodelled-shape-kind.enum.js';
@@ -28,6 +43,9 @@ export type { IEnvironmentModel } from './interfaces/i-environment-model.js';
 export type { IMediaTypeModel } from './interfaces/i-media-type-model.js';
 export type { IMethodExampleModel } from './interfaces/i-method-example-model.js';
 export type { IMethodModel } from './interfaces/i-method-model.js';
+export type { IMethodPaginationModel } from './interfaces/i-method-pagination-model.js';
+export type { IPaginationPropertyModel } from './interfaces/i-pagination-property-model.js';
+export type { IPaginationSchemeModel } from './interfaces/i-pagination-scheme-model.js';
 export type { IModelDefinition } from './interfaces/i-model-definition.js';
 export type { IModelTypeReference } from './interfaces/i-model-type-reference.js';
 export type { INamingOverrideModel } from './interfaces/i-naming-override-model.js';
@@ -36,7 +54,9 @@ export type { IPackageConstantModel } from './interfaces/i-package-constant-mode
 export type { IReadmeExampleModel } from './interfaces/i-readme-example-model.js';
 export type { IParameterModel } from './interfaces/i-parameter-model.js';
 export type { IPrimitiveTypeReference } from './interfaces/i-primitive-type-reference.js';
+export type { IObjectConstraintsModel } from './interfaces/i-object-constraints-model.js';
 export type { IPropertyModel } from './interfaces/i-property-model.js';
+export type { IRequiredAlternativesModel } from './interfaces/i-required-alternatives-model.js';
 export type { IResourceModel } from './interfaces/i-resource-model.js';
 export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';
 export type { ISdkModel } from './interfaces/i-sdk-model.js';
@@ -49,7 +69,6 @@ export type { ITerraformPropertyModel } from './interfaces/i-terraform-property-
 export type { TypeReference } from './interfaces/i-type-reference.js';
 export type { IUnionTypeReference } from './interfaces/i-union-type-reference.js';
 export type { IUnionVariantModel } from './interfaces/i-union-variant-model.js';
-export type { IWriterGlobalTypeNames } from './interfaces/i-writer-global-type-names.js';
 export type { IValueConstraintsModel } from './interfaces/i-value-constraints-model.js';
 export type { IUnmodelledShape } from './interfaces/i-unmodelled-shape.js';
 export { createSdkModelModule } from './sdk-model.module.js';

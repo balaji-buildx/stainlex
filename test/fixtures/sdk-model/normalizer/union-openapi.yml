@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: Union API
+  version: 1.0.0
+paths:
+  /payments/{payment_id}:
+    get:
+      operationId: retrievePayment
+      parameters:
+        - name: payment_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The payment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+components:
+  schemas:
+    Payment:
+      type: object
+      description: A payment.
+      required: [id, method]
+      properties:
+        id:
+          type: string
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        fallback:
+          oneOf:
+            - $ref: '#/components/schemas/CardMethod'
+            - $ref: '#/components/schemas/OptionalWalletMethod'
+    PaymentMethod:
+      description: How the payment is made.
+      oneOf:
+        - $ref: '#/components/schemas/CardMethod'
+        - $ref: '#/components/schemas/WalletMethod'
+        - type: object
+          title: Voucher
+          required: [code]
+          properties:
+            code:
+              type: string
+    WalletMethod:
+      oneOf:
+        - $ref: '#/components/schemas/ApplePayMethod'
+        - $ref: '#/components/schemas/GooglePayMethod'
+    OptionalWalletMethod:
+      oneOf:
+        - $ref: '#/components/schemas/ApplePayMethod'
+        - $ref: '#/components/schemas/GooglePayMethod'
+        - type: 'null'
+    CardMethod:
+      type: object
+      title: Card
+      required: [last4]
+      properties:
+        last4:
+          type: string
+    ApplePayMethod:
+      type: object
+      title: ApplePay
+      required: [device]
+      properties:
+        device:
+          type: string
+    GooglePayMethod:
+      type: object
+      title: GooglePay
+      required: [account]
+      properties:
+        account:
+          type: string

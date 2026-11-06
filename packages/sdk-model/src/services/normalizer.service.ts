@@ -2,16 +2,20 @@ import { EditionSwitch, type IResolvedEditions, type IStainlessConfig } from '@s
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import { isNullSchema } from '../constants/null-schema.constant.js';
 import { normalizerDifferences } from '../constants/normalizer-differences.constant.js';
 import { NormalizerDifferenceKind } from '../enums/normalizer-difference-kind.enum.js';
+import type { IReferencedUnionVariant } from '../interfaces/i-referenced-union-variant.js';
+import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
 import type { INormalizerFindingWording } from '../interfaces/i-normalizer-finding-wording.js';
 import type { INormalizerParts } from '../interfaces/i-normalizer-parts.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
+import { sharedResourceName } from '../constants/reserved-resource-names.constant.js';
 import type { ISharedTypeRegistry } from '../interfaces/i-shared-type-registry.js';
 import type { ISharedTypeSource } from '../interfaces/i-shared-type-source.js';
-
-/** The resource a shared type is declared under: the models-only `$shared` file (F7). */
-const sharedResourceName = '$shared';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
+import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 
 /** The pointer segments before a component schema's name: `#/components/schemas/<name>`. */
 const componentSchemaSegments = ['components', 'schemas'];
@@ -41,6 +45,10 @@ const useV2Fix =
  *   `{type: null}` with the referenced schema's description, as the Anthropic 0.85.0 SDK shows;
  *   V2 keeps the property's own. Otherwise a property's own description wins under both, and a
  *   property with none takes the referenced schema's (also from that SDK).
+ * - `inconsistentSimplification`: V1 merges the variants of a `$ref`'d union into the enclosing
+ *   union, so `A | (B | C)` is written `A | B | C` as a union of three; V2 keeps the reference, one
+ *   variant that is itself a union. Which simplifications V1 applies inconsistently is unknown, so
+ *   this one is pinned from the task 27 brief alone (UNCONFIRMED, D38).
  * - Each V1 difference that changes the output raises `Schema/NormalizerV1Difference` (Warning)
  *   at the schema it changes, once, naming V2 (D42).
  */
@@ -117,6 +125,92 @@ export class NormalizerService {
       context.sharedTypes,
       { reference, componentName, name, target, jsonPointer },
       context,
+    );
+  }
+
+  /**
+   * Merges the variants of each `$ref`'d union into the union that names it (`inconsistentSimplification`).
+   *
+   * @param type - the typed union; any other type is returned as it is.
+   * @param schema - the union's schema, whose entries locate the overrides a merge drops.
+   * @param context - the schema context, whose `sharedTypes` is `null` under V1.
+   * @param jsonPointer - the pointer of the union's schema, which locates the V1 finding.
+   * @returns under V1, the union whose variants that `$ref` a union are replaced by that union's
+   *   variants, in place, nullable when any merged union was and exclusive when any is, after raising
+   *   `Schema/NormalizerV1Difference` once at the union; under V2, or when no variant `$ref`s a union,
+   *   the type unchanged. A merged variant keeps its discriminator value only when both unions are
+   *   discriminated by the same property.
+   */
+  mergeReferencedUnion(
+    type: TypeReference,
+    schema: IOpenApiSchema,
+    context: ISchemaContext,
+    jsonPointer: string,
+  ): TypeReference {
+    if (type.kind !== TypeReferenceKind.union || context.sharedTypes !== null) {
+      return type;
+    }
+    if (!type.variants.some((variant) => this.isReferencedUnion(variant))) {
+      return type;
+    }
+    this.reportV1Difference(
+      context,
+      jsonPointer,
+      NormalizerDifferenceKind.inconsistentSimplification,
+      {
+        subject: `This union's referenced union variants are merged into it`,
+        fix: useV2Fix,
+      },
+    );
+    const variantPointers = this.parts.unionModelService.listVariantPointers(schema, jsonPointer);
+    const variants = type.variants.flatMap((variant, index) => {
+      if (!this.isReferencedUnion(variant)) {
+        return [variant];
+      }
+      this.reportMergedNamingOverrides(variant, variantPointers[index] ?? jsonPointer, context);
+      return this.mergeVariants(variant.type, type.discriminatorProperty);
+    });
+    const merged = type.variants.flatMap((variant) =>
+      this.isReferencedUnion(variant) ? [variant.type] : [],
+    );
+    const isNullable = type.isNullable || merged.some((union) => union.isNullable);
+    const isExclusive = type.isExclusive || merged.some((union) => union.isExclusive);
+    return { ...type, variants, isNullable, isExclusive };
+  }
+
+  /** Whether a variant `$ref`s a union, so V1 merges that union's variants into the enclosing one. */
+  private isReferencedUnion(variant: IUnionVariantModel): variant is IReferencedUnionVariant {
+    return variant.reference !== null && variant.type.kind === TypeReferenceKind.union;
+  }
+
+  /**
+   * Reports the naming overrides a merge leaves with no carrier (P1): the referenced union's own, at
+   * its schema, and the variant's (beside its `$ref`), at its entry, so each finding keeps its own
+   * pointer and severity.
+   */
+  private reportMergedNamingOverrides(
+    variant: IReferencedUnionVariant,
+    variantPointer: string,
+    context: ISchemaContext,
+  ): void {
+    const { schemaExtensionService, schemaDiagnosticService } = this.parts;
+    schemaExtensionService.reportUncarried(
+      variant.type.namingOverrides,
+      schemaDiagnosticService.toSchemaPointer(variant.reference),
+      context,
+    );
+    schemaExtensionService.reportUncarried(variant.namingOverrides, variantPointer, context);
+  }
+
+  /** The variants of a merged union, their discriminator values kept only for the same property. */
+  private mergeVariants(
+    merged: IUnionTypeReference,
+    discriminatorProperty: string | null,
+  ): IUnionVariantModel[] {
+    return merged.variants.map((variant) =>
+      merged.discriminatorProperty === discriminatorProperty
+        ? variant
+        : { ...variant, discriminatorValue: null },
     );
   }
 
@@ -220,7 +314,7 @@ export class NormalizerService {
     registry.models.push({
       name: uniqueName,
       configName: componentName,
-      resourceName: sharedResourceName,
+      resourcePath: [sharedResourceName],
       reference,
       schema: target,
       aliasTarget: null,
@@ -228,6 +322,8 @@ export class NormalizerService {
       deprecation: null,
       excludedTargets: [],
       isForced: false,
+      isParamsForced: false,
+      duplicateReferences: [],
       location,
     });
     return uniqueName;
@@ -253,9 +349,7 @@ export class NormalizerService {
     const references = entries.flatMap((entry) =>
       typeof entry !== 'boolean' && entry.$ref !== undefined ? [entry.$ref] : [],
     );
-    const nullCount = entries.filter((entry) =>
-      this.parts.unionModelService.isNullSchema(entry),
-    ).length;
+    const nullCount = entries.filter((entry) => isNullSchema(entry)).length;
     const [reference] = references;
     return entries.length === 2 && nullCount === 1 && reference !== undefined ? reference : null;
   }

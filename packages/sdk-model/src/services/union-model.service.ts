@@ -1,6 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiEnumMember, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import { isNullSchema } from '../constants/null-schema.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -12,6 +13,7 @@ import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js'
 import type { IUnionVariantSource } from '../interfaces/i-union-variant-source.js';
 import type { ModelNamingService } from './model-naming.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { SchemaExtensionService } from './schema-extension.service.js';
 
 /** A reference to a component schema, whose last segment is the variant's ref name. */
 const componentSchemaReferencePattern = /^#\/components\/schemas\/([^/]+)$/;
@@ -41,10 +43,12 @@ export class UnionModelService {
   /**
    * @param modelNamingService - PascalCases a title or ref name.
    * @param schemaDiagnosticService - raises the union findings once per entry.
+   * @param schemaExtensionService - reads the naming overrides a variant carries itself.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly schemaExtensionService: SchemaExtensionService,
   ) {}
 
   /**
@@ -67,6 +71,14 @@ export class UnionModelService {
     const isNullable = schema.nullable === true || variants.length < this.countEntries(schema);
     const [onlyVariant, ...otherVariants] = variants;
     if (otherVariants.length === 0 && schema.discriminator === undefined) {
+      if (onlyVariant !== undefined) {
+        this.schemaExtensionService.reportCollapsedVariantNamingOverrides(
+          onlyVariant.type,
+          onlyVariant.written,
+          onlyVariant.jsonPointer,
+          context,
+        );
+      }
       const type = onlyVariant?.type ?? builder.buildType(undefined, context, walk);
       return isNullable ? { ...type, isNullable } : type;
     }
@@ -76,6 +88,21 @@ export class UnionModelService {
   /** Counts the entries of a schema's `oneOf`, or else its `anyOf`, `null` ones included. */
   private countEntries(schema: IOpenApiSchema): number {
     return (schema.oneOf ?? schema.anyOf ?? []).length;
+  }
+
+  /**
+   * Lists where each variant of a schema's union is written: its non-null `oneOf`, or else `anyOf`,
+   * entries, in spec order, as `buildUnion` types them.
+   *
+   * @param schema - the union's schema.
+   * @param jsonPointer - the schema's pointer.
+   * @returns one pointer per variant, `<jsonPointer>/<oneOf|anyOf>/<index>`.
+   */
+  listVariantPointers(schema: IOpenApiSchema, jsonPointer: string): string[] {
+    const listKey = schema.oneOf === undefined ? 'anyOf' : 'oneOf';
+    return (schema[listKey] ?? []).flatMap((entry, index) =>
+      isNullSchema(entry) ? [] : [`${jsonPointer}/${listKey}/${String(index)}`],
+    );
   }
 
   /**
@@ -89,7 +116,7 @@ export class UnionModelService {
   ): IUnionVariantSource[] {
     const listKey = schema.oneOf === undefined ? 'anyOf' : 'oneOf';
     return (schema[listKey] ?? []).flatMap((entry, index) => {
-      if (this.isNullSchema(entry)) {
+      if (isNullSchema(entry)) {
         return [];
       }
       const entryWalk = builder.enterChild(walk, listKey, String(index));
@@ -113,7 +140,9 @@ export class UnionModelService {
         this.buildVariant(schema, variant, discriminatorProperty, context),
       ),
       discriminatorProperty,
+      isExclusive: schema.oneOf !== undefined,
       isNullable,
+      namingOverrides: [],
     };
   }
 
@@ -148,34 +177,8 @@ export class UnionModelService {
       return { written: entry, target, modelName, type, jsonPointer };
     }
     const target = builder.followUndeclared(entry.$ref, context, walk);
-    const type = builder.buildType(
-      target ?? undefined,
-      context,
-      builder.enterReference(entry.$ref, walk),
-    );
-    const isNullable = entry.nullable === true;
-    return {
-      written: entry,
-      target,
-      modelName,
-      type: isNullable ? { ...type, isNullable } : type,
-      jsonPointer,
-    };
-  }
-
-  /**
-   * Tells whether a union entry is `{type: 'null'}`, or 3.1's `{type: ['null']}`: it makes the union
-   * nullable.
-   *
-   * @param entry - one `oneOf` or `anyOf` entry, as written.
-   * @returns `true` for a null entry; a `$ref` never is one.
-   */
-  isNullSchema(entry: OpenApiSchemaNode): boolean {
-    if (typeof entry === 'boolean' || entry.$ref !== undefined) {
-      return false;
-    }
-    const { type } = entry;
-    return type === 'null' || (Array.isArray(type) && type.length === 1 && type[0] === 'null');
+    const type = builder.expandUndeclared(entry, target, context, walk);
+    return { written: entry, target, modelName, type, jsonPointer };
   }
 
   private buildVariant(
@@ -200,6 +203,23 @@ export class UnionModelService {
         discriminatorProperty === null
           ? null
           : this.resolveDiscriminatorValue(schema, variant, discriminatorProperty),
+      reference: variant.modelName === null ? (this.readReference(variant) ?? null) : null,
+      deprecation: this.schemaExtensionService.readDeprecationMessage(
+        typeof variant.written === 'boolean' ? undefined : variant.written,
+        variant.jsonPointer,
+        context,
+      ),
+      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
+        variant.written,
+        variant.jsonPointer,
+        context,
+      ),
+      namingOverrides: this.schemaExtensionService.readVariantNamingOverrides(
+        variant.type,
+        variant.written,
+        variant.jsonPointer,
+        context,
+      ),
     };
   }
 
@@ -234,7 +254,7 @@ export class UnionModelService {
   ): string | null {
     const title = variant.target?.title;
     const titleName =
-      title === undefined ? null : this.modelNamingService.resolveTypeName(title, context.casing);
+      title === undefined ? null : this.modelNamingService.resolveTitleName(title, context.casing);
     const componentName = this.readComponentName(variant);
     const referenceName =
       componentName === undefined

@@ -5,8 +5,8 @@ import type { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
  * (F7).
  *
  * @remarks
- * Stainless fills a constant in for the caller (F7, F19), which is why a writer that cannot do so
- * yet refuses a required request parameter of this type.
+ * Stainless fills in only the constants marked `x-stainless-const` ({@link isAutoFilled}); a 3.1
+ * `const` and an unmarked one-member enum are values the caller passes (F7, F19).
  */
 export interface IConstantTypeReference {
   /** The discriminant. */
@@ -20,4 +20,9 @@ export interface IConstantTypeReference {
    * Go only today (F23).
    */
   isNominal: boolean;
+  /**
+   * `x-stainless-const` on the one-member enum: the SDK fills a required or soft-required
+   * parameter of this type in, and leaves it out of the signature (F19). `false` for a 3.1 `const`.
+   */
+  isAutoFilled: boolean;
 }

@@ -20,4 +20,6 @@ export enum ExtensionShape {
   objectOrArray = 'objectOrArray',
   /** A sequence of strings, such as a language list. */
   stringArray = 'stringArray',
+  /** A non-empty string, or `false`: a name, or none (`x-stainless-param`). */
+  nameOrFalse = 'nameOrFalse',
 }

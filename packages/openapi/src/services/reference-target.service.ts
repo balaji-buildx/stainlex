@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 
-import type { JsonValue } from '@stainlex/config';
+import { isJsonArray, isJsonValue, type JsonValue, toPosixPath } from '@stainlex/config';
 import type { ISpecLocation } from '@stainlex/diagnostics';
 
 import { remoteReference } from '../constants/spec-version.constant.js';
@@ -11,11 +11,8 @@ import type { IBundleRun } from '../interfaces/i-bundle-run.js';
 import type { ILoadedSpecFile } from '../interfaces/i-loaded-spec-file.js';
 import type { IParsedSpec } from '../interfaces/i-parsed-spec.js';
 import type { IReferenceTarget } from '../interfaces/i-reference-target.js';
+import type { IReferenceTargetParts } from '../interfaces/i-reference-target-parts.js';
 import type { IRemoteDocument } from '../interfaces/i-remote-document.js';
-import type { IRemoteDocumentFetcher } from '../ports/remote-document-fetcher.port.js';
-import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
-import type { SpecParserService } from './spec-parser.service.js';
-import type { SpecPointerService } from './spec-pointer.service.js';
 
 /**
  * Finds the node a `$ref` reaches while a spec is bundled, reading or fetching each document it
@@ -24,6 +21,8 @@ import type { SpecPointerService } from './spec-pointer.service.js';
  * @remarks
  * - A local file is known by its real path, lower-cased on Windows, so `./a.yaml`, `a.yaml` and
  *   `schemas/../a.yaml` are one file (F1).
+ * - A local file outside the root spec's boundary (its repository, else its directory) is
+ *   `Schema/ExternalReference` at the `$ref` and is never read (D51).
  * - A remote document is known by its URL without the fragment. It is fetched only under
  *   `--allow-remote-refs`; without it, an `http(s)` reference is `Schema/ExternalReference` at
  *   the `$ref` and nothing is fetched (D35, P8).
@@ -33,17 +32,10 @@ import type { SpecPointerService } from './spec-pointer.service.js';
  */
 export class ReferenceTargetService {
   /**
-   * @param specParserService - parses each referenced file and indexes its positions.
-   * @param specPointerService - writes and parses JSON pointers and locates nodes.
-   * @param specDiagnosticService - records the findings.
-   * @param remoteDocumentFetcher - fetches a remote document, under `--allow-remote-refs` only.
+   * @param parts - the parser, the pointer and diagnostic services, the remote fetcher and the
+   *   local reference boundary.
    */
-  constructor(
-    private readonly specParserService: SpecParserService,
-    private readonly specPointerService: SpecPointerService,
-    private readonly specDiagnosticService: SpecDiagnosticService,
-    private readonly remoteDocumentFetcher: IRemoteDocumentFetcher,
-  ) {}
+  constructor(private readonly parts: IReferenceTargetParts) {}
 
   /**
    * Describes an already parsed file the way a referenced one is kept.
@@ -54,13 +46,13 @@ export class ReferenceTargetService {
    * @throws Error when the parsed data holds a value JSON cannot, which would be a parser fault.
    */
   toLoadedFile(path: string, parsed: IParsedSpec): ILoadedSpecFile {
-    if (!this.isJsonValue(parsed.data)) {
+    if (!isJsonValue(parsed.data)) {
       throw new Error(`the parsed spec file ${path} holds a value JSON cannot`);
     }
     return {
       key: this.toFileKey(path),
       path,
-      file: path.split(sep).join('/'),
+      file: toPosixPath(path),
       data: parsed.data,
       positions: parsed.positions,
       keyOrder: parsed.keyOrder,
@@ -77,8 +69,8 @@ export class ReferenceTargetService {
    *   file.
    * @param run - the bundle's state, which keeps every file read and the load's remote scope.
    * @returns the target, or `null` when it is not followed. A missing local file or node is
-   *   `OAS/ReferenceNotFound`, and a remote document not fetched is `Schema/ExternalReference`,
-   *   at the `$ref`, in the referring file.
+   *   `OAS/ReferenceNotFound`, and a local file outside the boundary or a remote document not
+   *   fetched is `Schema/ExternalReference`, at the `$ref`, in the referring file.
    * @throws PipelineStoppedException when a local referenced file is not well-formed YAML or JSON.
    */
   async resolveTarget(
@@ -101,7 +93,12 @@ export class ReferenceTargetService {
         `The reference '${reference}' points at nothing in ${file.file}.`,
       );
     }
-    return { file, segments, node, key: `${file.key}#${this.specPointerService.format(segments)}` };
+    return {
+      file,
+      segments,
+      node,
+      key: `${file.key}#${this.parts.specPointerService.format(segments)}`,
+    };
   }
 
   /**
@@ -121,19 +118,8 @@ export class ReferenceTargetService {
       return fragment === '' ? url : `${url}#${fragment}`;
     }
     const location = filePart === '' ? context.file.path : this.resolveLocation(filePart, context);
-    const file = relative(dirname(run.rootFile.path), location).split(sep).join('/');
+    const file = toPosixPath(relative(dirname(run.rootFile.path), location));
     return fragment === '' ? file : `${file}#${fragment}`;
-  }
-
-  /**
-   * Whether a JSON value is an array. `Array.isArray` alone does not narrow a read-only array out
-   * of a union, so the bundler and the walk share this guard.
-   *
-   * @param value - the value.
-   * @returns the narrowing.
-   */
-  isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-    return Array.isArray(value);
   }
 
   /**
@@ -143,14 +129,14 @@ export class ReferenceTargetService {
    * @returns the closest known location.
    */
   locateReference(context: IBundleContext): ISpecLocation | null {
-    return this.specPointerService.locateNearest(
+    return this.parts.specPointerService.locateNearest(
       context.file.positions,
-      this.specPointerService.format([...context.sourceSegments, '$ref']),
+      this.parts.specPointerService.format([...context.sourceSegments, '$ref']),
     );
   }
 
   private reportNotFound(context: IBundleContext, run: IBundleRun, message: string): null {
-    this.specDiagnosticService.reportReferenceNotFound(
+    this.parts.specDiagnosticService.reportReferenceNotFound(
       run.collector,
       { spec: this.locateReference(context), config: null },
       message,
@@ -180,6 +166,16 @@ export class ReferenceTargetService {
     const location = this.resolveLocation(filePart, context);
     if (this.isRemote(filePart, context)) {
       return this.loadRemoteDocument(reference, location, context, run);
+    }
+    if (!this.parts.referenceBoundaryService.contains(run.referenceBoundary, location)) {
+      const boundary = run.referenceBoundary.isRepository
+        ? 'the repository that holds the root spec'
+        : "the root spec's directory, which no repository holds";
+      return this.reportExternalReference(
+        context,
+        run,
+        `The reference '${reference}' points at a file outside ${boundary}, so it is not read.`,
+      );
     }
     return (
       this.loadReferencedFile(location, run) ??
@@ -266,7 +262,7 @@ export class ReferenceTargetService {
    */
   private fetchOnce(url: string, run: IBundleRun): Promise<IRemoteDocument> {
     const { fetchesByUrl } = run.loadScope;
-    const fetching = fetchesByUrl.get(url) ?? this.remoteDocumentFetcher.fetch(url);
+    const fetching = fetchesByUrl.get(url) ?? this.parts.remoteDocumentFetcher.fetch(url);
     fetchesByUrl.set(url, fetching);
     return fetching;
   }
@@ -282,7 +278,7 @@ export class ReferenceTargetService {
     const loadedFile = {
       ...this.toLoadedFile(
         document.url,
-        this.specParserService.parseFetched(document.url, document.rawBytes, run.collector),
+        this.parts.specParserService.parseFetched(document.url, document.rawBytes, run.collector),
       ),
       path: document.finalUrl,
     };
@@ -293,7 +289,7 @@ export class ReferenceTargetService {
   }
 
   private reportExternalReference(context: IBundleContext, run: IBundleRun, message: string): null {
-    this.specDiagnosticService.reportExternalReference(
+    this.parts.specDiagnosticService.reportExternalReference(
       run.collector,
       this.locateReference(context),
       message,
@@ -305,7 +301,7 @@ export class ReferenceTargetService {
    * Reads and parses a referenced file, or returns the copy read before under another spelling.
    */
   private loadReferencedFile(path: string, run: IBundleRun): ILoadedSpecFile | null {
-    const file = path.split(sep).join('/');
+    const file = toPosixPath(path);
     run.loadScope.readPaths.push(file);
     if (!existsSync(path)) {
       return null;
@@ -320,7 +316,7 @@ export class ReferenceTargetService {
     }
     const loadedFile = this.toLoadedFile(
       path,
-      this.specParserService.parse(file, rawBytes, run.collector),
+      this.parts.specParserService.parse(file, rawBytes, run.collector),
     );
     run.filesByKey.set(loadedFile.key, loadedFile);
     run.sourceFiles.push({ path, rawBytes, isRemote: false });
@@ -350,11 +346,9 @@ export class ReferenceTargetService {
    * @returns its real path, lower-cased on Windows, or the URL as it is.
    */
   toFileKey(path: string): string {
-    if (remoteReference.test(path)) {
-      return path;
-    }
-    const realPath = realpathSync.native(path);
-    return process.platform === 'win32' ? realPath.toLowerCase() : realPath;
+    return remoteReference.test(path)
+      ? path
+      : this.parts.referenceBoundaryService.toLocalFileKey(path);
   }
 
   /**
@@ -362,7 +356,7 @@ export class ReferenceTargetService {
    */
   private parseFragment(fragment: string): readonly string[] | null {
     try {
-      return this.specPointerService.parse(decodeURIComponent(fragment));
+      return this.parts.specPointerService.parse(decodeURIComponent(fragment));
     } catch {
       return null;
     }
@@ -378,29 +372,8 @@ export class ReferenceTargetService {
       if (typeof node !== 'object' || node === null || !Object.hasOwn(node, segment)) {
         return undefined;
       }
-      node = this.isJsonArray(node) ? node[Number(segment)] : node[segment];
+      node = isJsonArray(node) ? node[Number(segment)] : node[segment];
     }
     return node;
-  }
-
-  /**
-   * Whether parsed data is plain JSON all the way down: what YAML parsed to plain data holds.
-   *
-   * @param value - the data.
-   * @returns the narrowing.
-   */
-  isJsonValue(value: unknown): value is JsonValue {
-    if (Array.isArray(value)) {
-      return value.every((item: unknown) => this.isJsonValue(item));
-    }
-    if (typeof value === 'object' && value !== null) {
-      return Object.values(value).every((child: unknown) => this.isJsonValue(child));
-    }
-    return (
-      value === null ||
-      typeof value === 'string' ||
-      typeof value === 'number' ||
-      typeof value === 'boolean'
-    );
   }
 }

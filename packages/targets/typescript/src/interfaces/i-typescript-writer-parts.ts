@@ -2,6 +2,9 @@ import type { IFormatter } from '@stainlex/writer-kit';
 
 import type { ClientFileService } from '../services/client-file.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
+import type { MemberExclusionService } from '../services/member-exclusion.service.js';
+import type { NamingOverrideService } from '../services/naming-override.service.js';
+import type { PaginationFileService } from '../services/pagination-file.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { ResourceIndexFileService } from '../services/resource-index-file.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
@@ -22,6 +25,8 @@ export interface ITypeScriptWriterParts {
   clientFileService: ClientFileService;
   /** Builds `tests/api-resources/*.test.ts`. */
   endpointTestFileService: EndpointTestFileService;
+  /** Builds `src/pagination.ts`, the page class of each pagination scheme (F13). */
+  paginationFileService: PaginationFileService;
   /** Builds each resource's file, the models-only files and `src/resources/top-level.ts`. */
   resourceFileService: ResourceFileService;
   /** Builds `src/resources/index.ts` and the re-export files of resources with sub-resources. */
@@ -36,4 +41,8 @@ export interface ITypeScriptWriterParts {
   formatter: IFormatter;
   /** Lists every shape of the SDK model the writer cannot write yet (design §3C). */
   unwritableShapeFinderService: UnwritableShapeFinderService;
+  /** Renames the declared models a TypeScript `type_name` renames, before anything is written. */
+  namingOverrideService: NamingOverrideService;
+  /** Omits the properties, body fields and union variants excluded from TypeScript. */
+  memberExclusionService: MemberExclusionService;
 }

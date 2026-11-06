@@ -16,11 +16,16 @@ import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
+import { DefaultValueService } from './default-value.service.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
+import { BodyParameterService } from './body-parameter.service.js';
 import { MethodParameterService } from './method-parameter.service.js';
+import { ParameterSerialisationService } from './parameter-serialisation.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SchemaExtensionService } from './schema-extension.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
@@ -31,12 +36,28 @@ const { yamlSourceService } = createSourcePositionsModule();
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const configModule = createConfigModule(yamlSourceService);
 const keyPathService = new KeyPathService();
-const methodParameterService = new MethodParameterService(
-  createTypeReferenceService(openapiModule),
-  keyPathService,
-  new PropertyExtensionService(new SchemaDiagnosticService(openapiModule.specPointerService)),
-  openapiModule.specPointerService,
+const typeReferenceService = createTypeReferenceService(openapiModule);
+const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
+const propertyExtensionService = new PropertyExtensionService(
+  schemaDiagnosticService,
+  new SchemaExtensionService(schemaDiagnosticService, new TargetAttributeService()),
 );
+const methodParameterService = new MethodParameterService({
+  typeReferenceService,
+  keyPathService,
+  propertyExtensionService,
+  defaultValueService: new DefaultValueService(schemaDiagnosticService),
+  specPointerService: openapiModule.specPointerService,
+  bodyParameterService: new BodyParameterService(
+    typeReferenceService,
+    propertyExtensionService,
+    openapiModule.specPointerService,
+  ),
+  parameterSerialisationService: new ParameterSerialisationService(
+    schemaDiagnosticService,
+    typeReferenceService,
+  ),
+});
 
 /** A method with no config keys of its own, so the defaults apply. */
 const defaultSource: IMethodBindingSource = {
@@ -86,11 +107,14 @@ async function loadContext(
     collector,
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
+    modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: false,
     sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
+    direction: null,
     casing: defaultCasing,
+    reservedTypeNames: [],
+    generatedTargets: ['typescript'],
   };
 }
 
@@ -99,7 +123,8 @@ const endpointAccountingService = new EndpointAccountingService(
   keyPathService,
   new EndpointShapeService(
     openapiModule.specPointerService,
-    new SchemaDiagnosticService(openapiModule.specPointerService),
+    openapiModule.referenceResolverService,
+    schemaDiagnosticService,
   ),
 );
 
@@ -116,10 +141,13 @@ function toEndpoint(
   path: string,
   pathItem: IOpenApiPathItem,
 ): IEndpoint {
-  const [endpoint] = endpointAccountingService.listEndpoints({
-    ...context.spec,
-    document: { ...context.spec.document, paths: { [path]: pathItem } },
-  });
+  const [endpoint] = endpointAccountingService.listEndpoints(
+    {
+      ...context.spec,
+      document: { ...context.spec.document, paths: { [path]: pathItem } },
+    },
+    context.collector,
+  );
   if (endpoint === undefined) {
     throw new Error(`${path} has no operation`);
   }

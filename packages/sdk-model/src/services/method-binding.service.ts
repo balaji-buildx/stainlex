@@ -1,3 +1,4 @@
+import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
@@ -5,8 +6,10 @@ import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
 
@@ -38,7 +41,10 @@ export class MethodBindingService {
    * @param endpoint - the endpoint it calls.
    * @param context - the build context, whose claimed type names its type names join.
    * @returns the method, with the attributes the config gives it at their neutral values: no alias,
-   *   no excluded target, no deprecation, documented. The caller sets them from the method's config.
+   *   no excluded target, documented. The caller sets them from the method's config. Its
+   *   deprecation is the operation's own (`deprecated` and `x-stainless-deprecation-message`); the
+   *   method's `deprecated` config wins over it. It is not paginated: which methods page is
+   *   decided once the declared models exist (F13).
    */
   bindMethod(
     source: IMethodBindingSource,
@@ -48,15 +54,12 @@ export class MethodBindingService {
     const { methodParameterService, methodTypeNamingService, responseEnvelopeService } =
       this.methodParts;
     const { methodTokens } = source;
-    this.methodParts.endpointShapeService.reportSpecShapes(endpoint, context);
+    this.methodParts.endpointShapeReportService.reportSpecShapes(endpoint, context);
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
-    const { parameters, bodyParameterName } = methodParameters;
-    const hasParamsObject = parameters.some((parameter) => !parameter.isPositional);
+    const { parameters, bodyParameterName, composedModels } = methodParameters;
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
       responseEnvelopeService.buildResponseType(source, endpoint, context);
-    const paramsTypeName = hasParamsObject
-      ? methodTypeNamingService.claimParamsTypeName(source, endpoint, context)
-      : null;
+    const paramsTypeName = this.claimParamsTypeName(source, endpoint, methodParameters, context);
     const responseTypeName = this.nameResponseType(responseType, source, context);
     return {
       name: methodTokens.at(-1) ?? '',
@@ -64,13 +67,10 @@ export class MethodBindingService {
       aliasOf: null,
       httpMethod: endpoint.httpMethod,
       path: endpoint.path,
-      parameters: methodTypeNamingService.nameNestedParams(
-        parameters,
-        paramsTypeName,
-        source,
-        context,
-      ),
+      parameters: this.nameParameters(source, methodParameters, paramsTypeName, context),
       paramsTypeName,
+      paramsComposedModels: composedModels,
+      paramsObjectConstraints: methodParameters.objectConstraints,
       bodyParameterName,
       requestMediaType: endpoint.requestBody?.mediaType ?? null,
       responseType: methodTypeNamingService.nameNestedResponse(
@@ -83,12 +83,102 @@ export class MethodBindingService {
       isResponseEnvelopePropertyRequired,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
-      unmodelledShapes: this.listUnmodelledShapes(endpoint, parameters),
+      unmodelledShapes: this.listUnmodelledShapes(endpoint, parameters, composedModels),
       excludedTargets: [],
-      deprecation: null,
+      deprecation: this.methodParts.schemaExtensionService.readDeprecation(
+        endpoint.operation,
+        endpoint.specPointer,
+        context,
+      ),
       isDocumented: true,
+      pagination: null,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
+  }
+
+  /**
+   * Reports an `x-stainless-param` name on the request body's schema when no params type takes it:
+   * the body is sent whole and nothing else is a params field (P1).
+   */
+  private reportUnusedParamsName(endpoint: IEndpoint, context: ISdkModelBuildContext): void {
+    const pointer = this.methodParts.methodTypeNamingService.locateParamsExtension(
+      endpoint,
+      context,
+    );
+    if (pointer !== null) {
+      this.methodParts.endpointShapeReportService.reportUnusedParamsName(pointer, context);
+    }
+  }
+
+  /**
+   * Claims the params type name of a method with a params object, or with an empty whole body,
+   * which the name names; for any other method, reports a params name nothing takes.
+   *
+   * @returns the name, or `null` when the method has neither.
+   */
+  private claimParamsTypeName(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+    methodParameters: IMethodParameters,
+    context: ISdkModelBuildContext,
+  ): string | null {
+    const isNamed =
+      this.hasParamsObject(methodParameters) ||
+      this.findEmptyWholeBody(methodParameters.parameters) !== undefined;
+    if (!isNamed) {
+      this.reportUnusedParamsName(endpoint, context);
+      return null;
+    }
+    return this.methodParts.methodTypeNamingService.claimParamsTypeName(source, endpoint, context);
+  }
+
+  /** Whether a method has a params object: a params field, or a composed model its body inherits. */
+  private hasParamsObject({ parameters, composedModels }: IMethodParameters): boolean {
+    return composedModels.length > 0 || parameters.some(isParamsField);
+  }
+
+  /**
+   * Finds the positional parameter holding a body sent whole that is an empty object
+   * (`x-stainless-empty-object`, or closed by `additionalProperties: false`).
+   */
+  private findEmptyWholeBody(parameters: readonly IParameterModel[]): IParameterModel | undefined {
+    return parameters.find(
+      ({ isPositional, location, type }) =>
+        isPositional &&
+        location === ParameterLocation.body &&
+        type.kind === TypeReferenceKind.object &&
+        type.isEmptyObject,
+    );
+  }
+
+  /**
+   * Names the inline objects of the params fields, and an empty whole body: with no params object,
+   * the params type name names its empty interface, as Task 39 names an empty object
+   * (`<Name> {}`, erratum 39-R1, ruling T40-b; the method form is UNCONFIRMED, D38). Beside a params
+   * object it stays unnamed, and is written inline.
+   */
+  private nameParameters(
+    source: IMethodBindingSource,
+    methodParameters: IMethodParameters,
+    paramsTypeName: string | null,
+    context: ISdkModelBuildContext,
+  ): IParameterModel[] {
+    const named = this.methodParts.methodTypeNamingService.nameNestedParams(
+      methodParameters.parameters,
+      paramsTypeName,
+      source,
+      context,
+    );
+    const emptyBody = this.findEmptyWholeBody(named);
+    if (paramsTypeName === null || this.hasParamsObject(methodParameters)) {
+      return named;
+    }
+    const nestedName = { parentNames: [], name: paramsTypeName };
+    return named.map((parameter) =>
+      parameter === emptyBody && parameter.type.kind === TypeReferenceKind.object
+        ? { ...parameter, type: { ...parameter.type, nestedName } }
+        : parameter,
+    );
   }
 
   /**
@@ -110,24 +200,22 @@ export class MethodBindingService {
    *
    * @param endpoint - the endpoint.
    * @param parameters - the parameters built for it.
-   * @returns each `$ref` the SDK model could not follow, then a JSON body that yields no body
-   *   parameter (an object whose fields cannot all be named, or no schema): a writer must refuse
-   *   each rather than drop it. A body that is not an object is one parameter, so it is not
-   *   listed. A `$ref` into its `components` section is followed (ruling S6).
+   * @param composedModels - the declared models its object body composes.
+   * @returns a JSON body that yields no body parameter (no schema; properties or composed models
+   *   beside `additionalProperties`, ruling R34; an object with no property, or an empty object): a
+   *   writer must refuse it rather than drop it. A body sent whole is one parameter, so it is not
+   *   listed. Every local `$ref` is followed, so none is listed (ruling S6, F1).
    */
   private listUnmodelledShapes(
     endpoint: IEndpoint,
     parameters: readonly IParameterModel[],
+    composedModels: readonly IModelTypeReference[],
   ): IUnmodelledShape[] {
     const { requestBody } = endpoint;
-    const hasBodyFields = parameters.some(
-      (parameter) => parameter.location === ParameterLocation.body,
-    );
+    const hasBodyFields =
+      composedModels.length > 0 ||
+      parameters.some((parameter) => parameter.location === ParameterLocation.body);
     return [
-      ...endpoint.unresolvedReferences.map((specPointer) => ({
-        kind: UnmodelledShapeKind.unresolvedReference,
-        specPointer,
-      })),
       ...(requestBody?.isJson === true && !hasBodyFields
         ? [
             {

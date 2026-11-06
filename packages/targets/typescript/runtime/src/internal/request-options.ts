@@ -55,6 +55,14 @@ export type ClientRequestDefaults = RetryPolicy & {
 };
 
 /**
+ * What a sent request produced: its response, body unread, and the options it was sent with.
+ */
+export type APIResponseProps = {
+  response: Response;
+  options: FinalRequestOptions;
+};
+
+/**
  * Sends one logical request, with retries, and resolves to its parsed response body.
  */
 export const makeRequest = <Rsp>(
@@ -62,13 +70,18 @@ export const makeRequest = <Rsp>(
   defaults: ClientRequestDefaults,
 ): APIPromise<Rsp> =>
   new APIPromise<Rsp>((resolve, reject) => {
-    sendRequest<Rsp>(options, defaults).then(resolve, reject);
+    sendRequest(options, defaults)
+      .then((props) => defaultParseResponse<Rsp>(props))
+      .then(resolve, reject);
   });
 
-const sendRequest = async <Rsp>(
+/**
+ * Sends one logical request, with retries, and resolves to its response before the body is read.
+ */
+export const sendRequest = async (
   options: FinalRequestOptions,
   defaults: ClientRequestDefaults,
-): Promise<Rsp> => {
+): Promise<APIResponseProps> => {
   const response = await fetchWithRetries(
     buildURL(defaults.baseURL, options.path, options.query),
     buildRequestInit(options, defaults),
@@ -83,50 +96,98 @@ const sendRequest = async <Rsp>(
       signal: options.signal,
     },
   );
+  return { response, options };
+};
+
+/**
+ * Reads a sent request's response body: JSON when the response says so, else text.
+ */
+export const defaultParseResponse = async <Rsp>(props: APIResponseProps): Promise<Rsp> => {
   try {
-    return await parseResponse<Rsp>(response);
+    return await parseResponse<Rsp>(props.response);
   } catch (error) {
     // The caller's signal stays linked to the request while the body is read, so an abort there
     // surfaces as the abort rather than as a failed read.
-    if (options.signal?.aborted === true) {
+    if (props.options.signal?.aborted === true) {
       throw new APIUserAbortError();
     }
     throw error;
   }
 };
 
+const isAbsoluteURL = (path: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(path);
+
 const buildURL = (baseURL: string, path: string, query: object | undefined | null): string => {
-  const url = new URL(baseURL + (baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
+  const url =
+    isAbsoluteURL(path) ?
+      new URL(path)
+    : new URL(baseURL + (baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
   const entries: Array<[string, unknown]> = Object.entries(query ?? {});
   for (const [name, value] of entries) {
-    const encoded = encodeQueryValue(name, value);
-    if (encoded !== undefined) {
-      url.searchParams.set(name, encoded);
+    for (const [key, encoded] of encodeQueryValue(name, value)) {
+      url.searchParams.set(key, encoded);
     }
   }
   return url.toString();
 };
 
 /**
- * Encodes one query value, joining an array's items with commas: `undefined` is left out and
- * `null` is sent empty. Nested objects are not supported yet, so one is refused rather than dropped.
+ * Encodes one query value as the name and value pairs it sends: an array becomes one comma-separated
+ * value (`ids=a,b`), a nested object one pair per member with bracketed keys, depth first in key order
+ * (`metadata[key]=value`), `undefined` sends nothing and `null` is sent empty.
  */
-const encodeQueryValue = (name: string, value: unknown): string | undefined => {
+const encodeQueryValue = (name: string, value: unknown): Array<[string, string]> => {
   if (value === undefined) {
-    return undefined;
+    return [];
   }
+  if (Array.isArray(value)) {
+    const items: unknown[] = value;
+    return [[name, items.map((item) => encodeArrayItem(name, item)).join(',')]];
+  }
+  if (isPlainObject(value)) {
+    const members: Array<[string, unknown]> = Object.entries(value);
+    return members.flatMap(([key, member]) => encodeQueryValue(`${name}[${key}]`, member));
+  }
+  return [[name, encodeScalar(name, value)]];
+};
+
+/**
+ * Encodes one item of an array, for its comma-separated value: `undefined` and `null` are empty. An
+ * object inside an array has no default encoding, so it is refused rather than dropped.
+ */
+const encodeArrayItem = (name: string, item: unknown): string => {
+  if (item === undefined) {
+    return '';
+  }
+  if (Array.isArray(item)) {
+    const items: unknown[] = item;
+    return items.map((nested) => encodeArrayItem(name, nested)).join(',');
+  }
+  if (isPlainObject(item)) {
+    throw new StainlexError(
+      `Cannot encode the query parameter ${name}: an object inside an array is not supported.`,
+    );
+  }
+  return encodeScalar(name, item);
+};
+
+/** Encodes a string, number or boolean as its text, and `null` as empty; any other type is refused. */
+const encodeScalar = (name: string, value: unknown): string => {
   if (value === null) {
     return '';
   }
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
     return String(value);
   }
-  if (Array.isArray(value)) {
-    const items: unknown[] = value;
-    return items.map((item) => encodeQueryValue(name, item) ?? '').join(',');
-  }
-  throw new StainlexError(`Cannot encode the query parameter ${name}: nested objects are not supported.`);
+  throw new StainlexError(
+    `Cannot encode the query parameter ${name}: only plain objects, arrays, strings, numbers, booleans and null are supported, not a ${typeof value}.`,
+  );
 };
+
+const isPlainObject = (value: unknown): value is object =>
+  typeof value === 'object' &&
+  value !== null &&
+  (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
 const buildRequestInit = (options: FinalRequestOptions, defaults: ClientRequestDefaults): RequestInit => {
   const hasBody = options.body !== undefined;
@@ -148,7 +209,12 @@ const parseResponse = async <Rsp>(response: Response): Promise<Rsp> => {
   }
   const contentType = response.headers.get('content-type') ?? '';
   if (/application\/(.*\+)?json/.test(contentType)) {
-    return (await response.json()) as Rsp;
+    // If there is no content, there is nothing to parse.
+    if (response.headers.get('content-length') === '0') {
+      return undefined as Rsp;
+    }
+    const text = await response.text();
+    return (text === '' ? undefined : JSON.parse(text)) as Rsp;
   }
   return (await response.text()) as unknown as Rsp;
 };

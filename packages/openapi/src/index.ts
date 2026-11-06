@@ -25,6 +25,8 @@ export type { IPointerPositionIndex } from './interfaces/i-pointer-position-inde
 export type { ISpecDocument } from './interfaces/i-spec-document.js';
 export type { ISpecLoadRequest } from './interfaces/i-spec-load-request.js';
 export type { ISpecSourceFile } from './interfaces/i-spec-source-file.js';
+export { listForbiddenPropertySets } from './constants/forbidden-property-set.constant.js';
+export { isRequestReadOnly } from './constants/read-only-marker.constant.js';
 export { createOpenapiModule } from './openapi.module.js';
 export { InputHashService } from './services/input-hash.service.js';
 export { NodeRemoteDocumentFetcher } from './services/node.remote-document-fetcher.js';

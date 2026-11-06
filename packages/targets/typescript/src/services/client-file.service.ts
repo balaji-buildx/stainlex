@@ -1,8 +1,9 @@
-import type {
-  ICasingModel,
-  IClientModel,
-  IClientOptionModel,
-  ISdkModel,
+import {
+  type ICasingModel,
+  type IClientModel,
+  type IClientOptionModel,
+  type ISdkModel,
+  SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
@@ -47,15 +48,26 @@ export class ClientFileService {
    */
   buildClientFile(model: ISdkModel): ITypeScriptSourceFile {
     const { client } = model;
+    const isBase64Written = client.securitySchemes.some(
+      ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && !isBase64Disabled,
+    );
+    const isPaginated = model.paginationSchemes.length > 0;
     return {
       path: 'src/client.ts',
       imports: [
         this.sourceFileRendererService.buildNamespaceImport('./core/error', 'Errors'),
         this.sourceFileRendererService.buildNamedImport('./core/api-promise', ['APIPromise']),
+        ...(isPaginated
+          ? [this.sourceFileRendererService.buildNamespaceImport('./core/pagination', 'Pagination')]
+          : []),
+        ...(isBase64Written
+          ? [this.sourceFileRendererService.buildNamedImport('./internal/base64', ['toBase64'])]
+          : []),
         this.sourceFileRendererService.buildNamedImport('./internal/env', ['readEnv']),
         this.sourceFileRendererService.buildNamedImport('./internal/headers', ['type HeadersLike']),
         this.sourceFileRendererService.buildNamedImport('./internal/request-options', [
           'makeRequest',
+          ...(isPaginated ? ['sendRequest'] : []),
           'type FinalRequestOptions',
           'type RequestOptions',
         ]),
@@ -71,7 +83,10 @@ export class ClientFileService {
           isExported: true,
           members: this.buildClientOptionsMembers(client, model.casing),
         }),
-        this.clientClassService.buildClientClassDeclaration(model),
+        this.clientClassService.buildClientClassDeclaration(
+          model,
+          isPaginated ? this.buildListMembers(client) : [],
+        ),
       ],
     };
   }
@@ -88,6 +103,9 @@ export class ClientFileService {
     const reExports = [
       this.sourceFileRendererService.buildNamedImport('./client', [`${className} as default`]),
       this.sourceFileRendererService.buildNamedImport('./core/api-promise', ['APIPromise']),
+      ...(model.paginationSchemes.length > 0
+        ? [this.sourceFileRendererService.buildNamedImport('./core/pagination', ['PagePromise'])]
+        : []),
       this.sourceFileRendererService.buildNamedImport('./client', [
         className,
         'type ClientOptions',
@@ -107,6 +125,35 @@ export class ClientFileService {
         }),
       ),
     };
+  }
+
+  /**
+   * Writes the client's page-list helpers, as the reference SDK's client has them (F13):
+   * `getAPIList(path, Page, opts)` for a `GET` list, and `requestAPIList(Page, options)`, which
+   * sends the request and wraps it in a `PagePromise` that builds the page class from the response.
+   */
+  private buildListMembers(client: IClientModel): ITypeScriptMember[] {
+    const typeParameters =
+      'PageClass extends Pagination.AbstractPage<Item> = Pagination.AbstractPage<Item>';
+    return [
+      {
+        docComment: null,
+        code: [
+          `getAPIList<Item, ${typeParameters}>(path: string, Page: Pagination.PageConstructor<PageClass>, opts?: RequestOptions): Pagination.PagePromise<PageClass, Item> {`,
+          "return this.requestAPIList(Page, { method: 'get', path, ...opts });",
+          '}',
+        ].join('\n'),
+      },
+      {
+        docComment: null,
+        code: [
+          `requestAPIList<Item = unknown, ${typeParameters}>(Page: Pagination.PageConstructor<PageClass>, options: FinalRequestOptions): Pagination.PagePromise<PageClass, Item> {`,
+          `const request = sendRequest(options, ${this.clientClassService.renderRequestDefaults(client)});`,
+          'return new Pagination.PagePromise<PageClass, Item>(this, request, Page);',
+          '}',
+        ].join('\n'),
+      },
+    ];
   }
 
   /**

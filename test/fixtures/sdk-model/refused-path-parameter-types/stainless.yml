@@ -1,0 +1,22 @@
+# Methods whose path parameters are an array and an object, which no URL segment can carry (F19).
+edition: 2026-05-06
+organization: { name: refusedpaths }
+environments: { production: https://api.refusedpaths.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: REFUSEDPATHS_API_KEY }
+resources:
+  things:
+    models:
+      record: Record
+      records: Records
+      choice: Choice
+    methods:
+      by_ids: get /things/{ids}
+      by_filter: get /filters/{filter}
+      by_record: get /records/{record}
+      by_records: get /record-lists/{records}
+      by_either: get /eithers/{either}
+      by_choice: get /choices/{choice}
+targets:
+  typescript: { package_name: refusedpaths }

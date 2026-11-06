@@ -1,3 +1,4 @@
+import { isJsonArray, isJsonObject } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiEnumMember } from '@stainlex/openapi';
 
@@ -83,6 +84,7 @@ export class EnumModelService {
         value,
         isNullable: schema.nullable === true,
         isNominal: schema['x-stainless-nominal'] === true,
+        isAutoFilled: false,
       };
     }
     this.reportNonScalarMember(context, `${jsonPointer}/const`);
@@ -116,6 +118,7 @@ export class EnumModelService {
         format: null,
         constraints: null,
         isNullable,
+        isRecursionCut: false,
       };
     }
     const [onlyValue] = scalarValues;
@@ -129,6 +132,7 @@ export class EnumModelService {
         value: onlyValue,
         isNullable,
         isNominal: schema['x-stainless-nominal'] === true,
+        isAutoFilled: true,
       };
     }
     this.reportMemberCount(schema, scalarValues.length, jsonPointer, context);
@@ -138,6 +142,7 @@ export class EnumModelService {
       members: this.buildMembers(schema, values),
       isNullable,
       isNominal: schema['x-stainless-nominal'] === true,
+      namingOverrides: [],
     };
   }
 
@@ -234,23 +239,29 @@ export class EnumModelService {
 
   /**
    * Finds the name `x-stainless-renameMap` gives a value: the map is keyed by name, so this looks
-   * the value up among its entries. The first name, in source order, wins.
+   * the value up among its entries. The first name, in source order, wins. A map that is not an
+   * object is ignored; the extension scan reports it.
    */
   private resolveMemberName(
     schema: IOpenApiSchema,
     value: IEnumMemberModel['value'],
   ): string | null {
-    const renameMap = schema['x-stainless-renameMap'] ?? {};
+    const renameMap = schema['x-stainless-renameMap'];
+    if (!isJsonObject(renameMap)) {
+      return null;
+    }
     return Object.entries(renameMap).find(([, original]) => original === value)?.[0] ?? null;
   }
 
   private readDescription(schema: IOpenApiSchema, index: number): string | null {
-    const description = schema['x-enum-descriptions']?.[index];
+    const descriptions = schema['x-enum-descriptions'];
+    const description = isJsonArray(descriptions) ? descriptions[index] : undefined;
     return typeof description === 'string' ? description : null;
   }
 
   private readDeprecation(schema: IOpenApiSchema, index: number): string | null {
-    const deprecation = schema['x-stainless-enum-deprecations']?.[index];
+    const deprecations = schema['x-stainless-enum-deprecations'];
+    const deprecation = isJsonArray(deprecations) ? deprecations[index] : undefined;
     if (typeof deprecation === 'string') {
       return deprecation;
     }

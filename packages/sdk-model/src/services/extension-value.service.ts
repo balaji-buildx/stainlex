@@ -1,12 +1,13 @@
-import type { JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonArray, type JsonValue } from '@stainlex/config';
 import type { ReferenceResolverService } from '@stainlex/openapi';
 
 import { extensionShapeRules } from '../constants/extension-shape-rules.constant.js';
 import { nodeKindPlacements } from '../constants/node-kind-placements.constant.js';
 import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
-import type { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
+import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
 import type { IExtensionDefinition } from '../interfaces/i-extension-definition.js';
 import type { IExtensionSite } from '../interfaces/i-extension-site.js';
+import type { IExtensionWalk } from '../interfaces/i-extension-walk.js';
 
 /** The extension whose value replaces the schema it sits on (F8). */
 export const overrideSchemaName = 'x-stainless-override-schema';
@@ -15,7 +16,7 @@ export const overrideSchemaName = 'x-stainless-override-schema';
  * Judges an extension's value for the extension scan, beyond where it sits (F8): its shape, and
  * what an `x-stainless-override-schema` replaces: which values replace a schema, which nodes are
  * schemas, which extensions a replacement leaves unread, and where a node inside an override
- * stands.
+ * stands; and which placements a node holds.
  *
  * @remarks
  * Generation reads the typed document, where a valid override has replaced its schema
@@ -118,5 +119,63 @@ export class ExtensionValueService {
     return (
       type === undefined || type === 'object' || (Array.isArray(type) && type.includes('object'))
     );
+  }
+
+  /**
+   * Lists every placement an object holds: the ones its position gives it, plus the ones its own
+   * content adds.
+   *
+   * @param site - the extension, with the object it sits on.
+   * @param walk - the scan's walk, with the request-body and parameter-schema references.
+   * @returns the placements.
+   */
+  listNodePlacements(site: IExtensionSite, walk: IExtensionWalk): readonly ExtensionPlacement[] {
+    const placements = [...(nodeKindPlacements[site.kind] ?? [])];
+    const reference = `#${this.toReplacedPointer(site.nodePointer)}`;
+    if (site.kind === SpecNodeKind.schema && walk.requestBodyReferences.has(reference)) {
+      placements.push(ExtensionPlacement.requestBodySchema);
+    }
+    if (site.kind === SpecNodeKind.schema && walk.parameterSchemaReferences.has(reference)) {
+      placements.push(ExtensionPlacement.paginationProperty);
+    }
+    return [...placements, ...this.listContentPlacements(site.node, placements)];
+  }
+
+  /**
+   * Lists what an object's own `enum`, `const` and `type` add to the placements its position gave it.
+   *
+   * @remarks
+   * A `const` is a one-value enum: the reference Anthropic spec puts `x-stainless-nominal` on
+   * `{const, description}` union variants (UNCONFIRMED, D38).
+   */
+  private listContentPlacements(
+    node: IJsonObject,
+    placements: readonly ExtensionPlacement[],
+  ): readonly ExtensionPlacement[] {
+    const contentPlacements: ExtensionPlacement[] = [];
+    const enumValues = this.listEnumValues(node);
+    if (placements.includes(ExtensionPlacement.schema) && enumValues !== null) {
+      contentPlacements.push(ExtensionPlacement.enumSchema);
+      if (enumValues.length === 1) {
+        contentPlacements.push(ExtensionPlacement.singleValueEnum);
+      }
+    }
+    if (placements.includes(ExtensionPlacement.property) && this.isArrayType(node.type)) {
+      contentPlacements.push(ExtensionPlacement.arrayProperty);
+    }
+    return contentPlacements;
+  }
+
+  /** Reads a schema's `enum`, or its `const` as the one-value enum it is; `null` for neither. */
+  private listEnumValues(node: IJsonObject): readonly JsonValue[] | null {
+    if (Object.hasOwn(node, 'const')) {
+      return [node.const ?? null];
+    }
+    const enumValues = node.enum;
+    return enumValues !== undefined && isJsonArray(enumValues) ? enumValues : null;
+  }
+
+  private isArrayType(type: JsonValue | undefined): boolean {
+    return type === 'array' || (Array.isArray(type) && type.includes('array'));
   }
 }

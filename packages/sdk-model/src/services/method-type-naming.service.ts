@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
+import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
@@ -13,6 +14,9 @@ import type { NestedTypeNamingService } from './nested-type-naming.service.js';
 
 /** The first suffix a colliding inferred name gets: `AccountCreateParams2` (UNCONFIRMED, D38). */
 const firstFallbackSuffix = 2;
+
+/** What an array response's inline item adds to the response's name: `ScanListResponseItem`. */
+const arrayResponseItemSuffix = 'Item';
 
 /**
  * Names the inferred types of a method, its params and its response, and keeps every type name of
@@ -87,7 +91,7 @@ export class MethodTypeNamingService {
    * @param paramsTypeName - the params type's name, or `null` when there is none.
    * @param source - the method, where a collision is located.
    * @param context - the build context: the casing and the collector.
-   * @returns the parameters, the non-positional ones with their nested objects named.
+   * @returns the parameters, the params fields (`isParamsField`) with their nested objects named.
    */
   nameNestedParams(
     parameters: readonly IParameterModel[],
@@ -100,15 +104,13 @@ export class MethodTypeNamingService {
     }
     const scope = this.nestedTypeNamingService.createNestedScope(
       paramsTypeName,
-      context.casing,
       this.locateMethod(source, context),
-      context.collector,
+      context,
     );
     const takenNames: string[] = [];
     return parameters.map((parameter) =>
-      parameter.isPositional
-        ? parameter
-        : {
+      isParamsField(parameter)
+        ? {
             ...parameter,
             type: this.nestedTypeNamingService.nameNestedType(
               parameter.type,
@@ -116,13 +118,17 @@ export class MethodTypeNamingService {
               scope,
               takenNames,
             ),
-          },
+          }
+        : parameter,
     );
   }
 
   /**
    * Names the inline objects nested in a method's response type, when it is written as an
-   * interface: an object with named properties, not nullable and with no extra properties.
+   * interface (an object with named properties, not nullable and with no extra properties), as a
+   * union, whose inline object variants are named after the variants, or as an array, whose inline
+   * item is `<Response>Item` (Cloudflare's `ScanBulkCreateResponse.ScanBulkCreateResponseItem`;
+   * erratum 33-R3(2), superseding ruling M30 in part).
    *
    * @param responseType - the response type, or `null`.
    * @param responseTypeName - its inferred name, or `null` when it is a model or absent.
@@ -136,25 +142,37 @@ export class MethodTypeNamingService {
     source: IMethodBindingSource,
     context: ISdkModelBuildContext,
   ): TypeReference | null {
-    const isInterface =
-      responseType?.kind === TypeReferenceKind.object &&
-      !responseType.isNullable &&
-      responseType.additionalProperties === null;
-    if (!isInterface || responseTypeName === null) {
+    if (responseType === null || responseTypeName === null) {
       return responseType;
     }
-    return {
-      ...responseType,
-      properties: this.nestedTypeNamingService.nameNestedProperties(
-        responseType.properties,
-        this.nestedTypeNamingService.createNestedScope(
-          responseTypeName,
-          context.casing,
-          this.locateMethod(source, context),
-          context.collector,
-        ),
-      ),
-    };
+    const scope = this.nestedTypeNamingService.createNestedScope(
+      responseTypeName,
+      this.locateMethod(source, context),
+      context,
+    );
+    if (responseType.kind === TypeReferenceKind.union) {
+      return this.nestedTypeNamingService.nameNestedType(responseType, responseTypeName, scope, []);
+    }
+    if (responseType.kind === TypeReferenceKind.array) {
+      const itemName = `${responseTypeName}${arrayResponseItemSuffix}`;
+      return {
+        ...responseType,
+        items: this.nestedTypeNamingService.nameNestedType(responseType.items, itemName, scope, []),
+      };
+    }
+    const isInterface =
+      responseType.kind === TypeReferenceKind.object &&
+      !responseType.isNullable &&
+      responseType.additionalProperties === null;
+    return isInterface
+      ? {
+          ...responseType,
+          properties: this.nestedTypeNamingService.nameNestedProperties(
+            responseType.properties,
+            scope,
+          ),
+        }
+      : responseType;
   }
 
   /** Locates a method's findings at its config key, or at its `x-stainless-method` (F8). */
@@ -165,12 +183,7 @@ export class MethodTypeNamingService {
     if (source.annotationPointer !== null) {
       return this.specPointerService.locateNode(context.spec.positions, source.annotationPointer);
     }
-    return {
-      spec: null,
-      config: context.configDocument.positions.positionOf(
-        this.keyPathService.format(source.methodTokens),
-      ),
-    };
+    return this.keyPathService.locateConfigKey(context.configDocument, source.methodTokens);
   }
 
   /**
@@ -183,6 +196,25 @@ export class MethodTypeNamingService {
     const target = reference === undefined ? schema : this.findComponentSchema(reference, context);
     const name = target?.['x-stainless-param'];
     return typeof name === 'string' && name !== '' ? name : null;
+  }
+
+  /**
+   * Locates the `x-stainless-param` name string that would name a method's params type: on the JSON
+   * request body's schema, or on the component schema it is a `$ref` to.
+   *
+   * @param endpoint - the endpoint, whose request body may name the type.
+   * @param context - the build context, whose spec holds the component schemas.
+   * @returns the key's JSON pointer, or `null` when no name string is set.
+   */
+  locateParamsExtension(endpoint: IEndpoint, context: ISdkModelBuildContext): string | null {
+    const reference = this.findRequestBodySchema(endpoint)?.$ref;
+    const schemaPointer =
+      reference === undefined
+        ? this.specPointerService.format(endpoint.requestBody?.schemaLocation ?? [])
+        : reference.slice(reference.indexOf('#') + 1);
+    return this.readParamsExtension(endpoint, context) === null
+      ? null
+      : `${schemaPointer}/x-stainless-param`;
   }
 
   /** The JSON request body's schema, as written, its `$ref` into `requestBodies` followed. */

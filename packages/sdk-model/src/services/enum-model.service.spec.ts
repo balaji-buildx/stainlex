@@ -59,11 +59,14 @@ async function typeSchema(schema: IOpenApiSchema): Promise<ITypedSchema> {
     collector,
     reportedSchemaFindings: new Set(),
     modelNamesByReference: new Map(),
+    modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: true,
     sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
+    direction: null,
     casing: defaultCasing,
+    reservedTypeNames: [],
+    generatedTargets: ['typescript'],
   };
   const type = typeReferenceService.buildTypeReference(schema, context, [
     'components',
@@ -98,6 +101,25 @@ describe('EnumModelService', () => {
         { value: 1, name: 'one', description: 'The first.', deprecation: null },
         { value: 2, name: 'two', description: 'The second.', deprecation: 'Use 1.' },
       ],
+      namingOverrides: [],
+    });
+  });
+
+  it('ignores an x-stainless-renameMap, x-enum-descriptions or x-stainless-enum-deprecations of the wrong JSON kind, which the extension scan reports', async () => {
+    const { type } = await typeSchema({
+      type: 'string',
+      enum: ['a', 'b'],
+      'x-stainless-renameMap': 'abc',
+      'x-enum-descriptions': 'ab',
+      'x-stainless-enum-deprecations': 'ab',
+    });
+
+    expect(type).toMatchObject({
+      kind: TypeReferenceKind.enum,
+      members: [
+        { value: 'a', name: null, description: null, deprecation: null },
+        { value: 'b', name: null, description: null, deprecation: null },
+      ],
     });
   });
 
@@ -116,6 +138,7 @@ describe('EnumModelService', () => {
         value: 'only',
         isNullable: false,
         isNominal: false,
+        isAutoFilled: true,
       },
       findings: [],
     });
@@ -179,7 +202,13 @@ describe('EnumModelService', () => {
     const agreeing = await typeSchema({ type: 'string', const: 'a', enum: ['a'] });
 
     expect(mismatch).toEqual({
-      type: { kind: TypeReferenceKind.constant, value: 'a', isNullable: false, isNominal: false },
+      type: {
+        kind: TypeReferenceKind.constant,
+        value: 'a',
+        isNullable: false,
+        isNominal: false,
+        isAutoFilled: false,
+      },
       findings: [['Schema/ConstAndEnumMismatch', DiagnosticSeverity.warning]],
     });
     expect(agreeing.findings).toEqual([]);

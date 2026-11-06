@@ -13,15 +13,16 @@ import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
-import { CarriedExtensionService } from './carried-extension.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelAttributeService } from './model-attribute.service.js';
 import { ModelDeclarationService } from './model-declaration.service.js';
 import { ModelExtensionService } from './model-extension.service.js';
 import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
+import { ModelReferenceService } from './model-reference.service.js';
 import { NestedTypeNamingService } from './nested-type-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SchemaExtensionService } from './schema-extension.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
 import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
 
@@ -37,35 +38,42 @@ const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocum
 const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
-const modelAttributeService = new ModelAttributeService(
+const modelNamingService = new ModelNamingService();
+const schemaExtensionService = new SchemaExtensionService(
   schemaDiagnosticService,
   new TargetAttributeService(),
 );
+const modelAttributeService = new ModelAttributeService(
+  new TargetAttributeService(),
+  schemaExtensionService,
+);
 const modelDeclarationService = new ModelDeclarationService({
-  specPointerService: openapiModule.specPointerService,
-  transformTargetService: openapiModule.transformTargetService,
-  typeReferenceService,
-  modelNamingService: new ModelNamingService(),
-  modelAttributeService,
-  modelExtensionService: new ModelExtensionService(
+  modelReferenceService: new ModelReferenceService(
     openapiModule.specPointerService,
-    schemaDiagnosticService,
-    modelAttributeService,
-    new TargetAttributeService(),
+    openapiModule.transformTargetService,
+    openapiModule.referenceResolverService,
+    modelNamingService,
   ),
+  typeReferenceService,
+  modelNamingService,
+  modelAttributeService,
+  modelExtensionService: new ModelExtensionService({
+    specPointerService: openapiModule.specPointerService,
+    schemaDiagnosticService,
+    schemaExtensionService,
+    targetAttributeService: new TargetAttributeService(),
+    modelNamingService,
+  }),
   schemaDiagnosticService,
   keyPathService: new KeyPathService(),
 });
-const modelDefinitionService = new ModelDefinitionService(
-  openapiModule.specPointerService,
+const modelDefinitionService = new ModelDefinitionService({
+  specPointerService: openapiModule.specPointerService,
   typeReferenceService,
-  new NestedTypeNamingService(new ModelNamingService()),
-  new CarriedExtensionService(
-    openapiModule.specPointerService,
-    schemaDiagnosticService,
-    new TargetAttributeService(),
-  ),
-);
+  nestedTypeNamingService: new NestedTypeNamingService(new ModelNamingService()),
+  schemaExtensionService,
+  modelNamingService,
+});
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
 
 interface IResolveOutcome {
@@ -120,15 +128,18 @@ async function resolveModels(
     configDocument: document,
     keyOrder: configKeyOrderService.index(document.positions),
     casing: defaultCasing,
+    reservedTypeNames: [],
+    generatedTargets: ['typescript'],
   };
   const declaredModels = modelDeclarationService.resolveDeclaredModels(declarationContext);
   const definitions = modelDefinitionService.buildModelDefinitions(declaredModels, {
     ...declarationContext,
     modelNamesByReference: new Map<string, string>(),
+    modelNamesByDuplicatePointer: new Map<string, string>(),
     isVariantTitleFirst: false,
     sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
+    direction: null,
   });
   return { declaredModels, definitions, diagnostics: collector.list() };
 }
@@ -158,7 +169,7 @@ describe('ModelDefinitionService', () => {
     expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message])).toEqual([
       [
         'OAS/ReferenceNotFound',
-        "The reference '#/components/schemas/Ghost' points at nothing in this spec.",
+        "The reference '#/components/schemas/Ghost' points at nothing, or at the wrong kind of node, in this spec.",
       ],
     ]);
   });
@@ -181,7 +192,7 @@ describe('ModelDefinitionService', () => {
         excludedTargets,
       ]),
     ).toEqual([
-      ['Account', true, 'Use Ledger.', ['go']],
+      ['Account', true, { defaultMessage: 'Use Ledger.', byTarget: [] }, ['go']],
       [
         'LegacyAccount',
         false,
@@ -223,6 +234,48 @@ describe('ModelDefinitionService', () => {
     ]);
   });
 
+  it('reports a JMESPath value as Config/NotYetHonoured, not as a dangling reference, and leaves the model out', async () => {
+    const { declaredModels, diagnostics } = await resolveModels(
+      "      account: 'components.schemas.Account'\n",
+    );
+
+    expect(declaredModels).toEqual([]);
+    expect(diagnostics.map(({ code, severity, message }) => [code, severity, message])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        'error',
+        'The model accounts.account names its schema with the JMESPath query components.schemas.Account, which is not honoured yet (F7), so it is left out.',
+      ],
+    ]);
+  });
+
+  it('gives each of two models with equal schemas only the $refs to its own schema, with no Model/DuplicateDefinition', async () => {
+    const specPath = join(temporaryDirectory, 'equal-shapes.yaml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: Equal shapes, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Account: { type: object, properties: { id: { type: string } } }',
+        '    Ledger: { type: object, properties: { id: { type: string } } }',
+        '',
+      ].join('\n'),
+    );
+    const { declaredModels, diagnostics } = await resolveModels(
+      '      account: Account\n      ledger: Ledger\n',
+      specPath,
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect(declaredModels.map(({ name, reference }) => [name, reference])).toEqual([
+      ['Account', '#/components/schemas/Account'],
+      ['Ledger', '#/components/schemas/Ledger'],
+    ]);
+  });
+
   it('defines an alias as a re-export of its target, and reports an alias to no model as Model/NotFound', async () => {
     const { definitions, diagnostics } = await resolveModels(
       [
@@ -254,7 +307,7 @@ describe('ModelDefinitionService', () => {
       '  ledgers:\n    models:\n      account: Account\n',
     );
 
-    expect(definitions.map(({ resourceName }) => resourceName)).toEqual(['accounts']);
+    expect(definitions.map(({ resourcePath }) => resourcePath)).toEqual([['accounts']]);
     expect(diagnostics.map(({ code, message }) => [code, message])).toEqual([
       [
         'Model/DuplicateName',
@@ -297,15 +350,15 @@ describe('ModelDefinitionService', () => {
     const { definitions, diagnostics } = await resolveModels('      {}\n', specPath);
 
     expect(
-      definitions.map(({ name, resourceName, deprecation, isForced }) => [
+      definitions.map(({ name, resourcePath, deprecation, isForced }) => [
         name,
-        resourceName,
+        resourcePath,
         deprecation,
         isForced,
       ]),
     ).toEqual([
-      ['Card', 'accounts', 'Use Account.', false],
-      ['SharedThing', '$shared', null, true],
+      ['Card', ['accounts'], { defaultMessage: 'Use Account.', byTarget: [] }, false],
+      ['SharedThing', ['$shared'], null, true],
     ]);
     expect(diagnostics.map(({ code }) => code)).toEqual([
       'Model/XStainlessInvalid',
@@ -324,18 +377,20 @@ describe('ModelDefinitionService', () => {
       {
         name: 'AccountAlias',
         specPointer: '/components/schemas/AccountAlias',
-        resourceName: 'accounts',
+        resourcePath: ['accounts'],
         description: null,
         additionalProperties: null,
+        isClosed: false,
         composedModels: [],
         unmergedTypes: [],
+        objectConstraints: null,
         nonObjectType: null,
         aliasOf: null,
         deprecation: null,
         paramsModelName: null,
         excludedTargets: [],
         isForced: false,
-        hasArraySuffix: false,
+        isParamsForced: false,
         keepsGoParamsName: false,
         namingOverrides: [],
         properties: [
@@ -348,11 +403,15 @@ describe('ModelDefinitionService', () => {
               format: null,
               constraints: null,
               isNullable: false,
+              isRecursionCut: false,
             },
             isRequired: true,
             description: null,
             paginationPurpose: null,
+            excludedTargets: [],
+            deprecation: null,
             terraform: null,
+            isReadOnly: false,
           },
         ],
       },
@@ -366,9 +425,9 @@ describe('ModelDefinitionService', () => {
       '  ledgers:\n    models:\n      ledger_account: Account\n',
     );
 
-    expect(definitions.map((definition) => [definition.name, definition.resourceName])).toEqual([
-      ['Account', 'accounts'],
-      ['LedgerAccount', 'ledgers'],
+    expect(definitions.map((definition) => [definition.name, definition.resourcePath])).toEqual([
+      ['Account', ['accounts']],
+      ['LedgerAccount', ['ledgers']],
     ]);
   });
 
@@ -376,7 +435,7 @@ describe('ModelDefinitionService', () => {
     const { diagnostics } = await resolveModels("      odd: 'a~b/c'\n");
 
     expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
-      "The reference '#/components/schemas/a~0b~1c' points at nothing in this spec.",
+      "The reference '#/components/schemas/a~0b~1c' points at nothing, or at the wrong kind of node, in this spec.",
     ]);
   });
   it('f8-acceptance-4: x-stainless-skip [go] excludes the model for go only', async () => {
@@ -415,7 +474,46 @@ describe('ModelDefinitionService', () => {
     ]);
   });
 
-  it('checks the object form of x-stainless-model: a bad shape, an unknown key and a key not yet honoured', async () => {
+  it('reads a nested x-stainless-model path, and reports one through a sub-resource the config lacks', async () => {
+    const specPath = join(temporaryDirectory, 'x-stainless-model-nested.yaml');
+    writeFileSync(
+      specPath,
+      [
+        'openapi: 3.0.3',
+        'info: { title: Model API, version: 1.0.0 }',
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Card:',
+        '      x-stainless-model: accounts.ledgers.card',
+        '      type: object',
+        '      properties: { id: { type: string } }',
+        '    Lost:',
+        '      x-stainless-model: accounts.nowhere.lost',
+        '      type: object',
+        '      properties: { id: { type: boolean } }',
+        '',
+      ].join('\n'),
+    );
+
+    const { definitions, diagnostics } = await resolveModels(
+      '      {}\n',
+      specPath,
+      '    subresources:\n      ledgers:\n        models: {}\n',
+    );
+
+    expect(definitions.map(({ name, resourcePath }) => [name, resourcePath])).toEqual([
+      ['Card', ['accounts', 'ledgers']],
+    ]);
+    expect(diagnostics.map(({ code, message }) => [code, message])).toEqual([
+      [
+        'Model/XStainlessInvalid',
+        'x-stainless-model names the resource accounts.nowhere, which the config does not have.',
+      ],
+    ]);
+  });
+
+  it('checks the object form of x-stainless-model: a bad shape, an unknown key and a deduplicate entry that names no schema', async () => {
     const specPath = join(temporaryDirectory, 'x-stainless-model-object.yaml');
     writeFileSync(
       specPath,
@@ -442,7 +540,7 @@ describe('ModelDefinitionService', () => {
       ['Odd', []],
     ]);
     expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
-      ['Config/NotYetHonoured', '/components/schemas/Odd/x-stainless-model/deduplicate'],
+      ['Model/NotFound', '/components/schemas/Odd/x-stainless-model'],
       ['Model/XStainlessInvalidSyntax', '/components/schemas/Bad/x-stainless-model/skip'],
       ['Config/UndocumentedKey', '/components/schemas/Odd/x-stainless-model/colour'],
     ]);

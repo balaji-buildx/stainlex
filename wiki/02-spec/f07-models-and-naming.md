@@ -23,26 +23,66 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
 - **Declared models.** `resources.<r>.models.<name>` binds a name to one schema. Every method that uses
   the schema then shares that one type, instead of each getting its own inline copy.
   - The value is a schema string: `"#/components/schemas/Card"`, the bare `Card`, or a JSONPath/JMESPath
-    query that matches exactly one schema.
+    query that matches exactly one schema. Stainlex does not honour a JMESPath query yet: a value that
+    names no component schema and holds `.`, `[` or `|` is `Config/NotYetHonoured` (Error). How
+    Stainless tells a JMESPath value from a bare name is UNCONFIRMED (erratum 33-R3).
   - Alternatively, the value is a model object with `openapi_uri` (required), `deduplicate`,
     `force_generation` (default false), `force_params_generation`, `param_model`, `skip`, `only` and
     `deprecated`.
+  - `skip` and `only` resolve as a resource's and a method's do (F6, D47): `skip` wins over `only`, and
+    `Unsupported/SkipAndOnly` (Warning) is raised where both are set. The model's schema carries them too,
+    as `x-stainless-skip`, `x-stainless-model-skip` and `x-stainless-model-only`; the config's and the
+    schema's together give one inclusion, so a model whose config sets `only` and whose schema sets a
+    skip is excluded by the skip alone. How Stainless combines a config key with a schema extension is
+    UNCONFIRMED: stainlex adds the skips and intersects the `only` lists, then applies the one rule.
+    The warning is raised at each place that sets both keys (the config entry, the schema), or at the
+    config entry when each sets one. The same three extensions on a property or a union variant
+    exclude it from the listed targets. TypeScript omits an excluded property, body field or variant
+    from its types, params types and test values, and keeps one that only other targets skip (for
+    example Anthropic's `anyOf` variants skipped for `go` and `cli`). A union all of whose variants
+    TypeScript omits is refused as an unwritable shape (owner F7, M2); what Stainless writes then is
+    UNCONFIRMED.
+  - `deprecated` is a message or a per-language map; the map's `default` is the message of every
+    language it does not list, and a map with no `default` deprecates only the languages it lists
+    (UNCONFIRMED, D38). The config wins over the schema's `deprecated: true` and its
+    `x-stainless-deprecation-message`. The same schema keys deprecate a property and a union
+    variant. TypeScript writes `@deprecated <message>` on a deprecated property and a union variant
+    writes nothing, both observed in Anthropic's SDK ([TypeScript output observed](../03-stainless-reference/typescript-output-observed.md)).
+    The `@deprecated` form on a model is UNCONFIRMED: no model is observed deprecated, so stainlex
+    follows the property's form, with the `typescript` entry's message, else the default. Writing the
+    description before the tag on a model property is UNCONFIRMED too (M1b task 34).
   - `$shared` models are for types used across resources ([F6](f06-resources-and-methods.md)).
-  - Declaring a model fixes its name, so moving a schema between `$ref` and inline in the spec never
-    renames it.
+  - A declared model covers only the `$ref`s to its schema. An inline copy of the schema is an inline
+    type with its inferred name, unless the model's `deduplicate` lists it (erratum 33-R3(1), ruling
+    R8; Stainless's config reference).
 - **Alias models.** `type: alias, to: <resource>.<model>` re-exports a model under a second name, and
   the target may be in another resource. Targets that cannot express an alias raise their own code, such
   as `Java/UnsupportedAliasModel` (Error).
 - **Deduplication.**
   - `deduplicate` lists schemas that render as this model even when they are not `$ref`-identical.
+    Stainlex reads an entry as a reference (`#/components/schemas/LegacyAccount`, or the JSON pointer
+    of an inline copy) or as a bare schema name; both forms are UNCONFIRMED (ruling R9). The schema it
+    names renders as the model at every `$ref` to it and where it is written inline; a copy it does
+    not list keeps its own type. An entry is looked up without following a `$ref`. A JSONPath or
+    JMESPath entry, a schema entry whose node is itself a `$ref` (its fix names the target when the
+    target is a schema) and an alias's entry are `Config/NotYetHonoured` (Error); an entry that names
+    nothing, or a node that is not at a schema's place even when it is a `$ref`, is `Model/NotFound`
+    (Error); none of them is read (M1b task 36, ruling T36-a). An entry's fragment is
+    percent-decoded once (M1b final fix wave). Two models that cover one schema, by their own
+    reference or a `deduplicate` entry, are `Model/DuplicateDefinition`, and the first holds the
+    schema's uses.
   - `force_generation` emits a model no endpoint uses.
-  - `force_params_generation` does the same for the params form.
+  - `force_params_generation` does the same for the params form. It is read into the SDK model
+    (`isParamsForced`); no target writes a params form of a model yet, so TypeScript output does not
+    change (research follow-up 36-R1, M1b task 36).
   - `param_model: <resource>.<model>` links a response model to its params counterpart and generates
     conversion helpers.
 - **Recommendations, not silent sharing.**
   - A structurally repeated schema that is not declared raises `Model/Recommended` (Note).
-  - `settings.suggest_all_potential_models: true` widens the set of candidates reported. The exact
-    widening is UNCONFIRMED.
+  - `settings.suggest_all_potential_models: true` widens the set of candidates reported: every
+    schema that could be a model, not only repeated ones, still as a Note (erratum 36-R2). Stainlex
+    recommends each undeclared component schema that at least one method uses, where the default needs
+    three; which schemas Stainless counts as candidates is UNCONFIRMED (M1b task 36).
   - Name conflicts are diagnosed:
     - `Model/DuplicateName` (Error)
     - `Model/GeneratedNameClash` (Error)
@@ -54,7 +94,10 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
     - nested types under their parent
   - The exact Stainless derivation is UNCONFIRMED. It is observed in generated `api.md` files, e.g.
     `CompletionCreateParams`.
-  - `standalone_api: true` drops resource and ancestor prefixes from a resource's type names.
+  - `standalone_api: true` drops the ancestors' names from a resource's type names and keeps its own,
+    even under `use_namespace_in_type_names: true`, as Isaacus's `UniversalCreateParams` shows
+    (erratum 33-R3(3), ruling R16; UNCONFIRMED, since the config reference's Go example seems to
+    disagree).
   - `use_namespace_in_type_names` controls ancestor prefixes on params and unnamed response types.
   - When no name can be inferred, a placeholder is used and `Schema/CannotInferName` (Warning) is
     raised.
@@ -64,8 +107,18 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
     `Schema/DiscriminatedUnionVariantMissingProperty` (Warning).
   - `allOf` flattens into one object unless an entry is a `$ref` model, in which case that model is used
     for composition.
-  - Variant names come from `x-stainless-variantName`, then (from edition `2026-02-23`) the schema
-    `title`, then the ref name.
+  - Variant names come from the declared model's name, then `x-stainless-variantName`, then (from
+    edition `2026-02-23`) the schema `title`, then the components name, then `UnionVariant<n>` from 0
+    (the order is confirmed by the editions reference; the spelling of a derived name is UNCONFIRMED).
+    A title is PascalCased word by word, so `CustomerPOBox` is `CustomerPoBox`.
+  - A union variant that is an inline object is declared as a member of its parent's namespace, named
+    for the variant: `Parent.Card | Parent.Bank`, as openai-node's `Custom.Text | Custom.Grammar`. It
+    is not written in place (preflight ruling R13, erratum 27-R2). A variant that is a `$ref` is
+    written as its model or inline type. A union of string literals and the string primitive writes
+    the literals first and `(string & {})` last.
+  - Under normalizer V1 a variant that `$ref`s a union contributes that union's variants to the
+    enclosing union, and `Schema/NormalizerV1Difference` names V2, which keeps the reference. The
+    difference kind is `inconsistentSimplification`, pinned and UNCONFIRMED (M75).
   - Top-level `prefer_title_over_refnames: false` restores ref-name-first. The same key under
     `settings` is honoured too, with `Migration/AmbiguousPlacement` (Note), because the Stainless docs
     never stated its section; the top-level value wins if both are set.
@@ -102,15 +155,18 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
   never depends on traversal order or hash order.
 
 **Builder's rulings (M1a task 16, D38).** Each is UNCONFIRMED until a Stainless source settles it.
-- Moving a schema between `$ref` and inline never renames it: an inline object schema equal to a declared
-  model's schema (same JSON, key order aside) is that model.
+- ~~Moving a schema between `$ref` and inline never renames it.~~ Superseded by erratum 33-R3(1): a
+  model covers only `$ref`s to its schema (M14 superseded; `deduplicate` lists copies, M1b task 36).
 - Without `use_namespace_in_type_names: true`, only a resource's own name prefixes its inferred types, as in
   Anthropic's `BatchCreateParams` for `messages.batches`.
 - A `Name/Collision` fallback appends the next free number from 2 (`AccountCreateParams2`).
 - The `Schema/CannotInferName` placeholder is `Unnamed<Role>` (`UnnamedParams`, `UnnamedResponse`).
 - A nested type is named for the property that holds it, under its parent (`AccountCreateParams.Address` in
   TypeScript); an array property's item is named for the property's singular (`scopes` gives `Scope`, as
-  OpenAI's `ChatCompletion.Choice`). A map, an object in a union and an array response's item stay inline.
+  OpenAI's `ChatCompletion.Choice`). A map stays inline. An array response's inline item is
+  `<Response>Item`, a member of the response type (Cloudflare's
+  `ScanBulkCreateResponse.ScanBulkCreateResponseItem`; erratum 33-R3(2), superseding M30 in part), and
+  an inline object in a union is a member named for its variant (erratum 27-R2).
 - A nested name a sibling or an ancestor already has gets the same numbered fallback, with `Name/Collision`
   (`scope` and `scopes` give `Scope` and `Scope2`; an `address` inside model `Address` gives `Address2`).
   So does a nested name equal to a global type the writer names in members (TypeScript's `Array`, `Record`).
@@ -166,7 +222,11 @@ source settles it.
 **Acceptance**
 1. Declaring `accounts.models.account: Account` makes `retrieve`, `create` and `list` all return the
    same `Account` type in every target.
-2. Inlining `Account` in the spec, with no config change, produces byte-identical output.
+2. A declared model covers only `$ref`s to its schema: inlining `Account` in the spec, with no config
+   change, gives each inline copy its inferred name (`AccountRetrieveResponse`, and
+   `AccountListResponse.AccountListResponseItem` for the list's item). Listing a copy in the model's
+   `deduplicate` renders it as `Account` again (M1b task 36). This replaces
+   "byte-identical output", which rested on ruling M14 (erratum 33-R3(1)).
 3. `custom_casings: {acme: {pascal: ACME}}` renders `AcmeClient` as `ACMEClient`.
 4. A union whose variants carry `title: Card` and `title: Bank` gets variants named `Card` and `Bank`
    under edition `2026-02-23`, and the ref names under `prefer_title_over_refnames: false`.
@@ -180,18 +240,89 @@ source settles it.
 **M1a status** (2026-11-02, `in-progress`). M1a tasks 15–17 built the type references (primitives,
 objects, arrays, unions, enums and constants), declared, shared, alias and `x-stainless-model` models,
 inferred and nested names, `custom_casings`, title versus ref naming, and normalizers V1 and V2.
-Acceptance 1–4 pass as tests named `f7-acceptance-N`, and so does acceptance 5's synthetic half. The
+Acceptance 1, 3 and 4 pass as tests named `f7-acceptance-N`, and so does acceptance 5's synthetic
+half. Both halves of acceptance 2 pass as `f7-acceptance-2` tests: the inferred names since M1b task
+33, and `deduplicate` listing the three inline copies since M1b task 36. The
 synthetic fixture builds with its `stainless.buildable.yml`; its `stainless.yml` also binds shapes
 TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
 - acceptance 5's parity half, Anthropic's `api.md` names (`surface.api-md-type-names`, M1b);
-- in TypeScript, unions and enums ([F21](f21-typescript.md)), properties beside
-  `additionalProperties` (D41) and the `x-stainless-naming` override, all M1b; until then the writer
-  refuses each with `Unsupported/NotYetWritten`;
-- models declared under a subresource, refused with `Config/NotYetHonoured` (rulings M41 and M43:
-  11 of the 17 real configs declare them, so M1b must read them);
+- in TypeScript, unions and enums ([F21](f21-typescript.md)) and properties beside
+  `additionalProperties` (D41), M1b; until then the writer refuses each with
+  `Unsupported/NotYetWritten`. M1b task 33 honours a declared model's `x-stainless-naming`
+  `typescript` `type_name`, which renames the model at every use; any other TypeScript override is
+  refused until M2. The `type_name` is PascalCased with the SDK's casing, as every type name is,
+  so `custom_casings` and the initialisms win (`api` is `API`; UNCONFIRMED, M76 and Q14, "config
+  wins"). Within one word only the first letter is re-cased (`iOSDevice` is `IOSDevice`);
+- models declared under a subresource are read (M1b task 31, superseding rulings M41 and M43), at any
+  depth, named by their config key with no ancestor prefix. Only `<resource>.<model>` is cited for an
+  alias `to`, a `param_model` and an `x-stainless-model` path: `$resource.$model` for `to` and
+  `param_model` in the [config reference for resources](../03-stainless-reference/config-reference-resources.md),
+  and a dotted `resource.model` for `x-stainless-model` in the
+  [extensions reference](../03-stainless-reference/openapi-extensions.md), each citing its Stainless
+  page with its retrieval date. The nested spelling `<resource>.<subresource>.<model>` that stainlex
+  accepts for all three appears in neither, so it is UNCONFIRMED (D38, ruling T31-a/b);
 - the four V1/V2 differences that no source pins yet (task 17's rulings above).
+
+**M1b status** (2026-11-04, task 48, `in-progress`, ruling M74). All five acceptance criteria pass, acceptance 5 the two
+ways M1 checks it (phase 1 plan errata): its parity half passes as the parity case `surface.api-md-type-names` (task 45), and the
+synthetic fixture now builds from its own `stainless.yml`: task 48 removed `stainless.buildable.yml`
+(ruling R28). M1b wrote in TypeScript what the M1a note left: enums and unions (tasks 26 and 27),
+properties beside `additionalProperties` (task 30), models under sub-resources (task 31), a declared
+model's `type_name` (task 33), deprecation and target inclusion (tasks 34 and 35), and `deduplicate`
+(task 36). A declared model whose schema collapses to another declared model (a lone `allOf` part, or
+an `anyOf` of the model and `null`) is written as a type alias of it, `export type OnlyCard = Card`
+(task 48; UNCONFIRMED, D38, [Q33](../06-decisions/open-questions.md)). What holds F7 at `in-progress`, each owned by F7 for M2
+([pending work](../05-roadmap/pending-work.md) §2):
+- the TypeScript naming overrides other than a declared model's `type_name` (`namingOverride`);
+- a union all of whose variants TypeScript omits (`emptyUnion`);
+- `param_model`'s conversion helpers: TypeScript swaps in the params model at request positions
+  (task 29) but writes no helper, and no TypeScript form is observed
+  ([Q29](../06-decisions/open-questions.md));
+- a params form for `force_params_generation`, which is read and writes nothing (36-R1).
+
+The four V1/V2 differences no source pins stay as task 17 ruled (Q11, M75).
+
+**M1b close, review** (2026-11-04, task 48 fix round 1). The alias form for a lone `allOf` part is a
+choice for the user ([Q33](../06-decisions/open-questions.md)): an `allOf` with a model entry is
+observed as `interface X extends Model`, so `interface OnlyCard extends Card {}` is the other
+candidate. An `anyOf` of a model and `null` stays `Card | null`. Two declared models whose aliases lead
+back to each other are refused as `aliasCycle`, owner F21 (M2).
 
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F3](f03-editions.md), [F5](f05-openapi-transforms.md)
 **Applies:** [P2, P3, P6, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-05 (D2, T2 and fix rounds 1 and 2): keywords beside a lone `allOf`.** The scalar keywords
+beside a lone `allOf` entry apply to the entry's type, the strictest of each bound winning
+(`mergeStrictestConstraints`, the one copy of that rule). A `pattern` or `format` beside an entry that
+has a different one, and a scalar keyword beside a declared model or shared type, are not applied and
+raise the stainlex-only Warning `Schema/SiblingKeywordNotApplied` ([F4](f04-diagnostics.md), owner F7).
+A `required` beside a lone `allOf` of a declared model leaves a declared model that is that `allOf`
+the alias of D56 (`type X = Model`, `type X = Model | null` when nullable, `aliasCycle` as before); only
+its generated test values fill the required names. All are stainlex's own readings, UNCONFIRMED
+against Stainless.
+
+**2026-11-05 (D3, T8a and D2-e): union exclusivity and required-only alternatives.** A union carries
+`isExclusive`: `true` for a `oneOf`, `false` for an `anyOf`. A union normalizer V1 merges a `$ref`'d
+union into is exclusive when either union is, the stricter reading, so a value that satisfies it
+satisfies the spec as written. A `oneOf` or `anyOf` whose every entry is an untyped `{required: [...]}`
+(no `type`), beside an object's fields or as an `allOf` entry, adds no union part: the object keeps
+its properties and its type has no `& (unknown | unknown)`; the sets are carried as
+`objectConstraints.requiredAlternatives` (T5). An entry with `type: object` is still typed as an object
+variant and merged, so no written type changes. Both are stainlex's own readings, UNCONFIRMED against
+Stainless. The types change no written output; before D2-e such an object blocked the target as an
+`unsatisfiableComposition`.
+
+**2026-11-05 (D3 fix round 1, I3): closed objects.** An object type and a model definition carry
+`isClosed`: `true` when `additionalProperties: false` is on its own schema or on an `allOf` entry merged
+into it. Such an entry closes the object to its own names, so at least to the names `properties`
+lists, which is the reading a test value is judged by. No written type changes. Stainlex's own reading,
+UNCONFIRMED against Stainless; the name `isClosed` is provisional.
+
+**2026-11-06 (D5, T18; user ruling 2026-11-06): fields beside `type: string`.** A schema with `type: string`
+that also lists `properties` or `additionalProperties` follows its `type`: it is typed, sent and tested
+as a string, never as an object. Each ignored keyword raises the stainlex-only Warning
+`Schema/KeywordIgnoredForType` ([F4](f04-diagnostics.md)), naming the keyword and the type. The benchmark
+has one such schema (load-balancer pools `PATCH`). Other keyword and type pairs are not checked: no evidence
+for them. The rule is stainlex's own, UNCONFIRMED against Stainless.

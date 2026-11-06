@@ -8,10 +8,13 @@ import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import { EnumModelService } from './enum-model.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { NormalizerService } from './normalizer.service.js';
+import { ObjectConstraintService } from './object-constraint.service.js';
 import { ObjectModelService } from './object-model.service.js';
 import { PrimitiveModelService } from './primitive-model.service.js';
 import { PropertyExtensionService } from './property-extension.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SchemaExtensionService } from './schema-extension.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
 import { TypeReferenceService } from './type-reference.service.js';
 import { UnionModelService } from './union-model.service.js';
 
@@ -25,13 +28,25 @@ import { UnionModelService } from './union-model.service.js';
 export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeReferenceService {
   const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
   const modelNamingService = new ModelNamingService();
-  const unionModelService = new UnionModelService(modelNamingService, schemaDiagnosticService);
+  const schemaExtensionService = new SchemaExtensionService(
+    schemaDiagnosticService,
+    new TargetAttributeService(),
+  );
+  const objectConstraintService = new ObjectConstraintService(
+    openapiModule.referenceResolverService,
+  );
+  const unionModelService = new UnionModelService(
+    modelNamingService,
+    schemaDiagnosticService,
+    schemaExtensionService,
+  );
   const normalizerService = new NormalizerService({
     editionService: createConfigModule(createSourcePositionsModule().yamlSourceService)
       .editionService,
     specPointerService: openapiModule.specPointerService,
     referenceResolverService: openapiModule.referenceResolverService,
     schemaDiagnosticService,
+    schemaExtensionService,
     modelNamingService,
     unionModelService,
   });
@@ -39,15 +54,18 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     referenceResolverService: openapiModule.referenceResolverService,
     specPointerService: openapiModule.specPointerService,
     schemaDiagnosticService,
+    schemaExtensionService,
     enumModelService: new EnumModelService(schemaDiagnosticService),
     unionModelService,
     objectModelService: new ObjectModelService(
       schemaDiagnosticService,
       normalizerService,
-      new PropertyExtensionService(schemaDiagnosticService),
+      new PropertyExtensionService(schemaDiagnosticService, schemaExtensionService),
+      objectConstraintService,
     ),
     normalizerService,
     primitiveModelService: new PrimitiveModelService(schemaDiagnosticService),
+    objectConstraintService,
   });
 }
 

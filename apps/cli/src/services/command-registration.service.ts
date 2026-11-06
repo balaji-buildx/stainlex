@@ -6,6 +6,7 @@ import { laterPhaseCommands } from '../constants/later-phase-commands.constant.j
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-available.exception.js';
+import type { IBuildCommandOptions } from '../interfaces/i-build-command-options.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { ILintCommandOptions } from '../interfaces/i-lint-command-options.js';
@@ -20,7 +21,8 @@ import type { ExitCodeService } from './exit-code.service.js';
  * code on the run.
  *
  * @remarks
- * - `build` and `lint` run the pipeline and print the outcome; `lint --watch` prints one outcome
+ * - `build` and `lint` run the pipeline and print the outcome (`build --skip-tests` skips each
+ *   SDK's test step only); `lint --watch` prints one outcome
  *   per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
  *   `schema` prints the config schema and `schema --result` the `--format json` result schema;
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
@@ -50,8 +52,15 @@ export class CommandRegistrationService {
     program
       .command('build')
       .description('Build every enabled target and run its checks.')
-      .action((_options, command: Command) =>
-        this.runPipeline(commandRun, command, (request) => stainlexCore.build(request)),
+      .option(
+        '--skip-tests',
+        "skip the SDK's tests after generation (the type-check still runs)",
+        false,
+      )
+      .action((options: IBuildCommandOptions, command: Command) =>
+        this.runPipeline(commandRun, command, (request) =>
+          stainlexCore.build({ ...request, isTestStepSkipped: options.skipTests }),
+        ),
       );
     program
       .command('lint')
@@ -225,6 +234,7 @@ export class CommandRegistrationService {
       isVerbose: options.verbose,
       allowRemoteRefs: options.allowRemoteRefs,
       failOn: options.failOn,
+      isTestStepSkipped: false,
     };
   }
 }

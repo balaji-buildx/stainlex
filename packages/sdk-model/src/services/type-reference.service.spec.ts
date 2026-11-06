@@ -31,6 +31,7 @@ const unknownType = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 const stringType = {
   kind: TypeReferenceKind.primitive,
@@ -38,10 +39,17 @@ const stringType = {
   format: null,
   constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 
 /** A property's carried extensions when its schema sets none. */
-const carriedNone = { paginationPurpose: null, terraform: null };
+const carriedNone = {
+  paginationPurpose: null,
+  deprecation: null,
+  excludedTargets: [],
+  terraform: null,
+  isReadOnly: false,
+};
 
 /**
  * Loads a spec fixture into a schema context with the given declared models.
@@ -73,11 +81,14 @@ async function loadContext(
     collector,
     reportedSchemaFindings: new Set(),
     modelNamesByReference,
+    modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: false,
     sharedTypes: null,
-    modelNamesByShape: new Map<string, string>(),
     ownModelPointer: null,
+    direction: null,
     casing: defaultCasing,
+    reservedTypeNames: [],
+    generatedTargets: ['typescript'],
   };
 }
 
@@ -94,7 +105,12 @@ describe('TypeReferenceService', () => {
         context,
         [],
       ),
-    ).toEqual({ kind: TypeReferenceKind.model, name: 'Account', isNullable: false });
+    ).toEqual({
+      kind: TypeReferenceKind.model,
+      name: 'Account',
+      isNullable: false,
+      isEmptyObject: false,
+    });
   });
 
   it('an undeclared reference expands inline, keeping nullability and required', async () => {
@@ -111,8 +127,10 @@ describe('TypeReferenceService', () => {
       isNullable: false,
       nestedName: null,
       additionalProperties: null,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [],
+      objectConstraints: null,
       isEmptyObject: false,
       properties: [
         {
@@ -140,6 +158,8 @@ describe('TypeReferenceService', () => {
           ...carriedNone,
         },
       ],
+      namingOverrides: [],
+      hasArraySuffix: false,
     });
   });
 
@@ -158,6 +178,7 @@ describe('TypeReferenceService', () => {
       minItems: null,
       maxItems: null,
       items: { ...stringType, primitive: PrimitiveKind.integer },
+      namingOverrides: [],
     });
   });
 
@@ -182,19 +203,23 @@ describe('TypeReferenceService', () => {
       isNullable: false,
       nestedName: null,
       additionalProperties: null,
+      isClosed: false,
       composedModels: [],
       unmergedTypes: [],
+      objectConstraints: null,
       isEmptyObject: false,
       properties: [
         {
           wireName: 'next',
           specPointer: '/components/schemas/Node/properties/next',
-          type: unknownType,
+          type: { ...unknownType, isRecursionCut: true },
           isRequired: false,
           description: null,
           ...carriedNone,
         },
       ],
+      namingOverrides: [],
+      hasArraySuffix: false,
     });
     expect(context.collector.list().map(({ code, severity }) => [code, severity])).toEqual([
       ['Schema/RecursiveMustBeModel', DiagnosticSeverity.error],
@@ -213,7 +238,12 @@ describe('TypeReferenceService', () => {
         context,
         [],
       ),
-    ).toEqual({ kind: TypeReferenceKind.model, name: 'Account', isNullable: false });
+    ).toEqual({
+      kind: TypeReferenceKind.model,
+      name: 'Account',
+      isNullable: false,
+      isEmptyObject: false,
+    });
     expect(context.collector.list()).toEqual([]);
   });
 
@@ -232,7 +262,7 @@ describe('TypeReferenceService', () => {
     ).toEqual([
       [
         'OAS/ReferenceNotFound',
-        "The reference '#/components/schemas/Nope' points at nothing in this spec.",
+        "The reference '#/components/schemas/Nope' points at nothing, or at the wrong kind of node, in this spec.",
       ],
     ]);
   });
@@ -305,7 +335,12 @@ describe('TypeReferenceService', () => {
         context,
         [],
       ),
-    ).toEqual({ kind: TypeReferenceKind.model, name: 'ModelCapabilities', isNullable: true });
+    ).toEqual({
+      kind: TypeReferenceKind.model,
+      name: 'ModelCapabilities',
+      isNullable: true,
+      isEmptyObject: false,
+    });
   });
 
   it('additionalProperties types the extra properties; true is unknown and false is none', async () => {
@@ -340,6 +375,51 @@ describe('TypeReferenceService', () => {
       ),
     ).toMatchObject({ additionalProperties: unknownType });
     expect(context.collector.list()).toEqual([]);
+  });
+
+  it('type: string with properties follows type: a string, with Schema/KeywordIgnoredForType (T18)', async () => {
+    const context = await loadContext('sdk-model/shapes/openapi.yml');
+
+    const type = typeReferenceService.buildTypeReference(
+      { type: 'string', properties: { email: { type: 'string' } } },
+      context,
+      ['components', 'schemas', 'ModelInfo'],
+    );
+
+    expect(type).toEqual(stringType);
+    expect(
+      context.collector.list().map(({ code, severity, message }) => [code, severity, message]),
+    ).toEqual([
+      [
+        'Schema/KeywordIgnoredForType',
+        DiagnosticSeverity.warning,
+        "`properties` is ignored because the schema's type is `string`.",
+      ],
+    ]);
+  });
+
+  it('raises one Schema/KeywordIgnoredForType per ignored keyword (T18, I1)', async () => {
+    const context = await loadContext('sdk-model/shapes/openapi.yml');
+
+    typeReferenceService.buildTypeReference(
+      { type: 'string', properties: { email: { type: 'string' } }, additionalProperties: false },
+      context,
+      ['components', 'schemas', 'ModelInfo'],
+    );
+
+    expect(context.collector.list().map(({ code, message }) => [code, message])).toEqual(
+      expect.arrayContaining([
+        [
+          'Schema/KeywordIgnoredForType',
+          "`properties` is ignored because the schema's type is `string`.",
+        ],
+        [
+          'Schema/KeywordIgnoredForType',
+          "`additionalProperties` is ignored because the schema's type is `string`.",
+        ],
+      ]),
+    );
+    expect(context.collector.list()).toHaveLength(2);
   });
 
   it('a 3.0 exclusiveMinimum: true makes minimum exclusive', async () => {

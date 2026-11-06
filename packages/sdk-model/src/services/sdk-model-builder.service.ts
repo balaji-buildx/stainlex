@@ -5,12 +5,15 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
+import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
+import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -49,9 +52,8 @@ export class SdkModelBuilderService {
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
     const { spec, configDocument, config } = source;
-    const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
-    const endpoints = endpointAccountingService.listEndpoints(spec);
+    const endpoints = this.parts.endpointAccountingService.listEndpoints(spec, collector);
     const declarationContext: IModelDeclarationContext = {
       spec,
       collector,
@@ -70,9 +72,9 @@ export class SdkModelBuilderService {
         endpoints,
       ),
     };
-    const { resources, clientMethods } = this.parts.resourceTreeService.buildTree(context);
-    this.parts.modelRecommendationService.recommend(resources, context);
-    const boundEndpointKeys = this.collectBoundEndpointKeys(resources, clientMethods);
+    const tree = this.parts.resourceTreeService.buildTree(context);
+    this.parts.modelRecommendationService.recommend(tree.resources, context);
+    const boundEndpointKeys = this.collectBoundEndpointKeys(tree.resources, tree.clientMethods);
     this.parts.extensionScanService.scan(
       spec,
       {
@@ -84,24 +86,53 @@ export class SdkModelBuilderService {
       },
       collector,
     );
-    const client = this.parts.clientModelService.buildClient(context, clientMethods);
-    const models = modelDefinitionService.buildModelDefinitions(declaredModels, context);
+    const client = this.buildClientModel(source, context, tree.clientMethods);
+    const declaredDefinitions = this.parts.modelDefinitionService.buildModelDefinitions(
+      declaredModels,
+      context,
+    );
     const configuredEndpointCount = this.countConfiguredEndpoints(
       endpoints,
       boundEndpointKeys,
       context,
     );
+    const paged = this.buildPagedModels(tree, client, declaredDefinitions, context);
     return {
-      client,
-      resources,
-      models: [...models, ...modelDefinitionService.buildSharedModelDefinitions(context)],
+      ...paged,
       casing: context.casing,
       packageConstants: this.buildPackageConstants(context),
       configuredEndpointCount,
-      specHash: inputHashService.hashSpecSources(spec.sourceFiles),
-      configHash: inputHashService.md5Hex(configDocument.rawBytes),
-      ...this.buildArtefactFields(resources, clientMethods, context, source),
+      specHash: this.parts.inputHashService.hashSpecSources(spec.sourceFiles),
+      configHash: this.parts.inputHashService.md5Hex(configDocument.rawBytes),
+      ...this.buildArtefactFields(paged.resources, paged.client.methods, context, source),
     };
+  }
+
+  /**
+   * Defines the `$shared` models after the others, then reads the pagination schemes and pages the
+   * methods by them (F13): paging waits for every model, because a page's fields may sit on one.
+   *
+   * @returns every model, the client and the resources with each method's page set, and the
+   *   schemes.
+   */
+  private buildPagedModels(
+    tree: IResourceTree,
+    client: IClientModel,
+    declaredDefinitions: readonly IModelDefinition[],
+    context: ISdkModelBuildContext,
+  ): Pick<ISdkModel, 'models' | 'client' | 'resources' | 'paginationSchemes'> {
+    const models = [
+      ...declaredDefinitions,
+      ...this.parts.modelDefinitionService.buildSharedModelDefinitions(context),
+    ];
+    const paginationSchemes = this.parts.paginationSchemeService.buildSchemes(context);
+    const { resources, clientMethods } = this.parts.paginationService.paginateTree(
+      tree,
+      paginationSchemes,
+      models,
+      context,
+    );
+    return { models, client: { ...client, methods: clientMethods }, resources, paginationSchemes };
   }
 
   /**
@@ -137,9 +168,17 @@ export class SdkModelBuilderService {
   }
 
   /**
-   * Builds the context the type-building steps share: the declared models by reference and by
-   * shape (the first in source order holding each), the variant-naming order, and under normalizer
-   * V2 the registry of shared types (D34), which shares the claimed type names.
+   * Builds the context the type-building steps share: the declared models by reference (the first
+   * in source order holding each), the variant-naming order, and under normalizer V2 the registry of
+   * shared types (D34), which shares the claimed type names.
+   *
+   * @remarks
+   * A declared model covers only the `$ref`s to its schema and the schemas its `deduplicate` lists:
+   * an inline copy it does not list is not that model (erratum 33-R3(1), ruling R8, superseding
+   * M14). The spec loader keeps `$ref`s as written, so matching on reference identity sees every use
+   * the spec shares. Each model's own reference comes before its `deduplicate` entries, and the first
+   * model in source order to cover a reference holds it. Only the `deduplicate` entries are also
+   * keyed by pointer, for a listed schema written inline.
    */
   private createContext(
     source: ISdkModelSource,
@@ -147,8 +186,14 @@ export class SdkModelBuilderService {
     declaredModels: readonly IDeclaredModel[],
     endpoints: readonly IEndpoint[],
   ): Omit<ISdkModelBuildContext, 'specMethodDeclarations'> {
-    const modelsWithSchema = declaredModels.flatMap(({ name, reference, schema }) =>
-      reference === null || schema === null ? [] : [{ name, reference, schema }],
+    const referencedModels = declaredModels.flatMap(
+      ({ name, reference, schema, duplicateReferences }) => [
+        ...(reference === null || schema === null ? [] : [{ name, reference }]),
+        ...duplicateReferences.map((duplicateReference) => ({
+          name,
+          reference: duplicateReference,
+        })),
+      ],
     );
     const firstOf = <TKey>(entries: ReadonlyArray<[TKey, string]>): Map<TKey, string> =>
       new Map([...entries].reverse());
@@ -157,17 +202,18 @@ export class SdkModelBuilderService {
     return {
       ...declarationContext,
       modelNamesByReference: firstOf(
-        modelsWithSchema.map(({ name, reference }) => [reference, name]),
+        referencedModels.map(({ name, reference }) => [reference, name]),
       ),
-      modelNamesByShape: firstOf(
-        modelsWithSchema
-          .filter(({ schema }) => schema.properties !== undefined)
-          .map(({ name, schema }) => [
-            this.parts.typeReferenceService.fingerprintSchema(schema),
+      modelNamesByDuplicatePointer: firstOf(
+        declaredModels.flatMap(({ name, duplicateReferences }) =>
+          duplicateReferences.map((reference): [string, string] => [
+            reference.slice('#'.length),
             name,
           ]),
+        ),
       ),
       ownModelPointer: null,
+      direction: null,
       isVariantTitleFirst: this.parts.editionService.isSwitchOn(
         EditionSwitch.unionVariantNameFromTitle,
         source.editions,
@@ -180,6 +226,8 @@ export class SdkModelBuilderService {
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
       declaredModelNames,
       claimedTypeNames,
+      reservedTypeNames: source.reservedTypeNames,
+      generatedTargets: source.extensionScanTargets.generatedTargets,
     };
   }
 
@@ -226,6 +274,29 @@ export class SdkModelBuilderService {
     };
     context.collector.add(diagnostic);
     throw new PipelineStoppedException(diagnostic);
+  }
+
+  /**
+   * Builds the client model, with whether the config's edition turns per-endpoint security on
+   * (F11 target contract 5), and refuses the client-wide `query_settings` that are not the
+   * defaults (F19).
+   */
+  private buildClientModel(
+    source: ISdkModelSource,
+    context: ISdkModelBuildContext,
+    clientMethods: readonly IMethodModel[],
+  ): IClientModel {
+    this.parts.parameterSerialisationService.reportRefusedQuerySettings(context);
+    return this.parts.clientModelService.buildClient(
+      context,
+      clientMethods,
+      this.parts.editionService.isSwitchOn(
+        EditionSwitch.perEndpointSecurity,
+        source.editions,
+        source.config,
+        null,
+      ),
+    );
   }
 
   /**

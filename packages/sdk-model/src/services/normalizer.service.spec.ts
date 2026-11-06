@@ -17,6 +17,8 @@ import type { TypeReference } from '../interfaces/i-type-reference.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { NormalizerService } from './normalizer.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SchemaExtensionService } from './schema-extension.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 import { UnionModelService } from './union-model.service.js';
 
@@ -29,13 +31,22 @@ const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const modelNamingService = new ModelNamingService();
+const schemaExtensionService = new SchemaExtensionService(
+  schemaDiagnosticService,
+  new TargetAttributeService(),
+);
 const normalizerService = new NormalizerService({
   editionService: configModule.editionService,
   specPointerService: openapiModule.specPointerService,
   referenceResolverService: openapiModule.referenceResolverService,
   schemaDiagnosticService,
+  schemaExtensionService,
   modelNamingService,
-  unionModelService: new UnionModelService(modelNamingService, schemaDiagnosticService),
+  unionModelService: new UnionModelService(
+    modelNamingService,
+    schemaDiagnosticService,
+    schemaExtensionService,
+  ),
 });
 const organization = { name: 'normalizer' };
 
@@ -177,7 +188,7 @@ describe('NormalizerService.isV2', () => {
 });
 
 describe('normalizerDifferences', () => {
-  it('lists the six documented v1 bugs, two of them pinned', () => {
+  it('lists the six documented v1 bugs, three of them pinned', () => {
     expect(normalizerDifferences.map(({ kind }) => kind)).toEqual([
       NormalizerDifferenceKind.changedMeaning,
       NormalizerDifferenceKind.inconsistentSimplification,
@@ -189,6 +200,7 @@ describe('normalizerDifferences', () => {
     expect(
       normalizerDifferences.filter(({ isPinned }) => isPinned).map(({ kind }) => kind),
     ).toEqual([
+      NormalizerDifferenceKind.inconsistentSimplification,
       NormalizerDifferenceKind.duplicatedInlinedTypes,
       NormalizerDifferenceKind.genericMetadataWins,
     ]);
@@ -196,6 +208,55 @@ describe('normalizerDifferences', () => {
 });
 
 describe('duplicatedInlinedTypes', () => {
+  it('shares no type for a $ref’d type: string schema that lists properties, a string under both (T18, M6)', async () => {
+    const specYaml = [
+      'openapi: 3.0.3',
+      'info: { title: Notes, version: 1.0.0 }',
+      'paths:',
+      '  /notes:',
+      '    post:',
+      '      requestBody:',
+      '        content:',
+      '          application/json:',
+      '            schema:',
+      '              type: object',
+      "              properties: { first: { $ref: '#/components/schemas/Note' }, second: { $ref: '#/components/schemas/Note' } }",
+      "      responses: { '204': { description: Done. } }",
+      'components:',
+      '  schemas:',
+      '    Note: { type: string, properties: { text: { type: string } } }',
+      '',
+    ].join('\n');
+    const configYaml = (normalizer: string): string =>
+      [
+        'edition: 2026-05-06',
+        `settings: { normalizer: ${normalizer} }`,
+        'organization: { name: notes }',
+        'environments: { production: https://api.notes.example }',
+        'resources:',
+        '  notes:',
+        '    methods:',
+        '      create: post /notes',
+        'targets:',
+        '  typescript: { package_name: notes }',
+        '',
+      ].join('\n');
+
+    const [v1, v2] = await Promise.all([
+      buildInlineSdkModel(specYaml, configYaml('v1')),
+      buildInlineSdkModel(specYaml, configYaml('v2')),
+    ]);
+
+    expect(v1.diagnostics.filter(({ code }) => code === 'Schema/NormalizerV1Difference')).toEqual(
+      [],
+    );
+    expect(v2.model.models.map(({ name }) => name)).toEqual([]);
+    expect(v2.model.resources[0]?.methods[0]?.parameters.map(({ type }) => type.kind)).toEqual([
+      TypeReferenceKind.primitive,
+      TypeReferenceKind.primitive,
+    ]);
+  });
+
   it('v1 raises Schema/NormalizerV1Difference at both uses of a $ref’d non-model schema and inlines each', async () => {
     const { model, diagnostics } = await buildFixture('normalizer-v1.stainless.yml');
 
@@ -223,12 +284,17 @@ describe('duplicatedInlinedTypes', () => {
   it('v2 shares one type for both uses, declared once with the schema’s name', async () => {
     const { model, diagnostics } = await buildFixture('normalizer-v2.stainless.yml');
 
-    const shared = { kind: TypeReferenceKind.model, name: 'Address', isNullable: false };
+    const shared = {
+      kind: TypeReferenceKind.model,
+      name: 'Address',
+      isNullable: false,
+      isEmptyObject: false,
+    };
     expect(findProperty(findModel(model, 'Customer'), 'shipping_address').type).toEqual(shared);
     expect(findBillingAddressType(model)).toEqual(shared);
     const address = findModel(model, 'Address');
     expect(address).toMatchObject({
-      resourceName: '$shared',
+      resourcePath: ['$shared'],
       description: 'A postal address.',
     });
     expect(address.properties.map(({ wireName }) => wireName)).toEqual(['line1', 'city']);
@@ -268,6 +334,7 @@ describe('duplicatedInlinedTypes', () => {
         kind: TypeReferenceKind.model,
         name: 'Address',
         isNullable: false,
+        isEmptyObject: false,
       });
       expect(listDifferencePointers(diagnostics)).toEqual([]);
     }

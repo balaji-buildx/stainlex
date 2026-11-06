@@ -28,9 +28,9 @@ import type { IExtensionScanTargets } from '../interfaces/i-extension-scan-targe
 import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
-import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
 import { ExtensionValueService } from './extension-value.service.js';
+import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
@@ -106,9 +106,10 @@ async function scan(
           keyPathService,
           new EndpointShapeService(
             specPointerService,
+            openapiModule.referenceResolverService,
             new SchemaDiagnosticService(specPointerService),
           ),
-        ).listEndpoints(spec);
+        ).listEndpoints(spec, collector);
   const writtenModels =
     options.writtenModels ?? Object.keys(spec.document.components?.schemas ?? {});
   new ExtensionScanService(
@@ -319,6 +320,54 @@ describe('ExtensionScanService', () => {
     ]);
   });
 
+  it('a non-object x-stainless-renameMap on an enum is OAS/ExtensionShapeInvalid (ruling F-c)', async () => {
+    const diagnostics = await scan([
+      'paths: {}',
+      'components:',
+      '  schemas:',
+      '    Kind: { type: string, enum: [a, b], x-stainless-renameMap: abc }',
+    ]);
+
+    expect(diagnostics.map(({ code, message }) => [code, message])).toEqual([
+      ['OAS/ExtensionShapeInvalid', 'x-stainless-renameMap must be a mapping, so it is ignored.'],
+    ]);
+  });
+
+  it('a wrong-typed x-stainless-param is OAS/ExtensionShapeInvalid at its key, not dropped', async () => {
+    const diagnostics = await scan([
+      'paths:',
+      '  /a:',
+      '    post:',
+      '      requestBody:',
+      '        content:',
+      '          application/json:',
+      '            schema: { type: object, x-stainless-param: 5 }',
+      '      responses: { "204": { description: ok } }',
+      '  /b:',
+      '    post:',
+      '      requestBody:',
+      '        content:',
+      '          application/json:',
+      '            schema: { type: object, x-stainless-param: true }',
+      '      responses: { "204": { description: ok } }',
+    ]);
+
+    expect(
+      diagnostics.map(({ code, message, location }) => [code, message, location.spec?.line]),
+    ).toEqual([
+      [
+        'OAS/ExtensionShapeInvalid',
+        'x-stainless-param must be a name or false, so it is ignored.',
+        9,
+      ],
+      [
+        'OAS/ExtensionShapeInvalid',
+        'x-stainless-param must be a name or false, so it is ignored.',
+        16,
+      ],
+    ]);
+  });
+
   it('does not read x-stainless keys inside an example or a property that is named like one', async () => {
     const diagnostics = await scan([
       'paths: {}',
@@ -359,6 +408,48 @@ describe('ExtensionScanService', () => {
     ).toEqual([
       [DiagnosticSeverity.error, '/components/schemas/Nested/x-stainless-skip'],
       [DiagnosticSeverity.note, '/components/schemas/Unused/x-stainless-skip'],
+    ]);
+  });
+
+  it('follows a percent-encoded $ref fragment to the schema it names when judging reachability (triage #22)', async () => {
+    const lines = [
+      'paths:',
+      '  /accounts:',
+      '    get:',
+      '      responses:',
+      '        "200":',
+      '          description: ok',
+      '          content:',
+      '            application/json:',
+      '              schema: { $ref: "#/components/schemas/Used%20Account" }',
+      'components:',
+      '  schemas:',
+      '    Used Account: { type: object, x-stainless-skip: true }',
+    ];
+
+    const diagnostics = await scan(lines, { writtenModels: [] });
+
+    expect(
+      diagnostics.map(({ severity, location }) => [severity, location.spec?.jsonPointer]),
+    ).toEqual([[DiagnosticSeverity.error, '/components/schemas/Used Account/x-stainless-skip']]);
+  });
+
+  it('keeps a declared model whose name holds a literal %41 as written, without decoding it', async () => {
+    const lines = [
+      'paths: {}',
+      'components:',
+      '  schemas:',
+      '    Odd%41: { type: object, x-stainless-skip: true }',
+      '    OddA: { type: object, x-stainless-skip: true }',
+    ];
+
+    const diagnostics = await scan(lines, { writtenModels: ['Odd%41'] });
+
+    expect(
+      diagnostics.map(({ severity, location }) => [severity, location.spec?.jsonPointer]),
+    ).toEqual([
+      [DiagnosticSeverity.error, '/components/schemas/Odd%41/x-stainless-skip'],
+      [DiagnosticSeverity.note, '/components/schemas/OddA/x-stainless-skip'],
     ]);
   });
 
@@ -444,12 +535,55 @@ describe('ExtensionScanService', () => {
     });
 
     expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
-      ['Config/NotYetHonoured', '/paths/~1accounts/get/x-stainless-deprecation-message'],
       [
         'Config/NotYetHonoured',
         '/paths/~1accounts/get/responses/200/content/application~1json/schema/x-stainless-model',
       ],
       ['Config/NotYetHonoured', '/components/schemas/Nested/x-stainless-skip'],
+    ]);
+  });
+
+  it('honours x-stainless-deprecation-message on an operation, a declared model, a property and a union variant, and nowhere else', async () => {
+    const diagnostics = await scan(
+      [
+        'paths:',
+        '  /accounts:',
+        '    get:',
+        '      x-stainless-deprecation-message: Gone.',
+        '      deprecated: true',
+        '      parameters:',
+        '        - name: limit',
+        '          in: query',
+        '          schema: { type: integer, deprecated: true, x-stainless-deprecation-message: Parameter. }',
+        '      responses: { "200": { description: ok } }',
+        'components:',
+        '  schemas:',
+        '    Account:',
+        '      type: object',
+        '      deprecated: true',
+        '      x-stainless-deprecation-message: Model.',
+        '      properties:',
+        '        old: { type: string, deprecated: true, x-stainless-deprecation-message: Property. }',
+        '        tags:',
+        '          type: array',
+        '          items: { type: string, deprecated: true, x-stainless-deprecation-message: Item. }',
+        '        shape:',
+        '          anyOf:',
+        '            - { type: string }',
+        '            - { type: integer, deprecated: true, x-stainless-deprecation-message: Variant. }',
+      ],
+      { writtenModels: ['Account'], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        '/paths/~1accounts/get/parameters/0/schema/x-stainless-deprecation-message',
+      ],
+      [
+        'Config/NotYetHonoured',
+        '/components/schemas/Account/properties/tags/items/x-stainless-deprecation-message',
+      ],
     ]);
   });
 });

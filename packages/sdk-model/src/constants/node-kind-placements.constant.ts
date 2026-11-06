@@ -23,6 +23,7 @@ export const nodeKindPlacements: Readonly<
   [SpecNodeKind.parameterSchema]: [
     ExtensionPlacement.schema,
     ExtensionPlacement.paginationProperty,
+    ExtensionPlacement.parameterSchema,
   ],
   [SpecNodeKind.requestBodySchema]: [
     ExtensionPlacement.schema,

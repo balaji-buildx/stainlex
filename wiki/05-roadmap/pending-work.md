@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-02 (end of M1a)
+status: living list, updated 2026-11-05 (M1b names page decisions)
 ---
 
 # Pending work by phase
@@ -20,133 +20,134 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 
 ---
 
-## 0. Before M1a closes (now)
+## 0. At the M1b stop (now)
+
+**Dated note, 2026-11-05.** The user settled the [M1b names page](../07-implementation/phase-1/m1b-names-to-confirm-v1.md)
+([D56, D57](../06-decisions/decision-log-phase-1.md)), so its items are dropped from the list below: the
+names and the UNCONFIRMED register (rows 1, 2, 7 and 9 stay labelled), the F7 acceptance 2 rewrite,
+T38-a, the lone-`allOf` form of [Q33](../06-decisions/open-questions.md), the kind splits, the memo
+convention, the digest-only refusal and I1's fix shape. Still open from that page: the memory-heavy runs
+and the `.superpowers/sdd/` question, below.
+
+**Dated note, 2026-11-06.** The user closed the M1a items above ([D59](../06-decisions/decision-log-phase-1.md)):
+the `ISdkModel` review, the M1a names and the M1a rulings. The benchmark test-value fix landed in M1b
+([D58](../06-decisions/decision-log-phase-1.md)); its final acceptance run is postponed by the user (run 2 was
+stopped by the memory watchdog while other applications held the memory). `m1b-pipeline` is pushed up to
+`f237376`; later commits are local. Still open from §0: the benchmark acceptance run, pushing, and deleting
+`.superpowers/sdd/`.
 
 ### Waiting on the user
-- [ ] Review the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) and its open
+- [x] Review the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) and its open
   questions.
-- [ ] Confirm or rename everything on [M1a names to confirm](../07-implementation/phase-1/m1a-names-to-confirm-v1.md).
-- [ ] Accept or overturn the M1a rulings. The ones that cost most if wrong:
+- [x] Confirm or rename everything on [M1a names to confirm](../07-implementation/phase-1/m1a-names-to-confirm-v1.md).
+- [x] Accept or overturn the M1a rulings. The ones that cost most if wrong:
   - M43: models under sub-resources are refused.
   - M39: a method under `$shared` is an Error.
-  - M45: a key that can never apply raises `Config/NotYetHonoured`.
   - M46/M74: the status rule.
   - M59/M63: the scope of the relative-path rewrite.
   - M66: `workspace status` prints its findings.
-  - M72: an unfollowable `$ref` is refused.
   - M75/M76: the shipped fallbacks.
+- [ ] The go-ahead for the memory-heavy runs, both M1b sign-off conditions (final review I4): the
+  final benchmark numbers (to be restarted, 2026-11-05; the controller runs it), and the Atoa check
+  (D45) at the fix-wave HEAD.
 - [ ] Decide whether to push or merge `m1-pipeline`. It is local only.
+- [ ] The M1b names page is now confirmed (2026-11-05): decide whether to delete `.superpowers/sdd/`.
 
 ### Engineering
-- [ ] The M1a final whole-branch review on the most capable model, then one fix wave and a scoped
-  re-review. After that, delete the `.superpowers/sdd/` workspaces.
 - [ ] The Linux leg, carried from M0 and still open:
   - `pnpm check` and the e2e suite on Linux;
   - the POSIX process-group kill;
   - the real `NodeFileWatcher` on Linux and macOS;
   - the no-hard-link fallback of `workspace init` on a real FAT/exFAT volume.
-- [ ] The Prism 10 s start limit flakes under load in `pnpm check` and `pnpm test:parity`, seen in tasks 10,
-  15, 17, 21 and 24. Decide between a retry and a larger limit.
-- [ ] A Windows `EPERM` flake in the `child-process` spec's `afterAll` cleanup.
+- [ ] D51 hardening: a committed junction or symlink inside the repository that points at a UNC share is
+  still realpath'd, so it reaches the network. Follow links one hop at a time with a lexical check per hop
+  (M1a fix wave, residual concern 1). Not reachable by a spec edit alone.
+- [ ] `child-process.service.spec.ts` failed once under full-suite load during M1b Task 30 and passed alone and on rerun. Capture the cause if it recurs.
 - [ ] Regenerate `wiki/_exports/`. It has not been regenerated since before M1a.
-
-### Deferred minors for the final review to triage
-
-**Config and CLI**
-- Multi-owner diagnostic categories take their first owner, so `Transform/*` is filed under F2 instead of F5.
-- The catalogue generator would drop a wrapped table row silently. It should throw instead.
-- A JSON parse error with no V8 position falls back to 1:1.
-- `reportResolvedEditions` and `reportGeneratorVersionMismatch` lack `@remarks`, and the global JSDoc batch
-  fix is still to do.
-- One misspelt `deprecated`-map key under a method gives up to four `Config/SchemaViolation` findings.
-- A repeated `unspecified_endpoints` entry for a configured endpoint warns once per entry.
-- Workspace and watch:
-  - the `wx` fallback write can leave a truncated `workspace.json` behind;
-  - an unguarded `rmSync` runs in the init `catch`;
-  - a `.stainless/` directory created after `lint --watch` starts is not watched (M69);
-  - a workspace file's `stainless_config` outside the start directory goes unwatched when discovery refuses.
-- Relative paths:
-  - mixed-separator and drive-letter-case Windows roots are not matched;
-  - six DomainExceptions do not set `reportedPaths`.
-- The CLI reporter could name the actual cause of a failed target instead of hedging.
-- The e2e suite never exercises the "check-command codes aside" exclusion.
-- `stainless.buildable.yml` has no drift test against `stainless.yml`.
-
-**Spec pipeline**
-- Placed components are dropped when the root `components` section is not an object.
-- Odd component file names are not checked.
-- The mapping-reference heuristic is UNCONFIRMED.
-- Type guards are borrowed through whole-service injection.
-- Swagger roots lose YAML source key order.
-- The remote-fetch timeout test covers only a stall before the response headers arrive.
-- Reachability does not percent-decode `$ref` fragments.
-- The `$ref` scan descends into example and default data.
-- `Config/NotYetHonoured` is raised once per occurrence. One finding per extension, with a count, would be
-  less noisy.
-- Extension findings:
-  - extensions on security schemes, path items and webhooks are always reported as Notes;
-  - `x-stainless-naming` categories that are well-formed but unknown are carried unvalidated.
-
-**SDK model and TypeScript writer**
-- A top-level model named `Record` or `Array` shadows the writer's global.
-- An alias of an alias gives a misleading message.
-- `ICustomCasingModel.snake` is unused by `toFileName`.
-- The 3.1 `type: [object, 'null']` plus `x-stainless-empty-object`: confirm the reader sets `isEmptyObject`.
-- An empty-object parameter `$ref` that reaches a declared model through an undeclared alias loses its model
-  name.
-- `$client` methods are ignored for `Model/Recommended`.
-- Stateless services are built twice in `sdk-model.module`.
-- `listWrittenResources` does an O(n²) path-claim scan.
-- `client-shape` duplicates `toOptionName`.
-- The unmodelled-kind mapper is a two-way ternary.
-- A dangling or looping `$ref` going to `unresolvedReference` is untested.
-- `compileStrictly` patches the runtime tsconfig by string replace.
-- Files at their line cap: `endpoint-shape.service.ts` (~299/300) and `build.service.ts` (~280/300).
 
 ---
 
 ## 1. Phase 1 · M1b — real APIs build
 
-**Pulled-forward TypeScript owners** (M1 design §3B):
-- [ ] F6/F21: methods with two or more path parameters, where only the last one is positional.
-- [ ] F19:
-  - query and body in one method;
-  - deepObject query objects (D41);
-  - `x-stainless-empty-object`, including on a `$ref`'d declared model (M58), and `x-stainless-useDefault`;
-  - non-path positionals and non-object bodies.
-- [ ] F11: `x-stainless-auth`, the `client_settings` forms and API-key header auth. Writing the auth keyword
-  is refused today.
-- [ ] F13: pagination where `x-stainless-pagination-property` changes output, including the keys other than
-  `purpose` (M56).
-- [ ] F21:
-  - `x-stainless-typescript-use-array-suffix` (M55 refuses it today);
-  - enums and unions written as TypeScript unions;
-  - v1 merging a referenced model's union variants (task 17);
-  - TypeScript naming overrides.
-- [ ] F35 test values (D41): enums, formats, bounds, lengths, `pattern`, `minItems`/`maxItems`.
+M1b's items landed in tasks 25–48 on `m1-pipeline` (2026-11-02 to 2026-11-04); the M1b close commit
+records where each one went. Its whole-branch final review ran on 2026-11-04 and its fix wave
+followed (§0 lists what waits on the user). What M1b left for
+later is in §2 and on each feature page's **M1b status** note.
 
-**The rest of M1b:**
-- [ ] The M1 parity cases against Anthropic 0.85.0.
-- [ ] The Atoa check: 41/41 operations with no workarounds, kept outside stainlex in `C:\AtoaWorkspace\atoa-sdk`.
-- [ ] The large-spec benchmark (lint and build time and memory; no hard gate).
-
-**Musts found during M1a:**
-- [ ] Read models declared under sub-resources. 11 of the 17 real corpus configs use them (M41, M43).
-- [ ] A per-target naming hook. `writerGlobalTypeNames` puts TypeScript knowledge in the neutral model
-  (review §2.1).
-- [ ] Follow loader-resolved `$ref`s that are not `#/components/<section>/<name>` instead of refusing them
-  (M72, owner F1).
-- [ ] A per-language `deprecated` map (M20).
-- [ ] The model object keys `deduplicate` and `force_params_generation` (M28, M29).
-- [ ] Align the `excludedTargets` semantics. Models take the union of skip and only; resources and methods
-  use skip-wins (task 18, review §2.4).
-- [ ] Research open questions [Q11–Q15](../06-decisions/open-questions.md) and replace each UNCONFIRMED
-  fallback (M75, M76, D38).
+- [ ] The large-spec benchmark's final numbers, which the controller fills in on the
+  [benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md) from a serial run. The fixes the
+  run waited on are merged: the array and composition test values (rulings P9 and P9-a, F35), the path
+  parameter typing and the lint diagnostic's head of the tsc output (P10 and P10-a, F19), both in
+  01d2fd6; and the refusal of a client that supplies no required credential, with undefined scheme
+  names (P12, F11), in 91cc376.
 
 ---
 
 ## 2. Phase 1 · M2 — runtime contract and the TypeScript target
 
+- [ ] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
+  (ruling F-d), but not inside a declared model used in a request, nor consistently inside a
+  normalizer-V2 shared type used on both sides of the wire (M1a fix wave, I4); and sent defaults
+  (`x-stainless-useDefault`) on declared-model and composed types are not checked against the model,
+  so an enum model's default is sent unchecked.
+- [ ] F19 (M2, ruling P10-a): a path parameter that is a list, an object, a list or object model, or a
+  union with such a variant, refused as `pathParameterType`.
+- [ ] F19 (M2, D5 concern 3, 2026-11-06): a `+json` request body such as `application/scim+json` is sent
+  with `Content-Type: application/json`, not its own media type (Prism accepts it).
+- [ ] F21: no resource type reaches the root `src/index.ts` (ruling T31-c, Task 31); the reference
+  SDK's root exports are F21's public surface.
+- [ ] F11 (task 42): a non-Latin-1 basic credential under `disable_base64` has no generate-time
+  diagnostic (the UNCONFIRMED label stays on F11, not in the shipped runtime comment); and
+  `disable_base64` on a bearer or API-key scheme is refused without a cited source (labelled
+  UNCONFIRMED in code and on F11 since the M1b final fix wave).
+- [ ] F13: the `<pkg>/pagination` consumer test resolves the package through tsconfig `paths`, because
+  the writer emits no `package.json` for that fixture (Task 43).
+- [ ] F21 (moved from M1b): the SDK model carries no parameter descriptions, so a params field's doc
+  comment is its `Path param:`, `Query param:` or `Body param:` prefix alone, where the reference SDK
+  writes the description after it; and a rename rule for params fields whose local name is reserved
+  or taken (refused as `unsafeLocalName`).
+- [ ] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2, an API key
+  outside a header, and per-endpoint security, refused as `unsupportedSecurityScheme` or
+  `multipleSecuritySchemes`; F11 acceptance 2–5.
+- [ ] F11 (M2, ruling P12-b): a config that binds no option to a scheme some configured operation requires
+  (its own `security`, else the root list, unless `{}` is an alternative) is refused as
+  `missingCredentialOption`, because the client would send no credential. A bound digest option does not
+  count (decision M10, 2026-11-05). Stainless may build it as a credential-less SDK
+  (UNCONFIRMED, D38). Reading the `security` lists in full (choosing an option set per operation,
+  `ClientOpt/UnnecessarilyRequired`) stays here.
+- [ ] F11, F20 (M2, ruling P12-c): generated test clients set only required options, so a client whose
+  credential options are all `nullable: true` sends nothing in its tests and every authenticated operation
+  fails against the mock. Either fill one satisfiable alternative's options in the tests, as Stainless
+  appears to (UNCONFIRMED), or refuse an all-nullable credential set.
+  E2E case 4b (`test/e2e/m0-walking-skeleton.e2e.spec.ts`, a build whose test step fails) relies on this gap
+  (it binds a nullable key so that lint passes and the tests send no credential): when this is fixed it needs
+  a new trigger, such as a spec constraint Prism rejects (for example a `pattern` the placeholder test
+  value cannot meet, once checked to lint clean).
+- [ ] F6 (moved from M1b): a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema,
+  is not read (`IParameterModel.deprecation` is `null` for path, query and header parameters). The
+  TypeScript form is F21's; how Stainless marks a deprecated query or header parameter is UNCONFIRMED.
+- [ ] F6: the response-kind check for a followed `$ref` is a heuristic, so a schema holding only
+  `description` with `enum`, `format`, `additionalProperties` or `not` passes as a response (Task 41
+  re-review).
+- [ ] F13 (moved from M1b; task 43 paginates TypeScript): `x-stainless-pagination-property` keys other
+  than `purpose` on a spec schema (`Config/NotYetHonoured`, Note); a method a scheme would page but
+  whose response is unwrapped (`Config/NotYetHonoured`, ruling T43-a); the per-item `<Items>Page`
+  alias; and `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field,
+  refused with `Config/NotYetHonoured` (Error) at the key since the M1b final fix wave (I1): honouring
+  it needs a stop rule Stainless documents.
+- [ ] F7 (moved from M1b): the TypeScript naming overrides other than a declared model's `type_name`
+  (`namingOverride`); a union all of whose variants TypeScript omits (`emptyUnion`); `param_model`'s
+  conversion helpers ([Q29](../06-decisions/open-questions.md)); and a params form for
+  `force_params_generation`, which is read but writes nothing (36-R1).
+- [ ] F35: a scalar composition that only a request body composes is not recorded by the test-value
+  render (P5 fix, round 3).
+- [ ] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
+  `Config/NotYetHonoured` since M1b task 38; and a query parameter serialised with `content` instead of `style`,
+  refused as `contentSerialisedParameter` (a path parameter too, since the M1b final fix wave). Since M1b task 40: a JSON body with no schema, or with properties or
+  composed models beside `additionalProperties` (ruling R34), refused as `jsonBodyWithoutFields`; and the
+  whole-body and positional forms themselves, which are UNCONFIRMED (ruling M48).
+- [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media
+  type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`
   alias (R17) and enum output beyond M0's primitive.
 - [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
@@ -156,7 +157,55 @@ Tick an item off by deleting it once it lands, and note in its commit where it w
 - [ ] G47-I6, process control.
 - [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
-- [ ] Split the files near the 300-line cap before F11 and F21 land in them.
+- [ ] Watch the line caps (counted lines exclude blanks and comments; M1b final review M13, measured
+  2026-11-04, then the fix wave). Within 5 of the 300-line cap: `sdk-model.module.ts` (296),
+  `client-class.service.ts` (295), `type-reference.service.ts` (298 after the fix wave),
+  `test-value.service.ts` (about 299 after the fix wave), `extension-scan.service.ts` (291) and
+  `method-shape.service.ts` (288). Within 5 of the 60-line function cap: `createStainlexCore` (59),
+  `SdkModelBuilderService.build` (57), `createOpenapiModule`, `createSharedServices` and
+  `createTypescriptModule` (56). The next counted line added to any of these splits it first (ruling
+  R33).
+- [ ] F7 (M1b final review, row 16): a union normalizer V1 merges in one place may carry its overrides
+  at a direct use elsewhere, so the merge's report says nothing carries them; for a `go`-only entry
+  that is a harmless false Note (Task 33 re-review).
+- [ ] F11 (row 21): the refusal of a misplaced `x-stainless-auth` key gives one generic message for
+  `scheme_keyword` and `disable_base64`; name the key that is misplaced (Task 42).
+- [ ] F6/F7 (row 25): a parameter's own `x-stainless-skip` is reported `Config/NotYetHonoured` rather
+  than honoured; reported, not silent (Task 35).
+- [ ] F21 (row 44): the client methods `open`, `ping` and `close` are checked by text assertions only;
+  add type-level or wire tests in a test-hardening pass (Task 40).
+- [ ] Composition root (M1b final review M17, predates M1b): `TransformTargetService` is built twice in
+  `openapi.module.ts`, and `typescript.module.ts` and `artefacts.module.ts` each build a
+  `ModelNamingService` apart from `sdk-model.module.ts`'s. Share one instance each.
+
+### Deferred minors carried from M1a, by owner
+
+Moved here from §0 at the M1b final review (row 58). Each names its owner.
+
+- F4: multi-owner diagnostic categories take their first owner, so `Transform/*` is filed under F2
+  instead of F5; `Config/NotYetHonoured` is raised once per occurrence, where one finding per
+  extension with a count would be less noisy.
+- F2: a JSON parse error with no V8 position falls back to 1:1; one misspelt `deprecated`-map key
+  under a method gives up to four `Config/SchemaViolation` findings.
+- F6: a repeated `unspecified_endpoints` entry for a configured endpoint warns once per entry;
+  `listWrittenResources` does an O(n²) path-claim scan.
+- F42: the remaining `workspace init` faults (`ENOSPC`, `EISDIR`, `ENAMETOOLONG` and `EBUSY` still
+  exit 3, and the `rmSync` after a successful write is unguarded, review M3); a `.stainless/`
+  directory created after `lint --watch` starts is not watched (M69); a workspace file's
+  `stainless_config` outside the start directory goes unwatched when discovery refuses; mixed-separator
+  and drive-letter-case Windows roots are not matched; the CLI reporter could name the actual cause of
+  a failed target instead of hedging.
+- F1: placed components are dropped when the root `components` section is not an object; odd
+  component file names are not checked; the mapping-reference heuristic is UNCONFIRMED; Swagger roots
+  lose YAML source key order; the remote-fetch timeout test covers only a stall before the response
+  headers arrive; the `$ref` scan descends into example and default data.
+- F8: extensions on security schemes, path items and webhooks are always reported as Notes;
+  `x-stainless-naming` categories that are well-formed but unknown are carried unvalidated.
+- F7: `ICustomCasingModel.snake` is unused by `toFileName`; for the 3.1 `type: [object, 'null']` plus
+  `x-stainless-empty-object`, confirm the reader sets `isEmptyObject`; an empty-object parameter
+  `$ref` that reaches a declared model through an undeclared alias loses its model name; `$client`
+  methods are ignored for `Model/Recommended`.
+- F21: the unmodelled-kind mapper is a two-way ternary.
 
 ---
 

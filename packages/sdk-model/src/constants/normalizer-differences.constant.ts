@@ -9,11 +9,14 @@ import type { INormalizerDifference } from '../interfaces/i-normalizer-differenc
  * - Source: https://www.stainless.com/docs/reference/editions/, retrieved 2026-11-01. It names the
  *   six fixes, gives no example of their output, and ends its list with "etc.", so undocumented
  *   differences may remain (`Config/NormalizerV2Unverified`, D34).
+ * - Pinned (M1b task 27): `inconsistentSimplification`, as merging a `$ref`'d union's variants into
+ *   the enclosing union; the kind is the nearest of the six to a simplification applied only
+ *   sometimes, and no source maps it (UNCONFIRMED, D38; M75 stands).
  * - Pinned (M1a task 17): `duplicatedInlinedTypes` and `genericMetadataWins`. The second is scoped
  *   by the Anthropic 0.85.0 SDK, which is V1 output: a property written `anyOf: [{$ref}, {type:
  *   null}]` documents the referenced schema's description, while one written `{$ref, description}`
  *   keeps its own (UNCONFIRMED beyond those two forms, D38).
- * - Unpinned: the other four. No source shows what output they change, so V1 and V2 behave alike
+ * - Unpinned: the other three. No source shows what output they change, so V1 and V2 behave alike
  *   for them (D38). The parity cost of each is in the task 17 report.
  */
 export const normalizerDifferences: readonly INormalizerDifference[] = [
@@ -25,8 +28,8 @@ export const normalizerDifferences: readonly INormalizerDifference[] = [
   {
     kind: NormalizerDifferenceKind.inconsistentSimplification,
     summary:
-      'applies its simplifications inconsistently; normalizer v2 applies them everywhere (cases unknown)',
-    isPinned: false,
+      "merges the variants of a $ref'd union into the enclosing union; normalizer v2 keeps the reference (other cases unknown)",
+    isPinned: true,
   },
   {
     kind: NormalizerDifferenceKind.duplicatedInlinedTypes,

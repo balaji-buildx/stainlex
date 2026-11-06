@@ -4,9 +4,28 @@ import { defaultInitialisms } from '../constants/default-initialisms.constant.js
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { ICustomCasingModel } from '../interfaces/i-custom-casing-model.js';
+import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
+
+/**
+ * A model link: one or more resource names, then the model's config name, joined by dots. Names are
+ * non-empty and hold no dot or white space.
+ */
+const modelLinkPattern = /^[^.\s]+(?:\.[^.\s]+)+$/;
 
 /** Splits a config name into words: snake_case, kebab-case or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
+
+/**
+ * A hump of a camelCase title: a run of capitals before a capitalised word, or one word.
+ *
+ * @remarks
+ * Not `toPropertySnakeName`'s `camelBoundaryPattern`, which splits a property name only where a
+ * lower-case letter or digit meets a capital, so `userID` stays two words and `URLPath` one. A title
+ * needs capital runs split too (`CustomerPOBox` is `Customer`, `PO`, `Box`), and a property name
+ * must keep the wire casing's own words, so the two rules differ on purpose and neither may replace
+ * the other.
+ */
+const humpPattern = /[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+/g;
 
 /** Endings that look plural but are already singular (`status`, `business`, `analysis`). */
 const singularEndingPattern = /(?:ss|us|is)$/;
@@ -64,16 +83,57 @@ export class ModelNamingService {
   }
 
   /**
+   * Writes the dotted link to a declared model: its resource's names from the top, then its config
+   * name, for example `$shared.address` or `accounts.cards.card`.
+   *
+   * @param resourcePath - the declaring resource's snake_case names from the top.
+   * @param configName - the model's snake_case config name.
+   * @returns the link, as an alias's `to`, a `param_model` and an `x-stainless-model` path spell
+   *   it.
+   * @remarks
+   * Only the one-resource form `<resource>.<model>` is cited (openapi-extensions.md, and
+   * `$resource.$model` in config-reference-resources.md). The form through sub-resources,
+   * `<resource>.<subresource>.<model>`, extends it in the order of dotted method paths and is
+   * UNCONFIRMED (D38, ruling T31-a).
+   */
+  formatModelLink(resourcePath: readonly string[], configName: string): string {
+    return [...resourcePath, configName].join('.');
+  }
+
+  /**
+   * Splits a dotted model link into its resource path and model name; the inverse of
+   * {@link formatModelLink}, with the same UNCONFIRMED nested form.
+   *
+   * @param link - the link as written.
+   * @returns the resource path and config name, or `null` when it is not a dotted link of at least
+   *   a resource and a model.
+   */
+  parseModelLink(
+    link: string,
+  ): Pick<IModelDeclarationSource, 'resourcePath' | 'configName'> | null {
+    if (!modelLinkPattern.test(link)) {
+      return null;
+    }
+    const names = link.split('.');
+    return { resourcePath: names.slice(0, -1), configName: names.at(-1) ?? '' };
+  }
+
+  /**
    * Names the type prefix of a resource's inferred types.
    *
    * @param resourceNames - the resource's snake_case name, after its ancestors' from the top.
-   * @param isStandalone - `standalone_api: true`, which drops the resource and its ancestors.
+   * @param isStandalone - `standalone_api: true`, which drops the resource's ancestors.
    * @param isNamespaced - `use_namespace_in_type_names: true`, which keeps the ancestors.
    * @param casing - the SDK's casing.
-   * @returns each kept name singular and PascalCase, joined: `Account` for `accounts`, or `''`.
+   * @returns each kept name singular and PascalCase, joined: `Account` for `accounts`.
    * @remarks
-   * Without `use_namespace_in_type_names: true` only the resource's own name is kept, as in
-   * Anthropic's `BatchCreateParams` for `messages.batches` (UNCONFIRMED, D38).
+   * - Without `use_namespace_in_type_names: true` only the resource's own name is kept, as in
+   *   Anthropic's `BatchCreateParams` for `messages.batches` (UNCONFIRMED, D38).
+   * - `standalone_api: true` keeps only the resource's own name, even under
+   *   `use_namespace_in_type_names: true`, for every target: Isaacus's TypeScript SDK writes
+   *   `UniversalCreateParams` for the standalone `classifications.universal` (erratum 33-R3(3),
+   *   ruling R16). UNCONFIRMED (D38): the config reference's Go example seems to say otherwise, so
+   *   a later Go writer that differs applies its own rule through its naming hook (D46).
    */
   resolveTypePrefix(
     resourceNames: readonly string[],
@@ -81,10 +141,7 @@ export class ModelNamingService {
     isNamespaced: boolean,
     casing: ICasingModel,
   ): string {
-    if (isStandalone) {
-      return '';
-    }
-    const keptNames = isNamespaced ? resourceNames : resourceNames.slice(-1);
+    const keptNames = isNamespaced && !isStandalone ? resourceNames : resourceNames.slice(-1);
     return keptNames
       .map((name) => this.toPascalCase(this.singularise(name, casing), casing))
       .join('');
@@ -123,6 +180,25 @@ export class ModelNamingService {
    */
   resolveTypeName(configName: string, casing: ICasingModel): string {
     return this.toPascalCase(configName, casing);
+  }
+
+  /**
+   * Names a type after a schema title, re-casing every hump of a camelCase title as a word.
+   *
+   * @remarks
+   * UNCONFIRMED (D38): the rule is inferred from the one editions example, `CustomerPOBox` to
+   * `CustomerPoBox`. A capital run before a lower-case letter splits as the example shows, so a
+   * plural initialism reads as `UR` + `Ls` (`URLs` gives `UrLs`, `iOS` gives `IOs`); no source shows
+   * Stainless's choice for those. A test pins the current output, so a change is deliberate.
+   *
+   * @param title - a schema's `title`, for example `card payment` or `CustomerPOBox`.
+   * @param casing - the SDK's casing.
+   * @returns the name in PascalCase: `CardPayment`; `CustomerPOBox` is `CustomerPoBox`, as the
+   *   `2026-02-23` edition's example shows (ruling M8).
+   */
+  resolveTitleName(title: string, casing: ICasingModel): string {
+    const words = (title.match(humpPattern) ?? []).map((hump) => hump.toLowerCase());
+    return this.toPascalCase(words.join(' '), casing);
   }
 
   /**

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { IJsonObject, JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
 import { pathItemMethods, pathItemSections } from '../constants/path-item-method.constant.js';
@@ -172,7 +172,6 @@ export class SpecCombinerService {
    * of those it has.
    */
   private addPathItems(merge: IRootMerge, section: string): void {
-    const placement = this.parts.componentPlacementService;
     const items = merge.run.pathSections.get(section) ?? new Map<string, JsonValue>();
     merge.run.pathSections.set(section, items);
     for (const [name, item] of Object.entries(this.toObject(merge.root.data[section]))) {
@@ -181,7 +180,7 @@ export class SpecCombinerService {
         items.set(name, item);
         const pointer = this.parts.specPointerService.format([section, name]);
         merge.keptSubtrees.push({ rootPointer: pointer, combinedPointer: pointer });
-      } else if (placement.isJsonObject(existing) && placement.isJsonObject(item)) {
+      } else if (isJsonObject(existing) && isJsonObject(item)) {
         items.set(name, this.mergePathItem(merge, [section, name], existing, item));
       } else if (!isDeepStrictEqual(existing, item)) {
         const pointer = this.parts.specPointerService.format([section, name]);
@@ -239,14 +238,13 @@ export class SpecCombinerService {
    */
   private addComponents(merge: IRootMerge): void {
     const { run } = merge;
-    const placement = this.parts.componentPlacementService;
     for (const [section, entries] of Object.entries(this.toObject(merge.root.data.components))) {
       const current = run.components.get(section);
       if (current === undefined) {
         run.components.set(section, entries);
         const pointer = this.parts.specPointerService.format(['components', section]);
         merge.keptSubtrees.push({ rootPointer: pointer, combinedPointer: pointer });
-      } else if (placement.isJsonObject(current) && placement.isJsonObject(entries)) {
+      } else if (isJsonObject(current) && isJsonObject(entries)) {
         run.components.set(section, this.addEntries(merge, section, current, entries));
       } else if (!isDeepStrictEqual(current, entries)) {
         const pointer = this.parts.specPointerService.format(['components', section]);
@@ -327,12 +325,10 @@ export class SpecCombinerService {
   }
 
   private listTags(tags: JsonValue | undefined): JsonValue[] {
-    return tags !== undefined && this.parts.referenceTargetService.isJsonArray(tags)
-      ? [...tags]
-      : [];
+    return tags !== undefined && isJsonArray(tags) ? [...tags] : [];
   }
 
   private toObject(value: JsonValue | undefined): IJsonObject {
-    return this.parts.componentPlacementService.isJsonObject(value) ? value : {};
+    return isJsonObject(value) ? value : {};
   }
 }

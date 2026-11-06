@@ -1,0 +1,17 @@
+organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  records:
+    models: { record: Record }
+    methods:
+      retrieve: get /records/{record_id}
+  arrays:
+    models: { array: Array }
+    methods:
+      retrieve: get /arrays/{array_id}
+  notes:
+    methods:
+      create: post /notes
+readme: {}
+targets:
+  typescript: { package_name: acme }
