@@ -3,6 +3,7 @@ import { ModelNamingService } from '@stainlex/sdk-model';
 import type { ITestValueParts } from './interfaces/i-test-value-parts.js';
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
+import { ClientAuthHeaderService } from './services/client-auth-header.service.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
@@ -18,6 +19,7 @@ import { NestedTypeDeclarationService } from './services/nested-type-declaration
 import { PageFieldService } from './services/page-field.service.js';
 import { PageNavigationService } from './services/page-navigation.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
+import { PathParameterShapeService } from './services/path-parameter-shape.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
 import { RequestEntryService } from './services/request-entry.service.js';
 import { ResourceFileService } from './services/resource-file.service.js';
@@ -141,12 +143,11 @@ function createClientFileService(
   const [resourceLayoutService, resourceMethodService, , resourceFileService] = resourceServices;
   return new ClientFileService(
     typeScriptNamingService,
-    new ClientClassService(
-      typeScriptNamingService,
-      typeDeclarationService,
+    new ClientClassService(typeScriptNamingService, typeDeclarationService, {
       resourceLayoutService,
       resourceMethodService,
-    ),
+      clientAuthHeaderService: new ClientAuthHeaderService(typeScriptNamingService),
+    }),
     sourceFileRendererService,
     resourceFileService,
   );
@@ -319,7 +320,11 @@ function createUnwritableShapeFinderService(
   return new UnwritableShapeFinderService({
     ...writers,
     clientShapeService: new ClientShapeService(typeScriptNamingService, resourceLayoutService),
-    methodShapeService: new MethodShapeService(typeDeclarationService, typeScriptNamingService),
+    methodShapeService: new MethodShapeService(
+      typeDeclarationService,
+      typeScriptNamingService,
+      new PathParameterShapeService(),
+    ),
     typeShapeService,
     namingOverrideShapeService: new NamingOverrideShapeService(),
   });
