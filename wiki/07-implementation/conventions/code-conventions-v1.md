@@ -276,6 +276,10 @@ file has finished (`sequence.groupOrder: 1`), one file at a time in a single for
   would serialise several minutes of compiling (about 700 s of test time across the target acceptance specs).
   Their exposure is the 30 s `testTimeout` alone. If one of them ever times out in a full run, the remedy is
   to cap `unit`'s worker count (`poolOptions.forks.maxForks`), not to list it here or raise the timeout.
+  **Amended 2026-11-06 (M2 overnight decision OD-3):** the `unit` `testTimeout` is 90 s. The cap-the-workers
+  remedy assumes the suite's own workers are the load; with several M2 worktrees building and testing on one
+  machine the load is external, a 20 s tsc compile measured 36 s, and capping `unit` would not help. A hung test is
+  still caught, 60 s later.
 - **Ctrl-C under a test runner (POSIX).** A process started through `ChildProcessService` leads its own
   process group, so a terminal's Ctrl-C does not reach it. The CLI ends it: its first SIGINT or SIGTERM
   calls `stop` (`stopAll`), and a repeat calls `kill` (`killAllNow`) (`CliProgramService.runStoppingOnSignals`,

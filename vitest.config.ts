@@ -38,8 +38,10 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          // An acceptance spec compiles its generated SDK twice with tsc (SDK flags, then plain strict, R35), which outlasts the 5 s default.
-          testTimeout: 30_000,
+          // An acceptance spec compiles its generated SDK twice with tsc (SDK flags, then plain strict, R35),
+          // which outlasts the 5 s default. 90 s, not 30 s: with several worktrees building and testing on one
+          // machine (M2 parallel lanes), a 20 s compile measured 36 s; a hung test is still caught.
+          testTimeout: 90_000,
           include: [
             'tools/**/*.spec.ts',
             'test/support/**/*.spec.ts',
