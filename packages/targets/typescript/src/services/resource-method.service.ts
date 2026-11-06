@@ -18,7 +18,7 @@ import {
   isParamsDestructured,
   listParamsLocations,
 } from '../constants/params-argument.constant.js';
-import { resolveAcceptMediaType } from '../constants/ignored-response.constant.js';
+import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
