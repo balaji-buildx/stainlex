@@ -31,6 +31,11 @@ export interface IClientOptionModel {
   description: string | null;
   /** The option's `example`, for generated tests and snippets (F34, F35), or `null`. */
   example: ClientOptionValue | null;
+  /**
+   * The `{var}` of the environment URLs the option fills, from `server_variable`, or `null`. Its
+   * value is percent-encoded into the chosen environment's URL at construction (F10 contract 5).
+   */
+  serverVariable: string | null;
   /** The value the option resolves to after its argument and its environment variable, or `null`. */
   defaultValue: ClientOptionValue | null;
 }

@@ -107,6 +107,23 @@ Every other runtime feature reads its settings from the client this feature buil
   - An explicit `default_env_prefix` is cased like the organization name: each run of
     non-alphanumeric characters becomes `_`, then the result is upper-cased. Whether Stainless
     re-cases an explicit prefix or uses it as written is not known.
+- **Note, 2026-11-07 (M2a task 25, rulings M2-Q13 and N7).** These are stainlex's own and
+  UNCONFIRMED against Stainless:
+  - A config with no `environments` builds. The SDK has no `environment` option, and `baseURL` or
+    `<PREFIX>_BASE_URL` is required: construction throws `<Client>Error` without either. The spec's
+    `servers[0]` is not used (D79).
+  - An environment URL with a `{var}` that no option's `server_variable` fills is
+    `Environment/InvalidURL` (Error), because the template can never be filled (D82). A URL is also
+    checked by replacing each `{var}` with `x` and parsing it. A URL starting `//` is only
+    `Environment/ProtocolRelativeURL` (Note), and the environment is kept.
+  - A server variable is filled only when no base URL is given, and only when the chosen
+    environment's URL contains it.
+  - `withOptions` (TypeScript) carries the base URL to the copy only when it was given by argument
+    or `<PREFIX>_BASE_URL`, and the override names no environment. Otherwise it passes
+    `baseURL: null`, so the copy resolves its own environment URL, with its own server variables,
+    and does not read `<PREFIX>_BASE_URL` again (contract 8). AN 0.85.0 carries `baseURL`
+    unconditionally, because Anthropic has no environments
+    ([AN-M2a row 22](../03-stainless-reference/typescript-output-observed.md)).
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 

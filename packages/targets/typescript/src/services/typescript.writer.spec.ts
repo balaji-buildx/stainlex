@@ -615,19 +615,8 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('locates a client with no environment at the config key environments (m2)', () => {
-    const noEnvironmentModel: ISdkModel = {
-      ...model,
-      client: { ...model.client, environments: [] },
-    };
-
-    expect(findShapes(noEnvironmentModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.noEnvironment,
-        specPointer: null,
-        configKeyPath: 'environments',
-      }),
-    ]);
+  it('lists nothing for a client with no environments, which requires a base URL (M2-Q13)', () => {
+    expect(findShapes({ ...model, client: { ...model.client, environments: [] } })).toEqual([]);
   });
 
   it('lists a missing package name, which the tests import', () => {
@@ -720,6 +709,7 @@ describe('TypeScriptWriter client base (D71)', () => {
 
     expect(members.filter(({ access }) => access === 'public').map(({ name }) => name)).toEqual(
       expect.arrayContaining([
+        'withOptions',
         'buildURL',
         'request',
         'getAPIList',
@@ -739,6 +729,7 @@ describe('TypeScriptWriter client base (D71)', () => {
         .map(({ name }) => name)
         .sort(),
     ).toEqual([
+      '_options',
       'authHeaders',
       'bearerAuth',
       'makeStatusError',

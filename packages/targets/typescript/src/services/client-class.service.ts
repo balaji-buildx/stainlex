@@ -67,7 +67,6 @@ export class ClientClassService implements IClientBaseSlotWriter {
           .flatMap((option) => this.renderRequiredCheck(client, option, casing))
           .join('\n'),
       },
-      { slot: ClientBaseSlot.baseUrl, code: this.renderBaseUrl(client) },
       {
         slot: ClientBaseSlot.optionAssignments,
         code: optionNames.map((name) => `this.${name} = ${name};`).join('\n'),
@@ -154,18 +153,25 @@ export class ClientClassService implements IClientBaseSlotWriter {
 
   /**
    * Writes the constructor's doc comment: one `@param` per option, with the environment variable it
-   * defaults to, then the options every client has, with their defaults from the SDK model.
+   * defaults to, then the options every client has, with their defaults from the SDK model. With no
+   * environments there is no `environment` option, and `baseURL` is required (ruling M2-Q13).
    */
   private renderConstructorDoc(client: IClientModel, casing: ICasingModel): string {
-    const prefix = client.environmentVariablePrefix;
+    const baseUrlEnvironment = `process.env['${client.environmentVariablePrefix}_BASE_URL']`;
     const [defaultEnvironment] = client.environments;
     const parameterDocs = [
       ...client.options.map((option) => {
         const fallback = this.renderOptionDocDefault(option);
         return `@param {${this.renderOptionFieldType(option)} | undefined} [opts.${this.typeScriptNamingService.toOptionName(option, casing)}${fallback}]`;
       }),
-      `@param {Environment} [opts.environment=${defaultEnvironment?.name ?? ''}] - The named environment to send requests to.`,
-      `@param {string} [opts.baseURL=process.env['${prefix}_BASE_URL'] ?? ${defaultEnvironment?.baseUrl ?? ''}] - A base URL to use instead of the environment's.`,
+      ...(defaultEnvironment === undefined
+        ? [
+            `@param {string} [opts.baseURL=${baseUrlEnvironment}] - The base URL requests are sent to; required when that variable is unset.`,
+          ]
+        : [
+            `@param {Environment} [opts.environment=${defaultEnvironment.name}] - The named environment to send requests to.`,
+            `@param {string} [opts.baseURL=${baseUrlEnvironment} ?? ${defaultEnvironment.baseUrl}] - A base URL to use instead of the environment's.`,
+          ]),
       `@param {number} [opts.timeout=${client.timeoutMs}] - The time limit on each attempt, in milliseconds.`,
       '@param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.',
       `@param {number} [opts.maxRetries=${client.retryPolicy.maxRetries}] - How many times a transient failure is retried.`,
@@ -185,24 +191,6 @@ export class ClientClassService implements IClientBaseSlotWriter {
           `${this.typeScriptNamingService.toOptionName(option, casing)}: ${this.renderOptionFieldType(option)};`,
       )
       .join('\n');
-  }
-
-  /**
-   * Writes the Ambiguous URL check and the base URL: `baseURL`, else the environment given, else the
-   * first one.
-   */
-  private renderBaseUrl(client: IClientModel): string {
-    const prefix = client.environmentVariablePrefix;
-    const defaultEnvironment = client.environments[0]?.name ?? '';
-    const ambiguousURL = JSON.stringify(
-      `Ambiguous URL; The \`baseURL\` option (or ${prefix}_BASE_URL env var) and the \`environment\` option are given. If you want to use the environment you must pass baseURL: null`,
-    );
-    return [
-      'if (baseURL && opts.environment) {',
-      `throw new Errors.${client.className}Error(${ambiguousURL});`,
-      '}',
-      `this.baseURL = baseURL || environments[opts.environment || ${JSON.stringify(defaultEnvironment)}];`,
-    ].join('\n');
   }
 
   /**

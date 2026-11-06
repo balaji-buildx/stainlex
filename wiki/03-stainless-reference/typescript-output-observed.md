@@ -153,6 +153,14 @@ Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
 |---|---|---|
 | 21 | An option's doc comment in `ClientOptions` is its prose first, then a blank line, then one line naming the environment variable it defaults to, `Defaults to process.env['<NAME>'].` (`baseURL`). An option with no prose has only that line (`authToken`). Stainlex writes an option's `description` as the prose. The constructor's binding falls back with `??` after `readEnv('<NAME>')` (`apiKey`, `authToken` fall back to `null`), and its `@param` line shows the same chain, `=process.env['<NAME>'] ?? null`. Stainlex puts an option's `default` where AN has `null` (F10 contract 1); AN has no option with a default, so the literal form is stainlex's own | `client.ts:266-276` (docs), `:370-373` (`@param`), `:382-386` (bindings) |
 
+### Append, 2026-11-07 (M2a task 25): the options a copy starts from
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 22 | The constructor builds one options object from the caller's other options, the resolved credentials and the resolved base URL (falling back to the default URL), and stores it as the protected `_options` at the end of construction. `withOptions` (row 2) spreads `_options` first, so a copy keeps every option the caller gave. AN carries the resolved `baseURL` unconditionally, since it has no environments. Stainlex stores the caller's other options with the resolved `baseURL` binding, and carries `baseURL` only when it was given rather than taken from an environment, and the override names no environment; otherwise it passes `null` (F10 contract 8) | `client.ts:388-393` (options), `:416` (`_options`), `:425-439` (`withOptions`) |
+
 ## Skip and deprecation on referenced components (2026-11-06, M2a task 9)
 
 Read from `cloudflare/cloudflare-typescript` at `6dbe1fc4` (release v7.3.0) against the pinned Cloudflare

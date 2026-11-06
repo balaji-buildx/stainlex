@@ -1,4 +1,3 @@
-import type { IStainlessConfig } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
 
@@ -8,8 +7,6 @@ import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientModelParts } from '../interfaces/i-client-model-parts.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
-import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
-import type { IEnvironmentModel } from '../interfaces/i-environment-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
@@ -29,9 +26,9 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
  * environments, retries and timeout (F10, F11, F12).
  *
  * @remarks
- * It reads only the keys it honours: `organization.name`, `environments`,
- * `client_settings.default_client_name` and `client_settings.default_env_prefix`, with the options
- * built by `ClientOptionModelService`. Everything else is a default:
+ * It reads only the keys it honours: `organization.name`, `client_settings.default_client_name` and
+ * `client_settings.default_env_prefix`, with the options built by `ClientOptionModelService` and the
+ * environments by `EnvironmentModelService`. Everything else is a default:
  * - the class name is `default_client_name` in PascalCase, `organization.name` when it is unset;
  * - the prefix is `default_env_prefix` in upper snake case, `organization.name` when it is unset. An
  *   option's `read_env` is never prefixed. The prefix is cased by turning each run of other
@@ -69,7 +66,7 @@ export class ClientModelService {
     writtenMethods: readonly IMethodModel[],
     isPerEndpointSecurity: boolean,
   ): IClientModel {
-    const { config, keyOrder } = context;
+    const { config } = context;
     const organizationName = config.organization.name;
     const clientSettings = config.client_settings;
     const options = this.parts.clientOptionModelService.buildOptions(context);
@@ -107,22 +104,11 @@ export class ClientModelService {
         alternatives,
       ),
       isPerEndpointSecurity,
-      environments: this.buildEnvironments(config, keyOrder),
+      environments: this.parts.environmentModelService.buildEnvironments(context, options),
       retryPolicy: { ...retryDefaults },
       timeoutMs: timeoutDefaultMs,
       methods,
     };
-  }
-
-  private buildEnvironments(
-    config: IStainlessConfig,
-    keyOrder: IConfigKeyOrder,
-  ): IEnvironmentModel[] {
-    const environments = config.environments ?? {};
-    return keyOrder.listChildNames(['environments']).flatMap((name) => {
-      const baseUrl = environments[name];
-      return baseUrl === undefined ? [] : [{ name, baseUrl }];
-    });
   }
 
   /**

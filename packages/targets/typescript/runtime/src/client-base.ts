@@ -122,6 +122,7 @@ export class BaseStainlexClient {
   timeout: number;
 
   private fetch: Fetch;
+  protected _options: ClientOptions;
 
   // @stainlex-slot constructorDoc
   /**
@@ -153,6 +154,7 @@ export class BaseStainlexClient {
     }
     this.baseURL = baseURL ?? environments[opts.environment ?? 'production'];
     // @stainlex-slot-end
+    this._options = { ...opts, baseURL };
     this.timeout = opts.timeout ?? BaseStainlexClient.DEFAULT_TIMEOUT;
     this.maxRetries = opts.maxRetries ?? /* @stainlex-slot defaultMaxRetries */ 2;
     // A bare global `fetch` called as a method of this client would get the wrong `this`, which
@@ -161,6 +163,27 @@ export class BaseStainlexClient {
     // @stainlex-slot optionAssignments
     this.apiKey = apiKey;
     // @stainlex-slot-end
+  }
+
+  /**
+   * Builds a new client of the same class from this one's options, its resolved values and its
+   * credentials, overridden by `options`. This client is not changed.
+   */
+  withOptions(options: Partial<ClientOptions>): this {
+    const ClientClass = this.constructor as new (clientOptions: ClientOptions) => this;
+    return new ClientClass({
+      ...this._options,
+      maxRetries: this.maxRetries,
+      timeout: this.timeout,
+      fetch: this.fetch,
+      // @stainlex-slot withOptionsCarry
+      // A base URL that came from an environment is not carried, so the copy resolves its own.
+      baseURL:
+        options.environment === undefined && (this._options.baseURL ?? '') !== '' ? this.baseURL : null,
+      apiKey: this.apiKey,
+      // @stainlex-slot-end
+      ...options,
+    });
   }
 
   // @stainlex-slot authMembers

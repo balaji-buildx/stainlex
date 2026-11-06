@@ -25,6 +25,7 @@ import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import { ClientModelService } from './client-model.service.js';
 import { ClientOptionModelService } from './client-option-model.service.js';
+import { EnvironmentModelService } from './environment-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -55,6 +56,7 @@ const securityRequirementService = new SecurityRequirementService(keyPathService
 const clientModelService = new ClientModelService({
   modelNamingService: new ModelNamingService(),
   clientOptionModelService: new ClientOptionModelService(keyPathService),
+  environmentModelService: new EnvironmentModelService(keyPathService),
   keyPathService,
   securitySchemeAuthService: new SecuritySchemeAuthService(
     openapiModule.specPointerService,
@@ -311,6 +313,7 @@ describe('SecurityRequirementService', () => {
           description: null,
           example: null,
           defaultValue: null,
+          serverVariable: null,
         },
       ],
       [[{ schemeName: 'OAuth', scopes: [] }], [{ schemeName: 'ApiKeyAuth', scopes: [] }]],

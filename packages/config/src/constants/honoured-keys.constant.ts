@@ -57,6 +57,11 @@
  * `example` or `default` that is not a value of the option's `type` with `Config/NotYetHonoured`
  * (stainlex's own refusal; whether Stainless converts or rejects such a value is UNCONFIRMED).
  *
+ * An option's `server_variable` is F10's (M2a task 25): the `{var}` it fills in the chosen
+ * environment URL at construction, percent-encoded. The SDK model raises `Environment/InvalidURL`
+ * for an environment URL with a `{var}` no option fills (ruling N7, D82) and for one that does not
+ * parse once each `{var}` is replaced, and `Environment/ProtocolRelativeURL` for one starting `//`.
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -86,6 +91,7 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.description',
   'client_settings.opts.*.example',
   'client_settings.opts.*.default',
+  'client_settings.opts.*.server_variable',
   'client_settings.default_client_name',
   'client_settings.default_env_prefix',
   'query_settings',

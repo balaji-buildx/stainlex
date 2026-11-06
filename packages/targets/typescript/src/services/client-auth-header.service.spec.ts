@@ -43,6 +43,7 @@ const tokenOption: IClientOptionModel = {
   description: null,
   example: null,
   defaultValue: null,
+  serverVariable: null,
 };
 
 /** Builds an SDK model whose client has the schemes and options given, and nothing else. */

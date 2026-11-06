@@ -37,7 +37,6 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.missingCredentialOption]: 'F11 (M2)',
   [UnwritableShapeKind.multipleSecuritySchemes]: 'F11 (M2)',
   [UnwritableShapeKind.duplicateAuthHeader]: 'F11 (M2)',
-  [UnwritableShapeKind.noEnvironment]: 'F10 (M2)',
   [UnwritableShapeKind.nonStringEnvironmentOption]: 'F10 (M2)',
   [UnwritableShapeKind.noPackageName]: 'F34 (M2)',
   [UnwritableShapeKind.nestingDepth]: 'F21 (M2)',

@@ -78,8 +78,6 @@ export enum UnwritableShapeKind {
    * and basic both write `Authorization`), so one credential would replace the other.
    */
   duplicateAuthHeader = 'duplicateAuthHeader',
-  /** A client with no environment, so no default base URL. */
-  noEnvironment = 'noEnvironment',
   /**
    * A `number`, `integer` or `boolean` client option that reads an environment variable. An
    * environment variable is a string, and no source says how Stainless converts it, so a typed SDK

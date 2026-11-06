@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { ClientOptionModelService } from '../services/client-option-model.service.js';
+import type { EnvironmentModelService } from '../services/environment-model.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { SecurityRequirementService } from '../services/security-requirement.service.js';
 import type { SecurityRoleCheckService } from '../services/security-role-check.service.js';
@@ -17,6 +18,8 @@ export interface IClientModelParts {
   modelNamingService: ModelNamingService;
   /** Builds the client options (F10). */
   clientOptionModelService: ClientOptionModelService;
+  /** Builds the environments and checks their URL templates (F10). */
+  environmentModelService: EnvironmentModelService;
   /** Writes the key path a finding sits on. */
   keyPathService: KeyPathService;
   /** Resolves each scheme's `x-stainless-auth`, the config winning. */

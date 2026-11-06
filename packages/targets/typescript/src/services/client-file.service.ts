@@ -61,12 +61,15 @@ export class ClientFileService implements IClientBaseSlotWriter {
       { slot: ClientBaseSlot.clientImports, code: this.renderClientImports(model) },
       {
         slot: ClientBaseSlot.environments,
-        code: this.renderDeclarations([
-          this.buildEnvironmentsDeclaration(client),
-          this.buildDeclaration(TypeScriptDeclarationKind.typeAlias, 'Environment', {
-            initializer: 'keyof typeof environments',
-          }),
-        ]),
+        code:
+          client.environments.length === 0
+            ? ''
+            : this.renderDeclarations([
+                this.buildEnvironmentsDeclaration(client),
+                this.buildDeclaration(TypeScriptDeclarationKind.typeAlias, 'Environment', {
+                  initializer: 'keyof typeof environments',
+                }),
+              ]),
       },
       {
         slot: ClientBaseSlot.maxRetriesDoc,
@@ -184,24 +187,38 @@ export class ClientFileService implements IClientBaseSlotWriter {
   /**
    * Declares the constructor options that differ per SDK: one per config option, then the
    * environment and the base URL. The template declares the options every client has after them.
+   * With no environments there is no `environment` option, and the base URL is required at
+   * construction (ruling M2-Q13).
    */
   private buildClientOptionsMembers(
     client: IClientModel,
     casing: ICasingModel,
   ): ITypeScriptMember[] {
+    const baseUrlDefault = `Defaults to process.env['${client.environmentVariablePrefix}_BASE_URL'].`;
     const environmentList = client.environments
       .map((environment) => `- \`${environment.name}\`: \`${environment.baseUrl}\``)
       .join('\n');
+    const urlMembers: ITypeScriptMember[] =
+      client.environments.length === 0
+        ? [
+            {
+              docComment: `The base URL requests are sent to. It is required, because the API has no named environments.\n\n${baseUrlDefault}`,
+              code: 'baseURL?: string | null | undefined;',
+            },
+          ]
+        : [
+            {
+              docComment: `Which named environment to send requests to. The first is the default:\n${environmentList}`,
+              code: 'environment?: Environment | undefined;',
+            },
+            {
+              docComment: `A base URL to use instead of the environment's. It cannot be combined with \`environment\`.\n\n${baseUrlDefault}`,
+              code: 'baseURL?: string | null | undefined;',
+            },
+          ];
     return [
       ...client.options.map((option) => this.buildOptionMember(option, casing)),
-      {
-        docComment: `Which named environment to send requests to. The first is the default:\n${environmentList}`,
-        code: 'environment?: Environment | undefined;',
-      },
-      {
-        docComment: `A base URL to use instead of the environment's. It cannot be combined with \`environment\`.\n\nDefaults to process.env['${client.environmentVariablePrefix}_BASE_URL'].`,
-        code: 'baseURL?: string | null | undefined;',
-      },
+      ...urlMembers,
     ];
   }
 

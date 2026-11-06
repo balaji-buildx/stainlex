@@ -40,16 +40,23 @@ interface IBuiltSdk {
   files: readonly IOutputFile[];
 }
 
+/** A value these tests pass as a generated client's option. */
+type GeneratedOptionValue = string | number | null;
+
 /** A generated client, read through the option fields these tests check. */
 interface IGeneratedClient {
   /** The resolved base URL. */
   baseURL: string;
+  /** The resolved timeout of one attempt. */
+  timeout: number;
   /** The resolved `api_version` option, when the config has one. */
   apiVersion?: string | null;
+  /** A copy with the options given overriding this client's (F10 contract 8). */
+  withOptions(options: Record<string, GeneratedOptionValue>): IGeneratedClient;
 }
 
-/** A generated client class, built from string options. */
-type GeneratedClientClass = new (options: Record<string, string | null>) => IGeneratedClient;
+/** A generated client class, built from string and number options. */
+type GeneratedClientClass = new (options: Record<string, GeneratedOptionValue>) => IGeneratedClient;
 
 /** The part of a generated `src/client.ts` these tests import: its classes, by name. */
 type GeneratedClientModule = Record<string, GeneratedClientClass | undefined>;
@@ -59,9 +66,13 @@ type GeneratedClientModule = Record<string, GeneratedClientClass | undefined>;
  * lines given.
  *
  * @param clientSettings - the `client_settings` entries, each indented two spaces.
+ * @param environmentLines - the `environments` lines; one production environment by default.
  * @returns the SDK model.
  */
-async function buildModel(clientSettings: readonly string[]): Promise<ISdkModel> {
+async function buildModel(
+  clientSettings: readonly string[],
+  environmentLines: readonly string[] = ['environments: { production: https://api.acme.example }'],
+): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
@@ -81,7 +92,7 @@ async function buildModel(clientSettings: readonly string[]): Promise<ISdkModel>
     configPath,
     [
       'organization: { name: acme }',
-      'environments: { production: https://api.acme.example }',
+      ...environmentLines,
       'client_settings:',
       ...clientSettings,
       'targets:',
@@ -126,10 +137,14 @@ async function buildModel(clientSettings: readonly string[]): Promise<ISdkModel>
  * Builds a one-method SDK's model and writes it with the TypeScript writer.
  *
  * @param clientSettings - the `client_settings` entries, each indented two spaces.
+ * @param environmentLines - the `environments` lines; one production environment by default.
  * @returns the SDK model and the files the writer wrote.
  */
-async function buildSdk(clientSettings: readonly string[]): Promise<IBuiltSdk> {
-  const model = await buildModel(clientSettings);
+async function buildSdk(
+  clientSettings: readonly string[],
+  environmentLines?: readonly string[],
+): Promise<IBuiltSdk> {
+  const model = await buildModel(clientSettings, environmentLines);
   return { model, files: await typeScriptWriter.write(model, context) };
 }
 
@@ -324,6 +339,7 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
 
   it.each([
     ['environment', /option environment: environment is already taken by the client constructor/],
+    ['with_options', /option with_options: withOptions is already a member of the client class/],
     ['opts', /option opts: opts is already taken by the client constructor/],
   ])(
     'lists an option named %s as clientMemberCollision rather than writing a client that does not compile',
@@ -341,4 +357,119 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
       expect(shape.description).toMatch(description);
     },
   );
+});
+
+/**
+ * Runs a construction that must throw, and returns what it threw.
+ *
+ * @param construct - builds a client.
+ * @returns the error thrown.
+ */
+function captureConstructionError(construct: () => IGeneratedClient): Error {
+  try {
+    construct();
+  } catch (thrown) {
+    if (thrown instanceof Error) {
+      return thrown;
+    }
+  }
+  throw new Error('construction did not throw an Error');
+}
+
+/** A `client_settings` entry that changes nothing, for a config with no options. */
+const acmeNameSetting = ['  default_client_name: acme'];
+
+const twoEnvironments = [
+  'environments:',
+  '  production: https://api.acme.example',
+  '  sandbox: https://sandbox.acme.example',
+];
+
+const regionEnvironments = [
+  'environments:',
+  '  production: https://{region}.api.acme.example',
+  '  sandbox: https://sandbox.acme.example',
+];
+
+const regionOption = [
+  '  opts:',
+  '    region: { type: string, server_variable: region, nullable: true }',
+];
+
+describe('environments, server variables and withOptions in TypeScript (F10 contracts 3-5, 8, 9)', () => {
+  it("region 'eu/1' fills as eu%2F1", async () => {
+    const { model, files } = await buildSdk(regionOption, regionEnvironments);
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    const Acme = await importClientClass(files, 'Acme');
+    expect(new Acme({ region: 'eu/1' }).baseURL).toBe('https://eu%2F1.api.acme.example');
+    expect(new Acme({ region: 'eu' }).withOptions({ region: 'us' }).baseURL).toBe(
+      'https://us.api.acme.example',
+    );
+    expectCompiles(files);
+  });
+
+  it('a missing variable throws AcmeError', async () => {
+    const { files } = await buildSdk(regionOption, regionEnvironments);
+
+    const Acme = await importClientClass(files, 'Acme');
+    const error = captureConstructionError(() => new Acme({}));
+    expect(error.constructor.name).toBe('AcmeError');
+    expect(error.message).toMatch(/region/);
+    expect(new Acme({ environment: 'sandbox' }).baseURL).toBe('https://sandbox.acme.example');
+    expect(new Acme({ baseURL: 'https://custom.acme.example' }).baseURL).toBe(
+      'https://custom.acme.example',
+    );
+  });
+
+  it('no environments builds, and new Acme() without a base URL throws', async () => {
+    const { model, files } = await buildSdk(acmeNameSetting, []);
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expectCompiles(files);
+    const Acme = await importClientClass(files, 'Acme');
+    const error = captureConstructionError(() => new Acme({}));
+    expect(error.constructor.name).toBe('AcmeError');
+    expect(error.message).toMatch(/ACME_BASE_URL/);
+    const client = new Acme({ baseURL: 'https://custom.acme.example' });
+    expect(client.withOptions({ timeout: 5 }).baseURL).toBe('https://custom.acme.example');
+    vi.stubEnv('ACME_BASE_URL', 'https://env.acme.example');
+    expect(new Acme({}).baseURL).toBe('https://env.acme.example');
+  });
+
+  it('withOptions on a sandbox client keeps sandbox and does not throw', async () => {
+    const { files } = await buildSdk(acmeNameSetting, twoEnvironments);
+
+    expectCompiles(files);
+    const Acme = await importClientClass(files, 'Acme');
+    const copy = new Acme({ environment: 'sandbox' }).withOptions({ timeout: 5 });
+    expect(copy.baseURL).toBe('https://sandbox.acme.example');
+    expect(copy.timeout).toBe(5);
+    expect(copy).toBeInstanceOf(Acme);
+  });
+
+  it("withOptions({environment: 'production'}) drops the inherited baseURL", async () => {
+    const { files } = await buildSdk(acmeNameSetting, twoEnvironments);
+
+    const Acme = await importClientClass(files, 'Acme');
+    const custom = new Acme({ baseURL: 'https://custom.acme.example' });
+    expect(custom.withOptions({ environment: 'production' }).baseURL).toBe(
+      'https://api.acme.example',
+    );
+    expect(custom.withOptions({ timeout: 5 }).baseURL).toBe('https://custom.acme.example');
+    vi.stubEnv('ACME_BASE_URL', 'https://env.acme.example');
+    expect(new Acme({}).withOptions({ environment: 'sandbox' }).baseURL).toBe(
+      'https://sandbox.acme.example',
+    );
+  });
+
+  it('the original is unchanged', async () => {
+    const { files } = await buildSdk(acmeNameSetting, twoEnvironments);
+
+    const Acme = await importClientClass(files, 'Acme');
+    const original = new Acme({ baseURL: 'https://custom.acme.example', timeout: 7 });
+    const copy = original.withOptions({ environment: 'sandbox', timeout: 5 });
+    expect(copy).not.toBe(original);
+    expect([original.baseURL, original.timeout]).toEqual(['https://custom.acme.example', 7]);
+  });
 });

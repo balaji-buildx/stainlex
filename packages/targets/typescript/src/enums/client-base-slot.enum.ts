@@ -40,6 +40,11 @@ export enum ClientBaseSlot {
   maxRetryDelay = 'maxRetryDelay',
   /** Block: `validateHeaders`, `authHeaders` and one helper per security scheme. */
   authMembers = 'authMembers',
+  /**
+   * Block: what `withOptions` carries to the copy after `_options`: the base URL when it was given
+   * rather than taken from an environment, and every option's resolved value.
+   */
+  withOptionsCarry = 'withOptionsCarry',
   /** Block: `static <Client> = this` and the error classes. */
   statics = 'statics',
 }

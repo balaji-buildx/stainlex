@@ -6,6 +6,7 @@ import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 import type { ITypeScriptWriterParts } from './interfaces/i-typescript-writer-parts.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
 import { ClientAuthHeaderService } from './services/client-auth-header.service.js';
+import { ClientBaseUrlService } from './services/client-base-url.service.js';
 import { ClientBaseTemplateService } from './services/client-base-template.service.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
@@ -210,6 +211,7 @@ function createClientFileParts(
       [
         clientFileService,
         clientClassService,
+        new ClientBaseUrlService(typeScriptNamingService),
         new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
       ],
       runtimeFilesService,

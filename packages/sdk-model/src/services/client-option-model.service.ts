@@ -33,8 +33,8 @@ const valueGuardByOptionType: Readonly<
  * @remarks
  * Split out of `ClientModelService` in M2a task 24, when the options gained their description,
  * example and default. An option reads its `type`, `description`, `example`, `default`, `read_env`
- * (as written: `default_env_prefix` never prefixes it), `nullable`, `auth.security_scheme` and
- * `auth.role`. Every other option key is reported by `UnhonouredKeyReportService`.
+ * (as written: `default_env_prefix` never prefixes it), `nullable`, `server_variable` (task 25),
+ * `auth.security_scheme` and `auth.role`. Every other option key is reported by `UnhonouredKeyReportService`.
  */
 export class ClientOptionModelService {
   /**
@@ -85,6 +85,7 @@ export class ClientOptionModelService {
       description: option.description ?? null,
       example: this.resolveOptionValue(name, option, 'example', context),
       defaultValue,
+      serverVariable: option.server_variable ?? null,
     };
   }
 

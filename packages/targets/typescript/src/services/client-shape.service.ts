@@ -37,8 +37,7 @@ export class ClientShapeService {
   ) {}
 
   /**
-   * Lists what about the client the writer cannot write: no environment, so no default base URL
-   * (F10); a non-string option that reads an environment variable (F10, ruling OD-14); more than one security scheme under per-endpoint security, which sends only the
+   * Lists what about the client the writer cannot write: a non-string option that reads an environment variable (F10, ruling OD-14); more than one security scheme under per-endpoint security, which sends only the
    * credentials each operation's own `security` lists; written operations whose security no option
    * can satisfy, which would send no credential at all (F11); a scheme that is not a bearer token,
    * basic credentials or an API key in a header (F11); two schemes that write one header; and every
@@ -58,16 +57,6 @@ export class ClientShapeService {
     const { client } = model;
     const subject = `client ${client.className}`;
     return [
-      ...(client.environments.length === 0
-        ? [
-            toUnwritableShape(
-              UnwritableShapeKind.noEnvironment,
-              null,
-              `${subject}: no environments`,
-              'environments',
-            ),
-          ]
-        : []),
       ...this.listEnvironmentOptionShapes(client),
       ...(client.isPerEndpointSecurity && client.securitySchemes.length > 1
         ? [
