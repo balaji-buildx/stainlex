@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import {
+  CheckCommandUnavailableException,
   ChildProcessService,
   EnvService,
   type IBuildOutcome,
@@ -12,6 +13,7 @@ import {
   type ISpecOutcome,
   type IStainlexCore,
   MissingOutputPathException,
+  MissingTargetWriterException,
 } from '@stainlex/core';
 import {
   DiagnosticSeverity,
@@ -494,6 +496,28 @@ describe('CliProgramService', () => {
     expect(reporter.stdout).toContain(
       'Did not write typescript: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.',
     );
+  });
+
+  it('exits 1 for a missing toolchain (ruling F-1), and 3 for a target with no registered writer', async () => {
+    const missingToolchain = await runCli(['build'], () =>
+      Promise.resolve({
+        ...passingOutcome,
+        error: new CheckCommandUnavailableException(
+          'typescript',
+          'typescript/bin/tsc is not installed with stainlex',
+        ),
+        isFailing: true,
+      }),
+    );
+    const missingWriter = await runCli(['build'], () =>
+      Promise.reject(new MissingTargetWriterException('python')),
+    );
+
+    expect(missingToolchain.exitCode).toBe(ExitCode.failed);
+    expect(missingToolchain.reporter.stderr).toContain('error: Cannot run a check command');
+    expect(missingToolchain.reporter.stderr).not.toContain('internal error');
+    expect(missingWriter.exitCode).toBe(ExitCode.internal);
+    expect(missingWriter.reporter.stderr).toContain('internal error: Cannot run a check command');
   });
 
   it('exits 3 when the pipeline itself cannot be created', async () => {

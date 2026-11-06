@@ -225,6 +225,8 @@ This amends **Ports** above; the text above stays as written.
 - **`IMockServer.killAll()` is removed.** `kill` calls `childProcessService.killAllNow()` alone.
 - **A missing toolchain exits `1`.** `CheckCommandUnavailableException` is a `DomainException` with code
   `checkCommandUnavailable`, the same exit as `mockServerStart` (ruling F-1).
+  A target with no registered writer is not covered: it is a wiring fault, `MissingTargetWriterException`, a
+  plain `Error` that exits `3` (controller ruling on task 6 review finding 9).
 
 | Port | Purpose | Adapters |
 |---|---|---|

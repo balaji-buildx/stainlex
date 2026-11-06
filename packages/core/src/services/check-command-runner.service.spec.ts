@@ -18,6 +18,7 @@ import {
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
+import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
@@ -389,18 +390,20 @@ describe('CheckCommandRunnerService', () => {
     },
   );
 
-  it('throws CheckCommandUnavailable, not a finding, when no writer is registered for the target', async () => {
-    await expect(
-      runner.run(
-        {
-          target: 'python',
-          step: TargetCheckStep.lint,
-          workingDirectory: outputPath,
-          environment: {},
-        },
-        collector,
-      ),
-    ).rejects.toBeInstanceOf(CheckCommandUnavailableException);
+  it('is an internal fault, not a DomainException, when no writer is registered for the target', async () => {
+    const outcome = runner.run(
+      {
+        target: 'python',
+        step: TargetCheckStep.lint,
+        workingDirectory: outputPath,
+        environment: {},
+      },
+      collector,
+    );
+
+    await expect(outcome).rejects.toBeInstanceOf(MissingTargetWriterException);
+    await expect(outcome).rejects.not.toBeInstanceOf(DomainException);
+    await expect(outcome).rejects.toThrow(/python target: no target writer is registered/);
   });
 
   it('returns true when the target declares no command for the step', async () => {

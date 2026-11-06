@@ -4,6 +4,7 @@ export { createStainlexCore } from './core.module.js';
 export { BuildStage } from './enums/build-stage.enum.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
+export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 export { SpecFileNotFoundException } from '@stainlex/config';
 // `ChildProcessService.launch()` takes and returns these, so its callers need not import mock-server.
 export type { ILaunchedProcess, ILaunchRequest } from '@stainlex/mock-server';

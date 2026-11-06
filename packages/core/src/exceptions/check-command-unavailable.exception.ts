@@ -1,9 +1,9 @@
 import { DomainException } from '@stainlex/diagnostics';
 
 /**
- * Raised when a check command cannot be run because stainlex is missing something: no writer is
- * registered for the target, or the command's toolchain (`tsc`, Jest) is not installed with
- * stainlex.
+ * Raised when a check command cannot be run because its toolchain (`tsc`, Jest) is not installed with
+ * stainlex. A target with no registered writer is `MissingTargetWriterException` instead, an internal
+ * fault.
  *
  * @remarks
  * Exit `1`, as `MockServerStartException` is for a missing Prism (ruling F-1): a toolchain missing from
