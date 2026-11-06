@@ -8,6 +8,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { PatternFailure } from '../enums/pattern-failure.enum.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { PatternValueService } from './pattern-value.service.js';
 
@@ -99,7 +100,28 @@ export class ScalarValueService {
     const pattern = type.constraints?.pattern ?? null;
     return pattern === null
       ? `a schema of type ${type.primitive}${type.format === null ? '' : ` and format ${type.format}`} whose bounds leave no value a test can send`
-      : `a string whose pattern ${pattern} holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach`;
+      : this.describeUnsatisfiablePattern(pattern, type.constraints ?? noValueConstraints);
+  }
+
+  /**
+   * Says which of the three causes left a pattern with no value (F-2), in stainlex's own words.
+   *
+   * @param pattern - the pattern `generate` gave `null` for.
+   * @param constraints - the bounds it was held to.
+   * @returns the reason, naming the pattern.
+   */
+  private describeUnsatisfiablePattern(
+    pattern: string,
+    { minLength, maxLength }: IValueConstraintsModel,
+  ): string {
+    switch (this.patternValueService.explainFailure(pattern, minLength, maxLength)) {
+      case PatternFailure.unwritableConstruct:
+        return `a string whose pattern ${pattern} holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for`;
+      case PatternFailure.unreachedLength:
+        return `a string whose pattern ${pattern} has no value the generator reaches between minLength ${minLength ?? 'none'} and maxLength ${maxLength ?? 'none'}`;
+      case PatternFailure.valueRejected:
+        return `a string whose pattern ${pattern} refuses the value the generator writes for it`;
+    }
   }
 
   /**

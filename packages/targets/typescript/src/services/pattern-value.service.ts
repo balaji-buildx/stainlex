@@ -1,3 +1,4 @@
+import { PatternFailure } from '../enums/pattern-failure.enum.js';
 import type { IPatternCursor } from '../interfaces/i-pattern-cursor.js';
 import type { IPatternQuantifier } from '../interfaces/i-pattern-quantifier.js';
 import type { PatternCharacterService } from './pattern-character.service.js';
@@ -61,6 +62,42 @@ export class PatternValueService {
       this.measure(text) >= (minLength ?? 0) &&
       this.isAccepted(text, matcher, maxLength)
     );
+  }
+
+  /**
+   * Says why `generate` gave no value for a pattern, so a finding names the real cause (F-2). Called
+   * only after `generate` has given `null`.
+   *
+   * @remarks
+   * A pattern that does not compile is reported as `unwritableConstruct`: no value is written for it.
+   *
+   * @param pattern - the regular expression, as the spec writes it.
+   * @param minLength - the shortest the string may be, or `null`.
+   * @param maxLength - the longest the string may be, or `null`.
+   * @returns `unwritableConstruct` when the walk at zero raise writes nothing, `unreachedLength` when
+   *   no raise reaches `minLength` or the shortest value passes `maxLength`, else `valueRejected`.
+   */
+  explainFailure(
+    pattern: string,
+    minLength: number | null,
+    maxLength: number | null,
+  ): PatternFailure {
+    if (this.compile(pattern) === null || this.walk(pattern, 0, 0) === null) {
+      return PatternFailure.unwritableConstruct;
+    }
+    const raises = [
+      (extra: number): string | null => this.walk(pattern, extra, 0),
+      (extra: number): string | null => this.walk(pattern, 0, extra),
+    ];
+    for (const raise of raises) {
+      const candidate = this.reachLength(raise, minLength ?? 0);
+      if (candidate !== null) {
+        return maxLength !== null && this.measure(candidate) > maxLength
+          ? PatternFailure.unreachedLength
+          : PatternFailure.valueRejected;
+      }
+    }
+    return PatternFailure.unreachedLength;
   }
 
   /**
@@ -240,15 +277,23 @@ export class PatternValueService {
   /**
    * Reads one atom and the quantifier after it, and writes the atom as many times as the quantifier
    * asks: its minimum, plus the raise when it is the first unbounded one, or plus what is left of the
-   * bounded raise, up to its maximum.
+   * bounded raise, up to its maximum. An atom that spent the raise while it was read, such as a group
+   * holding the raised quantifier, is written at least once under a `?` or `*`, so the raise reaches
+   * the string.
    */
   private readQuantified(cursor: IPatternCursor): string {
+    const raiseBeforeAtom = cursor.extraRepetitions + cursor.extraBoundedRepetitions;
     const atom = this.readAtom(cursor);
+    const isRaiseSpentInAtom =
+      cursor.extraRepetitions + cursor.extraBoundedRepetitions < raiseBeforeAtom;
     const quantifier = this.readQuantifier(cursor);
     if (quantifier === null) {
       return atom;
     }
-    return atom.repeat(quantifier.min + this.takeRaise(cursor, quantifier));
+    const count = quantifier.min + this.takeRaise(cursor, quantifier);
+    return atom.repeat(
+      Math.min(quantifier.max ?? Infinity, isRaiseSpentInAtom ? Math.max(count, 1) : count),
+    );
   }
 
   /**

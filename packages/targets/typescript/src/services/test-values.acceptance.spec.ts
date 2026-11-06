@@ -131,12 +131,12 @@ describe('test values that respect the spec (F35, D41)', () => {
       description: `${description}, so no test value satisfies the spec`,
     });
     const patternReason =
-      'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach';
+      'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for';
 
     expect(unwritableShapes).toEqual([
       refused(
         '/paths/~1items/get/parameters/0',
-        'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach',
+        'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for',
       ),
       refused(
         '/paths/~1items/get/parameters/1',
