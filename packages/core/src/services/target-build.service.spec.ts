@@ -73,7 +73,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     return join(request.startDirectory, 'out/typescript');
   }
 
-  it('lint and build report the same Unsupported/NotYetWritten for a header-parameter method, located at its operation', async () => {
+  it('lint and build report the same Unsupported/NotYetWritten for a cookie-parameter method, located at its operation', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       replaceOnce(
         text,
@@ -86,7 +86,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       '  /accounts/audit:',
       '    get:',
       '      parameters:',
-      '        - { name: x-trace, in: header, schema: { type: string } }',
+      '        - { name: session, in: cookie, schema: { type: string } }',
       "      responses: { '204': { description: Audited. } }",
       '',
     ].join('\n');
