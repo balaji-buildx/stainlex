@@ -212,7 +212,10 @@ against Stainless (D41), and a fixed function of the schema in spec order (P3):
 - **`not` (T6).** Only `not: {required: [...]}` is modelled (beside at most `type: object`, `properties`,
   `description` and `title`): when the value would hold every listed property, the last optional one in
   spec order is left out; a set of required properties alone is refused. The reading is conservative:
-  the `not`'s `properties` may forbid less than all the names being present. Any other `not` raises
+  the `not`'s `properties` may forbid less than all the names being present. A `not` whose body is an
+  `anyOf` of such forbidden sets is modelled too (2026-11-06, ruling R2): `not (A or B)` is `not A and
+  not B`, so each alternative becomes its own forbidden set and the value leaves those properties out
+  (a `not` of a `oneOf` allows both together, a different meaning, and is not modelled). Any other `not` raises
   `Unsupported/NotKeyword`, a stainlex-only Warning owned by F35 ([F4](f04-diagnostics.md)), and is not
   applied, so a generated test may still match it.
 - **Own property wins (T7).** A union of objects an object composes beside its own fields is merged into
@@ -325,3 +328,10 @@ the Warning `Test/ValueOmitted`; no new code was added.
 ([F6](f06-resources-and-methods.md), `Method/RequestBodyNotSupported`). Prism 5 answers a request
 without a body that the spec marks `required` with 422 "Body parameter is required" (checked
 2026-11-06). The endpoint tests of such a method pass no body. Stainless's equivalent is UNCONFIRMED.
+
+**2026-11-06 (D6, ruling 6): the mock spec has no `readOnly` on a component schema.**
+`scripts/mock-spec.json` drops `readOnly` from the top level of every `components.schemas` entry. A
+`readOnly` reached only through a `$ref` target is ignored for requests (T3), but Prism reads it as the
+referencing property's own, drops the property from the request schema, and `additionalProperties: false`
+then refuses it with 422 ("found 'id'"). The markers the SDK honours (on the property, beside its `$ref`,
+in an `allOf` entry beside it) stay. Responses are unaffected. Stainless's equivalent is UNCONFIRMED.
