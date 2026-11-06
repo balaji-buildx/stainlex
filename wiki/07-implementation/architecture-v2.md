@@ -250,3 +250,16 @@ tasks 10–18), and the edges table gains its rows, from each package's `depende
 - The conformance fixtures' SDKs are built through the ordinary pipeline into
   `packages/conformance/.fixtures/<name>/sdk`, and each run is driven from
   `test/e2e/m2a-conformance.e2e.spec.ts`.
+## Amendment, 2026-11-07 (M2b step 0, task 60)
+
+This amends **SDK runtime files** (the 2026-11-06 amendment above); the text above stays as written.
+- After M2b, four runtime files are **templated** (typed code templates whose named slots the writer fills from the
+  SDK model, D71) and are not copied byte for byte:
+  - `client-base.ts` and `internal/utils/query.ts` (M2a);
+  - `internal/uploads.ts` and `core/streaming.ts` (M2b).
+- The M2b pair is templated because each holds a per-SDK value: `internal/uploads.ts` the multipart array format
+  (M2-Q21), and `core/streaming.ts` the rendered `on_event` handlers (M2-Q23). Every other runtime file is still
+  copied with the three placeholder renames.
+- `internal/uploads.ts` and `core/streaming.ts` ship at their reference paths (the Anthropic SDK 0.85.0 has both,
+  `AN-M2b 1` and `5`), so no public path is added (P2). Their slots are set by M2b tasks 68 and 72.
+- The reads behind this are on [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07).

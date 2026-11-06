@@ -80,6 +80,10 @@ rule) decides what each SSE event means.
    - `client_event_schema_uri` and `server_event_schema_uri` must both be discriminated unions:
      - not a union: `WebSocket/EventSchemaIsNotAUnion` (Error)
      - a union with no discriminator: `WebSocket/EventSchemaIsNotADiscriminatedUnion` (Error)
+     - an event without the discriminator property: `WebSocket/EventMissingDiscriminator` (Warning), and
+       the event is skipped
+     - an event whose discriminator is not an enum: `WebSocket/EventDiscriminatorNotAnEnum` (Warning),
+       and the event is skipped
    - `query_params_schema_uri` types the handshake query.
    - A resource may have at most one WebSocket method. A second is `WebSocket/MultipleMethodsOnResource`
      (Error).
@@ -88,18 +92,24 @@ rule) decides what each SSE event means.
 3. **Reconnection.**
    - Reconnection happens only when the user supplies a reconnecting handler. That handler may abort, or
      override the query and headers.
-   - Reconnect options: maximum retries, initial delay, maximum delay. Their default values are
-     UNCONFIRMED.
+   - Reconnect options: maximum retries, initial delay, maximum delay. The Stainless docs state no
+     defaults. Stainlex uses 5, 0.5 s and 8 s (MB-8), which one Stainless-generated TypeScript SDK
+     shows (`WS-M2b 4`); they stay UNCONFIRMED for Stainless in general.
+   - The handler may return new query parameters or abort. Overriding headers is not observed
+     (`WS-M2b 4`).
    - Automatic reconnect on close codes 1001, 1005, 1006, 1011, 1012, 1013 and 1015.
    - Sends made while reconnecting are queued in memory, up to 1 MB by default, and flushed after
-     reconnecting.
+     reconnecting. A send that would overflow the queue is discarded and reported as an `error` event
+     (`WS-M2b 6`); it does not throw.
 4. **Browser classes** (TypeScript) are generated only for unauthenticated, query-parameter or
    `Sec-WebSocket-Protocol` auth.
 5. **Dependencies.**
    - Node needs `ws`, declared as an optional peer dependency only by SDKs that have a websocket
      method ([D23](../06-decisions/decision-log-phase-1.md)). Python needs `websockets`, through an extra whose name `targets.python.options.websockets_extra_name`
      controls ([F22](f22-python.md)).
-   - `settings.require_websocket_dependencies` is a documented boolean whose exact effect is UNCONFIRMED.
+   - `settings.require_websocket_dependencies` is a documented boolean that lists the WebSocket
+     dependencies as required rather than optional ([config reference](../03-stainless-reference/config-reference-readme-openapi-settings.md)).
+     In TypeScript, stainlex reads that as writing `ws` as a non-optional peer dependency (MB-6).
    - Requiring the dependencies with no WebSocket endpoint raises
      `WebSocket/DependenciesRequiredButNoEndpoints` (Warning).
 
@@ -141,6 +151,25 @@ rule) decides what each SSE event means.
    returns an iterator.
 5. A WebSocket server closing with code 1006 triggers a reconnect only when a reconnect handler is
    given. A message sent during the reconnect is delivered after it.
+
+**M2b amendment** (2026-11-07, task 60; D63, M2-Q24, M2-Q41, MB-1, MB-6, MB-8). Changed in place above: the two
+discriminator Warnings (both are in the [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md)
+and were missing from this page), the reconnect and queue lines, and `require_websocket_dependencies`.
+- **Acceptance 5 is M2b scope for TypeScript** (D63). Task 78 builds it.
+- **Reconnect defaults** (contract 3): see the line above. `WS-M2b 4` to `6` replace three parts of MB-8: the
+  overflow rule, the handler's overrides, and the single oversized message (accepted into an empty queue).
+  Tasks 75 to 78 follow the note on [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07).
+- **SSE fields** (contract 1): the Anthropic SDK reads only `event` and `data` and drops `id` and `retry`
+  (`AN-M2b 5`). Stainlex parses all four per the WHATWG format; the yielded events carry neither.
+- **JSONL without a `streaming` block** (contract 6; MB-1): the Anthropic SDK's results method sets
+  `stream: true` **and** `__binaryResponse: true` and sends `Accept: application/binary` (`AN-M2b 9`), then
+  builds the decoder from the response. MB-1 names only the binary flag; tasks 71 and 73 follow the observed
+  form. Its `JSONLDecoder` does not skip blank lines and does not abort on early exit, unlike its other
+  line-stream reader (`AN-M2b 6`); whether stainlex's JSONL reader skips blank lines is a task 72 decision.
+- **No handler matches** (contract 4): the Anthropic SDK's own handler list drops unlisted events (`AN-M2b 5`).
+  That is one observed instance, not Stainless's generic rule, so the contract's UNCONFIRMED label stands.
+- **Not observed:** a generated browser WebSocket class, and any guard against using handlers and iteration
+  together (contract 2). Both stay as written, from S7.
 
 ---
 

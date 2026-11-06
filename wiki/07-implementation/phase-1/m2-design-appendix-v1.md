@@ -260,3 +260,15 @@ Each overlap is counted once ([M2 design](m2-design-v1.md) §4.1), and subtracte
 | Runtime-matrix runner | F21 (M) | A F20 (S) |
 | P12-c (M2-Q17) | model half in F11; test half in F35 | — |
 | `APIPromise` with props (F18-a) | the restructure step | B F18 (−2.5) |
+
+## Amendment, 2026-11-07 (M2b step 0, task 60)
+
+- **§D, M2b rows.** The six M2b rows are made by task 60, as dated notes on the pages: F15 contracts 1, 2, 3, 5 and 6
+  and acceptance 4 ([F15](../../02-spec/f15-file-uploads.md)); F14 acceptance 5, the two discriminator Warnings and
+  the `require_websocket_dependencies` line ([F14](../../02-spec/f14-streaming-and-websockets.md)); and, because the
+  lithic read differed from MB-12, the F17 TypeScript surface ([F17](../../02-spec/f17-webhooks.md)). The "None is
+  made yet" line above was true when written. The page rows stay as the record of what was planned.
+- **§G, runtime-matrix runner.** The row "Runtime-matrix runner: F21 (M), removed from A F20 (S)" is superseded for
+  the build. **M2b builds the runner in task 84** (`--runtime`, `IDriverRunRequest.executable`, MB-15), and M2c
+  **consumes** it in task 120 without rebuilding it (M2b plan assumption 4, settled by controller R2; M2c plan CP1).
+  The sizing rows are not changed here: the M effort moves with the build, to M2b.

@@ -77,7 +77,11 @@ signature checks.
 
 **Per-language surface**
 - **TypeScript:** `client.webhooks.unwrap(body, { headers, key? })`, built on the `standardwebhooks`
-  package. lithic-node delegates to that library (S27).
+  package. lithic-node delegates to that library (S27). **M2b note (2026-11-07):** lithic-node v0.143.0
+  (`LI-M2b 1`) differs, and the generated form wins (P2): the verified method is
+  `parse(body, { headers, secret? })`, synchronous, returning the event union; there is also
+  `parseUnsafe(body)`, `verifySignature(body, headers, secret?)` and a positional
+  `unwrap(payload, headers, secret?)`. See the amendment below.
 - **Python:**
   - `client.webhooks.unwrap(body, headers=...)`, plus the unverified variant.
   - The `standardwebhooks` dependency sits behind an extra (`<pkg>[webhooks]`), named by
@@ -114,6 +118,29 @@ signature checks.
 3. A timestamp 301 s old raises the verification error. One 299 s old passes.
 4. A body altered by a single byte raises the verification error.
 5. With `webhook_key_opt: null`, only the unverified method is generated, and it parses without headers.
+
+**M2b amendment** (2026-11-07, task 60; M2-Q25, MB-12). lithic-node v0.143.0 and `standardwebhooks` 1.0.0 were read
+([TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07),
+`LI-M2b 1` to `3`). The library's behaviour (`whsec_` strip, base64 key, 300 s tolerance, first matching `v1`
+entry) matches contracts 3 to 5. The generated TypeScript form differs from the line above and from MB-12 in
+these ways, and tasks 79 and 80 follow this note:
+1. **Surface.** The verified method takes `(body, { headers, secret? })`, with the per-call key named `secret`
+   (whether the name comes from `webhook_key_opt` is UNCONFIRMED). The unverified variant is `parseUnsafe(body)`.
+   Lithic also generates `verifySignature` (returns nothing) and a positional `unwrap(payload, headers, secret?)`
+   returning an untyped object; which method is the declared `webhook_unwrap` is UNCONFIRMED. All are synchronous
+   and take a string body.
+2. **Skipped verification.** The verified `parse` skips verification when `headers` is `undefined`, as lithic does.
+3. **Errors (changes contract 2 and contract 3 for TypeScript).** A missing key and a missing header each throw a
+   plain `Error` from the generated code: the key error names the client option and the environment variable;
+   the header error is `Could not find <header> header`. Neither is a `WebhookVerificationError` and neither is
+   rooted at the client's error class. A bad signature or timestamp raises the library's
+   `WebhookVerificationError`, which `LI-M2b 3` shows extends `Error` only.
+4. **Key resolution.** Per-call `secret`, else the client option (`webhookSecret`, `string | null`, default `null`),
+   which reads its environment variable. An explicit `null` throws.
+5. **`encoding: utf-8`.** Lithic builds `Webhook` with no options, so it never uses the library's `{ format: 'raw' }`.
+   How Stainless renders `utf-8` is UNCONFIRMED.
+6. **Versions.** Lithic depends on `^1.0.0` and its lockfile resolves 1.0.0; 1.1.1 has the same verification rules
+   (`LI-M2b 3`).
 
 ---
 

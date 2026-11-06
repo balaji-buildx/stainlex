@@ -313,3 +313,12 @@ This amends §1; the text above stays as written. The rows below are already in
   every run, git-ignored, D78) are not under `src/`, so the placement table does not apply to them; the
   checker also skips any `.fixtures` directory. Their layout is the scenario loader's rule, on the
   [harness plan](../phase-1/m2a-harness-plan-v1.md#adding-a-scenario).
+## Amendment, 2026-11-07 (M2b step 0, task 60)
+
+This amends §0 (**SDK runtime files**); the text above stays as written, as does the
+[2026-11-06 amendment in architecture v2](../architecture-v2.md#amendment-2026-11-06-m2a-step-0-d61-d71).
+- The runtime files that are **templated** rather than copied byte for byte are, after M2b: `client-base.ts` and
+  `internal/utils/query.ts` (M2a), and `internal/uploads.ts` and `core/streaming.ts` (M2b). See the
+  [architecture v2 amendment of the same date](../architecture-v2.md#amendment-2026-11-07-m2b-step-0-task-60).
+- A templated runtime file follows §0's runtime ESLint block like any other runtime file: correctness rules on,
+  naming and size rules off, excluded from the placement checker.

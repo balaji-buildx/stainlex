@@ -43,15 +43,18 @@ content types.
 1. **Multipart encoding** follows RFC 7578.
    - Each file part carries a `filename` and a `Content-Type`.
    - Scalar fields are sent as text parts.
-   - Nested objects are sent as JSON-encoded text parts. Stainless's nested encoding is UNCONFIRMED and
-     pinned by the conformance fixture.
+   - Nested values are sent as bracketed text parts, recursively: an object property as `key[name]`, an
+     array entry as `key[]`, as the Anthropic SDK does (M2-Q19; `AN-M2b 2`). The fixed `key[]` form is the
+     default for an unset `array_format` (contract 3).
    - The boundary is random per request, and no test asserts on it.
 2. **Filename and type resolution.**
    - Use the explicit name and type the user gave.
    - Otherwise, derive them from the file path or file object.
-   - Otherwise, fall back to filename `upload` and type `application/octet-stream`. The fallback values
-     are a stainlex choice, and Stainless's are UNCONFIRMED.
-3. **Arrays in multipart** are encoded according to `multipart_settings.array_format`:
+   - Otherwise, fall back to the filename `unknown_file`, as the Anthropic SDK does (M2-Q19;
+     `AN-M2b 1`). The SDK sets no media type of its own for that case, so the part's type is whatever the
+     runtime's form encoder gives an untyped file (UNCONFIRMED).
+3. **Arrays in multipart** are encoded according to `multipart_settings.array_format`, which TypeScript
+   honours when it is set (M2-Q21; the Anthropic SDK fixes `brackets` and has no setting, `AN-M2b 2`):
    - `comma`: one part `tags=a,b`
    - `repeat`: one part per element, `tags`
    - `indices`: `tags[0]`, `tags[1]`
@@ -66,13 +69,20 @@ content types.
 | Go (v1 generator) | `indices`, dot-separated |
 | Java, Kotlin, C#, Go (v2 generator) | inherits `query_settings.array_format` ([F19](f19-serialisation-and-presence.md)) |
 
-   When it *is* set, every target encodes identically.
+   When it *is* set, every target encodes identically. A `null` value in a form is an error, not an
+   empty part (the Anthropic SDK throws a `TypeError`, `AN-M2b 2`).
 5. **Retries.**
-   - An upload built from bytes or a file path can be replayed, so it is retried under
-     [F12](f12-retries-timeouts-idempotency.md).
-   - An upload built from a one-shot stream is not retried. The first failure is raised.
-6. **Memory.** Binary responses are not buffered unless the user asks for the bytes. Writing to a file
-   streams the body.
+   - A multipart upload is buffered into the form before the first attempt, so an upload built from
+     bytes, a file path or a stream (an async iterable or a `Response`) can all be replayed. Every
+     multipart upload is retried under [F12](f12-retries-timeouts-idempotency.md) (M2-Q20;
+     `AN-M2b 2`).
+   - This holds for multipart only. A raw non-multipart body given as a one-shot stream is sent as a
+     stream, and whether it can be re-sent is UNCONFIRMED (`AN-M2b 8`).
+6. **Memory.** Binary **responses** are not buffered unless the user asks for the bytes. Writing to a file
+   streams the body. Multipart **request** uploads are buffered (contract 5), so "not buffered unless
+   asked" is a rule for responses only.
+   - NDJSON and JSONL request bodies are refused with `nonJsonRequestBody` until M3 (M2-Q22). Text and
+     binary request bodies are written.
 
 **Per-language surface**
 - **TypeScript:**
@@ -114,8 +124,20 @@ content types.
 3. With the setting unset, TypeScript sends `tags[]` and Ruby sends `tags`. The difference is
    documented and expected.
 4. An upload from bytes that receives 503 then 200 is retried and succeeds. The same upload from a
-   one-shot stream raises the 503.
+   one-shot stream also succeeds, because the upload was buffered into the form (M2-Q20).
 5. A `GET` returning `application/pdf` is written to disk without the whole body being held in memory.
+
+**M2b amendment** (2026-11-07, task 60; the decisions are M2-Q19 to Q22 and Q44). Contracts 1, 2, 3, 5 and 6
+and acceptance 4 are changed in place as above, from the reads recorded in
+[TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07)
+(`AN-M2b 1`, `2`, `8`). What the reads settle and what they do not:
+- Contract 1 (nested `key[name]` and `key[]`) and contract 2 (`unknown_file`) now match the Anthropic SDK.
+  Stainless's own choice for those two is still UNCONFIRMED beyond that SDK's output.
+- `multipart_settings.array_format` is a stainlex ruling for TypeScript (M2-Q21, modelled by M2-Q44); the
+  Anthropic SDK has no such setting.
+- The fallback media type is not observed in the SDK (it sets none).
+- The order of buffered multipart parts follows buffering time in the Anthropic SDK (`AN-M2b 1`);
+  conformance scenarios must not assert part order across buffered values (UNCONFIRMED).
 
 ---
 
