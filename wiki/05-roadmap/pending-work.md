@@ -40,6 +40,12 @@ stopped by the memory watchdog while other applications held the memory). `m1b-p
 - the benchmark acceptance run passed at `8a64ded` ([benchmark](../07-implementation/phase-1/m1b-benchmark-v1.md));
 - PRs #1 (M1a) and #2 (M1b) are merged into `main` at `e73270d`.
 
+**Dated note, 2026-11-06 (M2a step 0).** Three rows are removed as closed: the benchmark's final numbers (done at
+`8a64ded`), "decide whether to push or merge `m1-pipeline`" (stale, merged in PRs #1 and #2), and "watch the line
+caps", superseded by the M2a line-cap splits (foundation tasks 2-4) and the measured table in the
+[M2a foundation plan](../07-implementation/phase-1/m2a-foundation-plan-v1.md). "Enum output beyond M0's primitive" is
+stale after M1b and is struck from the F10-F19 row in §2.
+
 M2 is planned in the approved [M2 design](../07-implementation/phase-1/m2-design-v1.md)
 ([D60–D78](../06-decisions/decision-log-phase-1-m2.md)), as three milestones, M2a, M2b and M2c. **M2a starts
 now on `m2a-runtime`, branched off `main`.** The §2 items move into the design's milestones. They are
@@ -59,7 +65,6 @@ ticked off here as they land.
 - [ ] The go-ahead for the memory-heavy runs, both M1b sign-off conditions (final review I4): the
   final benchmark numbers (to be restarted, 2026-11-05; the controller runs it), and the Atoa check
   (D45) at the fix-wave HEAD.
-- [x] Decide whether to push or merge `m1-pipeline`. Stale: `m1-pipeline` was pushed and merged as PR #1 and #2 into `main` at `e73270d` (ticked 2026-11-06).
 - [ ] The M1b names page is now confirmed (2026-11-05): decide whether to delete `.superpowers/sdd/`.
 
 ### Engineering
@@ -83,12 +88,6 @@ records where each one went. Its whole-branch final review ran on 2026-11-04 and
 followed (§0 lists what waits on the user). What M1b left for
 later is in §2 and on each feature page's **M1b status** note.
 
-- [x] The large-spec benchmark's final numbers (done at `8a64ded`, see the dated note in §0, 2026-11-06 later; ticked 2026-11-06), which the controller fills in on the
-  [benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md) from a serial run. The fixes the
-  run waited on are merged: the array and composition test values (rulings P9 and P9-a, F35), the path
-  parameter typing and the lint diagnostic's head of the tsc output (P10 and P10-a, F19), both in
-  01d2fd6; and the refusal of a client that supplies no required credential, with undefined scheme
-  names (P12, F11), in 91cc376.
 
 ---
 
@@ -167,14 +166,6 @@ later is in §2 and on each feature page's **M1b status** note.
 - [ ] G47-I6, process control.
 - [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
-- [~] **Superseded 2026-11-06** by the measured table in the [M2a foundation plan](../07-implementation/phase-1/m2a-foundation-plan-v1.md) (Global Constraints), whose figures replace the ones below. Older text: watch the line caps (counted lines exclude blanks and comments; M1b final review M13, measured
-  2026-11-04, then the fix wave). Within 5 of the 300-line cap: `sdk-model.module.ts` (296),
-  `client-class.service.ts` (295), `type-reference.service.ts` (298 after the fix wave),
-  `test-value.service.ts` (about 299 after the fix wave), `extension-scan.service.ts` (291) and
-  `method-shape.service.ts` (288). Within 5 of the 60-line function cap: `createStainlexCore` (59),
-  `SdkModelBuilderService.build` (57), `createOpenapiModule`, `createSharedServices` and
-  `createTypescriptModule` (56). The next counted line added to any of these splits it first (ruling
-  R33).
 - [ ] F7 (M1b final review, row 16): a union normalizer V1 merges in one place may carry its overrides
   at a direct use elsewhere, so the merge's report says nothing carries them; for a `go`-only entry
   that is a harmless false Note (Task 33 re-review).
