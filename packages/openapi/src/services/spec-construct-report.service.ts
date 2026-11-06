@@ -1,6 +1,6 @@
 import type { DiagnosticCollector, IDiagnosticLocation } from '@stainlex/diagnostics';
 
-import { isForbiddenPropertySet } from '../constants/forbidden-property-set.constant.js';
+import { listForbiddenPropertySets } from '../constants/forbidden-property-set.constant.js';
 import type { IConstructReportRun } from '../interfaces/i-construct-report-run.js';
 import type { IOpenApiComponents } from '../interfaces/i-openapi-components.js';
 import type { IOpenApiDocument } from '../interfaces/i-openapi-document.js';
@@ -194,7 +194,7 @@ export class SpecConstructReportService {
         this.locate(run, [...segments, 'propertyNames']),
       );
     }
-    if (not !== undefined && !isForbiddenPropertySet(not)) {
+    if (not !== undefined && listForbiddenPropertySets(not).length === 0) {
       this.specDiagnosticService.reportNotKeyword(
         run.collector,
         this.locate(run, [...segments, 'not']),

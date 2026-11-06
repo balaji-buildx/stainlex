@@ -15,3 +15,18 @@ components:
     Mixed:
       type: object
       not: { required: [a], minProperties: 2 }
+    ForbiddenAlternatives:
+      type: object
+      properties:
+        a: { type: integer }
+        b: { type: integer }
+      not:
+        anyOf:
+          - { type: object, properties: { a: { type: integer } }, required: [a] }
+          - { type: object, properties: { b: { type: integer } }, required: [b] }
+    UnmodelledAlternatives:
+      type: object
+      not:
+        anyOf:
+          - { required: [a] }
+          - { type: string }

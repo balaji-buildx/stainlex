@@ -465,4 +465,30 @@ describe('object keywords carried for test values (T4, T5, T6)', () => {
       objectConstraints: { forbiddenSets: [['integration', 'name']] },
     });
   });
+
+  it('reads not: {anyOf: [<forbidden sets>]} as one forbidden set per alternative', async () => {
+    const build = await buildInlineSdkModel(
+      buildSpec(
+        "{ type: object, properties: { caching: { $ref: '#/components/schemas/Caching' } } }",
+        [
+          '    Caching:',
+          '      type: object',
+          '      required: [disabled]',
+          '      properties:',
+          '        disabled: { enum: [true] }',
+          '        max_age: { type: integer, nullable: true }',
+          '        stale_while_revalidate: { type: integer, nullable: true }',
+          '      not:',
+          '        anyOf:',
+          '          - { type: object, required: [max_age], properties: { max_age: { type: integer } } }',
+          '          - { type: object, required: [stale_while_revalidate], properties: { stale_while_revalidate: { type: integer } } }',
+        ],
+      ),
+      buildConfig(),
+    );
+
+    expect(findParameterType(build, 'caching')).toMatchObject({
+      objectConstraints: { forbiddenSets: [['max_age'], ['stale_while_revalidate']] },
+    });
+  });
 });

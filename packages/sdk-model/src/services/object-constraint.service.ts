@@ -1,6 +1,6 @@
 import {
   type IOpenApiSchema,
-  isForbiddenPropertySet,
+  listForbiddenPropertySets,
   type OpenApiSchemaNode,
   type ReferenceResolverService,
 } from '@stainlex/openapi';
@@ -89,7 +89,7 @@ export class ObjectConstraintService {
       ),
       requiredAlternatives: merged.flatMap((entry) => this.readAlternatives(entry, context)),
       forbiddenSets: merged.flatMap(({ not }) =>
-        not !== undefined && isForbiddenPropertySet(not) ? [not.required ?? []] : [],
+        not === undefined ? [] : listForbiddenPropertySets(not),
       ),
       composedRequired: [],
     });

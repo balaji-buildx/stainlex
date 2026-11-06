@@ -661,3 +661,41 @@ describe('the operations T16 keeps (review M2)', () => {
     expect(warnings).toEqual([]);
   });
 });
+
+describe('a not of forbidden alternatives leaves each forbidden property out of the value (ruling R2, 2026-11-06)', () => {
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [caching]',
+    '              properties:',
+    '                caching:',
+    '                  type: object',
+    '                  required: [disabled]',
+    '                  properties:',
+    '                    disabled: { enum: [true] }',
+    '                    max_age: { type: integer, nullable: true }',
+    '                    stale_while_revalidate: { type: integer, nullable: true }',
+    '                  not:',
+    '                    anyOf:',
+    '                      - { type: object, required: [max_age], properties: { max_age: { type: integer } } }',
+    '                      - { type: object, required: [stale_while_revalidate], properties: { stale_while_revalidate: { type: integer } } }',
+    "      responses: { '204': { description: Done. } }",
+  ].join('\n');
+
+  it('writes the required and the optional params tests with neither max_age nor stale_while_revalidate', async () => {
+    const { tests } = await writeTailsTests(specYaml);
+
+    expect(tests).toContain('caching: { disabled: true }');
+    expect(tests).not.toContain('max_age');
+    expect(tests).not.toContain('stale_while_revalidate');
+  });
+});

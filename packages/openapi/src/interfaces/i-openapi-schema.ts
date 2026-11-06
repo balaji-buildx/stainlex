@@ -81,7 +81,9 @@ export interface IOpenApiSchema {
   maxProperties?: number;
   /**
    * A schema the value must not match. Only `{required: [...]}` is modelled, as a set of
-   * properties that must not all be present; any other form raises `Unsupported/NotKeyword` (T6).
+   * properties that must not all be present, and a `not` whose body is an `anyOf` of such sets, as
+   * one set per entry (`listForbiddenPropertySets`, 2026-11-06); any other form raises
+   * `Unsupported/NotKeyword` (T6).
    */
   not?: OpenApiSchemaNode;
   /** `true` marks a property the server sets: it is left out of request params types (F19). */
