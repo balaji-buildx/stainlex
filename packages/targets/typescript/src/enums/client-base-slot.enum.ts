@@ -16,8 +16,12 @@ export enum ClientBaseSlot {
   environments = 'environments',
   /** Block: the first members of `ClientOptions`, one per option, then `environment`. */
   clientOptions = 'clientOptions',
+  /** Block: the doc comment of `ClientOptions.maxRetries`, with its `@default` (OD-10). */
+  maxRetriesDoc = 'maxRetriesDoc',
   /** Block: the first instance fields, one per option. */
   optionFields = 'optionFields',
+  /** Block: the constructor's doc comment, one `@param` per option with its default (OD-10). */
+  constructorDoc = 'constructorDoc',
   /** Block: the constructor's destructuring pattern, with `readEnv('<ENV>')` per option. */
   constructorOptions = 'constructorOptions',
   /** Block: the checks that throw when a required option is missing. */

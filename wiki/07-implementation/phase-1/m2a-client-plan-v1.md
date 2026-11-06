@@ -126,6 +126,10 @@ reconcile.
   - **Task 2** splits `ClientAuthHeaderService` out of `ClientClassService`. Task 22 makes both of them
     `IClientBaseSlotWriter`s, so the constructor, options and statics writing (`:132-182`) and the auth
     writing become slot fills.
+    **Note, 2026-11-07 (task 22 review, M8):** there are three slot writers, not two. `ClientFileService`
+    also fills the file-level slots (`clientImports`, `environments`, `clientOptions`, `maxRetriesDoc`);
+    `ClientClassService` fills the constructor, default and static slots (`constructorDoc` among them);
+    `ClientAuthHeaderService` fills `authMembers`. The slots they fill are disjoint.
   - **Appendix D rows this plan owns** (foundation cross-plan assumption 3): F10 contract 7, F12
     acceptance 1 and 6, the key-format notes, F16 contract 2 and the F16 G24 lithic → Anthropic note.
 - **CP2. One unit fills `authMembers` (resolved, R1).** Foundation task 2 creates
@@ -186,6 +190,8 @@ slot is `/* @stainlex-slot <name> */` followed by a stand-in literal.
 | `environments` (N2) | block | module level, before `ClientOptions` (none in AN) | `environments`: the map and `type Environment` | 22 |
 | `clientOptions` | block | first members of `ClientOptions` (`client.ts:252`) | options, then `environment` | 22, 24 |
 | `optionFields` | block | first instance fields (`:353-354`) | options | 22 |
+| `maxRetriesDoc` (OD-10) | block | the doc comment of `ClientOptions.maxRetries` (`client.ts:300-307`) | `retryPolicy.maxRetries`, as `@default` (`ClientFileService`) | 22 |
+| `constructorDoc` (OD-10) | block | the constructor's doc comment (`:369-381`) | options and their environment variables, the environments, prefix, `timeoutMs`, `retryPolicy` (`ClientClassService`) | 22 |
 | `constructorOptions` | block | the destructuring pattern (`:382-386`) | options, `<PREFIX>_BASE_URL` | 22, 24 |
 | `requiredChecks` | block | after destructuring | required options | 22 |
 | `baseUrl` | block | Ambiguous URL check and `const options` (`:388-393`) | environments, prefix, server variables | 22, 25 |
@@ -209,6 +215,11 @@ This table is the **one slot table** for M2a; the other plans reference it and d
 `environments`, `optionAssignments`, `defaultQuery`, `initialRetryDelay`, `maxRetryDelay` (N2), `authQuery`,
 `queryArrayFormat` and `queryNestedFormat` (protocol X4). Task 21 owns the dated note on the
 [appendix](m2-design-appendix-v1.md) §E that records this growth.
+
+**Note, 2026-11-07 (ruling OD-10, task 22 fix round 2):** two block slots were added, `constructorDoc`
+and `maxRetriesDoc`, for 24. The constructor's `@param` lines and `maxRetries`' `@default` are per-SDK
+text that no other slot held, so the template had written them generically. A block slot may hold a
+doc comment: its markers are line comments around it. `ClientBaseSlot` gains both in task 22.
 
 `User-Agent` needs no slot: it is built from `this.constructor.name` and `VERSION` (design §5.1).
 

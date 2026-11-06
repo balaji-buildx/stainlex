@@ -294,8 +294,8 @@ describe('TypeScriptWriter', () => {
 
     expect(client).toContain('static DEFAULT_TIMEOUT = 60000;');
     expect(client).toContain('this.maxRetries = opts.maxRetries ?? 2;');
-    expect(client).toContain('const initialRetryDelay = 0.5;');
-    expect(client).toContain('const maxRetryDelay = 8;');
+    expect(client).toContain('const firstDelayMs = 0.5 * 1000;');
+    expect(client).toContain('const ceilingMs = 8 * 1000;');
   });
 
   it('accounts.ts declares retrieve(accountID: string, options?: RequestOptions)', () => {
@@ -668,6 +668,26 @@ describe('TypeScriptWriter client base (D71)', () => {
     expect(offsets).toEqual([...offsets].sort((first, second) => first - second));
   });
 
+  it('the constructor documents each option with its default, and maxRetries keeps its @default (OD-10)', () => {
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).toContain(
+      "@param {string | undefined} [opts.apiKey=process.env['ACME_API_KEY'] ?? undefined]",
+    );
+    expect(client).toContain(
+      "@param {string} [opts.baseURL=process.env['ACME_BASE_URL'] ?? https://api.acme.example]",
+    );
+    expect(client).toContain('@param {number} [opts.timeout=60000]');
+    expect(client).toContain('@param {number} [opts.maxRetries=2]');
+    expect(client).toMatch(/@default 2\n\s*\*\/\n\s*maxRetries\?: number \| undefined;/);
+  });
+
+  it('src/index.ts exports BaseAcme beside Acme, as the reference exports BaseAnthropic', () => {
+    expect(contentOf(files, 'src/index.ts')).toContain(
+      "export { Acme, BaseAcme, type ClientOptions } from './client';",
+    );
+  });
+
   it('no SDK file contains @stainlex-slot, and none ships client-base.ts or client.d.ts', () => {
     for (const file of files) {
       expect(file.content, file.path).not.toContain('@stainlex-slot');
@@ -749,16 +769,20 @@ describe('TypeScriptWriter client base (D71)', () => {
   });
 
   it('buildClientBase renames the placeholders before it fills, so a fill is written verbatim', async () => {
-    const template = await new RuntimeFilesService().readClientBaseTemplate();
-    const clientBaseTemplateService = new ClientBaseTemplateService([
-      {
-        listSlotFills: (): IClientBaseSlotFill[] =>
-          Object.values(ClientBaseSlot).map((slot) => ({
-            slot,
-            code: slot === ClientBaseSlot.statics ? '// StainlexClient, as a user wrote it' : '',
-          })),
-      },
-    ]);
+    const runtimeFilesService = new RuntimeFilesService();
+    const template = await runtimeFilesService.readClientBaseTemplate();
+    const clientBaseTemplateService = new ClientBaseTemplateService(
+      [
+        {
+          listSlotFills: (): IClientBaseSlotFill[] =>
+            Object.values(ClientBaseSlot).map((slot) => ({
+              slot,
+              code: slot === ClientBaseSlot.statics ? '// StainlexClient, as a user wrote it' : '',
+            })),
+        },
+      ],
+      runtimeFilesService,
+    );
 
     const clientBase = clientBaseTemplateService.buildClientBase(model, template);
 

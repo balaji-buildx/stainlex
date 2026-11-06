@@ -124,12 +124,13 @@ export class TypeScriptWriter implements ITargetWriter {
     const locations = this.parts.resourceLayoutService.listWrittenResources(model);
     const topLevelFile = resourceFileService.buildTopLevelFile(model);
     const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
+    const [clientBaseTemplate, runtimeFiles] = await Promise.all([
+      runtimeFilesService.readClientBaseTemplate(),
+      runtimeFilesService.readRuntimeFiles(model.client.className),
+    ]);
     const clientFile = clientFileService.buildClientFile(
       model,
-      this.parts.clientBaseTemplateService.buildClientBase(
-        model,
-        await runtimeFilesService.readClientBaseTemplate(),
-      ),
+      this.parts.clientBaseTemplateService.buildClientBase(model, clientBaseTemplate),
     );
     const generatedFiles = [
       clientFileService.buildIndexFile(model),
@@ -142,7 +143,6 @@ export class TypeScriptWriter implements ITargetWriter {
       ...(pagesFile === null ? [] : [pagesFile]),
       resourceIndexFileService.buildResourceIndexFile(locations, model),
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
-    const runtimeFiles = await runtimeFilesService.readRuntimeFiles(model.client.className);
     const header = `// File generated from our OpenAPI spec by stainlex ${context.generatorVersion}.\n\n`;
     return Promise.all(
       [

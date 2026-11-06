@@ -62,10 +62,14 @@ export interface ClientOptions {
    */
   fetch?: Fetch | undefined;
 
+  // @stainlex-slot maxRetriesDoc
   /**
    * How many times a request is retried after a transient failure: a lost connection, a
    * timeout, or a 408, 409, 429 or 5xx response.
+   *
+   * @default 2
    */
+  // @stainlex-slot-end
   maxRetries?: number | undefined;
 }
 
@@ -74,6 +78,27 @@ export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** The longest server-directed delay before a retry (`retry-after-ms` / `retry-after`) that is honoured. */
 const maxServerRetryDelayMs = 60 * 1000;
+
+/**
+ * The delay a failed response asks for before a retry, in milliseconds: `retry-after-ms`, else
+ * `retry-after` as seconds or as an HTTP date. `undefined` when it asks for none that can be read.
+ */
+const readServerDelayMs = (responseHeaders: Headers | undefined): number | undefined => {
+  const retryAfterMs = parseFloat(responseHeaders?.get('retry-after-ms') ?? '');
+  if (!Number.isNaN(retryAfterMs)) {
+    return retryAfterMs;
+  }
+  const retryAfter = responseHeaders?.get('retry-after') ?? null;
+  if (retryAfter === null) {
+    return undefined;
+  }
+  const retryAfterSeconds = parseFloat(retryAfter);
+  if (!Number.isNaN(retryAfterSeconds)) {
+    return retryAfterSeconds * 1000;
+  }
+  const retryAt = Date.parse(retryAfter);
+  return Number.isNaN(retryAt) ? undefined : retryAt - Date.now();
+};
 
 /**
  * The base class of the StainlexClient API client: its options, its credentials and the request loop.
@@ -98,10 +123,18 @@ export class BaseStainlexClient {
 
   private fetch: Fetch;
 
+  // @stainlex-slot constructorDoc
   /**
-   * Builds a client. Each option not given is read from its environment variable, and a required one
-   * that resolves to nothing throws `StainlexError`, naming it. Nothing is sent until a request is made.
+   * The StainlexClient API client. Each resource of the API is a property of the client.
+   *
+   * @param {string | undefined} [opts.apiKey=process.env['STAINLEX_API_KEY'] ?? undefined]
+   * @param {Environment} [opts.environment=production] - The named environment to send requests to.
+   * @param {string} [opts.baseURL=process.env['STAINLEX_BASE_URL'] ?? https://api.example.invalid] - A base URL to use instead of the environment's.
+   * @param {number} [opts.timeout=60000] - The time limit on each attempt, in milliseconds.
+   * @param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.
+   * @param {number} [opts.maxRetries=2] - How many times a transient failure is retried.
    */
+  // @stainlex-slot-end
   constructor({
     // @stainlex-slot constructorOptions
     baseURL = readEnv('STAINLEX_BASE_URL'),
@@ -228,9 +261,12 @@ export class BaseStainlexClient {
     path: string,
     opts?: PromiseOrValue<RequestOptions>,
   ): APIPromise<Rsp> {
-    return this.request(
-      Promise.resolve(opts).then((resolved): FinalRequestOptions => ({ method, path, ...resolved })),
-    );
+    const toFinalOptions = (callOptions: RequestOptions | undefined): FinalRequestOptions => ({
+      method,
+      path,
+      ...callOptions,
+    });
+    return this.request(Promise.resolve(opts).then(toFinalOptions));
   }
 
   /**
@@ -245,64 +281,65 @@ export class BaseStainlexClient {
 
   /**
    * Sends one attempt and decides what follows: its response, a retry, or the error it is thrown as.
+   *
+   * A failure to get any response is retried while retries remain; after the last it is a timeout
+   * when the attempt was cut short, else a connection error. A failed response is retried when
+   * `shouldRetry` says so, else read into its status error. The caller's abort wins over everything.
    */
   private async makeRequest(
     optionsInput: PromiseOrValue<FinalRequestOptions>,
     retriesRemaining: number | null,
   ): Promise<APIResponseProps> {
     const options = await optionsInput;
-    // A function rather than a property read, so one check does not narrow the next: the caller can
-    // abort at any await.
+    const retriesLeft = retriesRemaining ?? options.maxRetries ?? this.maxRetries;
+    // A function, not a stored flag: the caller can abort while any of the awaits below is pending.
     const isAbortedByCaller = (): boolean => options.signal?.aborted === true;
-    const remaining = retriesRemaining ?? options.maxRetries ?? this.maxRetries;
 
     await this.prepareOptions(options);
-    const { req, url, timeout } = await this.buildRequest(options);
-    await this.prepareRequest(req, { url, options });
-
+    const attempt = await this.buildRequest(options);
+    await this.prepareRequest(attempt.req, { url: attempt.url, options });
     if (isAbortedByCaller()) {
       throw new Errors.APIUserAbortError();
     }
 
-    const controller = new AbortController();
-    const response = await this.fetchWithTimeout(url, req, timeout, controller).catch(castToError);
-
-    if (response instanceof Error) {
+    const attemptController = new AbortController();
+    let response: Response;
+    try {
+      response = await this.fetchWithTimeout(attempt.url, attempt.req, attempt.timeout, attemptController);
+    } catch (thrown) {
       if (isAbortedByCaller()) {
         throw new Errors.APIUserAbortError();
       }
-      if (remaining > 0) {
-        return this.retryRequest(options, remaining);
+      if (retriesLeft > 0) {
+        return this.retryRequest(options, retriesLeft);
       }
-      if (controller.signal.aborted || isAbortError(response)) {
-        throw new Errors.APIConnectionTimeoutError();
-      }
-      throw new Errors.APIConnectionError({ cause: response });
+      const failure = castToError(thrown);
+      throw attemptController.signal.aborted || isAbortError(failure) ?
+          new Errors.APIConnectionTimeoutError()
+        : new Errors.APIConnectionError({ cause: failure });
     }
 
-    if (!response.ok) {
-      const shouldRetry = await this.shouldRetry(response);
-      if (remaining > 0 && shouldRetry) {
-        // The failed response's body is not needed.
-        await response.body?.cancel().catch(() => undefined);
-        return this.retryRequest(options, remaining, response.headers);
-      }
-
-      // A JSON object body is the error's `error`, any other text its message. An abort while the body
-      // is read surfaces as the abort.
-      const errText = await response.text().catch(() => {
-        if (isAbortedByCaller()) {
-          throw new Errors.APIUserAbortError();
-        }
-        return '';
-      });
-      const errJSON = safeJSON(errText);
-      const errBody = typeof errJSON === 'object' && errJSON !== null ? errJSON : undefined;
-      const errMessage = errBody === undefined && errText !== '' ? errText : undefined;
-      throw this.makeStatusError(response.status, errBody, errMessage, response.headers);
+    if (response.ok) {
+      return { response, options, controller: attemptController };
     }
-
-    return { response, options, controller };
+    if (retriesLeft > 0 && (await this.shouldRetry(response))) {
+      // Nothing is read from a response that is retried.
+      await response.body?.cancel().catch(() => undefined);
+      return this.retryRequest(options, retriesLeft, response.headers);
+    }
+    let failedBodyText = '';
+    try {
+      failedBodyText = await response.text();
+    } catch {
+      if (isAbortedByCaller()) {
+        throw new Errors.APIUserAbortError();
+      }
+    }
+    // A JSON object body becomes the error's `error`; any other text becomes its message.
+    const parsedBody = safeJSON(failedBodyText);
+    const errorObject = typeof parsedBody === 'object' && parsedBody !== null ? parsedBody : undefined;
+    const message = errorObject === undefined && failedBodyText !== '' ? failedBodyText : undefined;
+    throw this.makeStatusError(response.status, errorObject, message, response.headers);
   }
 
   getAPIList<Item, PageClass extends AbstractPage<Item> = AbstractPage<Item>>(
@@ -310,10 +347,12 @@ export class BaseStainlexClient {
     Page: PageConstructor<PageClass>,
     opts?: PromiseOrValue<RequestOptions>,
   ): PagePromise<PageClass, Item> {
-    return this.requestAPIList(
-      Page,
-      Promise.resolve(opts).then((resolved): FinalRequestOptions => ({ method: 'get', path, ...resolved })),
-    );
+    const toListOptions = (callOptions: RequestOptions | undefined): FinalRequestOptions => ({
+      method: 'get',
+      path,
+      ...callOptions,
+    });
+    return this.requestAPIList(Page, Promise.resolve(opts).then(toListOptions));
   }
 
   requestAPIList<Item = unknown, PageClass extends AbstractPage<Item> = AbstractPage<Item>>(
@@ -324,9 +363,12 @@ export class BaseStainlexClient {
   }
 
   /**
-   * Sends one attempt with `fetch`, aborting it after `ms` milliseconds or when the caller's signal
-   * aborts. The caller's signal stays linked once the response arrives, so an abort while the body is
-   * read cancels the read too.
+   * Sends one attempt with `fetch`, bounded by a timer of `ms` milliseconds and by the caller's
+   * signal, either of which aborts `controller`.
+   *
+   * The timer covers the wait for the response headers. The caller's signal stays linked once a
+   * response arrives, so an abort while the body is read cancels the read; after a failed attempt
+   * it is unlinked, since nothing more will be read.
    */
   async fetchWithTimeout(
     url: string,
@@ -334,21 +376,24 @@ export class BaseStainlexClient {
     ms: number,
     controller: AbortController,
   ): Promise<Response> {
-    const { signal, method, ...rest } = init ?? {};
-    const abort = this._makeAbort(controller);
-    signal?.addEventListener('abort', abort, { once: true });
-    const timeout = setTimeout(abort, ms);
-
-    const fetchOptions: RequestInit = {
+    const callerSignal = init?.signal ?? null;
+    const abortAttempt = this._makeAbort(controller);
+    const timer = setTimeout(abortAttempt, ms);
+    callerSignal?.addEventListener('abort', abortAttempt, { once: true });
+    // Methods are sent upper-case: some runtimes reject a lower-case `patch`.
+    const attemptInit: RequestInit = {
+      ...init,
+      method: (init?.method ?? 'get').toUpperCase(),
       signal: controller.signal,
-      method: method === undefined ? 'GET' : method.toUpperCase(),
-      ...rest,
     };
-
     try {
-      return await this.fetch.call(undefined, url, fetchOptions);
+      // Called with no `this`: some runtimes reject a `fetch` bound to another object.
+      return await this.fetch.call(undefined, url, attemptInit);
+    } catch (error) {
+      callerSignal?.removeEventListener('abort', abortAttempt);
+      throw error;
     } finally {
-      clearTimeout(timeout);
+      clearTimeout(timer);
     }
   }
 
@@ -368,43 +413,36 @@ export class BaseStainlexClient {
   /**
    * Waits, then sends the request again with one retry fewer.
    *
-   * A delay the server asks for, `retry-after-ms` and then `retry-after` (seconds or an HTTP date), is
-   * honoured when it is between 0 and 60 seconds, `0` included; any other is replaced by the backoff.
+   * A delay the server asks for (`retry-after-ms`, else `retry-after` in seconds or as an HTTP date)
+   * is honoured when it is between 0 and 60 seconds, `0` included (F12 contract 4); otherwise the
+   * backoff is used.
    */
   private async retryRequest(
     options: FinalRequestOptions,
     retriesRemaining: number,
     responseHeaders?: Headers,
   ): Promise<APIResponseProps> {
-    let timeoutMillis = parseFloat(responseHeaders?.get('retry-after-ms') ?? '');
-    const retryAfterHeader = responseHeaders?.get('retry-after') ?? null;
-    if (Number.isNaN(timeoutMillis) && retryAfterHeader !== null) {
-      const timeoutSeconds = parseFloat(retryAfterHeader);
-      timeoutMillis =
-        Number.isNaN(timeoutSeconds) ? Date.parse(retryAfterHeader) - Date.now() : timeoutSeconds * 1000;
-    }
-    if (!(timeoutMillis >= 0 && timeoutMillis <= maxServerRetryDelayMs)) {
-      const maxRetries = options.maxRetries ?? this.maxRetries;
-      timeoutMillis = this.calculateDefaultRetryTimeoutMillis(retriesRemaining, maxRetries);
-    }
-    await sleep(timeoutMillis);
-
+    const serverDelayMs = readServerDelayMs(responseHeaders);
+    const isServerDelayHonoured =
+      serverDelayMs !== undefined && serverDelayMs >= 0 && serverDelayMs <= maxServerRetryDelayMs;
+    await sleep(
+      isServerDelayHonoured ? serverDelayMs : (
+        this.calculateDefaultRetryTimeoutMillis(retriesRemaining, options.maxRetries ?? this.maxRetries)
+      ),
+    );
     return this.makeRequest(options, retriesRemaining - 1);
   }
 
   /**
-   * The backoff before a retry: `min(initial × 2^n, max)` seconds for the n-th retry (from 0), less a
-   * random jitter of up to 25 percent.
+   * The backoff before a retry: `min(first × 2^n, ceiling)` for the n-th retry (from 0), less a
+   * random jitter of up to a quarter. The first delay and the ceiling are written in seconds.
    */
   private calculateDefaultRetryTimeoutMillis(retriesRemaining: number, maxRetries: number): number {
-    const initialRetryDelay = /* @stainlex-slot initialRetryDelay */ 0.5;
-    const maxRetryDelay = /* @stainlex-slot maxRetryDelay */ 8;
-
-    const numRetries = maxRetries - retriesRemaining;
-    const sleepSeconds = Math.min(initialRetryDelay * Math.pow(2, numRetries), maxRetryDelay);
-    const jitter = 1 - Math.random() * 0.25;
-
-    return sleepSeconds * jitter * 1000;
+    const firstDelayMs = /* @stainlex-slot initialRetryDelay */ 0.5 * 1000;
+    const ceilingMs = /* @stainlex-slot maxRetryDelay */ 8 * 1000;
+    const retryIndex = maxRetries - retriesRemaining;
+    const backoffMs = Math.min(firstDelayMs * 2 ** retryIndex, ceilingMs);
+    return backoffMs * (1 - 0.25 * Math.random());
   }
 
   /**

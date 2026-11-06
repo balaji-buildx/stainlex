@@ -164,6 +164,22 @@ describe('BaseStainlexClient retries', () => {
     expect(gapsOf(server.times)).toEqual([1500]);
   });
 
+  it('maxRetries 6 waits 500, 1000, 2000, 4000, 8000, then 8000 ms at random 0: the backoff stops at its ceiling', async () => {
+    const server = scriptServer(...Array.from({ length: 7 }, () => ({ status: 503 })));
+
+    await settle(buildClient(server.fetch, { maxRetries: 6 }).get('/x'));
+
+    expect(gapsOf(server.times)).toEqual([500, 1000, 2000, 4000, 8000, 8000]);
+  });
+
+  it('retry-after 2 waits 2000', async () => {
+    const server = scriptServer({ status: 503, headers: { 'retry-after': '2' } });
+
+    await settle(buildClient(server.fetch).get('/x'));
+
+    expect(gapsOf(server.times)).toEqual([2000]);
+  });
+
   it('retry-after 120 uses backoff', async () => {
     const server = scriptServer({ status: 503, headers: { 'retry-after': '120' } });
 
@@ -211,6 +227,21 @@ describe('BaseStainlexClient retries', () => {
 
     expect(requireRejection(outcome)).toBeInstanceOf(APIUserAbortError);
     expect(server.times).toHaveLength(1);
+  });
+
+  it("lets go of the caller's signal after each failed attempt, so retries leave no listener behind", async () => {
+    const failure = new TypeError('fetch failed');
+    const server = scriptServer(failure, failure, failure);
+    const caller = new AbortController();
+    const added = vi.spyOn(caller.signal, 'addEventListener');
+    const removed = vi.spyOn(caller.signal, 'removeEventListener');
+
+    await settle(buildClient(server.fetch).get('/x', { signal: caller.signal }));
+
+    expect(added).toHaveBeenCalledTimes(3);
+    expect(removed.mock.calls.map(([type, listener]) => [type, listener])).toEqual(
+      added.mock.calls.map(([type, listener]) => [type, listener]),
+    );
   });
 
   it('a fetch TypeError is APIConnectionError with its cause', async () => {

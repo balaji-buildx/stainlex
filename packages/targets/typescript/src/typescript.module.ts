@@ -9,6 +9,7 @@ import { ClientAuthHeaderService } from './services/client-auth-header.service.j
 import { ClientBaseTemplateService } from './services/client-base-template.service.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
+import { ClientMemberShapeService } from './services/client-member-shape.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
 import type { ComposedTypeService } from './services/composed-type.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
@@ -124,7 +125,6 @@ function createWriterParts(
       sourceFileRendererService,
     ),
     ...createResourceFileParts(sourceFileRendererService, resourceServices),
-    runtimeFilesService: new RuntimeFilesService(),
     sourceFileRendererService,
     unwritableShapeFinderService: createUnwritableShapeFinderService(
       {
@@ -173,25 +173,29 @@ function createResourceFileParts(
 /**
  * Wires the client file writer around the client class writer, which reads the resource layout and
  * writes each resource's methods on the client, and the client base template's filler around the
- * three writers that fill its slots: the client file, the client class and the auth members (D71).
+ * three writers that fill its slots: the client file, the client class and the auth members (D71),
+ * with the runtime files service that reads the template and renames its placeholders.
  *
  * @param typeScriptNamingService - cases the client's names.
  * @param sourceFileRendererService - renders the client file's declarations and doc comments.
  * @param typeDeclarationService - declares and writes the types the client names.
  * @param resourceServices - the layout, method, type declaration and resource file services.
- * @returns the client file service and the client base template service.
+ * @returns the client file service, the client base template service and the runtime files service.
  */
 function createClientFileParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeDeclarationService: TypeDeclarationService,
   resourceServices: IResourceServices,
-): Pick<ITypeScriptWriterParts, 'clientFileService' | 'clientBaseTemplateService'> {
+): Pick<
+  ITypeScriptWriterParts,
+  'clientFileService' | 'clientBaseTemplateService' | 'runtimeFilesService'
+> {
   const { resourceLayoutService, resourceMethodService, resourceFileService } = resourceServices;
   const clientClassService = new ClientClassService(
     typeScriptNamingService,
     typeDeclarationService,
-    { resourceLayoutService, resourceMethodService },
+    { resourceLayoutService, resourceMethodService, sourceFileRendererService },
   );
   const clientFileService = new ClientFileService(
     typeScriptNamingService,
@@ -199,13 +203,18 @@ function createClientFileParts(
     sourceFileRendererService,
     resourceFileService,
   );
+  const runtimeFilesService = new RuntimeFilesService();
   return {
     clientFileService,
-    clientBaseTemplateService: new ClientBaseTemplateService([
-      clientFileService,
-      clientClassService,
-      new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
-    ]),
+    clientBaseTemplateService: new ClientBaseTemplateService(
+      [
+        clientFileService,
+        clientClassService,
+        new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
+      ],
+      runtimeFilesService,
+    ),
+    runtimeFilesService,
   };
 }
 
@@ -299,7 +308,11 @@ function createUnwritableShapeFinderService(
   const { resourceLayoutService, typeDeclarationService } = writers;
   return new UnwritableShapeFinderService({
     ...writers,
-    clientShapeService: new ClientShapeService(typeScriptNamingService, resourceLayoutService),
+    clientShapeService: new ClientShapeService(
+      typeScriptNamingService,
+      resourceLayoutService,
+      new ClientMemberShapeService(typeScriptNamingService, resourceLayoutService),
+    ),
     methodShapeService: new MethodShapeService(
       typeDeclarationService,
       typeScriptNamingService,

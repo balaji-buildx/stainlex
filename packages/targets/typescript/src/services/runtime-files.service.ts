@@ -56,13 +56,25 @@ export class RuntimeFilesService {
         const content = await readFile(join(this.runtimeSourceDirectory, relativePath), 'utf8');
         return {
           path: `src/${relativePath}`,
-          content: runtimePlaceholders.reduce(
-            (renamed, { pattern, prefix, suffix }) =>
-              renamed.replace(pattern, `${prefix}${clientClassName}${suffix}`),
-            content,
-          ),
+          content: this.renamePlaceholders(content, clientClassName),
         };
       }),
+    );
+  }
+
+  /**
+   * Renames the runtime's three placeholder class names for one SDK, in a runtime file or in the
+   * client base template: the one place they are renamed.
+   *
+   * @param text - the runtime text.
+   * @param clientClassName - the SDK's client class, for example `Acme`.
+   * @returns the text with `BaseStainlexClient`, `StainlexClient` and `StainlexError` renamed.
+   */
+  renamePlaceholders(text: string, clientClassName: string): string {
+    return runtimePlaceholders.reduce(
+      (renamed, { pattern, prefix, suffix }) =>
+        renamed.replace(pattern, `${prefix}${clientClassName}${suffix}`),
+      text,
     );
   }
 

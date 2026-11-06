@@ -29,28 +29,41 @@ export type APIResponseWithData<T> = {
  * leaves it unread.
  */
 export class APIPromise<T> extends Promise<WithRequestID<T>> {
-  private parsedPromise: Promise<WithRequestID<T>> | undefined;
+  /**
+   * The base methods `Promise` builds a new promise with (`then`, `catch` and `finally` called on
+   * the base class directly) build a plain one: their executor is not a request.
+   */
+  static override get [Symbol.species](): PromiseConstructor {
+    return Promise;
+  }
+
   #client: BaseStainlexClient;
+  /** The parsed body, read on the first `then`, `catch` or `finally` and kept for every later one. */
+  #parsedBody: Promise<WithRequestID<T>> | null = null;
 
   constructor(
     client: BaseStainlexClient,
     private responsePromise: Promise<APIResponseProps>,
     private parseResponse: ParseResponse<T> = defaultParseResponse,
   ) {
-    // The base promise is never settled: `then`, `catch` and `finally` are overridden to read the
-    // parsed body instead, so constructing one never reads the response.
-    super(() => undefined);
+    // The base promise settles to `null` at once and is never what a caller reads: `then`, `catch`
+    // and `finally` below read the parsed body instead, so building one reads nothing.
+    super((settle) => {
+      settle(null as WithRequestID<T>);
+    });
     this.#client = client;
   }
 
   /**
    * A promise over the same request whose value is `transform` applied to this one's, such as the
-   * property a method unwraps from a response envelope. The result keeps the request ID.
+   * property a method unwraps from a response envelope. The value keeps the request ID.
    */
   _thenUnwrap<U>(transform: (data: T, props: APIResponseProps) => U): APIPromise<U> {
-    return new APIPromise<U>(this.#client, this.responsePromise, async (client, props) =>
-      addRequestID(transform(await this.parseResponse(client, props), props), props.response),
-    );
+    const parseAndTransform: ParseResponse<U> = async (client, props) => {
+      const unwrapped = transform(await this.parseResponse(client, props), props);
+      return addRequestID(unwrapped, props.response);
+    };
+    return new APIPromise<U>(this.#client, this.responsePromise, parseAndTransform);
   }
 
   /**
@@ -59,7 +72,7 @@ export class APIPromise<T> extends Promise<WithRequestID<T>> {
    * To read the body as well, use {@link withResponse()}.
    */
   asResponse(): Promise<Response> {
-    return this.responsePromise.then((props) => props.response);
+    return this.responsePromise.then(({ response }) => response);
   }
 
   /**
@@ -69,14 +82,17 @@ export class APIPromise<T> extends Promise<WithRequestID<T>> {
    * To get the raw `Response` alone, use {@link asResponse()}.
    */
   async withResponse(): Promise<APIResponseWithData<T>> {
-    const [data, response] = await Promise.all([this.parse(), this.asResponse()]);
+    const response = await this.asResponse();
+    const data = await this.parse();
     return { data, response, request_id: response.headers.get(requestIDHeader) };
   }
 
-  /** Parses the response once, however often the promise is awaited. */
+  /** Reads the parsed body, parsing the response the first time only. */
   private parse(): Promise<WithRequestID<T>> {
-    this.parsedPromise ??= this.responsePromise.then((props) => this.parseResponse(this.#client, props));
-    return this.parsedPromise;
+    if (this.#parsedBody === null) {
+      this.#parsedBody = this.responsePromise.then((props) => this.parseResponse(this.#client, props));
+    }
+    return this.#parsedBody;
   }
 
   override then<TResult1 = WithRequestID<T>, TResult2 = never>(

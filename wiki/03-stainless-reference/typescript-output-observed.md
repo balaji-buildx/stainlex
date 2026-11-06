@@ -126,19 +126,24 @@ query (`client.ts:530-533`).
 
 ### Append, 2026-11-06 (M2a task 22): the request loop
 
-Read from the same `@anthropic-ai/sdk` 0.85.0 `src/` for the client base template. Paraphrased; none of the code
-is copied. Where stainlex keeps its own behaviour instead, the row says so.
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/` for the client base template. The rows paraphrase what was
+read. The runtime reproduces the reference's member shape (names, modifiers and signatures, which the plan pins);
+its method bodies are written in stainlex's own idiom (corrected 2026-11-07, task 22 review I1: the first version
+of the runtime followed several AN bodies too closely, and was rewritten). Where stainlex keeps its own behaviour
+instead, the row says so.
 
 | Row | Observed behaviour | Location |
 |---|---|---|
 | 11 | `request()` returns a new `APIPromise` over the client and the promise of `makeRequest`; the verb helpers go through a private `methodRequest` that resolves the options and adds the method and path. `prepareOptions` and `prepareRequest` are protected and do nothing unless a subclass overrides them | `client.ts:571-608` (helpers, `methodRequest` `:591`, `request` `:603-608`), `:558` and `:566` (hooks) |
-| 12 | `fetchWithTimeout` aborts its attempt's own `AbortController` when the timer fires or when the caller's signal aborts. The caller's listener is added once and never removed, so an abort after the headers arrive also cancels the body read; the timer is cleared once `fetch` settles. The abort callback comes from a separate `_makeAbort`, so it holds only the controller | `client.ts:795-835` (listener `:809`) |
+| 12 | `fetchWithTimeout` aborts its attempt's own `AbortController` when the timer fires or when the caller's signal aborts. The caller's listener is added once and never removed, so an abort after the headers arrive also cancels the body read; the timer is cleared once `fetch` settles. The abort callback comes from a separate `_makeAbort`, so it holds only the controller. Stainlex differs after a failed attempt: it removes the caller's listener there, as M1 did, since nothing more is read; AN leaves one per retry until the caller's signal is collected (task 22 review, M9) | `client.ts:795-835` (listener `:809`) |
 | 13 | A connection failure with retries left is retried; with none left it is `APIConnectionTimeoutError` when it was an abort or reads as a timeout, else `APIConnectionError` with the failure as its cause. A caller's abort is `APIUserAbortError` and is never retried. Stainlex tells a timeout by its own controller having aborted, or an abort error, and does not apply AN's message-text test | `client.ts:653-696` (`isAbortError` `:663`, retry `:665`) |
 | 14 | Before a retry the failed response's body is cancelled. `retryRequest` reads `retry-after-ms`, then `retry-after` as seconds or an HTTP date, and otherwise uses the backoff. AN honours any such delay, and falls through to `retry-after` when `retry-after-ms` is `0`; stainlex keeps F12 contract 4 instead: the delay is honoured only between 0 and 60 seconds, `0` included (N11) | `client.ts:712` (cancel), `:860-897` (`retry-after-ms` `:869`, `retry-after` `:878`, date `:884`) |
 | 15 | The backoff is `min(initialRetryDelay · 2ⁿ, maxRetryDelay)` seconds for the n-th retry from 0, times a jitter of `1 − 0.25 · Math.random()`, in milliseconds. The two bounds are local constants in seconds (0.5 and 8.0 in AN), which are the template's value slots | `client.ts:899-912` (bounds `:900-901`, jitter `:909`) |
 | 16 | `buildBody` passes a `URLSearchParams` body through unencoded, among other raw kinds; a plain object is JSON-encoded. Stainlex passes `URLSearchParams` through and JSON-encodes everything else in M2a; the other raw kinds are F15 | `client.ts:1002-1045` (`URLSearchParams` `:1023`) |
 | 17 | `defaultParseResponse` gives `null` for a 204, nothing for a JSON response whose `content-length` is `0`, the parsed value with its request ID for JSON, and the text otherwise. Stainlex keeps `undefined` for a 204 and for an empty JSON body, as M1 did | `internal/parse.ts:18-75` (204 `:38`, length `:51`) |
 | 18 | `addRequestID` defines `_request_id` on a parsed object as a non-enumerable property read from the request-ID header, and leaves arrays and non-objects alone. `APIPromise` parses once, on the first `then`, `catch` or `finally` | `internal/parse.ts:81-90` (`enumerable: false` `:88`); `core/api-promise.ts:76-82` |
+| 19 | `static Anthropic = this` and the error-class statics sit in `BaseAnthropic`, so `Anthropic.Anthropic` is `BaseAnthropic`, whose instances have no resources. `index.ts` exports `BaseAnthropic` beside `Anthropic`. Stainlex writes both the same way: `Acme.Acme === BaseAcme`, and `src/index.ts` exports `BaseAcme`. The base `APIPromise` is settled to `null` at construction | `client.ts:1047-1064` (statics in the base), `:352` (base); `index.ts:7`; `core/api-promise.ts:29-34` |
+| 20 | `buildURL` overlays the call query on the path's own query through `Object.fromEntries(url.searchParams)`, so a repeated path key keeps only its last value once any call query is given (`?tag=a&tag=b` becomes `tag=b`), and the path query is re-serialized whenever the call query is non-empty, even when every member is `undefined`. Stainlex does the same; before task 22 a path's repeated keys survived a call query | `client.ts:519-541` (merge `:530-533`) |
 
 ## Skip and deprecation on referenced components (2026-11-06, M2a task 9)
 

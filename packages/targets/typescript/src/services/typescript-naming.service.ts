@@ -50,7 +50,8 @@ export class TypeScriptNamingService {
   /**
    * Names a security scheme's credential helper on the client base, after the reference SDK's
    * `apiKeyAuth` and `bearerAuth` (ruling OD-5): the scheme name camelCased, with `Auth` appended
-   * unless it already ends in `Auth`, so it never takes an option's own name.
+   * unless it already ends in `Auth`. That keeps `api_key`'s helper off the option `apiKey`; an option
+   * or another scheme that still takes a helper's name is refused by `ClientMemberShapeService`.
    *
    * @param schemeName - the security scheme's name, for example `api_key` or `BearerAuth`.
    * @param casing - the SDK model's casing.

@@ -8,6 +8,7 @@ import {
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
+import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
@@ -68,6 +69,14 @@ export class ClientFileService implements IClientBaseSlotWriter {
         ]),
       },
       {
+        slot: ClientBaseSlot.maxRetriesDoc,
+        code: this.sourceFileRendererService
+          .renderDocComment(
+            `How many times a request is retried after a transient failure: a lost connection, a\ntimeout, or a 408, 409, 429 or 5xx response.\n\n@default ${client.retryPolicy.maxRetries}`,
+          )
+          .trimEnd(),
+      },
+      {
         slot: ClientBaseSlot.clientOptions,
         code: this.buildClientOptionsMembers(client, model.casing)
           .map(
@@ -94,7 +103,7 @@ export class ClientFileService implements IClientBaseSlotWriter {
   }
 
   /**
-   * Builds the entry point, which re-exports the client, `APIPromise` and the error classes, and
+   * Builds the entry point, which re-exports the client and its base class, `APIPromise` and the error classes, and
    * exports the `constants.package` values (F7).
    *
    * @param model - the SDK model.
@@ -110,6 +119,7 @@ export class ClientFileService implements IClientBaseSlotWriter {
         : []),
       this.sourceFileRendererService.buildNamedImport('./client', [
         className,
+        `${clientBaseClassPrefix}${className}`,
         'type ClientOptions',
       ]),
       this.sourceFileRendererService.buildNamedImport('./core/error', [

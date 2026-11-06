@@ -152,8 +152,21 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
   return file.content;
 }
 
-/** The credential headers a request can carry, lowercase as the stub server records them. */
-const credentialHeaderNames: readonly string[] = ['authorization', 'x-api-key'];
+/**
+ * The headers a request carries whatever its credentials: the client's own `Accept`, and what Node's
+ * `fetch` adds. Every other header the stub server records is reported, so a stray credential shows.
+ */
+const nonCredentialHeaderNames: ReadonlySet<string> = new Set([
+  'accept',
+  'accept-encoding',
+  'accept-language',
+  'connection',
+  'content-length',
+  'content-type',
+  'host',
+  'sec-fetch-mode',
+  'user-agent',
+]);
 
 /** The part of a generated client these tests call. */
 interface IGeneratedClient {
@@ -174,7 +187,7 @@ interface IGeneratedClientModule {
  *
  * @param files - the writer's output.
  * @param options - the client's constructor options, besides its base URL.
- * @returns the credential headers the request carried, by lowercase name.
+ * @returns every header the request carried except the non-credential ones, by lowercase name.
  */
 async function sendHeaders(
   files: readonly IOutputFile[],
@@ -185,10 +198,9 @@ async function sendHeaders(
   await new generated.Acme({ ...options, baseURL: stubServer.baseUrl }).get('/probe');
   const [received = {}] = stubServer.receivedHeaders;
   return Object.fromEntries(
-    credentialHeaderNames.flatMap((name) => {
-      const value = received[name];
-      return typeof value === 'string' ? [[name, value]] : [];
-    }),
+    Object.entries(received).flatMap(([name, value]) =>
+      nonCredentialHeaderNames.has(name) || typeof value !== 'string' ? [] : [[name, value]],
+    ),
   );
 }
 
@@ -406,6 +418,51 @@ describe('authentication in TypeScript (F11, F10)', () => {
     });
     expectCompiles(files);
   });
+
+  it.each([
+    [
+      'an option named like a scheme helper: bearer_auth beside the scheme BearerAuth',
+      bearerScheme,
+      ['    bearer_auth: { type: string, auth: { security_scheme: BearerAuth } }'],
+      /option bearer_auth: bearerAuth is already a member of the client class/,
+    ],
+    [
+      'two schemes with one helper name: key and key_auth',
+      [
+        '    key:',
+        '      type: apiKey',
+        '      in: header',
+        '      name: X-Key-A',
+        '    key_auth:',
+        '      type: apiKey',
+        '      in: header',
+        '      name: X-Key-B',
+      ],
+      [
+        '    first: { type: string, auth: { security_scheme: key } }',
+        '    second: { type: string, auth: { security_scheme: key_auth } }',
+      ],
+      /security scheme key_auth: keyAuth is already a member of the client class/,
+    ],
+    [
+      'an option named like a member of the client base: fetch',
+      bearerScheme,
+      [tokenOption, '    fetch: { type: string }'],
+      /option fetch: fetch is already a member of the client class/,
+    ],
+  ])(
+    'lists %s rather than writing a client that does not compile',
+    async (_label, schemes, options, description) => {
+      const model = await buildModel({ schemes, options });
+
+      const shape = requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.clientMemberCollision,
+      );
+      expect(shape.owner).toBe('F21 (M2)');
+      expect(shape.description).toMatch(description);
+    },
+  );
 
   it('lists an apiKey scheme given a scheme_keyword rather than dropping the keyword', async () => {
     const model = await buildModel({

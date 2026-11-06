@@ -19,8 +19,10 @@ export type APIResponseProps = {
  * pages are left as they are.
  */
 export type WithRequestID<T> =
-  T extends readonly unknown[] | Response | AbstractPage<unknown> ? T
-  : T extends object ? T & { _request_id?: string | null }
+  T extends object ?
+    T extends readonly unknown[] | Response | AbstractPage<unknown> ?
+      T
+    : T & { _request_id?: string | null }
   : T;
 
 /**
@@ -65,15 +67,14 @@ async function readBody<T>(response: Response): Promise<WithRequestID<T>> {
 }
 
 /**
- * Gives a parsed object a non-enumerable `_request_id`, read from the response's request-ID header, so
- * it shows in neither a spread nor `JSON.stringify`. Anything but a plain object is returned as is.
+ * Records the request's ID on a parsed object, as `_request_id`, read from the response's request-ID
+ * header. The property is not enumerable, so it shows in neither a spread nor `JSON.stringify`.
+ * Arrays and anything that is not an object are returned untouched.
  */
 export function addRequestID<T>(value: T, response: Response): WithRequestID<T> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return value as WithRequestID<T>;
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const requestID = response.headers.get(requestIDHeader);
+    Object.defineProperty(value, '_request_id', { value: requestID, enumerable: false });
   }
-  return Object.defineProperty(value, '_request_id', {
-    value: response.headers.get(requestIDHeader),
-    enumerable: false,
-  }) as WithRequestID<T>;
+  return value as WithRequestID<T>;
 }

@@ -60,7 +60,11 @@ function captureSlotException<TSlot extends string>(
   slots: readonly string[] = clientBaseSlots,
 ): ClientBaseSlotException {
   try {
-    new ClientBaseTemplateService([]).fillTemplate(template, slots, fills);
+    new ClientBaseTemplateService([], new RuntimeFilesService()).fillTemplate(
+      template,
+      slots,
+      fills,
+    );
   } catch (error) {
     if (error instanceof ClientBaseSlotException) {
       return error;
@@ -70,7 +74,7 @@ function captureSlotException<TSlot extends string>(
   throw new Error('fillTemplate threw no ClientBaseSlotException');
 }
 
-const service = new ClientBaseTemplateService([]);
+const service = new ClientBaseTemplateService([], new RuntimeFilesService());
 
 describe('ClientBaseTemplateService.fillTemplate', () => {
   it('a block stand-in is replaced and its markers removed', () => {
@@ -264,7 +268,7 @@ describe('ClientBaseTemplateService.fillTemplate', () => {
   it('two runs give identical bytes', () => {
     const fills = buildFills();
     const first = service.fillTemplate(buildTemplate(), clientBaseSlots, fills);
-    const second = new ClientBaseTemplateService([]).fillTemplate(
+    const second = new ClientBaseTemplateService([], new RuntimeFilesService()).fillTemplate(
       buildTemplate(),
       clientBaseSlots,
       [...fills].reverse(),
@@ -353,7 +357,11 @@ describe('the client base template, runtime/src/client-base.ts', () => {
       expect(template.match(new RegExp(`@stainlex-slot ${slot}\\b`, 'g')), slot).toHaveLength(1);
     }
     expect(() =>
-      new ClientBaseTemplateService([]).fillTemplate(template, clientBaseSlots, emptyFills),
+      new ClientBaseTemplateService([], new RuntimeFilesService()).fillTemplate(
+        template,
+        clientBaseSlots,
+        emptyFills,
+      ),
     ).not.toThrow();
   });
 });

@@ -37,6 +37,18 @@ class ArrayPage<Item> extends AbstractPage<Item> {
 }
 
 describe('APIPromise', () => {
+  it('settles its own base promise to null, so a caller that bypasses the overrides is not left waiting', async () => {
+    const parse = vi.fn(defaultParseResponse<{ id: string }>);
+    const promise = new APIPromise(client, Promise.resolve(buildProps('{"id":"a"}')), parse);
+
+    const settled: unknown = await new Promise((resolve) => {
+      void Promise.prototype.then.call(promise, resolve);
+    });
+
+    expect(settled).toBeNull();
+    expect(parse).not.toHaveBeenCalled();
+  });
+
   it('awaiting twice parses once', async () => {
     const parse = vi.fn(defaultParseResponse<{ id: string }>);
     const promise = new APIPromise(client, Promise.resolve(buildProps('{"id":"a"}')), parse);

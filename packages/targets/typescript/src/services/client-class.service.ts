@@ -34,7 +34,8 @@ export class ClientClassService implements IClientBaseSlotWriter {
   /**
    * @param typeScriptNamingService - cases option names.
    * @param typeDeclarationService - writes option types.
-   * @param parts - the layout and method writers the client class collaborates with.
+   * @param parts - the layout and method writers the client class collaborates with, and the
+   *   renderer of its doc comments.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
@@ -51,6 +52,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
     );
     return [
       { slot: ClientBaseSlot.optionFields, code: this.renderOptionFields(client, casing) },
+      { slot: ClientBaseSlot.constructorDoc, code: this.renderConstructorDoc(client, casing) },
       {
         slot: ClientBaseSlot.constructorOptions,
         code: [
@@ -93,7 +95,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
       kind: TypeScriptDeclarationKind.class,
       name: client.className,
       isExported: true,
-      docComment: `The ${client.className} API client. Each resource of the API is a property of the client.`,
+      docComment: this.buildClassDocComment(client),
       heritage: `${clientBaseClassPrefix}${client.className}`,
       members: [
         ...this.parts.resourceLayoutService
@@ -128,6 +130,39 @@ export class ClientClassService implements IClientBaseSlotWriter {
       .map((method) =>
         this.parts.resourceMethodService.buildMethodMember('client', method, model, 'this'),
       );
+  }
+
+  /**
+   * The class's own description, shared by the client class and the constructor's doc comment.
+   */
+  private buildClassDocComment(client: IClientModel): string {
+    return `The ${client.className} API client. Each resource of the API is a property of the client.`;
+  }
+
+  /**
+   * Writes the constructor's doc comment: one `@param` per option, with the environment variable it
+   * defaults to, then the options every client has, with their defaults from the SDK model.
+   */
+  private renderConstructorDoc(client: IClientModel, casing: ICasingModel): string {
+    const prefix = client.environmentVariablePrefix;
+    const [defaultEnvironment] = client.environments;
+    const parameterDocs = [
+      ...client.options.map((option) => {
+        const fallback =
+          option.environmentVariable === null
+            ? ''
+            : `=process.env['${option.environmentVariable}'] ?? undefined`;
+        return `@param {${this.renderOptionType(option)} | undefined} [opts.${this.typeScriptNamingService.toOptionName(option, casing)}${fallback}]`;
+      }),
+      `@param {Environment} [opts.environment=${defaultEnvironment?.name ?? ''}] - The named environment to send requests to.`,
+      `@param {string} [opts.baseURL=process.env['${prefix}_BASE_URL'] ?? ${defaultEnvironment?.baseUrl ?? ''}] - A base URL to use instead of the environment's.`,
+      `@param {number} [opts.timeout=${client.timeoutMs}] - The time limit on each attempt, in milliseconds.`,
+      '@param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.',
+      `@param {number} [opts.maxRetries=${client.retryPolicy.maxRetries}] - How many times a transient failure is retried.`,
+    ];
+    return this.parts.sourceFileRendererService
+      .renderDocComment(`${this.buildClassDocComment(client)}\n\n${parameterDocs.join('\n')}`)
+      .trimEnd();
   }
 
   /**

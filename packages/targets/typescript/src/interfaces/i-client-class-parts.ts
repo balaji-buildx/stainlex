@@ -1,5 +1,6 @@
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { ResourceMethodService } from '../services/resource-method.service.js';
+import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
 
 /**
  * The writers the client class collaborates with, one per part of the client it does not write
@@ -14,4 +15,6 @@ export interface IClientClassParts {
   resourceLayoutService: ResourceLayoutService;
   /** Writes the client's own methods (`$client`, F6). */
   resourceMethodService: ResourceMethodService;
+  /** Renders the constructor's doc comment. */
+  sourceFileRendererService: SourceFileRendererService;
 }

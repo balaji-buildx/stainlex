@@ -8,9 +8,9 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
-import { clientMemberNames } from '../constants/client-member-names.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { IOperationSecurity } from '../interfaces/i-operation-security.js';
+import type { ClientMemberShapeService } from './client-member-shape.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -27,10 +27,12 @@ export class ClientShapeService {
   /**
    * @param typeScriptNamingService - cases option and method names as the client class does.
    * @param resourceLayoutService - lists the written resources and client methods.
+   * @param clientMemberShapeService - lists the names that would declare one client member twice.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly resourceLayoutService: ResourceLayoutService,
+    private readonly clientMemberShapeService: ClientMemberShapeService,
   ) {}
 
   /**
@@ -38,9 +40,8 @@ export class ClientShapeService {
    * (F10); more than one security scheme under per-endpoint security, which sends only the
    * credentials each operation's own `security` lists; written operations whose security no option
    * can satisfy, which would send no credential at all (F11); a scheme that is not a bearer token,
-   * basic credentials or an API key in a header (F11); two schemes that write one header; and a
-   * client method named, once cased, like an option, a resource property or another member, which
-   * it would replace.
+   * basic credentials or an API key in a header (F11); two schemes that write one header; and every
+   * name that would declare one client member twice (`ClientMemberShapeService`).
    *
    * @remarks
    * With one scheme, per-endpoint security would send its credential on every request, which differs
@@ -78,8 +79,7 @@ export class ClientShapeService {
       ...this.listHeaderCollisionShapes(client),
       ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(scheme)),
       ...this.listUnsatisfiedSecurityShapes(model),
-      ...this.listMethodNameShapes(model),
-      ...this.listResourceNameShapes(model),
+      ...this.clientMemberShapeService.listMemberShapes(model),
     ];
   }
 
@@ -285,60 +285,5 @@ export class ClientShapeService {
         `client ${client.className}: more than one security scheme writes the same header, ${name}`,
       ),
     );
-  }
-
-  /**
-   * Lists each top-level resource whose property, once cased, is a member of the client base, such
-   * as `fetch` or `request`, which it would replace or clash with (ruling OD-5; UNCONFIRMED against
-   * Stainless).
-   */
-  private listResourceNameShapes(model: ISdkModel): IUnwritableShape[] {
-    const baseMemberNames = [
-      ...clientMemberNames,
-      ...model.client.securitySchemes.map(({ name }) =>
-        this.typeScriptNamingService.toAuthHelperName(name, model.casing),
-      ),
-    ];
-    return this.resourceLayoutService
-      .listWrittenResources(model)
-      .flatMap(({ names, propertyPath }) =>
-        names.length === 1 && baseMemberNames.includes(propertyPath.join('.'))
-          ? [
-              toUnwritableShape(
-                UnwritableShapeKind.clientMemberCollision,
-                null,
-                `resource ${names.join('.')}: ${propertyPath.join('.')} is already a member of the client class`,
-                `resources.${names.join('.')}`,
-              ),
-            ]
-          : [],
-      );
-  }
-
-  /** Lists each client method named, once cased, like another member of the client. */
-  private listMethodNameShapes(model: ISdkModel): IUnwritableShape[] {
-    const { client, casing } = model;
-    const takenNames = [
-      ...clientMemberNames,
-      ...client.securitySchemes.map(({ name }) =>
-        this.typeScriptNamingService.toAuthHelperName(name, casing),
-      ),
-      ...client.options.map((option) => this.typeScriptNamingService.toOptionName(option, casing)),
-      ...this.resourceLayoutService
-        .listWrittenResources(model)
-        .flatMap(({ propertyPath }) => (propertyPath.length === 1 ? propertyPath : [])),
-    ];
-    return this.resourceLayoutService.listWrittenMethods(client.methods).flatMap((method) => {
-      const methodName = this.typeScriptNamingService.toCamelCase(method.name, casing);
-      return takenNames.includes(methodName)
-        ? [
-            toUnwritableShape(
-              UnwritableShapeKind.clientMemberCollision,
-              method.specPointer,
-              `method client.${method.name}: ${methodName} is already a member of the client class`,
-            ),
-          ]
-        : [];
-    });
   }
 }

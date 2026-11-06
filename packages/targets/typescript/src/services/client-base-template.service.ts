@@ -1,12 +1,12 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
-import { runtimePlaceholders } from '../constants/runtime-placeholders.constant.js';
 import { ClientBaseSlotFault } from '../enums/client-base-slot-fault.enum.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { ClientBaseSlotException } from '../exceptions/client-base-slot.exception.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import type { IClientBaseSlotSite } from '../interfaces/i-client-base-slot-site.js';
 import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
+import type { RuntimeFilesService } from './runtime-files.service.js';
 
 /** The text every slot marker holds. */
 const slotMarkerText = '@stainlex-slot';
@@ -46,8 +46,12 @@ export class ClientBaseTemplateService {
   /**
    * @param slotWriters - the writers that fill the client base template's slots from the SDK model;
    * no two fill one slot.
+   * @param runtimeFilesService - renames the template's placeholders, as it does every runtime file's.
    */
-  constructor(private readonly slotWriters: readonly IClientBaseSlotWriter[]) {}
+  constructor(
+    private readonly slotWriters: readonly IClientBaseSlotWriter[],
+    private readonly runtimeFilesService: RuntimeFilesService,
+  ) {}
 
   /**
    * Builds the client base of one SDK: the template with its placeholders renamed for the SDK's
@@ -63,14 +67,8 @@ export class ClientBaseTemplateService {
    * match one for one.
    */
   buildClientBase(model: ISdkModel, template: string): string {
-    const { className } = model.client;
-    const renamedTemplate = runtimePlaceholders.reduce(
-      (renamed, { pattern, prefix, suffix }) =>
-        renamed.replace(pattern, `${prefix}${className}${suffix}`),
-      template,
-    );
     return this.fillTemplate(
-      renamedTemplate,
+      this.runtimeFilesService.renamePlaceholders(template, model.client.className),
       Object.values(ClientBaseSlot),
       this.slotWriters.flatMap((slotWriter) => slotWriter.listSlotFills(model)),
     );
