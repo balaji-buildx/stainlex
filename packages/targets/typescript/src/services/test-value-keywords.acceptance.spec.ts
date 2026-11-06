@@ -1,9 +1,17 @@
-import type { IUnwritableShape } from '@stainlex/writer-kit';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import type { ITargetWarning, IUnwritableShape } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { createTypescriptModule } from '../typescript.module.js';
-import { buildInlineModel } from './inline-model.spec-support.js';
 import { buildRequestContext, findMethod, testValueService } from './test-value.spec-support.js';
 
 /** A test value as written, and the kind of its structured value. */
@@ -23,6 +31,57 @@ interface IRenderedValue {
 }
 
 /** A body whose `thing` is a declared model with read-only fields, one of them required. */
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+
+/**
+ * Builds the SDK model of a spec and a config written inline, through the real pipeline.
+ *
+ * @param specYaml - the whole spec.
+ * @param configYaml - the whole config.
+ * @returns the SDK model.
+ */
+export async function buildInlineModel(specYaml: string, configYaml: string): Promise<ISdkModel> {
+  const directory = mkdtempSync(join(tmpdir(), 'stainlex-test-values-'));
+  const specPath = join(directory, 'openapi.yml');
+  const configPath = join(directory, 'stainless.yml');
+  writeFileSync(specPath, specYaml);
+  writeFileSync(configPath, configYaml);
+  try {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const configDocument = configModule.configLoaderService.load(configPath, collector);
+    const config = configModule.configValidationService.validate(configDocument, collector);
+    const spec = await openapiModule.specLoaderService.load(
+      {
+        specPaths: [specPath],
+        allowRemoteRefs: false,
+        readPaths: [],
+        transforms: [],
+        configPositions: null,
+      },
+      collector,
+    );
+    if (config === null || spec === null) {
+      throw new Error('the inline spec or config did not load');
+    }
+    return sdkModelBuilderService.build(
+      {
+        spec,
+        configDocument,
+        config,
+        editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+        extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+        reservedTypeNames: [],
+      },
+      collector,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 const specYaml = [
   'openapi: 3.0.3',
   'info: { title: Things API, version: 1.0.0 }',
@@ -482,5 +541,105 @@ describe('a params object body with minProperties (T4)', () => {
         )
         .map(({ wireName }) => wireName),
     ).toEqual(['branch']);
+  });
+});
+
+const omissionConfigYaml = [
+  'organization: { name: acme }',
+  'environments: { production: https://api.acme.example }',
+  'targets:',
+  '  typescript: { package_name: acme }',
+  'resources:',
+  '  things:',
+  '    methods:',
+  '      create: post /things',
+  '      update: put /things',
+  '',
+].join('\n');
+
+/**
+ * A spec whose `create` body has an optional property with no valid value, and whose `update` body
+ * requires one: `subnet`, a `oneOf` of two strings, which no string matches alone (U1).
+ */
+function buildOmissionSpec(subnetSchema: string): string {
+  return [
+    'openapi: 3.0.3',
+    'info: { title: Things API, version: 1.0.0 }',
+    'paths:',
+    '  /things:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [name]',
+    `              properties: { name: { type: string }, subnet: ${subnetSchema} }`,
+    "      responses: { '204': { description: Done. } }",
+    '    put:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [subnet]',
+    `              properties: { subnet: ${subnetSchema} }`,
+    "      responses: { '204': { description: Done. } }",
+  ].join('\n');
+}
+
+const ambiguousSubnet = '{ oneOf: [{ type: string }, { type: string }] }';
+
+/** What the writer gives for a spec: the things test file, its warnings and its shapes. */
+interface IWrittenThingsTests {
+  /** The text of `things.test.ts`. */
+  tests: string;
+  /** `ITargetWriter.findWarnings`. */
+  warnings: readonly ITargetWarning[];
+  /** `ITargetWriter.findUnwritableShapes`. */
+  shapes: readonly IUnwritableShape[];
+}
+
+/** Writes the SDK for a spec and returns the things test file, the warnings and the shapes. */
+async function writeThingsTests(specYaml: string): Promise<IWrittenThingsTests> {
+  const model = await buildInlineModel(specYaml, omissionConfigYaml);
+  const { typeScriptWriter } = createTypescriptModule();
+  const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+  return {
+    tests: files.find(({ path }) => path.endsWith('things.test.ts'))?.content ?? '',
+    warnings: typeScriptWriter.findWarnings(model),
+    shapes: typeScriptWriter.findUnwritableShapes(model),
+  };
+}
+
+describe('a test value with no valid derivation, through the writer (T11, D4)', () => {
+  it('leaves an optional U1 property out of the all-params test, skips a test that requires one, and warns of each', async () => {
+    const { tests, warnings, shapes } = await writeThingsTests(buildOmissionSpec(ambiguousSubnet));
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain("client.things.create({ name: 'name' })");
+    expect(tests).not.toContain("subnet: 'subnet'");
+    expect(tests).toContain(
+      [
+        '  // skipped: subnet is a oneOf value that may match UnionVariant0, UnionVariant1',
+        "  test.skip('update: only required params', async () => {});",
+      ].join('\n'),
+    );
+    const reason = 'subnet is a oneOf value that may match UnionVariant0, UnionVariant1';
+    const subnetPointer = '/requestBody/content/application~1json/schema/properties/subnet';
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: `/paths/~1things/post${subnetPointer}`,
+        description: `parameter subnet of method things.create: subnet is left out of the test with optional params, because ${reason}`,
+      },
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: `/paths/~1things/put${subnetPointer}`,
+        description: `parameter subnet of method things.update: the test is skipped, because ${reason}`,
+      },
+    ]);
   });
 });
