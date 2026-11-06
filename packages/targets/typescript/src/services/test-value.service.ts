@@ -272,7 +272,9 @@ export class TestValueService implements ITestValueRenderer {
 
   /**
    * Gives a list `count` copies of the element's value. An element with no finite value gives an
-   * empty list when the list may be empty, else a refusal.
+   * empty list when the list may be empty, else a refusal. An element with no valid value (one that
+   * pruning blocks, T11) also gives an empty list when the list may be empty; otherwise the list
+   * holds it, and pruning blocks the list (D4 review I1).
    */
   private deriveListItems(
     type: IArrayTypeReference,
@@ -282,10 +284,13 @@ export class TestValueService implements ITestValueRenderer {
   ): TestValue | null {
     const shapeCount = context.findings?.shapes.length ?? 0;
     const item = this.deriveValue(type.items, name, context);
-    if (item !== null) {
-      return { kind: TestValueKind.list, items: Array<TestValue>(count).fill(item) };
+    if (item === null) {
+      return this.refuseValuelessItems(type, name, shapeCount, context);
     }
-    return this.refuseValuelessItems(type, name, shapeCount, context);
+    const isItemBlocked = this.parts.testValueOmissionService.pruneValue(item).result === null;
+    return isItemBlocked && (type.minItems ?? 0) === 0
+      ? { kind: TestValueKind.list, items: [] }
+      : { kind: TestValueKind.list, items: Array<TestValue>(count).fill(item) };
   }
 
   /**

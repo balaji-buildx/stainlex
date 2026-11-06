@@ -739,3 +739,25 @@ describe('a union variant that holds a value with no derivation under required e
     expect(tests).toContain("await client.things.create({ target: { url: 'url' } });");
   });
 });
+
+describe('a list whose items have no valid value (D4 review I1)', () => {
+  const openRules = [
+    'type: array',
+    'items:',
+    '  oneOf: [{ type: object, properties: { a: { type: string } } }, { type: object, properties: { b: { type: string } } }]',
+  ];
+
+  it('is sent empty when it may be empty, and refuses nothing', async () => {
+    const { text, refusals } = await renderBodyValue(openRules, false);
+
+    expect(text).toBe('[]');
+    expect(refusals).toEqual([]);
+  });
+
+  it('still has no value when it needs at least one item', async () => {
+    const { text, refusals } = await renderBodyValue([...openRules, 'minItems: 1'], false);
+
+    expect(text).toBeNull();
+    expect(refusals).toEqual([]);
+  });
+});
