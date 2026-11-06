@@ -145,16 +145,15 @@ later is in §2 and on each feature page's **M1b status** note.
   `force_params_generation`, which is read but writes nothing (36-R1).
 - [ ] F35: a scalar composition that only a request body composes is not recorded by the test-value
   render (P5 fix, round 3).
-- [x] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
-  `Config/NotYetHonoured` since M1b task 38; and a query parameter serialised with `content` instead of `style`,
-  refused as `contentSerialisedParameter` (a path parameter too, since the M1b final fix wave). Since M1b task 40: a JSON body with no schema, or with properties or
-  composed models beside `additionalProperties` (ruling R34), refused as `jsonBodyWithoutFields`; and the
-  whole-body and positional forms themselves, which are UNCONFIRMED (ruling M48).
-  **2026-11-07 (M2a tasks 47 and 48):** the `query_settings` part is done. `repeat`, `indices` and `dots` are
-  honoured, with no `Config/NotYetHonoured`, and the runtime's encoder sends every format (F19 dated note). The
-  `content`-serialised and `jsonBodyWithoutFields` parts stay open: ruling R34's bodies, cookie parameters and
-  `pathParameterType` remain open, owner phase 2 (R34, cookies) and M2 (`pathParameterType`). **2026-11-07 (M2a task 52):**
-  the F19 acceptance 1 to 5 scenarios and the contract scenarios pass (`f19-*`); the row is ticked for the formats.
+- [x] F19 (formats): the `query_settings` formats `repeat`, `indices` and `dots` were refused with
+  `Config/NotYetHonoured` since M1b task 38. **Done 2026-11-07 (M2a tasks 47 and 48, 52):** every format is honoured,
+  the runtime's encoder sends each one (F19 dated note), and the `f19-*` conformance scenarios pass. A `content`-serialised
+  query parameter is sent JSON-stringified since M2a task 50 (M2-Q46).
+- [ ] F19 (still open): a header or path parameter serialised with `content` is still refused as
+  `contentSerialisedParameter`; a JSON body with properties or composed models beside `additionalProperties`
+  (ruling R34) is refused as `jsonBodyWithoutFields`, owner phase 2; cookie parameters, owner phase 2; and a list or
+  object path parameter is refused as `pathParameterType`, owner M2. The whole-body and positional forms of M1b
+  task 40 stay UNCONFIRMED (ruling M48).
 - [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media
   type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`

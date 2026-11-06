@@ -250,6 +250,7 @@ all pass against the TypeScript target:
 - **Header parameters** are written and sent (task 49). **Rulings.** M2-Q40 (task 51): a `readOnly` or
   `writeOnly` property of a shared declared model is one type, written optional. M2-Q46 (task 50): a schema-less
   JSON body becomes `unknown`, and a `content: application/json` query parameter is sent JSON-stringified.
-- **Still refused or open.** Cookie parameters (phase 2), ruling R34's bodies (`jsonBodyWithoutFields` with
+- **Still refused or open.** A header or path parameter serialised with `content` is still refused
+  (`contentSerialisedParameter`); only a query one is sent, JSON-stringified. Cookie parameters (phase 2), ruling R34's bodies (`jsonBodyWithoutFields` with
   properties beside `additionalProperties`; phase 2), and `pathParameterType` (a list or object path
   parameter, M2). Which of these Stainless supports is UNCONFIRMED (D38).
