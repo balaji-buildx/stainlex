@@ -1,0 +1,278 @@
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
+import type { ILoadedScenario, IScenarioResult } from '@stainlex/conformance';
+import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
+import type { ISdkModel } from '@stainlex/sdk-model';
+import { typescriptTarget } from '@stainlex/target-typescript';
+import type { IConformanceDriver } from '@stainlex/writer-kit';
+
+import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
+import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
+import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
+import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
+import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
+import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
+import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
+import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
+
+/**
+ * The folders under a built fixture root that a run recreates. `sdk/` is not among them: the build's
+ * output writer owns it, and its ownership check holds only while the SDK sits there alone.
+ */
+const recreatedDirectoryNames: readonly string[] = ['conformance', 'build', 'runs'];
+
+/** How much of a failed compile's output the exception quotes, from the end. */
+const compileOutputLimitChars = 2000;
+
+/** The failure of a requested id that no scenario has. */
+const unknownIdFailure = 'no scenario has this id';
+
+/** The type package the TypeScript driver's `node:` imports, `process` and `__dirname` need. */
+const nodeTypesPackage = '@types/node';
+
+/**
+ * Runs the conformance scenarios against one target's driver (F20, D70, D78).
+ *
+ * @remarks
+ * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown.
+ * 2. The scenarios are loaded and filtered by `scenarioIds`. A requested id no scenario has becomes a
+ *    failed result, `no scenario has this id`, with no fixture and no row (UNCONFIRMED shape).
+ * 3. Each fixture the selected scenarios name is prepared once, serially, in their path order: built
+ *    through the pipeline (`--fail-on error`, test step skipped); its `conformance/`, `build/` and
+ *    `runs/` removed; the driver's files written; the driver compiled with stainlex's own toolchain.
+ *    A failing build, a missing model or a failed compile throws `ConformanceFixtureBuildException`.
+ * 4. The scenarios run, at most `resolveConformanceConcurrency(cpuCount)` at once.
+ * 5. The results come back in the scenarios' path order, then the unknown ids in the order asked.
+ */
+export class ConformanceRunnerService {
+  /**
+   * @param parts - the build, the scenario loader and runner, the child-process runner, the
+   *   drivers, the directories and the limits.
+   */
+  constructor(private readonly parts: IConformanceRunnerParts) {}
+
+  /**
+   * Runs the requested scenarios against the requested target.
+   *
+   * @param request - the target, and the scenario ids or `null` for all.
+   * @returns one result per scenario, and whether any failed.
+   * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
+   * @throws ConformanceFixtureBuildException when a fixture or its driver does not build (exit `1`).
+   * @throws ScenarioInvalidException when a scenario file breaks a rule.
+   */
+  async run(request: IConformanceRequest): Promise<IConformanceReport> {
+    const { target, scenarioIds } = request;
+    const driver = this.requireDriver(target);
+    const scenarios = await this.parts.loadScenarios();
+    const selectedScenarios =
+      scenarioIds === null
+        ? scenarios
+        : scenarios.filter((loaded) => scenarioIds.includes(loaded.id));
+    const fixtures = new Set(selectedScenarios.map((loaded) => loaded.scenario.fixture));
+    for (const fixture of fixtures) {
+      await this.prepareFixture(driver, fixture);
+    }
+    const results = [
+      ...(await this.runScenarios(driver, selectedScenarios)),
+      ...this.toUnknownIdResults(scenarios, scenarioIds ?? []),
+    ];
+    return { target, results, isFailing: results.some((result) => !result.isPassed) };
+  }
+
+  /**
+   * The target's driver.
+   *
+   * @throws ConformanceDriverMissingException when no driver answers to the target.
+   */
+  private requireDriver(target: string): IConformanceDriver {
+    const { drivers } = this.parts;
+    const driver = drivers.find((candidate) => candidate.target === target);
+    if (driver === undefined) {
+      throw new ConformanceDriverMissingException(
+        target,
+        drivers.map((candidate) => candidate.target),
+      );
+    }
+    return driver;
+  }
+
+  /**
+   * Builds one fixture's SDK, recreates its driver's folders, writes the driver and compiles it.
+   *
+   * @param driver - the target's driver.
+   * @param fixture - the fixture's name.
+   * @throws ConformanceFixtureBuildException when the build fails, gives no model, or the compile
+   *   fails.
+   */
+  private async prepareFixture(driver: IConformanceDriver, fixture: string): Promise<void> {
+    const { outcome, model } = await this.parts.buildWithModel({
+      startDirectory: join(this.parts.fixturesDirectory, fixture),
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      allowRemoteRefs: false,
+      failOn: FailOnThreshold.error,
+      isTestStepSkipped: true,
+    });
+    if (outcome.isFailing || model === null) {
+      throw new ConformanceFixtureBuildException(fixture, this.describeBuildFailure(outcome));
+    }
+    const fixtureRoot = join(this.parts.builtFixturesDirectory, fixture);
+    await this.writeDriver(driver, model, fixtureRoot);
+    await this.compileDriver(driver, fixture, fixtureRoot);
+  }
+
+  /**
+   * Removes `conformance/`, `build/` and `runs/` under the fixture root, then writes the driver's
+   * files.
+   */
+  private async writeDriver(
+    driver: IConformanceDriver,
+    model: ISdkModel,
+    fixtureRoot: string,
+  ): Promise<void> {
+    await Promise.all(
+      recreatedDirectoryNames.map((name) =>
+        rm(join(fixtureRoot, name), { recursive: true, force: true }),
+      ),
+    );
+    for (const file of driver.files(model)) {
+      const path = join(fixtureRoot, file.path);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, file.content, 'utf8');
+    }
+  }
+
+  /**
+   * Runs the driver's compile command in the fixture root, resolved from stainlex's own
+   * installation and run with `process.execPath`, under the check timeout.
+   *
+   * @throws ConformanceFixtureBuildException with the compile's output excerpt when it fails.
+   */
+  private async compileDriver(
+    driver: IConformanceDriver,
+    fixture: string,
+    fixtureRoot: string,
+  ): Promise<void> {
+    const { compileCommand, target } = driver;
+    if (compileCommand === null) {
+      return;
+    }
+    const outcome = await this.parts.runChildProcess({
+      command: process.execPath,
+      args: [
+        this.parts.resolveInstalledPath(target, compileCommand.command),
+        ...compileCommand.args,
+        ...this.listTypeRootArgs(target),
+      ],
+      cwd: fixtureRoot,
+      environment: {},
+      timeoutMs: this.parts.compileTimeoutMs,
+      outputLimitChars: compileOutputLimitChars,
+      isEnvironmentIsolated: false,
+    });
+    if (outcome.timedOut || outcome.exitCode !== 0) {
+      throw new ConformanceFixtureBuildException(fixture, this.describeCompileFailure(outcome));
+    }
+  }
+
+  /**
+   * The compiler arguments that make `@types/node` resolve from stainlex's own installation, so a
+   * fixture root anywhere, with no `node_modules` above it, still compiles.
+   *
+   * @remarks
+   * TypeScript only, as the check-only configs are (`TargetBuildService.buildCheckConfigFiles`): the
+   * written driver tsconfig cannot hold an absolute path (P3), so the type root is given to `tsc` on
+   * its command line instead, with `types` narrowed to `node`.
+   */
+  private listTypeRootArgs(target: string): string[] {
+    if (target !== typescriptTarget) {
+      return [];
+    }
+    const typeRoot = dirname(this.parts.resolveInstalledPath(target, nodeTypesPackage));
+    return ['--typeRoots', typeRoot, '--types', 'node'];
+  }
+
+  /**
+   * Runs the scenarios, at most `resolveConformanceConcurrency(cpuCount)` at once, each against its
+   * built fixture.
+   *
+   * @returns the results in the scenarios' order.
+   */
+  private async runScenarios(
+    driver: IConformanceDriver,
+    selectedScenarios: readonly ILoadedScenario[],
+  ): Promise<IScenarioResult[]> {
+    const results: IScenarioResult[] = [];
+    const queue = selectedScenarios.entries();
+    const runFromQueue = async (): Promise<void> => {
+      for (const [index, loaded] of queue) {
+        const fixtureDirectory = join(this.parts.builtFixturesDirectory, loaded.scenario.fixture);
+        results[index] = await this.parts.runScenario(loaded, {
+          target: driver.target,
+          fixtureDirectory,
+          runCommand: driver.runCommand(fixtureDirectory),
+        });
+      }
+    };
+    const workerCount = Math.min(
+      resolveConformanceConcurrency(this.parts.cpuCount),
+      selectedScenarios.length,
+    );
+    await Promise.all(Array.from({ length: workerCount }, runFromQueue));
+    return results;
+  }
+
+  /**
+   * One failed result per requested id that no scenario has, each once, in the order asked.
+   */
+  private toUnknownIdResults(
+    scenarios: readonly ILoadedScenario[],
+    scenarioIds: readonly string[],
+  ): IScenarioResult[] {
+    const knownIds = new Set(scenarios.map((loaded) => loaded.id));
+    return [...new Set(scenarioIds)]
+      .filter((id) => !knownIds.has(id))
+      .map((id) => ({
+        id,
+        fixture: null,
+        row: null,
+        isPassed: false,
+        failures: [unknownIdFailure],
+      }));
+  }
+
+  /**
+   * Why a fixture's build failed: its first Error or Fatal, else the deliberate failure the run
+   * ended on, else that it stopped before the SDK model.
+   */
+  private describeBuildFailure(outcome: IBuildOutcome): string {
+    const firstError = outcome.diagnostics.find(
+      ({ severity }) =>
+        severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
+    );
+    if (firstError !== undefined) {
+      return `${firstError.code}: ${firstError.message}`;
+    }
+    return outcome.error?.message ?? 'the build stopped before the SDK model was built';
+  }
+
+  /**
+   * How the driver's compile ended, with the end of what it printed, or why it did not start.
+   */
+  private describeCompileFailure(outcome: IChildProcessOutcome): string {
+    if (outcome.spawnError !== null) {
+      return `the driver compile did not start: ${outcome.spawnError}`;
+    }
+    let ending: string;
+    if (outcome.timedOut) {
+      ending = 'timed out';
+    } else if (outcome.exitCode === null) {
+      ending = `was killed by ${outcome.signal ?? 'a signal'}`;
+    } else {
+      ending = `exited with code ${outcome.exitCode}`;
+    }
+    return `the driver compile ${ending}: ${outcome.output.trim()}`;
+  }
+}

@@ -77,7 +77,11 @@ export class ChildProcessService implements IProcessLauncher {
     if (this.isStopping) {
       return { ...outcome, spawnError: stoppingRefusal };
     }
-    const child = this.spawnChild(request);
+    const { envService } = this;
+    const environment = request.isEnvironmentIsolated
+      ? envService.resolveIsolatedEnvironment(request.environment)
+      : envService.resolveChildEnvironment(request.environment);
+    const child = this.spawnChild(request, environment);
     this.captureOutputTails(child, outcome, request.outputLimitChars);
     const ended = new Promise<IChildProcessOutcome>((resolve) => {
       child.once('error', (error: Error) => resolve({ ...outcome, spawnError: error.message }));
@@ -120,7 +124,10 @@ export class ChildProcessService implements IProcessLauncher {
         stop: () => Promise.resolve(),
       };
     }
-    const child = this.spawnChild(request);
+    const child = this.spawnChild(
+      request,
+      this.envService.resolveChildEnvironment(request.environment),
+    );
     const listeners: Array<(chunk: string) => void> = [];
     const forward = (chunk: string): void => {
       listeners.forEach((listener) => {
@@ -153,14 +160,21 @@ export class ChildProcessService implements IProcessLauncher {
   }
 
   /**
-   * Spawns the executable directly, never through a shell, with piped output, its environment from
-   * {@link EnvService}, and (POSIX) as the leader of its own process group, so its tree can be
-   * killed.
+   * Spawns the executable directly, never through a shell, with piped output, the environment
+   * {@link EnvService} built for it, and (POSIX) as the leader of its own process group, so its
+   * tree can be killed.
+   *
+   * @param request - the executable, its arguments and its directory.
+   * @param environment - the child's whole environment: inherited for a launch, inherited or
+   *   isolated for a run, as its request says.
    */
-  private spawnChild(request: ILaunchRequest): ChildProcessByStdio<null, Readable, Readable> {
+  private spawnChild(
+    request: ILaunchRequest,
+    environment: NodeJS.ProcessEnv,
+  ): ChildProcessByStdio<null, Readable, Readable> {
     return spawn(request.command, [...request.args], {
       cwd: request.cwd,
-      env: this.envService.resolveChildEnvironment(request.environment),
+      env: environment,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
       detached: !isWindows,

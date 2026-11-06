@@ -2,6 +2,8 @@ export { checkCommandTimeoutMs } from './constants/check-command-timeout.constan
 export { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 export { createStainlexCore } from './core.module.js';
 export { BuildStage } from './enums/build-stage.enum.js';
+export { ConformanceDriverMissingException } from './exceptions/conformance-driver-missing.exception.js';
+export { ConformanceFixtureBuildException } from './exceptions/conformance-fixture-build.exception.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
@@ -12,6 +14,8 @@ export type { IBuildOutcome } from './interfaces/i-build-outcome.js';
 export type { IBuildRequest } from './interfaces/i-build-request.js';
 export type { ICheckCommandOutcome } from './interfaces/i-check-command-outcome.js';
 export type { ICheckCommandRequest } from './interfaces/i-check-command-request.js';
+export type { IConformanceReport } from './interfaces/i-conformance-report.js';
+export type { IConformanceRequest } from './interfaces/i-conformance-request.js';
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';

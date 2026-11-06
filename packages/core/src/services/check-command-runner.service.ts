@@ -99,6 +99,7 @@ export class CheckCommandRunnerService {
         environment: { ...plainOutputEnvironment, ...request.environment },
         timeoutMs: this.timeoutMs,
         outputLimitChars: outputEndChars,
+        isEnvironmentIsolated: false,
       }),
     );
     if (outcome.succeeded) {

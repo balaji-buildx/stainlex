@@ -114,6 +114,7 @@ async function runHangingCheck(
     environment: {},
     timeoutMs: 120_000,
     outputLimitChars: 1_000,
+    isEnvironmentIsolated: false,
   });
   return { ...passingOutcome, failedTargets: ['typescript'], isFailing: true };
 }

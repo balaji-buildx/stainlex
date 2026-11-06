@@ -18,6 +18,7 @@
   "dependencies": {
     "@stainlex/artefacts": "workspace:*",
     "@stainlex/config": "workspace:*",
+    "@stainlex/conformance": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/mock-server": "workspace:*",
     "@stainlex/openapi": "workspace:*",

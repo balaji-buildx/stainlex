@@ -161,6 +161,7 @@ export function runCli(cwd: string, args: readonly string[]): Promise<IChildProc
     environment: {},
     timeoutMs: childTimeoutMs,
     outputLimitChars: cliOutputLimitChars,
+    isEnvironmentIsolated: false,
   });
 }
 
@@ -186,6 +187,7 @@ export function runBin(
     environment,
     timeoutMs: childTimeoutMs,
     outputLimitChars: toolOutputLimitChars,
+    isEnvironmentIsolated: false,
   });
 }
 
@@ -209,6 +211,7 @@ export function runTool(
     environment: {},
     timeoutMs: childTimeoutMs,
     outputLimitChars: toolOutputLimitChars,
+    isEnvironmentIsolated: false,
   });
 }
 

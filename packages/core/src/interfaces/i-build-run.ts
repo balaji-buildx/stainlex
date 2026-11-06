@@ -1,4 +1,5 @@
 import type { DiagnosticCollector, ISuppressionRule } from '@stainlex/diagnostics';
+import type { ISdkModel } from '@stainlex/sdk-model';
 
 import type { BuildStage } from '../enums/build-stage.enum.js';
 import type { IRelativePathScope } from './i-relative-path-scope.js';
@@ -26,4 +27,9 @@ export interface IBuildRun {
   inputPaths: string[];
   /** Whether `inputPaths` is complete: discovery returned and the spec load returned. */
   areInputPathsComplete: boolean;
+  /**
+   * The SDK model the write-targets stage was given, or `null` until the run reaches that stage:
+   * what `buildWithModel` returns beside the outcome.
+   */
+  model: ISdkModel | null;
 }

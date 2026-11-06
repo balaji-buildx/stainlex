@@ -247,6 +247,7 @@ export class ParityWorkspace {
       environment: {},
       timeoutMs: childTimeoutMs,
       outputLimitChars: childOutputLimitChars,
+      isEnvironmentIsolated: false,
     });
     if (compile.exitCode !== 0) {
       throw new Error(`The generated SDK did not compile:\n${compile.output}`);
@@ -329,6 +330,7 @@ export class ParityWorkspace {
       environment: {},
       timeoutMs: childTimeoutMs,
       outputLimitChars: childOutputLimitChars,
+      isEnvironmentIsolated: false,
     });
     // Kept beside the project, so a failure can be read in full after the run.
     writeFileSync(join(this.scratchDirectory, projectName, 'build-report.json'), run.stdout);

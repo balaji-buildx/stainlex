@@ -61,6 +61,7 @@ export async function measureCliRun(command: string, projectPath: string): Promi
       environment: { [rssFileVariable]: rssFile },
       timeoutMs: runTimeoutMs,
       outputLimitChars,
+      isEnvironmentIsolated: false,
     });
     const wallMs = Math.round(performance.now() - startedAt);
     if (outcome.spawnError !== null || outcome.timedOut) {

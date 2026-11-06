@@ -128,6 +128,7 @@ describe('BuildSourceService reserved type names', () => {
       pathScope: new WorkspaceRelativePathService().createStartScope(directory),
       inputPaths: [],
       areInputPathsComplete: false,
+      model: null,
     };
     const sources = await buildSourceService.loadSources(
       {

@@ -6,6 +6,7 @@ import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import type { IBuildWithModel } from '../interfaces/i-build-with-model.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
 import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
 
@@ -75,6 +76,20 @@ export class BuildService {
   }
 
   /**
+   * Runs `build` and also returns the SDK model it wrote from, for the conformance run, which
+   * writes each fixture's driver from it (F20).
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the outcome, and the model the write-targets stage was given, or `null` when the run
+   *   stopped before that stage.
+   */
+  async buildWithModel(request: IBuildRequest): Promise<IBuildWithModel> {
+    const run = this.createRun(request, BuildStage.writeTargets);
+    const outcome = await this.run(request, run);
+    return { outcome, model: run.model };
+  }
+
+  /**
    * Runs the stages up to and including loading the spec, and returns the spec after
    * `openapi.transforms` (F42 `spec --transformed`).
    *
@@ -120,6 +135,7 @@ export class BuildService {
       pathScope: this.parts.workspaceRelativePathService.createStartScope(request.startDirectory),
       inputPaths: [],
       areInputPathsComplete: false,
+      model: null,
     };
   }
 
@@ -170,6 +186,7 @@ export class BuildService {
     if (lastStage === BuildStage.buildSdkModel) {
       return this.parts.buildOutcomeService.toOutcome(request, run, noTargetsOutcome, true);
     }
+    run.model = model;
     const targetsOutcome = await targetBuildService.buildTargets(
       {
         model,

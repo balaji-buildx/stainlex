@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ILaunchRequest } from '@stainlex/mock-server';
 
@@ -91,6 +91,7 @@ describe('ChildProcessService', () => {
       environment: {},
       timeoutMs: 60_000,
       outputLimitChars: 1_000,
+      isEnvironmentIsolated: false,
       ...overrides,
     };
   }
@@ -113,6 +114,27 @@ describe('ChildProcessService', () => {
     expect(outcome.isOutputCut).toBe(isCut);
     expect(outcome.output.startsWith('first line\n')).toBe(!isCut);
     expect(outcome.outputChars).toBe(length);
+  });
+
+  it("an isolated child does not see a parent's HTTP_PROXY", async () => {
+    vi.stubEnv('HTTP_PROXY', 'http://proxy.invalid:8080');
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const script =
+      "process.stdout.write(String(process.env.HTTP_PROXY) + '|' + process.env.ACME_API_KEY);";
+
+    try {
+      const inherited = await service.run(
+        nodeScript(script, '', { environment: { ACME_API_KEY: 'k' } }),
+      );
+      const isolated = await service.run(
+        nodeScript(script, '', { environment: { ACME_API_KEY: 'k' }, isEnvironmentIsolated: true }),
+      );
+
+      expect(inherited.stdout).toBe('http://proxy.invalid:8080|k');
+      expect(isolated.stdout).toBe('undefined|k');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('keeps the head of the combined output as well as its tail, and counts every character', async () => {
