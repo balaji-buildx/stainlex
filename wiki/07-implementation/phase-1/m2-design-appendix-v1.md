@@ -35,7 +35,10 @@ numbered **D64–D78** and recorded in the [phase 1 decision log, M2](../../06-d
 - D76 is M2-Q29;
 - D77 (scenario names) and D78 (fixture dependencies) are new and have no register row (design §2).
 
-Later answers take D79 onward. A decided row keeps its recommendation for the record.
+The answers of 2026-11-06 to the M2a decision batch take D79–D84. D79 decides 15 entries: M2-Q13 to Q18, Q35 to
+Q40, Q42, Q45 and Q46, all as recommended.
+
+A decided row keeps its recommendation for the record.
 
 ### (i) Needed before M2a starts (12, all decided)
 
@@ -54,16 +57,16 @@ Later answers take D79 onward. A decided row keeps its recommendation for the re
 | M2-Q11 | B25 (rest) | Housekeeping | Keep `.superpowers/sdd/` until approval; the private real-API check at M2a start; stack the branches | **D74** (ruling 11, branch base changed by the user on 2026-11-06): keep `sdd/` until approval; the private real-API check at M2a start; `m2a-runtime` branches off `main` (`e73270d`, after PRs #1 and #2 merged); `m2b-capabilities` stacks on `m2a-runtime` and `m2c-typescript` on `m2b-capabilities` |
 | M2-Q12 | — | Where AN evidence is recorded | Dated appends to `typescript-output-observed.md`; no new raw note | **D75** (ruling 12): as recommended |
 
-### (ii) Needed before a named feature starts (22; 21 open, M2-Q29 decided)
+### (ii) Needed before a named feature starts (22; M2-Q29 and M2-Q13 to Q18 decided, 15 open)
 
 | ID | Was | Before | Decision | Recommendation | Why |
 |---|---|---|---|---|---|
-| M2-Q13 | A13 | F10 | A config with no `environments` (D21 fills `{}`) | The SDK requires `baseURL` or `<PREFIX>_BASE_URL` at construction and throws `<Client>Error`; remove the `noEnvironment` refusal. Spec `servers[0]` is UNCONFIRMED | Invents no URL (P1) |
-| M2-Q14 | A7 | F12 | F12 acceptance 6's "sibling uses 60 s" cannot be observed | Assert that the sibling survives a 3 s delay, and `X-Stainless-Timeout` `60` against `2` | Observable without a 60 s wait |
-| M2-Q15 | A12 | F16 (and F18 `withResponse`) | Request ID: whether, and which header | Add `requestID`. Spend S on archive research. Until then, read `x-request-id` (UNCONFIRMED) and mark the AN parity case `needsRealConfig` | F16 cites `x-request-id` from READMEs; AN reads `request-id`; lithic has none |
-| M2-Q16 | A9 | F11 | Per-endpoint security shape | The O7 shape: a per-request `__security` the client resolves. First-satisfiable order and the pre-send error are UNCONFIRMED rulings | The only observed form (raw 09 §14) |
-| M2-Q17 | A11, B22 | F11 (model half, M2a); F35 (tests, M2c) | P12-c: all-nullable credentials send nothing in tests | Fill one satisfiable alternative's options in generated tests; give E2E case 4b a new trigger | Real configs keep building; `required_in_tests` points the same way |
-| M2-Q18 | A14 | F19 | F19 acceptance 5 strict mode in TS | Not applicable to TS (F20 policy rule 5); test the lenient half | F19's TS surface has no runtime validation |
+| M2-Q13 | A13 | F10 | **Decided, D79 (2026-11-06): as recommended.** A config with no `environments` (D21 fills `{}`) | The SDK requires `baseURL` or `<PREFIX>_BASE_URL` at construction and throws `<Client>Error`; remove the `noEnvironment` refusal. Spec `servers[0]` is UNCONFIRMED | Invents no URL (P1) |
+| M2-Q14 | A7 | F12 | **Decided, D79 (2026-11-06): as recommended.** F12 acceptance 6's "sibling uses 60 s" cannot be observed | Assert that the sibling survives a 3 s delay, and `X-Stainless-Timeout` `60` against `2` | Observable without a 60 s wait |
+| M2-Q15 | A12 | F16 (and F18 `withResponse`) | **Decided, D79 (2026-11-06): as recommended.** Request ID: whether, and which header | Add `requestID`. Spend S on archive research. Until then, read `x-request-id` (UNCONFIRMED) and mark the AN parity case `needsRealConfig` | F16 cites `x-request-id` from READMEs; AN reads `request-id`; lithic has none |
+| M2-Q16 | A9 | F11 | **Decided, D79 (2026-11-06): as recommended.** Per-endpoint security shape | The O7 shape: a per-request `__security` the client resolves. First-satisfiable order and the pre-send error are UNCONFIRMED rulings | The only observed form (raw 09 §14) |
+| M2-Q17 | A11, B22 | F11 (model half, M2a); F35 (tests, M2c) | **Decided, D79 (2026-11-06): as recommended.** P12-c: all-nullable credentials send nothing in tests | Fill one satisfiable alternative's options in generated tests; give E2E case 4b a new trigger | Real configs keep building; `required_in_tests` points the same way |
+| M2-Q18 | A14 | F19 | **Decided, D79 (2026-11-06): as recommended.** F19 acceptance 5 strict mode in TS | Not applicable to TS (F20 policy rule 5); test the lenient half | F19's TS surface has no runtime validation |
 | M2-Q19 | B6 | F15 | Nested multipart values and the fallback filename | Adopt AN: `key[name]` and `key[]` parts, and `unknown_file`. Amend F15 contracts 1 and 2 | P2: observed beats an UNCONFIRMED choice |
 | M2-Q20 | B7 | F15 | One-shot stream uploads | Adopt AN's buffering, so they are retried. Rewrite F15 contract 5 and acceptance 4 | Observed; no per-language divergence |
 | M2-Q21 | B8 | F15 | `multipart_settings.array_format` in TS | Honour it when set; unset means brackets, as AN does | P1: a set key is never ignored |
@@ -81,25 +84,25 @@ Later answers take D79 onward. A decided row keeps its recommendation for the re
 | M2-Q33 | B20 | F34 | Acceptance 5 (fresh clone) needs an install | Run it against a pre-seeded offline store, or classify it as an M3 CI check | Localhost-only is a phase 1 rule |
 | M2-Q34 | B21 | F34 | `noPackageName` | A config error, not an unwritable shape | `package_name` is required by Stainless |
 
-### (iii) Proposed builder's-call rulings (D38 style; 12)
+### (iii) Proposed builder's-call rulings (D38 style; 12, 9 decided as D79)
 
 Stainless's behaviour is UNCONFIRMED in each. The builder chooses, labels and records the choice. Each is
 listed so the user can overturn it.
 
 | ID | Was | Feature | Ruling proposed | Why |
 |---|---|---|---|---|
-| M2-Q35 | A8 | F11 | OAuth expiry is tested with `expires_in: 31` against a 30 s skew (about 1.5 s real wait). No clock hook | No non-reference surface (P2) |
-| M2-Q36 | A10 | F11 | Token request: form POST with HTTP Basic client authentication (RFC 6749 §2.3.1) | F11's own choice; the fixture pins it |
-| M2-Q37 | A15 | F10 | `nullable: false` means required: keep `isRequired = nullable !== true` | Current behaviour; the cost is recorded |
-| M2-Q38 | A19 | F19 | Extend stainlex's query encoder with `{arrayFormat, nestedFormat}` instead of vendoring `qs` | No dependency, smaller. The departure from O7's `internal/qs/` is UNCONFIRMED surface |
-| M2-Q39 | A20 | F13 | T43-a: keep refusing a paginated method with an unwrapped response | No source shows the form |
-| M2-Q40 | A21 | F19 | `readOnly`/`writeOnly` in shared declared models: one type, optional in requests | A split is P2-visible; revisit with M2-Q29 |
+| M2-Q35 | A8 | F11 | **Decided, D79 (2026-11-06): as recommended.** OAuth expiry is tested with `expires_in: 31` against a 30 s skew (about 1.5 s real wait). No clock hook | No non-reference surface (P2) |
+| M2-Q36 | A10 | F11 | **Decided, D79 (2026-11-06): as recommended.** Token request: form POST with HTTP Basic client authentication (RFC 6749 §2.3.1) | F11's own choice; the fixture pins it |
+| M2-Q37 | A15 | F10 | **Decided, D79 (2026-11-06): as recommended.** `nullable: false` means required: keep `isRequired = nullable !== true` | Current behaviour; the cost is recorded |
+| M2-Q38 | A19 | F19 | **Decided, D79 (2026-11-06): as recommended.** Extend stainlex's query encoder with `{arrayFormat, nestedFormat}` instead of vendoring `qs` | No dependency, smaller. The departure from O7's `internal/qs/` is UNCONFIRMED surface |
+| M2-Q39 | A20 | F13 | **Decided, D79 (2026-11-06): as recommended.** T43-a: keep refusing a paginated method with an unwrapped response | No source shows the form |
+| M2-Q40 | A21 | F19 | **Decided, D79 (2026-11-06): as recommended.** `readOnly`/`writeOnly` in shared declared models: one type, optional in requests | A split is P2-visible; revisit with M2-Q29 |
 | M2-Q41 | B5 | F14 | Unmatched events are skipped. No `on_event` means a fallthrough `yield`. JSONL applies only `data_starts_with` and fallthrough | Forward-compatible; nothing is sourced |
-| M2-Q42 | B11 | F18 | `client_settings.response_headers`: keep `Config/NotYetHonoured` plus the D22 Warning | No source says what it does |
+| M2-Q42 | B11 | F18 | **Decided, D79 (2026-11-06): as recommended.** `client_settings.response_headers`: keep `Config/NotYetHonoured` plus the D22 Warning | No source says what it does |
 | M2-Q43 | B23 | F35 | Test values come from spec `example`s first, when they validate against the schema | It also fixes the bucket-name case |
 | M2-Q44 | — | F15, F19 | `multipart_settings.array_format` stays registered to F19 (model field); F15 applies it | One owner per key; recon B noted the split |
-| M2-Q45 | — | F12 | A method's `default_request_options` is written as `{ timeout: …, maxRetries: …, ...options }` in the generated call | The written form is unrecorded; per-request still wins |
-| M2-Q46 | — (recon A F19) | F19 | The refused-kind forms: a schema-less JSON body (`jsonBodyWithoutFields`) is honoured as `unknown`; a `content: application/json` query parameter is sent JSON-stringified (OpenAPI's meaning); `pathParameterType` stays refused for real lists, objects and unions | No source gives a form. The design's M2a benchmark bound (≤ 159) assumes the first |
+| M2-Q45 | — | F12 | **Decided, D79 (2026-11-06): as recommended.** A method's `default_request_options` is written as `{ timeout: …, maxRetries: …, ...options }` in the generated call | The written form is unrecorded; per-request still wins |
+| M2-Q46 | — (recon A F19) | F19 | **Decided, D79 (2026-11-06): as recommended.** The refused-kind forms: a schema-less JSON body (`jsonBodyWithoutFields`) is honoured as `unknown`; a `content: application/json` query parameter is sent JSON-stringified (OpenAPI's meaning); `pathParameterType` stays refused for real lists, objects and unions | No source gives a form. The design's M2a benchmark bound (≤ 159) assumes the first |
 
 ## B. Names to confirm
 

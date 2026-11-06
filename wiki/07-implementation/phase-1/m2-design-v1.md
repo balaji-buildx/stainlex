@@ -198,7 +198,7 @@ it. Nothing is pushed or merged without the user's say-so.
 | Private | `buildHeaders`, `makeRequest`, `shouldRetry`, `retryRequest`, `calculateDefaultRetryTimeoutMillis`, `getUserAgent` | None; kept in the class to read like the reference |
 
 AN's `apiKeyAuth` and `bearerAuth` are Anthropic's own credential names. The generated subclass overrides
-`authHeaders` instead.
+`authHeaders` instead. **Note, 2026-11-06 (D82, N9):** amended; the `authMembers` slot fills the auth members, `authHeaders` among them, in `Base<Client>`, and `<Client>` holds only the resources.
 
 **Mechanism: a typed code template with value slots (D71).**
 - `runtime/src/client-base.ts` holds `export class BaseStainlexClient` and `ClientOptions`.

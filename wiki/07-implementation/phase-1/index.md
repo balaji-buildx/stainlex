@@ -40,6 +40,7 @@ task plan once the one before it has proved its seams.
 | [M2a protocol plan v1](m2a-protocol-plan-v1.md) | Tasks 40–58 (steps 6, 8, 9, 10): F11, F19, F13 and the M2a close; tasks 40–41 on this page. Draft, awaiting approval. |
 | [M2a protocol plan tasks v1](m2a-protocol-plan-tasks-v1.md) | Tasks 42–49: per-endpoint security, the OAuth2 token manager, the F11 scenarios, query formats and header parameters. Draft, awaiting approval. |
 | [M2a protocol plan tasks 2 v1](m2a-protocol-plan-tasks-2-v1.md) | Tasks 50–58: the refused-kind rulings, `readOnly` in shared models, the F19 and F13 scenarios, and the M2a close with the final parity tally. Draft, awaiting approval. |
+| [M2a names to confirm v1](m2a-names-to-confirm-v1.md) | The 30 name rows the four M2a plans propose, deduplicated, with plan and task and alternatives. Confirmed 2026-11-06: all names accepted as listed. |
 | [M0 generation plan v1](m0-generation-plan-v1.md) | Tasks 6–11: the SDK model, writer kit with atomic output, the TypeScript writer and its runtime files, artefacts, generated tests with Prism, and the core, CLI and M0 end-to-end test. |
 
 M0 has been executed. Each plan above keeps its v1 text and ends with an **Errata (M0 execution,
