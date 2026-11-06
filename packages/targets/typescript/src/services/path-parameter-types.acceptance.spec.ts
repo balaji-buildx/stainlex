@@ -29,11 +29,26 @@ const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-path-types-'));
 const stubServer = createStubServer();
 
+/** The options the generated client takes. */
+interface IGeneratedClientOptions {
+  apiKey: string;
+  baseURL: string;
+  maxRetries: number;
+}
+
+/** The generated `identifiers` resource. */
+interface IGeneratedIdentifiersResource {
+  retrieve: (identifier: string) => Promise<unknown>;
+}
+
+/** The generated client the wire test calls. */
+interface IGeneratedClient {
+  identifiers: IGeneratedIdentifiersResource;
+}
+
 /** The part of the generated `src/client.ts` the wire test imports. */
 interface IGeneratedClientModule {
-  Pathtypes: new (options: { apiKey: string; baseURL: string; maxRetries: number }) => {
-    identifiers: { retrieve: (identifier: string) => Promise<unknown> };
-  };
+  Pathtypes: new (options: IGeneratedClientOptions) => IGeneratedClient;
 }
 
 beforeAll(async () => {
@@ -108,11 +123,7 @@ describe('path parameters that are an array or an object (F19)', () => {
   it('refuses each, as pathParameterType owned by F19, so it never reaches encodeURIComponent', async () => {
     const model = await buildModel('refused-path-parameter-types');
 
-    const refusals = typeScriptWriter
-      .findUnwritableShapes(model)
-      .filter(({ specPointer }) => specPointer?.includes('mixtures') !== true);
-
-    expect(refusals).toEqual([
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
       {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1things~1{ids}/get/parameters/0',
@@ -190,19 +201,16 @@ describe('a path parameter that is an allOf of scalars (F19)', () => {
     expect(resource).toContain('encodeURIComponent(handle)');
   });
 
-  it('allOf [string, integer] stays refused as pathParameterType: a composition no one value satisfies', async () => {
-    const model = await buildModel('refused-path-parameter-types');
-    const [mixture] = typeScriptWriter
-      .findUnwritableShapes(model)
-      .filter(
-        ({ kind, specPointer }) =>
-          kind === UnwritableShapeKind.pathParameterType &&
-          specPointer?.includes('mixtures') === true,
-      );
+  it('writes the scalar allOf as an intersection of its parts in the signature', async () => {
+    const model = await buildModel('path-parameter-types');
+    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const text = (name: string): string =>
+      files.find((file) => file.path === `src/resources/${name}.ts`)?.content ?? '';
 
-    expect(mixture?.description).toContain(
-      'method things.by_mixture: path parameter mixture is a composition no one value satisfies (',
-    );
+    expect(text('identifiers')).toContain('retrieve(identifier: Identifier & string,');
+    expect(text('uuids')).toContain('retrieve(uuid: Uuid & string,');
+    expect(text('things')).toContain("byFlag(flag: ('on' | 'off') & string,");
+    expect(text('optionals')).toContain('retrieve(optional: (string | null) & string,');
   });
 
   it('identifiers.retrieve sends GET /identifiers/<value> to the stub server', async () => {
@@ -223,6 +231,55 @@ describe('a path parameter that is an allOf of scalars (F19)', () => {
 
     expect(stubServer.received.map(({ method, url }) => `${method} ${url}`)).toEqual([
       'GET /identifiers/a%20b%2Fc',
+    ]);
+  });
+});
+
+describe('a path parameter that is an allOf with no scalar value (F19)', () => {
+  it('refuses mixed scalar kinds, a scalar with an object, and a list, as pathParameterType', async () => {
+    const model = await buildModel('refused-composed-path-parameter-types');
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
+      {
+        kind: UnwritableShapeKind.pathParameterType,
+        specPointer: '/paths/~1mixtures~1{mixture}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method things.by_mixture: path parameter mixture is a composition no one value satisfies (its scalar parts are of different types), which no URL segment carries without a serialisation Stainless does not document',
+      },
+      {
+        kind: UnwritableShapeKind.unsatisfiableComposition,
+        specPointer: '/paths/~1mixtures~1{mixture}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F35 (M2)',
+        description:
+          'parameter mixture of method things.by_mixture: its scalar parts are of different types, so no test value satisfies every part',
+      },
+      {
+        kind: UnwritableShapeKind.pathParameterType,
+        specPointer: '/paths/~1hybrids~1{hybrid}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method things.by_hybrid: path parameter hybrid is a composition no one value satisfies (a scalar is composed with an object, array, union or model part), which no URL segment carries without a serialisation Stainless does not document',
+      },
+      {
+        kind: UnwritableShapeKind.unsatisfiableComposition,
+        specPointer: '/paths/~1hybrids~1{hybrid}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F35 (M2)',
+        description:
+          'parameter hybrid of method things.by_hybrid: a scalar is composed with an object, array, union or model part, so no test value satisfies every part',
+      },
+      {
+        kind: UnwritableShapeKind.pathParameterType,
+        specPointer: '/paths/~1sequences~1{sequence}/get/parameters/0',
+        configKeyPath: null,
+        owner: 'F19 (M2)',
+        description:
+          'method things.by_sequence: path parameter sequence is a list, which no URL segment carries without a serialisation Stainless does not document',
+      },
     ]);
   });
 });

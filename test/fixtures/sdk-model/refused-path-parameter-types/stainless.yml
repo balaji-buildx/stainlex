@@ -18,6 +18,5 @@ resources:
       by_records: get /record-lists/{records}
       by_either: get /eithers/{either}
       by_choice: get /choices/{choice}
-      by_mixture: get /mixtures/{mixture}
 targets:
   typescript: { package_name: refusedpaths }

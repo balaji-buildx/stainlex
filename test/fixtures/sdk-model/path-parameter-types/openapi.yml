@@ -86,6 +86,34 @@ paths:
       responses:
         '204':
           description: Retrieved.
+  /flags/{flag}:
+    get:
+      operationId: getByFlag
+      parameters:
+        - name: flag
+          in: path
+          required: true
+          schema:
+            allOf:
+              - { type: string, enum: [on, off] }
+              - { type: string }
+      responses:
+        '204':
+          description: Fetched.
+  /optionals/{optional}:
+    get:
+      operationId: getByOptional
+      parameters:
+        - name: optional
+          in: path
+          required: true
+          schema:
+            allOf:
+              - { type: [string, 'null'] }
+              - { type: string, minLength: 1 }
+      responses:
+        '204':
+          description: Fetched.
 components:
   schemas:
     Identifier:

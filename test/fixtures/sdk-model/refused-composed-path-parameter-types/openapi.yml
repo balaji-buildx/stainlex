@@ -1,0 +1,52 @@
+openapi: 3.1.0
+info:
+  title: Refused composed path parameter types API
+  version: 1.0.0
+paths:
+  /mixtures/{mixture}:
+    get:
+      operationId: getByMixture
+      parameters:
+        - name: mixture
+          in: path
+          required: true
+          schema:
+            allOf:
+              - { type: string }
+              - { type: integer }
+      responses:
+        '204':
+          description: Fetched.
+  /hybrids/{hybrid}:
+    get:
+      operationId: getByHybrid
+      parameters:
+        - name: hybrid
+          in: path
+          required: true
+          schema:
+            allOf:
+              - { type: string }
+              - { type: object, properties: { name: { type: string } } }
+      responses:
+        '204':
+          description: Fetched.
+  /sequences/{sequence}:
+    get:
+      operationId: getBySequence
+      parameters:
+        - name: sequence
+          in: path
+          required: true
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/Tags' }
+              - { type: array, items: { type: string } }
+      responses:
+        '204':
+          description: Fetched.
+components:
+  schemas:
+    Tags:
+      type: array
+      items: { type: string }

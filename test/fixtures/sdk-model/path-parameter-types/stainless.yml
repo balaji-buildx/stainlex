@@ -19,11 +19,15 @@ resources:
       fetch_item: get /things/{kind}/items/{ref}
       preview: get /previews/{ref}
       retrieve_handle: get /handles/{handle}
+      by_flag: get /flags/{flag}
   identifiers:
     methods:
       retrieve: get /identifiers/{identifier}
   uuids:
     methods:
       retrieve: get /uuids/{uuid}
+  optionals:
+    methods:
+      retrieve: get /optionals/{optional}
 targets:
   typescript: { package_name: pathtypes }

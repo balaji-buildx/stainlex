@@ -1,0 +1,17 @@
+# Methods whose path parameters are an allOf that is no scalar: mixed scalar kinds, a scalar with an object, and lists (F19).
+edition: 2026-05-06
+organization: { name: refusedcomposed }
+environments: { production: https://api.refusedcomposed.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: REFUSEDCOMPOSED_API_KEY }
+resources:
+  things:
+    models:
+      tags: Tags
+    methods:
+      by_mixture: get /mixtures/{mixture}
+      by_hybrid: get /hybrids/{hybrid}
+      by_sequence: get /sequences/{sequence}
+targets:
+  typescript: { package_name: refusedcomposed }
