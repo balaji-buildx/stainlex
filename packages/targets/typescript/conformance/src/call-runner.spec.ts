@@ -349,7 +349,14 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
   it('abortAfterMs 20 passes a signal that aborts, and the rejection is abort', async () => {
     const signals: AbortSignal[] = [];
     const client = clientWith((...args) => {
-      const signal = Reflect.get(args[args.length - 1] as object, 'signal') as AbortSignal;
+      const options = args[args.length - 1];
+      const signal: unknown =
+        typeof options === 'object' && options !== null
+          ? Reflect.get(options, 'signal')
+          : undefined;
+      if (!(signal instanceof AbortSignal)) {
+        return Promise.reject(new Error('no signal in the request options'));
+      }
       signals.push(signal);
       return new Promise((_resolve, reject) => {
         signal.addEventListener('abort', () => {
@@ -425,5 +432,98 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
 
     expect(report.faults).toEqual(['call 0: withResponse is not available on this SDK']);
     expect(report.outcomes).toEqual([{}]);
+  });
+
+  it('withResponse missing on a call that rejects is a fault, with no unhandled rejection', async () => {
+    const client = clientWith(() => Promise.reject(new TypeError('fetch failed')));
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'withResponse' })]),
+    );
+    await turnEventLoop();
+
+    expect(report.faults).toEqual(['call 0: withResponse is not available on this SDK']);
+  });
+
+  it('withResponse passes the request options as the last argument', async () => {
+    const client = clientWith((...args) => {
+      receivedArguments.push(args);
+      return Object.assign(Promise.resolve(account), {
+        withResponse: () =>
+          Promise.resolve({ data: account, response: new Response(null, { status: 200 }) }),
+      });
+    });
+
+    await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'withResponse', requestOptions: { max_retries: 0 } })]),
+    );
+
+    expect(receivedArguments).toEqual([['acc_1', { maxRetries: 0 }]]);
+  });
+
+  it('iterateAll awaits a promise that resolves to a page, and collects [1, 2, 3]', async () => {
+    const page = new FakePage([1, 2], new FakePage([3], null, []), []);
+    const client = clientWith(() => Promise.resolve(page));
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'iterateAll' })]),
+    );
+
+    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
+  });
+
+  it('iterateAll over a call that rejects is an error outcome', async () => {
+    const client = clientWith(() => Promise.reject(new TypeError('fetch failed')));
+
+    const report = await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall({ mode: 'iterateAll' })]),
+    );
+
+    expect(report.outcomes[0]?.error?.className).toBe('TypeError');
+    expect(report.faults).toEqual([]);
+  });
+
+  it.each([
+    ['abortAfterMs', 'call 0: mode abortAfterMs needs abortAfterMs'],
+    ['concurrent', 'call 0: mode concurrent needs concurrency'],
+  ])('mode %s without its number is a fault, and no method runs', async (mode, fault) => {
+    const report = await runCalls({ default: Acme }, nameMap, inputOf([retrieveCall({ mode })]));
+
+    expect(report).toEqual({ outcomes: [{}], faults: [fault] });
+    expect(receivedArguments).toEqual([]);
+  });
+
+  it('concurrent runs each get their own copies of the arguments and options', async () => {
+    const client = clientWith((...args) => {
+      receivedArguments.push(args);
+      return Promise.resolve(account);
+    });
+
+    await runCalls(
+      { default: client },
+      nameMap,
+      inputOf([
+        retrieveCall({
+          target: 'cards.retrieve',
+          args: { account_id: 'acc_1', page_size: 2 },
+          mode: 'concurrent',
+          concurrency: 2,
+          requestOptions: { max_retries: 0 },
+        }),
+      ]),
+    );
+
+    const [first, second] = receivedArguments;
+    expect(first).toEqual(second);
+    expect(first?.[1]).not.toBe(second?.[1]);
+    expect(first?.[2]).not.toBe(second?.[2]);
   });
 });

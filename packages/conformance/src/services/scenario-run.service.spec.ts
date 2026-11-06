@@ -208,6 +208,30 @@ describe('ScenarioRunService', () => {
     expect(result.failures[0]).toContain('driver output tail');
   });
 
+  it("a report that is not JSON fails with 'invalid driver report: not JSON'", async () => {
+    const result = await runScenario(fakeRun({ reportText: '{"outcomes":' }));
+
+    expect(result.failures).toEqual([
+      'invalid driver report: not JSON; driver output: driver output tail',
+    ]);
+  });
+
+  it("a driver with no exit code fails with 'driver did not exit normally'", async () => {
+    const result = await runScenario(fakeRun({ exitCode: null }));
+
+    expect(result.failures).toEqual([
+      'driver did not exit normally; driver output: driver output tail',
+    ]);
+  });
+
+  it('a failed driver is not compared: an unexpected request adds no failure', async () => {
+    const result = await runScenario(fakeRun({ exitCode: 3 }, ['/items', '/unscripted']));
+
+    expect(result.failures).toEqual([
+      'driver exited with code 3; driver output: driver output tail',
+    ]);
+  });
+
   it('a divergence naming typescript throws ScenarioInvalidException', async () => {
     const driverRun = fakeRun();
     const loaded = loadedScenario({

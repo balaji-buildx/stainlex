@@ -24,7 +24,8 @@ import type { RequestLogComparisonService } from './request-log-comparison.servi
  * 2. The scripted server starts with the scenario's routes.
  * 3. The driver runs once, with the run key `<row>--<id>`. The client options and calls pass through
  *    unmapped, by neutral name (D77), and the environment is exactly `client.env`.
- * 4. The server stops in a `finally`, so a runner that throws never leaks a listening port.
+ * 4. The server stops in a `finally`, so a runner that throws never leaks a listening port. The throw
+ *    propagates: it means the runner itself failed, which is a harness fault, not a scenario failure.
  * 5. A driver that timed out, exited non-zero, wrote no report or wrote one that fails
  *    `driverReportSchema` fails the scenario with one failure quoting its output excerpt; the request
  *    log is not compared, because there is no trustworthy report to compare it with.
@@ -120,15 +121,18 @@ export class ScenarioRunService {
    * The validated report, or the one failure that says why there is none, quoting the excerpt.
    *
    * @remarks
-   * The time limit is checked first: a killed driver also has no exit code and usually no report.
+   * The time limit is checked first: a killed driver also has no exit code and usually no report. A
+   * `null` exit code otherwise means a signal killed the driver or it never started.
    */
   private readReport(outcome: IDriverRunOutcome): IDriverReport | string {
     const { reportText, exitCode } = outcome;
     let reason: string;
     if (outcome.isTimedOut) {
       reason = `driver timed out after ${scenarioTimeoutMs} ms`;
+    } else if (exitCode === null) {
+      reason = 'driver did not exit normally';
     } else if (exitCode !== 0) {
-      reason = `driver exited with code ${String(exitCode)}`;
+      reason = `driver exited with code ${exitCode}`;
     } else if (reportText === null) {
       reason = 'driver wrote no report';
     } else {

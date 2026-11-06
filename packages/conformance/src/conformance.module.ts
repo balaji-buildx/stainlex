@@ -24,10 +24,10 @@ import { ValueMatcherService } from './services/value-matcher.service.js';
  *   server, queues and log, each scenario run starts and stops its own server, and each comparison
  *   reads only its arguments, so one instance of each serves the whole run.
  * @remarks
- * One Ajv instance compiles the scenario schema and the driver report schema once, at wiring time. It stops at the first error,
- * because the loader refuses a file at its first fault, and needs no union types, because the schema
- * has none. The scripted server stamps requests with `performance.now()`. The value matcher is shared by the
- * request and outcome halves of the comparison. The scenario runner shares the scripted server and
+ * One Ajv instance compiles the scenario and driver report schemas once, at wiring time. It stops at
+ * the first error, because the loader refuses a file at its first fault, and needs no union types,
+ * because the schema has none. The scripted server stamps requests with `performance.now()`. The
+ * value matcher is shared by the request and outcome halves of the comparison. The scenario runner shares the scripted server and
  * the comparison.
  */
 export function createConformanceModule(

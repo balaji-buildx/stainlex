@@ -4,8 +4,8 @@ import type {
   IDriverCallOutcome as SourceDriverCallOutcome,
   IDriverError as SourceDriverError,
   IDriverInput as SourceDriverInput,
-  IDriverResponse as SourceDriverResponse,
   IDriverReport as SourceDriverReport,
+  IDriverResponse as SourceDriverResponse,
   IScenarioCall as SourceScenarioCall,
 } from '@stainlex/conformance';
 import type {
@@ -22,8 +22,8 @@ import type { IConformanceNamePair } from '../interfaces/i-conformance-name-pair
 import type { IDriverCallOutcome } from '../interfaces/i-driver-call-outcome';
 import type { IDriverError } from '../interfaces/i-driver-error';
 import type { IDriverInput } from '../interfaces/i-driver-input';
-import type { IDriverResponse } from '../interfaces/i-driver-response';
 import type { IDriverReport } from '../interfaces/i-driver-report';
+import type { IDriverResponse } from '../interfaces/i-driver-response';
 import type { JsonValue } from '../interfaces/i-json-value';
 import type { IScenarioCall } from '../interfaces/i-scenario-call';
 
@@ -35,10 +35,10 @@ import type { IScenarioCall } from '../interfaces/i-scenario-call';
  * copy with its source, in the direction the data flows, and `tsc -p conformance/tsconfig.json` (part
  * of `pnpm typecheck`) fails when one drifts. The runtime assertion only keeps the spec a test.
  *
- * - Exact equality: the name-map trio (writer-kit writes it, the template reads it), `JsonValue`, and
- *   `IDriverError` with `ErrorKind` compared by value, `IDriverResponse`, because two enums are never assignable.
- * - Template to source: `IDriverReport` and `IDriverCallOutcome`, which the template writes and the
- *   harness reads.
+ * - Exact equality: the name-map trio (writer-kit writes it, the template reads it), `JsonValue`,
+ *   `IDriverResponse`, and `IDriverError` and `IDriverCallOutcome`. The last two carry `ErrorKind`,
+ *   so they are compared with each kind replaced by its value, because two enums are never assignable.
+ * - Template to source: `IDriverReport`, which the template writes and the harness reads.
  * - Source to template: `IScenarioCall` and `IDriverInput`, which the harness writes and the template
  *   reads. `CallMode` is assignable to the template's `mode: string`.
  */
@@ -68,7 +68,7 @@ type MirrorChecks = [
   Equals<`${ErrorKind}`, `${SourceErrorKind}`>,
   Equals<WithKindValues<IDriverError>, WithKindValues<SourceDriverError>>,
   Equals<IDriverResponse, SourceDriverResponse>,
-  IsAssignable<WithKindValues<IDriverCallOutcome>, WithKindValues<SourceDriverCallOutcome>>,
+  Equals<WithKindValues<IDriverCallOutcome>, WithKindValues<SourceDriverCallOutcome>>,
   IsAssignable<WithKindValues<IDriverReport>, WithKindValues<SourceDriverReport>>,
   IsAssignable<SourceScenarioCall, IScenarioCall>,
   IsAssignable<SourceDriverInput, IDriverInput>,

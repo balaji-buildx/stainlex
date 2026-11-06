@@ -20,15 +20,22 @@ function toJson(value: unknown): JsonValue {
  * Starts the method: the positional values, the params object, then the request options (with the
  * `signal` of an `abortAfterMs` call).
  *
+ * @remarks
+ * Each invocation gets its own copies of the arguments and options, so an SDK that changes what it is
+ * given cannot leak that change into another run of a `concurrent` call.
+ *
  * @param prepared - the call.
  * @param signal - the abort signal, when the call has one.
  * @returns what the SDK method returned, not awaited.
  */
 function invokeMethod(prepared: IPreparedCall, signal?: AbortSignal): unknown {
-  const options =
-    signal === undefined ? prepared.requestOptions : { ...prepared.requestOptions, signal };
+  const requestOptions = structuredClone(prepared.requestOptions);
+  const options = signal === undefined ? requestOptions : { ...requestOptions, signal };
 
-  return prepared.method.apply(prepared.owner, [...prepared.leadingArguments, options]);
+  return prepared.method.apply(prepared.owner, [
+    ...structuredClone(prepared.leadingArguments),
+    options,
+  ]);
 }
 
 /**
@@ -198,6 +205,8 @@ export async function runWithResponseMode(prepared: IPreparedCall): Promise<IMod
     const returned = invokeMethod(prepared);
 
     if (!hasWithResponse(returned)) {
+      // The call is already in flight: settle it quietly, so a rejection cannot end the driver.
+      void Promise.resolve(returned).catch(() => undefined);
       return { outcome: {}, fault: 'withResponse is not available on this SDK' };
     }
 

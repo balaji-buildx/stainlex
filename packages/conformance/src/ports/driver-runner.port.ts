@@ -16,8 +16,10 @@ export interface IDriverRunner {
    * Runs the driver once, to completion or its time limit.
    *
    * @param request - the command, its input, its exact environment and its time limit.
-   * @returns how the run ended and the report text, unvalidated. A driver that fails is an outcome,
-   *   never a rejection.
+   * @returns how the run ended and the report text, unvalidated. A driver that fails (a time-out, a
+   *   non-zero exit, a spawn failure, a missing report) is an outcome, never a rejection.
+   * @throws only when the runner itself fails, such as an input file it cannot write. That is a
+   *   harness fault, not a scenario failure, so the scenario run propagates it.
    */
   run(request: IDriverRunRequest): Promise<IDriverRunOutcome>;
 }

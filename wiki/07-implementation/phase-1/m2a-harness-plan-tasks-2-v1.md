@@ -110,7 +110,8 @@ These continue the [first tasks page](m2a-harness-plan-tasks-v1.md) of the
   - `constants/conformance-run.constant.ts`;
   - `services/scenario-run.service.ts`.
 - **Module.** `createConformanceModule(yamlSourceService, driverRunner)` returns
-  `{ scenarioLoaderService, scenarioRunService, scriptedServer }`.
+  `{ scenarioLoaderService, scenarioRunService, scriptedServer }`. **Note (2026-11-07, Task 17 review):**
+  it also keeps `requestLogComparisonService`, which Task 13's spec reads from the module.
 
 **Interfaces:**
 
