@@ -1,3 +1,4 @@
+export { auditedContractRows } from './constants/audited-contract-rows.constant.js';
 export { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 export { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 export { createStainlexCore } from './core.module.js';
@@ -8,7 +9,10 @@ export { ConformanceStoppedException } from './exceptions/conformance-stopped.ex
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
+export { ScenarioPatternUnmatchedException } from './exceptions/scenario-pattern-unmatched.exception.js';
 export { SpecFileNotFoundException } from '@stainlex/config';
+// The conformance report carries these, so its callers need not import the conformance package.
+export { ContractRow, type IScenarioResult } from '@stainlex/conformance';
 // `ChildProcessService.launch()` takes and returns these, so its callers need not import mock-server.
 export type { ILaunchedProcess, ILaunchRequest } from '@stainlex/mock-server';
 export type { IBuildOutcome } from './interfaces/i-build-outcome.js';

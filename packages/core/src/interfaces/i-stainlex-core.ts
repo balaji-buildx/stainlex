@@ -90,10 +90,11 @@ export interface IStainlexCore {
    * Runs the conformance scenarios against one target's driver, building each fixture they name
    * through the pipeline first (F20).
    *
-   * @param request - the target, and the scenario ids or `null` for all.
-   * @returns one result per scenario, in path order; the requested ids no scenario has; and whether
-   *   any result failed or any id was unknown.
+   * @param request - the target, and the `--scenario` patterns or `null` for all.
+   * @returns one result per scenario, in path order; on an unfiltered run, the contract rows with no
+   *   passing scenario; and whether any result failed or any row is uncovered.
    * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
+   * @throws ScenarioPatternUnmatchedException when a pattern matches no scenario (exit `2`).
    * @throws ConformanceFixtureBuildException when a fixture or its driver does not build (exit `1`).
    * @throws ConformanceStoppedException when stainlex is stopped while a fixture is prepared.
    * @throws ScenarioInvalidException when a scenario file breaks a rule.

@@ -1,17 +1,19 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import type { ILoadedScenario, IScenarioResult } from '@stainlex/conformance';
+import type { ContractRow, ILoadedScenario, IScenarioResult } from '@stainlex/conformance';
 import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { typescriptTarget } from '@stainlex/target-typescript';
 import type { IConformanceDriver } from '@stainlex/writer-kit';
 
 import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
+import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
 import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
+import { ScenarioPatternUnmatchedException } from '../exceptions/scenario-pattern-unmatched.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
@@ -36,13 +38,18 @@ const cutOutputMarker = '\n…';
 /** The type package the TypeScript driver's `node:` imports, `process` and `__dirname` need. */
 const nodeTypesPackage = '@types/node';
 
+/** Every character a regular expression gives a meaning to, which a scenario pattern escapes. */
+const regExpSyntaxCharacters = /[.*+?^${}()|[\]\\]/g;
+
 /**
  * Runs the conformance scenarios against one target's driver (F20, D70, D78).
  *
  * @remarks
  * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown.
- * 2. The scenarios are loaded and filtered by `scenarioIds`. A requested id no scenario has goes in
- *    the report's `unknownScenarioIds`, and fails the run (controller ruling OD-15).
+ * 2. The scenarios are loaded and filtered by `scenarioPatterns` (MB-14): each pattern is matched
+ *    against `<row>/<id>` and `<id>`, `*` matching any run of characters except `/`. A pattern that
+ *    matches nothing throws `ScenarioPatternUnmatchedException` before anything is built; this
+ *    supersedes the M2a `unknownScenarioIds` list (OD-15).
  * 3. Each fixture the selected scenarios name is prepared once, serially, in their path order: built
  *    through the pipeline (`--fail-on error`, test step skipped); its `conformance/`, `build/` and
  *    `runs/` removed; the driver's files written; the driver compiled with stainlex's own toolchain.
@@ -50,6 +57,8 @@ const nodeTypesPackage = '@types/node';
  *    a compile refused because stainlex is stopping throws `ConformanceStoppedException`.
  * 4. The scenarios run, at most `resolveConformanceConcurrency(cpuCount)` at once.
  * 5. The results come back in the scenarios' path order, which the loader sorts by.
+ * 6. An unfiltered run (`scenarioPatterns: null`) audits the rows: every row of
+ *    `auditedContractRows` with no passing scenario is in `uncoveredRows`, and fails the run.
  */
 export class ConformanceRunnerService {
   /**
@@ -61,30 +70,82 @@ export class ConformanceRunnerService {
   /**
    * Runs the requested scenarios against the requested target.
    *
-   * @param request - the target, and the scenario ids or `null` for all.
-   * @returns one result per scenario, the requested ids no scenario has, and whether any result
-   *   failed or any id was unknown.
+   * @param request - the target, and the scenario patterns or `null` for all.
+   * @returns one result per scenario, the uncovered rows of an unfiltered run, and whether any
+   *   result failed or any row is uncovered.
    * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
+   * @throws ScenarioPatternUnmatchedException when a pattern matches no scenario (exit `2`).
    * @throws ConformanceFixtureBuildException when a fixture or its driver does not build (exit `1`).
    * @throws ConformanceStoppedException when stainlex is stopped while a fixture is prepared.
    * @throws ScenarioInvalidException when a scenario file breaks a rule.
    */
   async run(request: IConformanceRequest): Promise<IConformanceReport> {
-    const { target, scenarioIds } = request;
+    const { target, scenarioPatterns } = request;
     const driver = this.requireDriver(target);
     const scenarios = await this.parts.loadScenarios();
     const selectedScenarios =
-      scenarioIds === null
-        ? scenarios
-        : scenarios.filter((loaded) => scenarioIds.includes(loaded.id));
+      scenarioPatterns === null ? scenarios : this.selectScenarios(scenarios, scenarioPatterns);
     const fixtures = new Set(selectedScenarios.map((loaded) => loaded.scenario.fixture));
     for (const fixture of fixtures) {
       await this.prepareFixture(driver, fixture);
     }
     const results = await this.runScenarios(driver, selectedScenarios);
-    const unknownScenarioIds = this.listUnknownScenarioIds(scenarios, scenarioIds ?? []);
-    const isFailing = results.some((result) => !result.isPassed) || unknownScenarioIds.length > 0;
-    return { target, results, unknownScenarioIds, isFailing };
+    const uncoveredRows = scenarioPatterns === null ? this.listUncoveredRows(results) : [];
+    const isFailing = results.some((result) => !result.isPassed) || uncoveredRows.length > 0;
+    return { target, results, uncoveredRows, isFailing };
+  }
+
+  /**
+   * The scenarios any pattern matches, in their path order (MB-14).
+   *
+   * @param scenarios - every loaded scenario.
+   * @param scenarioPatterns - the `--scenario` patterns.
+   * @returns the matched scenarios, each once.
+   * @throws ScenarioPatternUnmatchedException naming every pattern that matched nothing, each once,
+   *   in the order given.
+   */
+  private selectScenarios(
+    scenarios: readonly ILoadedScenario[],
+    scenarioPatterns: readonly string[],
+  ): ILoadedScenario[] {
+    // Keyed by pattern in the order given, so a repeated pattern is matched and reported once.
+    const expressionsByPattern = new Map(
+      scenarioPatterns.map((pattern): [string, RegExp] => [
+        pattern,
+        this.toPatternExpression(pattern),
+      ]),
+    );
+    const isMatched = (expression: RegExp, loaded: ILoadedScenario): boolean =>
+      expression.test(`${loaded.row}/${loaded.id}`) || expression.test(loaded.id);
+    const unmatchedPatterns = [...expressionsByPattern]
+      .filter(([, expression]) => !scenarios.some((loaded) => isMatched(expression, loaded)))
+      .map(([pattern]) => pattern);
+    if (unmatchedPatterns.length > 0) {
+      throw new ScenarioPatternUnmatchedException(unmatchedPatterns);
+    }
+    const expressions = [...expressionsByPattern.values()];
+    return scenarios.filter((loaded) =>
+      expressions.some((expression) => isMatched(expression, loaded)),
+    );
+  }
+
+  /**
+   * The whole-string expression of one pattern: every character literal except `*`, which matches
+   * any run of characters except `/`.
+   */
+  private toPatternExpression(pattern: string): RegExp {
+    const literalParts = pattern
+      .split('*')
+      .map((part) => part.replace(regExpSyntaxCharacters, '\\$&'));
+    return new RegExp(`^${literalParts.join('[^/]*')}$`);
+  }
+
+  /**
+   * The audited rows with no passing result, in `ContractRow` order (MB-14).
+   */
+  private listUncoveredRows(results: readonly IScenarioResult[]): ContractRow[] {
+    const coveredRows = new Set(results.filter(({ isPassed }) => isPassed).map(({ row }) => row));
+    return auditedContractRows.filter((row) => !coveredRows.has(row));
   }
 
   /**
@@ -236,17 +297,6 @@ export class ConformanceRunnerService {
     );
     await Promise.all(Array.from({ length: workerCount }, runFromQueue));
     return results;
-  }
-
-  /**
-   * The requested ids that no scenario has, each once, in the order asked.
-   */
-  private listUnknownScenarioIds(
-    scenarios: readonly ILoadedScenario[],
-    scenarioIds: readonly string[],
-  ): string[] {
-    const knownIds = new Set(scenarios.map((loaded) => loaded.id));
-    return [...new Set(scenarioIds)].filter((id) => !knownIds.has(id));
   }
 
   /**

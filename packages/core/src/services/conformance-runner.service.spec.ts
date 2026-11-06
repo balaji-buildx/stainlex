@@ -14,11 +14,13 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IConformanceDriver } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
 import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
 import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
+import { ScenarioPatternUnmatchedException } from '../exceptions/scenario-pattern-unmatched.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
@@ -63,13 +65,18 @@ const fakeDriver: IConformanceDriver = {
  *
  * @param id - its id.
  * @param fixture - the fixture it builds.
- * @returns the scenario, at `scenarios/harness/<id>.yml`.
+ * @param row - the contract row it sits in; `harness` when not given.
+ * @returns the scenario, at `scenarios/<row>/<id>.yml`.
  */
-function createLoadedScenario(id: string, fixture: string): ILoadedScenario {
+function createLoadedScenario(
+  id: string,
+  fixture: string,
+  row: ContractRow = ContractRow.harness,
+): ILoadedScenario {
   return {
-    row: ContractRow.harness,
+    row,
     id,
-    path: `packages/conformance/scenarios/harness/${id}.yml`,
+    path: `packages/conformance/scenarios/${row}/${id}.yml`,
     scenario: {
       fixture,
       description: id,
@@ -175,7 +182,7 @@ describe('ConformanceRunnerService', () => {
 
     const report = await new ConformanceRunnerService(parts).run({
       target: 'fake',
-      scenarioIds: null,
+      scenarioPatterns: ['*'],
     });
 
     expect(recorded.builds.map((request) => request.startDirectory)).toEqual([
@@ -199,7 +206,7 @@ describe('ConformanceRunnerService', () => {
         toPassedResult(createLoadedScenario('first', 'basic')),
         toPassedResult(createLoadedScenario('second', 'basic')),
       ],
-      unknownScenarioIds: [],
+      uncoveredRows: [],
       isFailing: false,
     });
   });
@@ -231,7 +238,10 @@ describe('ConformanceRunnerService', () => {
       buildWithModel: () => Promise.resolve({ outcome: failingOutcome, model: null }),
     });
 
-    const running = new ConformanceRunnerService(parts).run({ target: 'fake', scenarioIds: null });
+    const running = new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: null,
+    });
 
     await expect(running).rejects.toThrow(ConformanceFixtureBuildException);
     await expect(running).rejects.toThrow(
@@ -251,7 +261,10 @@ describe('ConformanceRunnerService', () => {
         }),
     });
 
-    const running = new ConformanceRunnerService(parts).run({ target: 'fake', scenarioIds: null });
+    const running = new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: null,
+    });
 
     await expect(running).rejects.toThrow(
       "The conformance fixture 'basic' did not build: the driver compile exited with code 2: driver.ts(1,1): error TS2307 first\n…",
@@ -268,7 +281,10 @@ describe('ConformanceRunnerService', () => {
         }),
     });
 
-    const running = new ConformanceRunnerService(parts).run({ target: 'fake', scenarioIds: null });
+    const running = new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: null,
+    });
 
     await expect(running).rejects.toThrow(ConformanceStoppedException);
   });
@@ -277,7 +293,7 @@ describe('ConformanceRunnerService', () => {
     const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')]);
 
     await expect(
-      new ConformanceRunnerService(parts).run({ target: 'cobol', scenarioIds: null }),
+      new ConformanceRunnerService(parts).run({ target: 'cobol', scenarioPatterns: null }),
     ).rejects.toThrow(ConformanceDriverMissingException);
     expect(recorded.builds).toEqual([]);
   });
@@ -290,7 +306,7 @@ describe('ConformanceRunnerService', () => {
       writeFileSync(join(fixtureRoot, directory, 'stale.txt'), 'from the last run');
     }
 
-    await new ConformanceRunnerService(parts).run({ target: 'fake', scenarioIds: null });
+    await new ConformanceRunnerService(parts).run({ target: 'fake', scenarioPatterns: null });
 
     expect(existsSync(join(fixtureRoot, 'conformance', 'stale.txt'))).toBe(false);
     expect(existsSync(join(fixtureRoot, 'build', 'stale.txt'))).toBe(false);
@@ -319,7 +335,7 @@ describe('ConformanceRunnerService', () => {
 
     const report = await new ConformanceRunnerService(parts).run({
       target: 'fake',
-      scenarioIds: null,
+      scenarioPatterns: null,
     });
 
     expect(resolveConformanceConcurrency(3)).toBe(2);
@@ -345,31 +361,112 @@ describe('ConformanceRunnerService', () => {
 
     const report = await new ConformanceRunnerService(parts).run({
       target: 'fake',
-      scenarioIds: null,
+      scenarioPatterns: null,
     });
 
     expect(report.results.map((result) => result.id)).toEqual(['a', 'b', 'c', 'd']);
   });
 
-  it('an unknown id is a failed result', async () => {
+  it('--scenario retries/* runs only that row', async () => {
+    const { parts, recorded } = createParts([
+      createLoadedScenario('backoff', 'basic', ContractRow.retries),
+      createLoadedScenario('retry-count', 'other', ContractRow.retries),
+      createLoadedScenario('retries-header', 'basic', ContractRow.timeouts),
+    ]);
+
+    const report = await new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: ['retries/*'],
+    });
+
+    expect(report.results.map((result) => `${result.row}/${result.id}`)).toEqual([
+      'retries/backoff',
+      'retries/retry-count',
+    ]);
+    expect(recorded.builds).toHaveLength(2);
+    expect(report.uncoveredRows).toEqual([]);
+    expect(report.isFailing).toBe(false);
+  });
+
+  it('a pattern matches <id> as well as <row>/<id>, and * never crosses /', async () => {
+    const { parts } = createParts([
+      createLoadedScenario('backoff', 'basic', ContractRow.retries),
+      createLoadedScenario('retry-count', 'basic', ContractRow.retries),
+      createLoadedScenario('slow', 'basic', ContractRow.timeouts),
+    ]);
+    const runner = new ConformanceRunnerService(parts);
+
+    const report = await runner.run({
+      target: 'fake',
+      scenarioPatterns: ['retry-*', 'timeouts/slow', 'slow'],
+    });
+
+    expect(report.results.map((result) => result.id)).toEqual(['retry-count', 'slow']);
+    await expect(
+      runner.run({ target: 'fake', scenarioPatterns: ['*backoff'] }),
+    ).resolves.toMatchObject({ results: [{ id: 'backoff' }] });
+    await expect(runner.run({ target: 'fake', scenarioPatterns: ['retries*'] })).rejects.toThrow(
+      ScenarioPatternUnmatchedException,
+    );
+  });
+
+  it('a pattern matching nothing exits 2', async () => {
     const { parts, recorded } = createParts([
       createLoadedScenario('first', 'basic'),
       createLoadedScenario('second', 'other'),
     ]);
 
-    const report = await new ConformanceRunnerService(parts).run({
+    const running = new ConformanceRunnerService(parts).run({
       target: 'fake',
-      scenarioIds: ['missing', 'second', 'gone', 'missing'],
+      scenarioPatterns: ['missing', 'second', 'gone/*', 'missing'],
     });
 
-    expect(recorded.builds.map((request) => request.startDirectory)).toEqual([
-      join(parts.fixturesDirectory, 'other'),
-    ]);
-    expect(report).toEqual({
-      target: 'fake',
-      results: [toPassedResult(createLoadedScenario('second', 'other'))],
-      unknownScenarioIds: ['missing', 'gone'],
-      isFailing: true,
+    await expect(running).rejects.toThrow(ScenarioPatternUnmatchedException);
+    await expect(running).rejects.toMatchObject({
+      exitCode: 2,
+      patterns: ['missing', 'gone/*'],
     });
+    expect(recorded.builds).toEqual([]);
+  });
+
+  it('an unfiltered run with no webhooks scenario reports uncoveredRows [webhooks] and exits 1', async () => {
+    const coveredRows = auditedContractRows.filter((row) => row !== ContractRow.webhooks);
+    const { parts } = createParts([
+      ...coveredRows.map((row) => createLoadedScenario(`${row}-1`, 'basic', row)),
+      createLoadedScenario('harness-1', 'basic'),
+    ]);
+
+    const report = await new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: null,
+    });
+
+    expect(report.results.every((result) => result.isPassed)).toBe(true);
+    expect(report.uncoveredRows).toEqual([ContractRow.webhooks]);
+    expect(report.isFailing).toBe(true);
+  });
+
+  it('a row whose only scenario fails is uncovered on an unfiltered run, and a filtered run is not audited', async () => {
+    const scenarios = auditedContractRows.map((row) =>
+      createLoadedScenario(`${row}-1`, 'basic', row),
+    );
+    const { parts } = createParts(scenarios, {
+      runScenario: (loaded) =>
+        Promise.resolve(
+          loaded.row === ContractRow.errors
+            ? { ...toPassedResult(loaded), isPassed: false, failures: ['wrong status'] }
+            : toPassedResult(loaded),
+        ),
+    });
+    const runner = new ConformanceRunnerService(parts);
+
+    const unfiltered = await runner.run({ target: 'fake', scenarioPatterns: null });
+    const filtered = await runner.run({ target: 'fake', scenarioPatterns: ['client/*'] });
+
+    expect(auditedContractRows).toHaveLength(12);
+    expect(auditedContractRows).not.toContain(ContractRow.harness);
+    expect(unfiltered.uncoveredRows).toEqual([ContractRow.errors]);
+    expect(unfiltered.isFailing).toBe(true);
+    expect(filtered).toMatchObject({ uncoveredRows: [], isFailing: false });
   });
 });

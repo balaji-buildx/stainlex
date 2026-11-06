@@ -25,6 +25,7 @@ import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { cliResultSchema } from '../schemas/cli-result.schema.js';
+import { resultSchema } from '../schemas/result.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import {
   CapturingReporter,
@@ -305,7 +306,7 @@ describe('CliProgramService', () => {
     expect(config.exitCode).toBe(ExitCode.success);
     expect(config.reporter.stdout).toBe(`${JSON.stringify(fakeConfigSchema, null, 2)}\n`);
     expect(result.exitCode).toBe(ExitCode.success);
-    expect(result.reporter.stdout).toBe(`${JSON.stringify(cliResultSchema, null, 2)}\n`);
+    expect(result.reporter.stdout).toBe(`${JSON.stringify(resultSchema, null, 2)}\n`);
   });
 
   it('spec --transformed prints the document as JSON under --format json, and the diagnostics on stderr', async () => {

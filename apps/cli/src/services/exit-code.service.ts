@@ -1,4 +1,4 @@
-import type { IBuildOutcome } from '@stainlex/core';
+import type { IBuildOutcome, IConformanceReport } from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
 import { CommanderError } from 'commander';
 
@@ -20,6 +20,18 @@ export class ExitCodeService {
       return this.resolveErrorExitCode(outcome.error);
     }
     return outcome.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of a `stainlex conformance` run that finished (MB-14).
+   *
+   * @param report - the run's report.
+   * @returns `1` when a scenario failed or, on an unfiltered run, a contract row is uncovered (the
+   *   report's `isFailing`), else `0`. A target with no driver, an invalid scenario or a pattern
+   *   matching nothing throws instead, and exits `2` through {@link resolveErrorExitCode}.
+   */
+  resolveConformanceExitCode(report: IConformanceReport): ExitCode {
+    return report.isFailing ? ExitCode.failed : ExitCode.success;
   }
 
   /**

@@ -4,6 +4,9 @@
 export interface IConformanceRequest {
   /** The target whose conformance driver runs the scenarios, such as `typescript`. */
   target: string;
-  /** The scenario ids to run, or `null` to run every scenario. */
-  scenarioIds: readonly string[] | null;
+  /**
+   * The `--scenario` patterns, or `null` to run every scenario and audit the contract rows (MB-14).
+   * Each is matched against `<row>/<id>` and `<id>`; `*` matches any run of characters except `/`.
+   */
+  scenarioPatterns: readonly string[] | null;
 }

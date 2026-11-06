@@ -9,10 +9,11 @@ import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-a
 import type { IBuildCommandOptions } from '../interfaces/i-build-command-options.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
+import type { IConformanceCommandOptions } from '../interfaces/i-conformance-command-options.js';
 import type { ILintCommandOptions } from '../interfaces/i-lint-command-options.js';
 import type { ISchemaCommandOptions } from '../interfaces/i-schema-command-options.js';
 import type { IWorkspaceInitCommandOptions } from '../interfaces/i-workspace-init-command-options.js';
-import { cliResultSchema } from '../schemas/cli-result.schema.js';
+import { resultSchema } from '../schemas/result.schema.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 
@@ -26,7 +27,8 @@ import type { ExitCodeService } from './exit-code.service.js';
  *   per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
  *   `schema` prints the config schema and `schema --result` the `--format json` result schema;
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
- *   workspace. Every other F42 command answers "lands in phase N".
+ *   workspace; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
+ *   scenarios (MB-14). Every other F42 command answers "lands in phase N".
  * - The working commands come first, so help lists them before the later-phase ones.
  * - Every command reads the global flags through `optsWithGlobals`, so they may come before or
  *   after it.
@@ -77,7 +79,7 @@ export class CommandRegistrationService {
       .option('--result', 'print the --format json result schema instead', false)
       .action((options: ISchemaCommandOptions) => {
         this.diagnosticsReporterService.reportSchema(
-          options.result ? cliResultSchema : stainlexCore.configSchema,
+          options.result ? resultSchema : stainlexCore.configSchema,
         );
       });
     program
@@ -85,8 +87,38 @@ export class CommandRegistrationService {
       .description('Print the spec after openapi.transforms.')
       .requiredOption('--transformed', 'print the spec after openapi.transforms')
       .action((_options, command: Command) => this.runSpecTransform(commandRun, command));
+    this.addConformanceCommand(program, commandRun);
     this.addWorkspaceCommands(program, commandRun);
     this.addLaterPhaseCommands(program);
+  }
+
+  /**
+   * Adds `conformance --target <t> [--scenario <pattern>]...` (F42, MB-14): runs the scenarios that
+   * match, or every scenario with the row audit when no `--scenario` is given, prints the report and
+   * records its exit code.
+   */
+  private addConformanceCommand(program: Command, commandRun: ICommandRun): void {
+    program
+      .command('conformance')
+      .description('Run the conformance scenarios against a target.')
+      .requiredOption('--target <target>', 'the target whose conformance driver runs')
+      .addOption(
+        new Option(
+          '--scenario <pattern>',
+          'run only the scenarios matching <row>/<id> or <id>; * matches any run except /; repeatable',
+        )
+          .argParser((pattern: string, patterns: string[]) => [...patterns, pattern])
+          .default([]),
+      )
+      .action(async (options: IConformanceCommandOptions, command: Command) => {
+        const { format } = command.optsWithGlobals<ICliOptions>();
+        const report = await commandRun.stainlexCore.runConformance({
+          target: options.target,
+          scenarioPatterns: options.scenario.length === 0 ? null : options.scenario,
+        });
+        commandRun.exitCode = this.exitCodeService.resolveConformanceExitCode(report);
+        this.diagnosticsReporterService.reportConformance(report, format, commandRun.exitCode);
+      });
   }
 
   /**
