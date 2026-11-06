@@ -1,4 +1,8 @@
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import {
+  DiagnosticSeverity,
+  type IDiagnostic,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
 import { describe, expect, it } from 'vitest';
 
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
@@ -86,6 +90,10 @@ const toConfigYaml = (
     '',
   ].join('\n');
 
+/** A config whose only methods are the `webhooks` resource's method lines given. */
+const toWebhookOnlyConfigYaml = (methodLines: readonly string[]): string =>
+  toConfigYaml(methodLines).replace('  cards:\n    methods:\n      list: get /cards\n', '');
+
 /** Finds the webhook-unwrap methods of the `webhooks` resource. */
 function listWebhookMethods(build: IInlineBuild): readonly IWebhookUnwrapMethodModel[] {
   return build.model.resources.find(({ name }) => name === 'webhooks')?.webhookUnwrapMethods ?? [];
@@ -155,7 +163,7 @@ describe('WebhookUnwrapMethodService', () => {
       summary: 'Unwrap a webhook.',
       deprecation: null,
       excludedTargets: [],
-      configPointer: 'resources.webhooks.methods.unwrap',
+      configKeyPath: 'resources.webhooks.methods.unwrap',
     });
   });
 
@@ -476,5 +484,42 @@ describe('WebhookUnwrapMethodService', () => {
     expect(listFindings(build, webhookCodes)).toEqual([
       'Webhook/OASWebhooksMissing error resources.webhooks.methods.unwrap',
     ]);
+  });
+  it('a websocket key on a webhook_unwrap method is Config/KeyNotApplicable, and a description on an http method is reported once (I4)', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toConfigYaml([
+        '      unwrap:',
+        '        type: webhook_unwrap',
+        '        path: /socket',
+        '      list:',
+        '        endpoint: get /cards',
+        '        description: Lists cards.',
+      ]),
+    );
+
+    expect(listFindings(build, webhookCodes)).toEqual([
+      'Config/KeyNotApplicable error resources.webhooks.methods.unwrap.path',
+      'Config/NotYetHonoured error resources.webhooks.methods.list.description',
+    ]);
+  });
+
+  it('a webhook-only SDK builds without NoHTTPMethodFound (OD-17)', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toWebhookOnlyConfigYaml(['      unwrap:', '        type: webhook_unwrap']),
+    );
+
+    expect(build.diagnostics.map(({ code }) => code)).not.toContain('NoHTTPMethodFound');
+    expect(findWebhookMethod(build, 'unwrap').name).toBe('unwrap');
+  });
+
+  it('a webhook-only SDK whose method is refused still stops with NoHTTPMethodFound (OD-17)', async () => {
+    const build = buildInlineSdkModel(
+      toSpecYaml([]),
+      toWebhookOnlyConfigYaml(['      unwrap:', '        type: webhook_unwrap']),
+    );
+
+    await expect(build).rejects.toBeInstanceOf(PipelineStoppedException);
   });
 });

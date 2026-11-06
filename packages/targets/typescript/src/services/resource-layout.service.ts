@@ -76,12 +76,12 @@ export class ResourceLayoutService {
     const webhookShapes = locations.flatMap(({ names, resource }) =>
       resource.webhookUnwrapMethods
         .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
-        .map(({ name, configPointer }) =>
+        .map(({ name, configKeyPath }) =>
           toUnwritableShape(
             UnwritableShapeKind.webhookUnwrapMethod,
             null,
             `method ${[...names, name].join('.')}: a webhook_unwrap method is not written yet`,
-            configPointer,
+            configKeyPath,
           ),
         ),
     );

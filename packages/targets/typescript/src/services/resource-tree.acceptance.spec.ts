@@ -367,7 +367,7 @@ describe('the resource tree in TypeScript (F6)', () => {
       summary: null,
       deprecation: null,
       excludedTargets: [],
-      configPointer: 'resources.accounts.methods.unwrap',
+      configKeyPath: 'resources.accounts.methods.unwrap',
     };
     const withWebhooks = (excludedTargets: readonly string[]): ISdkModel => ({
       ...model,

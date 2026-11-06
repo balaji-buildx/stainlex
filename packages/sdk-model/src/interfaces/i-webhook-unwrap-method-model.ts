@@ -44,5 +44,5 @@ export interface IWebhookUnwrapMethodModel {
    * The method's config key path, for example `resources.webhooks.methods.unwrap`, which locates a
    * writer's findings about it (it has no spec node of its own).
    */
-  configPointer: string;
+  configKeyPath: string;
 }

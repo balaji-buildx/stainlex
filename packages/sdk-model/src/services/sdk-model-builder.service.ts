@@ -247,8 +247,8 @@ export class SdkModelBuilderService {
    * Reports every `unspecified_endpoints` entry and every other endpoint no method is bound to, and
    * stops the run when no endpoint is bound (§9 of
    * the M1 design: `NoHTTPMethodFound` means no endpoints are configured, and the SDK model raises
-   * it). A websocket method that was built counts as a bound endpoint (OD-17, UNCONFIRMED); one left
-   * out does not, so an SDK with nothing to generate still stops.
+   * it). A websocket or webhook-unwrap method that was built counts as a bound endpoint (OD-17,
+   * UNCONFIRMED); one left out does not, so an SDK with nothing to generate still stops.
    *
    * @returns how many HTTP endpoints are bound.
    * @throws PipelineStoppedException carrying the `NoHTTPMethodFound` Fatal.
@@ -267,8 +267,10 @@ export class SdkModelBuilderService {
       boundEndpointKeys,
       context.collector,
     );
-    const hasWebSocketMethod = this.parts.webSocketMethodService.hasWebSocketMethod(tree.resources);
-    if (configuredEndpointCount > 0 || hasWebSocketMethod) {
+    const hasUnboundMethod =
+      this.parts.webSocketMethodService.hasWebSocketMethod(tree.resources) ||
+      this.parts.webhookUnwrapMethodService.hasWebhookUnwrapMethod(tree.resources);
+    if (configuredEndpointCount > 0 || hasUnboundMethod) {
       return configuredEndpointCount;
     }
     const diagnostic = {

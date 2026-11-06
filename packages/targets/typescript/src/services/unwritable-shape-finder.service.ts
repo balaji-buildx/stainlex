@@ -134,7 +134,7 @@ export class UnwritableShapeFinderService {
         UnwritableShapeKind.webSocketMethod,
         null,
         `websocket method ${[...names, webSocketMethod.name].join('.')}: the TypeScript WebSocket classes are not written yet`,
-        webSocketMethod.configPointer,
+        webSocketMethod.configKeyPath,
       ),
     ];
   }

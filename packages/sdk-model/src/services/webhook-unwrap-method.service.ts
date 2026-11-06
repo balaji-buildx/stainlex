@@ -2,11 +2,13 @@ import type { IMethodConfig } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiDiscriminator, IOpenApiOperation, IOpenApiPathItem } from '@stainlex/openapi';
 
+import { webhookUnwrapMethodType } from '../constants/method-type.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { SchemaDirection } from '../enums/schema-direction.enum.js';
 import { WebhookKeyEncoding } from '../enums/webhook-key-encoding.enum.js';
 import type { ILocatedSchemaNode } from '../interfaces/i-located-schema-node.js';
 import type { IMethodDeclaration } from '../interfaces/i-method-declaration.js';
+import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { IWebhookEventSource } from '../interfaces/i-webhook-event-source.js';
@@ -51,9 +53,9 @@ const notApplicableKeys: ReadonlyArray<keyof IMethodConfig> = [
  * - `webhook_key_opt` as a name is that option with `base64`; the object form gives its `encoding`;
  *   `null` or absent is the unverified form. One naming no `client_settings.opts` entry is
  *   `ClientOpt/NotFound` (Warning) and the unverified form.
- * - `description` and `summary` are read (MB-13). Its honoured `http` keys are
- *   `Config/KeyNotApplicable`, and `document` is `Config/NotYetHonoured`: no webhook snippet is
- *   documented yet.
+ * - `description` and `summary` are read (MB-13). Its honoured `http` keys and a `websocket`
+ *   method's keys are `Config/KeyNotApplicable`, and `document` is `Config/NotYetHonoured`: no
+ *   webhook snippet is documented yet.
  */
 export class WebhookUnwrapMethodService {
   /**
@@ -104,8 +106,22 @@ export class WebhookUnwrapMethodService {
       summary: declaration.summary ?? null,
       deprecation: attributes.deprecation,
       excludedTargets: attributes.excludedTargets,
-      configPointer: this.parts.keyPathService.format(methodTokens),
+      configKeyPath: this.parts.keyPathService.format(methodTokens),
     };
+  }
+
+  /**
+   * Whether a resource of the tree, at any depth, has a webhook-unwrap method that was built: such
+   * an SDK has something to generate (OD-17).
+   *
+   * @param resources - the resource tree.
+   * @returns `true` when one has; a method left out does not count.
+   */
+  hasWebhookUnwrapMethod(resources: readonly IResourceModel[]): boolean {
+    return resources.some(
+      ({ webhookUnwrapMethods, subresources }) =>
+        webhookUnwrapMethods.length > 0 || this.hasWebhookUnwrapMethod(subresources),
+    );
   }
 
   /**
@@ -326,7 +342,11 @@ export class WebhookUnwrapMethodService {
     return { propertyName, ...(mapping === undefined ? {} : { mapping: { ...mapping } }) };
   }
 
-  /** Reports the honoured keys a webhook-unwrap method does not apply. */
+  /**
+   * Reports the honoured keys a webhook-unwrap method does not apply: its `http` keys and another
+   * variant's keys (`MethodConfigReadService.reportForeignVariantKeys`) can never apply, and
+   * `document` is not honoured on it yet.
+   */
   private reportIgnoredKeys(
     methodTokens: readonly string[],
     declaration: IMethodConfig,
@@ -341,6 +361,12 @@ export class WebhookUnwrapMethodService {
         context,
       );
     }
+    methodConfigReadService.reportForeignVariantKeys(
+      methodTokens,
+      declaration,
+      webhookUnwrapMethodType,
+      context,
+    );
     methodConfigReadService.reportIgnoredKey(
       [...methodTokens, 'document'],
       declaration.document === undefined ? null : 'Config/NotYetHonoured',

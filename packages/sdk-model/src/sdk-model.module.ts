@@ -123,6 +123,7 @@ export function createSdkModelModule(
     ),
     parameterSerialisationService: shared.parameterSerialisationService,
     webSocketMethodService: mapping.webSocketMethodService,
+    webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
   });
   return { sdkModelBuilderService, modelNamingService };
 }
@@ -186,17 +187,13 @@ function createMethodMappingServices(
  *
  * @param shared - the shared services.
  * @param endpointAccountingService - the endpoint accounting the builder also runs.
- * @param mapping - each method's config reading and the websocket mapping.
+ * @param mapping - each method's config reading, and the websocket and webhook-unwrap mapping.
  * @returns the resource-tree service.
  */
 function createResourceTreeService(
   shared: ISdkModelSharedServices,
   endpointAccountingService: EndpointAccountingService,
-  {
-    methodConfigReadService,
-    webSocketMethodService,
-    webhookUnwrapMethodService,
-  }: IMethodMappingServices,
+  mapping: IMethodMappingServices,
 ): ResourceTreeService {
   const { keyPathService, modelNamingService, specPointerService, typeReferenceService } = shared;
   const methodBindingService = new MethodBindingService({
@@ -245,10 +242,10 @@ function createResourceTreeService(
       keyPathService,
       methodBindingService,
       endpointAccountingService,
-      methodConfigReadService,
-      aliasMethodMappingService: new AliasMethodMappingService(methodConfigReadService),
-      webSocketMethodService,
-      webhookUnwrapMethodService,
+      methodConfigReadService: mapping.methodConfigReadService,
+      aliasMethodMappingService: new AliasMethodMappingService(mapping.methodConfigReadService),
+      webSocketMethodService: mapping.webSocketMethodService,
+      webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
     }),
   );
 }

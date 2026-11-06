@@ -203,7 +203,7 @@ export class WebSocketMethodService {
       description: declaration.description ?? null,
       summary: declaration.summary ?? null,
       excludedTargets,
-      configPointer: this.keyPathService.format(methodTokens),
+      configKeyPath: this.keyPathService.format(methodTokens),
     };
   }
 

@@ -34,5 +34,5 @@ export interface IWebSocketMethodModel {
    */
   excludedTargets: readonly string[];
   /** The config key path it is declared at, for example `resources.realtime.methods.connect`. */
-  configPointer: string;
+  configKeyPath: string;
 }

@@ -14,7 +14,7 @@ import type { TypeReferenceService } from '../services/type-reference.service.js
  * parameter cap.
  */
 export interface IWebhookUnwrapMethodParts {
-  /** Writes and locates a method's config keys, for its findings and its `configPointer`. */
+  /** Writes and locates a method's config keys, for its findings and its `configKeyPath`. */
   keyPathService: KeyPathService;
   /** Writes the pointer of a webhook entry or request body, for the spec findings about it. */
   specPointerService: SpecPointerService;
