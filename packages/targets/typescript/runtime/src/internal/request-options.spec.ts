@@ -66,10 +66,10 @@ describe('makeRequest', () => {
     expect(await sent?.text()).toBe('{"name":"Jane"}');
   });
 
-  it('resolves to undefined for a JSON response whose content-length is 0', async () => {
+  it('resolves to undefined, unread, for a JSON response whose content-length is 0, whatever its body', async () => {
     const fetch: Fetch = () =>
       Promise.resolve(
-        new Response(null, {
+        new Response('{"id":"acc_1"}', {
           status: 200,
           headers: { 'content-type': 'application/json', 'content-length': '0' },
         }),
