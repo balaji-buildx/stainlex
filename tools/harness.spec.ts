@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from 'node:fs';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { replaceOnce } from '../test/support/replace-once.mjs';
+import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const fixturesRoot = join(repositoryRoot, 'test', 'fixtures', 'harness');
@@ -466,5 +468,42 @@ describe('generate-diagnostic-catalogue', () => {
 
     expect(run.status).not.toBe(0);
     expect(run.stderr).toContain('Endpoint/IsIgnored');
+  });
+});
+
+describe('fixture third-party dependencies (D78)', () => {
+  const fixtureDependencies = ['ws', 'standardwebhooks'];
+
+  /**
+   * Lists every workspace package that declares a dependency of any kind.
+   *
+   * @param dependency npm package name to look for
+   * @returns the sorted package names that declare it
+   */
+  async function listDeclaringPackages(dependency: string): Promise<string[]> {
+    const manifestPaths = [
+      join(repositoryRoot, 'package.json'),
+      ...['packages', 'packages/targets', 'apps'].flatMap((group) =>
+        readdirSync(join(repositoryRoot, ...group.split('/')), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => join(repositoryRoot, ...group.split('/'), entry.name, 'package.json')),
+      ),
+    ].filter((manifestPath) => existsSync(manifestPath));
+    const declaring: string[] = [];
+    for (const manifestPath of manifestPaths) {
+      const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as IPackageManifest;
+      const declared = [
+        manifest.dependencies,
+        manifest.devDependencies,
+        manifest.peerDependencies,
+        manifest.optionalDependencies,
+      ].some((group) => group !== undefined && dependency in group);
+      if (declared) declaring.push(manifest.name);
+    }
+    return declaring.sort();
+  }
+
+  it.each(fixtureDependencies)('declares %s only in @stainlex/conformance', async (dependency) => {
+    expect(await listDeclaringPackages(dependency)).toEqual(['@stainlex/conformance']);
   });
 });

@@ -21,5 +21,10 @@
     "@stainlex/source-positions": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
     "ajv": "^8.20.0"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2",
+    "standardwebhooks": "1.1.1",
+    "ws": "8.22.0"
   }
 }
