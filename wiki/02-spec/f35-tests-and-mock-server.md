@@ -300,7 +300,7 @@ the Warning `Test/ValueOmitted`; no new code was added.
   fix round 1).
 - **Never silent (D4-a).** An optional property whose type has no finite value (a declared model that
   contains itself, cut at its second appearance) was left out with no warning. It now raises the
-  warning. A recursive model with an optional property of its own type therefore warns once.
+  warning. A recursive model with an optional property of its own type therefore warns once, however many operations send it: warnings are kept once across a target's methods (review M1).
 - **No more whole-target refusals (D4-b).** A set of required alternatives that no property gives
   (T5), required properties that a `not` forbids together (T6), `minItems` above `maxItems`, a list
   that needs items whose item has no finite value, and a required property with no finite value now

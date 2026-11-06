@@ -588,3 +588,43 @@ describe('a query parameter whose object holds a list of objects (T15, D4b known
     ]);
   });
 });
+
+describe('a model-level omission reached by two operations (review M1)', () => {
+  /** Both `post` and `put` send `Node`, whose optional `parent` is a `Node` again. */
+  const nodeBody = [
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [node]',
+    "              properties: { node: { $ref: '#/components/schemas/Node' } }",
+    "      responses: { '204': { description: Done. } }",
+  ];
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    ...nodeBody,
+    '    put:',
+    ...nodeBody,
+    'components:',
+    '  schemas:',
+    '    Node:',
+    '      type: object',
+    '      required: [name]',
+    "      properties: { name: { type: string }, parent: { $ref: '#/components/schemas/Node' } }",
+  ].join('\n');
+
+  it('warns once for the model, not once per operation', async () => {
+    const { warnings } = await writeTailsTests(
+      specYaml,
+      buildConfigYaml('    models: { node: Node }'),
+    );
+
+    expect(warnings.map(({ specPointer }) => specPointer)).toEqual(['/components/schemas/Node']);
+  });
+});

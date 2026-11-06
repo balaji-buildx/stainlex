@@ -117,7 +117,8 @@ export class EndpointTestFileService {
    * @param model - the SDK model.
    * @returns the shapes the render recorded, in parameter order, possibly repeated; and the
    *   `Test/ValueOmitted` Warnings (T11, D4), one per optional entry or parameter left out of the
-   *   test with optional params and one per value that skips a test, each once.
+   *   test with optional params and one per value that skips a test, possibly repeated across the
+   *   two tests; `UnwritableShapeFinderService.inspect` keeps each once.
    */
   inspectTests(ownerPath: string, method: IMethodModel, model: ISdkModel): ITargetInspection {
     const shapes: IUnwritableShape[] = [];
@@ -129,16 +130,7 @@ export class EndpointTestFileService {
         ...blocking.map((cause) => this.toWarning(cause, 'the test is skipped')),
       ],
     );
-    return {
-      shapes,
-      warnings: warnings.filter(
-        (warning, index) =>
-          warnings.findIndex(
-            ({ specPointer, description }) =>
-              specPointer === warning.specPointer && description === warning.description,
-          ) === index,
-      ),
-    };
+    return { shapes, warnings };
   }
 
   /** Builds both test variants' arguments with findings collected into `shapes`. */

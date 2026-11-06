@@ -45,7 +45,8 @@ export class UnwritableShapeFinderService {
    * @returns the shapes in model order: the package, the client, the layout, each written method in
    *   layout order (the client's last), each written model, then the excluded models used; each
    *   once. The warnings are the `Test/ValueOmitted` of each written method's tests, in the same
-   *   method order (T11, D4).
+   *   method order, each once across methods, so a model reached by several warns once (T11, D4;
+   *   review M1).
    */
   inspect(model: ISdkModel): ITargetInspection {
     const { clientShapeService, resourceLayoutService } = this.parts;
@@ -69,16 +70,26 @@ export class UnwritableShapeFinderService {
       ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
       ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(locations, model),
     ];
-    const seen = new Set<string>();
     return {
-      shapes: shapes.filter(({ kind, specPointer, description }) => {
-        const key = `${kind} ${specPointer ?? ''} ${description}`;
-        const isNew = !seen.has(key);
-        seen.add(key);
-        return isNew;
-      }),
-      warnings: methods.flatMap(({ warnings }) => warnings),
+      shapes: this.keepFirst(shapes, ({ kind, specPointer, description }) =>
+        [kind, specPointer ?? '', description].join(' '),
+      ),
+      warnings: this.keepFirst(
+        methods.flatMap(({ warnings }) => warnings),
+        ({ specPointer, description }) => `${specPointer ?? ''} ${description}`,
+      ),
     };
+  }
+
+  /** Keeps the first of the items that share a key, in order (P3). */
+  private keepFirst<TItem>(items: readonly TItem[], toKey: (item: TItem) => string): TItem[] {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+      const key = toKey(item);
+      const isNew = !seen.has(key);
+      seen.add(key);
+      return isNew;
+    });
   }
 
   /**
