@@ -93,7 +93,7 @@ export class ExtensionScopeService {
         this.isComponentUse(schemaPointer, walk),
       [HonouredExtensionScope.targetInclusionPlacement]: () =>
         isDeclaredModelSchema ||
-        targetInclusionSiteKinds.includes(site.kind) ||
+        (targetInclusionSiteKinds.includes(site.kind) && !this.isUnreadSite(site, walk)) ||
         this.isReferencedInclusionSite(site, schemaPointer, walk, context),
       [HonouredExtensionScope.paramName]: () => this.isParamName(site, walk),
       [HonouredExtensionScope.bodyMediaType]: () =>
@@ -105,17 +105,29 @@ export class ExtensionScopeService {
 
   /**
    * Whether a node reads a deprecation: a declared model's schema, an operation, a property, a
-   * variant, or a parameter's own schema other than a path parameter's, whose positional argument
-   * TypeScript does not tag (UNCONFIRMED: no source shows one).
+   * variant the union keeps, or a parameter's own schema other than a path parameter's, whose
+   * positional argument TypeScript does not tag (UNCONFIRMED: no source shows one).
    */
   private isDeprecationSite(
     site: IExtensionSite,
     isDeclaredModelSchema: boolean,
     walk: IExtensionWalk,
   ): boolean {
-    const isPathParameterSchema = walk.pathParameterSchemaPointers.has(site.nodePointer);
     return (
-      isDeclaredModelSchema || (deprecationSiteKinds.includes(site.kind) && !isPathParameterSchema)
+      isDeclaredModelSchema ||
+      (deprecationSiteKinds.includes(site.kind) && !this.isUnreadSite(site, walk))
+    );
+  }
+
+  /**
+   * Whether the SDK model reads no skip or deprecation on a node its kind would otherwise carry them
+   * on: a path parameter's own schema, or a union entry the union collapses to or never reads, whose
+   * variant is never built (fix round 2: `UnionModelService.buildUnion` types the entry alone).
+   */
+  private isUnreadSite(site: IExtensionSite, walk: IExtensionWalk): boolean {
+    return (
+      walk.pathParameterSchemaPointers.has(site.nodePointer) ||
+      walk.collapsedVariantPointers.has(site.nodePointer)
     );
   }
 

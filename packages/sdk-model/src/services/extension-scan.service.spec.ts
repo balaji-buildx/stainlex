@@ -760,4 +760,32 @@ describe('ExtensionScanService: skip and deprecation on referenced components (M
       ['Config/NotYetHonoured', '/components/schemas/PathDep/x-stainless-deprecation-message'],
     ]);
   });
+
+  it('an inline skip or deprecation on a union entry the union collapses to stays NotYetHonoured (fix round 2)', async () => {
+    const diagnostics = await scan(
+      [
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Account:',
+        '      type: object',
+        '      properties:',
+        '        nul: { anyOf: [{ type: string, x-stainless-skip: true }, { type: "null" }] }',
+        '        dep: { oneOf: [{ type: string, deprecated: true, x-stainless-deprecation-message: Gone. }] }',
+        '        two: { anyOf: [{ type: string, x-stainless-skip: [go] }, { type: integer }] }',
+      ],
+      { writtenModels: ['Account'], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        '/components/schemas/Account/properties/nul/anyOf/0/x-stainless-skip',
+      ],
+      [
+        'Config/NotYetHonoured',
+        '/components/schemas/Account/properties/dep/oneOf/0/x-stainless-deprecation-message',
+      ],
+    ]);
+  });
 });

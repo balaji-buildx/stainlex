@@ -234,7 +234,8 @@ skip, are now read there:
   set union and `only` handling are UNCONFIRMED). A component also used anywhere else (a response root,
   an array item, a request body, a path parameter, or the sole non-null entry of a union, which
   collapses to it) stays `Config/NotYetHonoured`; its property, variant and parameter uses still take
-  it. Under normalizer V1, a union component that a variant `$ref`s is merged into the enclosing union,
+  it. A skip or deprecation written inline on such a collapsed entry is `Config/NotYetHonoured` too,
+  because no variant is built from it (fix round 2). Under normalizer V1, a union component that a variant `$ref`s is merged into the enclosing union,
   so its skip and deprecation are reported `Config/NotYetHonoured` where they are written (fix round
   1). The `$ref` is followed one hop;
 - on a parameter's own schema; a path parameter's skip that leaves typescript out, and its deprecation,
