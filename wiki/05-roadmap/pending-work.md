@@ -62,8 +62,6 @@ ticked off here as they land.
   - M59/M63: the scope of the relative-path rewrite.
   - M66: `workspace status` prints its findings.
   - M75/M76: the shipped fallbacks.
-- [ ] The go-ahead for the memory-heavy run that is still open from the M1b sign-off conditions (final review
-  I4): the Atoa check (D45) at the fix-wave HEAD. The benchmark half closed at `8a64ded` (see the dated note in §0).
 - [ ] The M1b names page is now confirmed (2026-11-05): decide whether to delete `.superpowers/sdd/`.
 
 ### Engineering
