@@ -41,6 +41,13 @@ export enum ClientBaseSlot {
   /** Block: `validateHeaders`, `authHeaders` and one helper per security scheme. */
   authMembers = 'authMembers',
   /**
+   * Block: inside `buildRequest`'s call of `buildURL`, the expression that lays the credentials sent
+   * in the query (`await this.authQuery(options)`) under the default query and the call's own, then
+   * `??` before the call's query. Empty unless a security scheme sends its key in the query
+   * (protocol task 42, X4).
+   */
+  authQuery = 'authQuery',
+  /**
    * Block: what `withOptions` carries to the copy after `_options`: the base URL when it was given
    * rather than taken from an environment, and every option's resolved value.
    */

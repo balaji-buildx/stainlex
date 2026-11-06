@@ -80,7 +80,10 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       this.buildAuthHeadersMember(client, schemes, casing),
       ...schemes.map((scheme) => this.buildSchemeMember(client, scheme, casing)),
     ];
-    return [{ slot: ClientBaseSlot.authMembers, code: members.join('\n\n') }];
+    return [
+      { slot: ClientBaseSlot.authMembers, code: members.join('\n\n') },
+      { slot: ClientBaseSlot.authQuery, code: '' },
+    ];
   }
 
   /**

@@ -33,7 +33,12 @@ export interface ClientOptions {
   /**
    * Defaults to process.env['STAINLEX_API_KEY'].
    */
-  apiKey?: string | undefined;
+  apiKey?: string | null | undefined;
+
+  /**
+   * Defaults to process.env['STAINLEX_BEARER_TOKEN'].
+   */
+  bearerToken?: string | null | undefined;
 
   /**
    * Which named environment to send requests to. The first is the default.
@@ -128,7 +133,8 @@ export class BaseStainlexClient {
   static DEFAULT_TIMEOUT = /* @stainlex-slot defaultTimeout */ 60000;
 
   // @stainlex-slot optionFields
-  apiKey: string;
+  apiKey: string | null;
+  bearerToken: string | null;
   // @stainlex-slot-end
 
   baseURL: string;
@@ -142,7 +148,8 @@ export class BaseStainlexClient {
   /**
    * The StainlexClient API client. Each resource of the API is a property of the client.
    *
-   * @param {string | undefined} [opts.apiKey=process.env['STAINLEX_API_KEY']]
+   * @param {string | null | undefined} [opts.apiKey=process.env['STAINLEX_API_KEY'] ?? null]
+   * @param {string | null | undefined} [opts.bearerToken=process.env['STAINLEX_BEARER_TOKEN'] ?? null]
    * @param {Environment} [opts.environment=production] - The named environment to send requests to.
    * @param {string} [opts.baseURL=process.env['STAINLEX_BASE_URL'] ?? https://api.example.invalid] - A base URL to use instead of the environment's.
    * @param {number} [opts.timeout=60000] - The time limit on each attempt, in milliseconds.
@@ -155,14 +162,13 @@ export class BaseStainlexClient {
   constructor({
     // @stainlex-slot constructorOptions
     baseURL = readEnv('STAINLEX_BASE_URL'),
-    apiKey = readEnv('STAINLEX_API_KEY'),
+    apiKey = readEnv('STAINLEX_API_KEY') ?? null,
+    bearerToken = readEnv('STAINLEX_BEARER_TOKEN') ?? null,
     // @stainlex-slot-end
     ...opts
   }: ClientOptions = {}) {
     // @stainlex-slot requiredChecks
-    if (apiKey === undefined) {
-      throw new Errors.StainlexError('The STAINLEX_API_KEY environment variable is missing or empty.');
-    }
+    // Both credentials are optional, so nothing is required here.
     // @stainlex-slot-end
     // @stainlex-slot baseUrl
     if (baseURL !== undefined && baseURL !== null && opts.environment !== undefined) {
@@ -178,6 +184,7 @@ export class BaseStainlexClient {
     this.fetch = opts.fetch ?? ((url, init): Promise<Response> => fetch(url, init));
     // @stainlex-slot optionAssignments
     this.apiKey = apiKey;
+    this.bearerToken = bearerToken;
     // @stainlex-slot-end
   }
 
@@ -199,6 +206,7 @@ export class BaseStainlexClient {
       // A base URL the override gives clears the environment the copy would otherwise inherit.
       environment: (options.baseURL ?? '') === '' ? this._options.environment : undefined,
       apiKey: this.apiKey,
+      bearerToken: this.bearerToken,
       // @stainlex-slot-end
       ...options,
     });
@@ -213,17 +221,71 @@ export class BaseStainlexClient {
   }
 
   /**
-   * The credentials a request carries: each security scheme's headers, merged in order.
+   * The credentials a request carries: the headers of each security scheme `#selectHelpers` picks
+   * for it, merged in scheme order.
    */
   protected async authHeaders(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
-    return buildHeaders([await this.bearerAuth(opts)]);
+    const helpers = this.#selectHelpers(opts);
+    return buildHeaders([
+      helpers.includes('apiKeyAuth') ? await this.apiKeyAuth(opts) : undefined,
+      helpers.includes('bearerAuth') ? await this.bearerAuth(opts) : undefined,
+    ]);
   }
 
   /**
-   * The headers of the `BearerAuth` security scheme.
+   * The credentials a request carries in its query. Both of the stand-in's schemes send headers,
+   * so it sends none.
+   */
+  protected authQuery(_opts: FinalRequestOptions): Promise<Record<string, string> | undefined> {
+    return Promise.resolve(undefined);
+  }
+
+  /**
+   * The headers the `ApiKeyAuth` security scheme sends.
+   */
+  protected apiKeyAuth(_opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
+    return Promise.resolve(buildHeaders([{ 'X-Api-Key': this.apiKey }]));
+  }
+
+  /**
+   * The headers the `BearerAuth` security scheme sends.
    */
   protected bearerAuth(_opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
-    return Promise.resolve(buildHeaders([{ Authorization: `Bearer ${this.apiKey}` }]));
+    return Promise.resolve(
+      buildHeaders([{ Authorization: this.bearerToken === null ? undefined : `Bearer ${this.bearerToken}` }]),
+    );
+  }
+
+  /**
+   * The helpers of the security schemes whose credentials a request carries. Without `__security`,
+   * every scheme's. With it, the first alternative, in listed order, whose client options are all
+   * set; `{}` picks none. A scheme the client does not have is never set.
+   *
+   * @throws {StainlexError} when no alternative's options are all set, naming the options that
+   * would satisfy each, before anything is sent.
+   */
+  #selectHelpers(opts: FinalRequestOptions): readonly string[] {
+    const schemes: Record<string, { helper: string; options: Record<string, boolean> } | undefined> = {
+      apiKeyAuth: { helper: 'apiKeyAuth', options: { apiKey: this.apiKey !== null } },
+      bearerAuth: { helper: 'bearerAuth', options: { bearerToken: this.bearerToken !== null } },
+    };
+    const security = opts.__security;
+    if (security === undefined) {
+      return Object.values(schemes).flatMap((scheme) => (scheme === undefined ? [] : [scheme.helper]));
+    }
+    const choices: string[] = [];
+    for (const alternative of [security].flat()) {
+      const keys = Object.keys(alternative);
+      const picked = keys.flatMap((key) => schemes[key] ?? []);
+      if (picked.length < keys.length) {
+        continue;
+      }
+      if (picked.every(({ options }) => Object.values(options).every(Boolean))) {
+        return picked.map(({ helper }) => helper);
+      }
+      choices.push(picked.flatMap(({ options }) => Object.keys(options)).join(' and '));
+    }
+    throw new Errors.StainlexError(`No credentials for this request: set ${choices.join(', or ')}.`);
   }
   // @stainlex-slot-end
 
@@ -502,7 +564,17 @@ export class BaseStainlexClient {
    * Builds one attempt of a request: its URL, its `fetch` arguments and its time limit.
    */
   async buildRequest(options: FinalRequestOptions): Promise<FinalizedRequest> {
-    const url = this.buildURL(options.path, options.query);
+    const url = this.buildURL(
+      options.path,
+      // @stainlex-slot authQuery
+      // A credential sent in the query goes over the path's own query and under the default query
+      // and the call's own: `buildURL` lays both over it again.
+      (await this.authQuery(options).then(
+        (authQuery) => authQuery && { ...authQuery, ...this.defaultQuery(), ...options.query },
+      )) ??
+        // @stainlex-slot-end
+        options.query,
+    );
     const { bodyHeaders, body } = this.buildBody(options);
     const req: FinalizedRequestInit = {
       method: options.method,

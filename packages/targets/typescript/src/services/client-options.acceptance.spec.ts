@@ -348,6 +348,7 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
     ],
     ['opts', /option opts: opts is already taken by the client constructor/],
     ['default_query', /option default_query: defaultQuery is already a member of the client class/],
+    ['auth_query', /option auth_query: authQuery is already a member of the client class/],
     [
       'default_headers',
       /option default_headers: defaultHeaders is already taken by the client constructor/,

@@ -7,8 +7,10 @@ import {
   APIUserAbortError,
   BadRequestError,
   InternalServerError,
+  StainlexError,
 } from './core/error';
 import { buildHeaders } from './internal/headers';
+import type { FinalRequestOptions, RequestOptions } from './internal/request-options';
 
 /** A client built from the template's stand-ins: one option, one environment. */
 class StandInClient extends BaseStainlexClient {}
@@ -67,9 +69,9 @@ function hangServer(): ScriptedServer {
   return server;
 }
 
-/** Builds a client on the stand-in base URL with the fetch given. */
+/** Builds a client on the stand-in base URL with the fetch given, holding the bearer token `key`. */
 function buildClient(fetch: Fetch, options: ClientOptions = {}): StandInClient {
-  return new StandInClient({ apiKey: 'key', baseURL: 'https://api.example.invalid', fetch, ...options });
+  return new StandInClient({ bearerToken: 'key', baseURL: 'https://api.example.invalid', fetch, ...options });
 }
 
 /** The gaps between consecutive attempts, in fake-clock milliseconds. */
@@ -351,5 +353,160 @@ describe('BaseStainlexClient requests', () => {
     const outcome = await settle(call);
 
     expect(requireRejection(outcome)).toBeInstanceOf(APIUserAbortError);
+  });
+});
+
+/**
+ * A stand-in client whose `ApiKeyAuth` key goes in the query as `api_key`, as the writer fills
+ * `authQuery` for a query API key. The stand-in's own schemes both send headers.
+ */
+class QueryKeyClient extends BaseStainlexClient {
+  protected override authQuery(_opts: FinalRequestOptions): Promise<Record<string, string> | undefined> {
+    return Promise.resolve(this.apiKey === null ? undefined : { api_key: this.apiKey });
+  }
+}
+
+/** Sends one `GET /x` with the options given and returns the request `fetch` received. */
+async function sendOne(
+  client: BaseStainlexClient,
+  server: ScriptedServer,
+  options: RequestOptions = {},
+): Promise<Request> {
+  const outcome = await settle(client.get('/x', options));
+  expect(outcome.status).toBe('fulfilled');
+  const [sent] = server.requests;
+  if (sent === undefined) {
+    throw new Error('nothing was sent');
+  }
+  return sent;
+}
+
+/** The credential headers a request carried, by lowercase name. */
+function credentialsOf(sent: Request): Record<string, string | null> {
+  return { authorization: sent.headers.get('authorization'), 'x-api-key': sent.headers.get('x-api-key') };
+}
+
+describe('per-endpoint security', () => {
+  it('__security {bearerAuth: true} with apiKey and bearerToken set sends Authorization only', async () => {
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: 'k', bearerToken: 't' });
+
+    const sent = await sendOne(client, server, { __security: { bearerAuth: true } });
+
+    expect(credentialsOf(sent)).toEqual({ authorization: 'Bearer t', 'x-api-key': null });
+  });
+
+  it('[{apiKeyAuth: true}, {bearerAuth: true}] with only bearerToken set sends Authorization: Bearer t', async () => {
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: null, bearerToken: 't' });
+
+    const sent = await sendOne(client, server, { __security: [{ apiKeyAuth: true }, { bearerAuth: true }] });
+
+    expect(credentialsOf(sent)).toEqual({ authorization: 'Bearer t', 'x-api-key': null });
+  });
+
+  it('[{}, {apiKeyAuth: true}] with no key sends no auth header', async () => {
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: null, bearerToken: null });
+
+    const sent = await sendOne(client, server, { __security: [{}, { apiKeyAuth: true }] });
+
+    expect(credentialsOf(sent)).toEqual({ authorization: null, 'x-api-key': null });
+  });
+
+  it('[{}, {apiKeyAuth: true}] with a key set sends no X-Api-Key (first satisfiable, UNCONFIRMED)', async () => {
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: 'k', bearerToken: null });
+
+    const sent = await sendOne(client, server, { __security: [{}, { apiKeyAuth: true }] });
+
+    expect(credentialsOf(sent)).toEqual({ authorization: null, 'x-api-key': null });
+  });
+
+  it('an unsatisfiable requirement rejects with StainlexError "No credentials for this request: set bearerToken." and fetch is never called', async () => {
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: 'k', bearerToken: null });
+
+    const outcome = await settle(client.get('/x', { __security: { bearerAuth: true } }));
+
+    const reason = requireRejection(outcome);
+    expect(reason).toBeInstanceOf(StainlexError);
+    expect(reason).toHaveProperty('message', 'No credentials for this request: set bearerToken.');
+    expect(server.times).toEqual([]);
+  });
+
+  it('the error joins the options of an alternative with "and", and the alternatives with ", or"', async () => {
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: null, bearerToken: null });
+
+    const outcome = await settle(
+      client.get('/x', { __security: [{ apiKeyAuth: true, bearerAuth: true }, { bearerAuth: true }] }),
+    );
+
+    expect(requireRejection(outcome)).toHaveProperty(
+      'message',
+      'No credentials for this request: set apiKey and bearerToken, or bearerToken.',
+    );
+    expect(server.times).toEqual([]);
+  });
+
+  it('a scheme the client does not have is never satisfied, and never sends nothing in its place', async () => {
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: 'k', bearerToken: 't' });
+
+    const outcome = await settle(client.get('/x', { __security: [{ undefinedScheme: true }] }));
+
+    expect(requireRejection(outcome)).toBeInstanceOf(StainlexError);
+    expect(server.times).toEqual([]);
+  });
+
+  it("a query key sends ?api_key=k; the call's own api_key wins", async () => {
+    const keyServer = scriptServer();
+    const ownServer = scriptServer();
+    const options = { apiKey: 'k', baseURL: 'https://api.example.invalid' };
+
+    const keySent = await sendOne(new QueryKeyClient({ ...options, fetch: keyServer.fetch }), keyServer);
+    const ownSent = await sendOne(new QueryKeyClient({ ...options, fetch: ownServer.fetch }), ownServer, {
+      query: { api_key: 'own' },
+    });
+
+    expect(keySent.url).toBe('https://api.example.invalid/x?api_key=k');
+    expect(ownSent.url).toBe('https://api.example.invalid/x?api_key=own');
+  });
+
+  it("a query key replaces the path's own and gives way to the default query (UNCONFIRMED)", async () => {
+    const pathServer = scriptServer();
+    const defaultServer = scriptServer();
+    const options = { apiKey: 'k', baseURL: 'https://api.example.invalid' };
+
+    await settle(new QueryKeyClient({ ...options, fetch: pathServer.fetch }).get('/x?api_key=p&a=1'));
+    await settle(
+      new QueryKeyClient({ ...options, fetch: defaultServer.fetch, defaultQuery: { api_key: 'd' } }).get(
+        '/x',
+      ),
+    );
+
+    expect(pathServer.requests[0]?.url).toBe('https://api.example.invalid/x?api_key=k&a=1');
+    expect(defaultServer.requests[0]?.url).toBe('https://api.example.invalid/x?api_key=d');
+  });
+
+  it('__security {} sends no credential with per-endpoint off', async () => {
+    // With per-endpoint security off, methods carry no `__security`; the client's own requests,
+    // such as an OAuth2 token request (task 44), still pass `{}`.
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: 'k', bearerToken: 't' });
+
+    const sent = await sendOne(client, server, { __security: {} });
+
+    expect(credentialsOf(sent)).toEqual({ authorization: null, 'x-api-key': null });
+  });
+
+  it('no __security sends every credential', async () => {
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: 'k', bearerToken: 't' });
+
+    const sent = await sendOne(client, server);
+
+    expect(credentialsOf(sent)).toEqual({ authorization: 'Bearer t', 'x-api-key': 'k' });
   });
 });
