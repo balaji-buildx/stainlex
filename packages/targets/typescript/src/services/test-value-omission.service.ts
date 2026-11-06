@@ -83,6 +83,30 @@ export class TestValueOmissionService {
     };
   }
 
+  /**
+   * Whether a value with no valid derivation blocks a value: met through required entries and list
+   * items only, so no optional entry could leave it out. An ambiguous value does not count here: it
+   * still holds a value, and a union whose every variant is ambiguous takes one (U1).
+   *
+   * @param value - the derived value.
+   * @returns `true` when such a value blocks it.
+   */
+  holdsBlockingOmission(value: TestValue): boolean {
+    switch (value.kind) {
+      case TestValueKind.omitted:
+        return true;
+      case TestValueKind.list:
+        return value.items.some((item) => this.holdsBlockingOmission(item));
+      case TestValueKind.object:
+        return value.entries.some(
+          (entry) => !entry.isOptional && this.holdsBlockingOmission(entry.value),
+        );
+      case TestValueKind.scalar:
+      case TestValueKind.ambiguous:
+        return false;
+    }
+  }
+
   /** Prunes a list's items; any blocked item blocks the list. */
   private pruneList(list: ITestListValue): ITestValueOutcome<TestValue | null> {
     const items = list.items.map((item) => this.pruneValue(item));

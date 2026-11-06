@@ -706,3 +706,36 @@ describe('object keywords no value satisfies, through the writer (ruling D2-c, D
     ]);
   });
 });
+
+describe('a union variant that holds a value with no derivation under required entries (D4, T2)', () => {
+  it('skips that variant for the next clean one, with nothing left out, skipped or refused', async () => {
+    const specYaml = [
+      'openapi: 3.0.3',
+      'info: { title: Things API, version: 1.0.0 }',
+      'paths:',
+      '  /things:',
+      '    post:',
+      '      requestBody:',
+      '        required: true',
+      '        content:',
+      '          application/json:',
+      '            schema:',
+      '              type: object',
+      '              required: [target]',
+      '              properties:',
+      '                target:',
+      '                  anyOf:',
+      '                    - type: object',
+      '                      required: [cfg]',
+      '                      properties: { cfg: { type: object, required: [x], properties: { y: { type: string } } } }',
+      '                    - { type: object, required: [url], properties: { url: { type: string } } }',
+      "      responses: { '204': { description: Done. } }",
+    ].join('\n');
+
+    const { tests, warnings, shapes } = await writeThingsTests(specYaml);
+
+    expect(shapes).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(tests).toContain("await client.things.create({ target: { url: 'url' } });");
+  });
+});

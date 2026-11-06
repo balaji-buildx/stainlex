@@ -258,6 +258,7 @@ function createTypeServices(
   const patternValueService = new PatternValueService(new PatternCharacterService());
   const scalarValueService = new ScalarValueService(literalTypeService, patternValueService);
   const testValueFindingService = new TestValueFindingService();
+  const testValueOmissionService = new TestValueOmissionService();
   const testValueParts: ITestValueParts = {
     typeScriptNamingService,
     scalarValueService,
@@ -270,8 +271,9 @@ function createTypeServices(
     testValueVariantService: new TestValueVariantService(
       new TestValueMatchService(typePositionService, new ScalarMatchService(patternValueService)),
       new TestValueCandidateService(scalarValueService, typePositionService),
+      testValueOmissionService,
     ),
-    testValueOmissionService: new TestValueOmissionService(),
+    testValueOmissionService,
   };
   return [
     typeDeclarationService,

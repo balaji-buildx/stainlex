@@ -11,6 +11,7 @@ import type { IVariantChoice } from '../interfaces/i-variant-choice.js';
 import type { IVariantOption } from '../interfaces/i-variant-option.js';
 import type { IVariantProbe } from '../interfaces/i-variant-probe.js';
 import type { TestValueCandidateService } from './test-value-candidate.service.js';
+import type { TestValueOmissionService } from './test-value-omission.service.js';
 import type { TestValueMatchService } from './test-value-match.service.js';
 
 /**
@@ -30,10 +31,12 @@ export class TestValueVariantService {
   /**
    * @param testValueMatchService - decides whether a value may satisfy a variant.
    * @param testValueCandidateService - lists the values a variant can try.
+   * @param testValueOmissionService - finds a value with no valid derivation that blocks an option.
    */
   constructor(
     private readonly testValueMatchService: TestValueMatchService,
     private readonly testValueCandidateService: TestValueCandidateService,
+    private readonly testValueOmissionService: TestValueOmissionService,
   ) {}
 
   /**
@@ -202,8 +205,8 @@ export class TestValueVariantService {
 
   /**
    * Derives one option against a scratch findings collector that records nothing real. An option
-   * that records a `testValue` refusal, or whose value has no valid derivation (T11), is refused, so
-   * a union takes its next variant (T2).
+   * that records a `testValue` refusal, or whose value holds one with no valid derivation that no
+   * optional entry could leave out (T11, D4), is refused, so a union takes its next variant (T2).
    */
   private probe(option: IVariantOption, name: string, scope: ITestValueScope): IVariantProbe {
     const findings: ITestValueFindings = {
@@ -213,7 +216,7 @@ export class TestValueVariantService {
     };
     const value = option.derive({ ...scope, findings });
     const isRefused =
-      value?.kind === TestValueKind.omitted ||
+      (value !== null && this.testValueOmissionService.holdsBlockingOmission(value)) ||
       findings.shapes.some(({ kind }) => kind === UnwritableShapeKind.testValue);
     return { value, shapes: findings.shapes, isRefused };
   }

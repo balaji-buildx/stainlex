@@ -32,6 +32,7 @@ const scalarValueService = new ScalarValueService(new LiteralTypeService(), patt
 
 /** The services a test value is derived with, as `typescript.module.ts` builds them. */
 const testValueFindingService = new TestValueFindingService();
+const testValueOmissionService = new TestValueOmissionService();
 export const testValueParts: ITestValueParts = {
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   scalarValueService,
@@ -48,8 +49,9 @@ export const testValueParts: ITestValueParts = {
   testValueVariantService: new TestValueVariantService(
     new TestValueMatchService(testTypePositionService, new ScalarMatchService(patternValueService)),
     new TestValueCandidateService(scalarValueService, testTypePositionService),
+    testValueOmissionService,
   ),
-  testValueOmissionService: new TestValueOmissionService(),
+  testValueOmissionService,
 };
 
 /** The test-value writer under test. */
