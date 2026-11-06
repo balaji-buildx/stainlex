@@ -13,6 +13,8 @@ import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import { AliasMethodMappingService } from './alias-method-mapping.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
+import { ArrayFormat } from '../enums/array-format.enum.js';
+import { NestedFormat } from '../enums/nested-format.enum.js';
 import { MethodConfigReadService } from './method-config-read.service.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 import { TargetAttributeService } from './target-attribute.service.js';
@@ -71,6 +73,7 @@ async function loadFixture(): Promise<IFixtureBuild> {
   }
   const context: ISdkModelBuildContext = {
     spec,
+    querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
     configDocument,
     config,
     keyOrder: new ConfigKeyOrderService(keyPathService).index(configDocument.positions),
