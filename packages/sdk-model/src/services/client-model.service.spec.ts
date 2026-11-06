@@ -184,18 +184,7 @@ async function reportClientFindings(
   writeFileSync(configPath, edit(readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')));
   const findings = new DiagnosticCollector(diagnosticCatalogue);
   await buildClient(configPath, await loadSpec(), findings);
-  return listSchemeFindings(findings);
-}
-
-/**
- * Lists what a build reported, except `ClientOpt/UnnecessarilyRequired`, which these cases do not
- * test: they bind options to schemes the fixture's root list does not name.
- *
- * @param findings - the collector a build reported to.
- * @returns the other findings.
- */
-function listSchemeFindings(findings: DiagnosticCollector): readonly IDiagnostic[] {
-  return findings.list().filter(({ code }) => code !== 'ClientOpt/UnnecessarilyRequired');
+  return findings.list();
 }
 
 describe('ClientModelService', () => {
@@ -258,10 +247,10 @@ describe('ClientModelService', () => {
       'organization: { name: acme }',
       'client_settings:',
       '  opts:',
-      '    api_key: { type: string, auth: { security_scheme: KeyAuth } }',
-      '    token: { type: string, auth: { security_scheme: DigestAuth } }',
-      '    secret: { type: string, auth: { security_scheme: Missing } }',
-      '    other_key: { type: string, auth: { security_scheme: KeyAuth } }',
+      '    api_key: { type: string, nullable: true, auth: { security_scheme: KeyAuth } }',
+      '    token: { type: string, nullable: true, auth: { security_scheme: DigestAuth } }',
+      '    secret: { type: string, nullable: true, auth: { security_scheme: Missing } }',
+      '    other_key: { type: string, nullable: true, auth: { security_scheme: KeyAuth } }',
       '',
     ].join('\n');
     const configPath = join(temporaryDirectory, 'schemes.yml');
@@ -278,7 +267,7 @@ describe('ClientModelService', () => {
     );
 
     expect(
-      listSchemeFindings(findings).map(({ code, severity, message }) => ({
+      findings.list().map(({ code, severity, message }) => ({
         code,
         severity,
         message,
@@ -351,6 +340,10 @@ describe('ClientModelService', () => {
         target: null,
         fix: 'Name one of the schemes the spec or the config defines: BearerAuth.',
       },
+      expect.objectContaining({
+        code: 'ClientOpt/UnnecessarilyRequired',
+        severity: DiagnosticSeverity.warning,
+      }),
     ]);
   });
 
@@ -379,8 +372,8 @@ describe('ClientModelService', () => {
   it('accepts a basic scheme whose options supply one username and one password', async () => {
     const findings = new DiagnosticCollector(diagnosticCatalogue);
     const configPath = writeOptionsConfig([
-      '    user: { type: string, auth: { security_scheme: BasicAuth, role: username } }',
-      '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+      '    user: { type: string, nullable: true, auth: { security_scheme: BasicAuth, role: username } }',
+      '    pass: { type: string, nullable: true, auth: { security_scheme: BasicAuth, role: password } }',
     ]);
 
     const client = await buildClient(
@@ -393,14 +386,14 @@ describe('ClientModelService', () => {
       CredentialRole.username,
       CredentialRole.password,
     ]);
-    expect(listSchemeFindings(findings)).toEqual([]);
+    expect(findings.list()).toEqual([]);
   });
 
   it('raises one Security/InvalidSchemeRole for a basic option without a role, and no count error beside it', async () => {
     const findings = new DiagnosticCollector(diagnosticCatalogue);
     const configPath = writeOptionsConfig([
-      '    user: { type: string, auth: { security_scheme: BasicAuth } }',
-      '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+      '    user: { type: string, nullable: true, auth: { security_scheme: BasicAuth } }',
+      '    pass: { type: string, nullable: true, auth: { security_scheme: BasicAuth, role: password } }',
     ]);
 
     await buildClient(
@@ -410,7 +403,7 @@ describe('ClientModelService', () => {
     );
 
     expect(
-      listSchemeFindings(findings).map(({ code, severity, message }) => ({
+      findings.list().map(({ code, severity, message }) => ({
         code,
         severity,
         message,
@@ -431,9 +424,9 @@ describe('ClientModelService', () => {
       name: 'BasicAuth',
       scheme: { type: 'http', scheme: 'basic' } as const,
       options: [
-        '    user: { type: string, auth: { security_scheme: BasicAuth, role: username } }',
-        '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
-        '    pass_again: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+        '    user: { type: string, nullable: true, auth: { security_scheme: BasicAuth, role: username } }',
+        '    pass: { type: string, nullable: true, auth: { security_scheme: BasicAuth, role: password } }',
+        '    pass_again: { type: string, nullable: true, auth: { security_scheme: BasicAuth, role: password } }',
       ],
       message:
         'client_settings.opts.pass_again.auth.role: BasicAuth needs exactly one option with the role password; 2 supply it.',
@@ -445,7 +438,9 @@ describe('ClientModelService', () => {
         type: 'oauth2',
         flows: { clientCredentials: { tokenUrl: 'https://auth.example.com/token', scopes: {} } },
       } as const,
-      options: ['    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }'],
+      options: [
+        '    id: { type: string, nullable: true, auth: { security_scheme: OAuth, role: client_id } }',
+      ],
       message:
         'client_settings.opts.id.auth.role: OAuth needs exactly one option with the role client_secret; 0 supply it.',
     },
@@ -458,7 +453,7 @@ describe('ClientModelService', () => {
       findings,
     );
 
-    expect(listSchemeFindings(findings).map((finding) => [finding.code, finding.message])).toEqual([
+    expect(findings.list().map((finding) => [finding.code, finding.message])).toEqual([
       ['Security/InvalidSchemeRole', message],
     ]);
   });
@@ -472,7 +467,7 @@ describe('ClientModelService', () => {
 
     await buildClient(configPath, null, findings);
 
-    expect(listSchemeFindings(findings)).toEqual([]);
+    expect(findings.list()).toEqual([]);
   });
 
   it('raises Security/InvalidSchemeRole at auth.role when a bearer option says username', async () => {

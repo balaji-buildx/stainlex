@@ -30,6 +30,7 @@ import { SecurityRoleCheckService } from './security-role-check.service.js';
 import { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
 import { SecuritySchemeCheckService } from './security-scheme-check.service.js';
 import { SecuritySchemeSourceService } from './security-scheme-source.service.js';
+import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 import { defaultCasing } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -159,6 +160,55 @@ function listUnnecessarilyRequired(findings: DiagnosticCollector): readonly IDia
   return findings.list().filter(({ code }) => code === 'ClientOpt/UnnecessarilyRequired');
 }
 
+/**
+ * Builds the SDK model of a two-operation spec with no root security, each operation writing its
+ * own `security`, and the two credential options of the cases, both required.
+ *
+ * @param firstSecurity - the first operation's `security` flow sequence.
+ * @param secondSecurity - the second operation's `security` flow sequence.
+ * @returns the SDK model and every finding.
+ */
+function buildOperationSecurity(
+  firstSecurity: string,
+  secondSecurity: string,
+): Promise<IInlineBuild> {
+  const spec = [
+    'openapi: 3.0.3',
+    'info: { title: Pings, version: 1.0.0 }',
+    'components:',
+    '  securitySchemes:',
+    '    ApiKeyAuth: { type: apiKey, in: header, name: X-Key }',
+    '    BearerAuth: { type: http, scheme: bearer }',
+    'paths:',
+    '  /first:',
+    '    get:',
+    `      security: ${firstSecurity}`,
+    '      responses: { "204": { description: Pong. } }',
+    '  /second:',
+    '    get:',
+    `      security: ${secondSecurity}`,
+    '      responses: { "204": { description: Pong. } }',
+    '',
+  ].join('\n');
+  const config = [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    'client_settings:',
+    '  opts:',
+    '    api_key: { type: string, auth: { security_scheme: ApiKeyAuth } }',
+    '    token: { type: string, auth: { security_scheme: BearerAuth } }',
+    'targets:',
+    '  typescript: { package_name: acme }',
+    'resources:',
+    '  pings:',
+    '    methods:',
+    '      first: get /first',
+    '      second: get /second',
+    '',
+  ].join('\n');
+  return buildInlineSdkModel(spec, config);
+}
+
 describe('SecurityRequirementService', () => {
   it('a required api_key under [{}, {ApiKeyAuth: []}] raises ClientOpt/UnnecessarilyRequired (Warning) at client_settings.opts.api_key', async () => {
     const findings = new DiagnosticCollector(diagnosticCatalogue);
@@ -259,5 +309,37 @@ describe('SecurityRequirementService', () => {
     );
 
     expect(names).toEqual(['api_key']);
+  });
+
+  it('an operation-only alternative missing a scheme raises for that option alone, and the first operation alternative is selected', async () => {
+    const { model, diagnostics } = await buildOperationSecurity(
+      '[{ ApiKeyAuth: [] }]',
+      '[{ ApiKeyAuth: [], BearerAuth: [] }, { ApiKeyAuth: [] }]',
+    );
+
+    const raised = diagnostics.filter(({ code }) => code === 'ClientOpt/UnnecessarilyRequired');
+    expect(raised.map(({ location }) => location.config?.keyPath)).toEqual([
+      'client_settings.opts.token',
+    ]);
+    expect(model.client.testCredentialOptionNames).toEqual(['api_key']);
+  });
+
+  it('an operation security [{}] raises for each option, and the {} is skipped when selecting', async () => {
+    const { model, diagnostics } = await buildOperationSecurity('[{}]', '[{ BearerAuth: [] }]');
+
+    const raised = diagnostics.filter(({ code }) => code === 'ClientOpt/UnnecessarilyRequired');
+    expect(raised.map(({ location }) => location.config?.keyPath)).toEqual([
+      'client_settings.opts.api_key',
+      'client_settings.opts.token',
+    ]);
+    expect(model.client.testCredentialOptionNames).toEqual(['token']);
+  });
+
+  it('an operation security [] raises nothing: it contributes no alternative (UNCONFIRMED)', async () => {
+    const { diagnostics } = await buildOperationSecurity('[]', '[]');
+
+    expect(diagnostics.filter(({ code }) => code === 'ClientOpt/UnnecessarilyRequired')).toEqual(
+      [],
+    );
   });
 });

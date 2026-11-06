@@ -302,10 +302,6 @@ export class SdkModelBuilderService {
   }
 
   /**
-   * Collects the `"<verb> <path>"` of every endpoint a method is bound to: the client's and every
-   * resource's, at any depth. An alias adds its target's endpoint again, which the set keeps once.
-   */
-  /**
    * Lists every method of the tree in source order: the given methods, then each resource's own and
    * its sub-resources'.
    */
@@ -321,6 +317,10 @@ export class SdkModelBuilderService {
     ];
   }
 
+  /**
+   * Collects the `"<verb> <path>"` of every endpoint a method is bound to: the client's and every
+   * resource's, at any depth. An alias adds its target's endpoint again, which the set keeps once.
+   */
   private collectBoundEndpointKeys(
     resources: readonly IResourceModel[],
     methods: readonly IMethodModel[],

@@ -27,7 +27,9 @@ export class SecurityRequirementService {
    * @param context - the config, its positions and the collector.
    * @remarks
    * It is raised whatever the edition. When Stainless raises it is UNCONFIRMED: the specification
-   * (S9) names only the code, so this is the brief's reading (M2-Q17).
+   * (S9) names only the code, so this is the brief's reading (M2-Q17). An operation whose own
+   * `security` is `[]` contributes no alternative, so it raises nothing for any option, although
+   * `[{}]` does; whether `[]` should count as a missing alternative is UNCONFIRMED.
    */
   reportUnnecessarilyRequired(
     options: readonly IClientOptionModel[],
@@ -76,7 +78,10 @@ export class SecurityRequirementService {
       );
       if (schemeNames.size > 0 && isSuppliable) {
         return options
-          .filter(({ securitySchemeName }) => schemeNames.has(securitySchemeName ?? ''))
+          .filter(
+            ({ securitySchemeName }) =>
+              securitySchemeName !== null && schemeNames.has(securitySchemeName),
+          )
           .map(({ name }) => name);
       }
     }
