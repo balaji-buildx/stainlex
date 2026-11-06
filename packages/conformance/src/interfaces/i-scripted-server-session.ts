@@ -1,0 +1,23 @@
+import type { Socket } from 'node:net';
+
+import type { IRecordedRequest } from './i-recorded-request.js';
+import type { IScriptedRoute } from './i-scripted-route.js';
+
+/**
+ * The state of one `IScriptedServer.start`, private to `NodeScriptedServer` (unconfirmed name).
+ *
+ * @remarks
+ * Each start gets its own, so two servers never share a queue, a log or a connection count.
+ */
+export interface IScriptedServerSession {
+  /** The routes as the scenario gave them; never changed. */
+  routes: readonly IScriptedRoute[];
+  /** How many responses each route has used, by its index in `routes`. */
+  usedResponseCounts: number[];
+  /** Every request so far, in arrival order. */
+  recordedRequests: IRecordedRequest[];
+  /** How many connections the server has accepted. */
+  connectionCount: number;
+  /** The index each accepted connection was given. */
+  connectionIndexBySocket: WeakMap<Socket, number>;
+}

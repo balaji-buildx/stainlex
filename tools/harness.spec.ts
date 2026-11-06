@@ -102,6 +102,7 @@ describe('check-file-placement', () => {
     'prettier.formatter.ts',
     'node.file-system.ts',
     'node.remote-document-fetcher.ts',
+    'node.scripted-server.ts',
     'acme-fixture.spec-support.ts',
   ])('accepts %s in services/ and flags it anywhere else', async (fileName) => {
     const placed = await createRepositoryWith(

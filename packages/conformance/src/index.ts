@@ -11,6 +11,11 @@ export {
   gapToleranceBelowMs,
 } from './constants/gap-tolerance.constant.js';
 export { matcherPatternFlags, scenarioIdPattern } from './constants/scenario-patterns.constant.js';
+export {
+  scriptedServerHost,
+  unmatchedRequestBody,
+  unmatchedRequestStatus,
+} from './constants/scripted-server.constant.js';
 export { CallMode } from './enums/call-mode.enum.js';
 export { ContractRow } from './enums/contract-row.enum.js';
 export { ErrorKind } from './enums/error-kind.enum.js';
@@ -30,9 +35,15 @@ export type { IScenario } from './interfaces/i-scenario.js';
 export type { IScenarioCall } from './interfaces/i-scenario-call.js';
 export type { IScenarioClient } from './interfaces/i-scenario-client.js';
 export type { IScenarioExpectation } from './interfaces/i-scenario-expectation.js';
+export type { IRecordedRequest } from './interfaces/i-recorded-request.js';
 export type { IScenarioOutcome } from './interfaces/i-scenario-outcome.js';
 export type { IScriptedResponse } from './interfaces/i-scripted-response.js';
 export type { IScriptedRoute } from './interfaces/i-scripted-route.js';
+export type { IScriptedServerHandle } from './interfaces/i-scripted-server-handle.js';
 export type { IValueMatcher } from './interfaces/i-value-matcher.js';
+export type { IMonotonicClock } from './ports/monotonic-clock.port.js';
+export type { IScriptedServer } from './ports/scripted-server.port.js';
 export { scenarioSchema } from './schemas/scenario.schema.js';
+export { NodeScriptedServer } from './services/node.scripted-server.js';
+export { PerformanceClock } from './services/performance.clock.js';
 export { ScenarioLoaderService } from './services/scenario-loader.service.js';

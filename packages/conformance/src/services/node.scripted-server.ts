@@ -1,0 +1,248 @@
+import {
+  createServer,
+  type IncomingMessage,
+  type OutgoingHttpHeaders,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
+import { text } from 'node:stream/consumers';
+
+import {
+  scriptedServerHost,
+  unmatchedRequestBody,
+  unmatchedRequestStatus,
+} from '../constants/scripted-server.constant.js';
+import { ScriptedAction } from '../enums/scripted-action.enum.js';
+import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
+import type { IScriptedResponse } from '../interfaces/i-scripted-response.js';
+import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
+import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-handle.js';
+import type { IScriptedServerSession } from '../interfaces/i-scripted-server-session.js';
+import type { IMonotonicClock } from '../ports/monotonic-clock.port.js';
+import type { IScriptedServer } from '../ports/scripted-server.port.js';
+
+/** What a request with no scripted response left is answered with. */
+const unmatchedResponse: IScriptedResponse = {
+  action: ScriptedAction.respond,
+  status: unmatchedRequestStatus,
+  body: unmatchedRequestBody,
+};
+
+/** The actions this adapter answers today; `hang`, `resetSocket` and `refuse` arrive in task 12. */
+const answeredActions: readonly ScriptedAction[] = [
+  ScriptedAction.respond,
+  ScriptedAction.delayHeaders,
+];
+
+/**
+ * The `node:http` adapter of the `IScriptedServer` port: a deterministic recording server on
+ * `127.0.0.1` (F20, design §5.2).
+ *
+ * @remarks
+ * A route matches the upper-cased method and the exact pathname, and answers with its next scripted
+ * response. Everything that fixes a request's place happens synchronously on Node's `request` event:
+ * the monotonic stamp, the queue entry it takes and its slot in the log. Only then is the body read,
+ * so concurrent requests can never swap queue entries. Every answer carries `connection: close`, so
+ * each attempt of a retrying client arrives on a fresh connection (Review Focus 2).
+ */
+export class NodeScriptedServer implements IScriptedServer {
+  /**
+   * @param monotonicClock - stamps each request's arrival.
+   */
+  constructor(private readonly monotonicClock: IMonotonicClock) {}
+
+  /**
+   * Starts a server on `127.0.0.1:0` for the given routes.
+   *
+   * @param routes - the scenario's routes; read, never changed.
+   * @returns the running server's handle, once it is listening.
+   */
+  async start(routes: readonly IScriptedRoute[]): Promise<IScriptedServerHandle> {
+    const session: IScriptedServerSession = {
+      routes,
+      usedResponseCounts: routes.map(() => 0),
+      recordedRequests: [],
+      connectionCount: 0,
+      connectionIndexBySocket: new WeakMap<Socket, number>(),
+    };
+    const server = createServer((request, response) => {
+      this.handleRequest(session, request, response);
+    });
+    server.on('connection', (socket: Socket) => {
+      session.connectionIndexBySocket.set(socket, session.connectionCount);
+      session.connectionCount += 1;
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, scriptedServerHost, resolve);
+    });
+    // A server listening on a TCP host always reports an `AddressInfo`, never a pipe name or null.
+    const { port } = server.address() as AddressInfo;
+    return {
+      origin: `http://${scriptedServerHost}:${port}`,
+      listRecordedRequests: () => [...session.recordedRequests],
+      stop: () => this.closeServer(server),
+    };
+  }
+
+  /**
+   * Stamps, routes and logs one request, then reads its body and answers it.
+   *
+   * @param session - the server's state.
+   * @param request - the request, whose head has just arrived.
+   * @param response - where the answer goes.
+   */
+  private handleRequest(
+    session: IScriptedServerSession,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    const receivedAtMs = this.monotonicClock.nowMs();
+    const scriptedResponse = this.takeScriptedResponse(session, request);
+    const isUnmatched = scriptedResponse === undefined;
+    const recordedRequest = this.toRecordedRequest(session, request, receivedAtMs, isUnmatched);
+    const slot = session.recordedRequests.push(recordedRequest) - 1;
+    // A client that aborts mid-body leaves nothing to answer; its request stays logged, body empty.
+    void text(request).then(
+      (body) => {
+        session.recordedRequests[slot] = { ...recordedRequest, body };
+        this.answer(response, scriptedResponse ?? unmatchedResponse);
+      },
+      () => undefined,
+    );
+  }
+
+  /**
+   * Finds the request's route and takes its next response.
+   *
+   * @param session - the server's state; the route's used count moves on when a response is taken.
+   * @param request - the request to route.
+   * @returns the scripted response, or `undefined` when no route matches, its queue is spent, or its
+   *   action is one this adapter does not answer yet.
+   */
+  private takeScriptedResponse(
+    session: IScriptedServerSession,
+    request: IncomingMessage,
+  ): IScriptedResponse | undefined {
+    const path = this.splitRequestTarget(request)[0];
+    const routeIndex = session.routes.findIndex(
+      (route) => route.method.toUpperCase() === request.method && route.path === path,
+    );
+    const route = session.routes[routeIndex];
+    if (route === undefined) {
+      return undefined;
+    }
+    const usedCount = session.usedResponseCounts[routeIndex] ?? 0;
+    const scriptedResponse = route.responses[usedCount];
+    if (scriptedResponse === undefined) {
+      return undefined;
+    }
+    session.usedResponseCounts[routeIndex] = usedCount + 1;
+    return answeredActions.includes(scriptedResponse.action) ? scriptedResponse : undefined;
+  }
+
+  /**
+   * Builds a request's log entry, with an empty body until the body has been read.
+   *
+   * @param session - the server's state, for the connection index.
+   * @param request - the request.
+   * @param receivedAtMs - its arrival stamp.
+   * @param isUnmatched - whether it is answered 599.
+   * @returns the log entry.
+   */
+  private toRecordedRequest(
+    session: IScriptedServerSession,
+    request: IncomingMessage,
+    receivedAtMs: number,
+    isUnmatched: boolean,
+  ): IRecordedRequest {
+    const [path, rawQuery] = this.splitRequestTarget(request);
+    const headers: Record<string, string> = {};
+    for (const [name, values] of Object.entries(request.headersDistinct)) {
+      headers[name] = (values ?? []).join(', ');
+    }
+    return {
+      method: request.method ?? '',
+      path,
+      rawQuery,
+      body: '',
+      headers,
+      receivedAtMs,
+      connectionIndex: session.connectionIndexBySocket.get(request.socket) ?? -1,
+      isUnmatched,
+    };
+  }
+
+  /**
+   * Splits the request target at its first `?`, keeping both halves exactly as sent.
+   *
+   * @param request - the request.
+   * @returns the pathname and the raw query, which is empty when there is no `?`.
+   */
+  private splitRequestTarget(request: IncomingMessage): [string, string] {
+    const target = request.url ?? '';
+    const queryStart = target.indexOf('?');
+    if (queryStart === -1) {
+      return [target, ''];
+    }
+    return [target.slice(0, queryStart), target.slice(queryStart + 1)];
+  }
+
+  /**
+   * Answers with a scripted response, at once or, for `delayHeaders`, after `delayMs`.
+   *
+   * @param response - where the answer goes.
+   * @param scriptedResponse - a `respond` or `delayHeaders` action.
+   */
+  private answer(response: ServerResponse, scriptedResponse: IScriptedResponse): void {
+    if (scriptedResponse.action === ScriptedAction.delayHeaders) {
+      setTimeout(() => {
+        this.writeResponse(response, scriptedResponse);
+      }, scriptedResponse.delayMs);
+      return;
+    }
+    this.writeResponse(response, scriptedResponse);
+  }
+
+  /**
+   * Writes the status, headers and body, with `connection: close`.
+   *
+   * @param response - where the answer goes.
+   * @param scriptedResponse - what to send. `rawBody` goes as written; `body` as JSON, with
+   *   `content-type: application/json` unless the scripted headers name a content type.
+   */
+  private writeResponse(response: ServerResponse, scriptedResponse: IScriptedResponse): void {
+    const headers: OutgoingHttpHeaders = { ...scriptedResponse.headers, connection: 'close' };
+    let payload = scriptedResponse.rawBody;
+    if (payload === undefined && scriptedResponse.body !== undefined) {
+      payload = JSON.stringify(scriptedResponse.body);
+      const namesContentType = Object.keys(headers).some(
+        (name) => name.toLowerCase() === 'content-type',
+      );
+      if (!namesContentType) {
+        headers['content-type'] = 'application/json';
+      }
+    }
+    // The loader requires `status` on `respond` and `delayHeaders`; 599 marks a hand-built route without one.
+    response.writeHead(scriptedResponse.status ?? unmatchedRequestStatus, headers).end(payload);
+  }
+
+  /**
+   * Closes the server.
+   *
+   * @param server - the server to close.
+   * @returns resolves once it has closed.
+   */
+  private closeServer(server: Server): Promise<void> {
+    return new Promise((resolve, reject) => {
+      server.close((error) => {
+        if (error === undefined) {
+          resolve();
+          return;
+        }
+        reject(error);
+      });
+    });
+  }
+}
