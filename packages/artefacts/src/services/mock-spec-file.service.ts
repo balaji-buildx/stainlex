@@ -1,5 +1,5 @@
 import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
-import { isRequestReadOnly, type ISpecDocument } from '@stainlex/openapi';
+import { isRequestReadOnly, type ISpecDocument, type SpecPointerService } from '@stainlex/openapi';
 import { bodilessHttpMethods } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
@@ -24,6 +24,11 @@ const mockSpecPath = 'scripts/mock-spec.json';
  * whatever the user's spec file was (P3), and JSON is the format Stainless's own bundled spec used.
  */
 export class MockSpecFileService {
+  /**
+   * @param specPointerService - reads and writes the path item a path's `$ref` points at.
+   */
+  constructor(private readonly specPointerService: SpecPointerService) {}
+
   /**
    * Builds the bundled spec file.
    *
@@ -60,8 +65,9 @@ export class MockSpecFileService {
    * @remarks
    * The SDK never sends such a body (T14, `Method/RequestBodyNotSupported`), and Prism refuses a
    * request without one that the spec marks `required` with 422 "Body parameter is required"
-   * (checked against Prism 5, 2026-11-06), so the mock follows the SDK. A path item that is a `$ref`
-   * is left as written. Stainless's equivalent is UNCONFIRMED.
+   * (checked against Prism 5, 2026-11-06), so the mock follows the SDK. A path item that is a local
+   * `$ref` keeps it, and the path item it points at loses those bodies in its place (D5 review M5).
+   * Stainless's equivalent is UNCONFIRMED.
    */
   private dropBodilessRequestBodies(document: JsonValue): JsonValue {
     if (!isJsonObject(document) || !isJsonObject(document.paths)) {
@@ -73,10 +79,28 @@ export class MockSpecFileService {
         isJsonObject(pathItem) ? this.dropOperationBodies(pathItem) : pathItem,
       ]),
     );
-    return { ...document, paths };
+    const referencedPointers = Object.values(document.paths).flatMap((pathItem) =>
+      isJsonObject(pathItem) && typeof pathItem.$ref === 'string' && pathItem.$ref.startsWith('#/')
+        ? [pathItem.$ref.slice(1)]
+        : [],
+    );
+    return [...new Set(referencedPointers)].reduce<IJsonObject>(
+      (copy, pointer) => {
+        const target = this.specPointerService.readAt(copy, pointer);
+        return isJsonObject(target)
+          ? this.specPointerService.writeAt(copy, pointer, this.dropOperationBodies(target))
+          : copy;
+      },
+      { ...document, paths },
+    );
   }
 
-  /** Copies a path item with no `requestBody` on its `GET` and `HEAD` operations. */
+  /**
+   * Copies a path item with no `requestBody` on its `GET` and `HEAD` operations.
+   *
+   * @param pathItem - the path item, as the spec writes it.
+   * @returns the copy; its other operations and keys are kept as written, in place.
+   */
   private dropOperationBodies(pathItem: IJsonObject): IJsonObject {
     const operations = bodilessHttpMethods.flatMap((httpMethod): Array<[string, IJsonObject]> => {
       const operation = pathItem[httpMethod];
