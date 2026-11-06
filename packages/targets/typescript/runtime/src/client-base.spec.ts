@@ -433,6 +433,17 @@ describe('BaseStainlexClient raw bodies (F15, AN-M2b 8)', () => {
     ]);
   });
 
+  it("the method's Content-Type wins over the type a buffered body carries (MB-3)", async () => {
+    const server = scriptServer();
+    const body = new Response('%PDF', { headers: { 'content-type': 'text/plain' } });
+
+    await settle(
+      buildClient(server.fetch).post('/upload', { body, headers: { 'Content-Type': 'application/pdf' } }),
+    );
+
+    expect(server.requests[0]?.headers.get('content-type')).toBe('application/pdf');
+  });
+
   it('a Response binary body is buffered once and replayed', async () => {
     const server = scriptServer({ status: 503 });
 

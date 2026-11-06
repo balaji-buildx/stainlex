@@ -67,6 +67,16 @@ describe('defaultParseResponse with __binaryResponse (AN-M2b 7)', () => {
     expect(parsed.bodyUsed).toBe(false);
   });
 
+  it('a 204 with __binaryResponse gives nothing, as without it', async () => {
+    const props: APIResponseProps = {
+      response: new Response(null, { status: 204 }),
+      options: { method: 'get', path: '/x', __binaryResponse: true },
+      controller: new AbortController(),
+    };
+
+    expect(await defaultParseResponse<Response>(client, props)).toBeUndefined();
+  });
+
   it('a text/plain body parses to a string', async () => {
     const props: APIResponseProps = {
       response: new Response('plain words', { headers: { 'content-type': 'text/plain' } }),

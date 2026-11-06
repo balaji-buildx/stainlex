@@ -38,7 +38,11 @@ export const multipartArrayFormat: MultipartArrayFormat =
 /** The name a file gets when nothing it was given or built from names it (M2-Q19). */
 const fallbackFileName = 'unknown_file';
 
-/** The media type a file gets when nothing it was given or built from types it (M2-Q19). */
+/**
+ * The media type a file gets when nothing it was given or built from types it: the task 68 pin
+ * (M2-Q19). The Anthropic SDK sets no type of its own here (AN-M2b 1), so Stainless's choice is
+ * UNCONFIRMED.
+ */
 const fallbackFileType = 'application/octet-stream';
 
 /** One part of a form: the name it is sent under, and its text or its file. */
