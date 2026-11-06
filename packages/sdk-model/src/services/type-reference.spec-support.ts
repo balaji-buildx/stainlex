@@ -36,6 +36,7 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
     schemaDiagnosticService,
     new TargetAttributeService(),
     namingOverrideExtensionService,
+    openapiModule.referenceResolverService,
   );
   const objectConstraintService = new ObjectConstraintService(
     openapiModule.referenceResolverService,

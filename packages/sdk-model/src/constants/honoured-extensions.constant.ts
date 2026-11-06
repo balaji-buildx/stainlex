@@ -39,6 +39,13 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  *   params type, the name names nothing, so `MethodBindingService` reports it not honoured. Its
  *   `false` form stays not honoured. It reads `x-stainless-only` on the media types of an
  *   operation's success response too.
+ * - M2a task 9 (F6, F7, F8; D73, D82) widens the skip, model-skip, model-only and deprecation
+ *   readings: to a component schema every use of which is a property or a union variant, directly
+ *   or as its lone `allOf` entry (F-3); to a parameter's own schema, except a path parameter's
+ *   deprecation and its skip that leaves typescript out; to `x-stainless-skip: true` on an `allOf`
+ *   entry of a schema that is no declared model, which skips the schema it composes (ruling 9-a);
+ *   and to a request body's own skip (F-5). A component also used anywhere else (a response root,
+ *   an array item, a request body, a parameter) stays not honoured there.
  */
 export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-any', scope: HonouredExtensionScope.anywhere },

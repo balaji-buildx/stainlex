@@ -1,3 +1,4 @@
+import type { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
 import type { IExtensionSite } from './i-extension-site.js';
 
 /**
@@ -23,4 +24,18 @@ export interface IExtensionWalk {
    * at or beneath one, outside its override, is never read by generation. A lookup only.
    */
   overriddenPointers: Set<string>;
+  /**
+   * The kind of every node that uses a component schema, by the component's `$ref` (such as
+   * `'#/components/schemas/X'` to `[property, unionVariant]`): the node holding the `$ref`, or, for a
+   * lone `allOf` entry, the schema whose one entry it is (M2a task 9). A component's skip and
+   * deprecation are read only where every use is one the SDK model reads them for. A lookup only.
+   */
+  useReferences: Map<string, SpecNodeKind[]>;
+  /**
+   * The pointer of every schema that holds an `allOf`, to its kind: what an `allOf` entry's
+   * `x-stainless-skip: true` skips (ruling 9-a). A lookup only.
+   */
+  allOfOwnerKinds: Map<string, SpecNodeKind>;
+  /** The pointer of every path parameter's own schema, whose skip naming typescript is not read. A lookup only. */
+  pathParameterSchemaPointers: Set<string>;
 }

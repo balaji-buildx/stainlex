@@ -1,5 +1,5 @@
 import { type IConfigModule, KeyPathService } from '@stainlex/config';
-import type { IOpenapiModule } from '@stainlex/openapi';
+import type { IOpenapiModule, ReferenceResolverService } from '@stainlex/openapi';
 
 import type { ISchemaReaderServices } from './interfaces/i-schema-reader-services.js';
 import type { ITypeReferenceParts } from './interfaces/i-type-reference-parts.js';
@@ -40,6 +40,7 @@ export function createSchemaModelServices(
     schemaDiagnosticService,
     targetAttributeService,
     modelNamingService,
+    referenceResolverService,
   );
   const { schemaExtensionService, namingOverrideExtensionService, propertyExtensionService } =
     readers;
@@ -127,12 +128,14 @@ function createTypeReferenceService(
  * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
  * @param targetAttributeService - resolves the targets a schema is excluded from.
  * @param modelNamingService - names union variants.
+ * @param referenceResolverService - looks up the component schema a use `$ref`s.
  * @returns the schema, union and property readers.
  */
 function createSchemaReaders(
   schemaDiagnosticService: SchemaDiagnosticService,
   targetAttributeService: TargetAttributeService,
   modelNamingService: ModelNamingService,
+  referenceResolverService: ReferenceResolverService,
 ): ISchemaReaderServices {
   const namingOverrideExtensionService = new NamingOverrideExtensionService(
     schemaDiagnosticService,
@@ -141,6 +144,7 @@ function createSchemaReaders(
     schemaDiagnosticService,
     targetAttributeService,
     namingOverrideExtensionService,
+    referenceResolverService,
   );
   return {
     schemaExtensionService,

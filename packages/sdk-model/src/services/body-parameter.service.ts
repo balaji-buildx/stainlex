@@ -116,10 +116,11 @@ export class BodyParameterService {
     const bodyParameterName = configuredName ?? fallbackBodyParameterName;
     const schemaLocation = requestBody.schemaLocation;
     const type = this.typeReferenceService.buildTypeReference(bodySchema, context, schemaLocation);
+    const specPointer = this.specPointerService.format(schemaLocation);
     const parameter: IParameterModel = {
       wireName: bodyParameterName,
       name: bodyParameterName,
-      specPointer: this.specPointerService.format(schemaLocation),
+      specPointer,
       location: ParameterLocation.body,
       type: this.completePropertylessObject(
         type,
@@ -133,7 +134,12 @@ export class BodyParameterService {
       isDefaultSent: false,
       paginationPurpose: null,
       deprecation: null,
-      excludedTargets: [],
+      excludedTargets: this.propertyExtensionService.resolveBodyExcludedTargets(
+        bodySchema,
+        specPointer,
+        context,
+        [],
+      ),
     };
     return {
       parameters: [parameter],
@@ -204,11 +210,8 @@ export class BodyParameterService {
         objectConstraints: null,
       };
     }
-    this.propertyExtensionService.reportUncarriedTerraform(
-      body.properties,
-      this.specPointerService.format(requestBody.schemaLocation),
-      context,
-    );
+    const bodyPointer = this.specPointerService.format(requestBody.schemaLocation);
+    this.propertyExtensionService.reportUncarriedTerraform(body.properties, bodyPointer, context);
     const parameters = body.properties.map((property) => ({
       wireName: property.wireName,
       name: property.wireName,
@@ -223,7 +226,12 @@ export class BodyParameterService {
       isDefaultSent: false,
       paginationPurpose: property.paginationPurpose,
       deprecation: property.deprecation,
-      excludedTargets: property.excludedTargets,
+      excludedTargets: this.propertyExtensionService.resolveBodyExcludedTargets(
+        written,
+        bodyPointer,
+        context,
+        property.excludedTargets,
+      ),
     }));
     return {
       parameters,

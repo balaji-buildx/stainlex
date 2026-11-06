@@ -196,6 +196,13 @@ working. The mock spec drops the same
 bodies ([F35](f35-tests-and-mock-server.md)). Whether Stainless also drops the body, and how it treats a
 `HEAD`, is UNCONFIRMED.
 
+**2026-11-06 (M2a task 9; D73, D82): a parameter's schema and a request body's schema.** A path,
+query, header or cookie parameter now carries its own schema's `x-stainless-skip` (and model skip and
+only) and its deprecation, and those of the undeclared component it `$ref`s; TypeScript leaves an
+excluded parameter out of the params type and tags a deprecated one. A path parameter is never left out
+of TypeScript or tagged: its skip naming typescript and its deprecation stay `Config/NotYetHonoured`. A request body's own schema's
+skip is united into each body field, or into the whole-body parameter (F-5, UNCONFIRMED).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F4](f04-diagnostics.md),

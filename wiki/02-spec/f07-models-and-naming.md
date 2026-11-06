@@ -288,6 +288,15 @@ observed as `interface X extends Model`, so `interface OnlyCard extends Card {}`
 candidate. An `anyOf` of a model and `null` stays `Card | null`. Two declared models whose aliases lead
 back to each other are refused as `aliasCycle`, owner F21 (M2).
 
+**2026-11-06 (M2a task 9; D73, D82): referenced skips and deprecations.** A property or union variant
+that `$ref`s a component schema that is no declared model, directly or as its lone `allOf` entry, takes
+the component's `x-stainless-skip` (and model skip and only) and its deprecation, as
+[F8](f08-openapi-extensions.md) records; a declared model still carries its own, so a union member that
+names one writes no tag (Cloudflare's `SettingsAPI.Mirage`). An `allOf` entry with
+`x-stainless-skip: true` excludes the property or variant using that composition from every target
+(ruling 9-a): Cloudflare's `ServiceToken` has no `created_at`, `updated_at` or `last_seen_at`, while
+`expires_at`, a direct `$ref` to the same timestamp, is kept.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F3](f03-editions.md), [F5](f05-openapi-transforms.md)

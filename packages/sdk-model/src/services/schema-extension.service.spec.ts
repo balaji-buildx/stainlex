@@ -404,3 +404,60 @@ describe('SchemaExtensionService: x-stainless-naming on schemas (F7, F8; erratum
     ]);
   });
 });
+
+/** A `blocks.create` body whose properties reach components by `$ref` (M2a task 9). */
+const referencedBodySpec = `openapi: 3.0.3
+info: { title: Referenced, version: 1.0.0 }
+paths:
+  /blocks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              x-stainless-skip: [ruby]
+              properties:
+                region:
+                  allOf: [{ $ref: '#/components/schemas/GoRegion' }]
+                  x-stainless-skip: [python]
+                flag: { $ref: '#/components/schemas/Flag' }
+                start: { $ref: '#/components/schemas/StartEvent' }
+      responses: { '200': { description: OK. } }
+components:
+  schemas:
+    GoRegion: { type: string, x-stainless-model-only: [go] }
+    Flag: { type: boolean, deprecated: true, x-stainless-deprecation-message: Gone. }
+    StartEvent:
+      type: object
+      deprecated: true
+      x-stainless-deprecation-message: Model.
+      properties: { type: { type: string } }
+`;
+
+describe('SchemaExtensionService.readUseExtensions (M2a task 9; F7, F8)', () => {
+  it("unites the use's and the component's excluded targets, each resolved alone, with no Unsupported/SkipAndOnly", async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(referencedBodySpec, blocksConfig);
+    const region = findCreate(model).parameters.find(({ wireName }) => wireName === 'region');
+
+    expect(region?.excludedTargets).toEqual(
+      expect.arrayContaining(['typescript', 'python', 'ruby']),
+    );
+    expect(region?.excludedTargets).not.toContain('go');
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/SkipAndOnly');
+  });
+
+  it('applies an undeclared component deprecation to the property, and stops at a declared model', async () => {
+    const { model } = await buildInlineSdkModel(referencedBodySpec, blocksConfig);
+    const { parameters } = findCreate(model);
+
+    expect(parameters.find(({ wireName }) => wireName === 'flag')?.deprecation).toEqual({
+      defaultMessage: 'Gone.',
+      byTarget: [],
+    });
+    expect(parameters.find(({ wireName }) => wireName === 'flag')?.excludedTargets).toEqual([
+      'ruby',
+    ]);
+    expect(parameters.find(({ wireName }) => wireName === 'start')?.deprecation).toBeNull();
+  });
+});

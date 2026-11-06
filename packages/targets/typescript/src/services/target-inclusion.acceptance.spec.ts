@@ -11,6 +11,10 @@ import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import {
+  buildReferencedExtensions,
+  findWidgetProperty,
+} from './referenced-extensions.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -419,5 +423,59 @@ describe('one target-inclusion rule on every placement (D47, F6, F7)', () => {
     expect(diagnostics.find(({ code }) => code === 'Unsupported/SkipAndOnly')?.message).toBe(
       'resources.widgets.models.widget and its schema together set both skip and only, so only skip applies.',
     );
+  });
+});
+
+describe('skip on referenced components, allOf entries and parameter schemas (M2a task 9; F7, F8)', () => {
+  it('a property $ref to a component with x-stainless-skip [terraform] raises no NotYetHonoured and changes no TypeScript', async () => {
+    const { model, files, diagnostics } = await buildReferencedExtensions();
+    const widgets = contentOf(files, widgetsPath);
+
+    expect(findWidgetProperty(model, 'targets')?.excludedTargets).toEqual(['terraform']);
+    expect(widgets).toContain('  targets?: Array<string>;');
+    expect(widgets).toContain('  action?: Widget.AlwaysUseHttps | Widget.Mirage;');
+    expect(codesOf(diagnostics)).not.toContain('Config/NotYetHonoured');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it("x-stainless-skip: true on a $ref'd integer component omits the property from the interface and the test value", async () => {
+    const { model, files } = await buildReferencedExtensions();
+
+    expect(findWidgetProperty(model, 'app_count')?.excludedTargets).toContain('typescript');
+    expect(contentOf(files, widgetsPath)).not.toContain('app_count');
+    expect(contentOf(files, widgetsTestPath)).not.toContain('app_count');
+    expect(contentOf(files, widgetsTestPath)).toContain(
+      "await client.widgets.create({ name: 'name' });",
+    );
+  });
+
+  it("own only [go, typescript] beside a component's only [go] excludes typescript", async () => {
+    const { model, files } = await buildReferencedExtensions();
+
+    expect(findWidgetProperty(model, 'region')?.excludedTargets).toContain('typescript');
+    expect(findWidgetProperty(model, 'region')?.excludedTargets).not.toContain('go');
+    expect(contentOf(files, widgetsPath)).not.toContain('region');
+  });
+
+  it('an allOf entry with x-stainless-skip: true leaves the property using that composition out of the written type (ruling 9-a)', async () => {
+    const { model, files } = await buildReferencedExtensions();
+    const widgets = contentOf(files, widgetsPath);
+
+    expect(findWidgetProperty(model, 'created_at')?.excludedTargets).toContain('typescript');
+    expect(findWidgetProperty(model, 'last_seen_at')?.excludedTargets).toContain('typescript');
+    expect(widgets).not.toContain('created_at');
+    expect(widgets).not.toContain('last_seen_at');
+    expect(widgets).toContain('  expires_at?: string;');
+  });
+
+  it('a query parameter whose schema has x-stainless-skip [typescript] is left out of the params type', async () => {
+    const { model, files } = await buildReferencedExtensions();
+    const retrieve = model.resources[0]?.methods.find(({ name }) => name === 'retrieve');
+
+    expect(
+      retrieve?.parameters.find(({ wireName }) => wireName === 'legacy')?.excludedTargets,
+    ).toEqual(['typescript']);
+    expect(contentOf(files, widgetsPath)).toContain('verbose?: boolean;');
+    expect(contentOf(files, widgetsPath)).not.toContain('legacy');
   });
 });

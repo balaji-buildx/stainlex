@@ -32,6 +32,9 @@ const emptyWalk: IExtensionWalk = {
   parameterSchemaReferences: new Set(),
   successResponsePointers: new Set(),
   overriddenPointers: new Set(),
+  useReferences: new Map(),
+  allOfOwnerKinds: new Map(),
+  pathParameterSchemaPointers: new Set(),
 };
 
 /** Builds the site of `x-stainless-skip` on a node of the given kind and pointer. */
@@ -48,7 +51,7 @@ function buildSite(kind: SpecNodeKind, segments: readonly string[]): IExtensionS
 }
 
 describe('ExtensionScopeService.isWithinScope', () => {
-  it('a property site is within targetInclusionPlacement; a parameter schema is not', () => {
+  it("a property site is within targetInclusionPlacement; a path parameter's schema skipped in typescript is not", () => {
     const property = buildSite(SpecNodeKind.property, [
       'components',
       'schemas',
@@ -70,7 +73,15 @@ describe('ExtensionScopeService.isWithinScope', () => {
       true,
     );
     expect(
-      extensionScopeService.isWithinScope(scope, parameterSchema, emptyWalk, noDeclaredModels),
+      extensionScopeService.isWithinScope(
+        scope,
+        parameterSchema,
+        { ...emptyWalk, pathParameterSchemaPointers: new Set([parameterSchema.nodePointer]) },
+        noDeclaredModels,
+      ),
     ).toBe(false);
+    expect(
+      extensionScopeService.isWithinScope(scope, parameterSchema, emptyWalk, noDeclaredModels),
+    ).toBe(true);
   });
 });

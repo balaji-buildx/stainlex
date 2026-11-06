@@ -11,6 +11,10 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import {
+  buildReferencedExtensions,
+  findWidgetProperty,
+} from './referenced-extensions.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -356,4 +360,54 @@ describe('deprecation on every placement (F6, F7, F8)', () => {
       expect(contentOf(files, widgetsPath)).not.toContain('@deprecated');
     },
   );
+});
+
+describe('deprecation on referenced components (M2a task 9; F7, F8)', () => {
+  it("a deprecated $ref'd component writes @deprecated <message> on the property; the property's own message wins", async () => {
+    const { model, files, diagnostics } = await buildReferencedExtensions();
+    const widgets = contentOf(files, widgetsPath);
+
+    expect(findWidgetProperty(model, 'advertised')?.deprecation).toEqual({
+      defaultMessage: 'Prefer the BGP prefixes API.',
+      byTarget: [],
+    });
+    expect(widgets).toMatch(
+      /@deprecated Prefer the BGP prefixes API\.\s+\*\/\s+advertised\?: boolean;/,
+    );
+    expect(findWidgetProperty(model, 'renamed')?.deprecation?.defaultMessage).toBe(
+      'Use the new flag.',
+    );
+    expect(widgets).toMatch(/@deprecated Use the new flag\.\s+\*\/\s+renamed\?: boolean;/);
+    expect(codesOf(diagnostics)).not.toContain('Config/NotYetHonoured');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it("a property whose schema is allOf [$ref DeprecatedFlag] carries the component's deprecation", async () => {
+    const { model, files } = await buildReferencedExtensions();
+
+    expect(findWidgetProperty(model, 'pending')?.deprecation?.defaultMessage).toBe(
+      'This field always reports false.',
+    );
+    expect(contentOf(files, widgetsPath)).toMatch(
+      /@deprecated This field always reports false\.\s+\*\/\s+pending\?: boolean;/,
+    );
+  });
+
+  it('a union variant $ref to a deprecated component carries its deprecation and writes no tag on the member', async () => {
+    const { model } = await buildReferencedExtensions();
+    const action = findWidgetProperty(model, 'action')?.type;
+
+    expect(action).toMatchObject({
+      kind: 'union',
+      variants: [{ deprecation: null }, { deprecation: 'Mirage is retired.' }],
+    });
+  });
+
+  it("a query parameter's deprecated schema writes @deprecated <message> on the params property", async () => {
+    const { files } = await buildReferencedExtensions();
+
+    expect(contentOf(files, widgetsPath)).toContain(
+      'export interface WidgetRetrieveParams {\n  verbose?: boolean;\n\n  /**\n   * @deprecated Use format.\n   */\n  mode?: string;\n}',
+    );
+  });
 });

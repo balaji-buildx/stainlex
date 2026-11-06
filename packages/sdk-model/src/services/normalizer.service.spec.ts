@@ -37,6 +37,7 @@ const schemaExtensionService = new SchemaExtensionService(
   schemaDiagnosticService,
   new TargetAttributeService(),
   namingOverrideExtensionService,
+  openapiModule.referenceResolverService,
 );
 const normalizerService = new NormalizerService({
   editionService: configModule.editionService,

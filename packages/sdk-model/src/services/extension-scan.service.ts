@@ -30,6 +30,9 @@ const stainlessExtensionPrefix = 'x-stainless-';
  * Each object is classified from where it sits (`specNodeChildren`), never by resolving a `$ref`.
  * The one exception is a component schema that a request body's media type points at, which holds
  * the `requestBodySchema` placement too, because that is how specs usually share a request body.
+ * The walk also records every node that uses a component schema by `$ref` (M2a task 9): a
+ * component's skip and deprecation are honoured only where every use is one the SDK model reads them
+ * for (`ExtensionScopeService`).
  *
  * Findings, per catalogued key:
  * 1. an `x-stainless-*` key nothing catalogues: `Config/UndocumentedKey`;
@@ -83,6 +86,9 @@ export class ExtensionScanService {
       parameterSchemaReferences: new Set(),
       successResponsePointers: new Set(),
       overriddenPointers: new Set(),
+      useReferences: new Map(),
+      allOfOwnerKinds: new Map(),
+      pathParameterSchemaPointers: new Set(),
     };
     this.collectSites(spec.bundledDocument, SpecNodeKind.root, [], walk);
     const writtenRoots = this.parts.specReachabilityService.listWrittenRoots(
@@ -159,13 +165,19 @@ export class ExtensionScanService {
   }
 
   /**
-   * Records the `$ref` a request body's or a parameter's schema is written as, and an operation's
-   * success response.
+   * Records the `$ref` a request body's or a parameter's schema is written as, an operation's
+   * success response, every use of a component schema, the kind of a schema holding an `allOf`,
+   * and a path parameter's own schema.
    */
   private recordReferences(owner: IExtensionNode, walk: IExtensionWalk): void {
     if (owner.kind === SpecNodeKind.operation) {
       this.recordSuccessResponse(owner, walk);
     }
+    const pointer = this.parts.specPointerService.format(owner.segments);
+    if (owner.kind === SpecNodeKind.parameter && owner.node.in === 'path') {
+      walk.pathParameterSchemaPointers.add(`${pointer}/schema`);
+    }
+    this.recordUses(owner, pointer, walk);
     const reference = owner.node.$ref;
     if (typeof reference !== 'string') {
       return;
@@ -175,6 +187,39 @@ export class ExtensionScanService {
     }
     if (owner.kind === SpecNodeKind.parameterSchema) {
       walk.parameterSchemaReferences.add(reference);
+    }
+  }
+
+  /**
+   * Records each component schema a node uses (M2a task 9): its own `$ref` under its kind, and its
+   * `allOf` entries' `$ref`s, a lone entry's under the node's kind (the entry stands for the node)
+   * and any other under `schema`. An `allOf` entry is recorded by the schema holding it, never by
+   * itself, because only that schema knows whether the entry is alone.
+   */
+  private recordUses(owner: IExtensionNode, pointer: string, walk: IExtensionWalk): void {
+    const { node, kind, segments } = owner;
+    const entries = isJsonArray(node.allOf) ? node.allOf : [];
+    if (entries.length > 0) {
+      walk.allOfOwnerKinds.set(pointer, kind);
+    }
+    const isAllOfEntry = kind === SpecNodeKind.schema && segments.at(-2) === 'allOf';
+    if (!isAllOfEntry) {
+      this.recordUse(node.$ref, kind, walk);
+    }
+    const entryKind = entries.length === 1 ? kind : SpecNodeKind.schema;
+    for (const entry of entries) {
+      this.recordUse(isJsonObject(entry) ? entry.$ref : undefined, entryKind, walk);
+    }
+  }
+
+  /** Records one use of the component a `$ref` names, if the value is a `$ref`. */
+  private recordUse(
+    reference: JsonValue | undefined,
+    kind: SpecNodeKind,
+    walk: IExtensionWalk,
+  ): void {
+    if (typeof reference === 'string') {
+      walk.useReferences.set(reference, [...(walk.useReferences.get(reference) ?? []), kind]);
     }
   }
 

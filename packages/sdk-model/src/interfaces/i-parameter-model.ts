@@ -65,13 +65,16 @@ export interface IParameterModel {
    */
   paginationPurpose: string | null;
   /**
-   * A body field's deprecation, as {@link IPropertyModel.deprecation}. `null` for every other
-   * parameter: a parameter's own `deprecated` is not read yet.
+   * Its deprecation, as {@link IPropertyModel.deprecation}: a body field's, or a path, query, header
+   * or cookie parameter's schema's (M2a task 9). `null` for a body sent whole; the Parameter
+   * Object's own `deprecated` is not read yet.
    */
   deprecation: IDeprecationModel | null;
   /**
-   * A body field's excluded targets, as {@link IPropertyModel.excludedTargets}. Empty for every other
-   * parameter: a parameter's own `x-stainless-skip` is not read.
+   * Its excluded targets, as {@link IPropertyModel.excludedTargets}: a body field's or a parameter
+   * schema's, united with what the request body's own schema excludes for a body field or a body
+   * sent whole (M2a task 9, F-5, UNCONFIRMED). A path parameter is never excluded from
+   * `typescript`: the extension scan reports that skip as not honoured.
    */
   excludedTargets: readonly string[];
 }

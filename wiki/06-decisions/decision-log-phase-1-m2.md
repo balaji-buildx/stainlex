@@ -239,6 +239,17 @@ Decided by the user on 2026-11-06, as recommended.
   `allOf` entry with `x-stainless-skip: true` is dropped, and a request-body skip applies per body field or
   to the whole-body parameter. Task 9's research step 9.0 (Cloudflare `cloudflare-typescript@6dbe1fc4`) may
   still overturn them.
+  - **2026-11-06, F-4 overturned (ruling 9-a).** Step 9.0 read `cloudflare/cloudflare-typescript` at
+    `6dbe1fc45b41f102e5edcd3630d6fd3e803552ce` (release v7.3.0). `access_created_at` and
+    `access_updated_at` are `allOf` of a `string` entry with `x-stainless-skip: true` and a `$ref` to
+    `access_timestamp`, and `access_service-tokens.last_seen_at` is the same shape written inline. In the
+    SDK, `ServiceToken`, `CustomPage` and the groups type have no `created_at`, `updated_at` or
+    `last_seen_at`, while `expires_at`, a plain `$ref` to the same timestamp, is present. So the entry is
+    not dropped from the composition: the skip removes the whole composed schema, and the property using
+    it is absent. Task 9 implements that (outside a declared model's own composition), keeps the list
+    form on an `allOf` entry not honoured, confirms
+    F-3 for a skip and a deprecation on a property and a lone `allOf` entry, and keeps F-5 UNCONFIRMED
+    (its only instance is a `terraform` skip). Evidence: `.superpowers/sdd/m2a-foundation-plan-tasks-v1/task-9-research.md`.
 - **PR-2**: an API key in a cookie, and cookie parameters, stay refused, owned by `F11 (phase 2)` and
   `F19 (phase 2)`.
 - **N1**: `core/pagination.ts` ships in every SDK, as AN does; `PagePromise` is exported only when

@@ -45,6 +45,7 @@ const schemaExtensionService = new SchemaExtensionService(
   schemaDiagnosticService,
   new TargetAttributeService(),
   namingOverrideExtensionService,
+  openapiModule.referenceResolverService,
 );
 const modelAttributeService = new ModelAttributeService(
   new TargetAttributeService(),

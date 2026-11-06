@@ -1,0 +1,15 @@
+# Skip and deprecation on referenced components, allOf entries and parameter schemas (M2a task 9).
+organization: { name: acme }
+environments: { production: https://api.acme.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY }
+resources:
+  widgets:
+    models:
+      widget: Widget
+    methods:
+      retrieve: get /widgets/{widget_id}
+      create: post /widgets
+targets:
+  typescript: { package_name: acme }

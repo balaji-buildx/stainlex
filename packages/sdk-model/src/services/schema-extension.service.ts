@@ -1,10 +1,15 @@
 import { isJsonArray, type JsonValue, languageNames } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { OpenApiSchemaNode } from '@stainlex/openapi';
+import type {
+  IOpenApiSchema,
+  OpenApiSchemaNode,
+  ReferenceResolverService,
+} from '@stainlex/openapi';
 
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeprecatableNode } from '../interfaces/i-deprecatable-node.js';
 import type { IDeprecationModel } from '../interfaces/i-deprecation-model.js';
+import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { ITargetInclusion } from '../interfaces/i-target-inclusion.js';
@@ -38,6 +43,13 @@ const skipExtensionNames = ['x-stainless-skip', 'x-stainless-model-skip'] as con
  *   schema, a property's and a union variant's. They resolve as a resource's `skip` and `only` do,
  *   in the config reference's language order with `node` read as `typescript`: `skip` wins over
  *   `only` (D47). A malformed extension is `Model/XStainlessInvalidSyntax` and ignored.
+ * - A use of a component schema (a property, a union variant or a parameter's own schema that `$ref`s
+ *   it, directly or as its lone `allOf` entry) takes the component's skip and deprecation too, unless
+ *   the component is a declared model, which carries its own (F-3, confirmed against Cloudflare's
+ *   `app_count`, `advertised` and `is_pending_reconnect`, task-9 research). The `$ref` is followed
+ *   one hop: a component that is itself a bare `$ref` passes nothing on, and the extension scan
+ *   reports the deeper one not honoured. An `allOf` entry with `x-stainless-skip: true` skips the
+ *   whole schema it composes (ruling 9-a, Cloudflare's `created_at` and `last_seen_at`).
  */
 export class SchemaExtensionService {
   /**
@@ -45,11 +57,13 @@ export class SchemaExtensionService {
    * @param targetAttributeService - resolves the targets a schema is excluded from.
    * @param namingOverrideExtensionService - reads a schema's naming overrides and hands them to the
    *   type that carries them.
+   * @param referenceResolverService - looks up the component schema a use `$ref`s.
    */
   constructor(
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly targetAttributeService: TargetAttributeService,
     private readonly namingOverrideExtensionService: NamingOverrideExtensionService,
+    private readonly referenceResolverService: ReferenceResolverService,
   ) {}
 
   /**
@@ -88,6 +102,8 @@ export class SchemaExtensionService {
    * @param node - the property's or variant's schema as written.
    * @param jsonPointer - where it is written, which locates the findings.
    * @param context - the spec and the collector.
+   * @param inheritedTargets - the targets already excluded by another carrier, united with the
+   *   schema's own (M2a task 9: a request body's, a use's); none by default.
    * @returns the targets, in the config reference's order; `Unsupported/SkipAndOnly` (Warning) is
    *   raised once when the schema sets both.
    */
@@ -95,14 +111,52 @@ export class SchemaExtensionService {
     node: OpenApiSchemaNode | undefined,
     jsonPointer: string,
     context: ISpecContext,
+    inheritedTargets: readonly string[] = [],
   ): string[] {
     return this.targetAttributeService.resolveExcludedTargets(
       this.readInclusion(node, jsonPointer, context),
-      [],
+      inheritedTargets,
       () => {
         this.reportSkipAndOnly(jsonPointer, context);
       },
     );
+  }
+
+  /**
+   * Reads the deprecation and the excluded targets of a use of a schema: a property, a union variant
+   * or a parameter's own schema (M2a task 9; F-3, ruling 9-a).
+   *
+   * @param written - the use's schema as written.
+   * @param jsonPointer - where it is written.
+   * @param context - the schema context, whose declared models stop the `$ref`.
+   * @returns the deprecation, the use's own else the component's; and the excluded targets, the
+   *   use's and the component's each resolved alone and then united, so an `only` on one never widens
+   *   the other (both UNCONFIRMED: no Cloudflare instance), each widened to every target by an
+   *   `allOf` entry with `x-stainless-skip: true`.
+   */
+  readUseExtensions(
+    written: OpenApiSchemaNode | undefined,
+    jsonPointer: string,
+    context: ISchemaContext,
+  ): Pick<IPropertyModel, 'deprecation' | 'excludedTargets'> {
+    const schema = typeof written === 'object' ? written : undefined;
+    const ownTargets = this.resolveComposedTargets(schema, jsonPointer, context, []);
+    const ownDeprecation = this.readDeprecation(schema, jsonPointer, context);
+    const reference = schema?.$ref ?? this.readLoneEntryReference(schema);
+    const component = this.findUndeclaredComponent(reference, context);
+    if (reference === undefined || component === null) {
+      return { deprecation: ownDeprecation, excludedTargets: ownTargets };
+    }
+    const componentPointer = reference.slice('#'.length);
+    return {
+      deprecation: ownDeprecation ?? this.readDeprecation(component, componentPointer, context),
+      excludedTargets: this.resolveComposedTargets(
+        component,
+        componentPointer,
+        context,
+        ownTargets,
+      ),
+    };
   }
 
   /**
@@ -216,6 +270,45 @@ export class SchemaExtensionService {
       named.kind === TypeReferenceKind.object
       ? { ...named, hasArraySuffix }
       : named;
+  }
+
+  /**
+   * Resolves a schema's excluded targets, united with those already excluded, every target when an
+   * `allOf` entry carries `x-stainless-skip: true` (ruling 9-a; its list form is not read).
+   */
+  private resolveComposedTargets(
+    schema: IOpenApiSchema | undefined,
+    jsonPointer: string,
+    context: ISpecContext,
+    inheritedTargets: readonly string[],
+  ): string[] {
+    const isSkippedByEntry = (schema?.allOf ?? []).some(
+      (entry) => typeof entry === 'object' && entry['x-stainless-skip'] === true,
+    );
+    return this.resolveExcludedTargets(schema, jsonPointer, context, [
+      ...inheritedTargets,
+      ...(isSkippedByEntry ? this.targetAttributeService.listTargets() : []),
+    ]);
+  }
+
+  /**
+   * Looks up the component a use `$ref`s, unless it is a declared model, which carries its own
+   * extensions (F-3: stop at a declared model).
+   */
+  private findUndeclaredComponent(
+    reference: string | undefined,
+    context: ISchemaContext,
+  ): IOpenApiSchema | null {
+    return reference === undefined || context.modelNamesByReference.has(reference)
+      ? null
+      : this.referenceResolverService.lookUp(context.spec, reference);
+  }
+
+  /** Reads the `$ref` of a schema's lone `allOf` entry, which stands for the schema (F-3). */
+  private readLoneEntryReference(schema: IOpenApiSchema | undefined): string | undefined {
+    const entries = schema?.allOf ?? [];
+    const entry = entries.length === 1 ? entries[0] : undefined;
+    return typeof entry === 'object' ? entry.$ref : undefined;
   }
 
   /** Reads a `true`-or-language-list skip extension; `false` and an absent value are unset. */

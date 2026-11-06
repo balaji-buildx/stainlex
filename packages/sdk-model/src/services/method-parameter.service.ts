@@ -306,8 +306,6 @@ export class MethodParameterService {
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
-        deprecation: null,
-        excludedTargets: [],
         ...extensions,
         defaultValue: this.checkSentDefault(
           type,

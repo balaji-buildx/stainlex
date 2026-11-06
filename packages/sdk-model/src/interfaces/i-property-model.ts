@@ -33,14 +33,17 @@ export interface IPropertyModel {
   paginationPurpose: string | null;
   /**
    * Its deprecation, from the schema's `deprecated` and `x-stainless-deprecation-message`, or `null`
-   * when it is not deprecated. A property written as a `$ref` is not deprecated by the model it
-   * names (F8).
+   * when it is not deprecated. A property written as a `$ref` (or a lone `allOf` entry) to a
+   * component that is no declared model takes the component's when it has none of its own (M2a task
+   * 9, F-3); one naming a declared model is not deprecated by it (F8).
    */
   deprecation: IDeprecationModel | null;
   /**
    * The targets it is excluded from, by its schema's `x-stainless-skip`, `x-stainless-model-skip` and
    * `x-stainless-model-only`, in the config reference's order with `node` read as `typescript`;
-   * empty when it is written for every target. A writer omits it from its types and test values.
+   * empty when it is written for every target. A `$ref`'d undeclared component's are united in
+   * (F-3), and an `allOf` entry with `x-stainless-skip: true` excludes it from every target (ruling
+   * 9-a). A writer omits it from its types and test values.
    */
   excludedTargets: readonly string[];
   /** What its Terraform extensions say, or `null` when it has none (D31: carried only). */

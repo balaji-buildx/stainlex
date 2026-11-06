@@ -123,6 +123,24 @@ Related facts the design cites: the `User-Agent` is the class's own name plus `/
 (`client.ts:502-504`, a plan said `:502-503`); `defaultQuery` merges as path query, then default query, then call
 query (`client.ts:530-533`).
 
+## Skip and deprecation on referenced components (2026-11-06, M2a task 9)
+
+Read from `cloudflare/cloudflare-typescript` at `6dbe1fc4` (release v7.3.0) against the pinned Cloudflare
+spec, matched by schema name (the two were not proven to be the same spec revision). Behaviour is
+paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| CF-T9-1 | A property that `$ref`s an integer component with `x-stainless-skip: true` (`access_app_count-2`) is absent: `CustomPage` and `CustomPageWithoutHTML` have no `app_count` | `src/resources/zero-trust/access/custom-pages.ts` |
+| CF-T9-2 | An `allOf` of a `string` entry with `x-stainless-skip: true` and a `$ref` to a timestamp removes the whole property: no `created_at`, `updated_at` or `last_seen_at` on `ServiceToken`; `expires_at`, a plain `$ref` to the timestamp, is kept | `src/resources/zero-trust/access/service-tokens.ts:284-318` |
+| CF-T9-3 | A property that `$ref`s a deprecated component carries `@deprecated` with the component's message (`advertised`, `advertised_modified_at`, `on_demand_enabled`, `on_demand_locked`) | `src/resources/addressing/prefixes/prefixes.ts:210-280` |
+| CF-T9-4 | A property whose schema is a lone `allOf` entry `$ref`ing a deprecated component carries its message (`is_pending_reconnect`) | `src/resources/zero-trust/tunnels/cloudflared/connections.ts:138-142` |
+| CF-T9-5 | A union member naming a deprecated declared model carries no tag; the model's interface does (`Mirage`, `ResponseBuffering`) | `src/resources/page-rules/page-rules.ts:176,182`; `src/resources/zones/settings.ts:762-767, 1073-1077` |
+| CF-T9-6 | A `["terraform"]` skip on a property's component, a union variant's component or a request-body schema changes nothing in TypeScript (`targets`, the `actions` variants, the secrets-store create body) | `src/resources/page-rules/page-rules.ts:154-218`; `src/resources/secrets-store/stores/secrets.ts:50-61, 442-472` |
+
+Not observed: a use's own deprecation beside a deprecated component, a `typescript`-naming or `true` skip
+on a union variant or a request-body schema, and an `only` list on either side (all UNCONFIRMED).
+
 ## Related
 
 - [OpenAPI extensions](openapi-extensions.md), [resources and models](config-reference-resources.md) and

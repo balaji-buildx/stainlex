@@ -1,0 +1,100 @@
+openapi: 3.0.3
+info:
+  title: Referenced extensions API
+  version: 1.0.0
+paths:
+  /widgets/{widget_id}:
+    get:
+      operationId: retrieveWidget
+      parameters:
+        - name: widget_id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: legacy
+          in: query
+          schema: { type: boolean, x-stainless-skip: [typescript] }
+        - name: verbose
+          in: query
+          schema: { type: boolean }
+        - name: mode
+          in: query
+          schema: { type: string, deprecated: true, x-stainless-deprecation-message: Use format. }
+      responses:
+        '200':
+          description: The widget.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Widget' } } }
+  /widgets:
+    post:
+      operationId: createWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, app_count]
+              properties:
+                name: { type: string }
+                app_count: { $ref: '#/components/schemas/AppCount' }
+      responses:
+        '200':
+          description: The widget.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Widget' } } }
+components:
+  schemas:
+    Widget:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        app_count: { $ref: '#/components/schemas/AppCount' }
+        advertised: { $ref: '#/components/schemas/Advertised' }
+        renamed:
+          allOf: [{ $ref: '#/components/schemas/Advertised' }]
+          deprecated: true
+          x-stainless-deprecation-message: Use the new flag.
+        pending:
+          allOf: [{ $ref: '#/components/schemas/PendingReconnect' }]
+        created_at: { $ref: '#/components/schemas/CreatedAt' }
+        last_seen_at:
+          allOf:
+            - { type: string, x-stainless-skip: true }
+            - { $ref: '#/components/schemas/Timestamp' }
+        expires_at: { $ref: '#/components/schemas/Timestamp' }
+        targets: { $ref: '#/components/schemas/Targets' }
+        region:
+          allOf: [{ $ref: '#/components/schemas/GoRegion' }]
+          x-stainless-model-only: [go, typescript]
+        action:
+          anyOf:
+            - { $ref: '#/components/schemas/AlwaysUseHttps' }
+            - { $ref: '#/components/schemas/Mirage' }
+    AppCount: { type: integer, x-stainless-skip: true }
+    Advertised:
+      type: boolean
+      deprecated: true
+      x-stainless-deprecation-message: Prefer the BGP prefixes API.
+    PendingReconnect:
+      type: boolean
+      deprecated: true
+      x-stainless-deprecation-message: This field always reports false.
+    Timestamp: { type: string, format: date-time }
+    CreatedAt:
+      allOf:
+        - { type: string, x-stainless-skip: true }
+        - { $ref: '#/components/schemas/Timestamp' }
+    Targets:
+      type: array
+      x-stainless-skip: [terraform]
+      items: { type: string }
+    GoRegion: { type: string, x-stainless-model-only: [go] }
+    AlwaysUseHttps:
+      type: object
+      x-stainless-skip: [terraform]
+      properties: { value: { type: string } }
+    Mirage:
+      type: object
+      deprecated: true
+      x-stainless-deprecation-message: Mirage is retired.
+      properties: { enabled: { type: boolean } }

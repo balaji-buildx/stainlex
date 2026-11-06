@@ -199,6 +199,11 @@ export class UnionModelService {
         fix: `Add the ${discriminatorProperty} property to the variant.`,
       });
     }
+    const use = this.schemaExtensionService.readUseExtensions(
+      variant.written,
+      variant.jsonPointer,
+      context,
+    );
     return {
       name: this.resolveName(variant, context),
       type: variant.type,
@@ -207,16 +212,8 @@ export class UnionModelService {
           ? null
           : this.resolveDiscriminatorValue(schema, variant, discriminatorProperty),
       reference: variant.modelName === null ? (this.readReference(variant) ?? null) : null,
-      deprecation: this.schemaExtensionService.readDeprecationMessage(
-        typeof variant.written === 'boolean' ? undefined : variant.written,
-        variant.jsonPointer,
-        context,
-      ),
-      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
-        variant.written,
-        variant.jsonPointer,
-        context,
-      ),
+      deprecation: use.deprecation?.defaultMessage ?? null,
+      excludedTargets: use.excludedTargets,
       namingOverrides: this.namingOverrideExtensionService.readVariantNamingOverrides(
         variant.type,
         variant.written,

@@ -1,5 +1,10 @@
+import { isJsonArray, type JsonValue } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
+import {
+  nodeTargetSynonyms,
+  typescriptTarget,
+} from '../constants/node-target-synonyms.constant.js';
 import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
 import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
 import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
@@ -17,12 +22,30 @@ const targetInclusionSiteKinds: readonly SpecNodeKind[] = [
   SpecNodeKind.unionVariant,
 ];
 
-/** The nodes, beside a declared model's schema, whose deprecation the SDK model reads (F6, F8). */
+/**
+ * The nodes, beside a declared model's schema, whose deprecation the SDK model reads (F6, F8): a
+ * parameter's own schema too, unless it is a path parameter's (M2a task 9, pending row 25).
+ */
 const deprecationSiteKinds: readonly SpecNodeKind[] = [
   SpecNodeKind.operation,
   SpecNodeKind.property,
   SpecNodeKind.unionVariant,
+  SpecNodeKind.parameterSchema,
 ];
+
+/**
+ * The uses through which a component schema's skip and deprecation reach the SDK model (M2a task 9,
+ * F-3): a property or a union variant that `$ref`s it, directly or as its lone `allOf` entry. A
+ * parameter's schema is left out: TypeScript neither leaves out nor tags a path parameter, and the
+ * walk records a use's kind, not which kind of parameter it is (stainlex's own reading, UNCONFIRMED).
+ */
+const componentUseKinds: readonly SpecNodeKind[] = targetInclusionSiteKinds;
+
+/** The extension an `allOf` entry may carry, as `true`, to skip the schema composing it (ruling 9-a). */
+const skipExtensionName = 'x-stainless-skip';
+
+/** The extension that lists the only targets a schema is written for. */
+const onlyExtensionName = 'x-stainless-model-only';
 
 /**
  * Decides whether an honoured extension sits where its scope says it takes effect (F8), so the
@@ -65,9 +88,12 @@ export class ExtensionScopeService {
         componentSchemaPointerPattern.test(schemaPointer),
       [HonouredExtensionScope.declaredModelSchema]: () => isDeclaredModelSchema,
       [HonouredExtensionScope.deprecationPlacement]: () =>
-        this.isDeprecationSite(site, isDeclaredModelSchema),
+        this.isDeprecationSite(site, isDeclaredModelSchema, walk) ||
+        this.isComponentUse(schemaPointer, walk),
       [HonouredExtensionScope.targetInclusionPlacement]: () =>
-        isDeclaredModelSchema || targetInclusionSiteKinds.includes(site.kind),
+        isDeclaredModelSchema ||
+        targetInclusionSiteKinds.includes(site.kind) ||
+        this.isReferencedInclusionSite(site, schemaPointer, walk, context),
       [HonouredExtensionScope.paramName]: () => this.isParamName(site, walk),
       [HonouredExtensionScope.bodyMediaType]: () =>
         site.kind === SpecNodeKind.requestBodyMediaType || this.isSuccessMediaType(site, walk),
@@ -76,9 +102,105 @@ export class ExtensionScopeService {
     return checkByScope[scope]();
   }
 
-  /** Whether a node reads a deprecation: a declared model's schema, an operation, a property or a variant. */
-  private isDeprecationSite(site: IExtensionSite, isDeclaredModelSchema: boolean): boolean {
-    return isDeclaredModelSchema || deprecationSiteKinds.includes(site.kind);
+  /**
+   * Whether a node reads a deprecation: a declared model's schema, an operation, a property, a
+   * variant, or a parameter's own schema other than a path parameter's, whose positional argument
+   * TypeScript does not tag (UNCONFIRMED: no source shows one).
+   */
+  private isDeprecationSite(
+    site: IExtensionSite,
+    isDeclaredModelSchema: boolean,
+    walk: IExtensionWalk,
+  ): boolean {
+    const isPathParameterSchema = walk.pathParameterSchemaPointers.has(site.nodePointer);
+    return (
+      isDeclaredModelSchema || (deprecationSiteKinds.includes(site.kind) && !isPathParameterSchema)
+    );
+  }
+
+  /**
+   * Whether a target-inclusion extension sits where M2a task 9 reads it (F-3 to F-5): on a request
+   * body's own schema; on a parameter's own schema, unless a path parameter would be left out of
+   * typescript; as `x-stainless-skip: true` on an `allOf` entry of a schema that is no declared
+   * model; or on a component schema every use of which is a property or a union variant.
+   */
+  private isReferencedInclusionSite(
+    site: IExtensionSite,
+    schemaPointer: string,
+    walk: IExtensionWalk,
+    context: IExtensionScanContext,
+  ): boolean {
+    if (site.kind === SpecNodeKind.requestBodySchema) {
+      return true;
+    }
+    if (site.kind === SpecNodeKind.parameterSchema) {
+      return (
+        !walk.pathParameterSchemaPointers.has(site.nodePointer) ||
+        this.isTypescriptKept(site.name, site.node[site.name])
+      );
+    }
+    const segments = this.specPointerService.parse(schemaPointer) ?? [];
+    return segments.at(-2) === 'allOf'
+      ? this.isSkippedComposition(
+          site,
+          this.specPointerService.format(segments.slice(0, -2)),
+          walk,
+          context,
+        )
+      : this.isComponentUse(schemaPointer, walk);
+  }
+
+  /**
+   * Whether an `allOf` entry's extension is `x-stainless-skip: true` and the schema it skips is one
+   * the SDK model leaves out (ruling 9-a): a property or union variant written inline, or a component
+   * used only by them. A declared model's composition is not: its model is built from the merged
+   * entries, which no skip reaches. The list form is not read.
+   */
+  private isSkippedComposition(
+    site: IExtensionSite,
+    compositionPointer: string,
+    walk: IExtensionWalk,
+    context: IExtensionScanContext,
+  ): boolean {
+    const isSkipTrue = site.name === skipExtensionName && site.node[site.name] === true;
+    const kind = walk.allOfOwnerKinds.get(compositionPointer);
+    const isUsed =
+      (kind !== undefined && componentUseKinds.includes(kind)) ||
+      this.isComponentUse(compositionPointer, walk);
+    return (
+      isSkipTrue && isUsed && !context.writtenModelReferences.includes(`#${compositionPointer}`)
+    );
+  }
+
+  /**
+   * Whether a schema is a component every use of which is a property or a union variant (F-3), so
+   * the SDK model reads its extension at each use. A component used nowhere, or anywhere else (a
+   * response root, an array item, a request body, a parameter), is not (Review Focus 3).
+   */
+  private isComponentUse(schemaPointer: string, walk: IExtensionWalk): boolean {
+    const kinds = walk.useReferences.get(`#${schemaPointer}`) ?? [];
+    return (
+      componentSchemaPointerPattern.test(schemaPointer) &&
+      kinds.length > 0 &&
+      kinds.every((kind) => componentUseKinds.includes(kind))
+    );
+  }
+
+  /**
+   * Whether a target-inclusion extension keeps typescript: a skip list that does not name it, or an
+   * `only` list that does. `true` and a malformed value do not (UNCONFIRMED: no source says how a
+   * path parameter is left out of a URL).
+   */
+  private isTypescriptKept(name: string, value: JsonValue | undefined): boolean {
+    if (value === undefined || !isJsonArray(value)) {
+      return false;
+    }
+    const namesTypescript = value.some(
+      (language) =>
+        typeof language === 'string' &&
+        (nodeTargetSynonyms[language] ?? language) === typescriptTarget,
+    );
+    return name === onlyExtensionName ? namesTypescript : !namesTypescript;
   }
 
   /**

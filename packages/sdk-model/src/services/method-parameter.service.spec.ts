@@ -45,6 +45,7 @@ const propertyExtensionService = new PropertyExtensionService(
     schemaDiagnosticService,
     new TargetAttributeService(),
     new NamingOverrideExtensionService(schemaDiagnosticService),
+    openapiModule.referenceResolverService,
   ),
 );
 const methodParameterService = new MethodParameterService({

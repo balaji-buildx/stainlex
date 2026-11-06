@@ -10,13 +10,16 @@ export enum HonouredExtensionScope {
   /** On the schema of a declared model, which it configures. */
   declaredModelSchema = 'declaredModelSchema',
   /**
-   * On an operation, a declared model's schema, a property or a union variant, which carry a
-   * deprecation.
+   * On an operation, a declared model's schema, a property, a union variant or a parameter's own
+   * schema (not a path parameter's), which carry a deprecation; or on a component schema used only
+   * by properties and union variants (M2a task 9).
    */
   deprecationPlacement = 'deprecationPlacement',
   /**
    * On a declared model's schema, a property or a union variant, which are excluded from the targets
-   * the extension names.
+   * the extension names; and (M2a task 9) on a component schema used only by properties and union
+   * variants, a parameter's own schema, a request body's own schema, and as `x-stainless-skip: true`
+   * on an `allOf` entry.
    */
   targetInclusionPlacement = 'targetInclusionPlacement',
   /**

@@ -2,6 +2,7 @@ import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
+import { typescriptTarget } from '../constants/node-target-synonyms.constant.js';
 import { paginationPurposes } from '../constants/pagination-purposes.constant.js';
 import type { IExtensionChoiceRule } from '../interfaces/i-extension-choice-rule.js';
 import type { IPaginationPropertyModel } from '../interfaces/i-pagination-property-model.js';
@@ -34,8 +35,9 @@ const computedConfigurabilities: readonly string[] = ['computed', 'computed_opti
  * property's deprecation and excluded targets.
  *
  * @remarks
- * - A property's deprecation is read from the schema as written, so a `$ref` property is not
- *   deprecated by the model it names; `SchemaExtensionService` reads it.
+ * - A property's (and a parameter's) deprecation and excluded targets are read from its schema as
+ *   written and from the undeclared component it `$ref`s (`SchemaExtensionService.readUseExtensions`,
+ *   M2a task 9), so a `$ref` property is not deprecated by the declared model it names.
  * - `x-stainless-pagination-property` is read for its `purpose`; one without a documented `purpose`
  *   is `OAS/ExtensionShapeInvalid` (Warning). Its other keys act only in a `pagination` scheme's
  *   fragments, which `PaginationSchemeService` reads through {@link toPaginationProperty}; on a spec
@@ -62,26 +64,17 @@ export class PropertyExtensionService {
    *
    * @param node - the property's schema.
    * @param jsonPointer - the schema's pointer, where its findings are located.
-   * @param context - the spec and the collector.
+   * @param context - the schema context, whose declared models stop a `$ref`.
    * @returns its pagination purpose, deprecation, excluded targets and Terraform attribute.
    */
   readPropertyExtensions(
     node: OpenApiSchemaNode,
     jsonPointer: string,
-    context: ISpecContext,
+    context: ISchemaContext,
   ): Pick<IPropertyModel, 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'> {
     return {
       paginationPurpose: this.readPaginationPurpose(node, jsonPointer, context),
-      deprecation: this.schemaExtensionService.readDeprecation(
-        typeof node === 'boolean' ? undefined : node,
-        jsonPointer,
-        context,
-      ),
-      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
-        node,
-        jsonPointer,
-        context,
-      ),
+      ...this.schemaExtensionService.readUseExtensions(node, jsonPointer, context),
       terraform: typeof node === 'boolean' ? null : this.readTerraform(node, jsonPointer, context),
     };
   }
@@ -148,23 +141,36 @@ export class PropertyExtensionService {
   /**
    * Reads the fields a path, query, header or cookie parameter carries for F19 and F13: its
    * schema's `default`, whether `x-stainless-useDefault` sends it, and its schema's pagination
-   * purpose, each from the schema itself or else from the schema its `$ref` chain ends at.
+   * purpose, each from the schema itself or else from the schema its `$ref` chain ends at; and its
+   * schema's deprecation and excluded targets, as a property's (M2a task 9, pending row 25).
    *
    * @param parameter - the parameter.
    * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
    * @param schemaPointer - where the parameter's own schema is written.
-   * @param context - the spec and the collector.
-   * @returns the parameter's carried fields.
+   * @param context - the schema context, whose declared models stop a `$ref`.
+   * @returns the parameter's carried fields. A path parameter is never excluded from typescript:
+   *   no source says how a URL segment is left out, so the extension scan reports that skip as not
+   *   honoured (UNCONFIRMED). A path parameter's deprecation is carried, but TypeScript writes no
+   *   tag on its positional argument, so the scan reports it as not honoured too.
    */
   readParameterExtensions(
     parameter: IOpenApiParameter,
     resolved: IOpenApiSchema | null,
     schemaPointer: string,
-    context: ISpecContext,
-  ): Pick<IParameterModel, 'defaultValue' | 'isDefaultSent' | 'paginationPurpose'> {
+    context: ISchemaContext,
+  ): Pick<
+    IParameterModel,
+    'defaultValue' | 'isDefaultSent' | 'paginationPurpose' | 'deprecation' | 'excludedTargets'
+  > {
     const { schema } = parameter;
     const isOwnPurpose = schema?.['x-stainless-pagination-property'] !== undefined;
+    const use = this.schemaExtensionService.readUseExtensions(schema, schemaPointer, context);
     return {
+      deprecation: use.deprecation,
+      excludedTargets:
+        parameter.in === 'path'
+          ? use.excludedTargets.filter((target) => target !== typescriptTarget)
+          : use.excludedTargets,
       defaultValue: schema?.default ?? resolved?.default ?? null,
       isDefaultSent: parameter['x-stainless-useDefault'] === true,
       paginationPurpose: isOwnPurpose
@@ -199,6 +205,31 @@ export class PropertyExtensionService {
       ...(isDeclaredModel ? schema : (resolved ?? schema)),
       'x-stainless-empty-object': true,
     };
+  }
+
+  /**
+   * Resolves a request-body field's (or the whole body's) excluded targets: its own, united with
+   * those the request body's own schema excludes (M2a task 9, F-5, UNCONFIRMED: Cloudflare's one
+   * instance is a `terraform` skip, which changes no TypeScript).
+   *
+   * @param bodySchema - the request body's schema as written.
+   * @param bodyPointer - where it is written.
+   * @param context - the spec and the collector.
+   * @param fieldTargets - the field's own excluded targets; none for the whole body.
+   * @returns the united targets, in the config reference's order.
+   */
+  resolveBodyExcludedTargets(
+    bodySchema: IOpenApiSchema,
+    bodyPointer: string,
+    context: ISpecContext,
+    fieldTargets: readonly string[],
+  ): string[] {
+    return this.schemaExtensionService.resolveExcludedTargets(
+      bodySchema,
+      bodyPointer,
+      context,
+      fieldTargets,
+    );
   }
 
   /**
