@@ -59,3 +59,14 @@ export const isObjectSchema = (schema: IOpenApiSchema): boolean => {
     (schema['x-stainless-empty-object'] === true && schema.type === undefined)
   );
 };
+
+/**
+ * Whether the normalizer may share a referenced schema as one type (V2) or warn of its copies (V1):
+ * an object (`isObjectSchema`) with `properties` that is not `x-stainless-any`.
+ *
+ * @param schema - the schema a `$ref` points at.
+ * @returns `true` for such an object; `false` for any other schema, a `type: string` that lists
+ *   `properties` among them, which is typed as a string (T18, D5 review M6).
+ */
+export const isShareableSchema = (schema: IOpenApiSchema): boolean =>
+  schema.properties !== undefined && isObjectSchema(schema) && schema['x-stainless-any'] !== true;

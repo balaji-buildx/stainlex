@@ -208,6 +208,55 @@ describe('normalizerDifferences', () => {
 });
 
 describe('duplicatedInlinedTypes', () => {
+  it('shares no type for a $ref’d type: string schema that lists properties, a string under both (T18, M6)', async () => {
+    const specYaml = [
+      'openapi: 3.0.3',
+      'info: { title: Notes, version: 1.0.0 }',
+      'paths:',
+      '  /notes:',
+      '    post:',
+      '      requestBody:',
+      '        content:',
+      '          application/json:',
+      '            schema:',
+      '              type: object',
+      "              properties: { first: { $ref: '#/components/schemas/Note' }, second: { $ref: '#/components/schemas/Note' } }",
+      "      responses: { '204': { description: Done. } }",
+      'components:',
+      '  schemas:',
+      '    Note: { type: string, properties: { text: { type: string } } }',
+      '',
+    ].join('\n');
+    const configYaml = (normalizer: string): string =>
+      [
+        'edition: 2026-05-06',
+        `settings: { normalizer: ${normalizer} }`,
+        'organization: { name: notes }',
+        'environments: { production: https://api.notes.example }',
+        'resources:',
+        '  notes:',
+        '    methods:',
+        '      create: post /notes',
+        'targets:',
+        '  typescript: { package_name: notes }',
+        '',
+      ].join('\n');
+
+    const [v1, v2] = await Promise.all([
+      buildInlineSdkModel(specYaml, configYaml('v1')),
+      buildInlineSdkModel(specYaml, configYaml('v2')),
+    ]);
+
+    expect(v1.diagnostics.filter(({ code }) => code === 'Schema/NormalizerV1Difference')).toEqual(
+      [],
+    );
+    expect(v2.model.models.map(({ name }) => name)).toEqual([]);
+    expect(v2.model.resources[0]?.methods[0]?.parameters.map(({ type }) => type.kind)).toEqual([
+      TypeReferenceKind.primitive,
+      TypeReferenceKind.primitive,
+    ]);
+  });
+
   it('v1 raises Schema/NormalizerV1Difference at both uses of a $ref’d non-model schema and inlines each', async () => {
     const { model, diagnostics } = await buildFixture('normalizer-v1.stainless.yml');
 

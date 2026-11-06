@@ -5,6 +5,7 @@ import {
   isLoneAllOf,
   isObjectSchema,
   isPureUnion,
+  isShareableSchema,
 } from '../constants/schema-shape.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
@@ -378,8 +379,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   }
 
   /**
-   * Hands a use of a referenced schema to the normalizer when it is one V2 shares: an object with
-   * properties that is not `x-stainless-any`.
+   * Hands a use of a referenced schema to the normalizer when it is one V2 shares
+   * (`isShareableSchema`).
    *
    * @returns the shared type's name under V2; `null` under V1 (which warns) or for another schema.
    */
@@ -389,8 +390,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     context: ISchemaContext,
     walk: ISchemaWalk,
   ): string | null {
-    const isShareable = target.properties !== undefined && target['x-stainless-any'] !== true;
-    return isShareable
+    return isShareableSchema(target)
       ? this.parts.normalizerService.shareReference(reference, target, context, walk.jsonPointer)
       : null;
   }
