@@ -12,8 +12,21 @@ task plan once the one before it has proved its seams.
 | Page | What it covers |
 |---|---|
 | [M0 foundations plan v1](m0-foundations-plan-v1.md) | Tasks 1–5: workspace and gates (Amethyst's budget and supply chain), `@stainlex/diagnostics`, config discovery and validation with the key-ownership registry, the editions registry, and single-file OpenAPI ingest. |
+| [M1 design v1](m1-design-v1.md) | What M1 must deliver: F1–F8 to full acceptance, the TypeScript owners pulled forward from M2, no silent gaps, and the Atoa API building end to end; decisions D29–D42. Approved. |
 | [Real-SDK parity gate plan v1](parity-gate-plan-v1.md) | A parity check against the Anthropic TypeScript SDK 0.85.0, built at M0 and grown each milestone: a case manifest tagged by milestone, named spec adaptations that milestones remove, and the goals for M0–M3. Approved (D26–D28). |
 | [M0 rulings v1](m0-rulings-v1.md) | Every ruling made while executing M0 (R1–R28 for tasks 1–5, G1–G53 for tasks 6–11 and the final review), each with its cost if wrong. Pages cite them by ID. |
+| [M1a config plan v1](m1a-config-plan-v1.md) | Tasks 1–6 of M1a: the complete diagnostic catalogue, discovery findings as located diagnostics, the published config schema, real and every-key configs, `diagnostics.ignored`, and the full edition registry with generator pinning. Approved (D52); amended by the pre-flight rulings. |
+| [M1a spec plan v1](m1a-spec-plan-v1.md) | Tasks 7–13 of M1a: multi-file and multi-root specs, Swagger 2, remote refs behind `--allow-remote-refs`, unsupported constructs, the transform engine, and Stainless's worked transform examples. Approved (D52); amended by the pre-flight rulings. |
+| [M1a model plan v1](m1a-model-plan-v1.md) | Tasks 14–24 of M1a: the extension catalogue, enums, unions and naming with both normalizers, the full resource tree, config-versus-spec conflicts, the M1 CLI commands, no silent gaps, and the `ISdkModel` review. Approved (D52); amended by the pre-flight rulings. |
+| [ISdkModel review v1](sdk-model-review-v1.md) | The SDK model at the end of M1a, for review before M1b: every field with its source key or extension and its consumer, and open questions on the model's shape. Its names to confirm are on the page below. Awaiting review. |
+| [M1a names to confirm v1](m1a-names-to-confirm-v1.md) | Every name the M1a model plan proposed (diagnostic codes, CLI shape, services, interfaces, fields), grouped by task, for one confirmation pass with the `ISdkModel` review. Awaiting review. |
+| [M1b proof plan v1](m1b-proof-plan-v1.md) | Task 25, which runs first in M1b (the D38 research: Q11–Q15 and every M1b unknown), and tasks 45–48: the M1 parity cases, the Atoa check outside the repository, the large-spec benchmark, and the M1b end-to-end test and wiki close. Approved (D52); amended by the pre-flight rulings. |
+| [M1b types plan v1](m1b-types-plan-v1.md) | Tasks 26–36 of M1b: enums and unions as TypeScript unions, `allOf` compositions and params models (D55), index signatures, models under sub-resources, the per-target naming hook, naming overrides and the array suffix, deprecation and target inclusion on every placement, and the last model keys. Approved (D52); amended by the pre-flight rulings. |
+| [M1b types plan appendix v1](m1b-types-appendix-v1.md) | The types plan's names to confirm and its D38 research follow-ups, kept apart for the page budget. Approved (D52); amended by the pre-flight rulings. |
+| [M1b methods plan v1](m1b-methods-plan-v1.md) | Tasks 37–44 of M1b: parameters from several locations, query `style` and deepObject, presence extensions, whole bodies, `$ref`s outside `components`, authentication, pagination and spec-respecting test values. Approved (D52); amended by the pre-flight rulings. |
+| [M1b large-spec benchmark v1](m1b-benchmark-v1.md) | Task 47: `lint` on a config derived from Cloudflare's published OpenAPI spec (BSD-3-Clause, pinned, never committed) and `build` on the pruned config; method, licence, counts and provisional numbers. |
+| [M1b pre-flight rulings v1](m1b-preflight-rulings-v1.md) | R1–R35: the rulings from the conflict scan run before M1b coding, against the plans, D43–D55 and the code after the M1a fix wave. They override plan text and the Task 25 errata. |
+| [M1b names to confirm v1](m1b-names-to-confirm-v1.md) | Every name M1b introduced, by package, with the final fix wave's additions and renames; the UNCONFIRMED register of M1b's choices; and the decisions waiting on the user. Drawn from the M1b final review so nothing depends on the SDD ledgers. Awaiting review. |
 | [M0 generation plan v1](m0-generation-plan-v1.md) | Tasks 6–11: the SDK model, writer kit with atomic output, the TypeScript writer and its runtime files, artefacts, generated tests with Prism, and the core, CLI and M0 end-to-end test. |
 
 M0 has been executed. Each plan above keeps its v1 text and ends with an **Errata (M0 execution,
@@ -21,3 +34,9 @@ M0 has been executed. Each plan above keeps its v1 text and ends with an **Errat
 [foundations errata](m0-foundations-plan-v1.md#errata-m0-execution-2026-10-29),
 [generation errata](m0-generation-plan-v1.md#errata-m0-execution-2026-10-29) and the
 [phase 1 plan errata](../phase-1-plan-v1.md#errata-m0-execution-2026-10-29).
+
+M1a and M1b have been executed on `m1-pipeline`; M1b closed with proof plan task 48 on 2026-11-04,
+with the benchmark fixes P9–P12 merged, before its whole-branch final review. The plans keep their v1 text. The pre-flight rulings above
+override them, and the phase 1 plan records what M1 changed in its
+[M1a errata](../phase-1-plan-v1.md#errata-m1a-execution-2026-11-02) and
+[M1b errata](../phase-1-plan-v1.md#errata-m1b-execution-2026-11-04).

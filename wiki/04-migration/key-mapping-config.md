@@ -268,6 +268,17 @@ Source for transforms: https://www.stainless.com/docs/openapi/transforms/referen
 | `openapi.transforms[].args.from` | honoured | [F5](../02-spec/f05-openapi-transforms.md) | 1 | copy and move. |
 | `openapi.transforms[].args.to` | honoured | [F5](../02-spec/f05-openapi-transforms.md) | 1 | copy and move. |
 | `openapi.transformations` | renamed → `openapi.transforms` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | The old name. The reference treats the two as interchangeable; the schema capture marks this one deprecated. Raises `Config/Deprecated` (Note). |
+| `openapi.transformations[].command` | renamed → `openapi.transforms[].command` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].reason` | renamed → `openapi.transforms[].reason` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args` | renamed → `openapi.transforms[].args` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.target` | renamed → `openapi.transforms[].args.target` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.target[].matches_schema` | renamed → `openapi.transforms[].args.target[].matches_schema` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.target[].ignore` | renamed → `openapi.transforms[].args.target[].ignore` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.value` | renamed → `openapi.transforms[].args.value` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.template` | renamed → `openapi.transforms[].args.template` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.keys` | renamed → `openapi.transforms[].args.keys` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.from` | renamed → `openapi.transforms[].args.from` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.to` | renamed → `openapi.transforms[].args.to` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
 | `openapi.code_samples` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | Either a provider-name string or an object of booleans. |
 | `openapi.code_samples.readme` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | Writes `x-readme.samples-languages` (ReadMe.com, not the SDK README). |
 | `openapi.code_samples.x-codeSamples` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | |

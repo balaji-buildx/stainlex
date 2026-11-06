@@ -29,3 +29,24 @@ components:
           type: string
         score:
           type: [integer, number]
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: [string, 'null']
+  requestBodies:
+    NewAccount:
+      content:
+        application/json:
+          schema:
+            type: [object, 'null']
+  responses:
+    AccountList:
+      description: ok
+      content:
+        application/json:
+          schema:
+            type: [array, 'null']
+            items:
+              type: string

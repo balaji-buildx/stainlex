@@ -1,11 +1,11 @@
 ---
 id: F5
 title: OpenAPI transforms
-status: specified
+status: built
 area: core
 phase: 1
 depends_on: [F1, F4]
-stainless_keys: [openapi.transforms, openapi, "openapi.transforms[].command", "openapi.transforms[].reason", "openapi.transforms[].args", "openapi.transforms[].args.target", "openapi.transforms[].args.target[].matches_schema", "openapi.transforms[].args.target[].ignore", "openapi.transforms[].args.value", "openapi.transforms[].args.template", "openapi.transforms[].args.keys", "openapi.transforms[].args.from", "openapi.transforms[].args.to", openapi.transformations]
+stainless_keys: [openapi.transforms, openapi, "openapi.transforms[].command", "openapi.transforms[].reason", "openapi.transforms[].args", "openapi.transforms[].args.target", "openapi.transforms[].args.target[].matches_schema", "openapi.transforms[].args.target[].ignore", "openapi.transforms[].args.value", "openapi.transforms[].args.template", "openapi.transforms[].args.keys", "openapi.transforms[].args.from", "openapi.transforms[].args.to", openapi.transformations, "openapi.transformations[].command", "openapi.transformations[].reason", "openapi.transformations[].args", "openapi.transformations[].args.target", "openapi.transformations[].args.target[].matches_schema", "openapi.transformations[].args.target[].ignore", "openapi.transformations[].args.value", "openapi.transformations[].args.template", "openapi.transformations[].args.keys", "openapi.transformations[].args.from", "openapi.transformations[].args.to"]
 ---
 
 # F5 — OpenAPI transforms
@@ -91,7 +91,8 @@ every later stage sees only the transformed spec.
 - S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
 - S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
 
-**Acceptance**
+**Acceptance** (5 is met by 32 fixtures in `test/fixtures/transforms/s12/`, rebuilt in stainlex's own names from the 2026-05-10 captures of the
+reference and the guide; `31-remove-useless-after-upstream-fix` is built from F5's table, as no capture shows `Transform/Useless`)
 1. `{command: remove, reason: hide internal, args: {target: "$.components.schemas.Account.properties.internal"}}`
    removes the property from every generated SDK type.
 2. `update` with `template: true` and `value: "Acme {{value}}"` rewrites every matched `description`.
@@ -101,6 +102,59 @@ every later stage sees only the transformed spec.
    Error.
 5. Every worked example on the Stainless transforms reference (S12), rebuilt as a fixture, produces the
    result the reference describes.
+
+**Open item (from M1a task 4):** real configs use transform commands the reference does not list: `extractToRefs`
+(scaleapi/scale-agentex `stainless/stainless.yml`), `mergeObject` and `guessDiscriminantUnions` (Stainless's
+docs-platform `sample-configs/stainless-v0/stainless.yml`). The config schema accepts any command name, so F5 decides
+whether each is honoured or reported (UNCONFIRMED, D38).
+
+**Resolved for now (M1a spec plan, Task 12, ruling S1, researched 2026-10-31):** none of the three commands is
+documented anywhere stainlex can cite, so each is reported, not honoured.
+- Searched every archive.org capture from 2026-01 to 2026-05-18:
+  - the transforms reference: 20260414085526, 20260414092616 (both digest `7OVNRXYWLZY4ZJM2AVIYQ3EL2PBHNPXZ`) and
+    20260510150431 (`T372TCARKLFVU26KQIKH2S4X246SEEEY`). The two digests differ only in the page's chat widget; the
+    reference text is identical;
+  - the transforms guide: 20260312225846, 20260414083557 and 20260510143433.
+  - None of the five distinct captures mentions `extractToRefs`, `mergeObject` or `guessDiscriminantUnions`. All of
+    them list exactly the six commands in the table above.
+- The source repositories only use the commands; they never define them:
+  - scaleapi/scale-agentex writes `extractToRefs` with an undocumented argument shape, `args.ref.{target, name}`;
+  - stainless/docs-platform's v0 sample writes `mergeObject` with `args.target` and `args.object`, and
+    `guessDiscriminantUnions` with no `args`. That sample uses the deprecated `openapi.transformations` spelling.
+  - A GitHub code search finds only copies of those two files.
+- So each of the three raises `Config/NotYetHonoured` (Error) at the entry's `command` key, naming F5, and the entry is
+  skipped; the later entries still run. If Stainless documents one of them, it is implemented with a test then.
+
+**Implementation choices the reference does not settle (UNCONFIRMED, D38):**
+- `append` with a list `value` onto an array pushes each item. The reference says "Item(s) to push".
+- A `copy` or `move` destination that does not exist is created under every node its parent expression selects,
+  provided its last segment names one key and is not a pattern such as `*`, `..` or a filter.
+- Every item of an `update`, `append` or `merge` target list must match, or the entry fails with "no node matched".
+  `remove` instead removes whatever matches, and is `Transform/Useless` when nothing does.
+- An expression that JSONPath-Plus cannot parse, or a filter its `safe` evaluator refuses, fails the entry as "no node
+  matched", with the evaluator's reason in the message.
+- `template: true` on a target that is not a string fails as "the target is not an object", with a message that names
+  the string requirement. The reference gives this case no failure of its own.
+- A `from` that matches nothing fails as "no node matched", and one that matches several fails as "not a single
+  match".
+- `remove` with `keys` on a match that is not an object fails as "the target is not an object", as `merge` and
+  `append` do. The reference says such a node is removed whole, but deleting a whole node because a key list did not
+  apply would lose data without a word, against P1.
+- A `move` whose `to` lies inside its own `from` fails as "not a single match", with a message saying the move would
+  remove what it moved. Run as a copy and then a removal, it would silently delete the node.
+- A `move` whose `to` contains its own `from` (an ancestor) fails as "not a single match", with a message saying the
+  copy would overwrite what it moves from. Run as a copy and then a removal, it would delete from the copied content.
+- A target that puts a wildcard inside a path key, such as `$.paths./beta/*.get.summary`, selects nothing: JSONPath-Plus
+  reads `/beta/*` as one literal key (checked against the library). The transforms reference writes one example this
+  way, so stainlex fails it as "no node matched" (fixture `32-update-wildcard-inside-a-path-key-matches-nothing`), and
+  the rebuilt wildcard example uses `$.paths.*.get.summary`. If Stainless expands such keys, this is a dialect gap to close.
+- A node a transform wrote has no spec position, because no spec file holds it. Its findings name the transform entry
+  as their config location, and the nearest node that came from the spec as their spec location. A node a transform
+  copied or moved keeps the lines it was copied from.
+- When `openapi.transforms` and `openapi.transformations` are both set, the old list is not applied, and its
+  `Config/Deprecated` note says it is ignored.
+- An entry without `command` whose arguments fit only `update` (`target`, `value` and `template`) is told to use `update`.
+  This follows the same exactly-one-fit rule as `remove`.
 
 ---
 

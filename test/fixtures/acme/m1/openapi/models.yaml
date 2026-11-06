@@ -1,0 +1,295 @@
+# The acme M1 models spec: F7's declared, shared, alias and x-stainless-model models and inferred names.
+# Also three shapes TypeScript writes only from M1b: two path parameters, query and body together,
+# and properties beside additionalProperties (the M1a e2e test); the union response is written.
+# openapi/root.yaml is the split twin of the M0 spec (F1) and stays as it is.
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /accounts/{account_id}:
+    get:
+      operationId: getAccount
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /accounts:
+    get:
+      operationId: listAccounts
+      responses:
+        '200':
+          description: Every account.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+    post:
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                nickname:
+                  type: string
+                address:
+                  type: object
+                  required:
+                    - line1
+                  properties:
+                    line1:
+                      type: string
+                    geo:
+                      type: object
+                      properties:
+                        lat:
+                          type: number
+                        lng:
+                          type: number
+      responses:
+        '200':
+          description: The created account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /cards:
+    post:
+      operationId: issueCard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              x-stainless-param: CardIssueRequest
+              type: object
+              required:
+                - account_id
+              properties:
+                account_id:
+                  type: string
+                billing_address:
+                  $ref: '#/components/schemas/Address'
+                status:
+                  $ref: '#/components/schemas/CardStatus'
+      responses:
+        '200':
+          description: The issued card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}:
+    get:
+      operationId: getCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /accounts/{account_id}/cards/{card_id}:
+    get:
+      operationId: getAccountCard
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One card of the account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}/freeze:
+    post:
+      operationId: freezeCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: notify
+          in: query
+          schema:
+            type: boolean
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+                metadata:
+                  type: object
+                  properties:
+                    source:
+                      type: string
+                  additionalProperties:
+                    type: string
+      responses:
+        '200':
+          description: The frozen card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /payment_sources/{source_id}:
+    get:
+      operationId: getPaymentSource
+      parameters:
+        - name: source_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A card or a bank account.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Card'
+                  - $ref: '#/components/schemas/BankAccount'
+  /api_keys:
+    post:
+      operationId: createApiKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - label
+              properties:
+                label:
+                  type: string
+      responses:
+        '200':
+          description: The created key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - secret
+                properties:
+                  id:
+                    type: string
+                  secret:
+                    type: string
+                  scopes:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                      properties:
+                        name:
+                          type: string
+  /internal/health:
+    get:
+      operationId: getHealth
+      responses:
+        '200':
+          description: The service is healthy.
+components:
+  schemas:
+    Account:
+      $ref: './schemas/account.yaml#/Account'
+    Address:
+      type: object
+      required:
+        - line1
+      properties:
+        line1:
+          type: string
+        city:
+          type: string
+    Card:
+      type: object
+      required:
+        - id
+        - last_four
+      properties:
+        id:
+          type: string
+        last_four:
+          type: string
+        merchant:
+          $ref: '#/components/schemas/Merchant'
+        billing_address:
+          $ref: '#/components/schemas/Address'
+        status:
+          $ref: '#/components/schemas/CardStatus'
+    CardStatus:
+      type: string
+      enum:
+        - active
+        - frozen
+        - closed
+    BankAccount:
+      type: object
+      required:
+        - id
+        - sort_code
+      properties:
+        id:
+          type: string
+        sort_code:
+          type: string
+    Merchant:
+      x-stainless-model: cards.merchant
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - BearerAuth: []

@@ -232,6 +232,7 @@ describe('CheckCommandRunnerService', () => {
           },
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
+        inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
       };
       const noisyRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([noisyWriter]),
@@ -257,6 +258,9 @@ describe('CheckCommandRunnerService', () => {
       const [diagnostic] = collector.list();
       expect(diagnostic?.message.length).toBeLessThan(5000);
       expect(diagnostic?.message).toContain('sample.ts(3000,');
+      // The first errors are kept too, not only the last ones, and what was left out is counted.
+      expect(diagnostic?.message).toContain('sample.ts(1,14): error TS2322');
+      expect(diagnostic?.message).toMatch(/\[\.\.\. \d+ characters of output left out \.\.\.\]/);
       // LF only, and the cut tail starts at a whole line, not mid-word.
       expect(diagnostic?.message).not.toContain('\r');
       expect(diagnostic?.message.split('\n')[1]).toMatch(/^sample\.ts\(\d+,\d+\): error TS2322/);
@@ -264,12 +268,17 @@ describe('CheckCommandRunnerService', () => {
   );
 
   it.each([
-    ['keeps the first line of output that was not cut', false, 'line 1\n'],
-    ['drops the partial first line of output that was cut', true, 'line 2\n'],
-  ])('%s, even at the 2000-character limit', async (_label, isOutputCut, tailStart) => {
+    ['keeps the first line of output that was not cut', false, 'line 1\nline 2\n'],
+    [
+      'keeps the head, a marker and the whole lines of output that was cut',
+      true,
+      'head 1\nhead 2\n[... 6000 characters of output left out ...]\nline 2\n',
+    ],
+  ])('%s, even at the 2000-character limit', async (_label, isOutputCut, expected) => {
     // Exactly 2000 characters, the runner's limit: only the child's own flag says whether it lost
     // anything.
     const output = `line 1\r\nline 2\r\n${'x'.repeat(2000 - 16)}`;
+    const outputHead = isOutputCut ? 'head 1\r\nhead 2\r\nhead 3 part' : '';
     const failedOutcome: IChildProcessOutcome = {
       exitCode: 1,
       signal: null,
@@ -278,6 +287,8 @@ describe('CheckCommandRunnerService', () => {
       stdout: output,
       stderr: '',
       output,
+      outputHead,
+      outputChars: isOutputCut ? outputHead.length + 6000 + output.length : output.length,
       isOutputCut,
     };
     /** Answers every run with the same failed outcome, so the boundary is exact. */
@@ -302,9 +313,9 @@ describe('CheckCommandRunnerService', () => {
       collector,
     );
 
-    const [, tail = ''] = (collector.list()[0]?.message ?? '').split('typescript/bin/tsc\n');
-    expect(tail.startsWith(tailStart)).toBe(true);
-    expect(tail).not.toContain('\r');
+    const [, excerpt = ''] = (collector.list()[0]?.message ?? '').split('typescript/bin/tsc\n');
+    expect(excerpt.startsWith(expected)).toBe(true);
+    expect(excerpt).not.toContain('\r');
   });
 
   it(
@@ -323,6 +334,7 @@ describe('CheckCommandRunnerService', () => {
           },
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
+        inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
       };
       const impatientRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([watchingWriter]),
@@ -397,6 +409,7 @@ describe('CheckCommandRunnerService', () => {
         (command) => command.step === TargetCheckStep.lint,
       ),
       write: typeScriptWriter.write.bind(typeScriptWriter),
+      inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
     };
     const lintOnlyRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([lintOnlyWriter]),
@@ -424,6 +437,7 @@ describe('CheckCommandRunnerService', () => {
       target: 'strange',
       checkCommands: [{ step: TargetCheckStep.lint, command: 'no-such-package/bin/run', args: [] }],
       write: typeScriptWriter.write.bind(typeScriptWriter),
+      inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
     };
     const strangeRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([strangeWriter]),

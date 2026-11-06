@@ -1,3 +1,5 @@
+import type { IConfigLocation } from '@stainlex/diagnostics';
+
 import type { ITargetOutputPath } from './i-target-output-path.js';
 
 /**
@@ -8,12 +10,18 @@ import type { ITargetOutputPath } from './i-target-output-path.js';
  * writer converts them for the operating system (conventions §3).
  */
 export interface IWorkspace {
-  /** The directory holding the workspace file, or the start directory when there is none. */
+  /** The project root: the workspace file's directory (its parent for `.stainlex/` and `.stainless/`), or the start directory when there is none. */
   rootDirectory: string;
+  /** The workspace file that was read, or `null` when there is none. */
+  workspaceFilePath: string | null;
   /** The OpenAPI specs to read, in the order given. Empty when none was named or found. */
   specPaths: readonly string[];
   /** The config file to read. */
   configPath: string;
   /** Output directories named by the workspace file, in its source order. */
   targetOutputPaths: readonly ITargetOutputPath[];
+  /** The pinned generator version, or `null`. Read only from `.stainlex/workspace.json`. */
+  generatorVersion: string | null;
+  /** Where the pinned `generator_version` sits, to point a mismatch at it; `null` with no pin. */
+  generatorVersionLocation: IConfigLocation | null;
 }

@@ -1,14 +1,18 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { DomainException } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
-import { ConfigSyntaxException } from '../exceptions/config-syntax.exception.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 
 const loader = createConfigModule(
@@ -37,7 +41,7 @@ const source = [
 function loadBytes(fileName: string, bytes: Uint8Array): IConfigDocument {
   const path = join(temporaryDirectory, fileName);
   writeFileSync(path, bytes);
-  return loader.load(path);
+  return loader.load(path, new DiagnosticCollector(diagnosticCatalogue));
 }
 
 /** Lists every key path with its line and column, leaving out the file name. */
@@ -123,25 +127,63 @@ describe('ConfigLoaderService', () => {
     ]);
   });
 
-  it('throws ConfigSyntaxException, a DomainException, at the first syntax error', () => {
-    const raised = captureError(() =>
-      loadBytes('broken.yml', new TextEncoder().encode('organization: [acme\nname: x\n')),
+  it('reads a JSON config to the same data as its YAML twin, with each key located (F2: YAML and JSON are both accepted)', () => {
+    const yaml = loadBytes('twin.yml', new TextEncoder().encode(source));
+    const json = loadBytes(
+      'twin.json',
+      new TextEncoder().encode(`${JSON.stringify(yaml.data, null, 2)}\n`),
     );
 
-    expect(raised).toBeInstanceOf(ConfigSyntaxException);
-    expect(raised).toBeInstanceOf(DomainException);
-    if (raised instanceof ConfigSyntaxException) {
+    expect(json.data).toEqual(yaml.data);
+    expect(json.positions.keyPaths()).toEqual(yaml.positions.keyPaths());
+    expect(json.positions.positionOf('organization.name')?.line).toBe(3);
+  });
+
+  it('an unclosed YAML flow map in stainless.yml raises UserGeneratedFatalError at its line, never an exception', () => {
+    const path = join(temporaryDirectory, 'broken.yml');
+    writeFileSync(path, 'organization: {name: acme\nname: x\n');
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const raised = captureError(() => loader.load(path, collector));
+
+    expect(raised).toBeInstanceOf(PipelineStoppedException);
+    expect(collector.list()).toHaveLength(1);
+    const [fatal] = collector.list();
+    expect(fatal).toMatchObject({
+      code: 'UserGeneratedFatalError',
+      severity: DiagnosticSeverity.fatal,
+      location: { spec: null, config: { file: path, line: 2, column: 1, keyPath: '' } },
+    });
+    if (raised instanceof PipelineStoppedException) {
+      expect(raised.diagnostic).toBe(fatal);
       expect(raised.exitCode).toBe(1);
-      expect(raised.position).toEqual({
-        file: join(temporaryDirectory, 'broken.yml'),
-        line: 2,
-        column: 1,
-      });
     }
   });
 
+  it('an alias bomb in stainless.yml raises UserGeneratedFatalError at its first alias, never an exception', () => {
+    const path = join(temporaryDirectory, 'alias-bomb.yml');
+    const aliasBomb = readFileSync(
+      new URL('../../../../test/fixtures/yaml/alias-bomb.yaml', import.meta.url),
+    );
+    writeFileSync(path, aliasBomb);
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const raised = captureError(() => loader.load(path, collector));
+
+    expect(raised).toBeInstanceOf(PipelineStoppedException);
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'UserGeneratedFatalError',
+        location: { spec: null, config: { file: path, line: 5, column: 10, keyPath: '' } },
+      }),
+    ]);
+    expect(collector.list()[0]?.message).toContain('Excessive alias count');
+  });
+
   it('throws ConfigFileNotFoundException (exit 2), not an internal fault, for a directory', () => {
-    const raised = captureError(() => loader.load(temporaryDirectory));
+    const raised = captureError(() =>
+      loader.load(temporaryDirectory, new DiagnosticCollector(diagnosticCatalogue)),
+    );
 
     expect(raised).toBeInstanceOf(ConfigFileNotFoundException);
     expect(raised).toMatchObject({ exitCode: 2 });
@@ -149,8 +191,11 @@ describe('ConfigLoaderService', () => {
   });
 
   it('throws ConfigFileNotFoundException for a missing file', () => {
-    expect(() => loader.load(join(temporaryDirectory, 'missing.yml'))).toThrow(
-      ConfigFileNotFoundException,
-    );
+    expect(() =>
+      loader.load(
+        join(temporaryDirectory, 'missing.yml'),
+        new DiagnosticCollector(diagnosticCatalogue),
+      ),
+    ).toThrow(ConfigFileNotFoundException);
   });
 });

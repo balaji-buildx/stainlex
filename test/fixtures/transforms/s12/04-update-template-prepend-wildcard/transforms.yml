@@ -1,0 +1,8 @@
+openapi:
+  transforms:
+    - command: update
+      reason: Flag preview endpoints
+      args:
+        target: '$.paths.*.get.summary'
+        value: "[PREVIEW] {{value}}"
+        template: true

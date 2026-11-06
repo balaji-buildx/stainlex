@@ -1,0 +1,67 @@
+import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+
+/**
+ * The feature, and the milestone in the phase 1 plan, that teaches the TypeScript writer each shape
+ * it cannot write yet (design §3B, §3C).
+ *
+ * @remarks
+ * Declared once, so every `Unsupported/NotYetWritten` of one kind names the same owner. An owner the
+ * plan does not pin (the HTTP verbs, the media types, the layout collisions, the client member
+ * collisions, a type nested past `typeNestingLimit`) is the
+ * closest feature page's, UNCONFIRMED (D38).
+ */
+const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
+  [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (M2)',
+  [UnwritableShapeKind.httpMethod]: 'F21 (M2)',
+  [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M2)',
+  [UnwritableShapeKind.nonJsonResponse]: 'F14, F15 (M2)',
+  [UnwritableShapeKind.excludedMediaType]: 'F15 (M2)',
+  [UnwritableShapeKind.excludedResponseMediaType]: 'F15 (M2)',
+  [UnwritableShapeKind.namingOverride]: 'F7 (M2)',
+  [UnwritableShapeKind.paramsLocation]: 'F10, F19 (M2)',
+  [UnwritableShapeKind.unsafeLocalName]: 'F21 (M2)',
+  [UnwritableShapeKind.duplicateParamsField]: 'F21 (M2)',
+  [UnwritableShapeKind.intersection]: 'F21 (M2)',
+  [UnwritableShapeKind.indexSignatureConflict]: 'F21 (M2)',
+  [UnwritableShapeKind.aliasCycle]: 'F21 (M2)',
+  [UnwritableShapeKind.hiddenModel]: 'F21 (M2)',
+  [UnwritableShapeKind.excludedModelUsed]: 'F21 (M2)',
+  [UnwritableShapeKind.contentSerialisedParameter]: 'F19 (M2)',
+  [UnwritableShapeKind.pathParameterType]: 'F19 (M2)',
+  [UnwritableShapeKind.customResource]: 'F37 (phase 2)',
+  [UnwritableShapeKind.filePathCollision]: 'F21 (M2)',
+  [UnwritableShapeKind.clientMemberCollision]: 'F21 (M2)',
+  [UnwritableShapeKind.unsupportedSecurityScheme]: 'F11 (M2)',
+  [UnwritableShapeKind.misplacedAuthKey]: 'F11 (M2)',
+  [UnwritableShapeKind.missingCredentialOption]: 'F11 (M2)',
+  [UnwritableShapeKind.multipleSecuritySchemes]: 'F11 (M2)',
+  [UnwritableShapeKind.duplicateAuthHeader]: 'F11 (M2)',
+  [UnwritableShapeKind.noEnvironment]: 'F10 (M2)',
+  [UnwritableShapeKind.noPackageName]: 'F34 (M2)',
+  [UnwritableShapeKind.nestingDepth]: 'F21 (M2)',
+  [UnwritableShapeKind.unsatisfiableComposition]: 'F35 (M2)',
+  [UnwritableShapeKind.emptyUnion]: 'F7 (M2)',
+  [UnwritableShapeKind.testValue]: 'F35 (M2)',
+};
+
+/**
+ * Describes one shape the TypeScript writer cannot write yet, with its owner.
+ *
+ * @param kind - what kind of shape it is.
+ * @param specPointer - the spec node it comes from, or `null` for a shape only the config makes.
+ * @param description - what it is, naming its subject, for example `method accounts.card: …`.
+ * @param configKeyPath - the config key that makes a shape with no spec node, or `null`.
+ * @returns the shape, for `TypeScriptWriter.findUnwritableShapes`.
+ */
+export const toUnwritableShape = (
+  kind: UnwritableShapeKind,
+  specPointer: string | null,
+  description: string,
+  configKeyPath: string | null = null,
+): IUnwritableShape => ({
+  kind,
+  specPointer,
+  configKeyPath,
+  owner: ownerByKind[kind],
+  description,
+});

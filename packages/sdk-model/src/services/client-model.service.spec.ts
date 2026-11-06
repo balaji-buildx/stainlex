@@ -14,10 +14,12 @@ import {
   createOpenapiModule,
   type IOpenApiSecurityScheme,
   type ISpecDocument,
+  NodeRemoteDocumentFetcher,
 } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { CredentialRole } from '../enums/credential-role.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
@@ -25,16 +27,30 @@ import type { IClientModel } from '../interfaces/i-client-model.js';
 import { ClientModelService } from './client-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelNamingService } from './model-naming.service.js';
+import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
+import { defaultCasing } from './type-reference.spec-support.js';
+import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
-const openapiModule = createOpenapiModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const keyPathService = new KeyPathService();
 const configKeyOrderService = new ConfigKeyOrderService(keyPathService);
-const clientModelService = new ClientModelService(new ModelNamingService(), keyPathService);
+const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
+const clientModelService = new ClientModelService(
+  new ModelNamingService(),
+  keyPathService,
+  new SecuritySchemeAuthService(
+    openapiModule.specPointerService,
+    keyPathService,
+    schemaDiagnosticService,
+  ),
+  openapiModule.specPointerService,
+);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-model-'));
 
 afterAll(() => {
@@ -46,10 +62,16 @@ afterAll(() => {
  *
  * @returns the loaded spec.
  */
-function loadSpec(): ISpecDocument {
+async function loadSpec(): Promise<ISpecDocument> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (spec === null) {
@@ -64,10 +86,10 @@ function loadSpec(): ISpecDocument {
  * @param securitySchemes - the schemes, by name.
  * @returns the spec with only those schemes.
  */
-function withSecuritySchemes(
+async function withSecuritySchemes(
   securitySchemes: Record<string, IOpenApiSecurityScheme>,
-): ISpecDocument {
-  const spec = loadSpec();
+): Promise<ISpecDocument> {
+  const spec = await loadSpec();
   return { ...spec, document: { ...spec.document, components: { securitySchemes } } };
 }
 
@@ -79,12 +101,12 @@ function withSecuritySchemes(
  * @param findings - receives the build's diagnostics; a fresh collector by default.
  * @returns the client model.
  */
-function buildClient(
+async function buildClient(
   configPath = join(fixtureDirectory, 'stainless.yml'),
-  spec = loadSpec(),
+  spec: ISpecDocument | null = null,
   findings = new DiagnosticCollector(diagnosticCatalogue),
-): IClientModel {
-  const document = configModule.configLoaderService.load(configPath);
+): Promise<IClientModel> {
+  const document = configModule.configLoaderService.load(configPath, findings);
   const config: IStainlessConfig | null = configModule.configValidationService.validate(
     document,
     new DiagnosticCollector(diagnosticCatalogue),
@@ -92,15 +114,46 @@ function buildClient(
   if (config === null) {
     throw new Error('stainless.yml did not validate');
   }
-  return clientModelService.buildClient({
-    spec,
-    collector: findings,
-    configDocument: document,
-    config,
-    keyOrder: configKeyOrderService.index(document.positions),
-    modelNamesByReference: new Map(),
-    endpointsByKey: new Map(),
-  });
+  return clientModelService.buildClient(
+    {
+      spec: spec ?? (await loadSpec()),
+      collector: findings,
+      reportedSchemaFindings: new Set(),
+      configDocument: document,
+      config,
+      keyOrder: configKeyOrderService.index(document.positions),
+      modelNamesByReference: new Map(),
+      modelNamesByDuplicatePointer: new Map(),
+      isVariantTitleFirst: false,
+      sharedTypes: null,
+      ownModelPointer: null,
+      direction: null,
+      casing: defaultCasing,
+      reservedTypeNames: [],
+      generatedTargets: ['typescript'],
+      declaredModelNames: new Set<string>(),
+      claimedTypeNames: new Set<string>(),
+      endpointsByKey: new Map(),
+      specMethodDeclarations: [],
+    },
+    [],
+    false,
+  );
+}
+
+/**
+ * Writes a config of the acme client with the options and the extra lines given.
+ *
+ * @param optionLines - the `client_settings.opts` entries, each indented four spaces.
+ * @returns the config's path.
+ */
+function writeOptionsConfig(optionLines: readonly string[]): string {
+  const configPath = join(temporaryDirectory, 'options.yml');
+  writeFileSync(
+    configPath,
+    ['organization: { name: acme }', 'client_settings:', '  opts:', ...optionLines, ''].join('\n'),
+  );
+  return configPath;
 }
 
 /**
@@ -109,17 +162,19 @@ function buildClient(
  * @param edit - turns the fixture's config text into the variant's.
  * @returns the diagnostics.
  */
-function reportClientFindings(edit: (text: string) => string): readonly IDiagnostic[] {
+async function reportClientFindings(
+  edit: (text: string) => string,
+): Promise<readonly IDiagnostic[]> {
   const configPath = join(temporaryDirectory, 'edited.yml');
   writeFileSync(configPath, edit(readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')));
   const findings = new DiagnosticCollector(diagnosticCatalogue);
-  buildClient(configPath, loadSpec(), findings);
+  await buildClient(configPath, await loadSpec(), findings);
   return findings.list();
 }
 
 describe('ClientModelService', () => {
-  it('client is Acme, prefix ACME, option api_key reads ACME_API_KEY bound to BearerAuth, first environment production', () => {
-    expect(buildClient()).toEqual({
+  it('client is Acme, prefix ACME, option api_key reads ACME_API_KEY bound to BearerAuth, first environment production', async () => {
+    expect(await buildClient()).toEqual({
       className: 'Acme',
       environmentVariablePrefix: 'ACME',
       options: [
@@ -128,24 +183,30 @@ describe('ClientModelService', () => {
           type: PrimitiveKind.string,
           environmentVariable: 'ACME_API_KEY',
           securitySchemeName: 'BearerAuth',
+          credentialRole: CredentialRole.value,
           isRequired: true,
         },
       ],
       securitySchemes: [
         {
           name: 'BearerAuth',
+          specPointer: '/components/securitySchemes/BearerAuth',
           kind: SecuritySchemeKind.bearer,
           apiKeyName: null,
           apiKeyLocation: null,
+          authKeyword: null,
+          isBase64Disabled: false,
         },
       ],
+      isPerEndpointSecurity: false,
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
       timeoutMs: 60000,
+      methods: [],
     });
   });
 
-  it('keeps environments in source order even when a name is integer-like', () => {
+  it('keeps environments in source order even when a name is integer-like', async () => {
     const configText = [
       'organization: { name: acme-corp }',
       'environments:',
@@ -156,7 +217,7 @@ describe('ClientModelService', () => {
     const configPath = join(temporaryDirectory, 'integer-like.yml');
     writeFileSync(configPath, configText);
 
-    const client = buildClient(configPath);
+    const client = await buildClient(configPath);
 
     expect(client.environments.map((environment) => environment.name)).toEqual(['sandbox', '2024']);
     expect(client.className).toBe('AcmeCorp');
@@ -164,7 +225,7 @@ describe('ClientModelService', () => {
     expect(client.options).toEqual([]);
   });
 
-  it('describes an apiKey scheme with its name and location, and leaves out a scheme it cannot describe', () => {
+  it('describes an apiKey scheme with its name and location, a digest scheme, and leaves out a scheme it cannot describe', async () => {
     const configText = [
       'organization: { name: acme }',
       'client_settings:',
@@ -178,20 +239,51 @@ describe('ClientModelService', () => {
     const configPath = join(temporaryDirectory, 'schemes.yml');
     writeFileSync(configPath, configText);
 
-    const client = buildClient(
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const client = await buildClient(
       configPath,
-      withSecuritySchemes({
+      await withSecuritySchemes({
         KeyAuth: { type: 'apiKey', name: 'X-Api-Key', in: 'header' },
         DigestAuth: { type: 'http', scheme: 'digest' },
       }),
+      findings,
     );
+
+    expect(
+      findings.list().map(({ code, severity, message }) => ({ code, severity, message })),
+    ).toEqual([
+      {
+        code: 'Security/SchemeNotFound',
+        severity: DiagnosticSeverity.error,
+        message:
+          "client_settings.opts.secret.auth.security_scheme names the security scheme Missing, which the spec's components.securitySchemes does not define.",
+      },
+      {
+        code: 'Security/DigestAuthNotSupported',
+        severity: DiagnosticSeverity.warning,
+        message:
+          'DigestAuth uses digest authentication, which is skipped: no credential is sent for it.',
+      },
+    ]);
 
     expect(client.securitySchemes).toEqual([
       {
         name: 'KeyAuth',
+        specPointer: '/components/securitySchemes/KeyAuth',
         kind: SecuritySchemeKind.apiKey,
         apiKeyName: 'X-Api-Key',
         apiKeyLocation: ParameterLocation.header,
+        authKeyword: null,
+        isBase64Disabled: false,
+      },
+      {
+        name: 'DigestAuth',
+        specPointer: '/components/securitySchemes/DigestAuth',
+        kind: SecuritySchemeKind.digest,
+        apiKeyName: null,
+        apiKeyLocation: null,
+        authKeyword: null,
+        isBase64Disabled: false,
       },
     ]);
     expect(client.options.map((option) => option.securitySchemeName)).toEqual([
@@ -202,8 +294,10 @@ describe('ClientModelService', () => {
     ]);
   });
 
-  it('raises Security/SchemeNotFound at the key when auth.security_scheme names an undefined scheme', () => {
-    const diagnostics = reportClientFindings((text) => text.replace('BearerAuth', 'BearerAuht'));
+  it('raises Security/SchemeNotFound at the key when auth.security_scheme names an undefined scheme', async () => {
+    const diagnostics = await reportClientFindings((text) =>
+      replaceOnce(text, 'BearerAuth', 'BearerAuht'),
+    );
 
     expect(diagnostics).toEqual([
       {
@@ -226,7 +320,137 @@ describe('ClientModelService', () => {
     ]);
   });
 
-  it('raises nothing when every named scheme is defined', () => {
-    expect(reportClientFindings((text) => text)).toEqual([]);
+  it('isRequired is false only for nullable: true, and credentialRole is the auth.role, value by default, null without auth', async () => {
+    const configPath = writeOptionsConfig([
+      '    token: { type: string, nullable: true, auth: { security_scheme: BearerAuth } }',
+      '    region: { type: string }',
+      '    other: { type: string, nullable: false, auth: { security_scheme: BearerAuth, role: value } }',
+    ]);
+
+    const client = await buildClient(configPath);
+
+    expect(
+      client.options.map(({ name, isRequired, credentialRole }) => [
+        name,
+        isRequired,
+        credentialRole,
+      ]),
+    ).toEqual([
+      ['token', false, CredentialRole.value],
+      ['region', true, null],
+      ['other', true, CredentialRole.value],
+    ]);
+  });
+
+  it('accepts a basic scheme whose options supply one username and one password', async () => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = writeOptionsConfig([
+      '    user: { type: string, auth: { security_scheme: BasicAuth, role: username } }',
+      '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+    ]);
+
+    const client = await buildClient(
+      configPath,
+      await withSecuritySchemes({ BasicAuth: { type: 'http', scheme: 'basic' } }),
+      findings,
+    );
+
+    expect(client.options.map(({ credentialRole }) => credentialRole)).toEqual([
+      CredentialRole.username,
+      CredentialRole.password,
+    ]);
+    expect(findings.list()).toEqual([]);
+  });
+
+  it('raises one Security/InvalidSchemeRole for a basic option without a role, and no count error beside it', async () => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = writeOptionsConfig([
+      '    user: { type: string, auth: { security_scheme: BasicAuth } }',
+      '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+    ]);
+
+    await buildClient(
+      configPath,
+      await withSecuritySchemes({ BasicAuth: { type: 'http', scheme: 'basic' } }),
+      findings,
+    );
+
+    expect(
+      findings.list().map(({ code, severity, message }) => ({ code, severity, message })),
+    ).toEqual([
+      {
+        code: 'Security/InvalidSchemeRole',
+        severity: DiagnosticSeverity.error,
+        message:
+          'client_settings.opts.user.auth.security_scheme: BasicAuth is a basic scheme, which takes the roles username and password; user supplies value.',
+      },
+    ]);
+  });
+
+  it.each([
+    {
+      label: 'a basic scheme with a password given twice, at the second option',
+      name: 'BasicAuth',
+      scheme: { type: 'http', scheme: 'basic' } as const,
+      options: [
+        '    user: { type: string, auth: { security_scheme: BasicAuth, role: username } }',
+        '    pass: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+        '    pass_again: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
+      ],
+      message:
+        'client_settings.opts.pass_again.auth.role: BasicAuth needs exactly one option with the role password; 2 supply it.',
+    },
+    {
+      label: 'an OAuth2 scheme with no client secret, at its first option',
+      name: 'OAuth',
+      scheme: { type: 'oauth2' } as const,
+      options: ['    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }'],
+      message:
+        'client_settings.opts.id.auth.role: OAuth needs exactly one option with the role client_secret; 0 supply it.',
+    },
+  ])('raises Security/InvalidSchemeRole for $label', async ({ name, scheme, options, message }) => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+
+    await buildClient(
+      writeOptionsConfig(options),
+      await withSecuritySchemes({ [name]: scheme }),
+      findings,
+    );
+
+    expect(findings.list().map((finding) => [finding.code, finding.message])).toEqual([
+      ['Security/InvalidSchemeRole', message],
+    ]);
+  });
+
+  it('accepts two value options on one bearer scheme: F11 states no count for it', async () => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = writeOptionsConfig([
+      '    token: { type: string, auth: { security_scheme: BearerAuth } }',
+      '    other: { type: string, auth: { security_scheme: BearerAuth } }',
+    ]);
+
+    await buildClient(configPath, null, findings);
+
+    expect(findings.list()).toEqual([]);
+  });
+
+  it('raises Security/InvalidSchemeRole at auth.role when a bearer option says username', async () => {
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    const configPath = writeOptionsConfig([
+      '    token: { type: string, auth: { security_scheme: BearerAuth, role: username } }',
+    ]);
+
+    await buildClient(configPath, null, findings);
+
+    expect(
+      findings.list().map(({ message, location }) => [message, location.config?.keyPath]),
+    ).toContainEqual([
+      'client_settings.opts.token.auth.role: BearerAuth is a bearer scheme, which takes the roles value; token supplies username.',
+      'client_settings.opts.token.auth.role',
+    ]);
+  });
+
+  it('raises nothing when every named scheme is defined', async () => {
+    expect(await reportClientFindings((text) => text)).toEqual([]);
   });
 });

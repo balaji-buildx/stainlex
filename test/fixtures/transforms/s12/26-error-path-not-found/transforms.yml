@@ -1,0 +1,17 @@
+openapi:
+  transforms:
+    - command: update
+      reason: Applies
+      args:
+        target: "$.info.title"
+        value: Renamed
+    - command: update
+      reason: Typo in the path
+      args:
+        target: "$.info.versoin"
+        value: "9"
+    - command: update
+      reason: Never reached
+      args:
+        target: "$.info.version"
+        value: "9"

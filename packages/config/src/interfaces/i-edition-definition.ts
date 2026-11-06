@@ -30,4 +30,12 @@ export interface IEditionDefinition {
    * Empty when `optOutKeyPath` is `null`.
    */
   optOutValues: readonly EditionOptOutValue[];
+  /**
+   * Whether what this edition changes is confirmed by a cited source.
+   *
+   * @remarks
+   * `false` means the edition is known but its changes are UNCONFIRMED (D38): using it raises
+   * `Config/UnverifiedEdition`, because stainlex cannot say what behaviour it asked for.
+   */
+  isVerified: boolean;
 }

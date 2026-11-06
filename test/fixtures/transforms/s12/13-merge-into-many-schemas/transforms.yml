@@ -1,0 +1,8 @@
+openapi:
+  transforms:
+    - command: merge
+      reason: Reject unknown fields
+      args:
+        target: "$.components.schemas.*"
+        value:
+          additionalProperties: false

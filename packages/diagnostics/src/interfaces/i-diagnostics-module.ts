@@ -1,5 +1,6 @@
 import type { DiagnosticCollector } from '../services/diagnostic-collector.service.js';
 import type { DiagnosticJsonService } from '../services/diagnostic-json.service.js';
+import type { DiagnosticSuppressionService } from '../services/diagnostic-suppression.service.js';
 import type { FailOnPolicyService } from '../services/fail-on-policy.service.js';
 
 /**
@@ -17,4 +18,6 @@ export interface IDiagnosticsModule {
   failOnPolicyService: FailOnPolicyService;
   /** Renders diagnostics as the byte-stable JSON the CLI, Studio and language server consume. */
   diagnosticJsonService: DiagnosticJsonService;
+  /** Removes the diagnostics `diagnostics.ignored` suppresses and notes the stale entries. */
+  diagnosticSuppressionService: DiagnosticSuppressionService;
 }

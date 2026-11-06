@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, type Server, type Socket } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { mockServerHost } from '@stainlex/sdk-model';
@@ -13,8 +16,8 @@ const fixtureSpecPath = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/openapi.yml', import.meta.url),
 );
 
-/** Prism takes a few seconds to load the spec; the integration tests are given room for it. */
-const integrationTimeoutMs = 20_000;
+/** Prism takes a few seconds to load the spec; the integration tests are given room for two 30 s starts. */
+const integrationTimeoutMs = 70_000;
 
 describe('PrismMockServer', () => {
   const openHandles: IMockServerHandle[] = [];
@@ -134,7 +137,7 @@ describe('PrismMockServer', () => {
   );
 
   it(
-    'PrismMockServer rejects with MockServerStartException when 4010 is taken, within 10 s',
+    'PrismMockServer rejects with MockServerStartException when the port is taken, before starting Prism',
     { timeout: integrationTimeoutMs },
     async () => {
       // A bare TCP server accepts the connection and never answers, which is the worst case for a
@@ -185,6 +188,29 @@ describe('PrismMockServer', () => {
 
       await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
       await expect(outcome).rejects.toThrow(/missing/);
+      // The path is absolute; the CLI rewrites it relative to the workspace root (M59/M63).
+      await expect(outcome).rejects.toMatchObject({
+        reportedPaths: [`${fixtureSpecPath}.missing`],
+      });
+    },
+  );
+
+  it(
+    'starts Prism a second time when the first start fails, and names both attempts when that fails too',
+    { timeout: integrationTimeoutMs },
+    async () => {
+      const directory = mkdtempSync(join(tmpdir(), 'stainlex-prism-retry-'));
+      const brokenSpecPath = join(directory, 'broken.yml');
+      writeFileSync(brokenSpecPath, ['openapi: 3.0.3', 'paths: [unclosed', ''].join('\n'));
+      try {
+        const outcome = new PrismMockServer().start(brokenSpecPath, await findFreePort());
+
+        await expect(outcome).rejects.toBeInstanceOf(MockServerStartException);
+        await expect(outcome).rejects.toThrow(/after 2 attempts/);
+        await expect(outcome).rejects.toMatchObject({ reportedPaths: [brokenSpecPath] });
+      } finally {
+        rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      }
     },
   );
 

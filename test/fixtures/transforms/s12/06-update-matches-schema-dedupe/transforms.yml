@@ -1,0 +1,10 @@
+openapi:
+  transforms:
+    - command: update
+      reason: Use the shared error schema
+      args:
+        target:
+          - matches_schema: $.components.schemas.ErrorTemplate
+            ignore: $.components.schemas.ErrorTemplate
+        value:
+          $ref: "#/components/schemas/Error"

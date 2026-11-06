@@ -1,5 +1,11 @@
+import type { IWorkspaceInitRequest } from '@stainlex/config';
+import type { SchemaObject } from 'ajv';
+
 import type { IBuildOutcome } from './i-build-outcome.js';
 import type { IBuildRequest } from './i-build-request.js';
+import type { IRelativeWorkspace } from './i-relative-workspace.js';
+import type { ISpecOutcome } from './i-spec-outcome.js';
+import type { IWorkspaceStatus } from './i-workspace-status.js';
 
 /**
  * The pipeline, as every front end sees it (architecture v2, goal 1).
@@ -7,6 +13,9 @@ import type { IBuildRequest } from './i-build-request.js';
 export interface IStainlexCore {
   /** The generator's version: what `--version` prints and what generated file headers name. */
   readonly version: string;
+
+  /** The bundled `stainless.yml` JSON schema, which `stainlex schema` prints (F2). */
+  readonly configSchema: SchemaObject;
 
   /**
    * Runs every stage and writes each enabled, shipped target to its output path.
@@ -23,6 +32,57 @@ export interface IStainlexCore {
    * @returns the findings and whether the run failed.
    */
   lint(request: IBuildRequest): Promise<IBuildOutcome>;
+
+  /**
+   * Runs the stages up to and including loading the spec, and returns the spec after
+   * `openapi.transforms` (F5). Writes nothing.
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the transformed document, the findings and whether the run failed.
+   * @throws DomainException for a deliberate failure, such as a missing config or spec: the
+   *   outcome has no `error` field, so the front end reports it as a thrown failure.
+   */
+  transformSpec(request: IBuildRequest): Promise<ISpecOutcome>;
+
+  /**
+   * Writes `.stainless/workspace.json` (F42 `workspace init`). Never overwrites.
+   *
+   * @param request - the directory, and the spec, config and output paths to name.
+   * @returns the workspace the written file describes, every path relative to its root.
+   * @throws DomainException for a refusal, such as `workspaceFileExists` or `outputPathOverlap`,
+   *   its message's paths relative to the directory.
+   */
+  initWorkspace(request: IWorkspaceInitRequest): IRelativeWorkspace;
+
+  /**
+   * Discovers the workspace a run would use (F42 `workspace status`). Reads nothing else.
+   *
+   * @param request - where stainlex was run, and the `--config` and `--spec` overrides.
+   * @returns the workspace and discovery's findings about it (ruling M66), every path relative to
+   *   its root.
+   * @throws DomainException when discovery fails, its message's paths relative to the start
+   *   directory.
+   */
+  describeWorkspace(request: IBuildRequest): IWorkspaceStatus;
+
+  /**
+   * Runs `lint` now and after every settled change to the files it read, until `signal` aborts
+   * (F42 `lint --watch`).
+   *
+   * @param request - the run's inputs and threshold.
+   * @param onOutcome - receives each run's outcome, failing or not.
+   * @param onFault - receives what a run threw when it was not a deliberate failure (an internal
+   *   fault), and a watch that fails; watching goes on.
+   * @param signal - ends the watch.
+   * @returns once the watch has ended.
+   * @throws Error when not even the first watch, before any run, can be opened.
+   */
+  watchLint(
+    request: IBuildRequest,
+    onOutcome: (outcome: IBuildOutcome) => void,
+    onFault: (error: unknown) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
 
   /**
    * Kills every child process the pipeline is running, with its whole process tree, and refuses to

@@ -11,10 +11,22 @@ import type { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 export interface ISecuritySchemeModel {
   /** The scheme's name in `components.securitySchemes`, as `IClientOptionModel.securitySchemeName` names it. */
   name: string;
+  /**
+   * The JSON pointer of its `components.securitySchemes` entry, which locates findings about it,
+   * for example `/components/securitySchemes/BearerAuth`.
+   */
+  specPointer: string;
   /** How the credential is attached. */
   kind: SecuritySchemeKind;
   /** For an `apiKey` scheme, the header, query parameter or cookie name; otherwise `null`. */
   apiKeyName: string | null;
   /** For an `apiKey` scheme, where the key is sent; otherwise `null`. */
   apiKeyLocation: ParameterLocation | null;
+  /**
+   * The `Authorization` prefix that replaces `Bearer` or `Basic`, from `x-stainless-auth`'s
+   * `scheme_keyword` (the config's, else the spec's), or `null` for the default.
+   */
+  authKeyword: string | null;
+  /** `x-stainless-auth`'s `disable_base64`: basic credentials are sent unencoded. */
+  isBase64Disabled: boolean;
 }

@@ -42,7 +42,10 @@ interface IFixtureEditionOutcome extends IEditionOutcome {
  */
 function resolveFixture(fixtureName: string): IFixtureEditionOutcome {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(join(fixtureDirectory, fixtureName));
+  const document = configModule.configLoaderService.load(
+    join(fixtureDirectory, fixtureName),
+    collector,
+  );
   const config = configModule.configValidationService.validate(document, collector);
   if (config === null) {
     throw new Error(`fixture ${fixtureName} does not validate`);
@@ -59,7 +62,10 @@ function resolveFixture(fixtureName: string): IFixtureEditionOutcome {
  */
 function resolveConfig(config: IStainlessConfig): IEditionOutcome {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(join(fixtureDirectory, 'empty.yml'));
+  const document = configModule.configLoaderService.load(
+    join(fixtureDirectory, 'empty.yml'),
+    collector,
+  );
   const editions = editionService.resolve(config, collector, document.positions);
   return { editions, diagnostics: collector.list() };
 }
@@ -79,8 +85,48 @@ function isPnpmOn(config: IStainlessConfig): boolean {
   );
 }
 
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-edition-text-'));
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/** A config that names one target edition, on the fifth line. */
+function targetEditionText(edition: string): string {
+  const [target] = edition.split('.');
+  return `organization:
+  name: Acme
+targets:
+  ${target}:
+    edition: ${edition}
+environments: {}
+resources: {}
+readme: {}
+`;
+}
+
+/**
+ * Resolves the editions of a config written from text, loaded and validated the way a build does.
+ *
+ * @param name - the file name.
+ * @param text - the config's text.
+ * @returns the resolved editions and every diagnostic raised.
+ */
+function resolveText(name: string, text: string): IEditionOutcome {
+  const configPath = join(temporaryDirectory, name);
+  writeFileSync(configPath, text);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const document = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(document, collector);
+  if (config === null) {
+    throw new Error(`${name} does not validate`);
+  }
+  const editions = editionService.resolve(config, collector, document.positions);
+  return { editions, diagnostics: collector.list() };
+}
+
 describe('EditionService', () => {
-  it('edition 2026-01-30 with no typescript edition: perEndpointSecurity on, typescriptPnpm off', () => {
+  it('f3-acceptance-1: 2026-01-30 without a typescript edition: perEndpointSecurity on, typescript.2025-10-08, typescriptPnpm off', () => {
     const { config, editions, diagnostics } = resolveFixture('edition-2026-01-30.yml');
 
     expect(diagnostics).toEqual([]);
@@ -99,7 +145,7 @@ describe('EditionService', () => {
     ).toBe(false);
   });
 
-  it('edition 2026-13-01 raises Config/UnknownEdition listing the five valid dates', () => {
+  it('f3-acceptance-3: 2026-13-01 raises Config/UnknownEdition listing the five valid dates', () => {
     const { editions, diagnostics } = resolveFixture('edition-unknown.yml');
 
     expect(editions.topLevel).toBe('2025-10-08');
@@ -183,6 +229,32 @@ describe('EditionService', () => {
     ).toBe(false);
   });
 
+  it('settings.prefer_title_over_refnames false opts out too, and the top-level key wins over it', () => {
+    const settingsOnly: IStainlessConfig = {
+      organization,
+      edition: '2026-02-23',
+      settings: { prefer_title_over_refnames: false },
+    };
+    const both: IStainlessConfig = { ...settingsOnly, prefer_title_over_refnames: true };
+
+    expect(
+      editionService.isSwitchOn(
+        EditionSwitch.unionVariantNameFromTitle,
+        resolveConfig(settingsOnly).editions,
+        settingsOnly,
+        null,
+      ),
+    ).toBe(false);
+    expect(
+      editionService.isSwitchOn(
+        EditionSwitch.unionVariantNameFromTitle,
+        resolveConfig(both).editions,
+        both,
+        null,
+      ),
+    ).toBe(true);
+  });
+
   it('the top-level edition does not cascade into targets', () => {
     const config: IStainlessConfig = {
       organization,
@@ -230,6 +302,48 @@ describe('EditionService', () => {
     );
   });
 
+  it('go.2026-2-3 raises Config/UnverifiedEdition, not Config/UnknownEdition', () => {
+    const { editions, diagnostics } = resolveText(
+      'go-2026-2-3.yml',
+      targetEditionText('go.2026-2-3'),
+    );
+
+    expect(editions.byTarget).toEqual([{ target: 'go', edition: 'go.2026-2-3' }]);
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({
+      code: 'Config/UnverifiedEdition',
+      severity: DiagnosticSeverity.warning,
+      target: 'go',
+      location: { config: { keyPath: 'targets.go.edition', line: 5 } },
+    });
+    expect(diagnostics[0]?.message).toContain('go.2026-2-3');
+  });
+
+  it.each(['go.2026-03-10', 'go.2026-04-15'])('%s is unverified too', (edition) => {
+    const { diagnostics } = resolveText(`${edition}.yml`, targetEditionText(edition));
+
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['Config/UnverifiedEdition']);
+  });
+
+  it.each([
+    'go.2025-10-08',
+    'java.2025-10-08',
+    'kotlin.2025-10-08',
+    'ruby.2025-10-08',
+    'php.2025-10-08',
+    'csharp.2025-10-08',
+    'terraform.2025-10-08',
+    'cli.2025-10-08',
+    'openapi.2025-10-08',
+    'sql.2025-12-08',
+    'node.2025-10-08',
+  ])('accepts %s as a verified edition', (edition) => {
+    const { editions, diagnostics } = resolveText(`${edition}.yml`, targetEditionText(edition));
+
+    expect(diagnostics).toEqual([]);
+    expect(editions.byTarget).toEqual([{ target: edition.split('.')[0], edition }]);
+  });
+
   it('accepts python.2025-11-20 as a known edition', () => {
     const { editions, diagnostics } = resolveConfig({
       organization,
@@ -238,6 +352,69 @@ describe('EditionService', () => {
 
     expect(diagnostics).toEqual([]);
     expect(editions.byTarget).toEqual([{ target: 'python', edition: 'python.2025-11-20' }]);
+  });
+});
+
+describe('EditionService.reportAmbiguousPlacements', () => {
+  const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-placements-'));
+
+  afterAll(() => {
+    rmSync(temporaryDirectory, { recursive: true, force: true });
+  });
+
+  /**
+   * Writes a config, loads and validates it, and reports its ambiguous placements.
+   *
+   * @param text - the config's text.
+   * @returns the placement findings alone, and the config's path.
+   */
+  function reportPlacements(text: string): readonly IDiagnostic[] {
+    const configPath = join(temporaryDirectory, 'stainless.yml');
+    writeFileSync(configPath, text);
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(configPath, collector);
+    const config = configModule.configValidationService.validate(document, collector);
+    if (config === null) {
+      throw new Error('the config did not validate');
+    }
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+    editionService.reportAmbiguousPlacements(config, document.positions, findings);
+    return findings.list();
+  }
+
+  it('settings.prefer_title_over_refnames is read as the top-level key, with Migration/AmbiguousPlacement at it', () => {
+    expect(
+      reportPlacements(
+        'organization: { name: acme }\nsettings: { prefer_title_over_refnames: false }\n',
+      ),
+    ).toEqual([
+      {
+        code: 'Migration/AmbiguousPlacement',
+        severity: DiagnosticSeverity.note,
+        message:
+          'settings.prefer_title_over_refnames is read as prefer_title_over_refnames, its documented placement.',
+        location: {
+          spec: null,
+          config: expect.objectContaining({
+            line: 2,
+            keyPath: 'settings.prefer_title_over_refnames',
+          }) as unknown,
+        },
+        target: null,
+        fix: 'Move it to prefer_title_over_refnames.',
+      },
+    ]);
+  });
+
+  it('says the top-level key wins when both are written, and raises nothing when neither is', () => {
+    expect(
+      reportPlacements(
+        'organization: { name: acme }\nprefer_title_over_refnames: true\nsettings: { prefer_title_over_refnames: false }\n',
+      ).map(({ message }) => message),
+    ).toEqual([
+      'settings.prefer_title_over_refnames is the ambiguous placement of prefer_title_over_refnames; prefer_title_over_refnames is also set and wins.',
+    ]);
+    expect(reportPlacements('organization: { name: acme }\n')).toEqual([]);
   });
 });
 
@@ -264,7 +441,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     const configPath = join(temporaryDirectory, name);
     writeFileSync(configPath, text);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
-    const document = configModule.configLoaderService.load(configPath);
+    const document = configModule.configLoaderService.load(configPath, collector);
     const config = configModule.configValidationService.validate(document, collector);
     if (config === null) {
       throw new Error(`${name} did not validate`);
@@ -299,7 +476,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ]);
   });
 
-  it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per switch, each naming its features', () => {
+  it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per unhonoured switch, each naming its features, and the V2 normalizer’s Warning', () => {
     const diagnostics = reportSwitches(
       'every-switch.yml',
       [
@@ -327,22 +504,55 @@ describe('EditionService.reportUnhonouredSwitches', () => {
       ],
       [
         DiagnosticSeverity.error,
-        'edition',
-        null,
-        'Union variant names that prefer the schema title, which edition 2026-05-06 switches on, is not honoured yet (F7, phase 1).',
-      ],
-      [
-        DiagnosticSeverity.error,
-        'edition',
-        null,
-        'The V2 normalizer, which edition 2026-05-06 switches on, is not honoured yet (F7, phase 1).',
-      ],
-      [
-        DiagnosticSeverity.error,
         'targets.typescript.edition',
         'typescript',
         'pnpm as the default package manager, which edition typescript.2025-10-10 switches on, is not honoured yet (F21, phase 1).',
       ],
+      [
+        DiagnosticSeverity.warning,
+        'edition',
+        null,
+        'The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain (F7).',
+      ],
+    ]);
+  });
+
+  it('the V2 normalizer raises one Config/NormalizerV2Unverified Warning at the edition key, naming the opt-out (D34)', () => {
+    const configPath = join(temporaryDirectory, 'normalizer-v2.yml');
+
+    expect(
+      reportSwitches(
+        'normalizer-v2.yml',
+        [
+          'organization: { name: acme }',
+          'edition: 2026-05-06',
+          'settings: { per_endpoint_security: false }',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      {
+        code: 'Config/NormalizerV2Unverified',
+        severity: DiagnosticSeverity.warning,
+        message:
+          'The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain (F7).',
+        location: {
+          spec: null,
+          config: { file: configPath, line: 2, column: 1, keyPath: 'edition' },
+        },
+        target: null,
+        fix: 'Review the generated diff before releasing, or set settings.normalizer: v1 to opt out.',
+      },
+    ]);
+  });
+
+  it('edition 2026-02-23 raises nothing: F7 honours union variant names that prefer the title', () => {
+    expect(
+      reportSwitches('title-first.yml', 'organization: { name: acme }\nedition: 2026-02-23\n'),
+    ).toEqual([
+      expect.objectContaining({
+        message: expect.stringMatching(/^Per-endpoint security/) as string,
+      }),
     ]);
   });
 
@@ -394,5 +604,46 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         [],
       ).map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
     ).toEqual([[DiagnosticSeverity.note, 'edition']]);
+  });
+});
+
+describe('EditionService.reportResolvedEditions', () => {
+  it("names each scope's edition and its active switches", () => {
+    const { config, editions } = resolveFixture('edition-2026-01-30.yml');
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(
+      join(fixtureDirectory, 'edition-2026-01-30.yml'),
+      collector,
+    );
+
+    editionService.reportResolvedEditions(editions, config, document.positions, collector);
+
+    const [diagnostic, ...others] = collector.list();
+    expect(others).toEqual([]);
+    expect(diagnostic).toMatchObject({
+      code: 'Config/EditionsResolved',
+      severity: DiagnosticSeverity.note,
+    });
+    expect(diagnostic?.message).toBe(
+      'Editions resolved: 2026-01-30 (switches on: perEndpointSecurity); typescript.2025-10-08 (no switches on).',
+    );
+  });
+
+  it('leaves out a switch the config opts out of', () => {
+    const config: IStainlessConfig = {
+      organization,
+      edition: '2026-01-30',
+      settings: { per_endpoint_security: false },
+    };
+    const { editions } = resolveConfig(config);
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const document = configModule.configLoaderService.load(
+      join(fixtureDirectory, 'empty.yml'),
+      collector,
+    );
+
+    editionService.reportResolvedEditions(editions, config, document.positions, collector);
+
+    expect(collector.list()[0]?.message).toBe('Editions resolved: 2026-01-30 (no switches on).');
   });
 });

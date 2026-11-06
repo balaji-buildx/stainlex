@@ -1,3 +1,7 @@
+import type { IDiagnosticLocation } from '@stainlex/diagnostics';
+
+import type { IConfigDocument } from '../interfaces/i-config-document.js';
+
 /** A key name that needs no quoting: not empty, and free of the characters the syntax uses. */
 const plainNamePattern = /^[^.[\]"]+$/;
 
@@ -14,6 +18,18 @@ const keyPathTokenPattern = /(?:^|\.)([^.[\]"]+)|(\[\d+\])|\[("(?:[^"\\]|\\.)*")
 const anyNameToken = '*';
 const anyIndexToken = '[]';
 
+/** The top-level key that holds the resources. */
+const resourcesSection = 'resources';
+
+/** The key of a resource that holds its sub-resources, each of the resource shape. */
+const subresourcesKey = 'subresources';
+
+/**
+ * The top-level keys that hold one item or a list of them, documented only in the list form: one
+ * `pagination` scheme or a list of named schemes (F13).
+ */
+const singleOrListSections: readonly string[] = ['pagination'];
+
 /**
  * Writes, reads and matches config key paths.
  *
@@ -28,6 +44,8 @@ const anyIndexToken = '[]';
  *   may span several pattern tokens;
  * - `resources.*` also matches nested sub-resources (`resources.*.subresources.*`), which share the
  *   resource shape.
+ * - a single item of a key that takes one item or a list (`pagination.name`) matches the list form
+ *   (`pagination[].name`), which is the only one the wiki documents.
  */
 export class KeyPathService {
   private readonly patternTokensByPattern = new Map<string, readonly string[]>();
@@ -41,6 +59,18 @@ export class KeyPathService {
    */
   toToken(segment: string, isSequenceItem: boolean): string {
     return isSequenceItem ? `[${segment}]` : segment;
+  }
+
+  /**
+   * Locates a key of the config, for a finding about it.
+   *
+   * @param document - the config document, whose positions locate the key.
+   * @param tokens - the key's tokens, from the root.
+   * @returns the key's location in the config, or a config location of `null` when the key is
+   *   not written there.
+   */
+  locateConfigKey(document: IConfigDocument, tokens: readonly string[]): IDiagnosticLocation {
+    return { spec: null, config: document.positions.positionOf(this.format(tokens)) };
   }
 
   /**
@@ -104,10 +134,18 @@ export class KeyPathService {
    * @param keyPattern - a pattern in the wiki's notation.
    * @param tokens - the key path's tokens.
    * @returns `true` when the path matches a strict prefix of the pattern.
+   * @remarks
+   * A `subresources` map (`resources.a.subresources`) holds resources, so it is an ancestor of every
+   * `resources.*` pattern, as `resources` is: its keys are sub-resources, which share the resource
+   * shape.
    */
   isAncestorOf(keyPattern: string, tokens: readonly string[]): boolean {
-    const consumed = this.consumePath(this.toPatternTokens(keyPattern), tokens);
-    return consumed !== null && consumed < this.toPatternTokens(keyPattern).length;
+    const patternTokens = this.toPatternTokens(keyPattern);
+    const consumed = this.consumePath(
+      patternTokens,
+      this.isSubresourceMap(tokens) ? [resourcesSection] : tokens,
+    );
+    return consumed !== null && consumed < patternTokens.length;
   }
 
   /**
@@ -156,11 +194,12 @@ export class KeyPathService {
    * Matches every path token against the start of a pattern.
    *
    * @param patternTokens - the pattern's tokens.
-   * @param tokens - the key path's tokens. Sub-resources are folded into their resource first.
+   * @param tokens - the key path's tokens. Sub-resources are folded into their resource first, and
+   *   a single item of a one-or-a-list key is read as the list's first item.
    * @returns how many pattern tokens the whole path consumed, or `null` when it does not match.
    */
   consumePath(patternTokens: readonly string[], tokens: readonly string[]): number | null {
-    return this.consumeFrom(patternTokens, this.foldSubresources(tokens), 0, 0);
+    return this.consumeFrom(patternTokens, this.toListForm(this.foldSubresources(tokens)), 0, 0);
   }
 
   private consumeFrom(
@@ -212,10 +251,33 @@ export class KeyPathService {
    */
   private foldSubresources(tokens: readonly string[]): readonly string[] {
     let folded = tokens;
-    while (folded[0] === 'resources' && folded[2] === 'subresources' && folded.length > 3) {
-      folded = ['resources', ...folded.slice(3)];
+    while (folded[0] === resourcesSection && folded[2] === subresourcesKey && folded.length > 3) {
+      folded = [resourcesSection, ...folded.slice(3)];
     }
     return folded;
+  }
+
+  /**
+   * Rewrites `pagination.name` as `pagination[0].name`: a key that takes one item or a list is
+   * documented in the list form only, and a single item has the shape of one list item.
+   */
+  private toListForm(tokens: readonly string[]): readonly string[] {
+    const [section, child, ...rest] = tokens;
+    const isSingleItem =
+      section !== undefined &&
+      child !== undefined &&
+      singleOrListSections.includes(section) &&
+      !this.isIndexToken(child);
+    return isSingleItem ? [section, this.toToken('0', true), child, ...rest] : tokens;
+  }
+
+  /** Whether a key path is a `subresources` map: one name under it folds to a top-level resource. */
+  private isSubresourceMap(tokens: readonly string[]): boolean {
+    return (
+      tokens[0] === resourcesSection &&
+      tokens.at(-1) === subresourcesKey &&
+      this.foldSubresources([...tokens, anyNameToken]).length === 2
+    );
   }
 
   private unquote(quoted: string): string {

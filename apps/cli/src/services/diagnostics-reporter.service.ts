@@ -1,4 +1,5 @@
-import type { IBuildOutcome, IWrittenTarget } from '@stainlex/core';
+import type { IJsonObject } from '@stainlex/config';
+import type { IBuildOutcome, ISpecOutcome, IWorkspaceStatus, IWrittenTarget } from '@stainlex/core';
 import {
   DomainException,
   type DiagnosticJsonService,
@@ -6,10 +7,15 @@ import {
   type IDiagnostic,
   type ISpecLocation,
 } from '@stainlex/diagnostics';
+import type { SchemaObject } from 'ajv';
 import { CommanderError } from 'commander';
+import { stringify } from 'yaml';
 
+import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
+import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
+import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 
 /**
  * The CLI's only writer to stdout and stderr (conventions §3, P6).
@@ -20,6 +26,11 @@ import type { IJsonReport } from '../interfaces/i-json-report.js';
  *   if any ({@link IJsonReport}), so a CI step can parse every finished run.
  * - `--format pretty` prints each diagnostic, a line per target and a summary on stdout, and a
  *   deliberate failure that ended the run on stderr.
+ * - `spec --transformed` prints the document on stdout, YAML under `pretty` and JSON under `json`,
+ *   and its diagnostics on stderr: each one under `pretty`, F4's JSON array under `json`.
+ * - `schema` prints a JSON schema on stdout.
+ * - `workspace init` and `workspace status` print the workspace on stdout: a line per field under
+ *   `pretty`, {@link IWorkspaceStatusReport} under `json`.
  * - A run that never produced an outcome (a usage error, an internal fault) is reported on stderr,
  *   in either format.
  * - Every write is one string with LF line endings, so output is the same on every platform (P3).
@@ -35,10 +46,12 @@ export class DiagnosticsReporterService {
    *
    * @param outcome - its diagnostics, its targets and the failure that ended it, if any.
    * @param format - `--format`.
+   * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
+   *   is `1`.
    */
-  reportOutcome(outcome: IBuildOutcome, format: OutputFormat): void {
+  reportOutcome(outcome: IBuildOutcome, format: OutputFormat, exitCode: ExitCode): void {
     if (format === OutputFormat.json) {
-      this.writeOut(`${JSON.stringify(this.toJsonReport(outcome), null, 2)}\n`);
+      this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
       return;
     }
     const lines = [
@@ -46,7 +59,7 @@ export class DiagnosticsReporterService {
       ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
       ...outcome.failedTargets.map(
         (target) =>
-          `Did not write ${target}: its lint or test step failed, so its output path is unchanged.`,
+          `Did not write ${target}: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.`,
       ),
       this.renderSummary(outcome),
     ];
@@ -54,6 +67,92 @@ export class DiagnosticsReporterService {
     if (outcome.error !== null) {
       this.writeErr(`error: ${outcome.error.message}\n`);
     }
+  }
+
+  /**
+   * Prints a finished `spec --transformed` run: the document on stdout, when there is one, and the
+   * diagnostics on stderr.
+   *
+   * @param outcome - the transformed document and the findings.
+   * @param format - `--format`: YAML or JSON for the document, lines or F4's JSON array for the
+   *   diagnostics.
+   * @remarks
+   * The YAML is written without anchors or aliases and without folding long lines, so it reads as
+   * the document is, in source key order.
+   */
+  reportSpecOutcome(outcome: ISpecOutcome, format: OutputFormat): void {
+    if (format === OutputFormat.json) {
+      if (outcome.document !== null) {
+        this.writeJson(outcome.document);
+      }
+      this.writeErr(this.diagnosticJsonService.toJson(outcome.diagnostics));
+      return;
+    }
+    if (outcome.document !== null) {
+      this.writeOut(stringify(outcome.document, { aliasDuplicateObjects: false, lineWidth: 0 }));
+    }
+    if (outcome.diagnostics.length > 0) {
+      const lines = outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic));
+      this.writeErr(`${lines.join('\n')}\n`);
+    }
+  }
+
+  /**
+   * Prints a JSON schema: the config schema for `schema`, the result schema for `schema --result`.
+   *
+   * @param schema - the schema.
+   */
+  reportSchema(schema: SchemaObject): void {
+    this.writeJson(schema);
+  }
+
+  /**
+   * Prints a workspace: the one `workspace status` discovered, with discovery's findings, or the
+   * one `workspace init` wrote.
+   *
+   * @param status - the workspace, every path relative to its root, and the findings.
+   * @param format - `--format`: lines on stdout and each finding on stderr under `pretty`,
+   *   {@link IWorkspaceStatusReport} on stdout under `json`.
+   * @param isWritten - whether `workspace init` just wrote its file, which `pretty` says first.
+   */
+  reportWorkspace(status: IWorkspaceStatus, format: OutputFormat, isWritten: boolean): void {
+    const { workspace } = status;
+    if (format === OutputFormat.json) {
+      const report: IWorkspaceStatusReport = {
+        workspaceFile: workspace.workspaceFilePath,
+        config: workspace.configPath,
+        specs: workspace.specPaths,
+        targets: workspace.targetOutputPaths,
+        generatorVersion: workspace.generatorVersion,
+        diagnostics: this.diagnosticJsonService.toOrderedDiagnostics(status.diagnostics),
+      };
+      this.writeJson(report);
+      return;
+    }
+    this.writeOut(`${this.renderWorkspace(status, isWritten).join('\n')}\n`);
+    if (status.diagnostics.length > 0) {
+      const findings = status.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic));
+      this.writeErr(`${findings.join('\n')}\n`);
+    }
+  }
+
+  /**
+   * A workspace's lines under `pretty`: what `workspace init` wrote, when it did, then one line per
+   * field.
+   */
+  private renderWorkspace(status: IWorkspaceStatus, isWritten: boolean): string[] {
+    const { workspace } = status;
+    const targets = workspace.targetOutputPaths.map(
+      ({ target, outputPath }) => `${target} -> ${outputPath}`,
+    );
+    return [
+      ...(isWritten ? [`Wrote ${workspace.workspaceFilePath ?? 'the workspace file'}.`] : []),
+      `Workspace file: ${workspace.workspaceFilePath ?? 'none'}`,
+      `Config: ${workspace.configPath}`,
+      `Specs: ${workspace.specPaths.length === 0 ? 'none' : workspace.specPaths.join(', ')}`,
+      `Targets: ${targets.length === 0 ? 'none' : targets.join(', ')}`,
+      `Generator version: ${workspace.generatorVersion ?? 'not pinned'}`,
+    ];
   }
 
   /**
@@ -100,10 +199,23 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * The `--format json` document, with every key in a fixed order (P3).
+   * Writes one JSON document on stdout: two-space indented, ending in a line feed.
    */
-  private toJsonReport(outcome: IBuildOutcome): IJsonReport {
+  private writeJson(
+    document: IJsonReport | IWorkspaceStatusReport | SchemaObject | IJsonObject,
+  ): void {
+    this.writeOut(`${JSON.stringify(document, null, 2)}\n`);
+  }
+
+  /**
+   * The `--format json` document, with every key in a fixed order (P3).
+   *
+   * @param isFailing - whether the run exits `1`.
+   */
+  private toJsonReport(outcome: IBuildOutcome, isFailing: boolean): IJsonReport {
     return {
+      schemaVersion: cliResultSchemaVersion,
+      isFailing,
       diagnostics: this.diagnosticJsonService.toOrderedDiagnostics(outcome.diagnostics),
       writtenTargets: outcome.writtenTargets.map((writtenTarget) => ({
         target: writtenTarget.target,

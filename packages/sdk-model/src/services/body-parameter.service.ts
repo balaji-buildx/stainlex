@@ -1,0 +1,235 @@
+import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
+
+import { isObjectSchema } from '../constants/schema-shape.constant.js';
+import { ParameterLocation } from '../enums/parameter-location.enum.js';
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { SchemaDirection } from '../enums/schema-direction.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
+import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
+import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
+import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import type { ISchemaContext } from '../interfaces/i-schema-context.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
+import type { PropertyExtensionService } from './property-extension.service.js';
+import type { TypeReferenceService } from './type-reference.service.js';
+
+/** The type of the extra keys of a free-form body: any JSON value. */
+const unknownValueType: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.unknown,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+
+/** The name of a body that is not an object when `body_param_name` does not name it (F6). */
+export const fallbackBodyParameterName = 'body';
+
+/**
+ * Builds a method's request-body parameters (F6), for `MethodParameterService`.
+ *
+ * @remarks
+ * - A JSON object request body becomes one `body` parameter per property, so a target writer can
+ *   build the params type, and tests with only the required parameters, from parameters alone.
+ * - A JSON body whose fields cannot be named one by one becomes one positional parameter holding
+ *   the whole body, typed by its schema and named by `body_param_name`, else `body` (F6, F19): a
+ *   body that is not an object (an array, a union, a scalar), a map (only
+ *   `additionalProperties`), an object with a part no object can merge (`unmergedTypes`, such as a
+ *   `oneOf` beside its properties), and an object with no property. A bare `{type: object}` is
+ *   free-form, so it is typed as a map of `unknown`; an `x-stainless-empty-object` body, or one
+ *   closed by
+ *   `additionalProperties: false`, is an empty object (`isEmptyObject`), which the method binding
+ *   names (ruling T40-a, T40-b). How Stainless writes a whole body is UNCONFIRMED (D38, ruling
+ *   M48: none was observed).
+ * - A JSON object body that composes declared models through `allOf` yields its own properties as
+ *   parameters and the models as `composedModels`, which the params type inherits (F7). One with
+ *   properties or composed models beside `additionalProperties` yields no body parameter: no params
+ *   object can carry the extra keys yet (ruling R34; F19, D41). A body property's Terraform
+ *   extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
+ * - A body is typed as a request, so a `readOnly` property is left out at every depth (F19).
+ */
+export class BodyParameterService {
+  /**
+   * @param typeReferenceService - types the body and each of its properties.
+   * @param propertyExtensionService - reports a body property's uncarried Terraform extensions.
+   * @param specPointerService - writes the body schema's pointer.
+   */
+  constructor(
+    private readonly typeReferenceService: TypeReferenceService,
+    private readonly propertyExtensionService: PropertyExtensionService,
+    private readonly specPointerService: SpecPointerService,
+  ) {}
+
+  /**
+   * Builds the body's parameters: one per property of an object body, or one positional parameter
+   * holding a JSON body whose fields cannot be named, named by `body_param_name` or the fallback.
+   *
+   * @param endpoint - the endpoint.
+   * @param context - the schema context.
+   * @param configuredName - the method's `body_param_name`, if it sets one.
+   * @returns the body's parameters, and the body parameter's name when the body is sent whole.
+   */
+  buildBodyParameters(
+    endpoint: IEndpoint,
+    context: ISchemaContext,
+    configuredName: string | undefined,
+  ): IMethodParameters {
+    const requestContext = { ...context, direction: SchemaDirection.request };
+    const { requestBody } = endpoint;
+    const bodySchema = requestBody?.jsonSchema ?? null;
+    if (requestBody === null || bodySchema === null) {
+      return {
+        parameters: [],
+        bodyParameterName: null,
+        composedModels: [],
+        objectConstraints: null,
+      };
+    }
+    const schema = this.typeReferenceService.resolveSchema(bodySchema, context);
+    if (schema === null) {
+      return {
+        parameters: [],
+        bodyParameterName: null,
+        composedModels: [],
+        objectConstraints: null,
+      };
+    }
+    const fields = isObjectSchema(schema)
+      ? this.buildBodyFields(requestBody, schema, bodySchema, requestContext)
+      : null;
+    return fields ?? this.buildWholeBody(requestBody, bodySchema, configuredName, requestContext);
+  }
+
+  /**
+   * Builds the one positional parameter that holds a JSON body sent whole, named by
+   * `body_param_name` or the fallback.
+   */
+  private buildWholeBody(
+    requestBody: IEndpointBody,
+    bodySchema: IOpenApiSchema,
+    configuredName: string | undefined,
+    context: ISchemaContext,
+  ): IMethodParameters {
+    const bodyParameterName = configuredName ?? fallbackBodyParameterName;
+    const schemaLocation = requestBody.schemaLocation;
+    const type = this.typeReferenceService.buildTypeReference(bodySchema, context, schemaLocation);
+    const parameter: IParameterModel = {
+      wireName: bodyParameterName,
+      name: bodyParameterName,
+      specPointer: this.specPointerService.format(schemaLocation),
+      location: ParameterLocation.body,
+      type: this.completePropertylessObject(
+        type,
+        this.typeReferenceService.resolveSchema(bodySchema, context),
+      ),
+      contentMediaType: null,
+      isRequired: requestBody.isRequired,
+      isPositional: true,
+      isSoftRequired: false,
+      defaultValue: null,
+      isDefaultSent: false,
+      paginationPurpose: null,
+      deprecation: null,
+      excludedTargets: [],
+    };
+    return {
+      parameters: [parameter],
+      bodyParameterName,
+      composedModels: [],
+      objectConstraints: null,
+    };
+  }
+
+  /**
+   * Completes the type of a whole body that is an object with no property, which the SDK model
+   * reads alike whether `additionalProperties` is absent or `false`: a closed or
+   * `x-stainless-empty-object` body is an empty object, and a bare one is free-form, a map of
+   * `unknown` (JSON Schema). Any other type is returned as it is.
+   */
+  private completePropertylessObject(
+    type: TypeReference,
+    schema: IOpenApiSchema | null,
+  ): TypeReference {
+    if (!this.isPropertylessObject(type)) {
+      return type;
+    }
+    return type.isEmptyObject || schema?.additionalProperties === false
+      ? { ...type, isEmptyObject: true }
+      : { ...type, additionalProperties: unknownValueType };
+  }
+
+  /** Whether a type is an object with no property, composed model, unmerged part or extra keys. */
+  private isPropertylessObject(type: TypeReference): type is IObjectTypeReference {
+    return (
+      type.kind === TypeReferenceKind.object &&
+      type.properties.length === 0 &&
+      type.composedModels.length === 0 &&
+      type.unmergedTypes.length === 0 &&
+      type.additionalProperties === null
+    );
+  }
+
+  /**
+   * Builds one body parameter per property of an object body, and records the declared models it
+   * composes, whose fields the params type inherits.
+   *
+   * @returns the fields; `null` for a body sent whole (a part no object can merge, no property, an
+   *   empty object); no parameter for properties or composed models beside `additionalProperties`,
+   *   which no params object can carry yet (ruling R34).
+   */
+  private buildBodyFields(
+    requestBody: IEndpointBody,
+    schema: IOpenApiSchema,
+    written: IOpenApiSchema,
+    context: ISchemaContext,
+  ): IMethodParameters | null {
+    const body = this.typeReferenceService.buildObject(
+      schema,
+      context,
+      requestBody.schemaLocation,
+      written,
+    );
+    const hasNamedParts = body.properties.length > 0 || body.composedModels.length > 0;
+    if (body.unmergedTypes.length > 0 || body.isEmptyObject || !hasNamedParts) {
+      return null;
+    }
+    if (body.additionalProperties !== null) {
+      return {
+        parameters: [],
+        bodyParameterName: null,
+        composedModels: [],
+        objectConstraints: null,
+      };
+    }
+    this.propertyExtensionService.reportUncarriedTerraform(
+      body.properties,
+      this.specPointerService.format(requestBody.schemaLocation),
+      context,
+    );
+    const parameters = body.properties.map((property) => ({
+      wireName: property.wireName,
+      name: property.wireName,
+      specPointer: property.specPointer,
+      location: ParameterLocation.body,
+      type: property.type,
+      contentMediaType: null,
+      isRequired: property.isRequired,
+      isPositional: false,
+      isSoftRequired: false,
+      defaultValue: null,
+      isDefaultSent: false,
+      paginationPurpose: property.paginationPurpose,
+      deprecation: property.deprecation,
+      excludedTargets: property.excludedTargets,
+    }));
+    return {
+      parameters,
+      bodyParameterName: null,
+      composedModels: body.composedModels,
+      objectConstraints: body.objectConstraints,
+    };
+  }
+}

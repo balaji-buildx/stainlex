@@ -50,6 +50,8 @@ Placement follows from the filename. `tools/check-file-placement.mjs` enforces i
 | `*.clock.ts`, `*.random.ts` | `services/` | the `IClock` and `IRandom` adapters: `system.clock.ts`, `crypto.random.ts` |
 | `*.formatter.ts` | `services/` | an `IFormatter` adapter, e.g. `prettier.formatter.ts` |
 | `*.file-system.ts` | `services/` | an `IFileSystem` adapter, e.g. `node.file-system.ts` |
+| `*.remote-document-fetcher.ts` | `services/` | an `IRemoteDocumentFetcher` adapter, e.g. `node.remote-document-fetcher.ts`: the one networked path, behind `--allow-remote-refs` (D35) |
+| `*.file-watcher.ts` | `services/` | an `IFileWatcher` adapter, e.g. `node.file-watcher.ts`: the file-change events behind `lint --watch` |
 | `*.spec-support.ts` | `services/` | a helper shared by several specs, e.g. `acme-fixture.spec-support.ts` |
 | `*.port.ts` | `ports/` | adapter interfaces. The file name is the interface minus `I`, kebab-cased: `ITargetWriter` → `target-writer.port.ts` |
 | `i-*.ts` | `interfaces/` | `I`-prefixed interfaces |
@@ -114,6 +116,7 @@ lines and comments do not count.
     both files.
 - **No clock, randomness, locale or OS-path leak into output** ([P3](../../01-principles/principles.md)).
   - Time and randomness reach services only through the injected `IClock` and `IRandom` ports.
+  - Scheduling timers (`setTimeout`, `clearTimeout`) are allowed where timing never reaches output, such as `lint --watch`'s debounce or a child process's timeout. `IClock` governs any time that reaches output.
   - Output paths are POSIX inside the pipeline. The file writer is the only place that converts them for
     the operating system.
   - Collections in the SDK model are ordered arrays, never `Map` iteration order or object-key order.
@@ -206,6 +209,27 @@ Corrected in place where the page was wrong about what M0 built. Rulings G*n* ar
 - §3: there is no `env.schema.ts` yet; `EnvService` is a pass-through.
 - §6: checks resolve the toolchain from stainlex's own installation through configs outside the SDK
   tree (G42).
+
+## Errata (M1a)
+
+- §1: a row for the `.remote-document-fetcher.ts` suffix, the `IRemoteDocumentFetcher` adapter
+  (M1a spec plan, Task 10).
+
+## Ratified after M1b (2026-11-05): a memo on a stateless service
+
+Decided by the user on 2026-11-05 (M1b names page, decision M6; [D57](../../06-decisions/decision-log-phase-1.md)).
+Services are stateless, so a shared service may hold no mutable state of its own. One exception is
+ratified: a service may keep a `WeakMap` memo only when all three conditions hold.
+
+| Condition | Why |
+|---|---|
+| The memoised function is **pure**: the same input always gives the same result. | A memo of anything else would make output depend on call order, which breaks determinism ([P3](../../01-principles/principles.md)). |
+| The memo is **keyed by an immutable input object**, such as the SDK model. | A `WeakMap` entry is released with its key, and an immutable key means a hit can never be stale. |
+| The memo is the service's **only state**. | A second field makes the service stateful, and the exception no longer describes it. |
+
+Three services use it today: `TypePositionService`, `MemberExclusionService` and `NamingOverrideService`.
+A service that needs anything else (a counter, a cache keyed by a string, a memo of an impure call) is
+not covered by this ruling. Compute the value once in the caller and pass it in.
 
 ## Related
 

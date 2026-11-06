@@ -96,7 +96,7 @@ export class OutputFileWriterService {
     try {
       await this.writeFiles(prepared.temporaryPath, sortedFiles);
     } catch (error) {
-      throw await this.abandonTemporaryDirectory(outputPath, prepared.temporaryPath, error);
+      throw await this.abandonTemporaryDirectory(prepared, error);
     }
     return prepared;
   }
@@ -125,11 +125,7 @@ export class OutputFileWriterService {
         prepared.backupPath,
       );
     } catch (error) {
-      throw await this.abandonTemporaryDirectory(
-        prepared.outputPath,
-        prepared.temporaryPath,
-        error,
-      );
+      throw await this.abandonTemporaryDirectory(prepared, error);
     }
   }
 
@@ -146,6 +142,7 @@ export class OutputFileWriterService {
       throw new OutputWriteFailedException(
         prepared.outputPath,
         `the temporary directory '${prepared.temporaryPath}' could not be deleted (${cleanupFailure})`,
+        [prepared.temporaryPath],
       );
     }
   }
@@ -376,6 +373,7 @@ export class OutputFileWriterService {
       throw new OutputWriteFailedException(
         outputPath,
         `cannot create the temporary directory '${temporaryPath}' (it must not already exist; delete a leftover from an earlier run by hand): ${this.describeError(error)}`,
+        [temporaryPath, dirname(temporaryPath)],
       );
     }
   }
@@ -438,6 +436,7 @@ export class OutputFileWriterService {
       throw new OutputWriteFailedException(
         outputPath,
         `${this.describeError(swapError)}; the previous output could not be put back (${this.describeError(restoreError)}) and is still at '${backupPath}'`,
+        [backupPath, rootPath],
       );
     }
   }
@@ -445,18 +444,19 @@ export class OutputFileWriterService {
   /**
    * Deletes the temporary directory this run created, and builds the exception to throw.
    *
-   * @param outputPath - the output path, for the exception message.
-   * @param temporaryPath - the directory this run created.
+   * @param prepared - the output being written: its output path for the message, the temporary
+   *   directory this run created, and the backup path a failed swap may name.
    * @param error - whatever made the write fail.
    * @returns the exception to throw. A deliberate failure (a `DomainException`) is returned as it
    *   is; anything else becomes an `OutputWriteFailedException` that keeps the original failure in
-   *   its message, with a failed cleanup added to it rather than replacing it.
+   *   its message, with a failed cleanup added to it rather than replacing it. It reports the
+   *   temporary and backup paths, which a wrapped file-system error may name.
    */
   private async abandonTemporaryDirectory(
-    outputPath: string,
-    temporaryPath: string,
+    prepared: IPreparedOutput,
     error: unknown,
   ): Promise<DomainException> {
+    const { outputPath, temporaryPath, backupPath } = prepared;
     const cleanupFailure = await this.removeBestEffort(temporaryPath);
     if (error instanceof DomainException) {
       return error;
@@ -465,7 +465,11 @@ export class OutputFileWriterService {
       cleanupFailure === null
         ? ''
         : `; the temporary directory '${temporaryPath}' could not be deleted (${cleanupFailure})`;
-    return new OutputWriteFailedException(outputPath, `${this.describeError(error)}${cleanupNote}`);
+    return new OutputWriteFailedException(
+      outputPath,
+      `${this.describeError(error)}${cleanupNote}`,
+      [temporaryPath, backupPath],
+    );
   }
 
   /**

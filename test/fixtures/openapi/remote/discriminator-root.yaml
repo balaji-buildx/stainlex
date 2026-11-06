@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info:
+  title: Remote API
+  version: 1.0.0
+paths:
+  /payment-methods:
+    get:
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: 'https://example.com/x.yaml#/Card'
+                discriminator:
+                  propertyName: kind
+                  mapping:
+                    card: 'https://example.com/x.yaml#/Card'

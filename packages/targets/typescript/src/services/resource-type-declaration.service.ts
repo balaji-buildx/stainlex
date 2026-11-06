@@ -1,0 +1,283 @@
+import {
+  type IMethodModel,
+  type IModelDefinition,
+  type ISdkModel,
+  isParamsField,
+} from '@stainlex/sdk-model';
+import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
+import type { IResourceLocation } from '../interfaces/i-resource-location.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
+import type { ResourceLayoutService } from './resource-layout.service.js';
+import type { TypeDeclarationService } from './type-declaration.service.js';
+import type { TypePositionService } from './type-position.service.js';
+
+/**
+ * Declares the types a resource file (or `top-level.ts`) owns, and lists the models those types use:
+ * the models a resource declares, and its methods' response and params types.
+ *
+ * @remarks
+ * An alias method reuses its target's types, so the types of a method and its aliases are declared
+ * once, by the first of them the file writes: the target, or an alias when the target is excluded
+ * from TypeScript (F6, acceptance 3).
+ *
+ * A model with a `param_model` is written as its params model in a method's params type, and the
+ * file imports the params model there; a declared model, a response type and a nested response type
+ * name the models their spec names (F7, F21).
+ */
+export class ResourceTypeDeclarationService {
+  /**
+   * @param resourceLayoutService - lists the models TypeScript writes.
+   * @param typeDeclarationService - declares each type.
+   * @param typePositionService - builds each type's scope and lists the models a type uses.
+   */
+  constructor(
+    private readonly resourceLayoutService: ResourceLayoutService,
+    private readonly typeDeclarationService: TypeDeclarationService,
+    private readonly typePositionService: TypePositionService,
+  ) {}
+
+  /**
+   * Names the types a list of methods declares: each response type with an inferred name, then each
+   * params type.
+   *
+   * @param methods - the written methods of one resource or of the client.
+   * @returns the type names, in declaration order; one set per method and its aliases.
+   */
+  listMethodTypeNames(methods: readonly IMethodModel[]): string[] {
+    const declaringMethods = this.listDeclaringMethods(methods);
+    return [
+      ...declaringMethods.flatMap(({ responseTypeName }) =>
+        responseTypeName === null ? [] : [responseTypeName],
+      ),
+      ...declaringMethods.flatMap(({ paramsTypeName }) =>
+        paramsTypeName === null ? [] : [paramsTypeName],
+      ),
+    ];
+  }
+
+  /**
+   * Declares the models a resource declares that TypeScript writes, each with its nested types.
+   *
+   * @param resourcePath - the declaring resource's snake_case names from the top.
+   * @param model - the SDK model.
+   * @returns the declarations, in the SDK model's order.
+   */
+  buildModelDeclarations(
+    resourcePath: readonly string[],
+    model: ISdkModel,
+  ): ITypeScriptDeclaration[] {
+    const scope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    return this.resourceLayoutService
+      .listWrittenModels(resourcePath, model)
+      .flatMap((definition) => [
+        this.typeDeclarationService.buildModelDeclaration(definition, scope),
+        ...this.typeDeclarationService.buildNestedNamespaces(
+          definition.name,
+          definition.nonObjectType === null
+            ? [
+                ...definition.properties,
+                ...definition.unmergedTypes.map((type) => ({
+                  type,
+                  specPointer: definition.specPointer,
+                })),
+              ]
+            : [{ type: definition.nonObjectType, specPointer: definition.specPointer }],
+          scope,
+        ),
+      ]);
+  }
+
+  /**
+   * Declares the methods' own types: every response type with an inferred name, then every params
+   * type, each with its nested types.
+   *
+   * @param methods - the written methods of one resource or of the client.
+   * @param model - the SDK model, whose interface models a params type may extend and whose models
+   *   have params models.
+   * @returns the declarations; one set per method and its aliases.
+   */
+  buildMethodTypeDeclarations(
+    methods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): ITypeScriptDeclaration[] {
+    const declaringMethods = this.listDeclaringMethods(methods);
+    const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
+    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    return [
+      ...declaringMethods.flatMap((method) =>
+        this.buildResponseDeclarations(method, responseScope),
+      ),
+      ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method, requestScope)),
+    ];
+  }
+
+  /**
+   * Lists every model a file uses: in the models it declares, and its methods' responses and params.
+   *
+   * @param ownModelsPath - the resource path whose models the file declares, or `null` for none.
+   * @param methods - the file's written methods.
+   * @param model - the SDK model.
+   * @returns the model names, with repeats, in use order. A params type uses a model with a params
+   *   model as that params model; a response uses the model itself.
+   */
+  listUsedModelNames(
+    ownModelsPath: readonly string[] | null,
+    methods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): string[] {
+    const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
+    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    return [
+      ...(ownModelsPath === null
+        ? []
+        : this.resourceLayoutService
+            .listWrittenModels(ownModelsPath, model)
+            .flatMap((definition) => this.listDefinitionModelNames(definition, model))),
+      ...methods.flatMap((method) => [
+        ...(method.responseType === null
+          ? []
+          : this.typePositionService.listModelNames(method.responseType, responseScope)),
+        ...this.typePositionService
+          .resolveComposedModels(method.paramsComposedModels, requestScope)
+          .map(({ name }) => name),
+        ...method.parameters.flatMap((parameter) =>
+          this.typePositionService.listModelNames(parameter.type, requestScope),
+        ),
+      ]),
+    ];
+  }
+
+  /**
+   * Lists each model TypeScript leaves out (skip, only or an x-stainless skip) that a written type
+   * uses, which would otherwise name a type that does not exist; writing it inline instead is not
+   * supported yet.
+   *
+   * @param locations - every written resource.
+   * @param model - the SDK model.
+   * @returns one shape per such model, in the order its first use comes.
+   */
+  listExcludedModelShapes(
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): IUnwritableShape[] {
+    const { resourceLayoutService } = this;
+    const methods = [
+      ...locations.flatMap(({ resource }) =>
+        resourceLayoutService.listWrittenMethods(resource.methods),
+      ),
+      ...resourceLayoutService.listWrittenMethods(model.client.methods),
+    ];
+    const usedNames = [
+      ...model.models
+        .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
+        .flatMap((definition) => this.listDefinitionModelNames(definition, model)),
+      ...this.listUsedModelNames(null, methods, model),
+    ];
+    return model.models
+      .filter(
+        ({ name, excludedTargets }) =>
+          excludedTargets.includes(typescriptTarget) && usedNames.includes(name),
+      )
+      .sort((first, second) => usedNames.indexOf(first.name) - usedNames.indexOf(second.name))
+      .map(({ name, specPointer }) =>
+        toUnwritableShape(
+          UnwritableShapeKind.excludedModelUsed,
+          specPointer,
+          `model ${name}: it is excluded from typescript (skip, only or an x-stainless skip) but a written type uses it`,
+        ),
+      );
+  }
+
+  /**
+   * Lists the models one model's declaration uses: the model it aliases, the models it composes, its
+   * fields' types, or the type it is a type alias of.
+   *
+   * @param definition - the model.
+   * @param model - the SDK model; a declared model is written as its spec authors it.
+   * @returns the model names, with repeats.
+   */
+  listDefinitionModelNames(definition: IModelDefinition, model: ISdkModel): string[] {
+    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    return [
+      ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
+      ...definition.composedModels.map(({ name }) => name),
+      ...this.typePositionService.listInheritedPropertyModelNames(definition, responseScope),
+      ...definition.unmergedTypes.flatMap((type) =>
+        this.typePositionService.listModelNames(type, responseScope),
+      ),
+      ...definition.properties.flatMap((property) =>
+        this.typePositionService.listModelNames(property.type, responseScope),
+      ),
+      ...(definition.additionalProperties === null
+        ? []
+        : this.typePositionService.listModelNames(definition.additionalProperties, responseScope)),
+      ...(definition.nonObjectType === null
+        ? []
+        : this.typePositionService.listModelNames(definition.nonObjectType, responseScope)),
+    ];
+  }
+
+  /**
+   * Picks the methods that declare types: the first written one of each method and its aliases,
+   * which share the same types.
+   */
+  private listDeclaringMethods(methods: readonly IMethodModel[]): IMethodModel[] {
+    return methods.filter(
+      (method, index) =>
+        methods.findIndex(
+          (earlier) => (earlier.aliasOf ?? earlier.name) === (method.aliasOf ?? method.name),
+        ) === index,
+    );
+  }
+
+  /** Declares a method's response type when it has an inferred name, written in a response scope. */
+  private buildResponseDeclarations(
+    { responseTypeName, responseType }: IMethodModel,
+    responseScope: ITypeScope,
+  ): ITypeScriptDeclaration[] {
+    if (responseTypeName === null || responseType === null) {
+      return [];
+    }
+    return [
+      this.typeDeclarationService.buildResponseDeclaration(
+        responseTypeName,
+        responseType,
+        responseScope,
+      ),
+      ...this.typeDeclarationService.buildNestedNamespaces(
+        responseTypeName,
+        this.typeDeclarationService.toResponseHolders(responseType, null),
+        responseScope,
+      ),
+    ];
+  }
+
+  /** Declares a method's params type when it has one, written in a request scope. */
+  private buildParamsDeclarations(
+    { paramsTypeName, parameters, paramsComposedModels }: IMethodModel,
+    requestScope: ITypeScope,
+  ): ITypeScriptDeclaration[] {
+    if (paramsTypeName === null) {
+      return [];
+    }
+    const fields = parameters.filter(isParamsField);
+    return [
+      this.typeDeclarationService.buildParamsDeclaration(
+        paramsTypeName,
+        fields,
+        paramsComposedModels,
+        requestScope,
+      ),
+      ...this.typeDeclarationService.buildNestedNamespaces(
+        paramsTypeName,
+        this.typeDeclarationService.toParamsProperties(fields),
+        requestScope,
+      ),
+    ];
+  }
+}

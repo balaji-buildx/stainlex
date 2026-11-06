@@ -1,0 +1,20 @@
+# Unions written: declared and inline, discriminated and open (task 27).
+edition: 2026-05-06
+organization: { name: unions }
+environments: { production: https://api.unions.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: UNIONS_API_KEY }
+resources:
+  messages:
+    models:
+      message: Message
+      address: Address
+      content_block: ContentBlock
+      text_block: TextBlock
+      tool_use_block: ToolUseBlock
+    methods:
+      retrieve: get /messages/{message_id}
+      create: post /messages
+targets:
+  typescript: { package_name: unions }

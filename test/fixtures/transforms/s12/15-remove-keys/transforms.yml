@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: remove
+      reason: The default is wrong
+      args:
+        target: "$.components.schemas.Member.properties.middleName"
+        keys: ["default"]

@@ -1,9 +1,11 @@
-import type { IConfigModule } from '@stainlex/config';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
-import type { IOpenapiModule } from '@stainlex/openapi';
 import type { SdkModelBuilderService } from '@stainlex/sdk-model';
 
+import type { BuildInputService } from '../services/build-input.service.js';
+import type { BuildOutcomeService } from '../services/build-outcome.service.js';
+import type { BuildSourceService } from '../services/build-source.service.js';
 import type { TargetBuildService } from '../services/target-build.service.js';
+import type { WorkspaceRelativePathService } from '../services/workspace-relative-path.service.js';
 
 /**
  * The collaborators of `BuildService`, grouped so the constructor stays within the parameter cap.
@@ -11,14 +13,16 @@ import type { TargetBuildService } from '../services/target-build.service.js';
 export interface IBuildParts {
   /** The collector factory and the `--fail-on` policy. */
   diagnosticsModule: IDiagnosticsModule;
-  /** Discovery, loading, validation, editions and the unhonoured-key report. */
-  configModule: IConfigModule;
-  /** The spec loader. */
-  openapiModule: IOpenapiModule;
+  /** Runs the stages before the SDK model: workspace, config, editions, spec and key reports. */
+  buildSourceService: BuildSourceService;
   /** Builds the SDK model. */
   sdkModelBuilderService: SdkModelBuilderService;
   /** Writes and checks each target. */
   targetBuildService: TargetBuildService;
-  /** The targets with a registered writer, in registry order. */
-  shippedTargets: readonly string[];
+  /** Builds the path scope of a run and rewrites a thrown failure's paths. */
+  workspaceRelativePathService: WorkspaceRelativePathService;
+  /** Turns a run's state into its outcome: suppression, `--fail-on` and relative paths. */
+  buildOutcomeService: BuildOutcomeService;
+  /** Records the files a run reads, for `lint --watch`. */
+  buildInputService: BuildInputService;
 }

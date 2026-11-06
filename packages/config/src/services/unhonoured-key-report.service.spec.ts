@@ -30,7 +30,10 @@ function reportFixture(
   enabledTargets: readonly string[] = ['typescript'],
 ): readonly IDiagnostic[] {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const document = configModule.configLoaderService.load(join(fixtureDirectory, fixtureName));
+  const document = configModule.configLoaderService.load(
+    join(fixtureDirectory, fixtureName),
+    collector,
+  );
   configModule.unhonouredKeyReportService.report(
     document,
     enabledTargets,
@@ -50,7 +53,7 @@ function summarise(diagnostics: readonly IDiagnostic[]): Array<Array<string | un
 }
 
 describe('UnhonouredKeyReportService', () => {
-  it('client_setings raises one Config/UndocumentedKey warning at its line suggesting client_settings', () => {
+  it('f2-acceptance-3: client_setings raises one Config/UndocumentedKey warning at its line suggesting client_settings', () => {
     const fixtureName = 'misspelled-client-settings.yml';
 
     expect(reportFixture(fixtureName)).toEqual([
@@ -86,22 +89,15 @@ describe('UnhonouredKeyReportService', () => {
     });
   });
 
-  it('pagination with typescript enabled raises Config/NotYetHonoured error naming F13 and phase 1', () => {
-    const [diagnostic, ...others] = reportFixture('pagination.yml');
-
-    expect(others).toEqual([]);
-    expect(diagnostic).toMatchObject({
-      code: 'Config/NotYetHonoured',
-      severity: DiagnosticSeverity.error,
-      location: { config: { line: 3, column: 1, keyPath: 'pagination' } },
-    });
-    expect(diagnostic?.message).toContain('F13');
-    expect(diagnostic?.message).toContain('phase 1');
+  it('honours a list of pagination schemes with their fragments (F13), and still reports an undocumented scheme key', () => {
+    expect(summarise(reportFixture('pagination.yml'))).toEqual([
+      ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'pagination[0].page_size'],
+    ]);
   });
 
-  it('pagination with no target being generated is a note', () => {
-    expect(summarise(reportFixture('pagination.yml', []))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'pagination'],
+  it('honours the single-scheme form of pagination the same way (F13)', () => {
+    expect(summarise(reportFixture('pagination-single.yml'))).toEqual([
+      ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'pagination.page_size'],
     ]);
   });
 
@@ -129,14 +125,8 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });
 
-  it('reports object-form method keys, keys of an unshipped target, and unknown target options', () => {
+  it('honours object-form method type and endpoint (F6), and reports keys of an unshipped target and unknown target options', () => {
     expect(summarise(reportFixture('mixed-unhonoured.yml'))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'resources.accounts.methods.create.type'],
-      [
-        'Config/NotYetHonoured',
-        DiagnosticSeverity.error,
-        'resources.accounts.methods.create.endpoint',
-      ],
       ['Config/NotYetHonoured', DiagnosticSeverity.warning, 'resources.accounts.terraform'],
       [
         'Config/UndocumentedKey',
@@ -148,7 +138,6 @@ describe('UnhonouredKeyReportService', () => {
 
   it('resources.*.methods.*.streaming.synthesize_event_and_data_properties gets the D22 warning tier', () => {
     expect(summarise(reportFixture('streaming-synthesize.yml'))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'resources.chat.methods.stream.endpoint'],
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
@@ -170,11 +159,6 @@ describe('UnhonouredKeyReportService', () => {
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
-        'resources.messages.methods.create.endpoint',
-      ],
-      [
-        'Config/NotYetHonoured',
-        DiagnosticSeverity.error,
         'resources.messages.methods.create.streaming',
       ],
     ]);
@@ -187,7 +171,51 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('raises nothing for the transform keys F5 honours, and still reports what it does not read', () => {
+    expect(summarise(reportFixture('openapi-transforms.yml'))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'openapi.code_samples'],
+      ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'openapi.transforms[3].args.ref'],
+    ]);
+  });
+
+  it('reports an unknown argument under the deprecated openapi.transformations as under transforms', () => {
+    expect(summarise(reportFixture('openapi-transformations-unknown-arg.yml'))).toEqual([
+      [
+        'Config/UndocumentedKey',
+        DiagnosticSeverity.warning,
+        'openapi.transformations[0].args.object',
+      ],
+    ]);
+  });
+
+  it('honours security_schemes.*.x-stainless-auth (F8) and still reports the rest of the scheme entry', () => {
+    expect(summarise(reportFixture('security-scheme-auth.yml'))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'security_schemes.KeyAuth.type'],
+    ]);
+  });
+
   it('reports nothing for an empty document', () => {
     expect(reportFixture('empty.yml')).toEqual([]);
+  });
+
+  describe('resolveExtensionTier', () => {
+    const { unhonouredKeyReportService } = configModule;
+
+    it('is a Note when the owner target is not enabled, a Warning when it has no writer, an Error when it is generated', () => {
+      const tier = (enabled: readonly string[], generated: readonly string[]): string =>
+        unhonouredKeyReportService.resolveExtensionTier('F29', enabled, generated).severity;
+
+      expect(tier(['typescript'], ['typescript'])).toBe('note');
+      expect(tier(['typescript', 'terraform'], ['typescript'])).toBe('warning');
+      expect(tier(['terraform'], ['terraform'])).toBe('error');
+    });
+
+    it('is judged by the generated targets alone for a feature that owns no target', () => {
+      const tier = (generated: readonly string[]): string =>
+        unhonouredKeyReportService.resolveExtensionTier('F7', ['typescript'], generated).severity;
+
+      expect(tier(['typescript'])).toBe('error');
+      expect(tier([])).toBe('note');
+    });
   });
 });

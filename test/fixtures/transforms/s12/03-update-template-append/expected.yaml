@@ -1,0 +1,12 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /v1/members:
+    get:
+      operationId: listMembers
+      summary: "Lists members\n\nRetired: call /v2/members instead"
+      responses:
+        '200':
+          description: Fine.

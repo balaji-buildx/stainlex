@@ -1,0 +1,10 @@
+openapi:
+  transforms:
+    - command: append
+      reason: The spec is missing id
+      args:
+        target: "$.components.schemas.Member.properties"
+        value:
+          id:
+            type: "string"
+            format: "uuid"

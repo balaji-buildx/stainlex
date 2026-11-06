@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: append
+      reason: Mark id as required
+      args:
+        target: "$.components.schemas.Member.required"
+        value: "id"

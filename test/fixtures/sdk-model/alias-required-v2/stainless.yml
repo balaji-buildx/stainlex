@@ -1,0 +1,14 @@
+# Declared models that are a lone allOf of another model with a required beside it stay D56's alias (D2 N1), under normalizer V2.
+edition: 2026-05-06
+organization: { name: testvalues }
+environments: { production: https://api.testvalues.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: TESTVALUES_API_KEY }
+resources:
+  posts:
+    models: { post: Post, create_post: CreatePost, nullable_post: NullablePost }
+    methods:
+      create: post /posts
+targets:
+  typescript: { package_name: testvalues }

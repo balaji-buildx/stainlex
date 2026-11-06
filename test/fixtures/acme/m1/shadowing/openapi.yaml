@@ -1,0 +1,55 @@
+# Declared models named like the globals the TypeScript writer names in members: Record (used by
+# another resource's method) and Array (beside a property that is an array of strings).
+openapi: 3.0.3
+info: { title: Shadowing API, version: 1.0.0 }
+paths:
+  /records/{record_id}:
+    get:
+      parameters:
+        - { name: record_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The record.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Record' }
+  /arrays/{array_id}:
+    get:
+      parameters:
+        - { name: array_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The array.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Array' }
+  /notes:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                record: { $ref: '#/components/schemas/Record' }
+                labels: { type: object, additionalProperties: { type: string } }
+                tags: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: The record.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Record' }
+components:
+  schemas:
+    Record:
+      type: object
+      properties:
+        id: { type: string }
+        labels: { type: object, additionalProperties: { type: string } }
+    Array:
+      type: object
+      properties:
+        values: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }

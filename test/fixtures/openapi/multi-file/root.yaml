@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info:
+  title: Cards API
+  version: 1.0.0
+paths:
+  /cards:
+    get:
+      operationId: listCards
+      responses:
+        '200':
+          description: The cards.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './schemas/card.yaml#/Card'
+  /cards/{card_id}:
+    $ref: './paths/card-by-id.yaml'
+components:
+  schemas:
+    Wallet:
+      type: object
+      properties:
+        primary:
+          $ref: 'schemas/../schemas/card.yaml#/Card'

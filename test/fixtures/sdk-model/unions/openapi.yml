@@ -1,0 +1,131 @@
+openapi: 3.1.0
+info:
+  title: Unions API
+  version: 1.0.0
+paths:
+  /messages/{message_id}:
+    get:
+      operationId: retrieveMessage
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+  /messages:
+    post:
+      operationId: createMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content, model]
+              properties:
+                content:
+                  $ref: '#/components/schemas/ContentBlock'
+                model:
+                  anyOf:
+                    - type: string
+                    - type: string
+                      enum: [claude-a, claude-b]
+      responses:
+        '200':
+          description: The created message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+components:
+  schemas:
+    Message:
+      type: object
+      description: A message.
+      required: [id, content, model, payment, address]
+      properties:
+        id:
+          type: string
+        content:
+          $ref: '#/components/schemas/ContentBlock'
+        model:
+          anyOf:
+            - type: string
+            - type: string
+              enum: [claude-a, claude-b]
+        payment:
+          oneOf:
+            - type: object
+              title: Card
+              required: [type]
+              properties:
+                type:
+                  type: string
+                  const: card
+                last4:
+                  type: string
+            - type: object
+              title: Bank
+              required: [type]
+              properties:
+                type:
+                  type: string
+                  const: bank
+                iban:
+                  type: string
+          discriminator:
+            propertyName: type
+        address:
+          $ref: '#/components/schemas/Address'
+    Address:
+      type: object
+      description: A postal address.
+      required: [line1, contact]
+      properties:
+        line1:
+          type: string
+        contact:
+          oneOf:
+            - type: object
+              title: CustomerPOBox
+              required: [box]
+              properties:
+                box:
+                  type: string
+            - type: object
+              title: Business
+              required: [company]
+              properties:
+                company:
+                  type: string
+    ContentBlock:
+      oneOf:
+        - $ref: '#/components/schemas/TextBlock'
+        - $ref: '#/components/schemas/ToolUseBlock'
+      discriminator:
+        propertyName: type
+    TextBlock:
+      type: object
+      required: [type, text]
+      properties:
+        type:
+          type: string
+          const: text
+        text:
+          type: string
+    ToolUseBlock:
+      type: object
+      required: [type, name]
+      properties:
+        type:
+          type: string
+          const: tool_use
+        name:
+          type: string

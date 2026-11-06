@@ -1,0 +1,9 @@
+{
+  "archiveUrl": "https://web.archive.org/web/20260510150431/https://www.stainless.com/docs/openapi/transforms/reference/",
+  "retrieved": "2026-10-31",
+  "section": "Error Messages: path not found (the stage stops, earlier entries stay applied)",
+  "source": "capture",
+  "expectedDiagnostics": [
+    "Transform/Failed"
+  ]
+}

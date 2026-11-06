@@ -11,6 +11,7 @@ import type { IAdaptableSpec } from './interfaces/i-adaptable-spec.js';
 import type { IBuildRun } from './interfaces/i-build-run.js';
 import type { ICliBuildReport } from './interfaces/i-cli-build-report.js';
 import type { IGeneratedSdkModule } from './interfaces/i-generated-sdk-module.js';
+import type { IParityReference } from './interfaces/i-parity-reference.js';
 import type { IRefuseCase } from './interfaces/i-refuse-case.js';
 import type { ISpecAdaptation } from './interfaces/i-spec-adaptation.js';
 
@@ -120,13 +121,11 @@ export class ParityWorkspace {
 
   /**
    * @param referenceName - the reference's folder under `test/parity`, for example `anthropic-0.85.0`.
-   * @param specSha256 - the pinned SHA-256 of the reference spec.
-   * @param specCacheFile - the spec's file name in `test/parity/.cache`.
+   * @param reference - the pinned files in `test/parity/.cache`, with their SHA-256s.
    */
   constructor(
     referenceName: string,
-    private readonly specSha256: string,
-    private readonly specCacheFile: string,
+    private readonly reference: IParityReference,
   ) {
     this.referenceDirectory = join(parityDirectory, referenceName);
     this.scratchDirectory = join(parityDirectory, '.tmp', referenceName);
@@ -134,12 +133,17 @@ export class ParityWorkspace {
 
   /** The unadapted reference spec, as `pnpm parity:fetch` stored it. Prism serves this file. */
   get referenceSpecPath(): string {
-    return join(parityDirectory, '.cache', this.specCacheFile);
+    return join(parityDirectory, '.cache', this.reference.specCacheFile);
   }
 
   /** The adapted build's output directory: the generated SDK. */
   get generatedSdkPath(): string {
     return join(this.scratchDirectory, adaptedProjectName, 'out');
+  }
+
+  /** The generated SDK's resource files, which the surface cases read. */
+  get generatedResourcesPath(): string {
+    return join(this.generatedSdkPath, 'src', 'resources');
   }
 
   /**
@@ -149,19 +153,19 @@ export class ParityWorkspace {
    * @throws Error naming `pnpm parity:fetch` when the spec is missing or does not match.
    */
   readReferenceSpec(): Buffer {
-    if (!existsSync(this.referenceSpecPath)) {
-      throw new Error(
-        `The reference spec is not cached at ${this.referenceSpecPath}. Run pnpm parity:fetch once (it needs the network); the parity run itself never fetches.`,
-      );
-    }
-    const bytes = readFileSync(this.referenceSpecPath);
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
-    if (sha256 !== this.specSha256) {
-      throw new Error(
-        `The cached reference spec has SHA-256 ${sha256}, not the pinned ${this.specSha256}. Delete it and run pnpm parity:fetch.`,
-      );
-    }
-    return bytes;
+    return this.readPinnedFile(this.reference.specCacheFile, this.reference.specSha256);
+  }
+
+  /**
+   * Reads the cached `api.md` of the reference SDK, refusing a missing or changed one.
+   *
+   * @returns its text.
+   * @throws Error naming `pnpm parity:fetch` when it is missing or does not match.
+   */
+  readApiMd(): string {
+    return this.readPinnedFile(this.reference.apiMdCacheFile, this.reference.apiMdSha256).toString(
+      'utf8',
+    );
   }
 
   /**
@@ -169,9 +173,10 @@ export class ParityWorkspace {
    *
    * @param adaptations - the adaptations due at the current milestone, in order.
    * @returns one line per node the adaptations changed, also written to `adaptation-log.txt`.
-   * @throws Error when the spec is missing, does not match, or has no `paths`.
+   * @throws Error when the spec or `api.md` is missing or does not match, or the spec has no `paths`.
    */
   prepare(adaptations: readonly ISpecAdaptation[]): string[] {
+    this.readApiMd();
     const parsed: unknown = JSON.parse(this.readReferenceSpec().toString('utf8'));
     if (!isAdaptableSpec(parsed)) {
       throw new Error('The reference spec has no paths mapping.');
@@ -261,6 +266,32 @@ export class ParityWorkspace {
    */
   stopChildProcesses(): Promise<void> {
     return this.childProcessService.stopAll();
+  }
+
+  /**
+   * Reads one file `pnpm parity:fetch` stored, refusing a missing one or one whose SHA-256 is not the
+   * pinned one.
+   *
+   * @param cacheFile - its file name in `test/parity/.cache`.
+   * @param pinnedSha256 - the SHA-256 it must have.
+   * @returns its bytes.
+   * @throws Error naming `pnpm parity:fetch` when it is missing or does not match.
+   */
+  private readPinnedFile(cacheFile: string, pinnedSha256: string): Buffer {
+    const cachePath = join(parityDirectory, '.cache', cacheFile);
+    if (!existsSync(cachePath)) {
+      throw new Error(
+        `${cacheFile} is not cached at ${cachePath}. Run pnpm parity:fetch once (it needs the network); the parity run itself never fetches.`,
+      );
+    }
+    const bytes = readFileSync(cachePath);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    if (sha256 !== pinnedSha256) {
+      throw new Error(
+        `The cached ${cacheFile} has SHA-256 ${sha256}, not the pinned ${pinnedSha256}. Delete it and run pnpm parity:fetch.`,
+      );
+    }
+    return bytes;
   }
 
   /**

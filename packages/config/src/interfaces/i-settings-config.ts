@@ -1,9 +1,27 @@
 /**
- * The `settings` section of `stainless.yml`, as far as the edition opt-outs read it.
+ * The `settings` section of `stainless.yml`, as far as stainlex reads it.
+ *
+ * @remarks
+ * The schema types every documented `settings` key; this interface lists the three that
+ * `EditionService` reads, the three the SDK model reads for methods (F6) and the one it reads for
+ * model recommendations (F7). `normalizer` accepts `v1` and `v2` (D34).
  */
 export interface ISettingsConfig {
   /** `false` opts out of per-endpoint security, which edition `2026-01-30` switches on (F11). */
   readonly per_endpoint_security?: boolean;
   /** `v1` opts out of the V2 normalizer, which edition `2026-05-06` switches on (F7). */
-  readonly normalizer?: 'v1';
+  readonly normalizer?: 'v1' | 'v2';
+  /**
+   * The ambiguous placement of the top-level `prefer_title_over_refnames`, read with the same
+   * meaning and `Migration/AmbiguousPlacement`; the top-level key wins (F7).
+   */
+  readonly prefer_title_over_refnames?: boolean;
+  /** Response envelope properties, such as `data`, that methods unwrap automatically (F6). */
+  readonly unwrap_response_fields?: readonly string[];
+  /** `true` also unwraps an envelope that has other top-level properties (F6). */
+  readonly unwrap_multiproperty_response_fields?: boolean;
+  /** `false`, the only valid value, makes every parameter a named argument SDK-wide (F6). */
+  readonly positional_params?: false;
+  /** `true` recommends every schema that could be a model, not only repeated ones (F7). */
+  readonly suggest_all_potential_models?: boolean;
 }

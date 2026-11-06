@@ -1,3 +1,5 @@
+import type { JsonValue } from '@stainlex/config';
+
 /**
  * One entry of `components.securitySchemes`: a scheme, or a `$ref` to one.
  */
@@ -13,4 +15,9 @@ export interface IOpenApiSecurityScheme {
   name?: string;
   /** `header`, `query` or `cookie`, for `type: apiKey`. */
   in?: string;
+  /**
+   * Stainless additions to the scheme, `{scheme_keyword?, disable_base64?}` (F8, F11). Plain JSON,
+   * because its shape is checked where it is read.
+   */
+  'x-stainless-auth'?: JsonValue;
 }

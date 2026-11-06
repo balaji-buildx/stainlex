@@ -1,0 +1,56 @@
+openapi: 3.1.0
+info:
+  title: Aliases API
+  version: 1.0.0
+paths:
+  /cards/{card_id}:
+    get:
+      operationId: retrieveCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The card, or null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrimaryCard'
+  /cards:
+    post:
+      operationId: createCard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [card]
+              properties:
+                card:
+                  $ref: '#/components/schemas/OnlyCard'
+      responses:
+        '200':
+          description: The created card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+components:
+  schemas:
+    Card:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+    PrimaryCard:
+      anyOf:
+        - $ref: '#/components/schemas/Card'
+        - type: 'null'
+    OnlyCard:
+      allOf:
+        - $ref: '#/components/schemas/Card'

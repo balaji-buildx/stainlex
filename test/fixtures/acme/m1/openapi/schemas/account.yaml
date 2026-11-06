@@ -1,0 +1,14 @@
+Account:
+  type: object
+  required:
+    - id
+    - name
+    - nickname
+  properties:
+    id:
+      type: string
+    name:
+      type: string
+    nickname:
+      type: string
+      nullable: true

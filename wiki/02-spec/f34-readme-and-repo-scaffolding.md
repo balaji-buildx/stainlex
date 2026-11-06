@@ -48,7 +48,9 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
   ([openai-python api.md](https://raw.githubusercontent.com/openai/openai-python/main/api.md)).
   `resources.*.methods.*.docs.response_property` documents a method as returning one property of its
   response. The `document: false` flags on resources and methods (owned by
-  [F6](f06-resources-and-methods.md)) remove entries.
+  [F6](f06-resources-and-methods.md)) remove entries. A method's `document: false` is already carried
+  on the SDK model as `IMethodModel.isDocumented` (M1a task 18), and the snippet and `api.md` writer must
+  honour it.
 - **Organisation documents.** `CONTRIBUTING.md`; `SECURITY.md` from `organization.security_contact`
   (defaults to `organization.contact`), `security_policy_url` and `security_policy_terms`; documentation
   links from `organization.docs`.

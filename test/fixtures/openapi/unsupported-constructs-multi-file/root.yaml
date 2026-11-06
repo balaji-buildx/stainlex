@@ -1,0 +1,7 @@
+openapi: 3.0.3
+info:
+  title: Unsupported Constructs Split API
+  version: 1.0.0
+paths:
+  /cards:
+    $ref: './schemas/card.yaml'

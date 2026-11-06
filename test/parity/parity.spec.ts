@@ -1,7 +1,7 @@
 import { createServer } from 'node:net';
 
 import { createMockServerModule, type IMockServerHandle } from '@stainlex/mock-server';
-import { afterAll, beforeAll, describe, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, it, type TestContext, vi } from 'vitest';
 
 import { adaptations } from './anthropic-0.85.0/adaptations.js';
 import { parityCases } from './anthropic-0.85.0/cases.js';
@@ -12,6 +12,7 @@ import { ParityCaseRunner } from './parity-case-runner.js';
 import { currentMilestone, isReachedBy, milestoneOrder } from './parity-milestone.js';
 import { childTimeoutMs, ParityWorkspace } from './parity-workspace.js';
 import { RecordingProxy } from './recording-proxy.js';
+import { SurfaceRunner } from './surface-runner.js';
 import { sdkEnvironmentVariables, WireRunner } from './wire-runner.js';
 
 /**
@@ -67,11 +68,7 @@ function describeMilestone(milestone: Milestone, cases: readonly ParityCase[]): 
 }
 
 describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
-  const workspace = new ParityWorkspace(
-    'anthropic-0.85.0',
-    reference.specSha256,
-    reference.specCacheFile,
-  );
+  const workspace = new ParityWorkspace('anthropic-0.85.0', reference);
   const { mockServer } = createMockServerModule();
   let prism: IMockServerHandle | null = null;
   let proxy: RecordingProxy | null = null;
@@ -87,6 +84,23 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
       throw new Error('The parity set-up did not finish; see the beforeAll failure.');
     }
     return caseRunner;
+  }
+
+  /**
+   * Runs a case that is due, and records the note it returns on its test, where the verbose report
+   * prints it.
+   *
+   * @param parityCase - the case.
+   * @param annotate - the test's annotate function.
+   */
+  async function runDueCase(
+    parityCase: ParityCase,
+    annotate: TestContext['annotate'],
+  ): Promise<void> {
+    const note = await requireCaseRunner().run(parityCase);
+    if (note !== null) {
+      await annotate(note);
+    }
   }
 
   /**
@@ -124,7 +138,12 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
       unreachableBaseUrl: `http://127.0.0.1:${String(await findFreePort())}`,
       generatedSdk,
     });
-    caseRunner = new ParityCaseRunner(wireRunner, workspace, adaptedBuild);
+    caseRunner = new ParityCaseRunner(
+      wireRunner,
+      new SurfaceRunner(workspace),
+      workspace,
+      adaptedBuild,
+    );
   }, setupTimeoutMs);
 
   // The hook outlives a child's SIGTERM grace, and each stop runs even if the one before it rejects.
@@ -148,7 +167,7 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
         if (parityCase.needsRealConfig) {
           it.skip(`${parityCase.id} (needs the real Stainless config)`, () => undefined);
         } else if (isReachedBy(milestone)) {
-          it(parityCase.id, () => requireCaseRunner().run(parityCase), caseTimeoutMs);
+          it(parityCase.id, ({ annotate }) => runDueCase(parityCase, annotate), caseTimeoutMs);
         } else {
           it(
             `${parityCase.id} (expected failure)`,

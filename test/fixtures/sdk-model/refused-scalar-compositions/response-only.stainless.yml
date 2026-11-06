@@ -1,0 +1,16 @@
+# The same shapes only a response or no method holds, which the TypeScript writer writes (P5).
+edition: 2026-05-06
+organization: { name: refused }
+environments: { production: https://api.refused.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: REFUSED_API_KEY }
+resources:
+  rules:
+    models:
+      response_only: ResponseOnly
+      unused: Unused
+    methods:
+      list_outcomes: get /outcomes
+targets:
+  typescript: { package_name: refused }

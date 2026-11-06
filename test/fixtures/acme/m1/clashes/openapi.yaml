@@ -1,0 +1,52 @@
+# Nested names that would clash: a sibling (scope and scopes), an ancestor (Address.address) and
+# the globals the TypeScript writer names in members (record holding a map, array holding an array).
+openapi: 3.0.3
+info: { title: Clash API, version: 1.0.0 }
+paths:
+  /addresses/{address_id}:
+    get:
+      parameters:
+        - { name: address_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The address.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Address' }
+  /addresses:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope: { type: object, properties: { name: { type: string } } }
+                scopes:
+                  type: array
+                  items: { type: object, properties: { id: { type: integer } } }
+                record:
+                  type: object
+                  properties:
+                    labels: { type: object, additionalProperties: { type: string } }
+                array:
+                  type: object
+                  properties:
+                    tags: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: The address.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Address' }
+components:
+  schemas:
+    Address:
+      type: object
+      properties:
+        line1: { type: string }
+        address:
+          type: object
+          properties:
+            geo: { type: object, properties: { lat: { type: number } } }

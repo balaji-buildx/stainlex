@@ -1,10 +1,19 @@
+import type { EditionService } from '@stainlex/config';
 import type { InputHashService } from '@stainlex/openapi';
 
+import type { IModelBuilderParts } from './i-model-builder-parts.js';
 import type { ClientModelService } from '../services/client-model.service.js';
 import type { ConfigKeyOrderService } from '../services/config-key-order.service.js';
 import type { EndpointAccountingService } from '../services/endpoint-accounting.service.js';
-import type { ModelDefinitionService } from '../services/model-definition.service.js';
-import type { ResourceMappingService } from '../services/resource-mapping.service.js';
+import type { ExtensionScanService } from '../services/extension-scan.service.js';
+import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { NormalizerService } from '../services/normalizer.service.js';
+import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
+import type { PaginationService } from '../services/pagination.service.js';
+import type { ParameterSerialisationService } from '../services/parameter-serialisation.service.js';
+import type { ReadmeExampleService } from '../services/readme-example.service.js';
+import type { ResourceTreeService } from '../services/resource-tree.service.js';
+import type { SpecBindingService } from '../services/spec-binding.service.js';
 
 /**
  * The services the builder runs, one per part of the SDK model.
@@ -13,17 +22,33 @@ import type { ResourceMappingService } from '../services/resource-mapping.servic
  * Grouped because they travel together and the builder's constructor would otherwise pass the
  * parameter cap.
  */
-export interface ISdkModelBuilderParts {
+export interface ISdkModelBuilderParts extends IModelBuilderParts {
   /** Reads the config's key order. */
   configKeyOrderService: ConfigKeyOrderService;
   /** Lists the spec's endpoints and reports those left unbound. */
   endpointAccountingService: EndpointAccountingService;
-  /** Resolves and defines the declared models. */
-  modelDefinitionService: ModelDefinitionService;
-  /** Maps the config's resources and methods. */
-  resourceMappingService: ResourceMappingService;
+  /** Checks the spec's `x-stainless-*` extensions against F8's catalogue. */
+  extensionScanService: ExtensionScanService;
+  /** Reads `custom_casings` into the casing model. */
+  modelNamingService: ModelNamingService;
+  /** Builds the resource tree: the resources and the client's methods (F6). */
+  resourceTreeService: ResourceTreeService;
+  /** Lists the methods operations declare with `x-stainless-method`, the config winning (F8). */
+  specBindingService: SpecBindingService;
   /** Builds the client. */
   clientModelService: ClientModelService;
   /** Hashes the input files' raw bytes. */
   inputHashService: InputHashService;
+  /** Answers whether an edition switch the SDK model honours is on (F3). */
+  editionService: EditionService;
+  /** Answers whether normalizer V2 is on, which makes the build share `$ref`'d types (D34). */
+  normalizerService: NormalizerService;
+  /** Resolves the README example requests to their methods (F34). */
+  readmeExampleService: ReadmeExampleService;
+  /** Reads the config's pagination schemes (F13). */
+  paginationSchemeService: PaginationSchemeService;
+  /** Decides which methods are paginated, by which scheme (F13). */
+  paginationService: PaginationService;
+  /** Refuses the `query_settings` values that are not Stainless's defaults (F19). */
+  parameterSerialisationService: ParameterSerialisationService;
 }

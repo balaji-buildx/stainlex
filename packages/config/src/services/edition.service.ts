@@ -8,12 +8,14 @@ import {
 import { targetsSection } from '../constants/config-sections.constant.js';
 import { topLevelEditionScope } from '../constants/edition-registry.constant.js';
 import type { EditionSwitch } from '../enums/edition-switch.enum.js';
+import type { IAmbiguousKeyPlacement } from '../interfaces/i-ambiguous-key-placement.js';
 import type { IEditionDefinition } from '../interfaces/i-edition-definition.js';
-import type { IEditionSwitchDefinition } from '../interfaces/i-edition-switch-definition.js';
 import type { IEditionSwitchReportScope } from '../interfaces/i-edition-switch-report-scope.js';
 import type { IKeyPositionIndex } from '../interfaces/i-key-position-index.js';
 import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
+import type { IWorkspace } from '../interfaces/i-workspace.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
+import type { EditionSwitchDiagnosticService } from './edition-switch-diagnostic.service.js';
 import type { KeyPathService } from './key-path.service.js';
 
 const editionKey = 'edition';
@@ -29,15 +31,15 @@ const editionKey = 'edition';
 export class EditionService {
   /**
    * @param editionRegistry - every known edition, oldest first within each scope.
-   * @param editionSwitchDefinitions - what each switch changes and which features honour it.
+   * @param editionSwitchDiagnosticService - decides what each switch that is on is reported as.
    * @param keyPathService - reads the registry's opt-out key paths.
+   * @param ambiguousKeyPlacements - the opt-out keys also read at a second placement.
    */
   constructor(
     private readonly editionRegistry: readonly IEditionDefinition[],
-    private readonly editionSwitchDefinitions: Readonly<
-      Record<EditionSwitch, IEditionSwitchDefinition>
-    >,
+    private readonly editionSwitchDiagnosticService: EditionSwitchDiagnosticService,
     private readonly keyPathService: KeyPathService,
+    private readonly ambiguousKeyPlacements: readonly IAmbiguousKeyPlacement[],
   ) {}
 
   /**
@@ -83,6 +85,8 @@ export class EditionService {
    *   not turn it off.
    * @remarks
    * - An opt-out key always wins over the edition (F3).
+   * - An opt-out key with an ambiguous placement is read at its second placement when the documented
+   *   one is absent (`ambiguousKeyPlacements`).
    * - A target switch is off when `target` is not the switch's own target, because another target's
    *   edition says nothing about it.
    */
@@ -105,14 +109,18 @@ export class EditionService {
   }
 
   /**
-   * Reports every edition switch that is on, because no M0 feature honours one yet (rulings G11,
-   * G43, G49, G51; P1: never silently wrong output).
+   * Reports every edition switch that is on and that no feature honours yet (rulings G11, G43, G49,
+   * G51; P1: never silently wrong output), and every honoured one with a caveat (D34).
    *
    * @param scope - the config, its editions and key positions, and the targets being generated.
-   * @param collector - receives one `Config/NotYetHonoured` per switch that is on, naming its
-   *   features: at the severity its definition gives when a generated target's output would
-   *   change, and a Note otherwise.
+   * @param collector - receives one `Config/NotYetHonoured` per unhonoured switch that is on,
+   *   naming its features: at the severity its definition gives when a generated target's output
+   *   would change, and a Note otherwise. It also receives one Warning, under the caveat's code,
+   *   per honoured switch with a caveat that is on while a generated target's output changes.
    * @remarks
+   * A caveat says what stainlex cannot verify about the honoured behaviour (`Config/
+   * NormalizerV2Unverified`: Stainless documents only some of what V2 changes). It is not raised
+   * when nothing generated changes, because then there is no output to doubt.
    * Driven by the registry: every row's switches are asked, a target switch for its own target.
    * A target switch changes generated output only when its target is generated, and a top-level
    * switch only when some target is; otherwise nothing built differs, so it is F2's lowest tier,
@@ -131,15 +139,133 @@ export class EditionService {
         target === null ? generatedTargets.length > 0 : generatedTargets.includes(target);
       definition.switchesOn
         .filter((editionSwitch) => this.isSwitchOn(editionSwitch, editions, config, target))
-        .map((editionSwitch) =>
-          this.toUnhonouredSwitchDiagnostic(editionSwitch, definition, activeEdition, location),
-        )
-        .forEach((diagnostic) => {
-          collector.add(
-            isOutputChanged ? diagnostic : { ...diagnostic, severity: DiagnosticSeverity.note },
+        .forEach((editionSwitch) => {
+          const diagnostic = this.editionSwitchDiagnosticService.buildSwitchDiagnostic(
+            editionSwitch,
+            { definition, activeEdition, location, isOutputChanged },
           );
+          if (diagnostic !== null) {
+            collector.add(diagnostic);
+          }
         });
     }
+  }
+
+  /**
+   * Reports each opt-out key written at its ambiguous second placement, which is read with the same
+   * meaning (F7; key mapping, config keys).
+   *
+   * @param config - the validated config.
+   * @param positions - where the config's keys sit.
+   * @param collector - receives one `Migration/AmbiguousPlacement` Note per key written there, at that
+   *   key, saying which value is used.
+   */
+  reportAmbiguousPlacements(
+    config: IStainlessConfig,
+    positions: IKeyPositionIndex,
+    collector: DiagnosticCollector,
+  ): void {
+    for (const { keyPath, alternativeKeyPath } of this.ambiguousKeyPlacements) {
+      if (this.readValue(config, this.keyPathService.parse(alternativeKeyPath)) === undefined) {
+        continue;
+      }
+      const isOverridden = this.readValue(config, this.keyPathService.parse(keyPath)) !== undefined;
+      collector.add({
+        code: 'Migration/AmbiguousPlacement',
+        severity: DiagnosticSeverity.note,
+        message: isOverridden
+          ? `${alternativeKeyPath} is the ambiguous placement of ${keyPath}; ${keyPath} is also set and wins.`
+          : `${alternativeKeyPath} is read as ${keyPath}, its documented placement.`,
+        location: { spec: null, config: positions.positionOf(alternativeKeyPath) },
+        target: null,
+        fix: `Move it to ${keyPath}.`,
+      });
+    }
+  }
+
+  /**
+   * Checks the workspace's pinned `generator_version` against the running generator (F3).
+   *
+   * @param workspace - the resolved workspace.
+   * @param runningVersion - the version of the running generator.
+   * @param collector - receives a `Config/GeneratorVersionMismatch` error on a difference.
+   * @returns `true` when the workspace pins another version, so the caller stops the build. A
+   *   workspace with no pin matches any version.
+   * @remarks
+   * The versions are compared as written, with no semver range: a pin names the one generator the
+   * workspace was built with. The error sits at the pin in the workspace file, and the remaining
+   * stages still report their findings before the run stops.
+   */
+  reportGeneratorVersionMismatch(
+    workspace: IWorkspace,
+    runningVersion: string,
+    collector: DiagnosticCollector,
+  ): boolean {
+    const { generatorVersion, generatorVersionLocation } = workspace;
+    if (generatorVersion === null || generatorVersion === runningVersion) {
+      return false;
+    }
+    collector.add({
+      code: 'Config/GeneratorVersionMismatch',
+      severity: DiagnosticSeverity.error,
+      message: `The workspace pins generator_version ${generatorVersion}, but this is stainlex ${runningVersion}; the build stops before writing anything.`,
+      location: { spec: null, config: generatorVersionLocation },
+      target: null,
+      fix: `Run stainlex ${generatorVersion}, or change generator_version to ${runningVersion}.`,
+    });
+    return true;
+  }
+
+  /**
+   * Reports the edition of every scope and the switches each has on, for `--verbose`.
+   *
+   * @param editions - what `resolve` returned for this config.
+   * @param config - the validated config, which holds the opt-out keys.
+   * @param positions - where the config's keys sit.
+   * @param collector - receives one `Config/EditionsResolved` Note.
+   * @remarks
+   * Scopes are listed top level first, then each target in registry order, so the text is the same
+   * on every run. A switch an opt-out key turned off is not listed: the report says what the build
+   * will do, not what the edition alone would do.
+   */
+  reportResolvedEditions(
+    editions: IResolvedEditions,
+    config: IStainlessConfig,
+    positions: IKeyPositionIndex,
+    collector: DiagnosticCollector,
+  ): void {
+    const scopes = [{ edition: editions.topLevel, target: null }, ...editions.byTarget];
+    const listing = scopes
+      .map(({ edition, target }) => {
+        const active = this.listSwitchesOn(editions, config, target);
+        return `${edition} (${active.length === 0 ? 'no switches on' : `switches on: ${active.join(', ')}`})`;
+      })
+      .join('; ');
+    const position = positions.positionOf(editionKey);
+    collector.add({
+      code: 'Config/EditionsResolved',
+      severity: DiagnosticSeverity.note,
+      message: `Editions resolved: ${listing}.`,
+      location: {
+        spec: null,
+        config: position === null ? null : { ...position, keyPath: editionKey },
+      },
+      target: null,
+      fix: null,
+    });
+  }
+
+  /** Lists the switches that are on for one scope, in registry order. */
+  private listSwitchesOn(
+    editions: IResolvedEditions,
+    config: IStainlessConfig,
+    target: string | null,
+  ): readonly EditionSwitch[] {
+    const scope = target ?? topLevelEditionScope;
+    return this.editionRegistry
+      .filter((row) => row.scope === scope)
+      .flatMap((row) => row.switchesOn)
+      .filter((editionSwitch) => this.isSwitchOn(editionSwitch, editions, config, target));
   }
 
   /**
@@ -157,28 +283,6 @@ export class EditionService {
     return this.keyPathService.format(this.toEditionKeyTokens(definition.scope));
   }
 
-  private toUnhonouredSwitchDiagnostic(
-    editionSwitch: EditionSwitch,
-    definition: IEditionDefinition,
-    activeEdition: string,
-    location: IConfigLocation | null,
-  ): IDiagnostic {
-    const { behaviour, features, severity } = this.editionSwitchDefinitions[editionSwitch];
-    const { optOutKeyPath, optOutValues, scope } = definition;
-    const [optOutValue] = optOutValues;
-    return {
-      code: 'Config/NotYetHonoured',
-      severity,
-      message: `${behaviour}, which edition ${activeEdition} switches on, is not honoured yet (${features}, phase 1).`,
-      location: { spec: null, config: location },
-      target: scope === topLevelEditionScope ? null : scope,
-      fix:
-        optOutKeyPath === null || optOutValue === undefined
-          ? null
-          : `Set ${optOutKeyPath}: ${String(optOutValue)} to opt out until it is honoured.`,
-    };
-  }
-
   private resolveScope(
     scope: string,
     config: IStainlessConfig,
@@ -192,11 +296,32 @@ export class EditionService {
     if (typeof written !== 'string') {
       return oldest;
     }
-    if (knownEditions.includes(written)) {
-      return written;
+    if (!knownEditions.includes(written)) {
+      collector.add(this.toUnknownEditionDiagnostic(scope, written, positions));
+      return oldest;
     }
-    collector.add(this.toUnknownEditionDiagnostic(scope, written, positions));
-    return oldest;
+    if (this.editionRegistry.some((row) => row.edition === written && !row.isVerified)) {
+      collector.add(this.toUnverifiedEditionDiagnostic(scope, written, positions));
+    }
+    return written;
+  }
+
+  private toUnverifiedEditionDiagnostic(
+    scope: string,
+    written: string,
+    positions: IKeyPositionIndex,
+  ): IDiagnostic {
+    const keyPath = this.keyPathService.format(this.toEditionKeyTokens(scope));
+    const position = positions.positionOf(keyPath);
+    const location: IConfigLocation | null = position === null ? null : { ...position, keyPath };
+    return {
+      code: 'Config/UnverifiedEdition',
+      severity: DiagnosticSeverity.warning,
+      message: `${keyPath}: ${written} is a known edition, but what it changes is unconfirmed, so stainlex cannot honour it.`,
+      location: { spec: null, config: location },
+      target: scope === topLevelEditionScope ? null : scope,
+      fix: null,
+    };
   }
 
   private toUnknownEditionDiagnostic(
@@ -237,10 +362,18 @@ export class EditionService {
   }
 
   private isOptedOut(definition: IEditionDefinition, config: IStainlessConfig): boolean {
-    if (definition.optOutKeyPath === null) {
+    const { optOutKeyPath } = definition;
+    if (optOutKeyPath === null) {
       return false;
     }
-    const value = this.readValue(config, this.keyPathService.parse(definition.optOutKeyPath));
+    const alternativeKeyPath = this.ambiguousKeyPlacements.find(
+      (placement) => placement.keyPath === optOutKeyPath,
+    )?.alternativeKeyPath;
+    const value =
+      this.readValue(config, this.keyPathService.parse(optOutKeyPath)) ??
+      (alternativeKeyPath === undefined
+        ? undefined
+        : this.readValue(config, this.keyPathService.parse(alternativeKeyPath)));
     return definition.optOutValues.some((optOutValue) => optOutValue === value);
   }
 

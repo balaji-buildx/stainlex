@@ -106,21 +106,32 @@ reproducible (P3).
 3. `edition: 2026-13-01` fails with `Config/UnknownEdition` listing the five valid dates.
 4. A workspace pinned to version X, built with version Y, stops before writing any file.
 
+**M1a status** (2026-11-02, `in-progress`). Acceptance 2, 3 and 4 pass as tests named
+`f3-acceptance-N`, and so does the SDK-model half of acceptance 1 (per-endpoint security on,
+`typescript.2025-10-08`). Its output half, yarn written as the package manager, is TypeScript output
+that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `in-progress` until then.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** the edition registry with every edition in the table above, resolution by the oldest and
-  no-cascade rules, the opt-outs, and `Config/UnknownEdition`. Generator pinning and the
-  resolved-editions report land in M1.
+- **Built:** the edition registry with every edition in the table above (R22), resolution by the oldest
+  and no-cascade rules, the opt-outs, and `Config/UnknownEdition`. **M1a (built):** generator pinning
+  (`Config/GeneratorVersionMismatch` stops `build` before the SDK model, writing nothing, as a null
+  config does, G45) and the `--verbose` resolved-editions Note (`Config/EditionsResolved`). Acceptance 2
+  is proven in the model plan, task 17.
 - **`package_manager: npm`** also opts out of the pnpm switch: an explicit package manager overrides
   the edition default, though only `yarn` is documented (R21).
-- **The Warning for an unverified target edition** (`Config/UnverifiedEdition`) is deferred to M1; no
-  target with unverified editions ships in M0 (R22).
+- **The Warning for an unverified edition** (`Config/UnverifiedEdition`) is built: the three later Go
+  editions are known but their changes are UNCONFIRMED (D38), so using one warns at its key (R22).
 - **`settings.normalizer`** accepts only the documented `v1`. Any other value is a
   `Config/SchemaViolation` until a real customer config shows otherwise (R23).
-- **No M0 feature honours a switch yet**, so every switch that is on raises `Config/NotYetHonoured`
-  naming its owner: per-endpoint security [F11](f11-authentication.md), union variant names and the V2
-  normalizer [F7](f07-models-and-naming.md), pnpm [F21](f21-typescript.md) (G11, G43, G49).
+- **A switch no feature honours yet** raises `Config/NotYetHonoured` while it is on, naming its owner:
+  per-endpoint security [F11](f11-authentication.md) and pnpm [F21](f21-typescript.md) (G11, G43, G49).
+  F7 honours union variant names (M1a task 15) and the V2 normalizer (M1a task 17). While V2 is on, one
+  `Config/NormalizerV2Unverified` Warning at the edition key says undocumented differences may remain;
+  it replaces G49's Error for that switch (D34). Acceptance 2 passes: `edition: 2026-05-06` with
+  `settings.normalizer: v1` writes the same files as `2026-02-23`, apart from `.stats.yml`'s
+  `config_hash`, which is the MD5 of a different config file.
   - It is an **Error** when the switch's target is being generated, following F2's tiers (G49), and a
     **Note** when it is not, because no generated output changes (G51).
   - The finding sits on the opt-out key when the config writes it, and otherwise on the edition key.

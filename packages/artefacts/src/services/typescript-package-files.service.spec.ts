@@ -25,9 +25,11 @@ interface IParsedTsconfig {
 
 const rootPackageJsonPath = fileURLToPath(new URL('../../../../package.json', import.meta.url));
 
+const acmeFixture = await loadAcmeFixture();
+
 describe('TypeScriptPackageFilesService', () => {
-  const { config, model } = loadAcmeFixture();
-  const files = new TypeScriptPackageFilesService().build(model, config);
+  const { model } = acmeFixture;
+  const files = new TypeScriptPackageFilesService().build(model);
 
   /**
    * Finds one output file's content by path.
@@ -103,11 +105,11 @@ describe('TypeScriptPackageFilesService', () => {
   });
 
   it('jest.config.ts escapes a scoped, dotted package name in its module mapper', () => {
-    const scopedConfig = {
-      ...config,
-      targets: { typescript: { package_name: '@acme/sdk.node' } },
+    const scopedModel = {
+      ...model,
+      targetPackages: [{ target: 'typescript', packageName: '@acme/sdk.node' }],
     };
-    const scopedFiles = new TypeScriptPackageFilesService().build(model, scopedConfig);
+    const scopedFiles = new TypeScriptPackageFilesService().build(scopedModel);
     const jestConfig = scopedFiles.find((file) => file.path === 'jest.config.ts')?.content;
 
     expect(jestConfig).toContain("'^@acme/sdk\\\\.node$': '<rootDir>/src/index.ts'");
@@ -169,7 +171,7 @@ describe('TypeScriptPackageFilesService', () => {
       ['@types/jest', join(tmpdir(), 'toolchain', '@types', 'jest')],
       ['@types/node', join(tmpdir(), 'toolchain', '@types', 'node')],
     ]);
-    const checkFiles = new TypeScriptPackageFilesService().buildCheckConfigFiles(config, {
+    const checkFiles = new TypeScriptPackageFilesService().buildCheckConfigFiles(model, {
       sdkPath,
       configDirectory,
       resolvePackageDirectory: (packageName) => installed.get(packageName) ?? '',
@@ -233,10 +235,10 @@ describe('TypeScriptPackageFilesService', () => {
     });
   });
 
-  it('fails clearly when the config names no package for the typescript target', () => {
-    const nameless = { ...config, targets: { typescript: { skip: true } } };
+  it('fails clearly when the SDK model names no package for the typescript target', () => {
+    const nameless = { ...model, targetPackages: [] };
 
-    expect(() => new TypeScriptPackageFilesService().build(model, nameless)).toThrow(
+    expect(() => new TypeScriptPackageFilesService().build(nameless)).toThrow(
       MissingPackageNameException,
     );
   });

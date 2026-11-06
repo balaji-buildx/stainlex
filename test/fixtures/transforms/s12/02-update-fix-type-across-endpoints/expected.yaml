@@ -1,0 +1,32 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /accounts/{account_id}:
+    get:
+      operationId: getAccount
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: expand
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Fine.
+  /invoices:
+    get:
+      operationId: listInvoices
+      parameters:
+        - name: account_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Fine.

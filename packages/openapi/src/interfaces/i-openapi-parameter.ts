@@ -1,3 +1,6 @@
+import type { JsonValue } from '@stainlex/config';
+
+import type { IOpenApiMediaType } from './i-openapi-media-type.js';
 import type { IOpenApiSchema } from './i-openapi-schema.js';
 
 /**
@@ -14,5 +17,24 @@ export interface IOpenApiParameter {
   in?: string;
   required?: boolean;
   description?: string;
+  /** How the value is serialised: `form` by default for a query or cookie parameter, else `simple`. */
+  style?: string;
+  /** Whether an array or object is written as one entry per member (OpenAPI 3). */
+  explode?: boolean;
+  /** Whether reserved characters in a query value are left unencoded (OpenAPI 3). */
+  allowReserved?: boolean;
   schema?: IOpenApiSchema;
+  /**
+   * The parameter's value by media type, which OpenAPI 3 allows in place of `schema` for a
+   * parameter serialised as, for example, JSON. It has one entry.
+   */
+  content?: Record<string, IOpenApiMediaType>;
+  /** Required in the method signature, without being enforced on the wire (F6). */
+  'x-stainless-soft-required'?: boolean;
+  /** Sends the schema's `default` when the caller omits the value (F8, F19). */
+  'x-stainless-useDefault'?: boolean;
+  /** Marks the parameter's object schema as deliberately empty, not unknown (F8, F19). */
+  'x-stainless-empty-object'?: boolean;
+  /** A name the SDK gives the parameter in place of `name`, or `false` (F8, erratum 40-R1). */
+  'x-stainless-param'?: JsonValue;
 }

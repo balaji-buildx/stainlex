@@ -1,13 +1,13 @@
-import type { IBuildOutcome, IBuildRequest, IStainlexCore } from '@stainlex/core';
+import type { IStainlexCore } from '@stainlex/core';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { Command, Option } from 'commander';
 
-import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
-import { CommandNotYetAvailableException } from '../exceptions/command-not-yet-available.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
+import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IHostProcess } from '../interfaces/i-host-process.js';
+import { CommandRegistrationService } from './command-registration.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 
@@ -15,12 +15,12 @@ import type { ExitCodeService } from './exit-code.service.js';
  * The `stainlex` command line (F42): parses it, runs the pipeline, and returns the exit code.
  *
  * @remarks
- * - A thin front end. `build` and `lint` call `@stainlex/core`, which does all the work
- *   (architecture v2, goal 1), and every other F42 command answers "lands in phase N".
- * - The global flags (`--spec`, `--config`, `--format`, `--fail-on`, `--debug`, `--version`) may
- *   come before or after the command. `--format` and `--fail-on` are checked against their choices
- *   by commander, so an invalid threshold is a usage error (exit `2`) and never reaches the fail-on
- *   policy (ruling G5).
+ * - A thin front end. Its commands, added by `CommandRegistrationService`, call `@stainlex/core`,
+ *   which does all the work (architecture v2, goal 1).
+ * - The global flags (`--spec`, repeatable, `--allow-remote-refs`, `--config`, `--format`,
+ *   `--fail-on`, `--verbose`, `--debug`, `--version`) may come before or after the command.
+ *   `--format` and `--fail-on` are checked against their choices by commander, so an invalid
+ *   threshold is a usage error (exit `2`) and never reaches the fail-on policy (ruling G5).
  * - Commander never exits the process or writes to a stream itself: `exitOverride` turns its exits
  *   into errors this service maps to exit codes, and its output goes through the reporter.
  * - The pipeline is created inside the run, so even a failure while wiring it is reported and exits
@@ -29,13 +29,16 @@ import type { ExitCodeService } from './exit-code.service.js';
  *   which a terminal's Ctrl+C does not reach, and a mock server is not signalled at all when the
  *   signal comes from `kill` or a supervisor. So:
  *   - on the first SIGINT or SIGTERM the pipeline is stopped gracefully: every child is killed with
- *     its tree, the run finishes with those steps failed, and the exit code is `130` or `143`;
+ *     its tree, a command that runs until stopped (`lint --watch`) is told to end, the run
+ *     finishes with those steps failed, and the exit code is `130` or `143`;
  *   - on a repeat signal, which may arrive during that grace period, every process the pipeline
  *     started is killed at once and synchronously, and stainlex exits `130` or `143` straight away;
  *   - on every exit path the pipeline is stopped again as a safety net, and the handlers stay in
  *     place until that stop has finished, so a signal during it is still handled.
  */
 export class CliProgramService {
+  private readonly commandRegistrationService: CommandRegistrationService;
+
   /**
    * @param createStainlexCore - creates the pipeline; called once per run.
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
@@ -48,7 +51,12 @@ export class CliProgramService {
     private readonly diagnosticsReporterService: DiagnosticsReporterService,
     private readonly exitCodeService: ExitCodeService,
     private readonly hostProcess: IHostProcess,
-  ) {}
+  ) {
+    this.commandRegistrationService = new CommandRegistrationService(
+      diagnosticsReporterService,
+      exitCodeService,
+    );
+  }
 
   /**
    * Runs one command line.
@@ -66,8 +74,8 @@ export class CliProgramService {
       this.diagnosticsReporterService.reportError(error, argv.includes('--debug'));
       return this.exitCodeService.resolveErrorExitCode(error);
     }
-    return this.runStoppingOnSignals(stainlexCore, () =>
-      this.runProgram(stainlexCore, argv, startDirectory),
+    return this.runStoppingOnSignals(stainlexCore, (interruptSignal) =>
+      this.runProgram(stainlexCore, argv, startDirectory, interruptSignal),
     );
   }
 
@@ -75,16 +83,20 @@ export class CliProgramService {
    * Runs the command, stopping the pipeline on SIGINT or SIGTERM, killing it outright on a repeat
    * signal, and always stopping it on the way out.
    *
+   * @param runCommand - runs the command; the signal it is given is aborted on the first SIGINT
+   *   or SIGTERM, which ends a command that runs until stopped (`lint --watch`).
    * @returns the command's exit code, or `130` or `143` when a signal interrupted it.
    */
   private async runStoppingOnSignals(
     stainlexCore: IStainlexCore,
-    runCommand: () => Promise<ExitCode>,
+    runCommand: (interruptSignal: AbortSignal) => Promise<ExitCode>,
   ): Promise<ExitCode> {
     const interruptions: ExitCode[] = [];
+    const interruptController = new AbortController();
     const handleSignal = (exitCode: ExitCode): void => {
       interruptions.push(exitCode);
       if (interruptions.length === 1) {
+        interruptController.abort();
         void stainlexCore.stop();
         return;
       }
@@ -96,7 +108,7 @@ export class CliProgramService {
     this.hostProcess.on('SIGINT', onInterrupt);
     this.hostProcess.on('SIGTERM', onTerminate);
     try {
-      const exitCode = await runCommand();
+      const exitCode = await runCommand(interruptController.signal);
       return interruptions[0] ?? exitCode;
     } finally {
       await stainlexCore.stop();
@@ -112,37 +124,23 @@ export class CliProgramService {
     stainlexCore: IStainlexCore,
     argv: readonly string[],
     startDirectory: string,
+    interruptSignal: AbortSignal,
   ): Promise<ExitCode> {
-    let exitCode = ExitCode.success;
     const program = this.createProgram(stainlexCore.version);
-    const runPipeline = async (
-      runCommand: (request: IBuildRequest) => Promise<IBuildOutcome>,
-      options: ICliOptions,
-    ): Promise<void> => {
-      const outcome = await runCommand(this.toBuildRequest(options, startDirectory));
-      this.diagnosticsReporterService.reportOutcome(outcome, options.format);
-      exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
+    const commandRun: ICommandRun = {
+      stainlexCore,
+      startDirectory,
+      exitCode: ExitCode.success,
+      interruptSignal,
     };
-    program
-      .command('build')
-      .description('Build every enabled target and run its checks.')
-      .action((_options, command: Command) =>
-        runPipeline((request) => stainlexCore.build(request), command.optsWithGlobals()),
-      );
-    program
-      .command('lint')
-      .description('Load the config and spec and print diagnostics only.')
-      .action((_options, command: Command) =>
-        runPipeline((request) => stainlexCore.lint(request), command.optsWithGlobals()),
-      );
-    this.addLaterPhaseCommands(program);
+    this.commandRegistrationService.register(program, commandRun);
     try {
       await program.parseAsync([...argv]);
     } catch (error) {
       this.diagnosticsReporterService.reportError(error, program.opts<ICliOptions>().debug);
-      exitCode = this.exitCodeService.resolveErrorExitCode(error);
+      commandRun.exitCode = this.exitCodeService.resolveErrorExitCode(error);
     }
-    return exitCode;
+    return commandRun.exitCode;
   }
 
   /**
@@ -159,6 +157,7 @@ export class CliProgramService {
           .argParser((path: string, paths: string[]) => [...paths, path])
           .default([]),
       )
+      .option('--allow-remote-refs', 'fetch remote $ref documents over HTTPS', false)
       .option('--config <path>', 'the stainless.yml to read')
       .addOption(
         new Option('--format <format>', 'how results are printed')
@@ -170,40 +169,12 @@ export class CliProgramService {
           .choices(Object.values(FailOnThreshold))
           .default(FailOnThreshold.error),
       )
+      .option('--verbose', 'report each discovery step and the resolved editions as notes', false)
       .option('--debug', 'print the stack trace of an internal error', false)
       .exitOverride()
       .configureOutput({
         writeOut: (text) => this.diagnosticsReporterService.writeOut(text),
         writeErr: (text) => this.diagnosticsReporterService.writeErr(text),
       });
-  }
-
-  /**
-   * Adds every F42 command whose feature has not landed; each one fails with "lands in phase N".
-   * They come after `build` and `lint`, so help lists the working commands first.
-   */
-  private addLaterPhaseCommands(program: Command): void {
-    for (const laterPhaseCommand of laterPhaseCommands) {
-      program
-        .command(laterPhaseCommand.name)
-        .description(`lands in phase ${laterPhaseCommand.phase} (${laterPhaseCommand.feature})`)
-        .allowUnknownOption()
-        .allowExcessArguments()
-        .action(() => {
-          throw new CommandNotYetAvailableException(laterPhaseCommand);
-        });
-    }
-  }
-
-  /**
-   * Turns the parsed flags into the pipeline's request.
-   */
-  private toBuildRequest(options: ICliOptions, startDirectory: string): IBuildRequest {
-    return {
-      startDirectory,
-      configOverride: options.config ?? null,
-      specOverrides: options.spec,
-      failOn: options.failOn,
-    };
   }
 }

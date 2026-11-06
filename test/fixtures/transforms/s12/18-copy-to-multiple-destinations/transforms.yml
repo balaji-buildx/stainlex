@@ -1,0 +1,9 @@
+openapi:
+  transforms:
+    - command: copy
+      reason: Inline the not-found shape
+      args:
+        from: "$.components.schemas.NotFoundError"
+        to:
+          - "$.paths./users/{id}.get.responses.404.content.application/json.schema"
+          - "$.paths./posts/{id}.get.responses.404.content.application/json.schema"

@@ -5,10 +5,10 @@
 export const supportedOpenapiVersion = /^3\.([01])\.\d+(?:-[\w.]+)?$/;
 
 /**
- * Matches a `swagger` field that names Swagger 2, which is `2.0` and, once YAML has read an
+ * Matches a `swagger` field that names Swagger 2.0, which is `2.0` and, once YAML has read an
  * unquoted `2.0` as a number, `2`.
  */
-export const swaggerTwoVersion = /^2(?:\.\d+)*$/;
+export const swaggerTwoVersion = /^2(?:\.0)?$/;
 
 /**
  * Matches a reference to a remote document, which stainlex never fetches (P8).

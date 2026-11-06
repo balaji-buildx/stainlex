@@ -1,0 +1,8 @@
+openapi:
+  transforms:
+    - command: update
+      reason: Emphasise the id
+      args:
+        target: "$.components.schemas.Member.properties.id.description"
+        value: "**{{value}}**"
+        template: true

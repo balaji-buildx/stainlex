@@ -1,0 +1,117 @@
+# F8 acceptance 1: every catalogued extension, each at a placement stainlex honours. Synthetic.
+openapi: 3.1.0
+info: { title: Every extension, version: 1.0.0 }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      x-stainless-auth: { scheme_keyword: Token, disable_base64: true }
+  schemas:
+    Widget:
+      type: object
+      x-stainless-model: widgets.widget
+      deprecated: true
+      x-stainless-deprecation-message: Use the gadget instead.
+      x-stainless-skip: [go]
+      x-stainless-model-skip: [python]
+      x-stainless-model-only: [typescript, go, python]
+      x-stainless-go-rename-response-model: true
+      x-stainless-naming: { go: { type_name: GoWidget } }
+      required: [id]
+      properties:
+        id:
+          type: string
+          x-stainless-terraform-configurability: computed
+          x-stainless-terraform-always-send: true
+        tags:
+          type: array
+          items: { type: string }
+          x-stainless-collection-type: set
+        parts:
+          type: array
+          items:
+            type: object
+            x-stainless-typescript-use-array-suffix: true
+            properties: { name: { type: string } }
+        next_page:
+          type: string
+          x-stainless-pagination-property: { purpose: next_cursor_field }
+        kind:
+          type: string
+          enum: [a, b]
+          x-stainless-renameMap: { alpha: a }
+          x-stainless-nominal: true
+          x-stainless-enum-deprecations: [false, Use a instead.]
+          x-enum-descriptions: [The first kind., The second kind.]
+        fixed:
+          type: string
+          enum: [only]
+          x-stainless-const: true
+        version:
+          const: v1
+          x-stainless-nominal: true
+        metadata:
+          x-stainless-any: true
+        settings:
+          type: object
+          additionalProperties: false
+          x-stainless-empty-object: true
+        shape:
+          anyOf:
+            - type: string
+              x-stainless-variantName: Text
+            - type: integer
+        size:
+          type: string
+          x-stainless-override-schema: { type: integer }
+    WidgetCreateBody:
+      type: object
+      x-stainless-param: WidgetBuildParams
+      properties:
+        name: { type: string }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      x-stainless-method: widgets.list
+      x-stainless-snippets:
+        typescript: const widgets = await client.widgets.list();
+        python: widgets = client.widgets.list()
+      x-stainless-examples:
+        - title: List every widget
+          request:
+            typescript: await client.widgets.list();
+          response: { id: w_1 }
+      parameters:
+        - name: page_size
+          in: query
+          x-stainless-useDefault: true
+          x-stainless-soft-required: true
+          schema: { type: integer, default: 20 }
+        - name: after
+          in: query
+          schema:
+            type: string
+            x-stainless-pagination-property: { purpose: next_cursor_param }
+      responses:
+        '200':
+          description: The widget.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Widget' }
+    post:
+      operationId: createWidget
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WidgetCreateBody' }
+          multipart/form-data:
+            x-stainless-only: [python]
+            schema: { $ref: '#/components/schemas/WidgetCreateBody' }
+      responses:
+        '200':
+          description: The widget.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Widget' }

@@ -1,0 +1,23 @@
+# param_model: params models written in request positions (task 29).
+edition: 2026-05-06
+organization: { name: params }
+environments: { production: https://api.params.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: PARAMS_API_KEY }
+resources:
+  cards:
+    models:
+      card: { openapi_uri: '#/components/schemas/Card', param_model: cards.card_param }
+      card_param: CardParam
+      person: { openapi_uri: '#/components/schemas/Person', param_model: cards.person_param }
+      person_param: PersonParam
+      tag: { openapi_uri: '#/components/schemas/Tag', param_model: cards.tag_param }
+      tag_param: TagParam
+    methods:
+      create: post /cards
+      retrieve: get /cards/{card_id}
+      rename: post /cards/{card_id}/rename
+      add_tag: post /cards/{card_id}/tags
+targets:
+  typescript: { package_name: params }

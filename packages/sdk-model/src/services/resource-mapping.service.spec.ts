@@ -5,11 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import { createSdkModelModule } from '../sdk-model.module.js';
@@ -20,8 +19,8 @@ const fixtureDirectory = fileURLToPath(
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-resource-mapping-'));
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
-const openapiModule = createOpenapiModule(yamlSourceService);
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
 const fixtureConfigText = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
 
 interface IBuildOutcome {
@@ -41,27 +40,43 @@ afterAll(() => {
  * @param methodLines - the `methods:` entries, already indented for the `accounts` resource.
  * @returns the model, the build's diagnostics and the temporary config's path.
  */
-function buildWithMethods(fileName: string, methodLines: string): IBuildOutcome {
+async function buildWithMethods(fileName: string, methodLines: string): Promise<IBuildOutcome> {
   const configPath = join(temporaryDirectory, fileName);
   const methodsBlock = /( {4}methods:\n)(?: {6}.*\n)+/;
   writeFileSync(configPath, fixtureConfigText.replace(methodsBlock, `$1${methodLines}`));
   const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const configDocument = configModule.configLoaderService.load(configPath);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (config === null || spec === null) {
     throw new Error(`${fileName} did not load`);
   }
-  const model = sdkModelBuilderService.build({ spec, configDocument, config }, collector);
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
+    },
+    collector,
+  );
   return { model, diagnostics: collector.list(), configPath };
 }
 
 describe('ResourceMappingService', () => {
-  it('a config method on get /nope raises Endpoint/NotFound', () => {
-    const { model, diagnostics, configPath } = buildWithMethods(
+  it('a config method on get /nope raises Endpoint/NotFound', async () => {
+    const { model, diagnostics, configPath } = await buildWithMethods(
       'nope.yml',
       '      retrieve: get /accounts/{account_id}\n      nope: get /nope\n',
     );
@@ -87,23 +102,23 @@ describe('ResourceMappingService', () => {
     expect(model.configuredEndpointCount).toBe(1);
   });
 
-  it('a shorthand that is not "<verb> <path>" raises Endpoint/NotFound naming the expected form', () => {
-    const { diagnostics } = buildWithMethods(
+  it('a shorthand that is not "<verb> <path>" raises Endpoint/NotHttp naming the expected form', async () => {
+    const { diagnostics } = await buildWithMethods(
       'malformed.yml',
-      '      retrieve: GET /accounts/{account_id}\n',
+      '      retrieve: GET /accounts/{account_id}\n      create: post /accounts\n',
     );
 
     expect(
       diagnostics
-        .filter((diagnostic) => diagnostic.code === 'Endpoint/NotFound')
+        .filter((diagnostic) => diagnostic.code === 'Endpoint/NotHttp')
         .map((diagnostic) => diagnostic.message),
     ).toEqual([
       "GET /accounts/{account_id} is not an endpoint: a method is written '<verb> <path>', with a lowercase verb and a path beginning '/'.",
     ]);
   });
 
-  it('keeps methods in config source order, never alphabetical', () => {
-    const { model } = buildWithMethods(
+  it('keeps methods in config source order, never alphabetical', async () => {
+    const { model } = await buildWithMethods(
       'order.yml',
       '      create: post /accounts\n      retrieve: get /accounts/{account_id}\n',
     );
@@ -114,17 +129,17 @@ describe('ResourceMappingService', () => {
     ]);
   });
 
-  it('skips an object-form method without failing, leaving its endpoint not configured', () => {
-    const { model, diagnostics } = buildWithMethods(
+  it('binds an object-form method as it binds the shorthand (F6)', async () => {
+    const { model, diagnostics } = await buildWithMethods(
       'object-form.yml',
       "      retrieve: { endpoint: 'get /accounts/{account_id}' }\n      create: post /accounts\n",
     );
 
-    expect(model.resources[0]?.methods.map((method) => method.name)).toEqual(['create']);
-    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
-      'Endpoint/NotConfigured',
-      'Endpoint/NotConfigured',
+    expect(model.resources[0]?.methods.map((method) => [method.name, method.path])).toEqual([
+      ['retrieve', '/accounts/{account_id}'],
+      ['create', '/accounts'],
     ]);
+    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['Endpoint/NotConfigured']);
   });
 });
 
@@ -139,20 +154,37 @@ describe('ResourceMappingService media types', () => {
    *
    * @returns every method of the fixture, as `resource.method` with the method.
    */
-  function buildMediaTypes(): Array<[string, IMethodModel]> {
+  async function buildMediaTypes(): Promise<Array<[string, IMethodModel]>> {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const configDocument = configModule.configLoaderService.load(
       join(mediaTypesDirectory, 'stainless.yml'),
+      collector,
     );
     const config = configModule.configValidationService.validate(configDocument, collector);
-    const spec = openapiModule.specLoaderService.load(
-      join(mediaTypesDirectory, 'openapi.yml'),
+    const spec = await openapiModule.specLoaderService.load(
+      {
+        specPaths: [join(mediaTypesDirectory, 'openapi.yml')],
+        allowRemoteRefs: false,
+        readPaths: [],
+        transforms: [],
+        configPositions: null,
+      },
       collector,
     );
     if (config === null || spec === null) {
       throw new Error('the media-types fixture did not load');
     }
-    const model = sdkModelBuilderService.build({ spec, configDocument, config }, collector);
+    const model = sdkModelBuilderService.build(
+      {
+        spec,
+        configDocument,
+        config,
+        editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+        extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+        reservedTypeNames: [],
+      },
+      collector,
+    );
     return model.resources.flatMap((resource) =>
       resource.methods.map((method): [string, IMethodModel] => [
         `${resource.name}.${method.name}`,
@@ -161,9 +193,9 @@ describe('ResourceMappingService media types', () => {
     );
   }
 
-  it('records a non-JSON request body and success response instead of dropping them, and prefers JSON when offered', () => {
+  it('records a non-JSON request body and success response instead of dropping them, and prefers JSON when offered', async () => {
     expect(
-      buildMediaTypes().map(([name, method]) => [
+      (await buildMediaTypes()).map(([name, method]) => [
         name,
         method.requestMediaType,
         method.responseMediaType,
@@ -174,15 +206,15 @@ describe('ResourceMappingService media types', () => {
       ['files.delete', null, null],
       ['notes.create', 'application/json', 'application/json'],
       ['notes.convert', 'application/xml', 'text/csv'],
-      ['shapes.upload', null, null],
+      ['shapes.upload', 'multipart/form-data', 'application/json'],
       ['shapes.search', null, 'application/json'],
       ['shapes.batch', 'application/json', 'application/json'],
       ['shapes.lookup', 'application/json', 'application/json'],
     ]);
   });
 
-  it('picks the first media type in code-unit order when JSON is not offered, whatever the spec order', () => {
-    const [, convert] = buildMediaTypes().find(([name]) => name === 'notes.convert') ?? [];
+  it('picks the first media type in code-unit order when JSON is not offered, whatever the spec order', async () => {
+    const [, convert] = (await buildMediaTypes()).find(([name]) => name === 'notes.convert') ?? [];
 
     expect([convert?.requestMediaType, convert?.responseMediaType]).toEqual([
       'application/xml',
@@ -190,37 +222,28 @@ describe('ResourceMappingService media types', () => {
     ]);
   });
 
-  it('records every shape the SDK model cannot describe instead of dropping it', () => {
-    expect(buildMediaTypes().map(([name, method]) => [name, method.unmodelledShapes])).toEqual([
-      ['files.upload', []],
-      ['files.content', []],
-      ['files.delete', []],
-      ['notes.create', []],
-      ['notes.convert', []],
-      [
-        'shapes.upload',
-        [
-          {
-            kind: UnmodelledShapeKind.requestBodyReference,
-            reference: '#/components/requestBodies/Upload',
-          },
-          {
-            kind: UnmodelledShapeKind.responseReference,
-            reference: '#/components/responses/Stored',
-          },
-        ],
-      ],
-      [
-        'shapes.search',
-        [
-          {
-            kind: UnmodelledShapeKind.parameterReference,
-            reference: '#/components/parameters/Limit',
-          },
-        ],
-      ],
-      ['shapes.batch', [{ kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null }]],
-      ['shapes.lookup', [{ kind: UnmodelledShapeKind.jsonBodyWithoutFields, reference: null }]],
+  it('follows $refs into components.requestBodies, responses and parameters, so none is unmodelled (ruling S6)', async () => {
+    const methods = await buildMediaTypes();
+
+    expect(methods.map(([name, method]) => [name, method.unmodelledShapes])).toEqual(
+      methods.map(([name]) => [name, []]),
+    );
+    const [, search] = methods.find(([name]) => name === 'shapes.search') ?? [];
+    expect(search?.parameters.map(({ wireName, specPointer }) => [wireName, specPointer])).toEqual([
+      ['limit', '/components/parameters/Limit'],
+    ]);
+  });
+
+  it('describes a JSON body that is not an object as one parameter named body', async () => {
+    expect(
+      (await buildMediaTypes())
+        .filter(([name]) => name.startsWith('shapes.'))
+        .map(([name, method]) => [name, method.bodyParameterName]),
+    ).toEqual([
+      ['shapes.upload', null],
+      ['shapes.search', null],
+      ['shapes.batch', 'body'],
+      ['shapes.lookup', 'body'],
     ]);
   });
 });

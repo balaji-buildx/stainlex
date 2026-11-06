@@ -16,11 +16,13 @@ export class OutputWriteFailedException extends DomainException {
   /**
    * @param outputPath - the output path that was being written.
    * @param reason - why the write failed, already worded for the user.
+   * @param reasonPaths - the absolute paths `reason` names, such as a temporary directory.
    */
   constructor(
     readonly outputPath: string,
     reason: string,
+    reasonPaths: readonly string[] = [],
   ) {
-    super(`Could not write the SDK to ${outputPath}: ${reason}`);
+    super(`Could not write the SDK to ${outputPath}: ${reason}`, [outputPath, ...reasonPaths]);
   }
 }

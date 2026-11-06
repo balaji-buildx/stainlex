@@ -1,0 +1,20 @@
+openapi: 3.0.3
+info:
+  title: Order API
+  version: 1.0.0
+paths:
+  /things:
+    get:
+      responses:
+        default:
+          description: A problem.
+          content:
+            application/json:
+              schema:
+                $ref: './problem.yaml#/Problem'
+        '200':
+          description: A thing.
+          content:
+            application/json:
+              schema:
+                $ref: './thing.yaml#/Thing'

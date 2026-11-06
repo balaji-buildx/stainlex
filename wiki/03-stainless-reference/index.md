@@ -27,6 +27,7 @@ Each page maps what it documents onto the stainlex feature that implements it
 | ↳ [README, OpenAPI and settings](config-reference-readme-openapi-settings.md) | `readme`, `openapi`, `settings`, `codeflow`, `custom_casings`, `diagnostics` and the other global keys. |
 | [OpenAPI extensions](openapi-extensions.md) | The full `x-stainless-*` catalogue: where each goes in the spec, and what it does. |
 | [SDK runtime features](sdk-runtime-features.md) | Behaviour shared by every generated SDK: auth, retries, timeouts, idempotency, pagination, streaming, uploads, errors, webhooks, escape hatches, headers, logging. |
+| [TypeScript output observed](typescript-output-observed.md) | The TypeScript shapes seen in public Stainless-generated SDKs (Anthropic, OpenAI, Cloudflare, Knock, Isaacus), each with its package, ref and retrieval date. |
 | [Targets](targets/index.md) | One page per target: TypeScript, Python, Go, Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, MCP server, OpenAPI, SQL. |
 | [Diagnostics catalogue](diagnostics-catalogue.md) | Severities, the ignore mechanism, and every documented diagnostic code by category. |
 | [Editions](editions.md) | Top-level and per-target editions, what each one changed, defaults and opt-outs. |

@@ -57,8 +57,24 @@ export class KeyOwnershipRegistryService {
   nearestDocumentedKey(keyPath: string): string | null {
     const tokens = this.keyPathService.parse(keyPath);
     const parentTokens = tokens.slice(0, -1);
-    const misspeltName = tokens.at(-1) ?? '';
-    const ranked = this.listSiblingNames(parentTokens)
+    const nearest = this.findNearestName(tokens.at(-1) ?? '', this.listSiblingNames(parentTokens));
+    return nearest === null ? null : this.keyPathService.format([...parentTokens, nearest]);
+  }
+
+  /**
+   * Suggests which of some documented names a misspelt one was probably meant to be.
+   *
+   * @param misspeltName - the name nothing documents.
+   * @param documentedNames - the names that are documented.
+   * @returns the one with the smallest Levenshtein distance, at most three edits away, or `null`
+   *   when none is that close. Ties go to the name that sorts first, so the suggestion is
+   *   deterministic.
+   * @remarks
+   * Shared with the spec's extension names, which are documented but never registered as
+   * `stainless.yml` keys, so `nearestDocumentedKey` cannot see them.
+   */
+  findNearestName(misspeltName: string, documentedNames: readonly string[]): string | null {
+    const ranked = documentedNames
       .map((name) => ({ name, distance: this.measureEditDistance(misspeltName, name) }))
       .filter(({ distance }) => distance <= maximumSuggestionDistance)
       .sort((left, right) => {
@@ -67,10 +83,7 @@ export class KeyOwnershipRegistryService {
         }
         return left.name < right.name ? -1 : 1;
       });
-    const nearest = ranked[0];
-    return nearest === undefined
-      ? null
-      : this.keyPathService.format([...parentTokens, nearest.name]);
+    return ranked[0]?.name ?? null;
   }
 
   /**

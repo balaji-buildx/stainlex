@@ -1,0 +1,6 @@
+openapi:
+  transforms:
+    - command: remove
+      reason: Hide the internal field
+      args:
+        target: "$.components.schemas.Member.properties.internal"

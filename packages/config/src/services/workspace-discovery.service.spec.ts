@@ -2,14 +2,21 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, parse, sep } from 'node:path';
 
-import { DiagnosticSeverity, PipelineStoppedException } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+  type IDiagnostic,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import { OutputPathOverlapException } from '../exceptions/output-path-overlap.exception.js';
-import { WorkspaceFileInvalidException } from '../exceptions/workspace-file-invalid.exception.js';
+import type { IDiscoveryRequest } from '../interfaces/i-discovery-request.js';
+import type { IWorkspace } from '../interfaces/i-workspace.js';
 
 const discovery = createConfigModule(
   createSourcePositionsModule().yamlSourceService,
@@ -38,6 +45,31 @@ function createTree(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
+/**
+ * Runs discovery from a directory with no overrides unless given.
+ *
+ * @param startDirectory - where stainlex is run.
+ * @param overrides - the request fields to set; `isVerbose` is off by default.
+ * @param collector - receives the findings; a new one by default.
+ * @returns the workspace.
+ */
+function discoverFrom(
+  startDirectory: string,
+  overrides: Partial<IDiscoveryRequest> = {},
+  collector = new DiagnosticCollector(diagnosticCatalogue),
+): IWorkspace {
+  return discovery.discover(
+    {
+      startDirectory,
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      ...overrides,
+    },
+    collector,
+  );
+}
+
 /** Converts an OS path to the POSIX form discovery reports. */
 function toPosixPath(path: string): string {
   return path.split(sep).join('/');
@@ -55,6 +87,15 @@ function captureError(call: () => void): Error {
   throw new Error('Expected the call to throw an Error.');
 }
 
+/** Runs a call that must stop the run on a fatal finding, and returns that finding. */
+function captureFatal(call: () => void): IDiagnostic {
+  const raised = captureError(call);
+  if (!(raised instanceof PipelineStoppedException)) {
+    throw raised;
+  }
+  return raised.diagnostic;
+}
+
 afterEach(() => {
   for (const root of temporaryRoots.splice(0)) {
     rmSync(root, { recursive: true });
@@ -62,7 +103,7 @@ afterEach(() => {
 });
 
 describe('WorkspaceDiscoveryService', () => {
-  it('finds .stainless/workspace.json two levels up and resolves openapi_spec relative to it', () => {
+  it('f2-acceptance-2: finds .stainless/workspace.json two levels up and resolves openapi_spec relative to it', () => {
     const root = createTree({
       '.git/': '',
       '.stainless/workspace.json': JSON.stringify({
@@ -74,15 +115,18 @@ describe('WorkspaceDiscoveryService', () => {
       'packages/app/': '',
     });
 
-    const workspace = discovery.discover(join(root, 'packages', 'app'), null, []);
+    const workspace = discoverFrom(join(root, 'packages', 'app'));
 
     expect(workspace).toEqual({
       rootDirectory: toPosixPath(root),
+      workspaceFilePath: `${toPosixPath(root)}/.stainless/workspace.json`,
       specPaths: [`${toPosixPath(root)}/api/openapi.yml`],
       configPath: `${toPosixPath(root)}/stainless.yml`,
       targetOutputPaths: [
         { target: 'typescript', outputPath: `${toPosixPath(root)}/sdks/typescript` },
       ],
+      generatorVersion: null,
+      generatorVersionLocation: null,
     });
   });
 
@@ -94,20 +138,23 @@ describe('WorkspaceDiscoveryService', () => {
     });
     const start = join(root, 'inner', 'app');
 
-    const workspace = discovery.discover(start, null, []);
+    const workspace = discoverFrom(start);
 
     expect(workspace).toEqual({
       rootDirectory: toPosixPath(start),
+      workspaceFilePath: null,
       specPaths: [],
       configPath: `${toPosixPath(start)}/stainless.yml`,
       targetOutputPaths: [],
+      generatorVersion: null,
+      generatorVersionLocation: null,
     });
   });
 
   it('stainlex.yml beside stainless.yml raises Migration/AmbiguousConfigFile and throws PipelineStoppedException', () => {
     const root = createTree({ '.git/': '', 'stainlex.yml': '', 'stainless.yml': '' });
 
-    const raised = captureError(() => discovery.discover(root, null, []));
+    const raised = captureError(() => discoverFrom(root));
 
     expect(raised).toBeInstanceOf(PipelineStoppedException);
     if (raised instanceof PipelineStoppedException) {
@@ -120,7 +167,7 @@ describe('WorkspaceDiscoveryService', () => {
   it('finds a *.stainless.yml and openapi.yml in the current directory when there is no workspace file', () => {
     const root = createTree({ '.git/': '', 'acme.stainless.yml': '', 'openapi.yml': '' });
 
-    const workspace = discovery.discover(root, null, []);
+    const workspace = discoverFrom(root);
 
     expect(workspace.configPath).toBe(`${toPosixPath(root)}/acme.stainless.yml`);
     expect(workspace.specPaths).toEqual([`${toPosixPath(root)}/openapi.yml`]);
@@ -135,7 +182,10 @@ describe('WorkspaceDiscoveryService', () => {
       }),
     });
 
-    const workspace = discovery.discover(root, 'chosen.yml', ['specs/a.yml', 'specs/b.yml']);
+    const workspace = discoverFrom(root, {
+      configOverride: 'chosen.yml',
+      specOverrides: ['specs/a.yml', 'specs/b.yml'],
+    });
 
     expect(workspace).toMatchObject({
       configPath: `${toPosixPath(root)}/chosen.yml`,
@@ -150,7 +200,7 @@ describe('WorkspaceDiscoveryService', () => {
       'sub/': '',
     });
 
-    const workspace = discovery.discover(join(root, 'sub'), null, []);
+    const workspace = discoverFrom(join(root, 'sub'));
 
     expect(workspace.rootDirectory).toBe(toPosixPath(root));
     expect(workspace.configPath).toBe(`${toPosixPath(root)}/config/stainless.yml`);
@@ -159,51 +209,229 @@ describe('WorkspaceDiscoveryService', () => {
   it('throws ConfigFileNotFoundException when no config file can be found', () => {
     const root = createTree({ '.git/': '' });
 
-    expect(() => discovery.discover(root, null, [])).toThrow(ConfigFileNotFoundException);
+    expect(() => discoverFrom(root)).toThrow(ConfigFileNotFoundException);
   });
 
-  it('throws WorkspaceFileInvalidException for a workspace file of the wrong shape', () => {
+  it('raises UserGeneratedFatalError at the offending key for a workspace file of the wrong shape', () => {
     const root = createTree({
       '.git/': '',
-      '.stainless/workspace.json': JSON.stringify({ openapi_spec: 5 }),
+      '.stainless/workspace.json': '{\n  "openapi_spec": 5\n}\n',
     });
 
-    expect(() => discovery.discover(root, null, [])).toThrow(WorkspaceFileInvalidException);
+    const fatal = captureFatal(() => discoverFrom(root));
+
+    expect(fatal.message).toContain('/openapi_spec');
+    expect(fatal.location.config).toEqual({
+      file: '.stainless/workspace.json',
+      line: 2,
+      column: 3,
+      keyPath: 'openapi_spec',
+    });
   });
 
   it.each([
     ['openapi_spec', { openapi_spec: null }],
     ['stainless_config', { stainless_config: null }],
     ['project', { project: null }],
+    ['generator_version', { generator_version: null }],
     ['targets', { targets: null }],
     ['a target entry', { targets: { typescript: null } }],
     ['output_path', { targets: { typescript: { output_path: null } } }],
-  ])('throws WorkspaceFileInvalidException for a null %s', (_key, workspaceFile) => {
+  ])('raises UserGeneratedFatalError for a null %s', (_key, workspaceFile) => {
     const root = createTree({
       '.git/': '',
       'stainless.yml': '',
       '.stainless/workspace.json': JSON.stringify(workspaceFile),
     });
 
-    expect(() => discovery.discover(root, null, [])).toThrow(WorkspaceFileInvalidException);
+    expect(captureFatal(() => discoverFrom(root)).code).toBe('UserGeneratedFatalError');
   });
 
-  it('throws WorkspaceFileInvalidException, not an internal fault, when the workspace file is a directory', () => {
+  it('raises UserGeneratedFatalError, not an internal fault, when the workspace file is a directory', () => {
     const root = createTree({ '.git/': '', '.stainless/workspace.json/': '' });
 
-    const raised = captureError(() => discovery.discover(root, null, []));
+    const fatal = captureFatal(() => discoverFrom(root));
 
-    expect(raised).toBeInstanceOf(WorkspaceFileInvalidException);
-    expect(raised.message).toMatch(/cannot be read \(EISDIR/);
+    expect(fatal.message).toBe(
+      'The workspace file .stainless/workspace.json cannot be read (EISDIR).',
+    );
+    expect(fatal.location.config).toBeNull();
   });
 
-  it('throws WorkspaceFileInvalidException at the position of a malformed workspace file', () => {
-    const root = createTree({ '.git/': '', 'stainless-workspace.json': '{\n  "project": [\n' });
+  it('a trailing comma in .stainless/workspace.json raises one UserGeneratedFatalError at line 3', () => {
+    const root = createTree({
+      '.git/': '',
+      '.stainless/workspace.json': '{\n  "project": "acme",\n}\n',
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
 
-    const raised = captureError(() => discovery.discover(root, null, []));
+    const raised = captureError(() => discoverFrom(root, {}, collector));
 
-    expect(raised).toBeInstanceOf(WorkspaceFileInvalidException);
-    expect(raised.message).toContain(`${toPosixPath(root)}/stainless-workspace.json:`);
+    expect(raised).toBeInstanceOf(PipelineStoppedException);
+    expect(collector.list()).toHaveLength(1);
+    const [fatal] = collector.list();
+    expect(fatal).toMatchObject({
+      code: 'UserGeneratedFatalError',
+      severity: DiagnosticSeverity.fatal,
+    });
+    expect(fatal?.location.config).toMatchObject({
+      file: '.stainless/workspace.json',
+      line: 3,
+    });
+  });
+
+  it('.stainlex and .stainless in one directory: .stainlex wins with one Config/WorkspaceFileShadowed warning', () => {
+    const root = createTree({
+      '.git/': '',
+      '.stainlex/workspace.json': JSON.stringify({ stainless_config: 'from-stainlex.yml' }),
+      '.stainless/workspace.json': JSON.stringify({ stainless_config: 'from-stainless.yml' }),
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const workspace = discoverFrom(root, {}, collector);
+
+    expect(workspace.configPath).toBe(`${toPosixPath(root)}/.stainlex/from-stainlex.yml`);
+    expect(workspace.rootDirectory).toBe(toPosixPath(root));
+    expect(workspace.workspaceFilePath).toBe(`${toPosixPath(root)}/.stainlex/workspace.json`);
+    const [shadowed, ...others] = collector.list();
+    expect(others).toEqual([]);
+    expect(shadowed).toMatchObject({
+      code: 'Config/WorkspaceFileShadowed',
+      severity: DiagnosticSeverity.warning,
+    });
+    expect(shadowed?.message).toBe(
+      '.stainlex/workspace.json and .stainless/workspace.json both exist; only .stainlex/workspace.json is read.',
+    );
+    expect(shadowed?.fix).toBe(
+      'Delete .stainless/workspace.json, or merge it into .stainlex/workspace.json.',
+    );
+  });
+
+  it('.stainless here and .stainlex one level up: the nearer wins and nothing is shadowed', () => {
+    const root = createTree({
+      '.git/': '',
+      '.stainlex/workspace.json': JSON.stringify({ stainless_config: 'outer.yml' }),
+      'inner/.stainless/workspace.json': JSON.stringify({ stainless_config: 'inner.yml' }),
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const workspace = discoverFrom(join(root, 'inner'), {}, collector);
+
+    expect(workspace.configPath).toBe(`${toPosixPath(root)}/inner/.stainless/inner.yml`);
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('project: acme raises one Migration/HostedServiceKey note at the project key', () => {
+    const root = createTree({
+      '.git/': '',
+      'stainless.yml': '',
+      '.stainless/workspace.json': '{\n  "project": "acme"\n}\n',
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    discoverFrom(root, {}, collector);
+
+    expect(collector.list()).toHaveLength(1);
+    expect(collector.list()[0]).toMatchObject({
+      code: 'Migration/HostedServiceKey',
+      severity: DiagnosticSeverity.note,
+      location: {
+        config: {
+          file: '.stainless/workspace.json',
+          line: 2,
+          column: 3,
+          keyPath: 'project',
+        },
+      },
+    });
+  });
+
+  it('generator_version in .stainlex/workspace.json is read', () => {
+    const root = createTree({
+      '.git/': '',
+      'stainless.yml': '',
+      '.stainlex/workspace.json': JSON.stringify({ generator_version: '1.2.3' }),
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const workspace = discoverFrom(root, {}, collector);
+
+    expect(workspace.generatorVersion).toBe('1.2.3');
+    expect(workspace.generatorVersionLocation).toEqual({
+      file: '.stainlex/workspace.json',
+      line: 1,
+      column: 2,
+      keyPath: 'generator_version',
+    });
+    expect(collector.list()).toEqual([]);
+  });
+
+  it.each(['.stainless/workspace.json', 'stainless-workspace.json'])(
+    'generator_version in %s is Config/UndocumentedKey and is not read',
+    (workspaceFileName) => {
+      const root = createTree({
+        '.git/': '',
+        'stainless.yml': '',
+        [workspaceFileName]: '{\n  "generator_version": "1.2.3"\n}\n',
+      });
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+      const workspace = discoverFrom(root, {}, collector);
+
+      expect(workspace.generatorVersion).toBeNull();
+      expect(collector.list()).toHaveLength(1);
+      expect(collector.list()[0]).toMatchObject({
+        code: 'Config/UndocumentedKey',
+        severity: DiagnosticSeverity.warning,
+        location: { config: { line: 2, column: 3, keyPath: 'generator_version' } },
+      });
+    },
+  );
+
+  it('isVerbose true yields Config/DiscoveryStep notes with workspace-relative paths; false yields none', () => {
+    const root = createTree({
+      '.git/': '',
+      '.stainless/workspace.json': JSON.stringify({ stainless_config: '../conf/a.yml' }),
+      'conf/a.yml': '',
+      'conf/b.yml': '',
+    });
+    const plainRoot = createTree({ '.git/': '', 'stainless.yml': '' });
+    const messagesOf = (collector: DiagnosticCollector): readonly string[] =>
+      collector.list().map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`);
+    const verboseWorkspace = new DiagnosticCollector(diagnosticCatalogue);
+    const verboseFlag = new DiagnosticCollector(diagnosticCatalogue);
+    const verboseFallback = new DiagnosticCollector(diagnosticCatalogue);
+    const quiet = new DiagnosticCollector(diagnosticCatalogue);
+
+    discoverFrom(root, { isVerbose: true }, verboseWorkspace);
+    discoverFrom(root, { isVerbose: true, configOverride: 'conf/b.yml' }, verboseFlag);
+    discoverFrom(plainRoot, { isVerbose: true }, verboseFallback);
+    discoverFrom(root, {}, quiet);
+
+    expect(messagesOf(verboseWorkspace)).toEqual([
+      "Config/DiscoveryStep: The config file conf/a.yml was found by the workspace file's stainless_config.",
+    ]);
+    expect(messagesOf(verboseFlag)).toEqual([
+      'Config/DiscoveryStep: The config file conf/b.yml was found by --config.',
+    ]);
+    expect(messagesOf(verboseFallback)).toEqual([
+      'Config/DiscoveryStep: The config file stainless.yml was found by the current-directory fallback.',
+    ]);
+    expect(quiet.list()).toEqual([]);
+  });
+
+  it('raises UserGeneratedFatalError, located in the file, for a workspace file that is YAML but not JSON', () => {
+    const root = createTree({
+      '.git/': '',
+      'stainless-workspace.json': '{\n  "project": oops\n}\n',
+    });
+
+    const fatal = captureFatal(() => discoverFrom(root));
+
+    expect(fatal.location.config).toMatchObject({
+      file: 'stainless-workspace.json',
+    });
+    expect(fatal.message).toContain('not well-formed JSON');
   });
 });
 
@@ -231,7 +459,7 @@ describe('WorkspaceDiscoveryService output path guard', () => {
   it('lets an output path inside the current directory and the home directory through', () => {
     const root = createProject('../sdks/typescript');
 
-    expect(discovery.discover(root, null, []).targetOutputPaths).toEqual([
+    expect(discoverFrom(root).targetOutputPaths).toEqual([
       { target: 'typescript', outputPath: `${toPosixPath(root)}/sdks/typescript` },
     ]);
   });
@@ -246,9 +474,7 @@ describe('WorkspaceDiscoveryService output path guard', () => {
     const root = createProject(outputPath);
     mkdirSync(join(root, ...startDirectory.split('/')), { recursive: true });
 
-    const raised = captureError(() =>
-      discovery.discover(join(root, ...startDirectory.split('/')), null, []),
-    );
+    const raised = captureError(() => discoverFrom(join(root, ...startDirectory.split('/'))));
 
     expect(raised).toBeInstanceOf(OutputPathOverlapException);
     expect(raised).toMatchObject({ code: 'outputPathOverlap', exitCode: 2, target: 'typescript' });
@@ -262,7 +488,7 @@ describe('WorkspaceDiscoveryService output path guard', () => {
   ])('refuses %s', (overlapped, outputPath) => {
     const root = createProject(outputPath);
 
-    expect(captureError(() => discovery.discover(root, null, [])).message).toContain(
+    expect(captureError(() => discoverFrom(root)).message).toContain(
       `is or contains ${overlapped}`,
     );
   });
@@ -277,7 +503,7 @@ describe('WorkspaceDiscoveryService output path guard', () => {
     });
 
     try {
-      const raised = captureError(() => discovery.discover(root, null, []));
+      const raised = captureError(() => discoverFrom(root));
 
       expect(raised).toBeInstanceOf(OutputPathOverlapException);
       expect(raised).toMatchObject({ exitCode: 2, target: 'typescript' });
@@ -292,9 +518,7 @@ describe('WorkspaceDiscoveryService output path guard', () => {
     const root = createProject('../link-to-project');
     symlinkSync(root, join(root, 'link-to-project'), 'junction');
 
-    expect(captureError(() => discovery.discover(root, null, []))).toBeInstanceOf(
-      OutputPathOverlapException,
-    );
+    expect(captureError(() => discoverFrom(root))).toBeInstanceOf(OutputPathOverlapException);
   });
 
   it.runIf(process.platform === 'win32')('ignores case on Windows', () => {
@@ -309,8 +533,36 @@ describe('WorkspaceDiscoveryService output path guard', () => {
       }),
     );
 
-    expect(captureError(() => discovery.discover(root, null, [])).message).toContain(
-      'is or contains the spec',
-    );
+    expect(captureError(() => discoverFrom(root)).message).toContain('is or contains the spec');
+  });
+
+  it('lists the candidate files lint --watch watches before a run: the named and fallback inputs and every workspace file name up to .git', () => {
+    const root = createTree({ '.git/': '', 'project/acme.stainless.yml': '', 'project/sub/': '' });
+    const start = join(root, 'project');
+    const toPosix = (path: string): string => path.split(sep).join('/');
+    const inStart = (name: string): string => toPosix(join(start, name));
+
+    const candidates = discovery.listCandidatePaths({
+      startDirectory: start,
+      configOverride: 'conf/stainless.yml',
+      specOverrides: ['api/spec.yml'],
+      isVerbose: false,
+    });
+
+    expect(candidates).toEqual([
+      inStart('conf/stainless.yml'),
+      inStart('api/spec.yml'),
+      inStart('openapi.yml'),
+      inStart('openapi.json'),
+      inStart('stainlex.yml'),
+      inStart('stainless.yml'),
+      inStart('acme.stainless.yml'),
+      ...['.stainlex/workspace.json', '.stainless/workspace.json', 'stainless-workspace.json'].map(
+        (name) => inStart(name),
+      ),
+      ...['.stainlex/workspace.json', '.stainless/workspace.json', 'stainless-workspace.json'].map(
+        (name) => toPosix(join(root, name)),
+      ),
+    ]);
   });
 });

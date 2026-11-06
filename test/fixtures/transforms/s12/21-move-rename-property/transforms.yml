@@ -1,0 +1,7 @@
+openapi:
+  transforms:
+    - command: move
+      reason: Use camelCase properties
+      args:
+        from: "$.components.schemas.Member.properties.first_name"
+        to: "$.components.schemas.Member.properties.firstName"

@@ -1,0 +1,9 @@
+openapi:
+  transforms:
+    - command: update
+      reason: Every limit is an int32
+      args:
+        target: '$.paths..parameters[?(@.name == "limit")].schema'
+        value:
+          type: "integer"
+          format: "int32"

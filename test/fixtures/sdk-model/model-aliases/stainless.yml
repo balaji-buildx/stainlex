@@ -1,0 +1,18 @@
+# Declared models whose schema is another declared model: a nullable anyOf and a lone allOf (task 48).
+edition: 2026-05-06
+organization: { name: aliases }
+environments: { production: https://api.aliases.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ALIASES_API_KEY }
+resources:
+  cards:
+    models:
+      card: Card
+      primary_card: PrimaryCard
+      only_card: OnlyCard
+    methods:
+      retrieve: get /cards/{card_id}
+      create: post /cards
+targets:
+  typescript: { package_name: aliases }

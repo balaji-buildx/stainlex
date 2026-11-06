@@ -1,206 +1,360 @@
 import {
+  HttpMethod,
+  type ICasingModel,
   type IMethodModel,
-  type IParameterModel,
-  type IUnmodelledShape,
-  jsonMediaType,
+  type ISdkModel,
+  isParameterRequiredInSignature,
+  isParamsField,
+  isPositionalArgument,
   ParameterLocation,
-  UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
+import {
+  mixedParamsArgument,
+  paramsArgumentByLocation,
+} from '../constants/params-argument-names.constant.js';
+import {
+  isParamsDestructured,
+  listParamsLocations,
+} from '../constants/params-argument.constant.js';
+import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { TypePosition } from '../enums/type-position.enum.js';
+import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
-import type { TypeDeclarationService } from './type-declaration.service.js';
-import type { TypeScriptNamingService } from './typescript-naming.service.js';
-
-/** The params argument's name, by where its fields travel, as Stainless SDKs name it. */
-const paramsArgumentByLocation: ReadonlyMap<ParameterLocation, string> = new Map([
-  [ParameterLocation.body, 'body'],
-  [ParameterLocation.query, 'query'],
-]);
-
-/** A `{name}` segment of a path template. */
-const pathParameterPattern = /\{([^}]+)\}/g;
 
 /**
  * Writes one SDK method as a method of its resource class:
  * `retrieve(accountID: string, options?: RequestOptions): APIPromise<Account>`.
  *
  * @remarks
- * Positional parameters come first, camelCased, then the params object, then the per-call
- * `RequestOptions` (F21, idioms). Path parameters are percent-encoded into the path.
+ * Positional parameters come first, named like `IParameterModel.name` and camelCased, then the
+ * params object, then the per-call `RequestOptions` (F21, idioms). Path parameters are
+ * percent-encoded into the path; a positional query or body parameter, and a body sent whole, go
+ * where `RequestEntryService` places them. An optional positional parameter is `name?: T`, or
+ * `name: T | undefined` when a required argument follows it (UNCONFIRMED, D38).
  *
- * M0 writes the shapes the SDK model produces by default: positional path parameters, a params
- * object whose fields all travel in the body or all in the query, and JSON request and response
- * bodies. Anything else raises
- * `UnwritableSdkModelException` rather than being written approximately.
+ * The params argument is named `body` or `query` when all its fields travel there, and `params`
+ * when they travel in more than one place or any of them builds the path (a method with two path
+ * parameters has only the last one positional, F6). A `params` argument is destructured first:
+ * path fields build the path, query fields go in `query` and the rest is the `body`, as the
+ * reference SDK writes it (`const { include, ...body } = params`).
+ *
+ * A soft-required parameter is required in the signature, and an unwrapped response is unwrapped
+ * from its envelope (F6). A method that ignores its JSON response sends an `Accept` of any media
+ * type (erratum 40-R2), and one whose success media type is not `application/json` asks for that
+ * type (T12). Anything else, a header or cookie parameter and a body sent whole beside
+ * params fields among them (F19), is listed by
+ * `MethodShapeService.listMethodShapes` rather than written approximately, and a target with any is
+ * not written.
  */
 export class ResourceMethodService {
   /**
-   * @param typeScriptNamingService - cases argument and method names.
-   * @param typeDeclarationService - writes argument and response types.
+   * @param parts - the services that case names, write types, build the request scope, write the
+   *   doc comment, and write how the params reach the request.
    */
-  constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly typeDeclarationService: TypeDeclarationService,
-  ) {}
+  constructor(private readonly parts: IResourceMethodParts) {}
 
   /**
    * Builds the class member for one method.
    *
-   * @param resourceName - the snake_case resource name, for error messages.
+   * @param ownerPath - the dotted resource path, or `client` for a `$client` method, for error
+   *   messages.
    * @param method - the method.
-   * @returns the member, with no doc comment: the SDK model carries no method description yet.
-   * @throws UnwritableSdkModelException for a shape M0 does not write.
+   * @param model - the SDK model, whose casing words the method and argument names and whose models
+   *   say whether a composed body requires a field.
+   * @param clientReference - how the method reaches the client's HTTP helpers: `this._client` in a
+   *   resource class, `this` in the client class itself.
+   * @returns the member. Its doc comment is the `@deprecated` tag, or none: the SDK model carries
+   *   no method description yet. An alias is written as a whole method of its own name, calling the
+   *   same endpoint with the same types as its target (UNCONFIRMED, D38: how Stainless's TypeScript
+   *   writes an alias is not documented).
+   * @throws UnwritableSdkModelException for params with no argument or type to send them as, which
+   *   `MethodShapeService.listMethodShapes` lists first.
    */
-  buildMethodMember(resourceName: string, method: IMethodModel): ITypeScriptMember {
-    const subject = `method ${resourceName}.${method.name}`;
-    if (!clientHttpHelperMethods.includes(method.httpMethod)) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `HTTP method ${method.httpMethod}`,
-      );
-    }
-    this.assertModelled(subject, method);
-    this.assertJsonBodies(subject, method);
-    const positional = method.parameters.filter((parameter) => parameter.isPositional);
-    this.assertPositionalAreInPath(subject, positional);
+  buildMethodMember(
+    ownerPath: string,
+    method: IMethodModel,
+    model: ISdkModel,
+    clientReference: string,
+  ): ITypeScriptMember {
+    const { casing } = model;
+    const requestScope = this.parts.typePositionService.buildScope(
+      TypePosition.request,
+      model.models,
+    );
+    const responseScope = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
+    );
+    const subject = `method ${ownerPath}.${method.name}`;
     const paramsArgument = this.resolveParamsArgument(subject, method);
+    const isParamsRequired = this.hasRequiredParams(method, requestScope);
+    const [statements, entries] = this.parts.requestEntryService.renderRequestEntries(
+      method,
+      paramsArgument,
+      { casing, requestScope, isParamsRequired },
+    );
     const signature = [
-      ...positional.map(
-        (parameter) =>
-          `${this.typeScriptNamingService.toCamelCase(parameter.wireName)}: ${this.typeDeclarationService.renderType(parameter.type)}`,
-      ),
+      ...this.renderPositionalArguments(method, casing, requestScope, isParamsRequired),
       ...(paramsArgument === null
         ? []
-        : [this.renderParamsArgument(subject, method, paramsArgument)]),
+        : [this.renderParamsArgument(subject, method, paramsArgument, requestScope)]),
       'options?: RequestOptions',
     ];
-    const requestOptions =
-      paramsArgument === null ? 'options' : `{ ${paramsArgument}, ...options }`;
-    const responseType =
-      method.responseType === null
-        ? 'void'
-        : this.typeDeclarationService.renderType(method.responseType);
-    const methodName = this.typeScriptNamingService.toCamelCase(method.name);
+    const requestOptions = this.renderRequestOptions(method, entries);
+    const methodName = this.parts.typeScriptNamingService.toCamelCase(method.name, casing);
+    const path = this.parts.requestEntryService.renderPath(method, casing, requestScope);
+    const request = `${path}, ${requestOptions}`;
+    const [returnType, listCall] =
+      method.pagination === null
+        ? [`APIPromise<${this.renderResponseType(method, responseScope)}>`, null]
+        : this.renderListCall(method, path, entries, model);
+    const call =
+      listCall === null
+        ? this.renderRequestCall(clientReference, method, request, responseScope)
+        : `${clientReference}.${listCall}`;
     return {
-      docComment: null,
+      docComment: this.parts.sourceFileRendererService.buildDocComment(null, method.deprecation),
       code: [
-        `${methodName}(${signature.join(', ')}): APIPromise<${responseType}> {`,
-        `return this._client.${method.httpMethod}(${this.renderPath(method.path)}, ${requestOptions});`,
+        `${methodName}(${signature.join(', ')}): ${returnType} {`,
+        ...statements,
+        `return ${call};`,
         '}',
       ].join('\n'),
     };
   }
 
   /**
-   * Rejects a method with a part the SDK model could not describe, which would otherwise be written
-   * as if it were absent (P1, D26).
+   * Writes the options the HTTP helper is called with: the caller's `options` alone, or an object
+   * of the entries `listOptionEntries` lists.
+   *
+   * @param method - the method.
+   * @param entries - the request options the params add, from `renderRequestEntries`.
+   * @returns the options as TypeScript.
    */
-  private assertModelled(subject: string, method: IMethodModel): void {
-    const [shape] = method.unmodelledShapes;
-    if (shape !== undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        this.describeUnmodelledShape(shape),
-      );
-    }
+  private renderRequestOptions(method: IMethodModel, entries: readonly string[]): string {
+    const optionEntries = this.listOptionEntries(method, entries);
+    return optionEntries.length === 1 ? 'options' : `{ ${optionEntries.join(', ')} }`;
   }
 
   /**
-   * Says what about an unmodelled part M0 cannot write.
+   * Lists the entries of the options the HTTP helper is called with: the request entries, the
+   * spread options and, when `resolveAcceptMediaType` names one, the `Accept` the method asks for,
+   * merged under the caller's own headers with `buildHeaders` (erratum 40-R2, evidence CF in
+   * `typescript-output-observed.md`: two DELETEs checked against a nearby spec; the `buildHeaders`
+   * form is AN's, which sends `Accept: 'application/binary'` the same way).
+   *
+   * @param method - the method.
+   * @param entries - the request options the params add, from `renderRequestEntries`.
+   * @returns the entries as TypeScript, in that order.
    */
-  private describeUnmodelledShape(shape: IUnmodelledShape): string {
-    const reference = `'${shape.reference ?? ''}'`;
-    switch (shape.kind) {
-      case UnmodelledShapeKind.requestBodyReference:
-        return `request body written as a $ref to ${reference}; M0 reads inline request bodies only`;
-      case UnmodelledShapeKind.responseReference:
-        return `success response written as a $ref to ${reference}; M0 reads inline responses only`;
-      case UnmodelledShapeKind.parameterReference:
-        return `parameter written as a $ref to ${reference}; M0 reads inline parameters only`;
-      case UnmodelledShapeKind.jsonBodyWithoutFields:
-        return 'JSON request body with no named fields (an array, a union or a free-form object); M0 sends a body as named fields only';
-    }
+  private listOptionEntries(method: IMethodModel, entries: readonly string[]): string[] {
+    const acceptMediaType = resolveAcceptMediaType(method);
+    const accept =
+      acceptMediaType === null
+        ? null
+        : this.parts.literalTypeService.renderLiteral(acceptMediaType);
+    return [
+      ...entries,
+      '...options',
+      ...(accept === null
+        ? []
+        : [`headers: buildHeaders([{ Accept: ${accept} }, options?.headers])`]),
+    ];
   }
 
   /**
-   * Rejects a request body or success response that is not JSON, the only body M0 sends and reads.
+   * Writes the positional arguments, each `name: T`. An optional one is `name?: T`, or
+   * `name: T | undefined` when a required argument follows it, which `?` would not allow.
+   *
+   * @param method - the method.
+   * @param casing - the SDK model's casing, for the argument names.
+   * @param requestScope - a request scope: a model with a params model is written as it.
+   * @param isParamsRequired - whether the params argument, which follows them, is required.
+   * @returns the arguments, in order.
+   */
+  private renderPositionalArguments(
+    method: IMethodModel,
+    casing: ICasingModel,
+    requestScope: ITypeScope,
+    isParamsRequired: boolean,
+  ): string[] {
+    const positional = method.parameters.filter(isPositionalArgument);
+    return positional.map((parameter, index) => {
+      const name = this.parts.typeScriptNamingService.toCamelCase(parameter.name, casing);
+      const type = this.parts.typeDeclarationService.renderType(parameter.type, requestScope);
+      const isRequiredLater =
+        isParamsRequired ||
+        positional.slice(index + 1).some((later) => isParameterRequiredInSignature(later));
+      if (isParameterRequiredInSignature(parameter)) {
+        return `${name}: ${type}`;
+      }
+      return isRequiredLater ? `${name}: ${type} | undefined` : `${name}?: ${type}`;
+    });
+  }
+
+  /**
+   * Names the page classes paginated methods return (F13): each scheme's name, PascalCased.
+   *
+   * @param methods - the methods of one file.
+   * @param model - the SDK model, whose casing applies.
+   * @returns the class names, each once, in method order; empty when none is paginated.
+   */
+  listPageClassNames(methods: readonly IMethodModel[], model: ISdkModel): string[] {
+    const names = methods.flatMap(({ pagination }) =>
+      pagination === null
+        ? []
+        : [this.parts.typeScriptNamingService.toPascalCase(pagination.schemeName, model.casing)],
+    );
+    return [...new Set(names)];
+  }
+
+  /**
+   * Writes a paginated method's return type and call (F13): it returns
+   * `PagePromise<CursorPage<Card>, Card>` and asks the client for the page class, as the reference
+   * SDK does: `getAPIList(path, CursorPage<Card>, options)` for a `GET`, else
+   * `requestAPIList(CursorPage<Card>, { method, path, ...options })`.
+   *
+   * @param method - a paginated method.
+   * @param path - the written path.
+   * @param entries - the request options the params add, from `renderRequestEntries`.
+   * @param model - the SDK model, whose casing names the page class.
+   * @returns the return type, then the call, which the caller sends through the client.
+   */
+  private renderListCall(
+    method: IMethodModel,
+    path: string,
+    entries: readonly string[],
+    model: ISdkModel,
+  ): [string, string] {
+    const { pagination } = method;
+    const responseScope = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
+    );
+    const itemType =
+      pagination === null
+        ? 'unknown'
+        : this.parts.typeDeclarationService.renderType(pagination.itemType, responseScope);
+    const [pageClass] = this.listPageClassNames([method], model);
+    const page = `${pageClass ?? ''}<${itemType}>`;
+    const call =
+      method.httpMethod === HttpMethod.get
+        ? `getAPIList(${path}, ${page}, ${this.renderRequestOptions(method, entries)})`
+        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...this.listOptionEntries(method, entries)].join(', ')} })`;
+    return [`PagePromise<${page}, ${itemType}>`, call];
+  }
+
+  /**
+   * Writes the call of the client's HTTP helper. An unwrapped response is requested as its envelope
+   * and unwrapped with `_thenUnwrap`, as Stainless SDKs do:
+   * `this._client.get<{ data: Account }>(path, options)._thenUnwrap((obj) => obj.data)`.
    *
    * @remarks
-   * Without this, a multipart upload would be written with no body parameter and a binary, JSONL or
-   * event-stream response typed `void`: code that compiles and cannot work (P1). Checked before the
-   * parameters, so the reason names the body even when the method has other unwritable shapes.
+   * The envelope is typed with the one property the method returns, optional when the envelope does
+   * not require it, in which case the method resolves to the property's type or `undefined`.
    */
-  private assertJsonBodies(subject: string, method: IMethodModel): void {
-    const { requestMediaType, responseMediaType } = method;
-    if (requestMediaType !== null && requestMediaType !== jsonMediaType) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `request body sent as ${requestMediaType}; M0 writes ${jsonMediaType} bodies only`,
-      );
+  private renderRequestCall(
+    clientReference: string,
+    method: IMethodModel,
+    request: string,
+    responseScope: ITypeScope,
+  ): string {
+    const property = method.responseEnvelopeProperty;
+    if (property === null) {
+      return `${clientReference}.${method.httpMethod}(${request})`;
     }
-    if (responseMediaType !== null && responseMediaType !== jsonMediaType) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `success response sent as ${responseMediaType}; M0 reads ${jsonMediaType} responses only`,
-      );
-    }
+    const key = this.parts.typeScriptNamingService.toPropertyKey(property);
+    const access = key === property ? `obj.${property}` : `obj[${key}]`;
+    const optionalMarker = method.isResponseEnvelopePropertyRequired ? '' : '?';
+    const envelopeType = `{ ${key}${optionalMarker}: ${this.renderUnwrappedType(method, responseScope)} }`;
+    return `${clientReference}.${method.httpMethod}<${envelopeType}>(${request})._thenUnwrap((obj) => ${access})`;
   }
 
   /**
-   * Rejects a positional parameter that is not in the path, the only place M0 can send one.
+   * Writes the type the method resolves to: its response type, or `| undefined` beside it when the
+   * response is unwrapped from a property the envelope does not require.
    */
-  private assertPositionalAreInPath(subject: string, positional: readonly IParameterModel[]): void {
-    const misplaced = positional.find((parameter) => parameter.location !== ParameterLocation.path);
-    if (misplaced !== undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `positional ${misplaced.location} parameter ${misplaced.wireName}`,
-      );
-    }
+  private renderResponseType(method: IMethodModel, responseScope: ITypeScope): string {
+    const isOptionalUnwrap =
+      method.responseEnvelopeProperty !== null && !method.isResponseEnvelopePropertyRequired;
+    const type = this.renderUnwrappedType(method, responseScope);
+    return isOptionalUnwrap ? `${type} | undefined` : type;
   }
 
   /**
-   * Names the params argument after where its fields travel, or returns `null` when there is none.
+   * Writes the response type: its inferred name, which the resource file declares, else the
+   * response type itself (a model), else `void`.
+   */
+  private renderUnwrappedType(method: IMethodModel, responseScope: ITypeScope): string {
+    if (method.responseType === null) {
+      return 'void';
+    }
+    return (
+      method.responseTypeName ??
+      this.parts.typeDeclarationService.renderType(method.responseType, responseScope)
+    );
+  }
+
+  /**
+   * Names the params argument, or returns `null` when there is none: `body` or `query` when every
+   * field travels there, else `params`, which the request destructures.
    */
   private resolveParamsArgument(subject: string, method: IMethodModel): string | null {
-    const locations = new Set(
-      method.parameters
-        .filter((parameter) => !parameter.isPositional)
-        .map((parameter) => parameter.location),
-    );
-    if (locations.size === 0) {
+    const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
+    const [location] = locations;
+    if (location === undefined) {
       return null;
     }
-    const [location] = locations;
-    const argument = location === undefined ? undefined : paramsArgumentByLocation.get(location);
-    if (locations.size > 1 || argument === undefined) {
+    const unplaced = locations.filter(
+      (candidate) =>
+        candidate !== ParameterLocation.path && !paramsArgumentByLocation.has(candidate),
+    );
+    const fields = method.parameters.filter(isParamsField);
+    const argument = isParamsDestructured(locations, fields)
+      ? mixedParamsArgument
+      : paramsArgumentByLocation.get(location);
+    if (unplaced.length > 0 || argument === undefined) {
       throw new UnwritableSdkModelException(
         typescriptTarget,
         subject,
-        `params sent in ${[...locations].join(' and ')}`,
+        `params sent in ${locations.join(' and ')}`,
       );
     }
     return argument;
   }
 
   /**
-   * Writes the params argument. It defaults to `{}` when none of its fields is required.
+   * Whether the caller must pass the params argument: one of its fields is required or
+   * soft-required, whether the method's own or one of the declared models its body composes.
+   */
+  private hasRequiredParams(method: IMethodModel, requestScope: ITypeScope): boolean {
+    return (
+      this.parts.typeDeclarationService.hasRequiredComposedProperty(
+        method.paramsComposedModels,
+        requestScope,
+      ) ||
+      method.parameters
+        .filter(isParamsField)
+        .some((parameter) => isParameterRequiredInSignature(parameter))
+    );
+  }
+
+  /**
+   * Writes the params argument. It defaults to `{}` when none of its fields is required or
+   * soft-required, whether the method's own or one of the declared models its body composes.
    *
-   * @throws UnwritableSdkModelException when the method has params but the SDK model names no params
-   *   type for them, because there is no type to declare the argument as.
+   * @throws UnwritableSdkModelException as a narrowing guard only: a method with params always has a
+   *   params type name (`MethodTypeNamingService.claimParamsTypeName`), so no finding lists it.
    */
   private renderParamsArgument(
     subject: string,
     method: IMethodModel,
     paramsArgument: string,
+    requestScope: ITypeScope,
   ): string {
     const { paramsTypeName } = method;
     if (paramsTypeName === null) {
@@ -210,26 +364,8 @@ export class ResourceMethodService {
         'non-positional parameters without a params type name',
       );
     }
-    const hasRequiredField = method.parameters.some(
-      (parameter) => !parameter.isPositional && parameter.isRequired,
-    );
-    return hasRequiredField
+    return this.hasRequiredParams(method, requestScope)
       ? `${paramsArgument}: ${paramsTypeName}`
       : `${paramsArgument}: ${paramsTypeName} | null | undefined = {}`;
-  }
-
-  /**
-   * Writes the path: a string literal, or a template that percent-encodes each path parameter.
-   */
-  private renderPath(path: string): string {
-    if (!path.includes('{')) {
-      return JSON.stringify(path);
-    }
-    const template = path.replace(
-      pathParameterPattern,
-      (_segment, wireName: string) =>
-        `\${encodeURIComponent(${this.typeScriptNamingService.toCamelCase(wireName)})}`,
-    );
-    return `\`${template}\``;
   }
 }

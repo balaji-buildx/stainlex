@@ -1,0 +1,13 @@
+# F8 acceptance 1: the config beside the every-extension spec. `widgets.list` is bound from the
+# spec by x-stainless-method; `widgets.create` is bound here. Synthetic.
+organization: { name: acme }
+environments: { production: https://api.acme.example }
+client_settings:
+  opts:
+    token: { type: string, read_env: ACME_TOKEN, auth: { security_scheme: BearerAuth } }
+resources:
+  widgets:
+    methods:
+      create: post /widgets
+targets:
+  typescript: { package_name: acme }

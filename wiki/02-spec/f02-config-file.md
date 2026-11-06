@@ -1,7 +1,7 @@
 ---
 id: F2
 title: Config file and JSON schema
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: []
@@ -80,7 +80,7 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
     [D16](../06-decisions/decision-log.md)).
 - **Hash the config** for `.stats.yml` `config_hash` ([F34](f34-readme-and-repo-scaffolding.md)).
   - The hash is computed over the file bytes as read.
-  - Stainless's algorithm is UNCONFIRMED.
+  - It is MD5 over those raw bytes, in 32 hex characters ([D24](../06-decisions/decision-log-phase-1.md)).
 - **Load deterministically (P3).**
   - Map order is source order.
   - Environment variables are never interpolated into the config.
@@ -124,6 +124,16 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
    `client_settings`.
 4. VS Code with only the YAML extension shows schema completion for `client_settings.opts.*.read_env`.
 
+**M1a status** (2026-11-02, `built`). Every acceptance criterion has a passing test named
+`f2-acceptance-N`: 1 on 17 real public configs and the every-key synthetic config (config plan
+task 4), 2 at workspace discovery, 3 at the unhonoured-key report, and 4 on the bundled schema, since
+the completion itself is the editor's ([M1 design §12](../07-implementation/phase-1/m1-design-v1.md)).
+The config plan built the rest of the page: the typed schema (R3), located diagnostics (R13) and the
+discovery Warnings and Notes (R14). Two items on this page belong to other features: mapping the
+Stainless `$schema` URL to the bundled schema is the language server's ([F44](f44-language-server.md),
+phase 3), and the `targets.node` alias lands with [F21](f21-typescript.md) in M2 (R17). The M0 note
+below is kept as history.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings R*n* are in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`, G*n* in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
@@ -131,22 +141,26 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
   `targets.<name>.output_path`, schema validation of the keys M0 honours, `Config/UndocumentedKey`, the
   key-ownership registry and `Config/NotYetHonoured`. The schema checks only the keys M0 models; whether
   any other key is documented is decided by the registry, never by the schema (R3).
-- **Typed exceptions, not diagnostics.** An unparsable config (`configSyntaxError`, exit `1`), an
-  invalid or unreadable workspace file (`workspaceFileInvalid`, exit `1`) and a missing or unreadable
-  config, such as a directory (`configFileNotFound`, exit `2`), stop the run without a coded
-  diagnostic. M1 turns the first two into diagnostics with locations, for the language server and the
-  Studio (R13).
+- **Located diagnostics, one exception.** An unparsable config, and an unparsable, invalid or
+  unreadable workspace file, are a `UserGeneratedFatalError` at the parser's line and column (the start
+  of the file when the parser names none), and the run exits `1` (R13, built in M1a). A workspace file
+  is read as strict JSON, so a trailing comma is a Fatal even though YAML would accept it. A missing or
+  unreadable config, such as a directory, stays the `configFileNotFound` exception (exit `2`).
 - **Discovery refuses an overlapping output path.** A `targets.<name>.output_path` that is or contains
   the workspace file's directory, the config, a spec, the current or home directory, or a filesystem
   root is `outputPathOverlap` (exit `2`), so `lint` raises it too (G48). See the M0 contract on
   [F42](f42-stainlex-cli.md).
-- **Deferred to M1** (R14): the Warning when `.stainlex/workspace.json` wins over `.stainless/`, the
-  Note for `project`, and the verbose discovery Notes.
+- **Built in M1a** (R14): `Config/WorkspaceFileShadowed` when `.stainlex/workspace.json` and
+  `.stainless/workspace.json` share a directory (the nearer directory wins, so no Warning across
+  directories), `Migration/HostedServiceKey` for `project`, `Config/UndocumentedKey` for a
+  `generator_version` outside `.stainlex/workspace.json`, and the `Config/DiscoveryStep` Notes under
+  `--verbose`. The `targets.node` alias to `typescript` lands with [F21](f21-typescript.md) in M2,
+  and the hash is settled by D24.
 - **The Error tier** applies when the key would change a target that is both enabled and shipped,
   following "a target stainlex *is* generating" above, not merely any enabled target (R16).
 - **`targets.node`** is treated as an unshipped target in M0: a Warning, and the target is skipped.
   Its alias to `typescript`, with `Migration/DeprecatedTarget`, lands with
-  [F21](f21-typescript.md) in M1 (R17).
+  [F21](f21-typescript.md) in M2 (R17).
 
 ---
 

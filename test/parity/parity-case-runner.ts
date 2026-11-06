@@ -6,6 +6,7 @@ import type { ICliBuildReport } from './interfaces/i-cli-build-report.js';
 import type { IRefuseCase } from './interfaces/i-refuse-case.js';
 import type { ParityCase } from './parity-case.js';
 import type { ParityWorkspace } from './parity-workspace.js';
+import type { SurfaceRunner } from './surface-runner.js';
 import type { WireRunner } from './wire-runner.js';
 
 /** How much of a CLI's output a failure message quotes, from the end. */
@@ -33,11 +34,13 @@ function requireReport(run: IBuildRun): ICliBuildReport {
 export class ParityCaseRunner {
   /**
    * @param wireRunner - runs wire cases.
+   * @param surfaceRunner - runs surface cases.
    * @param workspace - builds the refusal projects.
    * @param adaptedBuild - how the adapted build ended.
    */
   constructor(
     private readonly wireRunner: WireRunner,
+    private readonly surfaceRunner: SurfaceRunner,
     private readonly workspace: ParityWorkspace,
     private readonly adaptedBuild: IBuildRun,
   ) {}
@@ -46,21 +49,25 @@ export class ParityCaseRunner {
    * Runs one case.
    *
    * @param parityCase - the case.
+   * @returns a note for the case's test to record (a surface case's counts), or `null`.
    * @throws an assertion error or an error saying why the case does not hold.
    */
-  async run(parityCase: ParityCase): Promise<void> {
+  async run(parityCase: ParityCase): Promise<string | null> {
     if ('plannedWork' in parityCase) {
       throw new Error(`Not built yet: ${parityCase.plannedWork}.`);
     }
     switch (parityCase.kind) {
       case ParityCaseKind.wire:
         await this.wireRunner.run(parityCase);
-        return;
+        return null;
       case ParityCaseKind.refuse:
         await this.runRefusal(parityCase);
-        return;
+        return null;
+      case ParityCaseKind.surface:
+        return this.surfaceRunner.run(parityCase);
       case ParityCaseKind.build:
         this.assertAdaptedBuildPassed();
+        return null;
     }
   }
 

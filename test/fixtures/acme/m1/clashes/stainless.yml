@@ -1,0 +1,11 @@
+organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  addresses:
+    models: { address: Address }
+    methods:
+      retrieve: get /addresses/{address_id}
+      create: post /addresses
+readme: {}
+targets:
+  typescript: { package_name: acme }

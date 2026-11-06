@@ -1,0 +1,17 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths: {}
+components:
+  schemas:
+    Request:
+      type: object
+      properties:
+        timeout:
+          type: integer
+          x-stainless-naming:
+            go:
+              method_argument: timeout_value
+            python:
+              method_argument: api_timeout

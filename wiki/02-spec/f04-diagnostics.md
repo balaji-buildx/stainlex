@@ -47,6 +47,9 @@ server ([F44](f44-language-server.md)) all show the same diagnostics, produced b
   - A list form silences specific instances. Each entry is `{location, reason}` or `{target, reason}`.
   - Stainlex requires a `reason` on list entries and warns when one is missing. Whether Stainless required
     it is UNCONFIRMED.
+  - A plain-string entry is Stainless's documented shorthand and cannot carry a reason, so only an object
+    entry without `reason` is warned about (D38: whether Stainless requires a reason is UNCONFIRMED).
+  - An entry naming both `location` and `target` suppresses only a diagnostic matching both.
   - Fatal diagnostics cannot be suppressed.
   - A suppression that matches nothing is a Note, so stale ignores are surfaced.
   - The `location` format inside `ignored` is UNCONFIRMED: Stainless messages mention `oas_path` and
@@ -107,7 +110,10 @@ code, except at Fatal severity.
 | Code | Severity | Raised when | Specified on |
 |---|---|---|---|
 | `Config/NotYetHonoured` | Warning if it enables a target not yet shipped (target skipped); Error if it changes a generated target's output; Note otherwise | A documented key's owning feature has not shipped | [F2](f02-config-file.md), [key mapping](../04-migration/key-mapping.md) |
+| `Config/KeyNotApplicable` | Error | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
+| `Config/DiscoveryStep` | Note | `--verbose` is on and a discovery step found the config file; it names the step and the workspace-relative path | [F2](f02-config-file.md) |
 | `Config/UndocumentedKey` | Warning; **Error** for an unknown target name ([D18](../06-decisions/decision-log.md)) | A config key or `x-stainless-*` extension appears in no documented Stainless source | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
+| `Config/WorkspaceFileShadowed` | Warning | `.stainlex/workspace.json` and `.stainless/workspace.json` sit in the same directory, so the `.stainlex` one wins | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Migration/AmbiguousConfigFile` | Fatal | More than one candidate config file is found | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Migration/AmbiguousPlacement` | Note | A key with an ambiguous documented placement is read at one of its candidate locations | [key mapping](../04-migration/key-mapping.md) |
 | `Migration/DeprecatedTarget` | Warning; Fatal if `targets.typescript` is also present | `targets.node` is present | [F21](f21-typescript.md), [compatibility mode](../04-migration/compatibility-mode.md) |
@@ -128,25 +134,43 @@ code, except at Fatal severity.
 | `OAS/ConflictingComponent` | Error | Two combined root specs define one component name with different content | [F1](f01-openapi-ingestion.md) |
 | `OAS/DuplicateKey` | Error | A mapping key appears twice in the spec | [F1](f01-openapi-ingestion.md) |
 | `OAS/ExtensionMisplaced` | Warning | An `x-stainless-*` extension sits outside its documented placement | [F8](f08-openapi-extensions.md) |
+| `OAS/ExtensionShapeInvalid` | Warning | A catalogued extension's value has the wrong JSON kind and its owner has no code of its own for it; the extension is ignored | [F8](f08-openapi-extensions.md) |
+| `OAS/ExtensionOverriddenByConfig` | Note | The config and an `x-stainless-*` extension configure the same thing and no documented code covers it (for example `x-stainless-auth` in `security_schemes` and in `components.securitySchemes`); the config wins | [F8](f08-openapi-extensions.md) |
 | `Unsupported/EmptyAdditionalProperties` | Warning | A schema uses `additionalProperties: {}` | [F1](f01-openapi-ingestion.md) |
 | `Unsupported/PropertyNames` | Warning | A schema uses `propertyNames` | [F1](f01-openapi-ingestion.md) |
+| `Unsupported/NotKeyword` | Warning | A schema uses a `not` other than `{required: [...]}` or an `anyOf` of such sets, the forms generated test values honour (T6, 2026-11-05; `anyOf` form added 2026-11-06) | [F35](f35-tests-and-mock-server.md) |
+| `Schema/SiblingKeywordNotApplied` | Warning | A keyword beside a lone `allOf` entry is one the entry's type cannot take: a `pattern` or `format` beside an entry with a different one, or a scalar keyword beside a declared model or shared type (T2, 2026-11-05) | [F7](f07-models-and-naming.md) |
+| `Schema/KeywordIgnoredForType` | Warning | A schema keyword cannot apply to the schema's declared `type`, so it is ignored and the schema follows `type`; the message names the keyword and the type. Raised for `properties` or `additionalProperties` beside `type: string` (T18, 2026-11-06). Stainlex-only: Stainless's handling is UNCONFIRMED | [F7](f07-models-and-naming.md) |
+| `Schema/NormalizerV1Difference` | Warning | Normalizer V1 is on and one of its documented bugs changes the output at this schema; V2 would not ([D42](../06-decisions/decision-log-phase-1.md)) | [F7](f07-models-and-naming.md) |
 | `Config/SchemaViolation` | Error | A config value fails the bundled JSON schema | [F2](f02-config-file.md) |
 | `Config/DuplicateKey` | Error | A mapping key appears twice in the config | [F2](f02-config-file.md) |
 | `Config/DefaultApplied` | Note | A missing `environments`, `resources` or `readme` is filled with its documented default ([D21](../06-decisions/decision-log-phase-1.md)) | [F2](f02-config-file.md) |
 | `Config/IgnoreWithoutReason` | Warning | A list-form `diagnostics.ignored` entry has no `reason` | [F4](f04-diagnostics.md) |
 | `Config/UnusedIgnore` | Note | A `diagnostics.ignored` entry matches nothing | [F4](f04-diagnostics.md) |
 | `Config/FatalNotSuppressible` | Error | A `diagnostics.ignored` entry names a Fatal code | [F4](f04-diagnostics.md) |
-| `Config/UnverifiedEdition` | Warning | A target edition stainlex has no verified behaviour for is used | [F3](f03-editions.md) |
+| `Config/UnverifiedEdition` | Warning | An edition whose changes stainlex has no verified source for is used (UNCONFIRMED, D38) | [F3](f03-editions.md) |
 | `Config/GeneratorVersionMismatch` | Error | The running generator differs from the pinned `generator_version` | [F3](f03-editions.md) |
+| `Config/EditionsResolved` | Note | `--verbose` is on; it lists the edition of each scope and the switches that are on | [F3](f03-editions.md) |
+| `Config/NormalizerV2Unverified` | Warning | The V2 normalizer is on: stainlex implements every documented V1/V2 difference, but undocumented ones may remain ([D34](../06-decisions/decision-log-phase-1.md)) | [F7](f07-models-and-naming.md) |
 | `Config/TargetDependencyMissing` | Error | `terraform` or `cli` is enabled without `go`, or `sql` without `python` | [F20](f20-target-contract.md) |
 | `Config/InvalidDuration` | Error | A timeout is neither milliseconds nor ISO 8601 | [F12](f12-retries-timeouts-idempotency.md) |
 | `Config/MockServerSubstituted` | Note | `settings.mock_server: steady` runs upstream Prism instead ([D11](../06-decisions/decision-log.md)) | [F35](f35-tests-and-mock-server.md) |
 | `Transform/MissingCommand` | Error | An `openapi.transforms` entry has no `command` | [F5](f05-openapi-transforms.md) |
 | `Streaming/NoYieldHandler` | Warning | A `streaming.on_event` list has no `yield` handler | [F14](f14-streaming-and-websockets.md) |
+| `Resource/SharedHasMethod` | Error | A method is declared under `$shared`, which holds models only; it is not generated (ruling M39) | [F6](f06-resources-and-methods.md) |
+| `Method/AliasTargetInvalid` | Error | An alias method's `to` is missing, or names a method that is not an `http` method of the same resource | [F6](f06-resources-and-methods.md) |
 | `Method/FormUrlEncodedBody` | Note | A form-urlencoded body is encoded with the query rules | [F15](f15-file-uploads.md) |
 | `TypeScript/NpmPackageManager` | Note | `package_manager: npm` is used | [F21](f21-typescript.md) |
 | `ReadmeExample/TypeCheckFailed` | Error | A generated README example fails to type-check | [F34](f34-readme-and-repo-scaffolding.md) |
 | `Readme/MissingPaginationExample` | Warning | Pagination is configured but `readme.example_requests.pagination` is missing | [F34](f34-readme-and-repo-scaffolding.md) |
+| `ReadmeExample/EndpointNotConfigured` | Error | A README example's `endpoint` is not `"<verb> <path>"` of a configured method, or calls one a generated target leaves out (naming that target), so the README has no example call (rulings M70, M71) | [F34](f34-readme-and-repo-scaffolding.md) |
+| `Unsupported/NotYetWritten` | Error | A generated target's writer cannot write a shape of the SDK model yet; it names the `target` and the feature and milestone that write it, and that target is not built (ruling M70) | [F20](f20-target-contract.md) |
+| `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; reserved, as no shipped target lacks them in M1a (ruling M70) | [F7](f07-models-and-naming.md) |
+| `Method/RequestBodyWithoutContent` | Error | An operation's `requestBody` has no `content`, or an empty one, so the method has no body (ruling M70) | [F6](f06-resources-and-methods.md) |
+| `Response/OnlyDefaultResponse` | Error | An operation declares only a `default` response, so it has no success response to type (UNCONFIRMED, D38; ruling M70) | [F6](f06-resources-and-methods.md) |
+| `Parameter/StyleNotHonoured` | Warning | A parameter's `style`, `explode` or `allowReserved` differs from what the SDK sends, so the SDK sends its own encoding; it is located at the key and says what is sent instead. Stainlex-only: whether Stainless reads `style` is UNCONFIRMED ([Q22](../06-decisions/open-questions.md), M1b task 38) | [F19](f19-serialisation-and-presence.md) |
+| `Build/TestsSkipped` | Note | `stainlex build --skip-tests` skipped a target's test step, so its SDK's tests were not run; one per target built, naming the target. The lint step (the type-check) still ran. Stainlex-only: Stainless has no such flag (2026-11-05) | [F42](f42-stainlex-cli.md) |
+| `Test/ValueOmitted` | Warning | A generated endpoint test has a value with no valid derivation, so the nearest optional property or parameter holding it is left out of the test with optional params, or, when every holder is required, the test is generated as skipped with the reason; one per left-out entry or skipped test, naming it. Stainlex-only: the rule is UNCONFIRMED against Stainless (ruling T11, 2026-11-05) | [F35](f35-tests-and-mock-server.md) |
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.
@@ -166,20 +190,28 @@ code, except at Fatal severity.
 4. `--format json` output for the same inputs is byte-identical across two runs.
 5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
 
+**M1a status** (2026-11-02, `in-progress`). Every acceptance criterion passes as a test named
+`f4-acceptance-N`: config plan task 5 built the ignore rules (the three `location` forms, stale-ignore
+Notes, refusing to ignore a Fatal), and task 1 the catalogue generated from this page. F4 stays
+`in-progress` for one gap in a Must-do it owns (ruling M74): today a `fix` is only a suggested
+edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `ReadmeExample/TypeCheckFailed` is
+[F34](f34-readme-and-repo-scaffolding.md)'s, below.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
 - **Built:** `IDiagnostic`, the collector and its ordering, the JSON form, `--fail-on`, and a catalogue
-  of the codes M0 raises. Ignore rules and `fail_on` in config land in M1.
+  of the codes M0 raises. Ignore rules landed in M1a (above). `fail_on` is CLI-only and never a config key ([D39](../06-decisions/decision-log-phase-1.md)).
 - **Added to the M0 catalogue:** `OAS/DuplicateKey` (R24) and Stainless's `OAS/NotValid` (R25), both
   Error (`OAS/NotValid` is a Warning for a missing `info.version` alone,
   [D28](../06-decisions/decision-log-phase-1.md)), owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
   [F11](f11-authentication.md)) is raised from M0 for a `client_settings.opts.*.auth.security_scheme`
   naming no scheme in the spec (G44).
 - **Deviation.** M0 does not type-check the README example, so it never raises
-  `ReadmeExample/TypeCheckFailed`. An example it cannot render as a call stops the build with the typed
-  exception `invalidReadmeExample` (exit `1`) instead. Moving that detection into diagnostics is an M1
-  task (G47).
+  `ReadmeExample/TypeCheckFailed`. Since M1a (G47-I3) the SDK model resolves the example, so `lint`
+  and `build` both report one that does not fit: `ReadmeExample/EndpointNotConfigured` (Error),
+  `ReadmeExample/UnknownProperty` and `ReadmeExample/MissingParam` (Notes). The M0 exception
+  `invalidReadmeExample` is gone.
 
 ---
 

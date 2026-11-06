@@ -1,0 +1,26 @@
+# The resource tree of F6: $client, a sub-resource, an alias, per-language inclusion and deprecation.
+organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  $client:
+    methods:
+      health: get /health
+  accounts:
+    description: Accounts hold money.
+    deprecated: Use wallets instead.
+    models: { account: Account }
+    methods:
+      create: { type: alias, to: create_v2 }
+      create_v2: post /accounts
+      retrieve: get /accounts/{id}
+      legacy:
+        endpoint: get /accounts/legacy
+        skip: [go]
+        deprecated: { default: Gone soon., typescript: Use retrieve instead. }
+      internal: { endpoint: get /accounts/internal, skip: [typescript] }
+    subresources:
+      cards:
+        methods:
+          retrieve: get /accounts/cards/{card_id}
+targets:
+  typescript: { package_name: acme }

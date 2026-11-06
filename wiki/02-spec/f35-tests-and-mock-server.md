@@ -92,11 +92,64 @@ reaches the `generated` branch unnoticed.
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
 - **Built:** two tests per method, the Prism adapter, `scripts/test` and `scripts/mock` with the bundled
   `scripts/mock-spec.json` (G28), and `LinterCommandError` and `TestCommandError` naming the target.
-- **Known limit:** test values come from types only, so they ignore enums, unions and numeric bounds. A real
-  spec with `minimum: 1` on a parameter fails the build's own test step (`limit: 0` gets a 422 from Prism).
-  The [parity gate](../07-implementation/phase-1/parity-gate-plan-v1.md) works around it with a named
-  adaptation until M2.
-  Test values come from types only; examples, enums and formats land in M2.
+- **Test values respect the spec (M1b, D41).** Test values still come from the SDK model, not from
+  examples, but the model carries each scalar's format, bounds, lengths and `pattern`, and each list's
+  `minItems`/`maxItems`, so a value satisfies them. These are stainlex's own values; test literals are not
+  public surface (D15). The parity gate's `dropBoundsExcludingZero` adaptation is gone.
+  - **Numbers:** `0` when in bounds, else the nearest bound that holds: an inclusive bound itself, an
+    exclusive bound plus 1 for an integer, the midpoint for a number (the bound plus 1 with one bound).
+  - **Strings:** the parameter name, padded with `x` to `minLength` and cut to `maxLength`. A `format` of
+    `uri`, `email`, `uuid`, `date` or `date-time` gives `https://example.com`, `user@example.com`,
+    `00000000-0000-4000-8000-000000000000`, `2024-01-01` or `2024-01-01T00:00:00Z`; a format of `hostname`,
+    `ipv4`, `ipv6` or `byte` is covered below; any other format falls back to the name. A `pattern` wins
+    over a format, with two rules that are stainlex's own, UNCONFIRMED against Stainless (T9):
+    - When the format is one stainlex fills and the pattern accepts its value, the value is the format's, so
+      a sibling `format` is never broken. When the format has no value of ours (or none the pattern accepts),
+      the pattern's match is used.
+    - When the schema has no such format and the pattern accepts the name within the lengths, the value is the
+      name. Otherwise the generator takes the first alternative, the first member of each class (a negated
+      class gives the first printable ASCII outside it) and each quantifier's minimum, then raises the first
+      unbounded quantifier until `minLength` holds (when the pattern has none, the bounded quantifiers toward
+      their maximum, in order), and keeps the value only if the pattern itself accepts it.
+    - A match that would be empty is raised once instead, so a path parameter is not empty. It stays `''`
+      when that raise gives nothing longer that the pattern accepts, when `maxLength` is `0`, or when the
+      pattern's first alternative is empty (`^(|[a-z]+)$`), because the walk never leaves the first
+      alternative.
+  - **Unions:** the first variant that can be filled without a `testValue` refusal (T10, stainlex's own
+    rule, UNCONFIRMED against Stainless). A variant that records any `testValue` refusal is skipped for the
+    next variant, not only one that needs a model already being filled: a required list of such a model, a
+    pattern no value can match, or lengths that cross. For a recursive group the next variant may be the leaf
+    the recursion ends in. When no variant is clean, the first with a value is written and records the
+    refusal. A recursive schema that is not a declared model is typed `unknown` by the SDK model
+    (`Schema/RecursiveMustBeModel`), and its slot still takes the property name. The ruling (D1-a) is that
+    such a slot becomes a no-derivable-value case, handled like the other T11 cases in batch D4; users are
+    not asked to declare the model.
+  - **Lists:** `max(minItems, 1)` copies of the item's value, cut to `maxItems`; `maxItems: 0` gives `[]`.
+  - **Compositions of scalars:** the primitive parts take the strictest bounds and lengths of them all, and
+    their format (an integer part makes the value an integer).
+  - **Compositions of lists** (an `allOf` of arrays, written `A[] & B[]`): one list whose items are the
+    compositions of the parts' scalar items, with the largest `minItems` and the smallest `maxItems` of the
+    parts. Items that share no value, or that are not all scalars, are refused as `unsatisfiableComposition`.
+  - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
+    located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
+    lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
+    bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
+    lengths; and a list that needs items whose item has no finite value (a required recursive list). A
+    composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, M2).
+  - **2026-11-05 (D1, T9):** the pattern refusals above no longer apply when the property's name matches the
+    pattern, because the name is tried first (the `u`-flag `RegExp` accepts a lookaround, so a name can match
+    one the generator cannot walk). They still apply when the name does not match.
+  - **Not modelled:** `multipleOf`, `uniqueItems` and `examples`. A spec using the first two can make the
+    mock reject a generated test, so `build` fails with `TestCommandError`, never silently. When examples
+    reach test values is UNCONFIRMED. A format outside the five above and the four below falls back to the name, and a
+    `uri` or `email` with lengths its value is outside is refused although a longer or shorter one exists.
+    The values are stainlex's own, UNCONFIRMED against Stainless: `hostname` is `example.com`, `ipv4` is
+    `192.0.2.1` (TEST-NET-1, RFC 5737), `ipv6` is `2001:db8::1` (RFC 3849), and `byte` is `A` repeated to whole
+    groups of four, at least one group and at least `minLength` long, so it is valid base64. A `byte` whose
+    `maxLength` is below its length is refused. Prism validates `byte`, `hostname`, `ipv4`, `ipv6` and `uri` on
+    path, query and body (confirmed against the benchmark spec, 2026-11-05); whether it validates `time` is
+    still UNCONFIRMED. A union of formatted strings (`anyOf` of `ipv4` and `ipv6`) takes its first variant. An
+    enum or constant part of a composition ignores a sibling primitive's bounds and pattern.
 - **The build's own test step** runs Prism on an OS-assigned free port, so it never collides with a
   mock already running. The generated SDK's own scripts keep `127.0.0.1:4010` (G36).
 - **`scripts/mock` passes `--multiprocess=false`** to Prism, a deliberate divergence from Stainless's
@@ -106,8 +159,179 @@ reaches the `generated` branch unnoticed.
   `stainlex build` refuses to replace. In M0, build into a directory you do not work in; see the M0
   contract on [F42](f42-stainlex-cli.md).
 
+**M1b status** (2026-11-04, task 48). Test values respect the spec (task 44, above), and the acme M1
+SDK's 18 generated tests pass against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). No `f35-acceptance-N` test exists yet. Left,
+owner F35: the shapes refused as `unsatisfiableComposition` and `testValue` (M2); test values from examples
+(M2); a required property that refers back to a model being filled, which is left out of the test
+value with no finding (M2); a scalar composition that only a request body composes (M2).
+
+**M1b composition refusals** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). The test-value rule for an `allOf` is stainlex's own, since no Stainless source gives one. Besides scalars, a composition of lists only is one list (merged items, largest `minItems`, smallest `maxItems`); and a composition no object literal can satisfy is refused, never written as `{}`: a list beside own properties, two unions of non-objects, a list beside a union, lists whose items share no value or are not all scalars. All are recorded as `scalarComposition` (owner F35 (M2)), a name that now covers more than scalars and is to be renamed once the user picks one.
+
+**M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). The array and composition
+test values the pruned benchmark build wrote as `{}` are fixed (rulings P9 and P9-a, merged as
+01d2fd6), as the composition note above records: a composition of lists is one list, and one no value
+satisfies is refused as `scalarComposition`. The benchmark's TypeScript lint step passes since. Still
+left for M2, owner F35: the kinds above, test values from examples, the required self-reference and
+the body-only scalar composition ([pending work](../05-roadmap/pending-work.md) §2); and, with F11 and F20, a client whose credential options
+are all `nullable` sends nothing in its generated tests (ruling P12-c, [pending work](../05-roadmap/pending-work.md) §2).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
 [F20](f20-target-contract.md), [F21](f21-typescript.md), [F34](f34-readme-and-repo-scaffolding.md)
 **Applies:** [P3, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind the
+2026-11-04 entries above call `scalarComposition` is renamed `unsatisfiableComposition`, since it covers
+lists and non-object parts too (owner F35 (M2), unchanged).
+
+**2026-11-05 (D2, T2 to T7): object keywords in test values.** Each rule is stainlex's own, UNCONFIRMED
+against Stainless (D41), and a fixed function of the schema in spec order (P3):
+- **Keywords beside compositions (T2).** A lone `allOf` entry keeps the scalar keywords beside it, the
+  strictest of each bound winning (`{allOf: [{maxLength: 32}], minLength: 32}` is 32 characters), by the
+  one strictest-wins rule `mergeStrictestConstraints` that an `allOf` of scalars also uses. A `pattern`
+  or `format` beside an entry with a different one, and a scalar keyword beside a declared model, are
+  not applied and raise `Schema/SiblingKeywordNotApplied` (stainlex-only Warning, F7). A `required`
+  beside a lone `allOf`, a `oneOf` or an `anyOf`, or in any `allOf` entry, makes the property required,
+  of a declared model or shared type too (through the test value only). A `required` name no entry
+  declares adds no property: the object's value is refused as `testValue` (an Error until T11), and a
+  union takes its next variant instead, as for any `testValue` refusal. Whether a union variant
+  declares a name is decided from that variant's own entry, so a variant that lacks it is skipped
+  (fix round 1, I3).
+- **`readOnly` (T3).** A request value leaves out an optional property marked `readOnly` on itself or
+  beside its `$ref`, never through it; see the F19 note of the same date for the type and the mock-spec
+  change.
+- **`minProperties` / `maxProperties` (T4).** Below the minimum, unfilled properties are added in spec
+  order, skipping a `readOnly` one and one that would complete a forbidden set; above the maximum,
+  optional ones are left out from the last. Too few properties, or more required ones than the maximum,
+  is refused as `testValue`. The rule also applies to a request body whose fields are params fields.
+  Only an object's own properties are counted, not its composed models' entries.
+- **Alternative required sets (T5).** A `oneOf` or `anyOf` whose entries only list `required` names
+  (model field `requiredAlternatives`) fills the first set whose properties exist and, for a `oneOf`,
+  that does not complete another set; each other set of a `oneOf` becomes a forbidden set.
+- **`not` (T6).** Only `not: {required: [...]}` is modelled (beside at most `type: object`, `properties`,
+  `description` and `title`): when the value would hold every listed property, the last optional one in
+  spec order is left out; a set of required properties alone is refused. The reading is conservative:
+  the `not`'s `properties` may forbid less than all the names being present. A `not` whose body is an
+  `anyOf` of such forbidden sets is modelled too (2026-11-06, ruling R2): `not (A or B)` is `not A and
+  not B`, so each alternative becomes its own forbidden set and the value leaves those properties out
+  (a `not` of a `oneOf` allows both together, a different meaning, and is not modelled). Any other `not` raises
+  `Unsupported/NotKeyword`, a stainlex-only Warning owned by F35 ([F4](f04-diagnostics.md)), and is not
+  applied, so a generated test may still match it.
+- **Own property wins (T7).** A union of objects an object composes beside its own fields is merged into
+  the value as one variant: the first whose entries record no `testValue` refusal, else the first. Its
+  properties come first; an own property of the same name replaces the variant's entry, takes a value
+  that satisfies both (two scalars are composed as an `allOf`; a variant enum or constant narrows the
+  own type), and is written even when it is optional. The variant's keywords (its `not` above all) apply
+  to the whole value, and a discriminated union sets the variant's discriminator value. The value is one
+  object literal, no longer a spread of the variant (`{ ...{ url: 'url' } }`). A composed declared
+  model's entry is likewise replaced by an own property of the same key even when that property is
+  optional.
+
+**2026-11-05 (D3, T8a, T8b, D2-e, m6): structured test values and exclusive unions.** Each rule is
+stainlex's own, UNCONFIRMED against Stainless (D41), and a fixed function of the schema in spec order
+(P3):
+- **Structured values (T8a).** A test value is derived as structured JSON (scalar, list, object with
+  ordered entries keyed by wire name) and written as TypeScript last. The written text is unchanged,
+  except that a part no object can merge whose value is an object is merged in by key rather than
+  spread.
+- **One derivation per variant (m6).** Each variant of a union is derived once, against a scratch
+  findings collector, and the chosen variant's findings are replayed rather than derived again, so
+  nested unions whose variants all refuse cost one derivation per variant and level, not 2^depth.
+- **`oneOf` (T8b).** A `oneOf`'s value must match exactly one variant, as the mock validates it. Of its
+  variants in spec order, the value is the first candidate that may match its own variant (and the
+  object it is merged into) and certainly matches no other. The candidates of a variant are its value
+  as derived (so a value already exclusive is unchanged), then: an object's required entries only;
+  those plus one optional enum or constant property; for a map, one entry `key`; for a string, padded
+  with `x` to one past another variant's `maxLength`; for a string, one character appended that may fall
+  outside another variant's pattern (a space first, never `/`, `?`, `#` or `%`). The check is
+  structural and ignores `discriminator`, as Prism does. It only calls a value refused when it certainly
+  is: an unknown format, a pattern that does not compile, a model not found and a nested `oneOf` (read
+  as an `anyOf`) all accept; `additionalProperties: false` reads as open, because the SDK model does not
+  carry it; a `readOnly` property is not required, as in the mock spec (T3). An `anyOf` is unchanged.
+- **No exclusive value (U1).** When no candidate matches one variant alone, the value is the one an
+  `anyOf` would take, marked ambiguous (the variants it matches, and where it is) and never refused;
+  D4 turns the mark into `Test/ValueOmitted`, leaving the property out or skipping the test. Whether
+  Steady refuses such a value is UNCONFIRMED; Prism does.
+- **Untyped alternatives (D2-e).** An object whose `oneOf` or `anyOf` lists untyped `{required: [x]}`
+  entries is filled as its properties with the first set (see the F7 note of the same date); it no
+  longer blocks the target.
+- **Fix round 1 (D3 review).** A `oneOf` value merged into an object from a part (a union of declared
+  models beside the fields) keeps its entries when it is ambiguous, and the object carries its mark,
+  as does an object a declared model composes (I1, m4). A path, query, header or cookie parameter is
+  judged as the text the mock receives: Prism 5.16.0 validates parameters with ajv's `coerceTypes`
+  and bodies without it, so `0` for `oneOf[integer, string]` matches both and the string variant's
+  value is taken instead (I2); Steady's coercion is UNCONFIRMED. A closed object
+  (`additionalProperties: false`, F7 `isClosed`) refuses a property it does not declare, so a value
+  a closed variant refuses can be exclusive (I3). The character appended to leave another variant's
+  pattern is now a dot first and a space last (a header loses a trailing space), and lengths are
+  counted by code point.
+
+**2026-11-06 (D4a, T11, D2-c): values with no valid derivation.** Each rule is stainlex's own,
+UNCONFIRMED against Stainless (ruling T11, 2026-11-05).
+- **Omit or skip.** A test value that nothing valid satisfies is left out with its nearest optional
+  property or params field, in the test with optional params. When every holder up to the parameter is
+  required (a path parameter, a required field, the body as a whole), the test is generated as skipped:
+  a `// skipped: <reason>` comment above `test.skip('<title>', async () => {});`, with no body. Whether
+  this matches what Stainless writes for `skip_test_reason` is UNCONFIRMED.
+- **Warning.** Each left-out entry and each skipped test raises the stainlex-only Warning
+  `Test/ValueOmitted` (F4), once per subject, at the value's spec node. It never blocks the target: a
+  target writer reports it from `ITargetWriter.inspect`, the same pass that lists its unwritable
+  shapes; a target blocked by a shape reports none.
+- **What has no derivation.** A `oneOf` value no candidate makes match one variant alone (U1, the D3
+  mark), and, by ruling D2-c, an object whose `required` names a property it does not declare, whose
+  `minProperties` it cannot reach, or whose required properties outnumber `maxProperties`. Inside a
+  union, such a variant is skipped for the next one, as a refused variant is (T2); when every
+  variant is such, the union takes the first variant's value, which is then left out or skips the
+  test. Every other `testValue` refusal still blocks the target.
+- **Limits.** A list holds no optional entry, so a value in a list blocks its holder, unless the list
+  may be empty: then it is sent as `[]`. A field the object's keywords need (a chosen required
+  alternative, or one that reaches `minProperties`) counts as required, so it blocks its object
+  rather than being left out of it. A `oneOf` value is judged exclusive as it is sent, after what has
+  no derivation is taken out. (D4a review, 2026-11-06.)
+
+**2026-11-06 (D4b; rulings D1-a, D4-a, D4-b; T15, T16, T17): more values with no valid derivation.**
+Each rule is stainlex's own, UNCONFIRMED against Stainless. All use the D4a omit/skip mechanism and
+the Warning `Test/ValueOmitted`; no new code was added.
+- **Recursion cut (D1-a).** A recursive schema that is not a model is cut to `unknown` where it
+  recurs (`Schema/RecursiveMustBeModel`, F7). The SDK model now marks that `unknown`
+  (`isRecursionCut`), and its test value has no valid derivation. In a union, the variant holding it is
+  skipped for the next one, so the live-tail filters get a leaf filter and no warning. A schema that is
+  its own `$ref` (`Schema/DirectlyReferencesSelf`) and a dangling `$ref` are not marked. The generated
+  types do not change. The cut is marked wherever the cycle closes: through a property or `items`, on
+  a union variant, or on an `allOf` `$ref`, each keeping a `nullable` beside the `$ref` (review I2,
+  fix round 1).
+- **Never silent (D4-a).** An optional property whose type has no finite value (a declared model that
+  contains itself, cut at its second appearance) was left out with no warning. It now raises the
+  warning. A recursive model with an optional property of its own type therefore warns once,
+  however many operations send it: warnings are kept once across a target's methods (review M1).
+- **No more whole-target refusals (D4-b).** A set of required alternatives that no property gives
+  (T5), required properties that a `not` forbids together (T6), `minItems` above `maxItems`, a list
+  that needs items whose item has no finite value, and a required property with no finite value now
+  have no valid derivation instead of blocking the target. A pattern or lengths that no value is
+  derived for still block it: that is a limit of the generator, not proof that no value exists.
+- **Query lists of objects (T15).** The runtime refuses an object inside an array in a query string,
+  and that refusal stays. A query parameter whose value lists objects, at any depth, has no valid
+  derivation. An optional one is left out; a required one skips the test.
+- **Operations no mock answers with success (T16).** An operation that declares responses, none of
+  them a `2xx`, `2XX` or `default`, has both its tests generated as skipped: only error responses, or
+  a `101` WebSocket upgrade. The SDK model carries the declared statuses (`responseStatuses`).
+- **No authentication (T17, F11; user ruling I1, 2026-11-06).** An operation whose only security
+  alternative is `{}` (`security: [{}]`) has both its tests generated as skipped: the test client
+  sends the configured credentials, which the mock refuses. An operation that also accepts
+  credentials (`[{}, {bearer: []}]`) keeps its tests. The runtime is unchanged in both cases.
+- **Skips name the operation.** An operation-level skip reads
+  `// skipped: the operation is <reason>`. It warns once, at the operation's pointer.
+
+**2026-11-06 (D5, T14): the mock spec has no GET or HEAD bodies.** `scripts/mock-spec.json` drops the
+`requestBody` of every `GET` and `HEAD` operation, which the SDK never sends
+([F6](f06-resources-and-methods.md), `Method/RequestBodyNotSupported`). Prism 5 answers a request
+without a body that the spec marks `required` with 422 "Body parameter is required" (checked
+2026-11-06). The endpoint tests of such a method pass no body. Stainless's equivalent is UNCONFIRMED.
+
+**2026-11-06 (D6, ruling 6): the mock spec has no `readOnly` on a component schema.**
+`scripts/mock-spec.json` drops `readOnly` from the top level of every `components.schemas` entry. A
+`readOnly` reached only through a `$ref` target is ignored for requests (T3), but Prism reads it as the
+referencing property's own, drops the property from the request schema, and `additionalProperties: false`
+then refuses it with 422 ("found 'id'"). The markers the SDK honours (on the property, beside its `$ref`,
+in an `allOf` entry beside it) stay. Responses are unaffected. Stainless's equivalent is UNCONFIRMED.

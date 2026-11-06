@@ -1,0 +1,14 @@
+# A declared model whose schema is a union.
+organization: { name: shapes }
+environments: { production: https://api.shapes.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: SHAPES_API_KEY }
+resources:
+  models:
+    models:
+      payment_method: PaymentMethod
+    methods:
+      retrieve: get /models/{model_id}
+targets:
+  typescript: { package_name: shapes }

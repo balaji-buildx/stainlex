@@ -1,30 +1,70 @@
 import type { HttpMethod } from '../enums/http-method.enum.js';
+import type { ICodeSnippetModel } from './i-code-snippet-model.js';
+import type { IDeprecationModel } from './i-deprecation-model.js';
+import type { IMediaTypeModel } from './i-media-type-model.js';
+import type { IMethodExampleModel } from './i-method-example-model.js';
+import type { IMethodPaginationModel } from './i-method-pagination-model.js';
+import type { IModelTypeReference } from './i-model-type-reference.js';
+import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IParameterModel } from './i-parameter-model.js';
 import type { TypeReference } from './i-type-reference.js';
 import type { IUnmodelledShape } from './i-unmodelled-shape.js';
 
 /**
  * One SDK method, bound to exactly one spec endpoint (F6).
+ *
+ * @remarks
+ * An alias method (`type: alias`) is bound to the endpoint of the method it points to, and carries
+ * that method's parameters, types and type names unchanged, so a writer declares those types once.
  */
 export interface IMethodModel {
   /** The snake_case name from the config, for example `retrieve`. A target writer cases it. */
   name: string;
+  /**
+   * The JSON pointer of the operation it is bound to, which locates findings about it, for example
+   * `/paths/~1accounts/post`. An alias carries its target's.
+   */
+  specPointer: string;
+  /**
+   * The snake_case name of the method of the same resource this one is an alias of, from `to`, or
+   * `null` for a method that is not an alias.
+   */
+  aliasOf: string | null;
   /** The endpoint's HTTP method. */
   httpMethod: HttpMethod;
   /** The endpoint's path template, for example `/accounts/{account_id}`. */
   path: string;
   /**
-   * Every parameter: the path, query, header and cookie parameters in spec order (path-item level
-   * first; an operation-level one replaces a path-item one of the same name and location), then the
-   * request body's properties in spec order.
+   * Every parameter: the positional ones first, in argument order; then the others in spec order,
+   * the path, query, header and cookie parameters (path-item level first; an operation-level one
+   * replaces a path-item one of the same name and location), then the request body's properties.
    */
   parameters: readonly IParameterModel[];
   /**
-   * The params type's name, for example `AccountCreateParams`. It is set exactly when at least one
-   * parameter is not positional, and is `null` when every parameter is positional, because then no
-   * params object exists.
+   * The params type's name, for example `AccountCreateParams`. It is set exactly when a params object
+   * exists (a parameter that is not positional, or a model the body composes), or when the body sent
+   * whole is an empty object, whose type it names (`<Name> {}`, ruling T40-b, UNCONFIRMED). It is
+   * `null` otherwise.
    */
   paramsTypeName: string | null;
+  /**
+   * The declared models an object request body composes through `allOf`, in `allOf` order; empty
+   * for any other body. The params type inherits their fields, and the whole params object is sent
+   * as the body, so the fields of these models travel with {@link parameters} (F7).
+   */
+  paramsComposedModels: readonly IModelTypeReference[];
+  /**
+   * What the object request body whose fields are {@link parameters} says of its properties as a
+   * whole (`minProperties`, `not`, …), for the values a generated test sends; `null` for any other
+   * body, or one that says nothing (T4).
+   */
+  paramsObjectConstraints: IObjectConstraintsModel | null;
+  /**
+   * The name of the one positional parameter that holds a request body sent whole, from
+   * `body_param_name`, else `body`: a body that is not an object, a map, or an object with a part no
+   * object can merge. `null` when the body is sent as one parameter per property, or there is none.
+   */
+  bodyParameterName: string | null;
   /**
    * The media type the request body is sent as, or `null` when the endpoint takes no body.
    *
@@ -34,8 +74,31 @@ export interface IMethodModel {
    * writer that cannot send it refuses the method instead of writing it without its body (P1).
    */
   requestMediaType: string | null;
-  /** The JSON type of the success response, or `null` when it has no JSON body. */
+  /**
+   * The JSON type the method resolves to, or `null` when the success response has no JSON body, and
+   * for a `DELETE` whose JSON success response has no schema (erratum 40-R2).
+   * When the response is unwrapped, this is the type of {@link responseEnvelopeProperty}, not of the
+   * envelope.
+   */
   responseType: TypeReference | null;
+  /**
+   * The property of the success response's envelope the method returns in place of the envelope
+   * (`unwrap_response`, `settings.unwrap_response_fields`), or `null` when it returns the response
+   * as it is.
+   */
+  responseEnvelopeProperty: string | null;
+  /**
+   * Whether the envelope lists {@link responseEnvelopeProperty} under `required`, so the unwrapped
+   * value is always present; `false` when the response is not unwrapped. A target writer types an
+   * optional unwrapped value as possibly absent.
+   */
+  isResponseEnvelopePropertyRequired: boolean;
+  /**
+   * The response type's inferred name, `<Resource><Method>Response`, for example
+   * `AccountListResponse`. Set exactly when {@link responseType} is set and is not a model, which is
+   * named already (F7, inferred names).
+   */
+  responseTypeName: string | null;
   /**
    * The media type of the success response's body, or `null` when it has none (a `204`).
    *
@@ -54,4 +117,52 @@ export interface IMethodModel {
    * target writer must refuse a method whose list is not empty rather than write it without that part.
    */
   unmodelledShapes: readonly IUnmodelledShape[];
+  /**
+   * The targets that do not generate this method, in the config reference's language order, `node`
+   * read as `typescript`: from its own `skip` and `only` (`skip` wins when both are set) and its
+   * resource's `excludedTargets`.
+   */
+  excludedTargets: readonly string[];
+  /** Its deprecation, from `deprecated`, or `null` when it is not deprecated. */
+  deprecation: IDeprecationModel | null;
+  /** `false` for `document: false`: the method is left out of snippet documentation (F34). */
+  isDocumented: boolean;
+  /**
+   * The hand-written snippets of its operation's `x-stainless-snippets`, in the order the spec
+   * writes them (F36; D31: carried only).
+   */
+  snippets: readonly ICodeSnippetModel[];
+  /** The custom examples of its operation's `x-stainless-examples`, in spec order (F45; D31). */
+  examples: readonly IMethodExampleModel[];
+  /**
+   * Every media type the request body may be sent as, in spec order, each with the targets its
+   * `x-stainless-only` excludes; empty when there is no body. {@link requestMediaType} is one of them.
+   */
+  requestMediaTypes: readonly IMediaTypeModel[];
+  /**
+   * Every media type the success response may be sent as, in spec order, each with the targets its
+   * `x-stainless-only` excludes; empty when the success response has no body (F8).
+   * {@link responseMediaType} is one of them.
+   */
+  responseMediaTypes: readonly IMediaTypeModel[];
+  /**
+   * Every status key of the operation's `responses`, in spec order: codes such as `200` or `101`,
+   * ranges such as `4XX`, and `default`. Empty when it declares none. A target's tests read it to
+   * tell an operation no mock answers with success (only errors, or a `101` upgrade; T16).
+   */
+  responseStatuses: readonly string[];
+  /**
+   * The alternatives of the operation's effective security, each the scheme names it requires
+   * together (an AND set): the operation's own `security`, else the document's. An empty
+   * alternative is `{}`, no authentication. Empty when no security applies. A scheme name the spec's
+   * `components.securitySchemes` does not define stays in its alternative, which no option can
+   * satisfy, and raises `Security/SchemeNotFound` (F11).
+   */
+  securityAlternatives: ReadonlyArray<readonly string[]>;
+  /**
+   * The page the method returns, or `null` when it is not paginated (F13). An alias carries its
+   * target's. A paginated method resolves to a page of {@link IMethodPaginationModel.itemType}
+   * rather than to {@link responseType}, which still describes one page's body.
+   */
+  pagination: IMethodPaginationModel | null;
 }

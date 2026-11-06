@@ -8,13 +8,29 @@ export type { IOpenApiParameter } from './interfaces/i-openapi-parameter.js';
 export type { IOpenApiPathItem } from './interfaces/i-openapi-path-item.js';
 export type { IOpenApiRequestBody } from './interfaces/i-openapi-request-body.js';
 export type { IOpenApiResponse } from './interfaces/i-openapi-response.js';
-export type { IOpenApiSchema, OpenApiEnumMember } from './interfaces/i-openapi-schema.js';
+export type { IOpenApiDiscriminator } from './interfaces/i-openapi-discriminator.js';
+export type { IOpenApiModelExtension } from './interfaces/i-openapi-model-extension.js';
+export type {
+  IOpenApiSchema,
+  OpenApiEnumMember,
+  OpenApiSchemaNode,
+} from './interfaces/i-openapi-schema.js';
 export type { OpenApiSecurityRequirement } from './interfaces/i-openapi-security-requirement.js';
 export type { IOpenApiSecurityScheme } from './interfaces/i-openapi-security-scheme.js';
+export type { IBundledSpec } from './interfaces/i-bundled-spec.js';
+export type { IConfigOrigin } from './interfaces/i-config-origin.js';
+export type { ITransformContext } from './interfaces/i-transform-context.js';
+export type { IPointerOrigin } from './interfaces/i-pointer-origin.js';
 export type { IPointerPositionIndex } from './interfaces/i-pointer-position-index.js';
 export type { ISpecDocument } from './interfaces/i-spec-document.js';
+export type { ISpecLoadRequest } from './interfaces/i-spec-load-request.js';
+export type { ISpecSourceFile } from './interfaces/i-spec-source-file.js';
+export { listForbiddenPropertySets } from './constants/forbidden-property-set.constant.js';
+export { isRequestReadOnly } from './constants/read-only-marker.constant.js';
 export { createOpenapiModule } from './openapi.module.js';
 export { InputHashService } from './services/input-hash.service.js';
+export { NodeRemoteDocumentFetcher } from './services/node.remote-document-fetcher.js';
 export { ReferenceResolverService } from './services/reference-resolver.service.js';
 export { SpecLoaderService } from './services/spec-loader.service.js';
 export { SpecPointerService } from './services/spec-pointer.service.js';
+export { TransformTargetService } from './services/transform-target.service.js';

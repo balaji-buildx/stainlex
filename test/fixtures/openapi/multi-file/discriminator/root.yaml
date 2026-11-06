@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Pets API
+  version: 1.0.0
+paths:
+  /pets:
+    get:
+      responses:
+        '200':
+          description: A pet.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: './pets.yaml#/Dog'
+                  - $ref: './cat.yaml'
+                discriminator:
+                  propertyName: kind
+                  mapping:
+                    dog: './pets.yaml#/Dog'
+                    cat: cat.yaml
+                    bird: './pets.yaml#/Bird'
+                    fish: Fish

@@ -165,3 +165,35 @@ Handlers are tried in order and the first match wins. A `kind: fallthrough` hand
 | `streaming.on_event[].event_type` | string, string[] or null | yes (event kind) | — | SSE event type(s) to match. `null` matches events with no `event:` line. | [F14](../02-spec/f14-streaming-and-websockets.md) |
 | `streaming.on_event[].data_starts_with` | string | yes (data kind) | — | Matches when the data starts with this text, for example `[DONE]`. | [F14](../02-spec/f14-streaming-and-websockets.md) |
 | `streaming.on_event[].error_property` | string | no | — | A property whose presence marks the chunk as an error. | [F14](../02-spec/f14-streaming-and-websockets.md) |
+
+## Research of 2026-11-02 (Task 25)
+
+These findings come from the live config reference and the client page. They were retrieved 2026-11-02;
+the raw notes are in [raw evidence 09](../99-method/raw/09-m1b-research.md).
+
+- **Precedence.** The config's `security` overrides the spec's `security`, and `security_schemes`
+  overrides the spec's `components.securitySchemes`. That includes `x-stainless-auth` on a scheme.
+- **Several credentials.** When more than one credential is provided, each one is sent on every request,
+  subject to per-endpoint security.
+  - Edition `2026-01-30` makes per-endpoint security the default. The opt-out is
+    `settings.per_endpoint_security: false`.
+  - Anthropic's TypeScript client merges its auth headers in a fixed order: the API key, then the
+    bearer token. The rule that fixes the order is UNCONFIRMED.
+- **`apiKey` in the query.** `in: query` is a documented value. No TypeScript SDK using it was found,
+  so its generated form is UNCONFIRMED.
+- **Page classes.** A TypeScript page class is named for its scheme's `name` in PascalCase. Knock's
+  `entries_cursor` scheme gives the class `EntriesCursor`. See
+  [TypeScript output observed](typescript-output-observed.md).
+- **`style` and `explode`.** No source mentions them. Query encoding is described only through
+  `query_settings`. The bracket diagnostics key on a parameter name that ends in `[]`. Whether Stainless
+  reads `style` or `explode` at all is UNCONFIRMED.
+- **`settings.suggest_all_potential_models`** (also on [README, OpenAPI and settings](config-reference-readme-openapi-settings.md)). With this flag set, `Model/Recommended`
+  is raised for any schema that qualifies as a model candidate. Without it, only schemas used more than once
+  are proposed.
+- **The default initialisms.** `custom_casings` starts from a default set of initialisms:
+  - 3ds, ach, acl, ai, api, ats, cpu, crm, db, dns, e2e, eeoc;
+  - gb, gpu, hd, hris, html, http, https, id, ip, iso, jsonl, kb;
+  - kyb, kyc, lfs, mb, mp3, mp4, nft, saml, sdk, sku, sms, ss, ssh, sso, url.
+
+  `pdf` is **not** in the set. An entry with `initialism: false` removes a word from it. A plain-string
+  `custom_casings` value is not documented.

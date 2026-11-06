@@ -1,0 +1,14 @@
+# A method whose parameters carry formats, bounds, lengths, a pattern and item counts (F35, D41).
+edition: 2026-05-06
+organization: { name: testvalues }
+environments: { production: https://api.testvalues.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: TESTVALUES_API_KEY }
+resources:
+  items:
+    methods:
+      list: get /items
+      retrieve: get /items/{blob_id}
+targets:
+  typescript: { package_name: testvalues }

@@ -1,0 +1,38 @@
+import type { ClientShapeService } from '../services/client-shape.service.js';
+import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
+import type { MethodShapeService } from '../services/method-shape.service.js';
+import type { NamingOverrideShapeService } from '../services/naming-override-shape.service.js';
+import type { ResourceLayoutService } from '../services/resource-layout.service.js';
+import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
+import type { TypeDeclarationService } from '../services/type-declaration.service.js';
+import type { TypePositionService } from '../services/type-position.service.js';
+import type { TypeShapeService } from '../services/type-shape.service.js';
+
+/**
+ * The shape listers the unwritable-shape finder runs, one per part of the SDK, and the writers
+ * whose rules it shares.
+ *
+ * @remarks
+ * Grouped because they travel together and the finder's constructor would otherwise pass the
+ * parameter cap. Each lister lives beside the code that writes the shape it checks.
+ */
+export interface IUnwritableShapeFinderParts {
+  /** Lists what the client cannot be written with. */
+  clientShapeService: ClientShapeService;
+  /** Lists the written resources and what the layout cannot write. */
+  resourceLayoutService: ResourceLayoutService;
+  /** Writes the tests, and lists the test values it cannot derive by running the same render. */
+  endpointTestFileService: EndpointTestFileService;
+  /** Lists what a method cannot be written with. */
+  methodShapeService: MethodShapeService;
+  /** Lists the models a written type uses that TypeScript leaves out. */
+  resourceTypeDeclarationService: ResourceTypeDeclarationService;
+  /** Says how a response type and a params type are declared. */
+  typeDeclarationService: TypeDeclarationService;
+  /** Lists what a type, an object or a namespace of nested types cannot hold. */
+  typeShapeService: TypeShapeService;
+  /** Builds the scope each type is written in, which says what a model is written as. */
+  typePositionService: TypePositionService;
+  /** Lists the TypeScript naming overrides TypeScript refuses (F7). */
+  namingOverrideShapeService: NamingOverrideShapeService;
+}

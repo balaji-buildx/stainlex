@@ -1,0 +1,14 @@
+Card:
+  type: object
+  required:
+    - id
+  properties:
+    id:
+      type: string
+    brand:
+      $ref: '#/Brand'
+Brand:
+  type: string
+  enum:
+    - visa
+    - mastercard

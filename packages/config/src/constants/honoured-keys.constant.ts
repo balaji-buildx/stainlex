@@ -1,0 +1,179 @@
+/**
+ * The config keys M0 honours: every one of them changes the generated SDK exactly as Stainless's
+ * does.
+ *
+ * @remarks
+ * Ruling R2 of the M0 plan, in the key-ownership pattern syntax (`*` is one name in a user-defined
+ * map, `[]` each sequence item). Where R2 says a key's *entries* are honoured, the entry pattern is
+ * listed as well (`environments.*`, `resources.*.models.*`, `resources.*.methods.*`): that is the
+ * shorthand form, a name mapped to a string. An entry written in object form still has each of its
+ * own keys reported unless that key is listed below (the model keys from task 16, the method keys
+ * from task 18).
+ *
+ * The `diagnostics.ignored` keys are the F4 ignore rules, read by `DiagnosticIgnoreRuleService`.
+ *
+ * `settings.per_endpoint_security`, `settings.normalizer`, `prefer_title_over_refnames` and
+ * `targets.typescript.options.package_manager` are the edition opt-out keys task 4 reads.
+ * `settings.prefer_title_over_refnames` is the ambiguous placement of `prefer_title_over_refnames`,
+ * read with `Migration/AmbiguousPlacement` (M1a task 15).
+ *
+ * The model, casing and constants keys are F7's (M1a task 16): a model's object form, with
+ * `deduplicate` and `force_params_generation` read since M1b task 36; `$shared`; `standalone_api`
+ * and `use_namespace_in_type_names`, read into inferred type names; the three `custom_casings`
+ * forms; `constants.package`; and `settings.suggest_all_potential_models`, which widens the
+ * `Model/Recommended` candidates (M1b task 36, erratum 36-R2).
+ *
+ * The resource-tree keys are F6's (M1a task 18): `$client`, `subresources` (nested to any depth;
+ * every `resources.*` pattern also matches a sub-resource), a resource's `description`, `custom`,
+ * `skip`, `only` and `deprecated`, and a method's object form: `type`, `endpoint`, `to` (an alias),
+ * `skip`, `only`, `deprecated` and `document`. The SDK model itself refuses what it reads but cannot
+ * build yet: a `websocket` or `webhook_unwrap` method. `models` under a sub-resource are read like a
+ * top-level resource's (F7, M1b task 31).
+ * `resources.*.document` stays unhonoured.
+ *
+ * The parameter, envelope and accounting keys are F6's (M1a task 19): a method's
+ * `positional_params`, `unwrap_response` and `body_param_name` (each `Config/NotYetHonoured` on an
+ * alias, which takes its target's, and `body_param_name` on a method without a body that is not an
+ * object), `settings.positional_params`, `settings.unwrap_response_fields`,
+ * `settings.unwrap_multiproperty_response_fields` and `unspecified_endpoints`.
+ *
+ * `security_schemes.*.x-stainless-auth` is F8's (M1a task 20): its `scheme_keyword` and
+ * `disable_base64` are read into the SDK model's security schemes, winning over the spec's
+ * `x-stainless-auth`. The rest of a `security_schemes` entry stays unhonoured (F11).
+ *
+ * `client_settings.opts.*.auth.role` and `client_settings.opts.*.nullable` are F11's and F10's (M1b task 42):
+ * the part of the credentials an option supplies, and whether it may be left out.
+ *
+ * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38, ruling
+ * R22): the default values, `comma` and `brackets`, are honoured; the SDK model refuses every other
+ * value with `Config/NotYetHonoured`, because a key listed here is not reported by its path.
+ *
+ * The `pagination` keys and a method's `paginated` are F13's (M1b task 43): each scheme, single or in
+ * a list, is read into the SDK model's page schemes, and its `request` and `response` fragments
+ * with their `x-stainless-pagination-property` blocks are checked there. A single scheme's keys
+ * (`pagination.name`) match the `pagination[]` patterns, because `KeyPathService` reads them as the
+ * list's first item.
+ *
+ * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
+ * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
+ * copies it under `transforms` when `transforms` is unset, so the same entries are applied
+ * whichever spelling the file uses, and an unknown argument is reported under either.
+ */
+export const honouredKeys: readonly string[] = [
+  'organization.name',
+  'organization.docs',
+  'organization.contact',
+  'environments',
+  'environments.*',
+  'client_settings.opts.*.type',
+  'client_settings.opts.*.read_env',
+  'client_settings.opts.*.auth.security_scheme',
+  'client_settings.opts.*.auth.role',
+  'client_settings.opts.*.nullable',
+  'query_settings',
+  'query_settings.array_format',
+  'query_settings.nested_format',
+  'resources.*.models',
+  'resources.*.models.*',
+  'resources.*.models.*.type',
+  'resources.*.models.*.openapi_uri',
+  'resources.*.models.*.deduplicate',
+  'resources.*.models.*.force_generation',
+  'resources.*.models.*.force_params_generation',
+  'resources.*.models.*.param_model',
+  'resources.*.models.*.to',
+  'resources.*.models.*.deprecated',
+  'resources.*.models.*.skip',
+  'resources.*.models.*.only',
+  'resources.*.standalone_api',
+  'resources.*.use_namespace_in_type_names',
+  'resources.$shared',
+  'custom_casings',
+  'custom_casings.*',
+  'custom_casings.*.initialism',
+  'custom_casings.*.snake',
+  'custom_casings.*.pascal',
+  'custom_casings.*.capital',
+  'custom_casings.*.camel',
+  'custom_casings.*.singular',
+  'custom_casings.*.plural',
+  'constants',
+  'constants.package',
+  'settings.suggest_all_potential_models',
+  'resources.*.methods',
+  'resources.*.methods.*',
+  'resources.*.methods.*.type',
+  'resources.*.methods.*.endpoint',
+  'resources.*.methods.*.to',
+  'resources.*.methods.*.skip',
+  'resources.*.methods.*.only',
+  'resources.*.methods.*.deprecated',
+  'resources.*.methods.*.document',
+  'resources.*.methods.*.positional_params',
+  'resources.*.methods.*.unwrap_response',
+  'resources.*.methods.*.body_param_name',
+  'resources.*.methods.*.paginated',
+  'pagination',
+  'pagination[].name',
+  'pagination[].type',
+  'pagination[].description',
+  'pagination[].request',
+  'pagination[].response',
+  'pagination[].param_location',
+  'pagination[].continue_on_empty_items',
+  'settings.positional_params',
+  'settings.unwrap_response_fields',
+  'settings.unwrap_multiproperty_response_fields',
+  'unspecified_endpoints',
+  'unspecified_endpoints[]',
+  'security_schemes.*.x-stainless-auth.scheme_keyword',
+  'security_schemes.*.x-stainless-auth.disable_base64',
+  'resources.$client',
+  'resources.*.subresources',
+  'resources.*.description',
+  'resources.*.custom',
+  'resources.*.skip',
+  'resources.*.only',
+  'resources.*.deprecated',
+  'readme.example_requests.default.type',
+  'readme.example_requests.default.endpoint',
+  'readme.example_requests.default.params',
+  'targets.typescript.package_name',
+  'edition',
+  'targets.*.edition',
+  'settings.per_endpoint_security',
+  'settings.normalizer',
+  'prefer_title_over_refnames',
+  'settings.prefer_title_over_refnames',
+  'targets.typescript.options.package_manager',
+  'diagnostics',
+  'diagnostics.ignored',
+  'diagnostics.ignored.*',
+  'diagnostics.ignored.*[].reason',
+  'diagnostics.ignored.*[].location',
+  'diagnostics.ignored.*[].target',
+  'openapi.transforms',
+  'openapi.transforms[].command',
+  'openapi.transforms[].reason',
+  'openapi.transforms[].args',
+  'openapi.transforms[].args.target',
+  'openapi.transforms[].args.target[].matches_schema',
+  'openapi.transforms[].args.target[].ignore',
+  'openapi.transforms[].args.value',
+  'openapi.transforms[].args.template',
+  'openapi.transforms[].args.keys',
+  'openapi.transforms[].args.from',
+  'openapi.transforms[].args.to',
+  'openapi.transformations',
+  'openapi.transformations[].command',
+  'openapi.transformations[].reason',
+  'openapi.transformations[].args',
+  'openapi.transformations[].args.target',
+  'openapi.transformations[].args.target[].matches_schema',
+  'openapi.transformations[].args.target[].ignore',
+  'openapi.transformations[].args.value',
+  'openapi.transformations[].args.template',
+  'openapi.transformations[].args.keys',
+  'openapi.transformations[].args.from',
+  'openapi.transformations[].args.to',
+];

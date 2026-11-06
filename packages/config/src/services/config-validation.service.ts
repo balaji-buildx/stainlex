@@ -6,10 +6,16 @@ import {
 } from '@stainlex/diagnostics';
 import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 
-import { schemaErrorMessages } from '../constants/schema-error-messages.constant.js';
+import { defaultSections } from '../constants/default-sections.constant.js';
+import { deprecatedKeys } from '../constants/deprecated-keys.constant.js';
+import {
+  emptyValueMessage,
+  schemaErrorMessages,
+} from '../constants/schema-error-messages.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
 import { stainlessConfigSchema } from '../schemas/stainless-config.schema.js';
+import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
 import type { KeyPathService } from './key-path.service.js';
 
 /** Where a finding goes when neither the key nor any ancestor of it is in the file. */
@@ -34,10 +40,12 @@ export class ConfigValidationService {
   /**
    * @param ajv - the shared Ajv instance, configured with `allErrors`.
    * @param keyPathService - writes the key path of each violation.
+   * @param configDiagnosticService - records the deprecated keys and applied defaults.
    */
   constructor(
     ajv: Ajv,
     private readonly keyPathService: KeyPathService,
+    private readonly configDiagnosticService: ConfigDiagnosticService,
   ) {
     this.validateConfig = ajv.compile(stainlessConfigSchema);
   }
@@ -46,29 +54,119 @@ export class ConfigValidationService {
    * Validates one config document.
    *
    * @param document - the loaded config.
-   * @param collector - receives `Config/DuplicateKey` and `Config/SchemaViolation` errors.
+   * @param collector - receives `Config/DuplicateKey` and `Config/SchemaViolation` errors, and the
+   *   `Config/Deprecated` and `Config/DefaultApplied` notes.
    * @returns the typed config, deeply frozen (F2: immutable once validated), or `null` when it
    *   breaks the schema. `null` rather than an exception, because a schema error is a finding to
    *   report alongside the others, not a reason to stop reading the config.
    * @remarks
-   * An empty document is validated as an empty mapping, so it yields one finding for the missing
-   * `organization` rather than a confusing "must be object" at the root.
+   * - An empty document is validated as an empty mapping, so it yields one finding for the missing
+   *   `organization` rather than a confusing "must be object" at the root.
+   * - The returned config is a copy: a deprecated key's value is also written under its
+   *   replacement unless the replacement is set (both spellings are read, the new one winning), and
+   *   an absent `environments`, `resources` or `readme` is filled from `defaultSections`.
    */
   validate(document: IConfigDocument, collector: DiagnosticCollector): IStainlessConfig | null {
     for (const duplicateKey of document.duplicateKeys) {
       collector.add(this.toDuplicateKeyDiagnostic(duplicateKey));
     }
+    this.reportDeprecatedKeys(document, collector);
     const data = document.data ?? {};
     if (this.validateConfig(data)) {
-      this.freezeDeeply(data);
-      return data;
+      const config = this.applyDeprecatedKeysAndDefaults(document, data, collector);
+      this.freezeDeeply(config);
+      return config;
     }
-    for (const error of this.validateConfig.errors ?? []) {
-      if (error.keyword !== branchSummaryKeyword) {
-        collector.add(this.toSchemaViolation(document, data, error));
-      }
+    const violations = (this.validateConfig.errors ?? [])
+      .filter((error) => error.keyword !== branchSummaryKeyword)
+      .map((error) => this.toSchemaViolation(document, data, error));
+    for (const violation of this.dropRepeated(violations)) {
+      collector.add(violation);
     }
     return null;
+  }
+
+  private reportDeprecatedKeys(document: IConfigDocument, collector: DiagnosticCollector): void {
+    for (const deprecatedKey of deprecatedKeys) {
+      const names = this.keyPathService.parse(deprecatedKey.keyPath);
+      if (this.readNested(document.data, names) !== undefined) {
+        const location = document.positions.positionOf(deprecatedKey.keyPath) ?? {
+          file: document.path,
+          ...documentStart,
+          keyPath: deprecatedKey.keyPath,
+        };
+        const isReplacementSet =
+          this.readNested(document.data, this.keyPathService.parse(deprecatedKey.replacement)) !==
+          undefined;
+        this.configDiagnosticService.reportDeprecatedKey(
+          collector,
+          location,
+          deprecatedKey,
+          isReplacementSet,
+        );
+      }
+    }
+  }
+
+  /**
+   * Copies the validated data, then lets a deprecated key stand in for an unset replacement and
+   * fills the sections the Stainless schema requires but the reference gives no default for.
+   */
+  private applyDeprecatedKeysAndDefaults(
+    document: IConfigDocument,
+    data: IStainlessConfig,
+    collector: DiagnosticCollector,
+  ): IStainlessConfig {
+    const config = structuredClone(data);
+    for (const { keyPath, replacement } of deprecatedKeys) {
+      this.copyDeprecatedValue(config, keyPath, replacement);
+    }
+    for (const [section, emptyValue] of Object.entries(defaultSections)) {
+      if (!Object.hasOwn(config, section)) {
+        Reflect.set(config, section, structuredClone(emptyValue));
+        const location = { file: document.path, ...documentStart, keyPath: section };
+        this.configDiagnosticService.reportDefaultApplied(collector, location);
+      }
+    }
+    return config;
+  }
+
+  /**
+   * Writes a deprecated key's value under its replacement, unless the replacement is set: both
+   * spellings are read, the new one winning. A rename stays within one mapping.
+   */
+  private copyDeprecatedValue(config: object, keyPath: string, replacement: string): void {
+    const names = this.keyPathService.parse(replacement);
+    const parent = this.readNested(config, names.slice(0, -1));
+    const value = this.readNested(config, this.keyPathService.parse(keyPath));
+    if (typeof parent === 'object' && parent !== null && value !== undefined) {
+      Reflect.set(parent, names.at(-1) ?? '', this.readNested(config, names) ?? value);
+    }
+  }
+
+  private readNested(root: unknown, names: readonly string[]): unknown {
+    let current = root;
+    for (const name of names) {
+      if (typeof current !== 'object' || current === null) {
+        return undefined;
+      }
+      current = Reflect.get(current, name);
+    }
+    return current;
+  }
+
+  /**
+   * Drops a violation that repeats a sentence already said about the same key. A value of the wrong
+   * type fails every alternative of a union, and each says the same thing for `null`.
+   */
+  private dropRepeated(violations: readonly IDiagnostic[]): readonly IDiagnostic[] {
+    const signatures = new Set<string>();
+    return violations.filter((violation) => {
+      const signature = `${violation.location.config?.keyPath ?? ''}|${violation.message}`;
+      const isNew = !signatures.has(signature);
+      signatures.add(signature);
+      return isNew;
+    });
   }
 
   private toDuplicateKeyDiagnostic(location: IConfigLocation): IDiagnostic {
@@ -92,11 +190,26 @@ export class ConfigValidationService {
     return {
       code: 'Config/SchemaViolation',
       severity: DiagnosticSeverity.error,
-      message: `${keyPath === '' ? 'The config' : keyPath}: ${schemaErrorMessages[error.keyword] ?? error.message ?? 'is not valid'}.`,
+      message: `${keyPath === '' ? 'The config' : keyPath}: ${this.describeViolation(data, error)}.`,
       location: { spec: null, config: this.resolveLocation(document, tokens, keyPath) },
       target: null,
       fix: null,
     };
+  }
+
+  /**
+   * Says what is wrong. An empty value (`docs:`) is the same finding wherever it sits, whatever
+   * type the key wanted; every other finding uses stainlex's wording for the keyword, then Ajv's.
+   */
+  private describeViolation(data: unknown, error: ErrorObject): string {
+    const names = error.instancePath
+      .split('/')
+      .slice(1)
+      .map((segment) => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
+    if (this.readNested(data, names) === null) {
+      return emptyValueMessage;
+    }
+    return schemaErrorMessages[error.keyword] ?? error.message ?? 'is not valid';
   }
 
   /**

@@ -1,0 +1,170 @@
+# yaml-language-server: $schema=https://app.stainless.com/config.schema.json
+
+# The main edition for the config, see the [docs] for more information.
+#
+# [docs]: https://www.stainless.com/docs/reference/editions
+edition: 2026-02-23
+
+organization:
+  # Name of your organization or company, used to determine the name of the client
+  # and headings.
+  name: apollo-sdk
+  # Link to your API documentation.
+  docs: ''
+  # Contact email for bug reports, questions, and support requests.
+  contact: ''
+
+# `targets` define the output targets and their customization options, such as
+# whether to emit the Node SDK and what its package name should be.
+targets:
+  python:
+    # The edition for this target, see the [docs] for more information.
+    #
+    # [docs]: https://www.stainless.com/docs/reference/editions
+    edition: python.2025-11-20
+    package_name: src
+    production_repo: null
+    publish:
+      pypi: false
+
+# `environments` are a map of the name of the environment (e.g. "sandbox",
+# "production") to the corresponding url to use.
+environments:
+  production: https://app.apollo.io/api/v1
+
+# `resources` define the structure and organization for your API, such as how
+# methods and models are grouped together and accessed. See the [configuration
+# guide] for more information.
+#
+# [configuration guide]: https://www.stainless.com/docs/guides/configure#resources
+resources:
+  account_stages:
+    methods:
+      list: get /account_stages
+  accounts:
+    methods:
+      create: post /accounts
+      retrieve: get /accounts/{account_id}
+      update: patch /accounts/{account_id}
+      search: post /accounts/search
+      bulk_create: post /accounts/bulk_create
+      bulk_update: post /accounts/bulk_update
+      update_owners: post /accounts/update_owners
+  contact_stages:
+    methods:
+      list: get /contact_stages
+  contacts:
+    methods:
+      create: post /contacts
+      update: patch /contacts/{contact_id}
+      retrieve: get /contacts/{contact_id}
+      search: post /contacts/search
+      update_stages: post /contacts/update_stages
+      update_owners: post /contacts/update_owners
+      bulk_create: post /contacts/bulk_create
+      bulk_update: post /contacts/bulk_update
+  email_accounts:
+    methods:
+      list: get /email_accounts
+  emailer_campaigns:
+    methods:
+      search: post /emailer_campaigns/search
+      add_contacts: post /emailer_campaigns/{sequence_id}/add_contact_ids
+      update_contact_status: post /emailer_campaigns/remove_or_stop_contact_ids
+      activate: post /emailer_campaigns/{sequence_id}/approve
+      deactivate: post /emailer_campaigns/{sequence_id}/abort
+      archive: post /emailer_campaigns/{sequence_id}/archive
+  emailer_messages:
+    methods:
+      search: get /emailer_messages/search
+      activities: get /emailer_messages/{id}/activities
+  fields:
+    methods:
+      list: get /fields
+      create: post /fields
+  labels:
+    methods:
+      list: get /labels
+  notes:
+    methods:
+      list: get /notes
+  opportunities:
+    methods:
+      create: post /opportunities
+      list: get /opportunities/search
+      retrieve: get /opportunities/{opportunity_id}
+      update: patch /opportunities/{opportunity_id}
+  opportunity_stages:
+    methods:
+      list: get /opportunity_stages
+  organizations:
+    methods:
+      enrich: get /organizations/enrich
+      retrieve: get /organizations/{organization_id}
+      bulk_enrich: post /organizations/bulk_enrich
+      search: post /mixed_companies/search
+      job_postings: get /organizations/{organization_id}/job_postings
+  people:
+    methods:
+      enrichment: post /people/match
+      bulk_enrichment: post /people/bulk_match
+      search: post /mixed_people/api_search
+  phone_calls:
+    methods:
+      create: post /phone_calls
+      update: put /phone_calls/{id}
+      search: get /phone_calls/search
+  tasks:
+    methods:
+      create: post /tasks
+      bulk_create: post /tasks/bulk_create
+      search: post /tasks/search
+  typed_custom_fields:
+    methods:
+      list: get /typed_custom_fields
+  usage_stats:
+    methods:
+      api_usage_stats: post /usage_stats/api_usage_stats
+  users:
+    methods:
+      search: get /users/search
+  news_articles:
+    methods:
+      search: post /news_articles/search
+
+settings:
+  # All generated integration tests that hit the prism mock http server are marked
+  # as skipped. Removing this setting or setting it to false enables tests, but
+  # doing so may result in test failures due to bugs in the test server.
+  #
+  # [prism mock http server]: https://stoplight.io/open-source/prism
+  disable_mock_tests: false
+  license: Apache-2.0
+
+query_settings:
+  array_format: brackets
+
+# `client_settings` define settings for the API client, such as extra constructor
+# arguments (used for authentication), retry behavior, idempotency, etc.
+client_settings:
+  opts:
+    api_key:
+      type: string
+      nullable: false
+      auth:
+        security_scheme: ApiKeyAuth
+      read_env: APOLLO_API_KEY
+
+# `readme` is used to configure the code snippets that will be rendered in the
+# README.md of various SDKs. In particular, you can change the `headline`
+# snippet's endpoint and the arguments to call it with.
+readme:
+  example_requests:
+    default:
+      type: request
+      endpoint: post /people/match
+      params: {}
+    headline:
+      type: request
+      endpoint: post /people/match
+      params: {}

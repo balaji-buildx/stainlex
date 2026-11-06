@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /beta/widgets:
+    get:
+      operationId: listWidgets
+      summary: "[PREVIEW] Lists widgets"
+      responses:
+        '200':
+          description: Fine.
+  /beta/gadgets:
+    get:
+      operationId: listGadgets
+      summary: "[PREVIEW] Lists gadgets"
+      responses:
+        '200':
+          description: Fine.
+  /beta/sprockets:
+    post:
+      operationId: createSprocket
+      summary: Creates a sprocket
+      responses:
+        '200':
+          description: Fine.

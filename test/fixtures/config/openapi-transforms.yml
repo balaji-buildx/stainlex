@@ -1,0 +1,23 @@
+organization:
+  name: acme
+openapi:
+  transforms:
+    - command: update
+      reason: dedupe errors
+      args:
+        target:
+          - $.components.schemas.Error
+          - matches_schema: $.components.schemas.ErrorTemplate
+            ignore: $.components.schemas.ErrorTemplate
+        value:
+          $ref: '#/components/schemas/Error'
+    - command: copy
+      args:
+        from: $.components.schemas.User
+        to: [$.components.schemas.Admin]
+    - command: remove
+      args: { target: $.paths, keys: [x-internal] }
+    - command: extractToRefs
+      args:
+        ref: { target: $.components.schemas.User, name: Other }
+  code_samples: readme

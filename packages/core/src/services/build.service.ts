@@ -1,29 +1,13 @@
-import type {
-  IConfigDocument,
-  IResolvedEditions,
-  IStainlessConfig,
-  IWorkspace,
-} from '@stainlex/config';
-import {
-  DiagnosticSeverity,
-  type DiagnosticCollector,
-  DomainException,
-  PipelineStoppedException,
-} from '@stainlex/diagnostics';
-import type { ISpecDocument } from '@stainlex/openapi';
-import { typescriptTarget } from '@stainlex/target-typescript';
+import { DomainException, PipelineStoppedException } from '@stainlex/diagnostics';
 
+import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
 import { BuildStage } from '../enums/build-stage.enum.js';
-import { MultipleSpecsNotYetSupportedException } from '../exceptions/multiple-specs-not-yet-supported.exception.js';
-import { SpecFileNotFoundException } from '../exceptions/spec-file-not-found.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
+import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
-import type { IBuildSources } from '../interfaces/i-build-sources.js';
-import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
-
-/** The target fields of a run that ends before the write-targets stage writes anything. */
-const noTargets: ITargetsOutcome = { writtenTargets: [], failedTargets: [], error: null };
+import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
+import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
 
 /**
  * Runs the pipeline stage by stage, in the order of {@link BuildStage} (phase 1 plan, M0 task 11).
@@ -36,12 +20,21 @@ const noTargets: ITargetsOutcome = { writtenTargets: [], failedTargets: [], erro
  *     which then writes nothing, the run fails whatever `--fail-on` says (ruling G45);
  *   - a Fatal. The stage that finds it throws `PipelineStoppedException`; this service turns that
  *     into a failing outcome holding every finding, the Fatal included, so none is lost.
+ * - A workspace pinned to another `generator_version` is the same kind of stop: an Error, then the
+ *   remaining stages report their findings, and nothing is built (F3).
  * - Diagnostics below the Fatal do not stop the build: with `--fail-on warning` a build with one
  *   Warning still writes its output and then fails (F4 acceptance 3).
  * - Any other deliberate failure (a `DomainException`, such as a missing spec or output path) also
  *   ends the run as an outcome, carrying the exception beside every finding collected so far, so
  *   the front end reports both and exits with the exception's own code.
  * - Anything else is an internal fault and passes through unchanged (exit `3`).
+ * - `diagnostics.ignored` is applied once, over the final list of every outcome, before `--fail-on`
+ *   reads it (F4). A stale rule is reported only by a run that completed: a config that did not
+ *   validate gave no rules, and a Fatal, an error or a stop before the SDK model means the checks a
+ *   rule is about did not all run. `lint` never ran the target checks, so it leaves their rules be.
+ * - Every path in the final diagnostics, the written targets and a deliberate failure's message is
+ *   made relative to the workspace root (ruling T2a), once, after suppression; before discovery
+ *   returns, the root is the start directory.
  */
 export class BuildService {
   /**
@@ -56,7 +49,7 @@ export class BuildService {
    * @returns the findings, the targets written and whether the run failed.
    */
   build(request: IBuildRequest): Promise<IBuildOutcome> {
-    return this.run(request, BuildStage.writeTargets);
+    return this.run(request, this.createRun(request, BuildStage.writeTargets));
   }
 
   /**
@@ -66,210 +59,128 @@ export class BuildService {
    * @returns the findings and whether the run failed.
    */
   lint(request: IBuildRequest): Promise<IBuildOutcome> {
-    return this.run(request, BuildStage.buildSdkModel);
+    return this.run(request, this.createRun(request, BuildStage.buildSdkModel));
   }
 
   /**
-   * Runs the stages up to `lastStage` with one collector, and converts a deliberate stop to an
-   * outcome.
+   * Runs `lint` and also returns the local files it read, for `lint --watch` to watch next.
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the outcome, the files read, sorted, and whether that is every input.
    */
-  private async run(request: IBuildRequest, lastStage: BuildStage): Promise<IBuildOutcome> {
-    const collector = this.parts.diagnosticsModule.createCollector();
+  async lintCollectingInputs(request: IBuildRequest): Promise<ILintWithInputs> {
+    const run = this.createRun(request, BuildStage.buildSdkModel);
+    const outcome = await this.run(request, run);
+    return this.parts.buildInputService.toLintWithInputs(outcome, run);
+  }
+
+  /**
+   * Runs the stages up to and including loading the spec, and returns the spec after
+   * `openapi.transforms` (F42 `spec --transformed`).
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the transformed document, or `null` when it cannot be produced, with the findings.
+   * @throws DomainException for a deliberate failure, such as a missing spec.
+   * @remarks
+   * - No ignore rule is reported as stale: the SDK model and the target checks never run, so the
+   *   findings a rule is about were not all looked for.
+   * - A run with no document fails whatever `--fail-on` says, as a build that writes nothing does
+   *   (ruling G45).
+   */
+  async transformSpec(request: IBuildRequest): Promise<ISpecOutcome> {
+    const run = this.createRun(request, BuildStage.loadSpec);
     try {
-      return await this.runStages(request, lastStage, collector);
+      const sources = await this.parts.buildSourceService.loadSources(request, run);
+      const document = sources?.modelSource.spec.bundledDocument ?? null;
+      return this.parts.buildOutcomeService.toSpecOutcome(request, run, document);
     } catch (error) {
       if (error instanceof PipelineStoppedException) {
-        return this.toStoppedOutcome(error, collector);
+        const { diagnostics, isFailing } = this.parts.buildOutcomeService.toStoppedOutcome(
+          error,
+          run,
+        );
+        return { diagnostics, document: null, isFailing };
       }
       if (error instanceof DomainException) {
-        return this.toOutcome(request, collector, { ...noTargets, error });
+        this.parts.workspaceRelativePathService.applyRelativePaths(error, run.pathScope);
       }
       throw error;
     }
   }
 
   /**
-   * Stages 1 to 9.
+   * A run's starting state: an empty collector, no ignore rules yet, and the start directory as
+   * the path scope until discovery finds the workspace.
    */
-  private async runStages(
-    request: IBuildRequest,
-    lastStage: BuildStage,
-    collector: DiagnosticCollector,
-  ): Promise<IBuildOutcome> {
-    const sources = this.loadSources(request, collector);
-    if (sources === null) {
-      const outcome = this.toOutcome(request, collector, noTargets);
-      // A build that stops before the SDK model writes nothing: a failed build step (F42), so
-      // `--fail-on never` cannot turn it into a success (ruling G45).
-      return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
-    }
-    const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
-    if (lastStage === BuildStage.buildSdkModel) {
-      return this.toOutcome(request, collector, noTargets);
-    }
-    const targetsOutcome = await this.parts.targetBuildService.buildTargets(
-      {
-        model,
-        config: sources.modelSource.config,
-        spec: sources.modelSource.spec,
-        enabledTargets: sources.enabledTargets,
-        targetOutputPaths: sources.workspace.targetOutputPaths,
-      },
-      collector,
-    );
-    return this.toOutcome(request, collector, targetsOutcome);
-  }
-
-  /**
-   * Stages 1 to 7: discover, load and validate the config, resolve editions, load the spec, report
-   * unhonoured keys and stop on a Fatal.
-   *
-   * @returns the validated inputs, or `null` when the config or the spec is invalid.
-   */
-  private loadSources(
-    request: IBuildRequest,
-    collector: DiagnosticCollector,
-  ): IBuildSources | null {
-    const { configModule } = this.parts;
-    const workspace = configModule.workspaceDiscoveryService.discover(
-      request.startDirectory,
-      request.configOverride,
-      request.specOverrides,
-    );
-    const configDocument = configModule.configLoaderService.load(workspace.configPath);
-    const config = configModule.configValidationService.validate(configDocument, collector);
-    const editions =
-      config === null
-        ? null
-        : configModule.editionService.resolve(config, collector, configDocument.positions);
-    const spec = this.loadSpec(workspace, collector);
-    this.reportUnhonouredKeys(configDocument, config, editions, collector);
-    this.stopOnFatal(collector);
-    if (config === null || spec === null) {
-      return null;
-    }
+  private createRun(request: IBuildRequest, lastStage: BuildStage): IBuildRun {
     return {
-      workspace,
-      enabledTargets: this.listEnabledTargets(config),
-      modelSource: { spec, configDocument, config },
+      collector: this.parts.diagnosticsModule.createCollector(),
+      suppressionRules: [],
+      lastStage,
+      pathScope: this.parts.workspaceRelativePathService.createStartScope(request.startDirectory),
+      inputPaths: [],
+      areInputPathsComplete: false,
     };
   }
 
   /**
-   * Stage 5: loads the one spec M0 supports.
-   *
-   * @throws SpecFileNotFoundException when discovery found no spec.
-   * @throws MultipleSpecsNotYetSupportedException when several were given.
+   * Runs the stages up to the run's last one with one collector, and converts a deliberate stop to
+   * an outcome.
    */
-  private loadSpec(workspace: IWorkspace, collector: DiagnosticCollector): ISpecDocument | null {
-    const [specPath, ...otherSpecPaths] = workspace.specPaths;
-    if (specPath === undefined) {
-      throw new SpecFileNotFoundException(workspace.rootDirectory);
+  private async run(request: IBuildRequest, run: IBuildRun): Promise<IBuildOutcome> {
+    try {
+      return await this.runStages(request, run);
+    } catch (error) {
+      if (error instanceof PipelineStoppedException) {
+        return this.parts.buildOutcomeService.toStoppedOutcome(error, run);
+      }
+      if (error instanceof DomainException) {
+        return this.parts.buildOutcomeService.toOutcome(
+          request,
+          run,
+          { ...noTargetsOutcome, error },
+          false,
+        );
+      }
+      throw error;
     }
-    if (otherSpecPaths.length > 0) {
-      throw new MultipleSpecsNotYetSupportedException(workspace.specPaths);
-    }
-    return this.parts.openapiModule.specLoaderService.load(specPath, collector);
   }
 
   /**
-   * Stage 6: reports every unhonoured key and every edition switch that is on. It needs the
-   * validated config to know which targets are generated; an invalid config is already a failing
-   * run, so its keys are not reported a second time.
-   *
-   * @remarks
-   * Both reports judge severity by the same generated targets, decided once by the unhonoured-key
-   * report (R16), so a skipped target's keys and its edition switches agree (G51).
+   * Stages 1 to 9. Right after the SDK model, in `lint` and `build` alike, each generated target's
+   * writer reports the shapes it cannot write yet (design §3C).
    */
-  private reportUnhonouredKeys(
-    configDocument: IConfigDocument,
-    config: IStainlessConfig | null,
-    editions: IResolvedEditions | null,
-    collector: DiagnosticCollector,
-  ): void {
-    if (config === null || editions === null) {
-      return;
+  private async runStages(request: IBuildRequest, run: IBuildRun): Promise<IBuildOutcome> {
+    const { collector, lastStage } = run;
+    const sources = await this.parts.buildSourceService.loadSources(request, run);
+    if (sources === null) {
+      const outcome = this.parts.buildOutcomeService.toOutcome(
+        request,
+        run,
+        noTargetsOutcome,
+        false,
+      );
+      // A build that stops before the SDK model writes nothing: a failed build step (F42), so
+      // `--fail-on never` cannot turn it into a success (ruling G45).
+      return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
     }
-    const { editionService, unhonouredKeyReportService } = this.parts.configModule;
-    const { shippedTargets } = this.parts;
-    const enabledTargets = this.listEnabledTargets(config);
-    unhonouredKeyReportService.report(configDocument, enabledTargets, shippedTargets, collector);
-    editionService.reportUnhonouredSwitches(
+    const { targetBuildService } = this.parts;
+    const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
+    const blockedTargets = targetBuildService.reportUnwritableShapes(model, sources, collector);
+    if (lastStage === BuildStage.buildSdkModel) {
+      return this.parts.buildOutcomeService.toOutcome(request, run, noTargetsOutcome, true);
+    }
+    const targetsOutcome = await targetBuildService.buildTargets(
       {
-        config,
-        editions,
-        positions: configDocument.positions,
-        generatedTargets: unhonouredKeyReportService.listGeneratedTargets(
-          enabledTargets,
-          shippedTargets,
-        ),
+        model,
+        spec: sources.modelSource.spec,
+        enabledTargets: sources.enabledTargets,
+        blockedTargets,
+        targetOutputPaths: sources.workspace.targetOutputPaths,
+        isTestStepSkipped: request.isTestStepSkipped,
       },
       collector,
     );
-  }
-
-  /**
-   * The targets listed under `targets` without `skip: true` (D21), shipped or not.
-   *
-   * @remarks
-   * - `skip` is typed, and so honoured, only on `targets.typescript` in M0: the config interfaces
-   *   model exactly the keys that are honoured. Any other target's `skip` is reported by the
-   *   unhonoured-key report instead, and that target has no writer to skip anyway.
-   * - Key order is the YAML source order, which the parser preserves, so it is the same on every
-   *   run. It decides only the wording of a finding, never what is written; targets are written in
-   *   registry order.
-   */
-  private listEnabledTargets(config: IStainlessConfig): readonly string[] {
-    const skippedTargets = config.targets?.typescript?.skip === true ? [typescriptTarget] : [];
-    return Object.keys(config.targets ?? {}).filter((target) => !skippedTargets.includes(target));
-  }
-
-  /**
-   * Stage 7: a Fatal recorded without a throw still stops the run before the SDK model is built.
-   *
-   * @throws PipelineStoppedException carrying the first Fatal.
-   */
-  private stopOnFatal(collector: DiagnosticCollector): void {
-    const fatal = collector
-      .list()
-      .find((diagnostic) => diagnostic.severity === DiagnosticSeverity.fatal);
-    if (fatal !== undefined) {
-      throw new PipelineStoppedException(fatal);
-    }
-  }
-
-  /**
-   * The outcome of a run that was not stopped by a Fatal: failing at the threshold, on a failed
-   * step, or on a deliberate failure.
-   */
-  private toOutcome(
-    request: IBuildRequest,
-    collector: DiagnosticCollector,
-    targetsOutcome: ITargetsOutcome,
-  ): IBuildOutcome {
-    const diagnostics = collector.list();
-    const isFailing =
-      this.parts.diagnosticsModule.failOnPolicyService.isFailing(diagnostics, request.failOn) ||
-      targetsOutcome.failedTargets.length > 0 ||
-      targetsOutcome.error !== null;
-    return { diagnostics, ...targetsOutcome, isFailing };
-  }
-
-  /**
-   * The outcome of a run a Fatal stopped: always failing, with nothing written.
-   *
-   * @remarks
-   * Some stages record the Fatal in the collector before throwing and some (discovery) do not, so it
-   * is added only when it is not already there. The Fatal is a diagnostic, not an `error`: the
-   * exit code is `1`, the same as any failing run.
-   */
-  private toStoppedOutcome(
-    stop: PipelineStoppedException,
-    collector: DiagnosticCollector,
-  ): IBuildOutcome {
-    if (!collector.list().includes(stop.diagnostic)) {
-      collector.add(stop.diagnostic);
-    }
-    return { diagnostics: collector.list(), ...noTargets, isFailing: true };
+    return this.parts.buildOutcomeService.toOutcome(request, run, targetsOutcome, true);
   }
 }

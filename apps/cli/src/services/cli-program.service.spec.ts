@@ -1,5 +1,4 @@
 import { spawn } from 'node:child_process';
-import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,21 +9,26 @@ import {
   EnvService,
   type IBuildOutcome,
   type IBuildRequest,
+  type ISpecOutcome,
   type IStainlexCore,
   MissingOutputPathException,
 } from '@stainlex/core';
 import {
-  createDiagnosticsModule,
   DiagnosticSeverity,
   FailOnThreshold,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
+import { Ajv } from 'ajv';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
-import type { IHostProcess } from '../interfaces/i-host-process.js';
+import { cliResultSchema } from '../schemas/cli-result.schema.js';
 import { CliProgramService } from './cli-program.service.js';
-import { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import {
+  CapturingReporter,
+  FakeHostProcess,
+  uncalledWorkspaceMethods,
+} from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
 
 /**
@@ -102,34 +106,6 @@ async function runHangingCheck(
   return { ...passingOutcome, failedTargets: ['typescript'], isFailing: true };
 }
 
-/** The Node process as the CLI sees it, minus the real exit: exit codes are recorded instead. */
-class FakeHostProcess extends EventEmitter implements IHostProcess {
-  readonly exitCodes: number[] = [];
-
-  exit(code: number): void {
-    this.exitCodes.push(code);
-  }
-}
-
-/** A reporter that keeps what it would print, so a spec can read it. */
-class CapturingReporter extends DiagnosticsReporterService {
-  stdout = '';
-
-  stderr = '';
-
-  constructor() {
-    super(createDiagnosticsModule().diagnosticJsonService);
-  }
-
-  override writeOut(text: string): void {
-    this.stdout += text;
-  }
-
-  override writeErr(text: string): void {
-    this.stderr += text;
-  }
-}
-
 /** One CLI run: its exit code, what it printed, and what the pipeline was asked. */
 interface ICliRunResult {
   exitCode: ExitCode;
@@ -142,6 +118,15 @@ const passingOutcome: IBuildOutcome = {
   writtenTargets: [],
   failedTargets: [],
   error: null,
+  isFailing: false,
+};
+
+/** What the fake pipeline gives as its config schema. */
+const fakeConfigSchema = { title: 'stainless.yml', type: 'object' };
+
+const passingSpecOutcome: ISpecOutcome = {
+  diagnostics: [],
+  document: { openapi: '3.0.3', paths: {} },
   isFailing: false,
 };
 
@@ -166,8 +151,14 @@ async function runCli(
     version: '9.9.9',
     build: recordAndRun,
     lint: recordAndRun,
+    transformSpec: (request) => {
+      requests.push(request);
+      return Promise.resolve(passingSpecOutcome);
+    },
+    configSchema: fakeConfigSchema,
     stop: () => Promise.resolve(),
     kill: () => undefined,
+    ...uncalledWorkspaceMethods,
   };
   const reporter = new CapturingReporter();
   const exitCode = await new CliProgramService(
@@ -197,9 +188,132 @@ describe('CliProgramService', () => {
         startDirectory: '/work',
         configOverride: 'c.yml',
         specOverrides: ['a.yml'],
+        isVerbose: false,
+        allowRemoteRefs: false,
         failOn: FailOnThreshold.warning,
+        isTestStepSkipped: false,
       },
     ]);
+  });
+
+  it.each([
+    ['build --skip-tests', ['build', '--skip-tests'], true],
+    ['build alone', ['build'], false],
+    ['lint', ['lint'], false],
+  ])(
+    'passes isTestStepSkipped to the pipeline: %s',
+    async (_name, args: string[], expectedIsTestStepSkipped) => {
+      const { requests } = await runCli(args);
+
+      expect(requests).toEqual([
+        expect.objectContaining({ isTestStepSkipped: expectedIsTestStepSkipped }),
+      ]);
+    },
+  );
+
+  it('passes every --spec in order, --verbose and --allow-remote-refs to the pipeline', async () => {
+    const { exitCode, requests } = await runCli([
+      'lint',
+      '--spec',
+      'a.yml',
+      '--verbose',
+      '--spec',
+      'b.yml',
+      '--allow-remote-refs',
+    ]);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([
+      expect.objectContaining({
+        specOverrides: ['a.yml', 'b.yml'],
+        isVerbose: true,
+        allowRemoteRefs: true,
+      }),
+    ]);
+  });
+
+  it.each([
+    ['a failing run', { ...passingOutcome, isFailing: true }, ExitCode.failed, true],
+    ['a passing run', passingOutcome, ExitCode.success, false],
+    [
+      'a deliberate usage failure',
+      { ...passingOutcome, error: new MissingOutputPathException('typescript'), isFailing: true },
+      ExitCode.usage,
+      false,
+    ],
+  ])(
+    'isFailing is true exactly when the exit code is 1: %s',
+    async (_name, outcome: IBuildOutcome, expectedExitCode, expectedIsFailing) => {
+      const { exitCode, reporter } = await runCli(['build', '--format', 'json'], () =>
+        Promise.resolve(outcome),
+      );
+
+      expect(exitCode).toBe(expectedExitCode);
+      expect(JSON.parse(reporter.stdout)).toMatchObject({
+        schemaVersion: 1,
+        isFailing: expectedIsFailing,
+      });
+    },
+  );
+
+  it('schema prints the config schema, and schema --result the result schema, as two-space JSON with a final LF', async () => {
+    const config = await runCli(['schema']);
+    const result = await runCli(['schema', '--result']);
+
+    expect(config.exitCode).toBe(ExitCode.success);
+    expect(config.reporter.stdout).toBe(`${JSON.stringify(fakeConfigSchema, null, 2)}\n`);
+    expect(result.exitCode).toBe(ExitCode.success);
+    expect(result.reporter.stdout).toBe(`${JSON.stringify(cliResultSchema, null, 2)}\n`);
+  });
+
+  it('spec --transformed prints the document as JSON under --format json, and the diagnostics on stderr', async () => {
+    const { exitCode, reporter, requests } = await runCli([
+      'spec',
+      '--transformed',
+      '--format',
+      'json',
+      '--spec',
+      'a.yml',
+    ]);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([expect.objectContaining({ specOverrides: ['a.yml'] })]);
+    expect(reporter.stdout).toBe(`${JSON.stringify(passingSpecOutcome.document, null, 2)}\n`);
+    expect(reporter.stderr).toBe('[]\n');
+  });
+
+  it.each([
+    [
+      'a deliberate failure in error',
+      { ...passingOutcome, error: new MissingOutputPathException('typescript'), isFailing: true },
+    ],
+    [
+      'a written target',
+      {
+        ...passingOutcome,
+        writtenTargets: [{ target: 'typescript', outputPath: 'out/typescript', fileCount: 3 }],
+      },
+    ],
+  ])(
+    'the result validates against the result schema with %s',
+    async (_name, outcome: IBuildOutcome) => {
+      const validate = new Ajv({ allErrors: true }).compile(cliResultSchema);
+      const { reporter } = await runCli(['build', '--format', 'json'], () =>
+        Promise.resolve(outcome),
+      );
+
+      const isValid = validate(JSON.parse(reporter.stdout));
+
+      expect(validate.errors ?? []).toEqual([]);
+      expect(isValid).toBe(true);
+    },
+  );
+
+  it('spec without --transformed is invalid usage', async () => {
+    const { exitCode, requests } = await runCli(['spec']);
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(requests).toEqual([]);
   });
 
   it('exits 1 when the outcome is failing, and prints the diagnostics as JSON', async () => {
@@ -310,6 +424,8 @@ describe('CliProgramService', () => {
     expect(json.reporter.stderr).toBe('');
     const report: unknown = JSON.parse(json.reporter.stdout);
     expect(report).toEqual({
+      schemaVersion: 1,
+      isFailing: false,
       diagnostics: [expect.objectContaining({ code: 'Config/UndocumentedKey' })],
       writtenTargets: [],
       failedTargets: [],
@@ -324,7 +440,7 @@ describe('CliProgramService', () => {
     expect(pretty.reporter.stderr).toContain('error: The typescript target has no output path.');
   });
 
-  it('says a target whose checks failed was not written, and exits 1', async () => {
+  it('says a failed target was not written, naming both causes, and exits 1', async () => {
     const outcome: IBuildOutcome = {
       ...passingOutcome,
       failedTargets: ['typescript'],
@@ -337,7 +453,7 @@ describe('CliProgramService', () => {
 
     expect(exitCode).toBe(ExitCode.failed);
     expect(reporter.stdout).toContain(
-      'Did not write typescript: its lint or test step failed, so its output path is unchanged.',
+      'Did not write typescript: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.',
     );
   });
 
@@ -376,10 +492,13 @@ describe('CliProgramService', () => {
         version: '9.9.9',
         build: hangingBuild,
         lint: hangingBuild,
+        transformSpec: () => Promise.resolve(passingSpecOutcome),
+        configSchema: {},
         stop: () => childProcessService.stopAll(),
         kill: () => {
           childProcessService.killAllNow();
         },
+        ...uncalledWorkspaceMethods,
       };
 
       const running = new CliProgramService(
@@ -418,11 +537,14 @@ describe('CliProgramService', () => {
         version: '9.9.9',
         build: hangingBuild,
         lint: hangingBuild,
+        transformSpec: () => Promise.resolve(passingSpecOutcome),
+        configSchema: {},
         stop: () => childProcessService.stopAll(),
         kill: () => {
           childProcessService.killAllNow();
           mockServerStandIn.kill('SIGKILL');
         },
+        ...uncalledWorkspaceMethods,
       };
 
       const running = new CliProgramService(

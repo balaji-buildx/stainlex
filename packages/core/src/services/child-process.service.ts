@@ -61,6 +61,8 @@ export class ChildProcessService {
       stdout: '',
       stderr: '',
       output: '',
+      outputHead: '',
+      outputChars: 0,
       isOutputCut: false,
     };
     if (this.isStopping) {
@@ -93,7 +95,8 @@ export class ChildProcessService {
   }
 
   /**
-   * Keeps the tail of each stream in `outcome` as the child writes, decoding UTF-8 in the stream so
+   * Keeps the tail of each stream, and the head and tail of their combination, in `outcome` as the
+   * child writes, decoding UTF-8 in the stream so
    * a character split across chunks arrives whole.
    */
   private captureOutputTails(
@@ -114,7 +117,8 @@ export class ChildProcessService {
   }
 
   /**
-   * Adds a chunk to the combined output's tail, and records whether anything was dropped.
+   * Adds a chunk to the combined output's head and tail, counts it, and records whether anything
+   * was dropped.
    *
    * @param outcome - the outcome being filled.
    * @param chunk - what the child just wrote, decoded.
@@ -122,6 +126,8 @@ export class ChildProcessService {
    */
   private appendOutput(outcome: IChildProcessOutcome, chunk: string, limitChars: number): void {
     const combined = outcome.output + chunk;
+    outcome.outputHead = (outcome.outputHead + chunk).slice(0, limitChars);
+    outcome.outputChars += chunk.length;
     outcome.output = this.keepTail(combined, limitChars);
     outcome.isOutputCut = outcome.isOutputCut || outcome.output.length < combined.length;
   }

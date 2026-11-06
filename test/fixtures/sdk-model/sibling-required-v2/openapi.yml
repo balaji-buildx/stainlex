@@ -1,0 +1,46 @@
+openapi: 3.0.3
+info: { title: Sibling required API, version: 1.0.0 }
+paths:
+  /posts:
+    post:
+      operationId: createPosts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [posts, target]
+              properties:
+                posts:
+                  type: array
+                  items: { $ref: '#/components/schemas/CreatePost' }
+                target: { $ref: '#/components/schemas/Target' }
+      responses:
+        '204': { description: Done. }
+components:
+  schemas:
+    CreatePost:
+      allOf:
+        - $ref: '#/components/schemas/Post'
+      required: [title]
+    Post:
+      type: object
+      properties:
+        title: { type: string }
+        note: { type: string }
+    Target:
+      oneOf:
+        - $ref: '#/components/schemas/ByHost'
+        - $ref: '#/components/schemas/ByUrl'
+      required: [url]
+    ByHost:
+      type: object
+      required: [host]
+      properties:
+        host: { type: string }
+    ByUrl:
+      type: object
+      properties:
+        url: { type: string }
+        label: { type: string }

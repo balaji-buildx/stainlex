@@ -1,0 +1,226 @@
+# Endpoint accounting (F6 acceptance 2): 40 operations, 20 paths with a get and a post each.
+openapi: 3.0.3
+info:
+  title: Endpoint accounting API
+  version: 1.0.0
+paths:
+  /things01:
+    get:
+      operationId: listThings01
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing01
+      responses:
+        '204':
+          description: Created.
+  /things02:
+    get:
+      operationId: listThings02
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing02
+      responses:
+        '204':
+          description: Created.
+  /things03:
+    get:
+      operationId: listThings03
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing03
+      responses:
+        '204':
+          description: Created.
+  /things04:
+    get:
+      operationId: listThings04
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing04
+      responses:
+        '204':
+          description: Created.
+  /things05:
+    get:
+      operationId: listThings05
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing05
+      responses:
+        '204':
+          description: Created.
+  /things06:
+    get:
+      operationId: listThings06
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing06
+      responses:
+        '204':
+          description: Created.
+  /things07:
+    get:
+      operationId: listThings07
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing07
+      responses:
+        '204':
+          description: Created.
+  /things08:
+    get:
+      operationId: listThings08
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing08
+      responses:
+        '204':
+          description: Created.
+  /things09:
+    get:
+      operationId: listThings09
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing09
+      responses:
+        '204':
+          description: Created.
+  /things10:
+    get:
+      operationId: listThings10
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing10
+      responses:
+        '204':
+          description: Created.
+  /things11:
+    get:
+      operationId: listThings11
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing11
+      responses:
+        '204':
+          description: Created.
+  /things12:
+    get:
+      operationId: listThings12
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing12
+      responses:
+        '204':
+          description: Created.
+  /things13:
+    get:
+      operationId: listThings13
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing13
+      responses:
+        '204':
+          description: Created.
+  /things14:
+    get:
+      operationId: listThings14
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing14
+      responses:
+        '204':
+          description: Created.
+  /things15:
+    get:
+      operationId: listThings15
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing15
+      responses:
+        '204':
+          description: Created.
+  /things16:
+    get:
+      operationId: listThings16
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing16
+      responses:
+        '204':
+          description: Created.
+  /things17:
+    get:
+      operationId: listThings17
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing17
+      responses:
+        '204':
+          description: Created.
+  /things18:
+    get:
+      operationId: listThings18
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing18
+      responses:
+        '204':
+          description: Created.
+  /things19:
+    get:
+      operationId: listThings19
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing19
+      responses:
+        '204':
+          description: Created.
+  /things20:
+    get:
+      operationId: listThings20
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createThing20
+      responses:
+        '204':
+          description: Created.

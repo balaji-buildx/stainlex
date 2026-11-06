@@ -1,0 +1,18 @@
+openapi: 3.0.3
+info:
+  title: Sibling API
+  version: 1.0.0
+paths:
+  /things:
+    get:
+      responses:
+        '200':
+          description: A thing.
+          content:
+            application/json:
+              schema:
+                $ref: './sibling-thing.yaml#/Thing'
+components:
+  schemas:
+    Error:
+      type: string

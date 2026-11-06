@@ -1,4 +1,13 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +17,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from './core.module.js';
 import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
-import { SpecFileNotFoundException } from './exceptions/spec-file-not-found.exception.js';
+import { SpecFileNotFoundException } from '@stainlex/config';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
+import { replaceOnce } from '../../../test/support/replace-once.mjs';
 
 const fixtureDirectory = fileURLToPath(new URL('../../../test/fixtures/acme/m0/', import.meta.url));
 
@@ -45,7 +55,15 @@ describe('createStainlexCore', () => {
     cpSync(fixtureDirectory, directory, { recursive: true });
     const path = join(directory, file);
     writeFileSync(path, edit(readFileSync(path, 'utf8')));
-    return { startDirectory: directory, configOverride: null, specOverrides: [], failOn };
+    return {
+      startDirectory: directory,
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      allowRemoteRefs: false,
+      failOn,
+      isTestStepSkipped: false,
+    };
   }
 
   /** Where the fixture's workspace file sends the TypeScript output. */
@@ -69,26 +87,103 @@ describe('createStainlexCore', () => {
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
 
-  it('lint under edition 2026-05-06 reports every switch it turns on as Config/NotYetHonoured', async () => {
+  it('lint under edition 2026-05-06 reports each unhonoured switch as Config/NotYetHonoured and the V2 normalizer as Config/NormalizerV2Unverified', async () => {
     const request = prepareFixture('stainless.yml', (text) => `edition: 2026-05-06\n${text}`);
+    const switchCodes = ['Config/NotYetHonoured', 'Config/NormalizerV2Unverified'];
 
     const outcome = await core.lint(request);
 
     expect(
       outcome.diagnostics
-        .filter((diagnostic) => diagnostic.code === 'Config/NotYetHonoured')
-        .map((diagnostic) => [diagnostic.severity, diagnostic.message.slice(0, 22)]),
+        .filter((diagnostic) => switchCodes.includes(diagnostic.code))
+        .map((diagnostic) => [
+          diagnostic.code,
+          diagnostic.severity,
+          diagnostic.message.slice(0, 22),
+        ]),
     ).toEqual([
-      ['error', 'Per-endpoint security,'],
-      ['error', 'Union variant names th'],
-      ['error', 'The V2 normalizer, whi'],
+      ['Config/NotYetHonoured', 'error', 'Per-endpoint security,'],
+      ['Config/NormalizerV2Unverified', 'warning', 'The V2 normalizer, whi'],
     ]);
     expect(outcome.isFailing).toBe(true);
   });
 
+  /**
+   * Moves the fixture's workspace file to `.stainlex/workspace.json`, the only place a
+   * `generator_version` is read from, and pins it.
+   */
+  function pinGeneratorVersion(request: IBuildRequest, version: string): void {
+    const stainlessDirectory = join(request.startDirectory, '.stainless');
+    const workspaceText = readFileSync(join(stainlessDirectory, 'workspace.json'), 'utf8');
+    rmSync(stainlessDirectory, { recursive: true });
+    mkdirSync(join(request.startDirectory, '.stainlex'));
+    writeFileSync(
+      join(request.startDirectory, '.stainlex/workspace.json'),
+      replaceOnce(
+        workspaceText,
+        '{"openapi_spec"',
+        `{"generator_version":"${version}","openapi_spec"`,
+      ),
+    );
+  }
+
+  it('f3-acceptance-4: a workspace pinned to 0.0.0-other stops build before any file is written', async () => {
+    const request = prepareFixture('stainless.yml', (text) => text);
+    pinGeneratorVersion(request, '0.0.0-other');
+
+    const outcome = await core.build({ ...request, failOn: FailOnThreshold.never });
+
+    expect(
+      outcome.diagnostics.filter(
+        (diagnostic) => diagnostic.code === 'Config/GeneratorVersionMismatch',
+      ),
+    ).toMatchObject([
+      {
+        severity: 'error',
+        location: { config: { file: '.stainlex/workspace.json', keyPath: 'generator_version' } },
+      },
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('0.0.0-other');
+    expect(outcome.diagnostics[0]?.message).toContain(core.version);
+    expect(outcome).toMatchObject({ writtenTargets: [], failedTargets: [], isFailing: true });
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('a workspace pinned to the running version raises nothing', async () => {
+    const request = prepareFixture('stainless.yml', (text) => text);
+    pinGeneratorVersion(request, core.version);
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Endpoint/NotConfigured',
+    ]);
+  });
+
+  it('with isVerbose, Config/EditionsResolved names 2026-01-30 and perEndpointSecurity', async () => {
+    const request = prepareFixture(
+      'stainless.yml',
+      (text) => `edition: 2026-01-30
+${text}`,
+    );
+
+    const quiet = await core.lint(request);
+    const verbose = await core.lint({ ...request, isVerbose: true });
+
+    expect(quiet.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
+      'Config/EditionsResolved',
+    );
+    const resolved = verbose.diagnostics.find(
+      (diagnostic) => diagnostic.code === 'Config/EditionsResolved',
+    );
+    expect(resolved?.message).toContain('2026-01-30');
+    expect(resolved?.message).toContain('perEndpointSecurity');
+  });
+
   it('lint reports a skipped target edition switch as a Note, like the skipped key, and passes', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace(
+      replaceOnce(
+        text,
         'typescript: { package_name: acme }',
         'typescript: { package_name: acme, skip: true, edition: typescript.2025-10-10 }',
       ),
@@ -107,9 +202,91 @@ describe('createStainlexCore', () => {
     expect(outcome.isFailing).toBe(false);
   });
 
+  /** Appends a `diagnostics.ignored` section, given as the YAML lines under `ignored:`. */
+  function withIgnored(ignoredYaml: string, failOn?: FailOnThreshold): IBuildRequest {
+    return prepareFixture(
+      'stainless.yml',
+      (text) => `${text}diagnostics:\n  ignored:\n${ignoredYaml}`,
+      failOn,
+    );
+  }
+
+  it('lint omits what diagnostics.ignored suppresses, and the exit follows the rest', async () => {
+    const request = withIgnored('    Endpoint/NotConfigured: true\n', FailOnThreshold.note);
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics).toEqual([]);
+    expect(outcome.isFailing).toBe(false);
+  });
+
+  it('a plain-string entry "get /internal/health" suppresses Endpoint/NotConfigured at that operation', async () => {
+    const request = withIgnored('    Endpoint/NotConfigured:\n      - get /internal/health\n');
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics).toEqual([]);
+  });
+
+  it('f4-acceptance-2: a location entry that matches nothing yields one Config/UnusedIgnore naming the entry', async () => {
+    const request = withIgnored(
+      '    Endpoint/NotConfigured:\n      - { location: get /gone, reason: removed }\n',
+    );
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.severity])).toEqual(
+      [
+        ['Endpoint/NotConfigured', 'note'],
+        ['Config/UnusedIgnore', 'note'],
+      ],
+    );
+    expect(outcome.diagnostics[1]?.message).toContain('/paths/~1gone/get');
+  });
+
+  it('f4-acceptance-5: ignoring OpenAPISpecFatalError is Config/FatalNotSuppressible, and the Fatal still stops the run', async () => {
+    const request = prepareFixture('openapi.yml', () => 'openapi: [unclosed\n');
+    const configPath = join(request.startDirectory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      `${readFileSync(configPath, 'utf8')}diagnostics:\n  ignored:\n    OpenAPISpecFatalError: true\n`,
+    );
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
+      expect.arrayContaining(['Config/FatalNotSuppressible', 'OpenAPISpecFatalError']),
+    );
+    expect(outcome.isFailing).toBe(true);
+  });
+
+  it('lint never reports an ignore of TestCommandError as unused', async () => {
+    const request = withIgnored('    TestCommandError: true\n');
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Endpoint/NotConfigured',
+    ]);
+  });
+
+  it('reports no stale ignore when the config is invalid', async () => {
+    const request = prepareFixture(
+      'stainless.yml',
+      (text) =>
+        `${replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }')}diagnostics:\n  ignored:\n    Model/Recommended: true\n`,
+    );
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
+      'Config/UnusedIgnore',
+    );
+  });
+
   it('stops before the SDK model on an invalid config: failing, nothing written', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+      replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
     );
 
     const outcome = await core.build(request);
@@ -125,7 +302,7 @@ describe('createStainlexCore', () => {
     const request = prepareFixture(
       'stainless.yml',
       (text) =>
-        text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+        replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
       FailOnThreshold.never,
     );
 
@@ -138,7 +315,7 @@ describe('createStainlexCore', () => {
   it('fails a build on a spec that is not valid OpenAPI even with --fail-on never', async () => {
     const request = prepareFixture(
       'openapi.yml',
-      (text) => text.replace('title: Acme API', 'title: [Acme API]'),
+      (text) => replaceOnce(text, 'title: Acme API', 'title: [Acme API]'),
       FailOnThreshold.never,
     );
 
@@ -152,7 +329,7 @@ describe('createStainlexCore', () => {
     const request = prepareFixture(
       'stainless.yml',
       (text) =>
-        text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+        replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
       FailOnThreshold.never,
     );
 
@@ -162,6 +339,44 @@ describe('createStainlexCore', () => {
       'Config/SchemaViolation',
     );
     expect(outcome.isFailing).toBe(false);
+  });
+
+  it('transformSpec gives no document and fails, even with --fail-on never, on an invalid config or a Fatal', async () => {
+    const invalidConfig = prepareFixture(
+      'stainless.yml',
+      (text) =>
+        replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+      FailOnThreshold.never,
+    );
+    const fatal = prepareFixture(
+      'openapi.yml',
+      () => 'openapi: [unclosed\n',
+      FailOnThreshold.never,
+    );
+
+    const invalidConfigOutcome = await core.transformSpec(invalidConfig);
+    const fatalOutcome = await core.transformSpec(fatal);
+
+    expect(invalidConfigOutcome).toMatchObject({ document: null, isFailing: true });
+    expect(invalidConfigOutcome.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      'Config/SchemaViolation',
+    );
+    expect(fatalOutcome).toMatchObject({ document: null, isFailing: true });
+    expect(fatalOutcome.diagnostics.map((diagnostic) => diagnostic.severity)).toContain('fatal');
+  });
+
+  it('transformSpec reports no ignore of an SDK-model code as unused', async () => {
+    const request = prepareFixture(
+      'stainless.yml',
+      (text) => `${text}diagnostics:\n  ignored:\n    Endpoint/NotConfigured: true\n`,
+    );
+
+    const outcome = await core.transformSpec(request);
+
+    expect(outcome.document).toMatchObject({ openapi: '3.0.3' });
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
+      'Config/UnusedIgnore',
+    );
   });
 
   it('turns a Fatal into a failing outcome holding it, with nothing written', async () => {
@@ -205,7 +420,7 @@ describe('createStainlexCore', () => {
   it("returns a missing spec as the outcome's error, with the config findings kept", async () => {
     // A finding of stage 3 (validation), which runs before the spec is looked for in stage 5.
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace('typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
+      replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { package_name: 5 }'),
     );
     rmSync(join(request.startDirectory, '.stainless'), { recursive: true });
     rmSync(join(request.startDirectory, 'openapi.yml'));
@@ -219,9 +434,49 @@ describe('createStainlexCore', () => {
     expect(outcome.isFailing).toBe(true);
   });
 
+  it.each([
+    ['build', 'a workspace file with a trailing comma', '.stainless/workspace.json', 3],
+    ['lint', 'a workspace file with a trailing comma', '.stainless/workspace.json', 3],
+  ] as const)(
+    '%s ends with the located UserGeneratedFatalError for %s, failing and writing nothing',
+    async (command, _label, file, line) => {
+      const request = prepareFixture(file, () => '{\n  "openapi_spec": "../openapi.yml",\n}\n');
+
+      const outcome = await core[command](request);
+
+      expect(outcome.diagnostics).toHaveLength(1);
+      expect(outcome.diagnostics[0]).toMatchObject({
+        code: 'UserGeneratedFatalError',
+        severity: 'fatal',
+        location: { spec: null, config: { file, line } },
+      });
+      expect(outcome).toMatchObject({
+        writtenTargets: [],
+        failedTargets: [],
+        error: null,
+        isFailing: true,
+      });
+      expect(existsSync(outputPathOf(request))).toBe(false);
+    },
+  );
+
+  it('ends with a located UserGeneratedFatalError for an unclosed flow map in the config', async () => {
+    const request = prepareFixture('stainless.yml', () => 'organization: {name: acme\nname: x\n');
+
+    const outcome = await core.build(request);
+
+    expect(outcome.diagnostics).toHaveLength(1);
+    expect(outcome.diagnostics[0]).toMatchObject({
+      code: 'UserGeneratedFatalError',
+      location: { config: { line: 2 } },
+    });
+    expect(outcome).toMatchObject({ writtenTargets: [], error: null, isFailing: true });
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
   it('writes nothing for a target with skip: true', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
-      text.replace('typescript: { package_name: acme }', 'typescript: { skip: true }'),
+      replaceOnce(text, 'typescript: { package_name: acme }', 'typescript: { skip: true }'),
     );
 
     const outcome = await core.build(request);
@@ -234,6 +489,27 @@ describe('createStainlexCore', () => {
       failedTargets: [],
       error: null,
       isFailing: false,
+    });
+    expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('stops a build on duplicate operations across --spec roots: every duplicate reported, nothing written', async () => {
+    const request = prepareFixture('stainless.yml', (text) => text);
+    copyFileSync(
+      join(request.startDirectory, 'openapi.yml'),
+      join(request.startDirectory, 'second.yml'),
+    );
+
+    const outcome = await core.build({ ...request, specOverrides: ['openapi.yml', 'second.yml'] });
+
+    const codes = outcome.diagnostics.map((diagnostic) => diagnostic.code);
+    expect(codes.length).toBeGreaterThan(1);
+    expect(new Set(codes)).toEqual(new Set(['OAS/DuplicateOperation']));
+    expect(outcome).toMatchObject({
+      writtenTargets: [],
+      failedTargets: [],
+      error: null,
+      isFailing: true,
     });
     expect(existsSync(outputPathOf(request))).toBe(false);
   });

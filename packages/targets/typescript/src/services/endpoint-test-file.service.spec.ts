@@ -3,12 +3,14 @@ import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule } from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import {
   createSdkModelModule,
   HttpMethod,
+  ModelNamingService,
   type IMethodModel,
   type IModelDefinition,
+  type IPrimitiveTypeReference,
   type IParameterModel,
   type IResourceModel,
   type ISdkModel,
@@ -20,23 +22,44 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
+import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
+import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
+import { ComposedTypeService } from './composed-type.service.js';
+import { ScalarCompositionService } from './scalar-composition.service.js';
+import { IndexSignatureService } from './index-signature.service.js';
+import { LiteralTypeService } from './literal-type.service.js';
+import { PatternCharacterService } from './pattern-character.service.js';
+import { PatternValueService } from './pattern-value.service.js';
+import { ScalarValueService } from './scalar-value.service.js';
+import { ResourceLayoutService } from './resource-layout.service.js';
+import { TestValueObjectService } from './test-value-object.service.js';
+import { testValueParts as sharedTestValueParts } from './test-value.spec-support.js';
+import { TestValueService } from './test-value.service.js';
+import { TestValueFindingService } from './test-value-finding.service.js';
+import { FieldSelectionService } from './field-selection.service.js';
+import { ObjectVariantService } from './object-variant.service.js';
+import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
-const text: TypeReference = {
+const text: IPrimitiveTypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
   isNullable: false,
+  isRecursionCut: false,
 };
 
 const nodeModelReference: TypeReference = {
   kind: TypeReferenceKind.model,
   name: 'Node',
   isNullable: false,
+  isEmptyObject: false,
 };
 
 /**
@@ -45,24 +68,41 @@ const nodeModelReference: TypeReference = {
  *
  * @returns the fixture's SDK model.
  */
-function loadAcmeModel(): ISdkModel {
+async function loadAcmeModel(): Promise<ISdkModel> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
-  const openapiModule = createOpenapiModule(yamlSourceService);
-  const { sdkModelBuilderService } = createSdkModelModule(openapiModule);
+  const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+  const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
     join(fixtureDirectory, 'stainless.yml'),
+    collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = openapiModule.specLoaderService.load(
-    join(fixtureDirectory, 'openapi.yml'),
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(fixtureDirectory, 'openapi.yml')],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
     collector,
   );
   if (config === null || spec === null) {
     throw new Error('the acme M0 fixture did not load');
   }
-  return sdkModelBuilderService.build({ spec, configDocument, config }, collector);
+  return sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+      reservedTypeNames: [],
+    },
+    collector,
+  );
 }
 
 /**
@@ -74,7 +114,22 @@ function buildParameter(
   type: TypeReference,
   isRequired: boolean,
 ): IParameterModel {
-  return { wireName, location, type, isRequired, isPositional: false };
+  return {
+    wireName,
+    name: wireName,
+    specPointer: '',
+    location,
+    type,
+    contentMediaType: null,
+    isRequired,
+    isPositional: false,
+    isSoftRequired: false,
+    defaultValue: null,
+    isDefaultSent: false,
+    paginationPurpose: null,
+    deprecation: null,
+    excludedTargets: [],
+  };
 }
 
 /**
@@ -87,14 +142,32 @@ function buildMethod(
 ): IMethodModel {
   return {
     name,
+    specPointer: '',
     httpMethod,
     path: `/${name}`,
     parameters,
     paramsTypeName: parameters.length === 0 ? null : 'ThingParams',
+    bodyParameterName: null,
     requestMediaType: null,
     responseType: null,
+    responseEnvelopeProperty: null,
+    isResponseEnvelopePropertyRequired: false,
+    responseTypeName: null,
     responseMediaType: null,
     unmodelledShapes: [],
+    aliasOf: null,
+    excludedTargets: [],
+    deprecation: null,
+    isDocumented: true,
+    snippets: [],
+    responseStatuses: ['200'],
+    securityAlternatives: [],
+    examples: [],
+    requestMediaTypes: [],
+    responseMediaTypes: [],
+    paramsComposedModels: [],
+    paramsObjectConstraints: null,
+    pagination: null,
   };
 }
 
@@ -106,18 +179,76 @@ function buildThingsModel(
   methods: readonly IMethodModel[],
   models: readonly IModelDefinition[] = [],
 ): { model: ISdkModel; resource: IResourceModel } {
-  const resource: IResourceModel = { name: 'thing_items', methods, subresources: [] };
-  return { model: { ...loadAcmeModel(), resources: [resource], models }, resource };
+  const resource: IResourceModel = {
+    name: 'thing_items',
+    description: null,
+    methods,
+    subresources: [],
+    excludedTargets: [],
+    deprecation: null,
+    isCustom: false,
+  };
+  return { model: { ...acme, resources: [resource], models }, resource };
+}
+
+const acme = await loadAcmeModel();
+const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
+const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
+
+/**
+ * Tests a top-level resource's methods where the writer would: at its location's test file, called
+ * on its client property.
+ */
+function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTestScope {
+  const [location] = resourceLayoutService.listWrittenResources({
+    ...model,
+    resources: [resource],
+  });
+  const testFilePath = location?.testFilePath ?? null;
+  if (location === undefined || testFilePath === null) {
+    throw new Error(`resource ${resource.name} has no test file`);
+  }
+  return {
+    path: testFilePath,
+    receiver: ['client', ...location.propertyPath].join('.'),
+    title: `resource ${resource.name}`,
+    methods: resource.methods,
+  };
 }
 
 describe('EndpointTestFileService', () => {
-  const service = new EndpointTestFileService(new TypeScriptNamingService());
-  const acme = loadAcmeModel();
+  const typePositionService = new TypePositionService();
+  const composedTypeService = new ComposedTypeService(
+    typePositionService,
+    new IndexSignatureService(),
+    new ScalarCompositionService(),
+  );
+  const testValueParts: ITestValueParts = {
+    typeScriptNamingService,
+    scalarValueService: new ScalarValueService(
+      new LiteralTypeService(),
+      new PatternValueService(new PatternCharacterService()),
+    ),
+    typePositionService,
+    composedTypeService,
+    testValueFindingService: new TestValueFindingService(),
+    fieldSelectionService: new FieldSelectionService(),
+    objectVariantService: new ObjectVariantService(),
+    testValueEntryService: sharedTestValueParts.testValueEntryService,
+    testValueVariantService: sharedTestValueParts.testValueVariantService,
+    testValueOmissionService: sharedTestValueParts.testValueOmissionService,
+  };
+  const service = new EndpointTestFileService(
+    typeScriptNamingService,
+    testValueParts.testValueFindingService,
+    new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
+    typePositionService,
+  );
   const [accounts] = acme.resources;
   if (accounts === undefined) {
     throw new Error('the acme M0 fixture has the accounts resource');
   }
-  const accountsFile = service.buildTestFile(accounts, acme);
+  const accountsFile = service.buildTestFile(toScope(accounts), acme);
 
   /**
    * Splits a test file into the text of each of its tests, dropping what precedes the first.
@@ -128,9 +259,9 @@ describe('EndpointTestFileService', () => {
 
   it('writes the resource tests to tests/api-resources/<kebab-name>.test.ts', () => {
     expect(accountsFile.path).toBe('tests/api-resources/accounts.test.ts');
-    expect(service.buildTestFile({ ...accounts, name: 'account_holders' }, acme).path).toBe(
-      'tests/api-resources/account-holders.test.ts',
-    );
+    expect(
+      service.buildTestFile(toScope({ ...accounts, name: 'account_holders' }), acme).path,
+    ).toBe('tests/api-resources/account-holders.test.ts');
   });
 
   it('accounts.test.ts contains exactly 4 tests with those names', () => {
@@ -144,8 +275,8 @@ describe('EndpointTestFileService', () => {
     ]);
   });
 
-  it('builds the client from the required options and the mock server address', () => {
-    expect(accountsFile.content).toContain("import Acme from '../../src/index';");
+  it('imports the client by package name and builds it from the required options and the mock server address', () => {
+    expect(accountsFile.content).toContain("import Acme from 'acme';");
     expect(accountsFile.content).toContain('const client = new Acme({');
     expect(accountsFile.content).toContain("apiKey: 'My API Key',");
     expect(accountsFile.content).toContain(
@@ -172,7 +303,7 @@ describe('EndpointTestFileService', () => {
   });
 
   it('writes the same bytes on a second run', () => {
-    expect(service.buildTestFile(accounts, acme)).toEqual(accountsFile);
+    expect(service.buildTestFile(toScope(accounts), acme)).toEqual(accountsFile);
   });
 
   it('calls a method with no required params with no argument, and sends the query when asked for all', () => {
@@ -184,7 +315,7 @@ describe('EndpointTestFileService', () => {
     );
     const { model, resource } = buildThingsModel([buildMethod('list', [limit], HttpMethod.get)]);
     const [onlyRequired = '', requiredAndOptional = ''] = splitTests(
-      service.buildTestFile(resource, model).content,
+      service.buildTestFile(toScope(resource, model), model).content,
     );
 
     expect(onlyRequired).toContain('client.thingItems.list()');
@@ -196,7 +327,7 @@ describe('EndpointTestFileService', () => {
       buildMethod('make', [buildParameter("it's", ParameterLocation.body, text, true)]),
     ]);
 
-    expect(service.buildTestFile(resource, model).content).toContain(
+    expect(service.buildTestFile(toScope(resource, model), model).content).toContain(
       String.raw`client.thingItems.make({ 'it\'s': 'it\'s' })`,
     );
   });
@@ -205,10 +336,41 @@ describe('EndpointTestFileService', () => {
     const address: TypeReference = {
       kind: TypeReferenceKind.object,
       properties: [
-        { wireName: 'city', type: text, isRequired: true, description: null },
-        { wireName: 'zip', type: text, isRequired: false, description: null },
+        {
+          wireName: 'city',
+          specPointer: '',
+          type: text,
+          isRequired: true,
+          description: null,
+          paginationPurpose: null,
+          excludedTargets: [],
+          deprecation: null,
+          terraform: null,
+          isReadOnly: false,
+        },
+        {
+          wireName: 'zip',
+          specPointer: '',
+          type: text,
+          isRequired: false,
+          description: null,
+          paginationPurpose: null,
+          excludedTargets: [],
+          deprecation: null,
+          terraform: null,
+          isReadOnly: false,
+        },
       ],
+      additionalProperties: null,
+      isClosed: false,
+      composedModels: [],
+      unmergedTypes: [],
+      objectConstraints: null,
       isNullable: true,
+      nestedName: null,
+      isEmptyObject: false,
+      namingOverrides: [],
+      hasArraySuffix: false,
     };
     const { model, resource } = buildThingsModel([
       buildMethod('make', [
@@ -221,14 +383,21 @@ describe('EndpointTestFileService', () => {
         buildParameter(
           'tags',
           ParameterLocation.body,
-          { kind: TypeReferenceKind.array, items: text, isNullable: false },
+          {
+            kind: TypeReferenceKind.array,
+            items: text,
+            minItems: null,
+            maxItems: null,
+            isNullable: false,
+            namingOverrides: [],
+          },
           true,
         ),
         buildParameter('address', ParameterLocation.body, address, true),
       ]),
     ]);
     const [onlyRequired = '', requiredAndOptional = ''] = splitTests(
-      service.buildTestFile(resource, model).content,
+      service.buildTestFile(toScope(resource, model), model).content,
     );
 
     expect(onlyRequired).toContain(
@@ -240,11 +409,48 @@ describe('EndpointTestFileService', () => {
   it('fills a referenced model from its properties and stops at a model that contains itself', () => {
     const node: IModelDefinition = {
       name: 'Node',
-      resourceName: 'thing_items',
+      specPointer: '',
+      resourcePath: ['thing_items'],
       description: null,
+      additionalProperties: null,
+      isClosed: false,
+      composedModels: [],
+      unmergedTypes: [],
+      objectConstraints: null,
+      nonObjectType: null,
+      aliasOf: null,
+      deprecation: null,
+      paramsModelName: null,
+      excludedTargets: [],
+      isForced: false,
+      isParamsForced: false,
+      keepsGoParamsName: false,
+      namingOverrides: [],
       properties: [
-        { wireName: 'label', type: text, isRequired: true, description: null },
-        { wireName: 'parent', type: nodeModelReference, isRequired: false, description: null },
+        {
+          wireName: 'label',
+          specPointer: '',
+          type: text,
+          isRequired: true,
+          description: null,
+          paginationPurpose: null,
+          excludedTargets: [],
+          deprecation: null,
+          terraform: null,
+          isReadOnly: false,
+        },
+        {
+          wireName: 'parent',
+          specPointer: '',
+          type: nodeModelReference,
+          isRequired: false,
+          description: null,
+          paginationPurpose: null,
+          excludedTargets: [],
+          deprecation: null,
+          terraform: null,
+          isReadOnly: false,
+        },
       ],
     };
     const { model, resource } = buildThingsModel(
@@ -256,7 +462,7 @@ describe('EndpointTestFileService', () => {
       [node],
     );
     const [onlyRequired = '', requiredAndOptional = ''] = splitTests(
-      service.buildTestFile(resource, model).content,
+      service.buildTestFile(toScope(resource, model), model).content,
     );
 
     expect(onlyRequired).toContain("client.thingItems.make({ node: { label: 'label' } })");

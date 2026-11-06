@@ -1,9 +1,13 @@
+import type { IOpenApiComponents } from '../interfaces/i-openapi-components.js';
 import type { IOpenApiDocument } from '../interfaces/i-openapi-document.js';
 import type { IOpenApiMediaType } from '../interfaces/i-openapi-media-type.js';
 import type { IOpenApiOperation } from '../interfaces/i-openapi-operation.js';
 import type { IOpenApiParameter } from '../interfaces/i-openapi-parameter.js';
 import type { IOpenApiPathItem } from '../interfaces/i-openapi-path-item.js';
+import type { IOpenApiRequestBody } from '../interfaces/i-openapi-request-body.js';
+import type { IOpenApiResponse } from '../interfaces/i-openapi-response.js';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '../interfaces/i-openapi-schema.js';
+import type { ReferenceResolverService } from './reference-resolver.service.js';
 
 /** The keys of a path item that hold an operation, in the order the OpenAPI specification lists them. */
 const operationKeys = [
@@ -33,11 +37,22 @@ const extensionKeyPrefix = 'x-';
  * document is read in one form. Only real schema nodes are rewritten, by walking the typed subset
  * rather than the raw data: a generic walk would rewrite an `example` or `default` payload that
  * happens to contain a `type` array. The input is never mutated; the result is a new tree.
+ *
+ * A schema carrying a valid schema object in `x-stainless-override-schema` is replaced by it,
+ * normalised in turn (F8); any other value is left for the extension scan to report: the typed document is what generation reads, so the override applies to
+ * the SDK model only, and the mock spec, written from the bundled document, keeps the original.
  */
 export class OpenApiNormaliserService {
   /**
+   * @param referenceResolverService - tells a valid schema object from any other value, so only a
+   *   well-formed `x-stainless-override-schema` replaces a schema.
+   */
+  constructor(private readonly referenceResolverService: ReferenceResolverService) {}
+
+  /**
    * Normalises every schema the typed subset reaches: component schemas, and the schemas of
-   * parameters, request bodies and responses.
+   * parameters, request bodies and responses, both inline and under `components.parameters`,
+   * `requestBodies` and `responses`.
    *
    * @param document - a validated document.
    * @returns a new document with `[T, "null"]` replaced by `T` and `nullable: true`, and without
@@ -51,15 +66,35 @@ export class OpenApiNormaliserService {
         this.normalisePathItem(pathItem),
       );
     }
-    if (document.components?.schemas !== undefined) {
-      normalised.components = {
-        ...document.components,
-        schemas: this.mapRecord(document.components.schemas, (schema) =>
-          this.normaliseSchema(schema),
-        ),
-      };
+    if (document.components !== undefined) {
+      normalised.components = this.normaliseComponents(document.components);
     }
     return normalised;
+  }
+
+  /**
+   * Normalises the component maps that hold schemas: `schemas`, and the `parameters`,
+   * `requestBodies` and `responses` an operation may reach through a `$ref` (ruling S6).
+   */
+  private normaliseComponents(components: IOpenApiComponents): IOpenApiComponents {
+    const { schemas, parameters, requestBodies, responses } = components;
+    return {
+      ...components,
+      ...(schemas === undefined
+        ? {}
+        : { schemas: this.mapRecord(schemas, (schema) => this.normaliseSchema(schema)) }),
+      ...(parameters === undefined
+        ? {}
+        : { parameters: this.mapRecord(parameters, (item) => this.normaliseParameter(item)) }),
+      ...(requestBodies === undefined
+        ? {}
+        : {
+            requestBodies: this.mapRecord(requestBodies, (item) => this.normaliseRequestBody(item)),
+          }),
+      ...(responses === undefined
+        ? {}
+        : { responses: this.mapRecord(responses, (item) => this.normaliseResponse(item)) }),
+    };
   }
 
   private normalisePathItem(pathItem: IOpenApiPathItem): IOpenApiPathItem {
@@ -85,28 +120,37 @@ export class OpenApiNormaliserService {
         this.normaliseParameter(parameter),
       );
     }
-    if (operation.requestBody?.content !== undefined) {
-      normalised.requestBody = {
-        ...operation.requestBody,
-        content: this.normaliseContent(operation.requestBody.content),
-      };
+    if (operation.requestBody !== undefined) {
+      normalised.requestBody = this.normaliseRequestBody(operation.requestBody);
     }
     if (operation.responses !== undefined) {
       normalised.responses = this.mapRecord(
         this.withoutExtensions(operation.responses),
-        (response) =>
-          response.content === undefined
-            ? response
-            : { ...response, content: this.normaliseContent(response.content) },
+        (response) => this.normaliseResponse(response),
       );
     }
     return normalised;
   }
 
+  private normaliseRequestBody(requestBody: IOpenApiRequestBody): IOpenApiRequestBody {
+    return requestBody.content === undefined
+      ? requestBody
+      : { ...requestBody, content: this.normaliseContent(requestBody.content) };
+  }
+
+  private normaliseResponse(response: IOpenApiResponse): IOpenApiResponse {
+    return response.content === undefined
+      ? response
+      : { ...response, content: this.normaliseContent(response.content) };
+  }
+
   private normaliseParameter(parameter: IOpenApiParameter): IOpenApiParameter {
-    return parameter.schema === undefined
-      ? parameter
-      : { ...parameter, schema: this.normaliseSchema(parameter.schema) };
+    const { schema, content } = parameter;
+    return {
+      ...parameter,
+      ...(schema === undefined ? {} : { schema: this.normaliseSchema(schema) }),
+      ...(content === undefined ? {} : { content: this.normaliseContent(content) }),
+    };
   }
 
   private normaliseContent(
@@ -124,6 +168,12 @@ export class OpenApiNormaliserService {
   }
 
   private normaliseSchema(schema: IOpenApiSchema): IOpenApiSchema {
+    const override = schema['x-stainless-override-schema'];
+    const replacement =
+      override === undefined ? null : this.referenceResolverService.toSchema(override);
+    if (replacement !== null) {
+      return this.normaliseSchema(replacement);
+    }
     const normalised: IOpenApiSchema = { ...schema };
     this.applyNullableType(normalised);
     this.applyNormalisedChildren(normalised);

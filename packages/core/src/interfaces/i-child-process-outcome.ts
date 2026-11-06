@@ -16,6 +16,10 @@ export interface IChildProcessOutcome {
   stderr: string;
   /** The last `outputLimitChars` characters of stdout and stderr together, in arrival order. */
   output: string;
+  /** The first `outputLimitChars` characters of stdout and stderr together, in arrival order. */
+  outputHead: string;
+  /** How many characters it wrote to stdout and stderr together, whatever the limit kept. */
+  outputChars: number;
   /** Whether `output` lost its start to the limit: the child wrote more than it holds. */
   isOutputCut: boolean;
 }

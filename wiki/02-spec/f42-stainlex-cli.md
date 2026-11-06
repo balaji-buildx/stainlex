@@ -59,7 +59,11 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
   writes nothing outside the configured output paths and the repo it is integrating
   ([P3](../01-principles/principles.md)).
 - **Offline.** No command makes a network request except git operations the user asked for, and the
-  registry calls inside the user's own publish workflows.
+  registry calls inside the user's own publish workflows. The one exception in stainlex itself is
+  `--allow-remote-refs` ([D35](../06-decisions/decision-log-phase-1.md)): with it, a remote `$ref`
+  document is fetched over HTTPS only (every redirect hop re-checked), at most 10 MiB, within 30 s
+  and 5 redirects, once per run; without it, nothing is fetched and a remote `$ref` is
+  `Schema/ExternalReference` ([F1](f01-openapi-ingestion.md)).
 
 **Stainless behaviour honoured** — every `stl` command has a local equivalent or is not applicable
 ([quickstart CLI](https://www.stainless.com/docs/quickstart-cli/),
@@ -99,39 +103,116 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 4. `stainlex build` run twice produces byte-identical output trees.
 5. `stainlex lint --format json` output validates against the published result schema.
 
-**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
+**Status** (M0 2026-10-29, M1a 2026-11-01, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `build` and `lint`. Every other command in the table prints "lands in phase N" and exits
-  `2`. Flags: one `--spec`, `--config`, `--format pretty|json`, `--fail-on`, `--debug`, `--version`.
-  `jsonl` and `yaml` are refused as invalid usage; several `--spec`s and `--allow-remote-refs` land in
-  M1.
+- **Built:** `build` and `lint`; in M1a also `schema [--result]`, `spec --transformed`,
+  `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
+  (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
+  `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
+  `jsonl` and `yaml` are refused as invalid usage.
+- **`workspace init [--spec <p>] [--config <p>] [--output-path <target>=<dir>]…`** writes
+  `.stainless/workspace.json` in the current directory, every path relative to that file and
+  POSIX-separated (G31), keys in S14's order, two-space JSON with a final LF. The spec and config
+  default to F2's fallback files; with no fallback spec there is no `openapi_spec`, and with no
+  config it refuses `configFileNotFound`. A named `--spec` or `--config` that does not exist is
+  `specFileNotFound` or `configFileNotFound` (M68). Without `--output-path` there is no `targets`
+  (D36). It never overwrites: any of the three workspace file names already in the directory is
+  `workspaceFileExists` (exit `2`), checked first, the file left byte for byte as it was. The write
+  is atomic where the file system has hard links: a temporary file beside it, hard-linked to its
+  name, so a file that appears meanwhile is refused too. Without hard links (FAT, exFAT, some
+  network or bind mounts) it is an exclusive direct write: never an overwrite, but not atomic.
+  Nothing is left behind on failure. A refusal by the operating system (no permission, a read-only
+  file system) is `workspaceFileWriteFailed` (exit `2`). More
+  than one `--spec` is `tooManyWorkspaceSpecs` (exit `2`), since `openapi_spec` names one spec.
+  Output paths pass the `outputPathOverlap` guard before anything is written. A malformed or
+  repeated `--output-path` is invalid usage.
+- **`workspace status`** prints the workspace discovery finds: workspace file, config, specs,
+  targets and `generator_version`, every path relative to the workspace root, and discovery's
+  findings about it (`Config/WorkspaceFileShadowed`, `Migration/HostedServiceKey`, a misplaced
+  `generator_version`), on stderr under `pretty` (M66). No config is loaded, so
+  `diagnostics.ignored` does not apply, and the findings do not change the exit code. Under
+  `--format json` it is a document of its own, not the run result: `workspaceFile`, `config`,
+  `specs`, `targets` (`{ target, outputPath }`), `generatorVersion`, `diagnostics` (F4's shape),
+  schema `apps/cli/src/schemas/workspace-status.schema.ts`, unversioned and unpublished for now.
+  `workspace init` prints the same for the file it wrote, with no diagnostics.
+- **`lint --watch`** lints, then lints again 200 ms after the last change (trailing). Before the
+  first run it watches the named and fallback config and spec files and every workspace file
+  discovery looks for (names, never a whole directory); after
+  each run, the workspace file, the config and every local spec file the run read or tried to read,
+  a missing or broken `$ref` target included. A run that stopped before reading every input keeps
+  the files watched before. Each run is a whole `lint`, with no stage cache and remote refs fetched
+  again. Every run is printed; a failing run, a thrown fault or a watch that fails is printed and
+  watching goes on, except that a first watch that cannot be opened at all ends the command (exit
+  `3`). SIGINT ends it with exit `130`. `--watch --format json` is invalid usage until `jsonl`
+  lands.
+- **`build --skip-tests`** (2026-11-05, M1b; a status note, since the command table above is the
+  spec's original text, which does not list the flag). Skips each target's test step after
+  generation: Jest and the mock server are not started. The lint step, the `tsc` type-check, still
+  runs, and a failed type-check still fails the build. Each target built raises one
+  `Build/TestsSkipped` Note naming it ([F4](f04-diagnostics.md), stainlex-only). Default off; only
+  `build` has the flag, and `lint` and the other commands are unaffected. Stainless has no such
+  flag.
 - **Signals.** SIGINT exits `130` and SIGTERM `143`, the POSIX `128 + n` convention, after every child
   process stainlex started has been stopped (G39). Exit codes `0`–`3` describe a normal run.
-- **Acceptance 1** needs a workspace file naming `output_path` in M0. Without one, `build` stops with
-  `missingOutputPath` (exit `2`); M0 invents no default output path, which is an M1 decision (G35).
-- **Acceptance 2:** the Note for the workspace `project` key is deferred to M1 with the rest of F2's
-  discovery Notes (R14).
+- **Acceptance 1** cannot pass in phase 1: it needs a default output path, and none is invented.
+  Without a workspace file naming `output_path`, `build` stops with `missingOutputPath` (exit `2`)
+  and an actionable message (G35, [D36](../06-decisions/decision-log-phase-1.md)). So F42 stays
+  `in-progress`, with the commands still to land in later phases.
+- **Acceptances 2–5 pass** as tests named `f42-acceptance-N`. 2 and 4 are in the M1a end-to-end test
+  (`test/e2e/m1a-pipeline.e2e.spec.ts`): a workspace file with `project: acme` gives one
+  `Migration/HostedServiceKey` Note and writes to its `output_path`, and two builds of the same
+  inputs write byte-identical trees.
 - **`--fail-on` and `build`.** A build that stops before the SDK model (an invalid config or spec,
   nothing written) fails whatever `--fail-on` says. `lint` follows `--fail-on` alone (G45).
-- **`--format json`** prints one JSON document on stdout, keys in this order. Its schema is not yet
-  versioned or published (acceptance 5, M1). Whether the run failed is read from the exit code; the
-  document carries no flag for it.
+- **`--format json`** prints one JSON document on stdout, two-space indented with a final LF, keys in
+  this order. It is the **result schema v1**: `stainlex schema --result` prints it as a JSON schema
+  (`apps/cli/src/schemas/cli-result.schema.ts`), and every result validates against it
+  (acceptance 5). The version is `cliResultSchemaVersion`, bumped only on a breaking change: a key
+  removed, renamed or retyped, or a value an earlier consumer could not accept. Two runs on the same
+  inputs print the same bytes ([F4](f04-diagnostics.md) acceptance 4).
 
 | Key | Holds |
 |---|---|
+| `schemaVersion` | `1`, the result schema's version |
+| `isFailing` | `true` exactly when the run's own exit code is `1`: a diagnostic at or above `--fail-on`, a Fatal, or a failed step. A deliberate failure that exits `2` (for example `missingOutputPath`) is `false`, with the failure in `error`. A signal that interrupts the run after the result is printed exits `130` or `143` and does not change the printed value |
 | `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
 | `writtenTargets` | one `{ target, outputPath, fileCount }` per target written |
-| `failedTargets` | the names of targets not written because a lint or test step failed |
+| `failedTargets` | the names of targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`, [F4](f04-diagnostics.md)) or a failed lint or test step |
 | `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
 
-- **Codes `error` can hold:** `configFileNotFound` (`2`), `configSyntaxError` (`1`),
-  `workspaceFileInvalid` (`1`), `specFileNotFound` (`2`), `multipleSpecsNotYetSupported` (`2`),
+- **Paths are relative to the workspace root** (the workspace file's project directory, or the
+  current directory when there is none), POSIX-separated: every location `file`, every
+  `outputPath`, and the paths in a diagnostic's `message` and `fix` and in the message of the
+  deliberate failure in `error`. In text, only paths the run knows are rewritten: the diagnostic's own
+  location files, the paths the failure reports, and the workspace file, config, specs and output
+  paths, each with whatever lies below it, in POSIX or native Windows spelling. The root standing
+  alone is written `./`. A match never starts inside a word, path, URL or JSON pointer, so an
+  endpoint or pointer that contains the root is left alone. An unknown file below the root, or a
+  directory outside it that nothing reports, stays absolute. Text that is literally the absolute
+  root, standing alone, is rewritten whatever it means: with a short root such as `/app` or `/api`,
+  an endpoint `get /api` or a quoted endpoint key `"/app"` becomes `./`. A filesystem root (`/`,
+  `C:/`) is never rewritten standing alone. A remote document's URL stays
+  a URL. Before discovery has found the root (a workspace file that cannot be read, a missing config
+  or an overlapping output path, for example) paths are relative to the current directory.
+- **`stainlex schema`** prints the bundled `stainless.yml` JSON schema ([F2](f02-config-file.md)), and
+  **`stainlex schema --result`** the result schema v1, both as two-space JSON with a final LF.
+- **`stainlex spec --transformed`** runs discovery, the config stages and the spec load, then prints the
+  spec after `openapi.transforms` ([F5](f05-openapi-transforms.md)), before validation and
+  normalisation, in source key order: YAML under `--format pretty` (no anchors, no folded lines),
+  JSON under `--format json`. Diagnostics go to stderr, as lines under `pretty` and as F4's JSON array
+  under `json`. The exit follows `--fail-on`; an invalid config or spec, a pinned-version mismatch or
+  a Fatal prints no document and exits `1` whatever `--fail-on` says. `spec` without `--transformed`
+  is invalid usage (exit `2`). A deliberate failure (no config, no spec) is printed on stderr and
+  exits with its own code.
+- **Codes `error` can hold:** `configFileNotFound` (`2`), `specFileNotFound` (`2`),
   `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
-  `missingPackageName` (`1`), `invalidReadmeExample` (`1`), `unwritableSdkModel` (`1`),
-  `outputWriteFailed` (`1`), `mockServerStart` (`1`). An unreadable config or workspace file is
-  `configFileNotFound` or `workspaceFileInvalid`; an unreadable spec is the Fatal
-  `OpenAPISpecFatalError`. A Fatal is a diagnostic, not an `error`. Invalid usage,
+  `missingPackageName` (`1`), `unwritableSdkModel` (`1`, an internal guard since M1a: an unwritable
+  shape is the diagnostic `Unsupported/NotYetWritten`),
+  `outputWriteFailed` (`1`), `mockServerStart` (`1`). An unreadable config is
+  `configFileNotFound`; an unreadable or unparsable workspace file or config is the Fatal
+  `UserGeneratedFatalError`, and an unreadable spec is the Fatal `OpenAPISpecFatalError`. A Fatal is a
+  diagnostic, not an `error`. Invalid usage,
   `commandNotYetAvailable` and internal faults print no JSON document, only a message on stderr.
 - **M0 contract: build into a directory you do not work in.** `stainlex build` replaces everything at
   a target's `output_path`, so it refuses (`outputPathNotOwned`, exit `2`) an `output_path` holding

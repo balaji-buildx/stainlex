@@ -1,5 +1,7 @@
-import type { IConfigDocument, IStainlessConfig } from '@stainlex/config';
+import type { IConfigDocument, IResolvedEditions, IStainlessConfig } from '@stainlex/config';
 import type { ISpecDocument } from '@stainlex/openapi';
+
+import type { IExtensionScanTargets } from './i-extension-scan-targets.js';
 
 /**
  * Everything one SDK model is built from.
@@ -17,4 +19,13 @@ export interface ISdkModelSource {
   configDocument: IConfigDocument;
   /** The validated config. */
   config: IStainlessConfig;
+  /** The editions the config resolves to, which switch SDK-model behaviours on (F3). */
+  editions: IResolvedEditions;
+  /** The enabled and generated targets that set the severity of an unhonoured spec extension. */
+  extensionScanTargets: IExtensionScanTargets;
+  /**
+   * The type names the generated targets' writers name unqualified in members, sorted and without
+   * repeats (D46). A nested type is never given one of them.
+   */
+  reservedTypeNames: readonly string[];
 }

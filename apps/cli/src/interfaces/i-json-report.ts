@@ -8,14 +8,26 @@ import type { IJsonReportError } from './i-json-report-error.js';
  *
  * @remarks
  * Keys are written in this order on every run. The diagnostics are F4's JSON objects, field order
- * included, so a consumer of F4's diagnostic shape reads them unchanged.
+ * included, so a consumer of F4's diagnostic shape reads them unchanged. Its published schema is
+ * `cliResultSchema`, which `stainlex schema --result` prints. Every path is relative to the
+ * workspace root, POSIX-separated.
  */
 export interface IJsonReport {
+  /** The result schema's version, `cliResultSchemaVersion`. */
+  schemaVersion: number;
+  /**
+   * Whether the run failed: exactly when the run's own exit code is `1`. A signal that interrupts
+   * the run after the result is printed exits `130` or `143` and does not change it.
+   */
+  isFailing: boolean;
   /** Every finding, in the collector's order. */
   diagnostics: readonly IDiagnostic[];
   /** The targets written. */
   writtenTargets: readonly IWrittenTarget[];
-  /** The targets not written because a lint or test step failed. */
+  /**
+   * The targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`) or
+   * a failed lint or test step.
+   */
   failedTargets: readonly string[];
   /** The deliberate failure that ended the run, or `null`. */
   error: IJsonReportError | null;

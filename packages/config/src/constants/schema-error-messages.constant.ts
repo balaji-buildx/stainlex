@@ -6,7 +6,19 @@
  * `JSONSchemaType` forces `nullable: true` on every optional property, which would let an empty
  * YAML value (`docs:`) through as `null` while the interface promises a string, so the schemas
  * forbid null explicitly. Ajv's own message for that, "must NOT be valid", says nothing useful.
+ * The stainless.yml schema does not use `not`; it gets the same wording from
+ * `emptyValueMessage`, which replaces any finding whose value is `null`.
+ * `pattern` is used only by durations, whose own description says what the format is.
  */
 export const schemaErrorMessages: Readonly<Record<string, string>> = {
   not: 'must not be empty or null',
+  pattern: 'is not in the expected format',
 };
+
+/**
+ * What a finding says when the key is present but empty (`docs:` parses as `null`).
+ *
+ * @remarks
+ * Applied by `ConfigValidationService` to any finding whose value is `null`, so every type shows the same sentence.
+ */
+export const emptyValueMessage = 'must not be empty or null';

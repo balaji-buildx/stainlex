@@ -1,6 +1,11 @@
+import type { ICasingModel } from './i-casing-model.js';
 import type { IClientModel } from './i-client-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
+import type { IPackageConstantModel } from './i-package-constant-model.js';
+import type { IPaginationSchemeModel } from './i-pagination-scheme-model.js';
+import type { IReadmeExampleModel } from './i-readme-example-model.js';
 import type { IResourceModel } from './i-resource-model.js';
+import type { ITargetPackageModel } from './i-target-package-model.js';
 
 /**
  * The language-neutral description of one SDK: the only input a target writer reads.
@@ -20,12 +25,33 @@ export interface ISdkModel {
   client: IClientModel;
   /** The top-level resources, in the config's source order. */
   resources: readonly IResourceModel[];
-  /** The declared models, in the config's source order across resources. */
+  /**
+   * The declared models: the config's, in source order across resources (`$shared` included), then
+   * those the spec declares with `x-stainless-model`, in spec order.
+   */
   models: readonly IModelDefinition[];
+  /** The casing every target writer applies to the names the SDK model leaves uncased (F7). */
+  casing: ICasingModel;
+  /** The values the root package exports, from `constants.package`, in config order (F7). */
+  packageConstants: readonly IPackageConstantModel[];
   /** How many spec endpoints a method is bound to, for `.stats.yml` (F6, F34). */
   configuredEndpointCount: number;
   /** The MD5 of the spec file's raw bytes, for `.stats.yml` (D24). */
   specHash: string;
   /** The MD5 of the config file's raw bytes, for `.stats.yml` (D24). */
   configHash: string;
+  /**
+   * Each target's package name, from `targets.<target>.package_name`, in config order: what the
+   * package files declare and the generated tests import (F34, G47-I3).
+   */
+  targetPackages: readonly ITargetPackageModel[];
+  /** The API documentation link, from `organization.docs`, or `null` (F34). */
+  docsUrl: string | null;
+  /** The README example requests that fit the SDK, resolved to their methods (F34). */
+  readmeExamples: readonly IReadmeExampleModel[];
+  /**
+   * The pagination schemes, in config order: every scheme that passed its checks, whether or not a
+   * method returns it (F13). Empty when the config has no `pagination`.
+   */
+  paginationSchemes: readonly IPaginationSchemeModel[];
 }

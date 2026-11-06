@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 1
-count: 7
+count: 10
 date: 2026-10-28
 ---
 
@@ -151,3 +151,145 @@ Decided by the user on 2026-10-31. This amends [F1](../02-spec/f01-openapi-inges
 - Stainless accepted real specs with no `info.version`, so an unchanged Stainless spec must still build.
 - The finding stays `OAS/NotValid`, raised at Warning severity for this one problem. Every other shape
   problem remains an Error.
+
+---
+
+### D29–D42 — M1 scope: the pipeline to spec, plus the first real API built end to end
+
+Decided by the user on 2026-10-31 and set out in the [M1 design](../07-implementation/phase-1/m1-design-v1.md) §2,
+which holds each decision's full wording:
+
+- **D29:** M1 makes the Atoa SDK build with all 41 operations, pulling forward from M2:
+  - test values that respect the spec;
+  - query and body in one method;
+  - methods with several path parameters.
+- **D30:** criteria needing TypeScript-output features owned by later milestones pull those owners into M1.
+- **D31:** criteria needing Go, Terraform, docs or code samples are proven at the SDK-model level.
+- **D32:** real `stainless.yml` fixtures come from public GitHub repositories, plus a synthetic config.
+- **D33:** the S12 transform examples are recovered from archive.org.
+- **D34:** normalizer `v2` implements every documented difference and raises a Warning about undocumented ones.
+- **D35:** `--allow-remote-refs` fetches over HTTPS, and is the only networked path.
+- **D36:** a missing `output_path` is still refused.
+- **D37:** the output-folder rule stays strict until F37.
+- **D38:** UNCONFIRMED Stainless behaviour is researched, then decided, labelled and recorded as a ruling.
+- **D39:** `fail_on` stays a CLI flag only.
+- **D40:** execution is like M0: approved plans, then subagent-driven tasks committed on a local branch.
+- **D41:** the Atoa check passes with no workarounds, which adds:
+  - deepObject query objects;
+  - `pattern` and array-bound test values;
+  - `properties` together with `additionalProperties`.
+- **D42:** normalizer `v1` reproduces Stainless's v1 output exactly, with a Warning wherever a v1 bug changes it.
+
+
+---
+
+### D43–D50 — M1b: how the second half of M1 runs
+
+Decided by the user on 2026-11-02, after the M1a [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md)
+and an Atoa check run against the M1a build (8 `Unsupported/NotYetWritten`, all owned by M1b):
+
+- **D43:** the M1a whole-branch final review, and its fix wave, run before M1b coding starts.
+- **D44:** the M1a names ([names to confirm](../07-implementation/phase-1/m1a-names-to-confirm-v1.md)) and the
+  M1a rulings are confirmed as proposed.
+- **D45:** the Atoa check passes when all 41 operations build and their generated tests pass against the mock,
+  with 0 Errors. The Atoa config may declare models, which is normal Stainless usage. The Stainless-faithful
+  `Unsupported/PropertyNames` Warning may remain.
+- **D46:** M1b builds a per-target naming hook (each writer's reserved identifiers) and removes the
+  TypeScript-only `writerGlobalTypeNames` from the language-neutral SDK model.
+- **D47:** if D38 research cannot confirm Stainless's rule, `skip` wins over `only` for models, resources and
+  methods alike (F6's documented rule, `Unsupported/SkipAndOnly`).
+- **D48:** open questions Q11–Q15 are researched inside M1b, and the findings are documented in the wiki in its
+  normal formats (reference pages with citations, the open questions closed with their outcome).
+- **D49:** a key that can never apply where it is written raises the new stainlex-only
+  `Config/KeyNotApplicable` [E], replacing `Config/NotYetHonoured` for that case (ruling M45).
+- **D50:** M1b is split into three plans: types, methods and proof, each reviewed per task, with one
+  whole-branch final review at the end.
+
+### D51 — Local `$ref`s are confined to the repository root
+
+Decided by the user on 2026-11-02, from the M1a final review (C1). A local file `$ref` is resolved with its real
+path and followed only inside the nearest `.git` ancestor of the root spec. A ref outside it raises a located
+`Schema/ExternalReference` Error and is not read. Monorepos with `../shared` refs keep working. A ref into a
+sibling checkout fails, which is the accepted cost. Without a `.git` ancestor, the root spec's directory is
+the boundary (builder's call).
+
+### D52–D55 — M1b plan approval
+
+Decided by the user on 2026-11-02, approving the M1b [types](../07-implementation/phase-1/m1b-types-plan-v1.md),
+[methods](../07-implementation/phase-1/m1b-methods-plan-v1.md) and [proof](../07-implementation/phase-1/m1b-proof-plan-v1.md) plans:
+
+- **D52:** the three plans are approved as written (Tasks 25–46 at approval, 25–48 after D55 added two types tasks; the research task first), with the
+  planner's recommendations: one naming pass against the union of every generated target's reserved names;
+  the Atoa check gates on 0 Errors and records every Warning; non-default `query_settings` formats stay
+  refused until M2; no `api.md` writer in M1b.
+- **D53:** the parity case `surface.acronym-casing` is met by deriving `custom_casings` for each capital run
+  Anthropic's `api.md` shows, unless the research finds the initialism in Stainless's own default list.
+- **D54:** F13 pagination is built for all six Stainless page kinds in TypeScript in M1b.
+- **D55:** the `intersection`, `composition` and `paramsModel` shapes stay in M1b; the types plan gains tasks
+  that write them.
+
+### D56 — A collapsing declared model stays a type alias (Q33)
+
+Decided by the user on 2026-11-05, from the [M1b names page](../07-implementation/phase-1/m1b-names-to-confirm-v1.md)
+§4. A declared model whose schema is a lone `allOf` part of another declared model is written
+`export type OnlyCard = Card`, not `interface OnlyCard extends Card {}`. The choice stays UNCONFIRMED
+(D38): no Stainless source shows the output. [Q33](open-questions.md) is resolved.
+
+### D57 — M1b names page: the user's decisions
+
+Decided by the user on 2026-11-05 on the [M1b names page](../07-implementation/phase-1/m1b-names-to-confirm-v1.md)
+§4 (the page is confirmed; D56 holds Q33):
+
+- The F7 acceptance 2 rewrite is accepted, and so is the removal of `IParameterModel.queryEncoding` and
+  `QueryEncoding` (T38-a).
+- `UnwritableShapeKind.scalarComposition` is renamed `unsatisfiableComposition`, since it covers lists and
+  non-object parts too.
+- The kinds that carried several refusals are split, keeping the rule "one kind per distinct refusal":
+  `securityScheme` becomes `unsupportedSecurityScheme`, `misplacedAuthKey` and `missingCredentialOption`
+  (owner F11 (M2) each); `unsafeLocalName` keeps the reserved-or-used local, and `duplicateParamsField`
+  takes two params fields of one name (owner F21 (M2)).
+- A stateless service may keep a `WeakMap` memo when it is pure, keyed by an immutable input object and its
+  only state ([code conventions](../07-implementation/conventions/code-conventions-v1.md), M6).
+- A digest scheme does not count as supplied for TypeScript, so an operation only digest authenticates is
+  refused as `missingCredentialOption` (M10); the F11 text says so.
+- I1's fix shape is confirmed: `Config/NotYetHonoured`, with no `hasNextPage` override, for
+  `continue_on_empty_items` without a stop field.
+- `dropPathNull` is renamed `toNonNullablePathType`; every other §1 and §2 name is accepted.
+- The large-spec benchmark is restarted (the controller runs it), and the agent worktrees are removed.
+- The UNCONFIRMED register rows 1, 2, 7 and 9 are accepted. They stay labelled UNCONFIRMED, because the
+  user's acceptance is not a Stainless source.
+- **Addendum (2026-11-05):** the user also split the last two kinds that carried two refusals.
+  `multipleSecuritySchemes` keeps more than one security scheme under per-endpoint security, and the new
+  `duplicateAuthHeader` takes two schemes that would write the same HTTP header (owner F11 (M2) each).
+  `intersection` keeps an `allOf` whose parts declare one property with different types, and the new
+  `indexSignatureConflict` takes the index-signature cases (owner F21 (M2) each).
+
+### D58 — Benchmark test-value fix (M1b): the user's rulings
+
+2026-11-05/06. The large-spec benchmark's 252 failing generated tests are fixed in M1b, not deferred to M2
+(plan: `.superpowers/sdd/test-values-diagnosis.md` T0–T18, batches D1–D5). The user ruled:
+- `readOnly` is honoured for requests only on the property's own node or an `allOf` entry beside its `$ref`,
+  never through a `$ref` target; the generated mock spec uses the same rule (one predicate).
+- A test value with no valid derivation is left out with its nearest optional holder, or its test is
+  generated as skipped, raising the stainlex-only Warning `Test/ValueOmitted`; never silently, and never a
+  whole-target refusal. A `required` name no part declares adds no property.
+- Only `not: {required}` is modelled; any other `not` raises `Unsupported/NotKeyword`.
+- A body on GET or HEAD is not sent, typed or tested, and raises Stainless's `Method/RequestBodyNotSupported`.
+- Optional-auth tests are skipped only when `{}` is an operation's sole security alternative; the runtime
+  still sends configured credentials.
+- `type: string` beside `properties` follows `type`, raising the stainlex-only `Schema/KeywordIgnoredForType`.
+- `stainlex build --skip-tests` skips the test step only and raises `Build/TestsSkipped`; the SDK test check
+  runs Jest with at most min(4, cores − 1) workers.
+- Every name the fix introduced is accepted (names page, "Test-value fix names").
+
+### D59 — M1a sign-off
+
+2026-11-06. The user kept the M1a rulings M39 (`$shared` method is an Error), M46/M74 (the feature status
+rule), M59/M63 (the narrow path-rewrite scope), M66 (`workspace status` prints its diagnostics) and M75
+(the four unpinned normalizer difference kinds stay v1 == v2, UNCONFIRMED). M43 and M76 were already settled
+in M1b (task 31; the `type_name` casing decision and R14). Every name on the
+[M1a names page](../07-implementation/phase-1/m1a-names-to-confirm-v1.md) is accepted. The open questions of
+the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) are closed: 2.2–2.6 and the
+"key cannot apply" code were resolved in M1b, and the user accepted the remaining recommendations (2.1 keep
+target-named fields until a third target needs an extension object; 2.7 a per-target `IDeprecationModel` for
+models once model deprecation is honoured, and confirm Stainless's `custom_casings.snake` file naming first).

@@ -1,0 +1,229 @@
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IConfigLocation,
+  type IDiagnostic,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
+
+import type { IDeprecatedKey } from '../interfaces/i-deprecated-key.js';
+import type { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
+
+/**
+ * Builds and records the diagnostics F2 raises while it finds and reads the config and the
+ * workspace file, so each code is declared with its severity in one place.
+ *
+ * @remarks
+ * Every path in a message or a location is relative to the project root and POSIX, so output does
+ * not depend on where the project sits on disk (P3). The caller relativises; this service writes
+ * what it is given. Only `UserGeneratedFatalError` stops the run; the rest are findings.
+ */
+export class ConfigDiagnosticService {
+  /**
+   * Records a fatal finding and stops the run.
+   *
+   * @param collector - the run's collector.
+   * @param location - where the finding points, or `null` for a finding about the whole file.
+   * @param message - one sentence in the user's terms.
+   * @throws PipelineStoppedException always, carrying the diagnostic it recorded.
+   */
+  raiseFatal(
+    collector: DiagnosticCollector,
+    location: IConfigLocation | null,
+    message: string,
+  ): never {
+    const diagnostic = this.build(
+      'UserGeneratedFatalError',
+      DiagnosticSeverity.fatal,
+      location,
+      message,
+    );
+    collector.add(diagnostic);
+    throw new PipelineStoppedException(diagnostic);
+  }
+
+  /**
+   * Records that two workspace files sit in one directory and one of them was ignored.
+   *
+   * @param collector - the run's collector.
+   * @param winnerPath - the `.stainlex/workspace.json` that is read, as a POSIX path.
+   * @param shadowedPath - the `.stainless/workspace.json` that is not, as a POSIX path.
+   */
+  reportWorkspaceFileShadowed(
+    collector: DiagnosticCollector,
+    winnerPath: string,
+    shadowedPath: string,
+  ): void {
+    collector.add({
+      ...this.build(
+        'Config/WorkspaceFileShadowed',
+        DiagnosticSeverity.warning,
+        null,
+        `${winnerPath} and ${shadowedPath} both exist; only ${winnerPath} is read.`,
+      ),
+      fix: `Delete ${shadowedPath}, or merge it into ${winnerPath}.`,
+    });
+  }
+
+  /**
+   * Records the workspace file's `project` key, which names a hosted Stainless project.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `project` key.
+   */
+  reportHostedServiceKey(collector: DiagnosticCollector, location: IConfigLocation): void {
+    collector.add(
+      this.build(
+        'Migration/HostedServiceKey',
+        DiagnosticSeverity.note,
+        location,
+        'project names a hosted Stainless project; stainlex has no projects, so it is not used.',
+      ),
+    );
+  }
+
+  /**
+   * Records a `generator_version` in a workspace file stainlex does not read it from.
+   *
+   * @param collector - the run's collector.
+   * @param location - the `generator_version` key.
+   */
+  reportMisplacedGeneratorVersion(collector: DiagnosticCollector, location: IConfigLocation): void {
+    collector.add({
+      ...this.build(
+        'Config/UndocumentedKey',
+        DiagnosticSeverity.warning,
+        location,
+        'generator_version is not a documented Stainless workspace key, and stainlex reads it only from .stainlex/workspace.json.',
+      ),
+      fix: 'Move it to .stainlex/workspace.json.',
+    });
+  }
+
+  /**
+   * Records which discovery step found the config file.
+   *
+   * @param collector - the run's collector.
+   * @param step - the step that matched.
+   * @param relativePath - the config file, relative to the project root, as a POSIX path.
+   */
+  reportDiscoveryStep(
+    collector: DiagnosticCollector,
+    step: ConfigDiscoveryStep,
+    relativePath: string,
+  ): void {
+    collector.add(
+      this.build(
+        'Config/DiscoveryStep',
+        DiagnosticSeverity.note,
+        null,
+        `The config file ${relativePath} was found by ${step}.`,
+      ),
+    );
+  }
+
+  /**
+   * Records a deprecated key, naming the key that replaces it.
+   *
+   * @param collector - the run's collector.
+   * @param location - the deprecated key in the file.
+   * @param deprecatedKey - the rename.
+   * @param isReplacementSet - whether the file also sets the replacement, in which case the
+   *   deprecated key's value is not read at all, and the finding says so rather than letting it
+   *   be dropped without a word (P1).
+   */
+  reportDeprecatedKey(
+    collector: DiagnosticCollector,
+    location: IConfigLocation,
+    deprecatedKey: IDeprecatedKey,
+    isReplacementSet: boolean,
+  ): void {
+    const { keyPath, replacement } = deprecatedKey;
+    collector.add({
+      ...this.build(
+        'Config/Deprecated',
+        DiagnosticSeverity.note,
+        location,
+        isReplacementSet
+          ? `${keyPath} is deprecated and ignored, because ${replacement} is set.`
+          : `${keyPath} is deprecated; use ${replacement}.`,
+      ),
+      fix: isReplacementSet
+        ? `Move what ${keyPath} still needs into ${replacement}, then delete ${keyPath}.`
+        : `Rename ${keyPath} to ${replacement}.`,
+    });
+  }
+
+  /**
+   * Records that a section the Stainless schema requires was left out and an empty one is used.
+   *
+   * @param collector - the run's collector.
+   * @param location - the start of the file, where the section would sit.
+   */
+  reportDefaultApplied(collector: DiagnosticCollector, location: IConfigLocation): void {
+    collector.add({
+      ...this.build(
+        'Config/DefaultApplied',
+        DiagnosticSeverity.note,
+        location,
+        `${location.keyPath} is not set; an empty mapping is used.`,
+      ),
+      fix: `Add ${location.keyPath}: {} to state it explicitly.`,
+    });
+  }
+
+  /**
+   * Records a list-form `diagnostics.ignored` entry that gives no reason. The entry still applies.
+   *
+   * @param collector - the run's collector.
+   * @param location - the entry.
+   * @param code - the code the entry suppresses.
+   */
+  reportIgnoreWithoutReason(
+    collector: DiagnosticCollector,
+    location: IConfigLocation | null,
+    code: string,
+  ): void {
+    collector.add({
+      ...this.build(
+        'Config/IgnoreWithoutReason',
+        DiagnosticSeverity.warning,
+        location,
+        `The diagnostics.ignored entry for ${code} gives no reason.`,
+      ),
+      fix: 'Add a reason saying why the diagnostic is suppressed.',
+    });
+  }
+
+  /**
+   * Records a `diagnostics.ignored` entry for a code that is only ever Fatal. The entry is dropped.
+   *
+   * @param collector - the run's collector.
+   * @param location - the code's key.
+   * @param code - the Fatal code.
+   */
+  reportFatalNotSuppressible(
+    collector: DiagnosticCollector,
+    location: IConfigLocation | null,
+    code: string,
+  ): void {
+    collector.add({
+      ...this.build(
+        'Config/FatalNotSuppressible',
+        DiagnosticSeverity.error,
+        location,
+        `${code} is a Fatal and cannot be suppressed, so its diagnostics.ignored entry is dropped.`,
+      ),
+      fix: `Remove ${code} from diagnostics.ignored.`,
+    });
+  }
+
+  private build(
+    code: string,
+    severity: DiagnosticSeverity,
+    config: IConfigLocation | null,
+    message: string,
+  ): IDiagnostic {
+    return { code, severity, message, location: { spec: null, config }, target: null, fix: null };
+  }
+}

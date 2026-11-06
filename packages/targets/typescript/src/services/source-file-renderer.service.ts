@@ -1,10 +1,20 @@
+import type { IDeprecationModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
+
+/** The keywords that open each construct with a body. */
+const bodyKeywords: Readonly<Partial<Record<TypeScriptDeclarationKind, string>>> = {
+  [TypeScriptDeclarationKind.interface]: 'interface',
+  [TypeScriptDeclarationKind.class]: 'class',
+  [TypeScriptDeclarationKind.namespace]: 'declare namespace',
+  [TypeScriptDeclarationKind.typeNamespace]: 'namespace',
+};
 
 /**
  * Renders the TypeScript source model to text: the one place that knows TypeScript's keywords and
@@ -59,6 +69,16 @@ export class SourceFileRendererService {
   }
 
   /**
+   * Renders the braces of a statement with named bindings: a re-export with none is `*`, every
+   * binding of the module, as the file of a resource with sub-resources re-exports its index.
+   */
+  private renderNamedBindings(statement: ITypeScriptImport): string {
+    return statement.isReExport && statement.namedBindings.length === 0
+      ? '*'
+      : `{ ${statement.namedBindings.join(', ')} }`;
+  }
+
+  /**
    * Renders an import or re-export statement.
    */
   private renderImport(statement: ITypeScriptImport): string {
@@ -66,7 +86,7 @@ export class SourceFileRendererService {
     const typeModifier = statement.isTypeOnly ? ' type' : '';
     const bindings =
       statement.namespaceBinding === null
-        ? `{ ${statement.namedBindings.join(', ')} }`
+        ? this.renderNamedBindings(statement)
         : `* as ${statement.namespaceBinding}`;
     return `${keyword}${typeModifier} ${bindings} from '${statement.moduleSpecifier}';`;
   }
@@ -85,18 +105,13 @@ export class SourceFileRendererService {
   private renderConstruct(declaration: ITypeScriptDeclaration): string {
     const { name } = declaration;
     const heritage = this.renderHeritage(declaration.heritage);
-    switch (declaration.kind) {
-      case TypeScriptDeclarationKind.interface:
-        return `interface ${name}${heritage} ${this.renderBody(declaration.members)}`;
-      case TypeScriptDeclarationKind.class:
-        return `class ${name}${heritage} ${this.renderBody(declaration.members)}`;
-      case TypeScriptDeclarationKind.namespace:
-        return `declare namespace ${name} ${this.renderBody(declaration.members)}`;
-      case TypeScriptDeclarationKind.typeAlias:
-        return `type ${name} = ${declaration.initializer ?? 'never'};`;
-      case TypeScriptDeclarationKind.constant:
-        return `const ${name} = ${declaration.initializer ?? 'undefined'};`;
+    const bodyKeyword = bodyKeywords[declaration.kind];
+    if (bodyKeyword !== undefined) {
+      return `${bodyKeyword} ${name}${heritage} ${this.renderBody(declaration.members)}`;
     }
+    return declaration.kind === TypeScriptDeclarationKind.typeAlias
+      ? `type ${name} = ${declaration.initializer ?? 'never'};`
+      : `const ${name} = ${declaration.initializer ?? 'undefined'};`;
   }
 
   /**
@@ -118,12 +133,40 @@ export class SourceFileRendererService {
 
   /**
    * Renders a JSDoc block, or nothing when there is no text.
+   *
+   * @param docComment - the comment's text, possibly several lines, or `null`.
+   * @returns the block followed by a newline, or `''`.
    */
-  private renderDocComment(docComment: string | null): string {
+  renderDocComment(docComment: string | null): string {
     if (docComment === null) {
       return '';
     }
     const lines = docComment.replace(/\*\//g, '*\\/').split('\n');
     return `/**\n${lines.map((line) => ` * ${line}`.trimEnd()).join('\n')}\n */\n`;
+  }
+
+  /**
+   * Writes the doc comment text of a model, a property, a method or a resource: its description,
+   * then `@deprecated` with the message for TypeScript.
+   *
+   * @param description - the docstring, or `null`.
+   * @param deprecation - the deprecation, or `null`.
+   * @returns the comment text, or `null` when there is nothing to say. The message is the
+   *   `typescript` entry, else the default; a deprecation with neither does not reach TypeScript
+   *   (F6, F7, F8). A union variant and an enum member write no comment, as the reference SDK
+   *   writes none. The `@deprecated` form on a model or a method is UNCONFIRMED: only a property's
+   *   is observed.
+   */
+  buildDocComment(
+    description: string | null,
+    deprecation: IDeprecationModel | null,
+  ): string | null {
+    const message =
+      deprecation?.byTarget.find(({ target }) => target === typescriptTarget)?.message ??
+      deprecation?.defaultMessage ??
+      null;
+    const deprecatedTag = message === null ? null : `@deprecated ${message}`.trimEnd();
+    const parts = [description, deprecatedTag].filter((part) => part !== null);
+    return parts.length === 0 ? null : parts.join('\n\n');
   }
 }

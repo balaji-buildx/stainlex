@@ -1,0 +1,9 @@
+{
+  "archiveUrl": null,
+  "retrieved": "2026-10-31",
+  "section": "F5 table, remove row, and F5 acceptance 4: a remove whose target no longer exists is Transform/Useless",
+  "source": "F5 table",
+  "expectedDiagnostics": [
+    "Transform/Useless"
+  ]
+}

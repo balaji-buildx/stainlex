@@ -1,0 +1,50 @@
+openapi: 3.0.3
+info:
+  title: Acme API
+  version: 1.0.0
+paths:
+  /a:
+    get:
+      operationId: getA
+      responses:
+        '400':
+          description: Bad.
+          content:
+            application/json:
+              schema: 
+                type: object
+                properties:
+                  message:
+                    type: string
+  /b:
+    get:
+      operationId: getB
+      responses:
+        '400':
+          description: Bad.
+          content:
+            application/json:
+              schema: 
+                type: object
+                properties:
+                  message:
+                    type: string
+components:
+  schemas:
+    ErrorTemplate:
+      type: object
+      properties:
+        message:
+          type: string
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        code:
+          type: integer
+    NotAnError:
+      type: object
+      properties:
+        label:
+          type: string

@@ -1,13 +1,75 @@
 # DERIVED: this is not Stainless's config for this SDK. Stainless SDK repositories do not ship their
 # stainless.yml, so this one was derived mechanically from @anthropic-ai/sdk 0.85.0 (tag sdk-v0.85.0):
 # its api.md, its package.json and the spec's `servers`. Every choice is in derivation-log.md.
-# Trimmed to the resource the current milestone builds; later milestones restore the rest.
+# Trimmed to the resources the current milestone builds; later milestones restore the rest.
 organization: { name: anthropic }
 environments: { production: https://api.anthropic.com }
 client_settings:
   opts:
     api_key: { type: string, read_env: ANTHROPIC_API_KEY }
+custom_casings:
+  pdf: { initialism: true }
+  json: { initialism: true }
 resources:
+  messages:
+    models:
+      base64_image_source: Base64ImageSource
+      base64_pdf_source: Base64PDFSource
+      bash_code_execution_tool_result_error_code: BashCodeExecutionToolResultErrorCode
+      cache_control_ephemeral: CacheControlEphemeral
+      cache_creation: CacheCreation
+      citations_delta: CitationsDelta
+      code_execution_tool_result_error_code: CodeExecutionToolResultErrorCode
+      container: Container
+      content_block: ContentBlock
+      content_block_source: ContentBlockSource
+      content_block_start_event: ContentBlockStartEvent
+      content_block_stop_event: ContentBlockStopEvent
+      direct_caller: DirectCaller
+      json_output_format: JsonOutputFormat
+      message: Message
+      message_delta_event: MessageDeltaEvent
+      message_delta_usage: MessageDeltaUsage
+      metadata: Metadata
+      model: Model
+      output_config: OutputConfig
+      plain_text_source: PlainTextSource
+      refusal_stop_details: RefusalStopDetails
+      server_tool_caller: ServerToolCaller
+      server_tool_usage: ServerToolUsage
+      stop_reason: StopReason
+      text_editor_code_execution_tool_result_error_code: TextEditorCodeExecutionToolResultErrorCode
+      thinking_config_adaptive: ThinkingConfigAdaptive
+      thinking_config_disabled: ThinkingConfigDisabled
+      thinking_config_enabled: ThinkingConfigEnabled
+      thinking_config_param: ThinkingConfigParam
+      tool: Tool
+      tool_choice: ToolChoice
+      tool_choice_any: ToolChoiceAny
+      tool_choice_auto: ToolChoiceAuto
+      tool_choice_none: ToolChoiceNone
+      tool_choice_tool: ToolChoiceTool
+      tool_search_tool_result_error_code: ToolSearchToolResultErrorCode
+      url_image_source: URLImageSource
+      url_pdf_source: URLPDFSource
+      usage: Usage
+      user_location: UserLocation
+      web_fetch_tool_result_error_code: WebFetchToolResultErrorCode
+      web_search_tool_result_error_code: WebSearchToolResultErrorCode
+      message_stream_event: MessageStreamEvent
+      message_start_event: MessageStartEvent
+      message_stop_event: MessageStopEvent
+      content_block_delta_event: ContentBlockDeltaEvent
+    methods:
+      create: post /v1/messages
+      count_tokens: post /v1/messages/count_tokens
+    subresources:
+      batches:
+        models:
+          message_batch: MessageBatch
+          message_batch_individual_response: MessageBatchIndividualResponse
+        methods:
+          retrieve: get /v1/messages/batches/{message_batch_id}
   models:
     models:
       capability_support: CapabilitySupport

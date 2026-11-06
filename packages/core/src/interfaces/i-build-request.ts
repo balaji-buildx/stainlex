@@ -10,6 +10,16 @@ export interface IBuildRequest {
   configOverride: string | null;
   /** The `--spec` paths, relative to `startDirectory`. Empty to discover the spec. */
   specOverrides: readonly string[];
+  /** Whether `--verbose` is on, which turns each discovery step that matched into a Note. */
+  isVerbose: boolean;
+  /** Whether remote `$ref`s may be fetched. Read by the spec loader. */
+  allowRemoteRefs: boolean;
   /** The lowest severity that fails the run (`--fail-on`). */
   failOn: FailOnThreshold;
+  /**
+   * Whether `build --skip-tests` is on: each target's test step is skipped, so no Jest or mock
+   * server starts, while its lint (type-check) step still runs and still fails the build. Read by
+   * the write-targets stage only; `lint` and every other command pass `false`.
+   */
+  isTestStepSkipped: boolean;
 }

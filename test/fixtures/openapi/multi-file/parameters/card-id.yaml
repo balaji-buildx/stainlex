@@ -1,0 +1,5 @@
+name: card_id
+in: path
+required: true
+schema:
+  type: string

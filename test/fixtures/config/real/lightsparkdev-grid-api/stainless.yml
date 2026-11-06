@@ -1,0 +1,1114 @@
+# yaml-language-server: $schema=https://app.stainless.com/config.schema.json
+
+# The main edition for the config, see the [docs] for more information.
+#
+# [docs]: https://www.stainless.com/docs/reference/editions
+edition: 2026-05-06
+
+organization:
+  # Name of your organization or company, used to determine the name of the client
+  # and headings.
+  name: Lightspark Grid
+  # Link to your API documentation.
+  docs: 'grid.lightspark.com'
+  # Contact email for bug reports, questions, and support requests.
+  contact: support@lightspark.com
+
+# `targets` define the output targets and their customization options, such as
+# whether to emit the Node SDK and what its package name should be.
+targets:
+  typescript:
+    # The edition for this target, see the [docs] for more information.
+    #
+    # [docs]: https://www.stainless.com/docs/reference/editions
+    edition: typescript.2025-10-10
+    package_name: "@lightsparkdev/grid"
+    production_repo: lightsparkdev/grid-js-sdk
+    publish:
+      npm:
+        auth_method: oidc
+      jsr:
+        package_name: "@lightsparkdev/grid"
+    options:
+      mcp_server:
+        package_name: "@lightsparkdev/grid-mcp"
+        enable_all_resources: true
+        host:
+          stainless: true
+  kotlin:
+    reverse_domain: com.lightspark.grid
+    production_repo: lightsparkdev/grid-kotlin-sdk
+    publish:
+      maven:
+        sonatype_platform: portal
+  python:
+    edition: python.2025-11-20
+    package_name: grid
+    production_repo: null
+    publish:
+      pypi: false
+  ruby:
+    edition: ruby.2025-10-08
+    gem_name: grid
+    production_repo: null
+    publish:
+      rubygems: false
+  go:
+    edition: go.2026-04-15
+    package_name: grid
+    production_repo: null
+  # csharp (unpublished) is omitted: its Stainless build CI fails on any
+  # freshly generated code, failing the preview check on spec-changing PRs.
+  php:
+    edition: php.2025-10-08
+    package_name: grid
+    production_repo: null
+    composer_package_name: org-placeholder/grid
+  cli:
+    edition: cli.2025-10-08
+    binary_name: grid
+    production_repo: null
+
+# `environments` are a map of the name of the environment (e.g. "sandbox",
+# "production") to the corresponding url to use.
+environments:
+  production: https://api.lightspark.com/grid/2025-10-13
+
+# `resources` define the structure and organization for your API, such as how
+# methods and models are grouped together and accessed. See the [configuration
+# guide] for more information.
+#
+# [configuration guide]: https://www.stainless.com/docs/guides/configure#resources
+resources:
+  config:
+    # Configure the methods defined in this resource. Each key in the object is the
+    # name of the method and the value is either an endpoint (for example, `get /foo`)
+    # or an object with more detail.
+    #
+    # [reference]: https://www.stainless.com/docs/reference/config#method
+    # Configure the models--named types--defined in the resource. Each key in the
+    # object is the name of the model and the value is either the name of a schema in
+    # `#/components/schemas` or an object with more detail.
+    #
+    # [reference]: https://www.stainless.com/docs/reference/config#model
+    models:
+      customer_info_field_name: '#/components/schemas/CustomerInfoFieldName'
+      platform_currency_config: '#/components/schemas/PlatformCurrencyConfig'
+      platform_config: '#/components/schemas/PlatformConfig'
+      embedded_wallet_config: "#/components/schemas/EmbeddedWalletConfig"
+      platform_config_update_request: '#/components/schemas/PlatformConfigUpdateRequest'
+      card_real_time_authorization: "#/components/schemas/CardRealTimeAuthorization"
+    methods:
+      retrieve: get /config
+      update: patch /config
+
+  customers:
+    models:
+      # Customer object + polymorphic response/request unions (INDIVIDUAL | BUSINESS)
+      customer: '#/components/schemas/Customer'
+      customer_one_of: '#/components/schemas/CustomerOneOf'
+      customer_list_response: '#/components/schemas/CustomerListResponse'
+      customer_create_request_one_of: '#/components/schemas/CustomerCreateRequestOneOf'
+      customer_update_request_one_of: '#/components/schemas/CustomerUpdateRequestOneOf'
+      individual_customer_create_request: '#/components/schemas/IndividualCustomerCreateRequest'
+      business_customer_create_request: '#/components/schemas/BusinessCustomerCreateRequest'
+      individual_customer_update_request: '#/components/schemas/IndividualCustomerUpdateRequest'
+      business_customer_update_request: '#/components/schemas/BusinessCustomerUpdateRequest'
+      agreement_type: '#/components/schemas/AgreementType'
+      agreement_acceptance_method: '#/components/schemas/AgreementAcceptanceMethod'
+      end_user_terms: '#/components/schemas/EndUserTerms'
+      agreement_document: '#/components/schemas/AgreementDocument'
+      agreement_document_list_response: '#/components/schemas/AgreementDocumentListResponse'
+      agreement_consent: '#/components/schemas/AgreementConsent'
+      agreement_consent_request: '#/components/schemas/AgreementConsentRequest'
+      # Internal-account management (list/update/export under this resource)
+      internal_account_list_response: '#/components/schemas/InternalAccountListResponse'
+      internal_account_update_request: '#/components/schemas/InternalAccountUpdateRequest'
+      internal_account_export_request: '#/components/schemas/InternalAccountExportRequest'
+      internal_account_export_response: '#/components/schemas/InternalAccountExportResponse'
+      # Periodic statements
+      balance_change: '#/components/schemas/BalanceChange'
+      balance_change_list_response: '#/components/schemas/BalanceChangeListResponse'
+      confirm_statement_delivery_request: '#/components/schemas/ConfirmStatementDeliveryRequest'
+      statement_delivery: '#/components/schemas/StatementDelivery'
+      # KYC link generation
+      kyc_link_create_request: '#/components/schemas/KycLinkCreateRequest'
+      kyc_link_response: '#/components/schemas/KycLinkResponse'
+    methods:
+      create:
+        endpoint: post /customers
+        body_param_name: CreateCustomerRequest
+      list: get /customers
+      retrieve: get /customers/{customerId}
+      update:
+        endpoint: patch /customers/{customerId}
+        body_param_name: UpdateCustomerRequest
+      delete: delete /customers/{customerId}
+      list_internal_accounts: get /customers/internal-accounts
+      export: post /internal-accounts/{id}/export
+      update_internal_account:
+        endpoint: patch /internal-accounts/{id}
+        body_param_name: InternalAccountUpdateRequest
+      list_balance_changes: get /internal-accounts/{id}/balance-changes
+      confirm_statement_delivery:
+        endpoint: post /internal-accounts/{id}/confirm-statement
+        body_param_name: ConfirmStatementDeliveryRequest
+      create_kyc_link:
+        endpoint: post /customers/{customerId}/kyc-link
+        body_param_name: KycLinkCreateRequest
+      list_agreements: get /customers/agreements
+      retrieve_end_user_terms: get /customers/end-user-terms
+    # Subresources define resources that are nested within another for more powerful
+    # logical groupings, e.g. `cards.payments`.
+    subresources:
+      external_accounts:
+        models:
+          # ExternalAccountInfo models (35)
+          aed_external_account_info: "#/components/schemas/AedExternalAccountInfo"
+          bdt_external_account_info: "#/components/schemas/BdtExternalAccountInfo"
+          brl_external_account_info: "#/components/schemas/BrlExternalAccountInfo"
+          bwp_external_account_info: "#/components/schemas/BwpExternalAccountInfo"
+          cad_external_account_info: "#/components/schemas/CadExternalAccountInfo"
+          cop_external_account_info: "#/components/schemas/CopExternalAccountInfo"
+          dkk_external_account_info: "#/components/schemas/DkkExternalAccountInfo"
+          egp_external_account_info: "#/components/schemas/EgpExternalAccountInfo"
+          eur_external_account_info: "#/components/schemas/EurExternalAccountInfo"
+          gbp_external_account_info: "#/components/schemas/GbpExternalAccountInfo"
+          ghs_external_account_info: "#/components/schemas/GhsExternalAccountInfo"
+          gtq_external_account_info: "#/components/schemas/GtqExternalAccountInfo"
+          hkd_external_account_info: "#/components/schemas/HkdExternalAccountInfo"
+          htg_external_account_info: "#/components/schemas/HtgExternalAccountInfo"
+          idr_external_account_info: "#/components/schemas/IdrExternalAccountInfo"
+          inr_external_account_info: "#/components/schemas/InrExternalAccountInfo"
+          jmd_external_account_info: "#/components/schemas/JmdExternalAccountInfo"
+          kes_external_account_info: "#/components/schemas/KesExternalAccountInfo"
+          mwk_external_account_info: "#/components/schemas/MwkExternalAccountInfo"
+          mxn_external_account_info: "#/components/schemas/MxnExternalAccountInfo"
+          myr_external_account_info: "#/components/schemas/MyrExternalAccountInfo"
+          ngn_external_account_info: "#/components/schemas/NgnExternalAccountInfo"
+          php_external_account_info: "#/components/schemas/PhpExternalAccountInfo"
+          pkr_external_account_info: "#/components/schemas/PkrExternalAccountInfo"
+          rwf_external_account_info: "#/components/schemas/RwfExternalAccountInfo"
+          sgd_external_account_info: "#/components/schemas/SgdExternalAccountInfo"
+          thb_external_account_info: "#/components/schemas/ThbExternalAccountInfo"
+          tzs_external_account_info: "#/components/schemas/TzsExternalAccountInfo"
+          ugx_external_account_info: "#/components/schemas/UgxExternalAccountInfo"
+          usd_external_account_info: "#/components/schemas/UsdExternalAccountInfo"
+          vnd_external_account_info: "#/components/schemas/VndExternalAccountInfo"
+          xaf_external_account_info: "#/components/schemas/XafExternalAccountInfo"
+          xof_external_account_info: "#/components/schemas/XofExternalAccountInfo"
+          zar_external_account_info: "#/components/schemas/ZarExternalAccountInfo"
+          zmw_external_account_info: "#/components/schemas/ZmwExternalAccountInfo"
+
+          # Beneficiary models (13 — remaining currencies have beneficiaries in $shared)
+          brl_beneficiary: "#/components/schemas/BrlBeneficiary"
+          dkk_beneficiary: "#/components/schemas/DkkBeneficiary"
+          gbp_beneficiary: "#/components/schemas/GbpBeneficiary"
+          hkd_beneficiary: "#/components/schemas/HkdBeneficiary"
+          idr_beneficiary: "#/components/schemas/IdrBeneficiary"
+          inr_beneficiary: "#/components/schemas/InrBeneficiary"
+          mxn_beneficiary: "#/components/schemas/MxnBeneficiary"
+          myr_beneficiary: "#/components/schemas/MyrBeneficiary"
+          php_beneficiary: "#/components/schemas/PhpBeneficiary"
+          sgd_beneficiary: "#/components/schemas/SgdBeneficiary"
+          thb_beneficiary: "#/components/schemas/ThbBeneficiary"
+          usd_beneficiary: "#/components/schemas/UsdBeneficiary"
+          vnd_beneficiary: "#/components/schemas/VndBeneficiary"
+          spark_wallet_info: '#/components/schemas/SparkWalletExternalAccountInfo'
+          solana_wallet_info: '#/components/schemas/SolanaWalletExternalAccountInfo'
+          tron_wallet_info: '#/components/schemas/TronWalletExternalAccountInfo'
+          plasma_wallet_info: '#/components/schemas/PlasmaWalletExternalAccountInfo'
+          arbitrum_wallet_info: '#/components/schemas/ArbitrumWalletExternalAccountInfo'
+          polygon_wallet_info: '#/components/schemas/PolygonWalletExternalAccountInfo'
+          lightning_wallet_info: '#/components/schemas/LightningExternalAccountInfo'
+          base_wallet_info: '#/components/schemas/BaseWalletExternalAccountInfo'
+          external_account: '#/components/schemas/ExternalAccount'
+          external_account_create: '#/components/schemas/ExternalAccountCreateRequest'
+          external_account_info_one_of: "#/components/schemas/ExternalAccountInfoOneOf"
+          wallet_custody_fields: "#/components/schemas/WalletCustodyFields"
+          business_beneficiary: "#/components/schemas/BusinessBeneficiary"
+          wallet_beneficiary_fields: "#/components/schemas/WalletBeneficiaryFields"
+          wallet_beneficiary_one_of: "#/components/schemas/WalletBeneficiaryOneOf"
+          wallet_individual_beneficiary: "#/components/schemas/WalletIndividualBeneficiary"
+          # Ownership verification (challenge/verify)
+          ownership_verification_method: "#/components/schemas/OwnershipVerificationMethod"
+          ownership_challenge_request: "#/components/schemas/OwnershipChallengeRequest"
+          ownership_challenge: "#/components/schemas/OwnershipChallenge"
+          ownership_verify_request: "#/components/schemas/OwnershipVerifyRequest"
+          address: "#/components/schemas/Address"
+          beneficiary_verified_data: "#/components/schemas/BeneficiaryVerifiedData"
+          # List response
+          external_account_list_response: "#/components/schemas/ExternalAccountListResponse"
+        methods:
+          list: get /customers/external-accounts
+          create: post /customers/external-accounts
+          retrieve: get /customers/external-accounts/{externalAccountId}
+          delete: delete /customers/external-accounts/{externalAccountId}
+          challenge: post /customers/external-accounts/{externalAccountId}/challenge
+          verify: post /customers/external-accounts/{externalAccountId}/verify
+      bulk:
+        methods:
+          upload_csv: post /customers/bulk/csv
+          get_job_status: get /customers/bulk/jobs/{jobId}
+
+  platform:
+    models:
+      platform_internal_account_list_response: '#/components/schemas/PlatformInternalAccountListResponse'
+    methods:
+      list_internal_accounts:
+        endpoint: get /platform/internal-accounts
+        paginated: false
+    subresources:
+      external_accounts:
+        methods:
+          list: get /platform/external-accounts
+          create: post /platform/external-accounts
+          retrieve: get /platform/external-accounts/{externalAccountId}
+          delete: delete /platform/external-accounts/{externalAccountId}
+          challenge: post /platform/external-accounts/{externalAccountId}/challenge
+          verify: post /platform/external-accounts/{externalAccountId}/verify
+        models:
+          platform_external_account_create_request: "#/components/schemas/PlatformExternalAccountCreateRequest"
+          aed_account_info: "#/components/schemas/AedAccountInfo"
+          bdt_account_info: "#/components/schemas/BdtAccountInfo"
+          brl_account_info: "#/components/schemas/BrlAccountInfo"
+          bwp_account_info: "#/components/schemas/BwpAccountInfo"
+          cad_account_info: "#/components/schemas/CadAccountInfo"
+          cop_account_info: "#/components/schemas/CopAccountInfo"
+          dkk_account_info: "#/components/schemas/DkkAccountInfo"
+          egp_account_info: "#/components/schemas/EgpAccountInfo"
+          eur_account_info: "#/components/schemas/EurAccountInfo"
+          gbp_account_info: "#/components/schemas/GbpAccountInfo"
+          ghs_account_info: "#/components/schemas/GhsAccountInfo"
+          gtq_account_info: "#/components/schemas/GtqAccountInfo"
+          hkd_account_info: "#/components/schemas/HkdAccountInfo"
+          htg_account_info: "#/components/schemas/HtgAccountInfo"
+          idr_account_info: "#/components/schemas/IdrAccountInfo"
+          inr_account_info: "#/components/schemas/InrAccountInfo"
+          jmd_account_info: "#/components/schemas/JmdAccountInfo"
+          kes_account_info: "#/components/schemas/KesAccountInfo"
+          mwk_account_info: "#/components/schemas/MwkAccountInfo"
+          mxn_account_info: "#/components/schemas/MxnAccountInfo"
+          myr_account_info: "#/components/schemas/MyrAccountInfo"
+          ngn_account_info: "#/components/schemas/NgnAccountInfo"
+          php_account_info: "#/components/schemas/PhpAccountInfo"
+          pkr_account_info: "#/components/schemas/PkrAccountInfo"
+          rwf_account_info: "#/components/schemas/RwfAccountInfo"
+          sgd_account_info: "#/components/schemas/SgdAccountInfo"
+          thb_account_info: "#/components/schemas/ThbAccountInfo"
+          tzs_account_info: "#/components/schemas/TzsAccountInfo"
+          ugx_account_info: "#/components/schemas/UgxAccountInfo"
+          usd_account_info: "#/components/schemas/UsdAccountInfo"
+          vnd_account_info: "#/components/schemas/VndAccountInfo"
+          xaf_account_info: "#/components/schemas/XafAccountInfo"
+          xof_account_info: "#/components/schemas/XofAccountInfo"
+          zar_account_info: "#/components/schemas/ZarAccountInfo"
+          zmw_account_info: "#/components/schemas/ZmwAccountInfo"
+      card_authorization_endpoint:
+        models:
+          card_authorization_request: "#/components/schemas/CardAuthorizationRequest"
+          card_authorization_decision: "#/components/schemas/CardAuthorizationDecision"
+
+  transfer_in:
+    models:
+      transaction: "#/components/schemas/TransactionOneOf"
+      transfer_in_request: "#/components/schemas/TransferInRequest"
+      base_transaction_destination: "#/components/schemas/BaseTransactionDestination"
+      external_account_reference: "#/components/schemas/ExternalAccountReference"
+      internal_account_reference: "#/components/schemas/InternalAccountReference"
+    methods:
+      create: post /transfer-in
+
+  transfer_out:
+    models:
+      transfer_out_request: "#/components/schemas/TransferOutRequest"
+    methods:
+      create: post /transfer-out
+
+  receiver:
+    models:
+      counterparty_field_definition: '#/components/schemas/CounterpartyFieldDefinition'
+      lookup_response: '#/components/schemas/ReceiverLookupResponse'
+      # Concrete responses returned by the two lookup endpoints
+      uma_lookup_response: '#/components/schemas/ReceiverUmaLookupResponse'
+      external_account_lookup_response: '#/components/schemas/ReceiverExternalAccountLookupResponse'
+    methods:
+      lookup_uma: get /receiver/uma/{receiverUmaAddress}
+      lookup_external_account: get /receiver/external-account/{accountId}
+
+  payment_documents:
+    models:
+      payment_document: '#/components/schemas/PaymentDocument'
+      payment_document_type: '#/components/schemas/PaymentDocumentType'
+      payment_document_status: '#/components/schemas/PaymentDocumentStatus'
+    methods:
+      upload:
+        endpoint: post /payment-documents
+        body_param_name: PaymentDocumentUploadRequest
+      retrieve: get /payment-documents/{paymentDocumentId}
+
+  quotes:
+    models:
+      currency: '#/components/schemas/Currency'
+      payment_instructions: '#/components/schemas/PaymentInstructions'
+      outgoing_rate_details: '#/components/schemas/OutgoingRateDetails'
+      quote: '#/components/schemas/Quote'
+      quote_destination_one_of: "#/components/schemas/QuoteDestinationOneOf"
+      base_quote_source: "#/components/schemas/BaseQuoteSource"
+      quote_source_one_of: "#/components/schemas/QuoteSourceOneOf"
+      base_destination: "#/components/schemas/BaseDestination"
+      quote_request: "#/components/schemas/QuoteRequest"
+    methods:
+      retrieve: get /quotes/{quoteId}
+      create: post /quotes
+      execute: post /quotes/{quoteId}/execute
+
+  transactions:
+    models:
+      transaction_type: '#/components/schemas/TransactionType'
+      incoming_transaction: '#/components/schemas/IncomingTransaction'
+      outgoing_transaction: '#/components/schemas/OutgoingTransaction'
+      outgoing_transaction_status: '#/components/schemas/OutgoingTransactionStatus'
+      transaction_status: '#/components/schemas/TransactionStatus'
+      base_transaction_source: "#/components/schemas/BaseTransactionSource"
+      transaction_source_one_of: "#/components/schemas/TransactionSourceOneOf"
+      reconciliation_instructions: "#/components/schemas/ReconciliationInstructions"
+      transaction_list_response: "#/components/schemas/TransactionListResponse"
+      cancel_transaction_request: "#/components/schemas/CancelTransactionRequest"
+    methods:
+      list: get /transactions
+      retrieve: get /transactions/{transactionId}
+      approve: post /transactions/{transactionId}/approve
+      reject: post /transactions/{transactionId}/reject
+      cancel: post /transactions/{transactionId}/cancel
+
+  invitations:
+    models:
+      currency_amount: '#/components/schemas/CurrencyAmount'
+      uma_invitation: '#/components/schemas/UmaInvitation'
+      uma_invitation_create_request: '#/components/schemas/UmaInvitationCreateRequest'
+      uma_invitation_claim_request: '#/components/schemas/UmaInvitationClaimRequest'
+    methods:
+      create: post /invitations
+      retrieve: get /invitations/{invitationCode}
+      claim: post /invitations/{invitationCode}/claim
+      cancel: post /invitations/{invitationCode}/cancel
+
+  sandbox:
+    models:
+      send_request: '#/components/schemas/SandboxSendRequest'
+    methods:
+      send_funds: post /sandbox/send
+    subresources:
+      uma:
+        models:
+          receive_request: '#/components/schemas/SandboxUmaReceiveRequest'
+        methods:
+          receive_payment: post /sandbox/uma/receive
+      internal_accounts:
+        models:
+          internal_account: '#/components/schemas/InternalAccount'
+          fund_request: '#/components/schemas/SandboxFundRequest'
+        methods:
+          fund: post /sandbox/internal-accounts/{accountId}/fund
+      webhooks:
+        models:
+          test_webhook_request: '#/components/schemas/TestWebhookRequest'
+          test_webhook_response: '#/components/schemas/TestWebhookResponse'
+        methods:
+          send_test: post /webhooks/test
+      cards:
+        subresources:
+          simulate:
+            methods:
+              authorization: post /sandbox/cards/{id}/simulate/authorization
+              clearing: post /sandbox/cards/{id}/simulate/clearing
+              return: post /sandbox/cards/{id}/simulate/return
+            models:
+              card_merchant: "#/components/schemas/CardMerchant"
+              card_pull_summary: "#/components/schemas/CardPullSummary"
+              card_refund_summary: "#/components/schemas/CardRefundSummary"
+              card_settlement_summary: "#/components/schemas/CardSettlementSummary"
+              authorization_request: "#/components/schemas/SandboxCardAuthorizationRequest"
+              clearing_request: "#/components/schemas/SandboxCardClearingRequest"
+              refund_request: "#/components/schemas/SandboxCardReturnRequest"
+              refund: "#/components/schemas/Refund"
+
+  tokens:
+    models:
+      permission: '#/components/schemas/Permission'
+      api_token: '#/components/schemas/ApiToken'
+      api_token_create_request: '#/components/schemas/ApiTokenCreateRequest'
+      token_list_response: '#/components/schemas/TokenListResponse'
+    methods:
+      create: post /tokens
+      list: get /tokens
+      retrieve: get /tokens/{tokenId}
+      delete: delete /tokens/{tokenId}
+  exchange_rates:
+    models:
+      exchange_rate: '#/components/schemas/ExchangeRate'
+      exchange_rate_list_response: '#/components/schemas/ExchangeRateListResponse'
+    methods:
+      list:
+        endpoint: get /exchange-rates
+        paginated: false
+
+  webhooks:
+    methods:
+      unwrap:
+        type: webhook_unwrap
+        discriminator: type
+
+  $shared:
+    models:
+      bulk_customer_import_error_entry: "#/components/schemas/BulkCustomerImportErrorEntry"
+      aed_external_account_create_info: "#/components/schemas/AedExternalAccountCreateInfo"
+      aed_beneficiary: "#/components/schemas/AedBeneficiary"
+      brl_external_account_create_info: "#/components/schemas/BrlExternalAccountCreateInfo"
+      bwp_external_account_create_info: "#/components/schemas/BwpExternalAccountCreateInfo"
+      bwp_beneficiary: "#/components/schemas/BwpBeneficiary"
+      cad_external_account_create_info: "#/components/schemas/CadExternalAccountCreateInfo"
+      cad_beneficiary: "#/components/schemas/CadBeneficiary"
+      dkk_external_account_create_info: "#/components/schemas/DkkExternalAccountCreateInfo"
+      eur_external_account_create_info: "#/components/schemas/EurExternalAccountCreateInfo"
+      eur_beneficiary: "#/components/schemas/EurBeneficiary"
+      gbp_external_account_create_info: "#/components/schemas/GbpExternalAccountCreateInfo"
+      hkd_external_account_create_info: "#/components/schemas/HkdExternalAccountCreateInfo"
+      idr_external_account_create_info: "#/components/schemas/IdrExternalAccountCreateInfo"
+      inr_external_account_create_info: "#/components/schemas/InrExternalAccountCreateInfo"
+      kes_external_account_create_info: "#/components/schemas/KesExternalAccountCreateInfo"
+      kes_beneficiary: "#/components/schemas/KesBeneficiary"
+      mwk_external_account_create_info: "#/components/schemas/MwkExternalAccountCreateInfo"
+      mwk_beneficiary: "#/components/schemas/MwkBeneficiary"
+      mxn_external_account_create_info: "#/components/schemas/MxnExternalAccountCreateInfo"
+      myr_external_account_create_info: "#/components/schemas/MyrExternalAccountCreateInfo"
+      ngn_external_account_create_info: "#/components/schemas/NgnExternalAccountCreateInfo"
+      ngn_beneficiary: "#/components/schemas/NgnBeneficiary"
+      php_external_account_create_info: "#/components/schemas/PhpExternalAccountCreateInfo"
+      rwf_external_account_create_info: "#/components/schemas/RwfExternalAccountCreateInfo"
+      rwf_beneficiary: "#/components/schemas/RwfBeneficiary"
+      sgd_external_account_create_info: "#/components/schemas/SgdExternalAccountCreateInfo"
+      thb_external_account_create_info: "#/components/schemas/ThbExternalAccountCreateInfo"
+      tzs_external_account_create_info: "#/components/schemas/TzsExternalAccountCreateInfo"
+      tzs_beneficiary: "#/components/schemas/TzsBeneficiary"
+      ugx_external_account_create_info: "#/components/schemas/UgxExternalAccountCreateInfo"
+      ugx_beneficiary: "#/components/schemas/UgxBeneficiary"
+      usd_external_account_create_info: "#/components/schemas/UsdExternalAccountCreateInfo"
+      vnd_external_account_create_info: "#/components/schemas/VndExternalAccountCreateInfo"
+      xaf_external_account_create_info: "#/components/schemas/XafExternalAccountCreateInfo"
+      xaf_beneficiary: "#/components/schemas/XafBeneficiary"
+      xof_external_account_create_info: "#/components/schemas/XofExternalAccountCreateInfo"
+      xof_beneficiary: "#/components/schemas/XofBeneficiary"
+      zar_external_account_create_info: "#/components/schemas/ZarExternalAccountCreateInfo"
+      zar_beneficiary: "#/components/schemas/ZarBeneficiary"
+      zmw_external_account_create_info: "#/components/schemas/ZmwExternalAccountCreateInfo"
+      zmw_beneficiary: "#/components/schemas/ZmwBeneficiary"
+      bdt_external_account_create_info: "#/components/schemas/BdtExternalAccountCreateInfo"
+      bdt_beneficiary: "#/components/schemas/BdtBeneficiary"
+      cop_external_account_create_info: "#/components/schemas/CopExternalAccountCreateInfo"
+      cop_beneficiary: "#/components/schemas/CopBeneficiary"
+      egp_external_account_create_info: "#/components/schemas/EgpExternalAccountCreateInfo"
+      egp_beneficiary: "#/components/schemas/EgpBeneficiary"
+      ghs_external_account_create_info: "#/components/schemas/GhsExternalAccountCreateInfo"
+      ghs_beneficiary: "#/components/schemas/GhsBeneficiary"
+      gtq_external_account_create_info: "#/components/schemas/GtqExternalAccountCreateInfo"
+      gtq_beneficiary: "#/components/schemas/GtqBeneficiary"
+      htg_external_account_create_info: "#/components/schemas/HtgExternalAccountCreateInfo"
+      htg_beneficiary: "#/components/schemas/HtgBeneficiary"
+      jmd_external_account_create_info: "#/components/schemas/JmdExternalAccountCreateInfo"
+      jmd_beneficiary: "#/components/schemas/JmdBeneficiary"
+      pkr_external_account_create_info: "#/components/schemas/PkrExternalAccountCreateInfo"
+      pkr_beneficiary: "#/components/schemas/PkrBeneficiary"
+      ethereum_wallet_external_account_info: "#/components/schemas/EthereumWalletExternalAccountInfo"
+      verification_error: "#/components/schemas/VerificationError"
+      slv_external_account_create_info: "#/components/schemas/SlvExternalAccountCreateInfo"
+      slv_beneficiary: "#/components/schemas/SlvBeneficiary"
+      individual_customer: "#/components/schemas/IndividualCustomer"
+      business_customer: "#/components/schemas/BusinessCustomer"
+      beneficial_owner: "#/components/schemas/BeneficialOwner"
+      swift_external_account_create_info: "#/components/schemas/SwiftExternalAccountCreateInfo"
+      swift_beneficiary: "#/components/schemas/SwiftBeneficiary"
+  crypto:
+    models:
+      estimate_crypto_withdrawal_fee_request: '#/components/schemas/EstimateCryptoWithdrawalFeeRequest'
+      estimate_crypto_withdrawal_fee_response: '#/components/schemas/EstimateCryptoWithdrawalFeeResponse'
+    methods:
+      estimate_withdrawal_fee: post /crypto/estimate-withdrawal-fee
+  beneficial_owners:
+    methods:
+      create: post /beneficial-owners
+      list: get /beneficial-owners
+      retrieve: get /beneficial-owners/{beneficialOwnerId}
+      update: patch /beneficial-owners/{beneficialOwnerId}
+    models:
+      beneficial_owner_personal_info: "#/components/schemas/BeneficialOwnerPersonalInfo"
+      beneficial_owner_create_request: "#/components/schemas/BeneficialOwnerCreateRequest"
+      beneficial_owner_update_request: "#/components/schemas/BeneficialOwnerUpdateRequest"
+      beneficial_owner_list_response: "#/components/schemas/BeneficialOwnerListResponse"
+  documents:
+    models:
+      document: '#/components/schemas/Document'
+      document_list_response: '#/components/schemas/DocumentListResponse'
+    methods:
+      upload:
+        endpoint: post /documents
+        body_param_name: DocumentUploadRequest
+      list: get /documents
+      retrieve: get /documents/{documentId}
+      replace:
+        endpoint: put /documents/{documentId}
+        body_param_name: DocumentReplaceRequest
+      delete: delete /documents/{documentId}
+  verifications:
+    models:
+      verification: '#/components/schemas/Verification'
+      verification_list_response: '#/components/schemas/VerificationListResponse'
+      verification_request: '#/components/schemas/VerificationRequest'
+    methods:
+      submit: post /verifications
+      list: get /verifications
+      retrieve: get /verifications/{verificationId}
+  discoveries:
+    models:
+      discovery_list_response: '#/components/schemas/DiscoveryListResponse'
+    methods:
+      list:
+        endpoint: get /discoveries
+        paginated: false
+  auth:
+    subresources:
+      credentials:
+        methods:
+          create:
+            endpoint: post /auth/credentials
+            body_param_name: AuthCredentialCreateRequest
+          verify:
+            endpoint: post /auth/credentials/{id}/verify
+            body_param_name: AuthCredentialVerifyRequest
+          challenge: post /auth/credentials/{id}/challenge
+          list:
+            endpoint: get /auth/credentials
+            paginated: false
+          delete: delete /auth/credentials/{id}
+        models:
+          auth_method_type: '#/components/schemas/AuthMethodType'
+          auth_method: '#/components/schemas/AuthMethod'
+          auth_session: '#/components/schemas/AuthSession'
+          auth_credential_list_response: '#/components/schemas/AuthCredentialListResponse'
+          auth_credential_create_request: '#/components/schemas/AuthCredentialCreateRequest'
+          auth_credential_verify_request: '#/components/schemas/AuthCredentialVerifyRequest'
+          auth_credential_create_request_one_of: '#/components/schemas/AuthCredentialCreateRequestOneOf'
+          auth_credential_verify_request_one_of: '#/components/schemas/AuthCredentialVerifyRequestOneOf'
+          auth_signed_request_challenge: '#/components/schemas/AuthSignedRequestChallenge'
+          email_otp_credential_create_request: '#/components/schemas/EmailOtpCredentialCreateRequest'
+          email_otp_credential_verify_request: '#/components/schemas/EmailOtpCredentialVerifyRequest'
+          oauth_credential_create_request: '#/components/schemas/OauthCredentialCreateRequest'
+          oauth_credential_verify_request: '#/components/schemas/OauthCredentialVerifyRequest'
+          auth_credential_challenge_request: '#/components/schemas/AuthCredentialChallengeRequest'
+          passkey_attestation: '#/components/schemas/PasskeyAttestation'
+          passkey_assertion: '#/components/schemas/PasskeyAssertion'
+          passkey_credential_create_request: '#/components/schemas/PasskeyCredentialCreateRequest'
+          passkey_credential_verify_request: '#/components/schemas/PasskeyCredentialVerifyRequest'
+          passkey_auth_challenge: '#/components/schemas/PasskeyAuthChallenge'
+          auth_method_response: '#/components/schemas/AuthMethodResponse'
+          auth_credential_response_one_of: '#/components/schemas/AuthCredentialResponseOneOf'
+          signed_request_challenge: "#/components/schemas/SignedRequestChallenge"
+      sessions:
+        methods:
+          list:
+            endpoint: get /auth/sessions
+            paginated: false
+          delete: delete /auth/sessions/{id}
+          refresh:
+            endpoint: post /auth/sessions/{id}/refresh
+            body_param_name: AuthSessionRefreshRequest
+        models:
+          session_list_response: '#/components/schemas/SessionListResponse'
+          auth_session_refresh_request: '#/components/schemas/AuthSessionRefreshRequest'
+
+  agents:
+    methods:
+      create: post /agents
+      list: get /agents
+      list_approvals: get /agents/approvals
+      retrieve: get /agents/{agentId}
+      update: patch /agents/{agentId}
+      delete: delete /agents/{agentId}
+      update_policy: patch /agents/{agentId}/policy
+    subresources:
+      me:
+        methods:
+          retrieve: get /agents/me
+          list_internal_accounts: get /agents/me/internal-accounts
+        subresources:
+          transactions:
+            methods:
+              list: get /agents/me/transactions
+              retrieve: get /agents/me/transactions/{transactionId}
+          quotes:
+            methods:
+              create: post /agents/me/quotes
+              retrieve: get /agents/me/quotes/{quoteId}
+              execute: post /agents/me/quotes/{quoteId}/execute
+          external_accounts:
+            methods:
+              list: get /agents/me/external-accounts
+              add: post /agents/me/external-accounts
+              retrieve: get /agents/me/external-accounts/{externalAccountId}
+              delete: delete /agents/me/external-accounts/{externalAccountId}
+          actions:
+            methods:
+              list: get /agents/me/actions
+              retrieve: get /agents/me/actions/{actionId}
+          customer:
+            methods:
+              retrieve: get /agents/me/customer
+              update: patch /agents/me/customer
+          verifications:
+            methods:
+              create: post /agents/me/verifications
+          kyc_link:
+            methods:
+              create: post /agents/me/kyc-link
+          deposits:
+            methods:
+              create: post /agents/me/deposits
+              retrieve: get /agents/me/deposits/{depositId}
+          cards:
+            methods:
+              list: get /agents/me/cards
+              retrieve: get /agents/me/cards/{cardId}
+              update: patch /agents/me/cards/{cardId}
+      device_codes:
+        methods:
+          regenerate: post /agents/{agentId}/device-codes
+          get_status: post /agents/device-codes/status
+          redeem: post /agents/device-codes/redeem
+      transactions:
+        methods:
+          approve: post /agents/{agentId}/actions/{actionId}/approve
+          reject: post /agents/{agentId}/actions/{actionId}/reject
+      actions:
+        methods:
+          approve: post /agents/{agentId}/actions/{actionId}/approve
+          reject: post /agents/{agentId}/actions/{actionId}/reject
+    models:
+      agent: '#/components/schemas/Agent'
+      agent_create_request: '#/components/schemas/AgentCreateRequest'
+      agent_create_response: '#/components/schemas/AgentCreateResponse'
+      agent_update_request: '#/components/schemas/AgentUpdateRequest'
+      agent_list_response: '#/components/schemas/AgentListResponse'
+      agent_device_code: '#/components/schemas/AgentDeviceCode'
+      agent_device_code_status_response: '#/components/schemas/AgentDeviceCodeStatusResponse'
+      agent_device_code_redeem_response: '#/components/schemas/AgentDeviceCodeRedeemResponse'
+      agent_action: '#/components/schemas/AgentAction'
+      agent_action_list_response: '#/components/schemas/AgentActionListResponse'
+      agent_action_reject_request: '#/components/schemas/AgentActionRejectRequest'
+      agent_policy: "#/components/schemas/AgentPolicy"
+      agent_usage: "#/components/schemas/AgentUsage"
+      agent_account_restrictions: "#/components/schemas/AgentAccountRestrictions"
+      agent_account_rule: "#/components/schemas/AgentAccountRule"
+      agent_approval_thresholds: "#/components/schemas/AgentApprovalThresholds"
+      agent_policy_update_request: "#/components/schemas/AgentPolicyUpdateRequest"
+  cards:
+    models:
+      card: "#/components/schemas/Card"
+      card_list_response: "#/components/schemas/CardListResponse"
+      card_create_request: "#/components/schemas/CardCreateRequest"
+      card_update_request: "#/components/schemas/CardUpdateRequest"
+      card_transaction: "#/components/schemas/CardTransaction"
+    methods:
+      issue: post /cards
+      list: get /cards
+      retrieve: get /cards/{id}
+      update: patch /cards/{id}
+
+  care:
+    subresources:
+      chats:
+        methods:
+          send_message: post /care/chats/{chatId}/messages
+          delete: delete /care/chats/{chatId}
+        models:
+          care_chat_message_request: "#/components/schemas/CareChatMessageRequest"
+          care_chat_message_response: "#/components/schemas/CareChatMessageResponse"
+          care_error: "#/components/schemas/CareError"
+          care_error_code: "#/components/schemas/CareErrorCode"
+
+settings:
+  # All generated integration tests that hit the prism mock http server are marked
+  # as skipped. Removing this setting or setting it to false enables tests, but
+  # doing so may result in test failures due to bugs in the test server.
+  #
+  # [prism mock http server]: https://stoplight.io/open-source/prism
+  disable_mock_tests: true
+  license: Apache-2.0
+
+# `client_settings` define settings for the API client, such as extra constructor
+# arguments (used for authentication), retry behavior, idempotency, etc.
+client_settings:
+  opts:
+    username:
+      type: string
+      nullable: true
+      auth:
+        security_scheme: BasicAuth
+        role: username
+      description: API token authentication using format `<api token id>:<api client secret>`
+      read_env: GRID_CLIENT_ID
+    password:
+      type: string
+      nullable: true
+      auth:
+        security_scheme: BasicAuth
+        role: password
+      description: API token authentication using format `<api token id>:<api client secret>`
+      read_env: GRID_CLIENT_SECRET
+    agent_access_token:
+        type: string
+        nullable: true
+        auth:
+          security_scheme: AgentAuth
+        description: >-
+          Bearer access token obtained by redeeming a device code. Required when calling
+          agent-scoped endpoints (e.g. `GET /agents/me/...`). Leave unset for platform-scoped
+          operations.
+        read_env: GRID_AGENT_ACCESS_TOKEN
+    webhook_signature:
+      type: string
+      nullable: true
+      auth:
+        security_scheme: WebhookSignature
+      description: |
+        Secp256r1 (P-256) asymmetric signature of the webhook payload, which can be used to verify that the webhook was sent by Grid.
+
+        To verify the signature:
+        1. Get the Grid public key provided to you during integration
+        2. Decode the base64 signature from the header
+        3. Create a SHA-256 hash of the request body
+        4. Verify the signature using the public key and the hash
+
+        If the signature verification succeeds, the webhook is authentic. If not, it should be rejected.
+      read_env: GRID_WEBHOOK_PUBKEY
+
+# `readme` is used to configure the code snippets that will be rendered in the
+# README.md of various SDKs. In particular, you can change the `headline`
+# snippet's endpoint and the arguments to call it with.
+readme:
+  example_requests:
+    default:
+      type: request
+      endpoint: post /quotes
+      params:
+        source:
+          sourceType: ACCOUNT
+          accountId: InternalAccount:e85dcbd6-dced-4ec4-b756-3c3a9ea3d965
+        destination:
+          destinationType: ACCOUNT
+          accountId: ExternalAccount:a12dcbd6-dced-4ec4-b756-3c3a9ea3d123
+        lockedCurrencySide: SENDING
+        lockedCurrencyAmount: 10000
+    headline:
+      type: request
+      endpoint: post /quotes
+      params:
+        source:
+          sourceType: ACCOUNT
+          accountId: InternalAccount:e85dcbd6-dced-4ec4-b756-3c3a9ea3d965
+        destination:
+          destinationType: ACCOUNT
+          accountId: ExternalAccount:a12dcbd6-dced-4ec4-b756-3c3a9ea3d123
+        lockedCurrencySide: SENDING
+        lockedCurrencyAmount: 10000
+    pagination:
+      type: request
+      endpoint: get /customers
+      params: {}
+
+pagination:
+  - name: default_pagination
+    type: cursor
+    request:
+      cursor:
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_param
+    response:
+      data:
+        type: array
+        items:
+          type: object
+      nextCursor:
+        type: string
+        x-stainless-pagination-property:
+          purpose: next_cursor_field
+      hasMore:
+        type: boolean
+        x-stainless-pagination-property:
+          purpose: has_next_page
+      totalCount:
+        type: integer
+
+openapi:
+  code_samples: mintlify
+  transforms:
+    # ── customerType: remove from base schemas ──
+    - command: remove
+      reason: >-
+        Remove customerType $ref from base schemas so the inline single-value
+        enums in IndividualCustomerFields/BusinessCustomerFields become the
+        sole definition, avoiding allOf type conflicts
+      args:
+        target:
+          - "$.components.schemas.Customer.properties"
+          - "$.components.schemas.CustomerCreateRequest.properties"
+          - "$.components.schemas.CustomerUpdateRequest.properties"
+        keys: [ "customerType" ]
+
+    # # ── accountType: remove from base schemas ──
+    - command: remove
+      reason: >-
+        Remove accountType $ref from base schemas so the inline single-value
+        enums in each account info variant become the sole definition,
+        enabling structural matching to distinguish them
+      args:
+        target:
+          - "$.components.schemas.BaseExternalAccountInfo.properties"
+          - "$.components.schemas.BasePaymentAccountInfo.properties"
+        keys: [ "accountType" ]
+
+    # # ── sourceType: remove from base schemas ──
+    - command: remove
+      reason: >-
+        Remove sourceType $ref from base schemas so the inline single-value
+        enums in each source variant become the sole definition
+      args:
+        target:
+          - "$.components.schemas.BaseTransactionSource.properties"
+          - "$.components.schemas.BaseQuoteSource.properties"
+        keys: [ "sourceType" ]
+
+    # # ── destinationType: remove from base schemas ──
+    - command: remove
+      reason: >-
+        Remove destinationType $ref from base schemas so the inline
+        single-value enums in each destination variant become the sole definition
+      args:
+        target:
+          - "$.components.schemas.BaseTransactionDestination.properties"
+          - "$.components.schemas.BaseDestination.properties"
+        keys: [ "destinationType" ]
+
+    # ── Remove $ref to BasePaymentAccountInfo from payment account variants ──
+    - command: remove
+      reason: >-
+        Remove allOf $ref to BasePaymentAccountInfo from payment account variants
+        because the base schema becomes an empty object (no properties) after
+        stripping the accountType discriminator, which causes TS2312 errors
+      args:
+        target:
+          - "$.components.schemas.PaymentAedAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentBdtAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentBrlAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentBwpAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentCadAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentCopAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentDkkAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentEgpAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentEurAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentGbpAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentGhsAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentGtqAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentHkdAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentHtgAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentIdrAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentInrAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentJmdAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentKesAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentMwkAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentMxnAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentMyrAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentNgnAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentPhpAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentPkrAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentRwfAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentSgdAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentThbAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentTzsAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentUgxAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentUsdAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentVndAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentXafAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentXofAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentZarAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentZmwAccountInfo.allOf[0]"
+          - "$.components.schemas.PaymentSparkWalletInfo.allOf[0]"
+          - "$.components.schemas.PaymentLightningInvoiceInfo.allOf[0]"
+          - "$.components.schemas.PaymentSolanaWalletInfo.allOf[0]"
+          - "$.components.schemas.PaymentTronWalletInfo.allOf[0]"
+          - "$.components.schemas.PaymentPlasmaWalletInfo.allOf[0]"
+          - "$.components.schemas.PaymentArbitrumWalletInfo.allOf[0]"
+          - "$.components.schemas.PaymentPolygonWalletInfo.allOf[0]"
+          - "$.components.schemas.PaymentBaseWalletInfo.allOf[0]"
+          - "$.components.schemas.PaymentEthereumWalletInfo.allOf[0]"
+        keys: [ "$ref" ]
+
+    # ── Remove $ref to BaseExternalAccountInfo from external account variants ──
+    - command: remove
+      reason: >-
+        Remove allOf $ref to BaseExternalAccountInfo from external account info
+        variants because the base schema becomes an empty object after stripping
+        the accountType discriminator
+      args:
+        target:
+          - "$.components.schemas.AedExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.BdtExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.BrlExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.BwpExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.CadExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.CopExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.DkkExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.EgpExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.EurExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.GbpExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.GhsExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.GtqExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.HkdExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.HtgExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.IdrExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.InrExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.JmdExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.KesExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.MwkExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.MxnExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.MyrExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.NgnExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.PhpExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.PkrExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.RwfExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.SgdExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.ThbExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.TzsExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.UgxExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.UsdExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.VndExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.XafExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.XofExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.ZarExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.ZmwExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.EthereumWalletExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.SparkWalletExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.LightningExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.SolanaWalletExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.TronWalletExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.PlasmaWalletExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.ArbitrumWalletExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.PolygonWalletExternalAccountInfo.allOf[0]"
+          - "$.components.schemas.BaseWalletExternalAccountInfo.allOf[0]"
+        keys: [ "$ref" ]
+
+    # ── Remove $ref to BaseQuoteSource from quote source variants ──
+    - command: remove
+      reason: >-
+        Remove allOf $ref to BaseQuoteSource from quote source variants
+        because the base schema becomes an empty object after stripping sourceType
+      args:
+        target:
+          - "$.components.schemas.AccountQuoteSource.allOf[0]"
+          - "$.components.schemas.RealtimeFundingQuoteSource.allOf[0]"
+        keys: [ "$ref" ]
+
+    # ── Remove $ref to BaseDestination from destination variants ──
+    - command: remove
+      reason: >-
+        Remove allOf $ref to BaseDestination from destination variants
+        because the base schema becomes an empty object after stripping destinationType
+      args:
+        target:
+          - "$.components.schemas.AccountDestination.allOf[0]"
+          - "$.components.schemas.UmaAddressDestination.allOf[0]"
+        keys: [ "$ref" ]
+
+    # ── Remove $ref to BaseTransactionSource from transaction source variants ──
+    - command: remove
+      reason: >-
+        Remove allOf $ref to BaseTransactionSource from transaction source variants
+        because the base schema becomes an empty object after stripping sourceType
+      args:
+        target:
+          - "$.components.schemas.AccountTransactionSource.allOf[0]"
+          - "$.components.schemas.UmaAddressTransactionSource.allOf[0]"
+          - "$.components.schemas.RealtimeFundingTransactionSource.allOf[0]"
+        keys: [ "$ref" ]
+
+    # ── Remove $ref to BaseTransactionDestination from transaction destination variants ──
+    - command: remove
+      reason: >-
+        Remove allOf $ref to BaseTransactionDestination from transaction destination
+        variants because the base schema becomes an empty object after stripping destinationType
+      args:
+        target:
+          - "$.components.schemas.AccountTransactionDestination.allOf[0]"
+          - "$.components.schemas.UmaAddressTransactionDestination.allOf[0]"
+        keys: [ "$ref" ]
+
+    # ── type: auth credential base schemas ──
+    - command: remove
+      reason: >-
+        Remove type $ref from auth credential base schemas so the inline
+        single-value enums in each *CredentialCreateRequestFields /
+        *CredentialVerifyRequestFields variant become the sole definition,
+        avoiding allOf type conflicts. `AuthSignedRequestChallenge` is not
+        included — it has no discriminated variants, so the base `type`
+        field (inherited via allOf) is already the sole definition.
+      args:
+        target:
+          - "$.components.schemas.AuthCredentialCreateRequest.properties"
+          - "$.components.schemas.AuthCredentialVerifyRequest.properties"
+        keys: [ "type" ]
+    # ── Remove $ref to AuthCredentialVerifyRequest from verify variants ──
+    - command: remove
+      reason: >-
+        Remove allOf $ref to AuthCredentialVerifyRequest from verify variants
+        because the base schema becomes an empty object after stripping the
+        type discriminator (no other shared fields on verify)
+      args:
+        target:
+          - "$.components.schemas.EmailOtpCredentialVerifyRequest.allOf[0]"
+          - "$.components.schemas.OauthCredentialVerifyRequest.allOf[0]"
+          - "$.components.schemas.PasskeyCredentialVerifyRequest.allOf[0]"
+        keys: [ "$ref" ]
+
+    # ── type: remove from BaseWebhook ──
+    - command: remove
+      reason: >-
+        Remove the wide WebhookType $ref from BaseWebhook so the inline
+        single-value enums on each child webhook (e.g. CardStatusChangeWebhook,
+        CardTransactionWebhook) become the sole definition. Without
+        this, every generated *WebhookEvent has the full WebhookType enum on
+        its `type` field, so the UnwrapWebhookEvent deserializer can't
+        discriminate between variants that share a `data` shape (Card) and
+        picks the first one declared.
+
+        Only `properties.type` is stripped — `keys` requires an object target,
+        and `required` is an array. Leaving `type` in `BaseWebhook.required` is
+        harmless: each child webhook re-declares `type` via its own inline enum,
+        and the standalone-base `Schema/RequiredPropertyNotDefined` diagnostic is
+        ignored below.
+      args:
+        target:
+          - "$.components.schemas.BaseWebhook.properties"
+        keys: [ "type" ]
+
+codeflow:
+  detect_breaking_changes: true
+  release_environment: npm
+diagnostics:
+  ignored:
+    Schema/ObjectHasNoProperties:
+      - pagination.0.response.data.items
+    Schema/EnumHasOneMember: true
+    Schema/RequiredPropertyNotDefined: true
+    Schema/IsAmbiguous: true
+    Schema/IntersectionInlineEntriesIgnored: true

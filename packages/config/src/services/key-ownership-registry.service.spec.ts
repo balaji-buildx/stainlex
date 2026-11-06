@@ -5,7 +5,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
-import { m0HonouredKeys } from '../constants/m0-honoured-keys.constant.js';
+import { honouredKeys } from '../constants/honoured-keys.constant.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const registry = createConfigModule(
@@ -81,8 +81,17 @@ describe('KeyOwnershipRegistryService', () => {
   });
 
   it('has an owner for every M0 honoured key', () => {
-    const unowned = m0HonouredKeys.filter((keyPattern) => registry.ownerOf(keyPattern) === null);
+    const unowned = honouredKeys.filter(
+      (keyPattern) => registry.ownerOf(keyPattern.replaceAll('[]', '[0]')) === null,
+    );
 
     expect(unowned).toEqual([]);
+  });
+
+  it('suggests the nearest of the given names, within three edits, ties to the earlier name', () => {
+    const names = ['x-stainless-model', 'x-stainless-model-skip', 'x-stainless-method'];
+
+    expect(registry.findNearestName('x-stainless-modle', names)).toBe('x-stainless-model');
+    expect(registry.findNearestName('completely-different-name', names)).toBeNull();
   });
 });

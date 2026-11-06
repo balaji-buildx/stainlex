@@ -37,7 +37,9 @@ const projectRoot = resolveProjectRoot();
  * The three adapter rows are the role nouns the conventions page names as examples
  * (`typescript.writer.ts`, `prism.mock-server.ts`, `env-secret.provider.ts`); a new role noun is a
  * new row, as `system.clock.ts`, `crypto.random.ts`, `prettier.formatter.ts` and
- * `node.file-system.ts` (the `IClock`, `IRandom`, `IFormatter` and `IFileSystem` adapters) are.
+ * `node.file-system.ts` (the `IClock`, `IRandom`, `IFormatter` and `IFileSystem` adapters) are,
+ * `node.remote-document-fetcher.ts` (the `IRemoteDocumentFetcher` adapter, M1a) and
+ * `node.file-watcher.ts` (the `IFileWatcher` adapter behind `lint --watch`, M1a).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -50,6 +52,8 @@ const folderBySuffix = [
   { suffix: '.random.ts', folder: 'services' },
   { suffix: '.formatter.ts', folder: 'services' },
   { suffix: '.file-system.ts', folder: 'services' },
+  { suffix: '.remote-document-fetcher.ts', folder: 'services' },
+  { suffix: '.file-watcher.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },

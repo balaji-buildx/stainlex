@@ -1,7 +1,7 @@
 ---
 id: F1
 title: OpenAPI ingestion
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: []
@@ -31,6 +31,7 @@ workspace file ([F2](f02-config-file.md)).
   - Convert it to OpenAPI 3.0 before any other stage runs, and emit a Note that names the upgrade.
   - The upgrade is deterministic: the same Swagger input always gives the same 3.0 output (P3).
   - Swagger 1.x and any other format is a Fatal error.
+  - Status: Swagger 2 shared bodies are hoisted to `components.requestBodies`; the SDK model refuses them until model plan task 23.
 - **Combine multiple spec files** that the user names (two or more root documents) into one document,
   before transforms run.
   - Paths are merged.
@@ -42,8 +43,19 @@ workspace file ([F2](f02-config-file.md)).
 - **Resolve `$ref`s.**
   - Internal refs (`#/components/...`) and relative file refs (`./schemas/card.yaml#/Card`) resolve from
     the local disk, relative to the referring file.
+  - A spec is untrusted input: it arrives in pull requests. A local file ref is therefore followed only
+    inside the repository that holds the root spec (its nearest ancestor with a `.git`), or inside the
+    root spec's own directory when no repository holds it
+    ([D51](../06-decisions/decision-log-phase-1.md)). Containment is judged on the real path, so an
+    absolute path, a `../` past the boundary and a symbolic link leading out are all refused. Each
+    raises `Schema/ExternalReference` (Error) at the `$ref`, and the file is never read. A `../shared`
+    ref inside the repository keeps working.
   - Remote `http(s)` refs are never fetched implicitly (P8). They raise `Schema/ExternalReference`
-    (Error) unless the user passes an explicit CLI opt-in, which [F42](f42-stainlex-cli.md) defines.
+    (Error) at the `$ref` unless the user passes `--allow-remote-refs`, which
+    [F42](f42-stainlex-cli.md) defines (D35). With it, the document is fetched over HTTPS only, once
+    per run, and a fetch or parse failure is the same Error naming the URL and the reason. A
+    relative ref inside a remote document resolves against that document's URL, never the local
+    disk, and the remote document's bytes count in the spec hash.
   - Cycles are kept as graph edges, not expanded. [F7](f07-models-and-naming.md) then decides whether a
     recursive schema must be a model.
 - **Keep a source location on every node:** file, line, column and JSON pointer. That location must
@@ -54,19 +66,19 @@ workspace file ([F2](f02-config-file.md)).
 - **Fail fast on unusable input** with Stainless's codes: an unparsable document is
   `OpenAPISpecFatalError` (Fatal), structurally invalid OpenAPI is `OAS/NotValid` (Error; a missing `info.version` alone is a Warning,
   [D28](../06-decisions/decision-log-phase-1.md), because Stainless built such specs), a dangling ref
-  is `OAS/ReferenceNotFound` (Error), and a spec with no operations is `NoHTTPMethodFound` (Fatal).
+  is `OAS/ReferenceNotFound` (Error), and `NoHTTPMethodFound` (Fatal) means no endpoints are configured. The SDK model raises it
+  (model plan task 18), and a spec with no operations is not by itself Fatal here.
 - **Report constructs Stainless does not support** instead of guessing:
-  - `additionalProperties: {}` (use `true`)
-  - `propertyNames`
+  - `additionalProperties: {}` raises `Unsupported/EmptyAdditionalProperties` (Warning; write `true` instead).
+  - `propertyNames` raises `Unsupported/PropertyNames` (Warning).
 
-  The Stainless codes for these two are UNCONFIRMED. Stainlex reports them as Warnings under the `Schema`
-  category until the [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md) names
-  them.
+  Both are stainlex-only codes ([D25](../06-decisions/decision-log-phase-1.md)), listed in the
+  [diagnostics catalogue](f04-diagnostics.md). Each warning points at the node in the file it was written in.
 - **Hash the input.** Compute the spec hash that [F34](f34-readme-and-repo-scaffolding.md) writes to
   `.stats.yml` as `openapi_spec_hash`.
   - The hash is taken over the raw input bytes, before any transforms.
-  - Stainless's exact hash algorithm is UNCONFIRMED. The observed values are 32 hex characters, which
-    suggests MD5. Stainlex need not reproduce it byte-for-byte: parity is measured on the public surface
+  - The hash is MD5 over the raw input bytes, in 32 hex characters ([D24](../06-decisions/decision-log-phase-1.md)).
+    Stainlex need not reproduce Stainless's value byte-for-byte: parity is measured on the public surface
     ([D15](../06-decisions/decision-log.md)).
 
 **Stainless behaviour honoured**
@@ -108,6 +120,15 @@ workspace file ([F2](f02-config-file.md)).
 5. Ingesting the same inputs twice gives the same document hash and the same node order.
 
 ---
+
+**Status** (`built`). Every acceptance criterion has a passing test named `f1-acceptance-N`, except
+that criterion 4 is covered at the loader (the fetcher is called zero times). Its CLI half, that
+the CLI itself makes no request without the flag, landed with `--allow-remote-refs` in model plan
+task 21: `cli-program.acceptance.spec.ts` checks that a remote `$ref` is refused without the flag and
+fetched with it. The spec is read as far as the typed subset: unsupported-construct
+warnings cover schemas in `paths` and `components` (schemas, parameters, request bodies, responses) and
+run after normalisation today, moving after the transforms with F5. Schemas under `webhooks` are not in the
+typed subset yet, so they are not checked until F17 reads them.
 
 **Depends on:** none · **Feeds:** [F5](f05-openapi-transforms.md), [F6](f06-resources-and-methods.md),
 [F7](f07-models-and-naming.md), [F17](f17-webhooks.md)

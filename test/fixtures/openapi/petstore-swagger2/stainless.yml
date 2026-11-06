@@ -1,0 +1,37 @@
+# Binds only the petstore's JSON operations. uploadFile (multipart/form-data) and
+# updatePetWithForm (application/x-www-form-urlencoded) are left unbound on purpose.
+organization: { name: petstore, docs: https://petstore.swagger.io, contact: apiteam@swagger.io }
+environments: { production: https://petstore.swagger.io/v2 }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: PETSTORE_API_KEY, auth: { security_scheme: api_key } }
+resources:
+  pets:
+    models: { pet: Pet, category: Category, tag: Tag }
+    methods:
+      create: post /pet
+      update: put /pet
+      retrieve: get /pet/{petId}
+      delete: delete /pet/{petId}
+      find_by_status: get /pet/findByStatus
+      find_by_tags: get /pet/findByTags
+  store:
+    models: { order: Order }
+    methods:
+      place_order: post /store/order
+      retrieve_order: get /store/order/{orderId}
+      delete_order: delete /store/order/{orderId}
+      inventory: get /store/inventory
+  users:
+    models: { user: User }
+    methods:
+      create: post /user
+      create_with_array: post /user/createWithArray
+      create_with_list: post /user/createWithList
+      retrieve: get /user/{username}
+      update: put /user/{username}
+      delete: delete /user/{username}
+      login: get /user/login
+      logout: get /user/logout
+targets:
+  typescript: { package_name: petstore }

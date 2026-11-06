@@ -1,10 +1,18 @@
-import type { DiagnosticCollector, ISpecLocation } from '@stainlex/diagnostics';
+import type { JsonValue } from '@stainlex/config';
+import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { Ajv, ValidateFunction } from 'ajv';
 
-import { remoteReference } from '../constants/spec-version.constant.js';
+import type { IOpenApiParameter } from '../interfaces/i-openapi-parameter.js';
+import type { IOpenApiRequestBody } from '../interfaces/i-openapi-request-body.js';
+import type { IOpenApiResponse } from '../interfaces/i-openapi-response.js';
 import type { IOpenApiSchema } from '../interfaces/i-openapi-schema.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
-import { openApiSchemaObjectSchema } from '../schemas/openapi-document.schema.js';
+import {
+  openApiParameterObjectSchema,
+  openApiRequestBodyObjectSchema,
+  openApiResponseObjectSchema,
+  openApiSchemaObjectSchema,
+} from '../schemas/openapi-document.schema.js';
 import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import type { SpecPointerService } from './spec-pointer.service.js';
 
@@ -12,12 +20,15 @@ import type { SpecPointerService } from './spec-pointer.service.js';
  * Resolves a `$ref` inside the spec, and reports one it cannot resolve.
  *
  * @remarks
- * Remote (`http(s)://`) and external-file references are out of M0 (ruling for task 5): they are
- * reported and never fetched or read (P8). F1 names `Schema/ExternalReference` for a remote one;
- * until that code is catalogued it is `OAS/ReferenceNotFound`.
+ * Relative file and remote (`http(s)://`) references are bundled into the spec when it loads, so
+ * the ones left are those the load could not follow and has already reported, as
+ * `OAS/ReferenceNotFound` or `Schema/ExternalReference`; they are not reported again (D35).
  */
 export class ReferenceResolverService {
   private readonly validateSchema: ValidateFunction<IOpenApiSchema>;
+  private readonly validateParameter: ValidateFunction<IOpenApiParameter>;
+  private readonly validateRequestBody: ValidateFunction<IOpenApiRequestBody>;
+  private readonly validateResponse: ValidateFunction<IOpenApiResponse>;
 
   /**
    * @param ajv - the shared Ajv instance. It must allow union types.
@@ -30,6 +41,9 @@ export class ReferenceResolverService {
     private readonly specDiagnosticService: SpecDiagnosticService,
   ) {
     this.validateSchema = ajv.compile<IOpenApiSchema>(openApiSchemaObjectSchema);
+    this.validateParameter = ajv.compile<IOpenApiParameter>(openApiParameterObjectSchema);
+    this.validateRequestBody = ajv.compile<IOpenApiRequestBody>(openApiRequestBodyObjectSchema);
+    this.validateResponse = ajv.compile<IOpenApiResponse>(openApiResponseObjectSchema);
   }
 
   /**
@@ -39,49 +53,138 @@ export class ReferenceResolverService {
    * @param reference - the `$ref` value, for example `#/components/schemas/Account`.
    * @param collector - receives `OAS/ReferenceNotFound` when the reference does not resolve.
    * @returns the schema the reference points at, or `null` when it points at nothing, at something
-   *   that is not a schema, or at another document.
+   *   that is not a schema, or at another document. A file or remote reference left in the spec
+   *   is `null` with no finding, because loading reported it at its `$ref`.
    * @remarks
    * One hop only. A schema that refers to itself (`Node.next` is a `Node`) resolves to the schema
    * and its own `$ref` stays a string, so a cycle is a graph edge and the lookup never recurses
    * (F1). The finding is placed at the first `$ref` in the spec whose value is `reference`, because
-   * the reference alone does not say which use it came from.
+   * the reference alone does not say which use it came from, and in the file that `$ref` was read
+   * from.
    */
   resolve(
     spec: ISpecDocument,
     reference: string,
     collector: DiagnosticCollector,
   ): IOpenApiSchema | null {
-    const problem = this.describeUnsupported(reference);
-    const target = problem === null ? this.lookUp(spec, reference) : null;
+    return this.resolveAs(spec, reference, this.validateSchema, collector);
+  }
+
+  /**
+   * Looks a reference up in the spec as a parameter: the target may be anywhere in the spec, for
+   * example `#/paths/~1a/get/parameters/0` (F1).
+   *
+   * @param spec - the spec the reference appears in.
+   * @param reference - the `$ref` value.
+   * @param collector - receives `OAS/ReferenceNotFound` when the reference does not resolve.
+   * @returns the parameter the reference points at, or `null` as `resolve` explains. One hop only.
+   */
+  resolveParameter(
+    spec: ISpecDocument,
+    reference: string,
+    collector: DiagnosticCollector,
+  ): IOpenApiParameter | null {
+    return this.resolveAs(spec, reference, this.validateParameter, collector);
+  }
+
+  /**
+   * Looks a reference up in the spec as a request body, wherever in the spec it points (F1).
+   *
+   * @param spec - the spec the reference appears in.
+   * @param reference - the `$ref` value.
+   * @param collector - receives `OAS/ReferenceNotFound` when the reference does not resolve.
+   * @returns the request body the reference points at, or `null` as `resolve` explains.
+   */
+  resolveRequestBody(
+    spec: ISpecDocument,
+    reference: string,
+    collector: DiagnosticCollector,
+  ): IOpenApiRequestBody | null {
+    return this.resolveAs(spec, reference, this.validateRequestBody, collector);
+  }
+
+  /**
+   * Looks a reference up in the spec as a response, wherever in the spec it points (F1).
+   *
+   * @param spec - the spec the reference appears in.
+   * @param reference - the `$ref` value.
+   * @param collector - receives `OAS/ReferenceNotFound` when the reference does not resolve.
+   * @returns the response the reference points at, or `null` as `resolve` explains.
+   */
+  resolveResponse(
+    spec: ISpecDocument,
+    reference: string,
+    collector: DiagnosticCollector,
+  ): IOpenApiResponse | null {
+    return this.resolveAs(spec, reference, this.validateResponse, collector);
+  }
+
+  /**
+   * Looks a reference up as the node `validate` accepts, and reports it when it points at nothing
+   * or at a node of another kind.
+   */
+  private resolveAs<TNode>(
+    spec: ISpecDocument,
+    reference: string,
+    validate: ValidateFunction<TNode>,
+    collector: DiagnosticCollector,
+  ): TNode | null {
+    if (!reference.startsWith('#')) {
+      return null;
+    }
+    const target = this.lookUpAs(spec, reference, validate);
     if (target === null) {
       this.specDiagnosticService.reportReferenceNotFound(
         collector,
-        this.locateReference(spec, reference),
-        problem ?? `The reference '${reference}' points at nothing in this spec.`,
+        this.specPointerService.locateNode(spec.positions, this.locateReference(spec, reference)),
+        `The reference '${reference}' points at nothing, or at the wrong kind of node, in this spec.`,
       );
     }
     return target;
   }
 
   /**
-   * Says why a reference is out of scope, or `null` for an internal one.
+   * Reads a value as a schema object, checked as a reference target is: the check an
+   * `x-stainless-override-schema` value must pass before it replaces a schema (F8).
+   *
+   * @param value - the value, untrusted.
+   * @returns the value, typed, when it is a schema object whose nested schemas are well formed;
+   *   otherwise `null`.
    */
-  private describeUnsupported(reference: string): string | null {
-    if (reference.startsWith('#')) {
-      return null;
-    }
-    return remoteReference.test(reference)
-      ? `The reference '${reference}' is remote. Remote references are never fetched and are not supported yet.`
-      : `The reference '${reference}' points at another file. References to other files are not supported yet.`;
+  toSchema(value: JsonValue): IOpenApiSchema | null {
+    return this.validateSchema(value) ? value : null;
   }
 
-  private lookUp(spec: ISpecDocument, reference: string): IOpenApiSchema | null {
+  /**
+   * Looks a reference up in the spec without reporting anything: for a second read of a reference
+   * that `resolve` has already reported, or will, when it dangles.
+   *
+   * @param spec - the spec the reference appears in.
+   * @param reference - the `$ref` value, for example `#/components/schemas/Account`.
+   * @returns the schema the reference points at, or `null` when it points at nothing, at something
+   *   that is not a schema, or at another document. One hop only, as `resolve`.
+   */
+  lookUp(spec: ISpecDocument, reference: string): IOpenApiSchema | null {
+    return this.lookUpAs(spec, reference, this.validateSchema);
+  }
+
+  /**
+   * Looks a local reference up as the node `validate` accepts, reporting nothing.
+   */
+  private lookUpAs<TNode>(
+    spec: ISpecDocument,
+    reference: string,
+    validate: ValidateFunction<TNode>,
+  ): TNode | null {
+    if (!reference.startsWith('#')) {
+      return null;
+    }
     const segments = this.parseFragment(reference.slice(1));
     if (segments === null) {
       return null;
     }
     const target = this.walk(spec.document, segments);
-    return this.validateSchema(target) ? target : null;
+    return validate(target) ? target : null;
   }
 
   /**
@@ -111,12 +214,11 @@ export class ReferenceResolverService {
   }
 
   /**
-   * Finds the position of the first `$ref` key whose value is the reference, or of the root.
+   * Finds the pointer of the first `$ref` key whose value is the reference, or the root's.
    */
-  private locateReference(spec: ISpecDocument, reference: string): ISpecLocation | null {
+  private locateReference(spec: ISpecDocument, reference: string): string {
     const segments = this.findReferenceSegments(spec.document, reference, []);
-    const jsonPointer = segments === null ? '' : this.specPointerService.format(segments);
-    return this.specPointerService.locateNearest(spec.positions, jsonPointer);
+    return segments === null ? '' : this.specPointerService.format(segments);
   }
 
   private findReferenceSegments(

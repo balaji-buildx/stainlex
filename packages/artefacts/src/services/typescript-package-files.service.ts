@@ -1,6 +1,5 @@
 import { dirname, join } from 'node:path';
 
-import type { IStainlessConfig } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { typescriptTarget } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
@@ -45,13 +44,12 @@ export class TypeScriptPackageFilesService {
   /**
    * Builds the package files for one SDK.
    *
-   * @param model - the SDK model, which names the client for the package description.
-   * @param config - the validated config, which names the package.
+   * @param model - the SDK model, which names the client and the package.
    * @returns the files, in path order so the output is the same on every run (P3).
-   * @throws MissingPackageNameException when `targets.typescript.package_name` is absent.
+   * @throws MissingPackageNameException when the model names no TypeScript package.
    */
-  build(model: ISdkModel, config: IStainlessConfig): readonly IOutputFile[] {
-    const packageName = this.requirePackageName(config);
+  build(model: ISdkModel): readonly IOutputFile[] {
+    const packageName = this.requirePackageName(model);
     return [
       { path: 'jest.config.ts', content: this.buildJestConfig(packageName) },
       { path: 'package.json', content: this.buildPackageJson(model, packageName) },
@@ -66,7 +64,7 @@ export class TypeScriptPackageFilesService {
    * Builds the configs the SDK's lint and test steps run with, held outside the SDK's tree, so the
    * steps find their toolchain in stainlex's installation rather than above the SDK (ruling G42).
    *
-   * @param config - the validated config, which names the package.
+   * @param model - the SDK model, which names the package.
    * @param context - the SDK directory, the directory these configs go in, and the toolchain.
    * @returns `jest.config.json` and `tsconfig.json`, with paths relative to
    *   `context.configDirectory`. The checks run in that directory, where `tsc -p tsconfig.json` and
@@ -80,11 +78,8 @@ export class TypeScriptPackageFilesService {
    *   the SDK, and ts-jest type-checks with the check-only tsconfig.
    * - The SDK's own `jest.config.ts` is not read: Jest would need ts-node to load it.
    */
-  buildCheckConfigFiles(
-    config: IStainlessConfig,
-    context: ICheckConfigContext,
-  ): readonly IOutputFile[] {
-    const packageName = this.requirePackageName(config);
+  buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
+    const packageName = this.requirePackageName(model);
     const typePackageNames = Object.keys(sdkDevDependencies).filter((name) =>
       name.startsWith(typesScope),
     );
@@ -217,12 +212,14 @@ export default config;
   /**
    * Reads the npm package name, which every TypeScript artefact names.
    *
-   * @param config - the validated config.
-   * @returns `targets.typescript.package_name`.
+   * @param model - the SDK model.
+   * @returns the TypeScript entry of `targetPackages`, from `targets.typescript.package_name`.
    * @throws MissingPackageNameException when it is absent.
    */
-  requirePackageName(config: IStainlessConfig): string {
-    const packageName = config.targets?.typescript?.package_name;
+  requirePackageName(model: ISdkModel): string {
+    const packageName = model.targetPackages.find(
+      ({ target }) => target === typescriptTarget,
+    )?.packageName;
     if (packageName === undefined) {
       throw new MissingPackageNameException(typescriptTarget);
     }

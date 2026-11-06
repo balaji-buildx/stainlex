@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://app.stainless.com/config.schema.json
+organization:
+  name: acme
+environments:
+  production: https://api.acme.dev
+resources:
+  accounts:
+    methods:
+      list: get /accounts
+readme:
+  example_requests:
+    default:
+      type: request
+      endpoint: get /accounts
+      params: {}

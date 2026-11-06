@@ -1,0 +1,22 @@
+# Edition 2026-02-23 names union variants by schema title (F7 acceptance 4).
+edition: 2026-02-23
+organization: { name: shapes }
+environments: { production: https://api.shapes.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: SHAPES_API_KEY }
+resources:
+  payments:
+    methods:
+      retrieve: get /payments/{payment_id}
+  models:
+    models:
+      model_info: ModelInfo
+      model_capabilities: ModelCapabilities
+    methods:
+      retrieve: get /models/{model_id}
+  trees:
+    methods:
+      retrieve: get /trees/{tree_id}
+targets:
+  typescript: { package_name: shapes }

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createConfigModule, KeyPathService } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -26,7 +27,10 @@ afterAll(() => {
 function indexText(configText: string): IConfigKeyOrder {
   const configPath = join(temporaryDirectory, 'stainless.yml');
   writeFileSync(configPath, configText);
-  return configKeyOrderService.index(configModule.configLoaderService.load(configPath).positions);
+  return configKeyOrderService.index(
+    configModule.configLoaderService.load(configPath, new DiagnosticCollector(diagnosticCatalogue))
+      .positions,
+  );
 }
 
 describe('ConfigKeyOrderService', () => {

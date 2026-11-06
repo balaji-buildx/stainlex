@@ -1,13 +1,18 @@
-import type { IClientModel, IClientOptionModel, ISdkModel } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import {
+  type ICasingModel,
+  type IClientModel,
+  type IClientOptionModel,
+  type ISdkModel,
+  SecuritySchemeKind,
+} from '@stainlex/sdk-model';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { ClientClassService } from './client-class.service.js';
+import type { ResourceFileService } from './resource-file.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -25,42 +30,49 @@ export class ClientFileService {
    * @param typeScriptNamingService - cases option names.
    * @param clientClassService - builds the client class itself, and writes option types.
    * @param sourceFileRendererService - describes the import statements.
+   * @param resourceFileService - imports the types the client's own methods use.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly clientClassService: ClientClassService,
     private readonly sourceFileRendererService: SourceFileRendererService,
+    private readonly resourceFileService: ResourceFileService,
   ) {}
 
   /**
    * Builds the client file.
    *
    * @param model - the SDK model.
-   * @returns the source file at `src/client.ts`.
-   * @throws UnwritableSdkModelException when the client has no environment, so no default base URL.
+   * @returns the source file at `src/client.ts`. A client with no environment, so no default base
+   *   URL, is listed by `ClientClassService.listClientShapes` first.
    */
   buildClientFile(model: ISdkModel): ITypeScriptSourceFile {
     const { client } = model;
-    if (client.environments.length === 0) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `client ${client.className}`,
-        'no environments',
-      );
-    }
+    const isBase64Written = client.securitySchemes.some(
+      ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && !isBase64Disabled,
+    );
+    const isPaginated = model.paginationSchemes.length > 0;
     return {
       path: 'src/client.ts',
       imports: [
         this.sourceFileRendererService.buildNamespaceImport('./core/error', 'Errors'),
         this.sourceFileRendererService.buildNamedImport('./core/api-promise', ['APIPromise']),
+        ...(isPaginated
+          ? [this.sourceFileRendererService.buildNamespaceImport('./core/pagination', 'Pagination')]
+          : []),
+        ...(isBase64Written
+          ? [this.sourceFileRendererService.buildNamedImport('./internal/base64', ['toBase64'])]
+          : []),
         this.sourceFileRendererService.buildNamedImport('./internal/env', ['readEnv']),
         this.sourceFileRendererService.buildNamedImport('./internal/headers', ['type HeadersLike']),
         this.sourceFileRendererService.buildNamedImport('./internal/request-options', [
           'makeRequest',
+          ...(isPaginated ? ['sendRequest'] : []),
           'type FinalRequestOptions',
           'type RequestOptions',
         ]),
         this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
+        ...this.resourceFileService.buildClientMethodImports(model),
       ],
       declarations: [
         this.buildEnvironmentsDeclaration(client),
@@ -69,15 +81,19 @@ export class ClientFileService {
         }),
         this.buildDeclaration(TypeScriptDeclarationKind.interface, 'ClientOptions', {
           isExported: true,
-          members: this.buildClientOptionsMembers(client),
+          members: this.buildClientOptionsMembers(client, model.casing),
         }),
-        this.clientClassService.buildClientClassDeclaration(model),
+        this.clientClassService.buildClientClassDeclaration(
+          model,
+          isPaginated ? this.buildListMembers(client) : [],
+        ),
       ],
     };
   }
 
   /**
-   * Builds the entry point, which re-exports the client, `APIPromise` and the error classes.
+   * Builds the entry point, which re-exports the client, `APIPromise` and the error classes, and
+   * exports the `constants.package` values (F7).
    *
    * @param model - the SDK model.
    * @returns the source file at `src/index.ts`.
@@ -87,6 +103,9 @@ export class ClientFileService {
     const reExports = [
       this.sourceFileRendererService.buildNamedImport('./client', [`${className} as default`]),
       this.sourceFileRendererService.buildNamedImport('./core/api-promise', ['APIPromise']),
+      ...(model.paginationSchemes.length > 0
+        ? [this.sourceFileRendererService.buildNamedImport('./core/pagination', ['PagePromise'])]
+        : []),
       this.sourceFileRendererService.buildNamedImport('./client', [
         className,
         'type ClientOptions',
@@ -99,8 +118,42 @@ export class ClientFileService {
     return {
       path: 'src/index.ts',
       imports: reExports.map((statement) => ({ ...statement, isReExport: true })),
-      declarations: [],
+      declarations: model.packageConstants.map(({ name, value }) =>
+        this.buildDeclaration(TypeScriptDeclarationKind.constant, name, {
+          isExported: true,
+          initializer: JSON.stringify(value),
+        }),
+      ),
     };
+  }
+
+  /**
+   * Writes the client's page-list helpers, as the reference SDK's client has them (F13):
+   * `getAPIList(path, Page, opts)` for a `GET` list, and `requestAPIList(Page, options)`, which
+   * sends the request and wraps it in a `PagePromise` that builds the page class from the response.
+   */
+  private buildListMembers(client: IClientModel): ITypeScriptMember[] {
+    const typeParameters =
+      'PageClass extends Pagination.AbstractPage<Item> = Pagination.AbstractPage<Item>';
+    return [
+      {
+        docComment: null,
+        code: [
+          `getAPIList<Item, ${typeParameters}>(path: string, Page: Pagination.PageConstructor<PageClass>, opts?: RequestOptions): Pagination.PagePromise<PageClass, Item> {`,
+          "return this.requestAPIList(Page, { method: 'get', path, ...opts });",
+          '}',
+        ].join('\n'),
+      },
+      {
+        docComment: null,
+        code: [
+          `requestAPIList<Item = unknown, ${typeParameters}>(Page: Pagination.PageConstructor<PageClass>, options: FinalRequestOptions): Pagination.PagePromise<PageClass, Item> {`,
+          `const request = sendRequest(options, ${this.clientClassService.renderRequestDefaults(client)});`,
+          'return new Pagination.PagePromise<PageClass, Item>(this, request, Page);',
+          '}',
+        ].join('\n'),
+      },
+    ];
   }
 
   /**
@@ -119,12 +172,15 @@ export class ClientFileService {
   /**
    * Declares the constructor options: one per config option, then the options every client has.
    */
-  private buildClientOptionsMembers(client: IClientModel): ITypeScriptMember[] {
+  private buildClientOptionsMembers(
+    client: IClientModel,
+    casing: ICasingModel,
+  ): ITypeScriptMember[] {
     const environmentList = client.environments
       .map((environment) => `- \`${environment.name}\`: \`${environment.baseUrl}\``)
       .join('\n');
     return [
-      ...client.options.map((option) => this.buildOptionMember(option)),
+      ...client.options.map((option) => this.buildOptionMember(option, casing)),
       {
         docComment: `Which named environment to send requests to. The first is the default:\n${environmentList}`,
         code: 'environment?: Environment | undefined;',
@@ -149,8 +205,8 @@ export class ClientFileService {
    * Declares one config option. Every option is optional here, because a missing value is reported
    * by the constructor, naming its environment variable.
    */
-  private buildOptionMember(option: IClientOptionModel): ITypeScriptMember {
-    const name = this.typeScriptNamingService.toCamelCase(option.name);
+  private buildOptionMember(option: IClientOptionModel, casing: ICasingModel): ITypeScriptMember {
+    const name = this.typeScriptNamingService.toCamelCase(option.name, casing);
     const type = this.clientClassService.renderOptionType(option);
     return {
       docComment:

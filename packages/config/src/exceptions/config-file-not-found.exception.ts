@@ -24,6 +24,7 @@ export class ConfigFileNotFoundException extends DomainException {
     const readFailure = reason === null ? '' : ` that can be read (${reason})`;
     super(
       `No stainless config file${readFailure} at ${searched}. Name one with --config, or add stainless.yml, stainlex.yml or *.stainless.yml.`,
+      [searched],
     );
   }
 }

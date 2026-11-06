@@ -1,0 +1,22 @@
+# An allOf whose parts are all non-objects, used as a query parameter and a body property (P5).
+edition: 2026-05-06
+organization: { name: nonobject }
+environments: { production: https://api.nonobject.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: NONOBJECT_API_KEY }
+resources:
+  rules:
+    models:
+      uuid: Uuid
+      slug: Slug
+      kind: Kind
+      zone_id: ZoneId
+      pair_id: PairId
+      kind_of_string: KindOfString
+      string_of_kind: StringOfKind
+    methods:
+      list: get /rules
+      create: post /rules
+targets:
+  typescript: { package_name: nonobject }

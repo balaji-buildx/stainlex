@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { replaceOnce } from '../test/support/replace-once.mjs';
+
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const fixturesRoot = join(repositoryRoot, 'test', 'fixtures', 'harness');
 const temporaryRoots: string[] = [];
@@ -99,6 +101,7 @@ describe('check-file-placement', () => {
     'crypto.random.ts',
     'prettier.formatter.ts',
     'node.file-system.ts',
+    'node.remote-document-fetcher.ts',
     'acme-fixture.spec-support.ts',
   ])('accepts %s in services/ and flags it anywhere else', async (fileName) => {
     const placed = await createRepositoryWith(
@@ -307,5 +310,95 @@ describe('generate-key-ownership', () => {
     expect(await readFile(join(root, ...constantPath.split('/')), 'utf8')).toContain(
       "  { feature: 'F13', phase: 1, keyPatterns: ['pagination', 'pagination[].name'] },\n",
     );
+  });
+});
+
+describe('generate-diagnostic-catalogue', () => {
+  const stainlessTable = [
+    '## Owning feature by category',
+    '',
+    '| Category prefix | Stainlex owner |',
+    '|---|---|',
+    '| `Endpoint` | [F6](../02-spec/f06-resources-and-methods.md) |',
+    '',
+    '## Every documented code',
+    '',
+    '| Code | Sev | Meaning (paraphrased) |',
+    '|---|---|---|',
+    '| `Endpoint/NotFound` | E | A configured endpoint does not exist. |',
+    '',
+    '## Open items',
+    '',
+  ].join('\n');
+  const stainlexTable = [
+    '### Stainlex-only codes',
+    '',
+    '| Code | Severity | Raised when | Specified on |',
+    '|---|---|---|---|',
+    '| `Config/SchemaViolation` | Error | A value fails the schema | [F2](f02-config-file.md) |',
+    '',
+    '**Out of scope**',
+    '',
+  ].join('\n');
+  const stainlessPath = 'wiki/03-stainless-reference/diagnostics-catalogue.md';
+  const stainlexPath = 'wiki/02-spec/f04-diagnostics.md';
+
+  it('fails --check when a wiki row is added', async () => {
+    const root = await createRepositoryWith(stainlessPath, stainlessTable);
+    await mkdir(dirname(join(root, ...stainlexPath.split('/'))), { recursive: true });
+    await writeFile(join(root, ...stainlexPath.split('/')), stainlexTable);
+
+    expect(runChecker('generate-diagnostic-catalogue.mjs', root, '--check').status).toBe(1);
+    expect(runChecker('generate-diagnostic-catalogue.mjs', root).status).toBe(0);
+    expect(runChecker('generate-diagnostic-catalogue.mjs', root, '--check').status).toBe(0);
+
+    await writeFile(
+      join(root, ...stainlessPath.split('/')),
+      stainlessTable.replace(
+        '\n\n## Open items',
+        '\n| `Endpoint/IsIgnored` | N | Deliberately ignored. |\n\n## Open items',
+      ),
+    );
+
+    const staleRun = runChecker('generate-diagnostic-catalogue.mjs', root, '--check');
+    expect(staleRun.status).toBe(1);
+    expect(staleRun.stdout).toContain('stainless-diagnostics.constant.ts: stale');
+  });
+
+  it('refuses a wrapped table row instead of dropping it silently', async () => {
+    const wrappedTable = replaceOnce(
+      stainlessTable,
+      '| `Endpoint/NotFound` | E | A configured endpoint does not exist. |',
+      ['| `Endpoint/NotFound` | E | A configured endpoint', 'does not exist. |'].join('\n'),
+    );
+    const root = await createRepositoryWith(stainlessPath, wrappedTable);
+    await mkdir(dirname(join(root, ...stainlexPath.split('/'))), { recursive: true });
+    await writeFile(join(root, ...stainlexPath.split('/')), stainlexTable);
+
+    const run = runChecker('generate-diagnostic-catalogue.mjs', root, '--check');
+
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain('does not exist. |');
+  });
+
+  it('refuses a row after a blank line inside a section instead of dropping it silently', async () => {
+    const splitTable = replaceOnce(
+      stainlessTable,
+      '| `Endpoint/NotFound` | E | A configured endpoint does not exist. |\n',
+      [
+        '| `Endpoint/NotFound` | E | A configured endpoint does not exist. |',
+        '',
+        '| `Endpoint/IsIgnored` | N | Deliberately ignored. |',
+        '',
+      ].join('\n'),
+    );
+    const root = await createRepositoryWith(stainlessPath, splitTable);
+    await mkdir(dirname(join(root, ...stainlexPath.split('/'))), { recursive: true });
+    await writeFile(join(root, ...stainlexPath.split('/')), stainlexTable);
+
+    const run = runChecker('generate-diagnostic-catalogue.mjs', root, '--check');
+
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain('Endpoint/IsIgnored');
   });
 });

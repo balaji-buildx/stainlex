@@ -27,6 +27,7 @@ export class OutputPathNotOwnedException extends DomainException {
   ) {
     super(
       `Refusing to write the SDK to ${outputPath}: it holds ${content}, and a build replaces everything there. Adopting an existing SDK repository with its history and custom code (F37) is not in M0; point the target's output_path in the workspace file at an empty or new directory instead.`,
+      [outputPath],
     );
   }
 }

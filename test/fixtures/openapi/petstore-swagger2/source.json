@@ -1,0 +1,11 @@
+{
+  "name": "Swagger Petstore (Swagger 2.0)",
+  "url": "https://raw.githubusercontent.com/swagger-api/swagger-codegen/e27994e655f7881b5466ed2c41b734293a5b9663/fixtures/immutable/specifications/v2/petstore.json",
+  "repository": "https://github.com/swagger-api/swagger-codegen",
+  "commit": "e27994e655f7881b5466ed2c41b734293a5b9663",
+  "path": "fixtures/immutable/specifications/v2/petstore.json",
+  "licence": "Apache-2.0",
+  "retrievedOn": "2026-10-31",
+  "upstreamSha256": "c8078db4b29c8df550688d623dd315aeae0f6ecf86a3b9b4fc7e2b25731817ce",
+  "modifications": "swagger.json is the upstream document re-indented with two spaces and a final newline, so a location names a real line. Its content is unchanged. openapi3.yaml and stainless.yml are stainlex's own."
+}

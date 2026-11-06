@@ -1,0 +1,184 @@
+openapi: 3.1.0
+info:
+  title: Compositions API
+  version: 1.0.0
+paths:
+  /accounts:
+    post:
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Base'
+                - type: object
+                  properties:
+                    nickname:
+                      type: string
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+  /options:
+    post:
+      operationId: createOptions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Opt'
+                - type: object
+                  properties:
+                    extra:
+                      type: string
+      responses:
+        '204':
+          description: Created.
+  /lookups:
+    post:
+      operationId: lookup
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Opt'
+                - description: Nothing of its own.
+      responses:
+        '204':
+          description: Found.
+  /extras:
+    get:
+      operationId: listExtras
+      responses:
+        '200':
+          description: The extras.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Base'
+                  - type: object
+                    additionalProperties:
+                      type: string
+  /accounts/{account_id}:
+    get:
+      operationId: retrieveAccount
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The audited account.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Base'
+                  - $ref: '#/components/schemas/Audit'
+                  - type: object
+                    properties:
+                      note:
+                        type: string
+components:
+  schemas:
+    Base:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+    Audit:
+      type: object
+      required:
+        - updated_at
+      properties:
+        updated_at:
+          type: string
+    Account:
+      allOf:
+        - $ref: '#/components/schemas/Base'
+        - type: object
+          required:
+            - id
+          properties:
+            id:
+              type: string
+    AuditedAccount:
+      allOf:
+        - $ref: '#/components/schemas/Account'
+        - $ref: '#/components/schemas/Audit'
+    CardPayment:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: card
+    BankPayment:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: bank
+    PaymentChoice:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+      oneOf:
+        - $ref: '#/components/schemas/CardPayment'
+        - $ref: '#/components/schemas/BankPayment'
+    Receipt:
+      allOf:
+        - $ref: '#/components/schemas/PaymentChoice'
+        - type: object
+          properties:
+            total:
+              type: integer
+              description: The total.
+    Opt:
+      type: object
+      properties:
+        name:
+          type: string
+    Child:
+      allOf:
+        - $ref: '#/components/schemas/Base'
+        - type: object
+          properties:
+            name:
+              type: string
+            tag:
+              type: string
+    Both:
+      allOf:
+        - $ref: '#/components/schemas/Base'
+        - $ref: '#/components/schemas/Opt'
+    ConflictedAccount:
+      allOf:
+        - $ref: '#/components/schemas/Base'
+        - type: object
+          properties:
+            name:
+              type: integer

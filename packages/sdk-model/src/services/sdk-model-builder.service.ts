@@ -1,6 +1,20 @@
-import type { DiagnosticCollector } from '@stainlex/diagnostics';
+import { EditionSwitch, type ITargetsConfig } from '@stainlex/config';
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
 
+import type { IClientModel } from '../interfaces/i-client-model.js';
+import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
+import type { IEndpoint } from '../interfaces/i-endpoint.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
+import type { IModelDefinition } from '../interfaces/i-model-definition.js';
+import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
+import type { IResourceTree } from '../interfaces/i-resource-tree.js';
+import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISdkModelBuilderParts } from '../interfaces/i-sdk-model-builder-parts.js';
@@ -26,57 +40,279 @@ export class SdkModelBuilderService {
   /**
    * Builds one SDK model.
    *
-   * @param source - the spec, the config document and the validated config.
-   * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/NotFound`,
-   *   `OAS/ReferenceNotFound` and `Security/SchemeNotFound` findings.
+   * @param source - the spec, the config document, the validated config and its editions.
+   * @param collector - receives `Endpoint/NotConfigured`, `Endpoint/IsIgnored`, `Endpoint/NotFound`,
+   *   `OAS/ReferenceNotFound`, `Security/SchemeNotFound`, the extension findings and the
+   *   config-versus-spec findings (F8), the model, naming and schema findings (F7), and the
+   *   resource-tree findings (F6), the spec-shape findings (P12) and the README example findings
+   *   (F34).
    * @returns the SDK model.
+   * @throws PipelineStoppedException with `NoHTTPMethodFound` (Fatal) when no endpoint is bound to a
+   *   method, because there is nothing to generate; every other finding is collected first.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
     const { spec, configDocument, config } = source;
-    const { endpointAccountingService, modelDefinitionService, inputHashService } = this.parts;
     const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
-    const endpoints = endpointAccountingService.listEndpoints(spec);
-    const declaredModels = modelDefinitionService.resolveDeclaredModels(config, keyOrder, {
+    const endpoints = this.parts.endpointAccountingService.listEndpoints(spec, collector);
+    const declarationContext: IModelDeclarationContext = {
       spec,
       collector,
-    });
-    const context: ISdkModelBuildContext = {
-      spec,
-      collector,
-      configDocument,
+      reportedSchemaFindings: new Set<string>(),
       config,
+      configDocument,
       keyOrder,
-      modelNamesByReference: new Map(declaredModels.map((model) => [model.reference, model.name])),
-      endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
+      casing: this.parts.modelNamingService.buildCasing(config, keyOrder),
     };
-    const resources = this.parts.resourceMappingService.mapResources(context);
-    return {
-      client: this.parts.clientModelService.buildClient(context),
-      resources,
-      models: modelDefinitionService.buildModelDefinitions(declaredModels, context),
-      configuredEndpointCount: endpointAccountingService.reportNotConfigured(
-        spec,
+    const declaredModels =
+      this.parts.modelDeclarationService.resolveDeclaredModels(declarationContext);
+    const context = {
+      ...this.createContext(source, declarationContext, declaredModels, endpoints),
+      specMethodDeclarations: this.parts.specBindingService.listSpecMethods(
+        declarationContext,
         endpoints,
-        this.collectBoundEndpointKeys(resources),
-        collector,
       ),
-      specHash: inputHashService.md5Hex(spec.rawBytes),
-      configHash: inputHashService.md5Hex(configDocument.rawBytes),
+    };
+    const tree = this.parts.resourceTreeService.buildTree(context);
+    this.parts.modelRecommendationService.recommend(tree.resources, context);
+    const boundEndpointKeys = this.collectBoundEndpointKeys(tree.resources, tree.clientMethods);
+    this.parts.extensionScanService.scan(
+      spec,
+      {
+        ...source.extensionScanTargets,
+        writtenEndpoints: endpoints.filter(({ key }) => boundEndpointKeys.has(key)),
+        writtenModelReferences: declaredModels.flatMap(({ reference }) =>
+          reference === null ? [] : [reference],
+        ),
+      },
+      collector,
+    );
+    const client = this.buildClientModel(source, context, tree.clientMethods);
+    const declaredDefinitions = this.parts.modelDefinitionService.buildModelDefinitions(
+      declaredModels,
+      context,
+    );
+    const configuredEndpointCount = this.countConfiguredEndpoints(
+      endpoints,
+      boundEndpointKeys,
+      context,
+    );
+    const paged = this.buildPagedModels(tree, client, declaredDefinitions, context);
+    return {
+      ...paged,
+      casing: context.casing,
+      packageConstants: this.buildPackageConstants(context),
+      configuredEndpointCount,
+      specHash: this.parts.inputHashService.hashSpecSources(spec.sourceFiles),
+      configHash: this.parts.inputHashService.md5Hex(configDocument.rawBytes),
+      ...this.buildArtefactFields(paged.resources, paged.client.methods, context, source),
     };
   }
 
   /**
-   * Collects the `"<verb> <path>"` of every endpoint a method is bound to, at any depth.
+   * Defines the `$shared` models after the others, then reads the pagination schemes and pages the
+   * methods by them (F13): paging waits for every model, because a page's fields may sit on one.
+   *
+   * @returns every model, the client and the resources with each method's page set, and the
+   *   schemes.
    */
-  private collectBoundEndpointKeys(resources: readonly IResourceModel[]): Set<string> {
+  private buildPagedModels(
+    tree: IResourceTree,
+    client: IClientModel,
+    declaredDefinitions: readonly IModelDefinition[],
+    context: ISdkModelBuildContext,
+  ): Pick<ISdkModel, 'models' | 'client' | 'resources' | 'paginationSchemes'> {
+    const models = [
+      ...declaredDefinitions,
+      ...this.parts.modelDefinitionService.buildSharedModelDefinitions(context),
+    ];
+    const paginationSchemes = this.parts.paginationSchemeService.buildSchemes(context);
+    const { resources, clientMethods } = this.parts.paginationService.paginateTree(
+      tree,
+      paginationSchemes,
+      models,
+      context,
+    );
+    return { models, client: { ...client, methods: clientMethods }, resources, paginationSchemes };
+  }
+
+  /**
+   * Reads what the files beside an SDK's source need (F34, G47-I3): each target's package name,
+   * the docs link and the README examples, resolved to their methods.
+   */
+  private buildArtefactFields(
+    resources: readonly IResourceModel[],
+    clientMethods: readonly IMethodModel[],
+    context: IModelDeclarationContext,
+    source: ISdkModelSource,
+  ): Pick<ISdkModel, 'targetPackages' | 'docsUrl' | 'readmeExamples'> {
+    return {
+      targetPackages: this.listTargetPackages(context),
+      docsUrl: context.config.organization.docs ?? null,
+      readmeExamples: this.parts.readmeExampleService.resolveReadmeExamples(
+        resources,
+        clientMethods,
+        context,
+        source.extensionScanTargets.generatedTargets,
+      ),
+    };
+  }
+
+  /**
+   * Reads each target's `package_name`. Only `targets.typescript.package_name` is typed, and so
+   * honoured, in M1a; another target's joins with that target's writer.
+   */
+  private listTargetPackages(context: IModelDeclarationContext): ITargetPackageModel[] {
+    const target: keyof ITargetsConfig = 'typescript';
+    const packageName = context.config.targets?.[target]?.package_name;
+    return packageName === undefined ? [] : [{ target, packageName }];
+  }
+
+  /**
+   * Builds the context the type-building steps share: the declared models by reference (the first
+   * in source order holding each), the variant-naming order, and under normalizer V2 the registry of
+   * shared types (D34), which shares the claimed type names.
+   *
+   * @remarks
+   * A declared model covers only the `$ref`s to its schema and the schemas its `deduplicate` lists:
+   * an inline copy it does not list is not that model (erratum 33-R3(1), ruling R8, superseding
+   * M14). The spec loader keeps `$ref`s as written, so matching on reference identity sees every use
+   * the spec shares. Each model's own reference comes before its `deduplicate` entries, and the first
+   * model in source order to cover a reference holds it. Only the `deduplicate` entries are also
+   * keyed by pointer, for a listed schema written inline.
+   */
+  private createContext(
+    source: ISdkModelSource,
+    declarationContext: IModelDeclarationContext,
+    declaredModels: readonly IDeclaredModel[],
+    endpoints: readonly IEndpoint[],
+  ): Omit<ISdkModelBuildContext, 'specMethodDeclarations'> {
+    const referencedModels = declaredModels.flatMap(
+      ({ name, reference, schema, duplicateReferences }) => [
+        ...(reference === null || schema === null ? [] : [{ name, reference }]),
+        ...duplicateReferences.map((duplicateReference) => ({
+          name,
+          reference: duplicateReference,
+        })),
+      ],
+    );
+    const firstOf = <TKey>(entries: ReadonlyArray<[TKey, string]>): Map<TKey, string> =>
+      new Map([...entries].reverse());
+    const declaredModelNames = new Set(declaredModels.map(({ name }) => name));
+    const claimedTypeNames = new Set<string>();
+    return {
+      ...declarationContext,
+      modelNamesByReference: firstOf(
+        referencedModels.map(({ name, reference }) => [reference, name]),
+      ),
+      modelNamesByDuplicatePointer: firstOf(
+        declaredModels.flatMap(({ name, duplicateReferences }) =>
+          duplicateReferences.map((reference): [string, string] => [
+            reference.slice('#'.length),
+            name,
+          ]),
+        ),
+      ),
+      ownModelPointer: null,
+      direction: null,
+      isVariantTitleFirst: this.parts.editionService.isSwitchOn(
+        EditionSwitch.unionVariantNameFromTitle,
+        source.editions,
+        source.config,
+        null,
+      ),
+      sharedTypes: this.parts.normalizerService.isV2(source.editions, source.config)
+        ? { namesByReference: new Map(), models: [], declaredModelNames, claimedTypeNames }
+        : null,
+      endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
+      declaredModelNames,
+      claimedTypeNames,
+      reservedTypeNames: source.reservedTypeNames,
+      generatedTargets: source.extensionScanTargets.generatedTargets,
+    };
+  }
+
+  /** Reads `constants.package` in config order. */
+  private buildPackageConstants(context: IModelDeclarationContext): IPackageConstantModel[] {
+    return context.keyOrder.listChildNames(['constants', 'package']).flatMap((name) => {
+      const value = context.config.constants?.package?.[name];
+      return value === undefined ? [] : [{ name, value }];
+    });
+  }
+
+  /**
+   * Reports every `unspecified_endpoints` entry and every other endpoint no method is bound to, and
+   * stops the run when no endpoint is bound (§9 of
+   * the M1 design: `NoHTTPMethodFound` means no endpoints are configured, and the SDK model raises
+   * it).
+   *
+   * @returns how many endpoints are bound.
+   * @throws PipelineStoppedException carrying the `NoHTTPMethodFound` Fatal.
+   */
+  private countConfiguredEndpoints(
+    endpoints: readonly IEndpoint[],
+    boundEndpointKeys: ReadonlySet<string>,
+    context: ISdkModelBuildContext,
+  ): number {
+    const { endpointAccountingService } = this.parts;
+    const excludedKeys = endpointAccountingService.reportUnspecified(context, boundEndpointKeys);
+    const configuredEndpointCount = endpointAccountingService.reportNotConfigured(
+      context.spec,
+      endpoints.filter(({ key }) => !excludedKeys.has(key)),
+      boundEndpointKeys,
+      context.collector,
+    );
+    if (configuredEndpointCount > 0) {
+      return configuredEndpointCount;
+    }
+    const diagnostic = {
+      code: 'NoHTTPMethodFound',
+      severity: DiagnosticSeverity.fatal,
+      message: 'No endpoint is bound to a method in resources, so there is nothing to generate.',
+      location: { spec: null, config: context.configDocument.positions.positionOf('resources') },
+      target: null,
+      fix: "Add a method such as retrieve: 'get /accounts/{id}' to a resource.",
+    };
+    context.collector.add(diagnostic);
+    throw new PipelineStoppedException(diagnostic);
+  }
+
+  /**
+   * Builds the client model, with whether the config's edition turns per-endpoint security on
+   * (F11 target contract 5), and refuses the client-wide `query_settings` that are not the
+   * defaults (F19).
+   */
+  private buildClientModel(
+    source: ISdkModelSource,
+    context: ISdkModelBuildContext,
+    clientMethods: readonly IMethodModel[],
+  ): IClientModel {
+    this.parts.parameterSerialisationService.reportRefusedQuerySettings(context);
+    return this.parts.clientModelService.buildClient(
+      context,
+      clientMethods,
+      this.parts.editionService.isSwitchOn(
+        EditionSwitch.perEndpointSecurity,
+        source.editions,
+        source.config,
+        null,
+      ),
+    );
+  }
+
+  /**
+   * Collects the `"<verb> <path>"` of every endpoint a method is bound to: the client's and every
+   * resource's, at any depth. An alias adds its target's endpoint again, which the set keeps once.
+   */
+  private collectBoundEndpointKeys(
+    resources: readonly IResourceModel[],
+    methods: readonly IMethodModel[],
+  ): Set<string> {
     const keys = new Set<string>();
+    for (const method of methods) {
+      keys.add(this.parts.endpointAccountingService.toEndpointKey(method.httpMethod, method.path));
+    }
     for (const resource of resources) {
-      for (const method of resource.methods) {
-        keys.add(
-          this.parts.endpointAccountingService.toEndpointKey(method.httpMethod, method.path),
-        );
-      }
-      for (const key of this.collectBoundEndpointKeys(resource.subresources)) {
+      for (const key of this.collectBoundEndpointKeys(resource.subresources, resource.methods)) {
         keys.add(key);
       }
     }

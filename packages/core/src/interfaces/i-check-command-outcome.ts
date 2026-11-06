@@ -6,6 +6,9 @@ export interface ICheckCommandOutcome {
   succeeded: boolean;
   /** How it ended in words, for example `exited with code 2`. */
   summary: string;
-  /** The last part of its stdout and stderr, in the order they arrived. */
-  outputTail: string;
+  /**
+   * Its stdout and stderr in the order they arrived: all of it when short, else its first lines, a
+   * marker and its last lines, so the first and the last errors are both kept.
+   */
+  outputExcerpt: string;
 }

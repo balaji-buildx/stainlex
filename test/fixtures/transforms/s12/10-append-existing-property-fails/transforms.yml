@@ -1,0 +1,14 @@
+openapi:
+  transforms:
+    - command: append
+      reason: The spec used to lack id
+      args:
+        target: "$.components.schemas.Member.properties"
+        value:
+          id:
+            type: string
+    - command: update
+      reason: Never reached, the stage stops
+      args:
+        target: "$.info.title"
+        value: Renamed
