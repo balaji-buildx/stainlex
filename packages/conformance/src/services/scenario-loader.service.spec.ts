@@ -190,6 +190,12 @@ describe('ScenarioLoaderService', () => {
     ['binary-without-binary', 4, 47, "/routes/0/responses/0 must have required property 'binary'"],
     ['read-bytes-on-await', 5, 51, '/calls/0/readBytes is not allowed here'],
     [
+      'file-name-reused',
+      7,
+      54,
+      "/calls/1/args/file/$file/name 'a.bin' is also /calls/0/args/file/$file/name",
+    ],
+    [
       'file-name-with-separator',
       5,
       58,

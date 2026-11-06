@@ -42,8 +42,8 @@ const contractRowByFolder = new Map<string, ContractRow>(
  * 1. sit at `<row>/<id>.yml`, with `<row>` a {@link ContractRow} and `<id>` kebab-case;
  * 2. be one well-formed YAML document with no repeated key;
  * 3. match {@link scenarioSchema};
- * 4. agree with itself, by {@link ScenarioConsistencyService}, in its own expectation and in each
- *    divergence's;
+ * 4. agree with itself, by {@link ScenarioConsistencyService}: no file argument name used twice,
+ *    then its own expectation and each divergence's;
  * 5. name a fixture whose `stainless.yml` exists;
  * 6. have an id no earlier scenario has.
  *
@@ -135,13 +135,17 @@ export class ScenarioLoaderService {
     return { row, id, path, scenario };
   }
 
-  /** The cross-checks after the schema: every expectation against the calls, then the fixture. */
+  /**
+   * The cross-checks after the schema: the file argument names, every expectation against the calls,
+   * then the fixture.
+   */
   private assertConsistent(
     source: IScenarioSource,
     scenario: IScenario,
     fixturesRoot: string,
   ): void {
     const { calls } = scenario;
+    this.scenarioConsistencyService.assertUniqueFileNames(source, calls);
     this.scenarioConsistencyService.assertExpectation(source, calls, scenario.expect, ['expect']);
     scenario.divergences.forEach((divergence, divergenceIndex) => {
       const expectSegments = ['divergences', String(divergenceIndex), 'expect'];

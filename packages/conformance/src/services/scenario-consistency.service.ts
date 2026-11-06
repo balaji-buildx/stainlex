@@ -1,3 +1,5 @@
+import { isJsonObject } from '@stainlex/config';
+
 import { CallMode } from '../enums/call-mode.enum.js';
 import {
   resolveNodePosition,
@@ -28,7 +30,9 @@ const gapEnds = ['from', 'to'] as const;
  * - `response` only for a `withResponse` call, and never inside a run;
  * - every `sameAs` (request headers and query, expected response headers) and every gap end below
  *   the number of expected requests;
- * - every `pattern` compiles with {@link matcherPatternFlags}, multipart part matchers included.
+ * - every `pattern` compiles with {@link matcherPatternFlags}, multipart part matchers included;
+ * - no two file arguments of the calls share a `name`, because each is written to
+ *   `runs/<key>/files/<name>` (checked by {@link ScenarioConsistencyService.assertUniqueFileNames}).
  */
 export class ScenarioConsistencyService {
   /**
@@ -67,6 +71,37 @@ export class ScenarioConsistencyService {
       for (const end of gapEnds) {
         const endSegments = [...segments, 'gaps', String(gapIndex), end];
         this.assertIndexInBounds(source, gap[end], endSegments, expectation.requests.length);
+      }
+    });
+  }
+
+  /**
+   * Refuses a file argument whose `name` an earlier one already uses.
+   *
+   * @remarks
+   * Every file argument is written to `runs/<key>/files/<name>` before the driver starts, so two with
+   * one name would be written to one file at once and leave its bytes undefined (P3).
+   *
+   * @param source - the parsed scenario file, to locate a refusal.
+   * @param calls - the scenario's calls, already valid against the schema.
+   * @throws ScenarioInvalidException at the second use's `name`, naming the first.
+   */
+  assertUniqueFileNames(source: IScenarioSource, calls: readonly IScenarioCall[]): void {
+    const pointerByName = new Map<string, string>();
+    calls.forEach((call, callIndex) => {
+      for (const [argumentName, value] of Object.entries(call.args ?? {})) {
+        const file = isJsonObject(value) ? value.$file : undefined;
+        const name = isJsonObject(file) ? file.name : undefined;
+        if (typeof name !== 'string') {
+          continue;
+        }
+        const segments = ['calls', String(callIndex), 'args', argumentName, '$file', 'name'];
+        const earlierPointer = pointerByName.get(name);
+        if (earlierPointer !== undefined) {
+          const reason = `${toNodePointer(segments)} '${name}' is also ${earlierPointer}`;
+          this.refuse(source, segments, reason);
+        }
+        pointerByName.set(name, toNodePointer(segments));
       }
     });
   }
