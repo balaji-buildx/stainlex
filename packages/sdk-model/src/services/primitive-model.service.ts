@@ -1,6 +1,5 @@
-import type { IOpenApiSchema } from '@stainlex/openapi';
-
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import type { IOpenApiSchema } from '@stainlex/openapi';
 
 import { primitiveKindBySchemaType } from '../constants/primitive-kind-by-schema-type.constant.js';
 import { fieldKeywords } from '../constants/schema-shape.constant.js';
@@ -70,8 +69,16 @@ export class PrimitiveModelService {
   }
 
   /**
-   * Reports each field keyword that reached a scalar type (only `type: string`, by `isObjectSchema`) as ignored: the schema follows its `type`
-   * (T18, ruling 2026-11-06). Stainless's handling is UNCONFIRMED.
+   * Reports each field keyword of a schema typed as a scalar as ignored: the schema follows its
+   * `type` (T18, ruling 2026-11-06). Only `type: string` reaches here with fields, because
+   * `isObjectSchema` types any other schema with fields as an object.
+   *
+   * @param schema - the schema, typed as a scalar.
+   * @param context - the spec, the collector and the findings already raised.
+   * @param jsonPointer - the schema's pointer; each finding sits at its keyword below it, so one
+   *   schema raises one finding per ignored keyword (D5 review I1).
+   * @remarks
+   * Stainless's handling of such a schema is UNCONFIRMED.
    */
   private reportIgnoredFields(
     schema: IOpenApiSchema,
@@ -83,7 +90,7 @@ export class PrimitiveModelService {
         code: 'Schema/KeywordIgnoredForType',
         severity: DiagnosticSeverity.warning,
         message: `\`${keyword}\` is ignored because the schema's type is \`${String(schema.type)}\`.`,
-        jsonPointer,
+        jsonPointer: `${jsonPointer}/${keyword}`,
         fix: `Remove ${keyword}, or set type: object if the value is an object.`,
       });
     }

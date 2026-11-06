@@ -398,6 +398,30 @@ describe('TypeReferenceService', () => {
     ]);
   });
 
+  it('raises one Schema/KeywordIgnoredForType per ignored keyword (T18, I1)', async () => {
+    const context = await loadContext('sdk-model/shapes/openapi.yml');
+
+    typeReferenceService.buildTypeReference(
+      { type: 'string', properties: { email: { type: 'string' } }, additionalProperties: false },
+      context,
+      ['components', 'schemas', 'ModelInfo'],
+    );
+
+    expect(context.collector.list().map(({ code, message }) => [code, message])).toEqual(
+      expect.arrayContaining([
+        [
+          'Schema/KeywordIgnoredForType',
+          "`properties` is ignored because the schema's type is `string`.",
+        ],
+        [
+          'Schema/KeywordIgnoredForType',
+          "`additionalProperties` is ignored because the schema's type is `string`.",
+        ],
+      ]),
+    );
+    expect(context.collector.list()).toHaveLength(2);
+  });
+
   it('a 3.0 exclusiveMinimum: true makes minimum exclusive', async () => {
     const context = await loadContext('acme/m0/openapi.yml');
 

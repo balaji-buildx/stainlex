@@ -557,4 +557,32 @@ describe('parameter shapes (fix round 1, m4 and m5)', () => {
       requestMediaTypes: [],
     });
   });
+
+  it('a type: string body with properties and additionalProperties raises Schema/KeywordIgnoredForType at each keyword (T18, I1)', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      itemsSpec(
+        [pathParameter, okResponse].join('\n'),
+        [
+          '      requestBody:',
+          '        content:',
+          '          application/json:',
+          '            schema:',
+          '              type: string',
+          '              properties: { email: { type: string } }',
+          '              additionalProperties: false',
+          createOk,
+        ].join('\n'),
+      ),
+      itemsConfig,
+    );
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Schema/KeywordIgnoredForType')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual([
+      '/paths/~1items/post/requestBody/content/application~1json/schema/properties',
+      '/paths/~1items/post/requestBody/content/application~1json/schema/additionalProperties',
+    ]);
+  });
 });
