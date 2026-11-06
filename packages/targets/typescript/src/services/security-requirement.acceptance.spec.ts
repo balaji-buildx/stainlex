@@ -20,8 +20,11 @@ import { createTypescriptModule } from '../typescript.module.js';
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-security-requirement-'));
 
 /** One build of the one-operation spec the security requirement specs share. */

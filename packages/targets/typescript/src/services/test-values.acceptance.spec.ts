@@ -20,8 +20,11 @@ const fixtureRoot = fileURLToPath(
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-test-values-'));
 
 /** One build of a test-values fixture: what the writer cannot write, and what it wrote. */

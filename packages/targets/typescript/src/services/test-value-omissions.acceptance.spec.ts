@@ -15,7 +15,10 @@ import { createTypescriptModule } from '../typescript.module.js';
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
 
 /**
  * A config of one resource, `tails`, whose `create` posts to `/tails` and `update` puts to it.
@@ -99,7 +102,7 @@ async function writeTailsTests(
   configYaml: string = buildConfigYaml(),
 ): Promise<IWrittenTailsTests> {
   const model = await buildTailsModel(specYaml, configYaml);
-  const { typeScriptWriter } = createTypescriptModule();
+  const { typeScriptWriter } = createTypescriptModule(modelNamingService);
   const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
   return {
     tests: files.find(({ path }) => path.endsWith('tails.test.ts'))?.content ?? '',

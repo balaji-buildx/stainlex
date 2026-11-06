@@ -188,7 +188,7 @@ async function buildShapesModel(configFile: string): Promise<ISdkModel> {
 }
 
 describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
-  const { typeScriptWriter } = createTypescriptModule();
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
 
   it("ModelInfo writes type: 'model' and capabilities: ModelCapabilities | null", async () => {
     const model = await buildShapesModel('model-info.stainless.yml');

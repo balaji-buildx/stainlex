@@ -7,6 +7,7 @@ import {
   DiagnosticSeverity,
   diagnosticCatalogue,
 } from '@stainlex/diagnostics';
+import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   type ITargetWriter,
@@ -30,7 +31,7 @@ const commandTimeoutMs = 45_000;
 const childProcessService = new ChildProcessService(new EnvService(), 1_000);
 
 describe('CheckCommandRunnerService', () => {
-  const { typeScriptWriter } = createTypescriptModule();
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService([typeScriptWriter]),
     childProcessService,

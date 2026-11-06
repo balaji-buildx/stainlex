@@ -1,6 +1,5 @@
-import { SpecPointerService } from '@stainlex/openapi';
-import { ModelNamingService } from '@stainlex/sdk-model';
-import { TypeScriptNamingService } from '@stainlex/target-typescript';
+import type { SpecPointerService } from '@stainlex/openapi';
+import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 
 import type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
@@ -12,19 +11,23 @@ import { TypeScriptPackageFilesService } from './services/typescript-package-fil
 /**
  * Wires the artefacts package: constructs its services and hands them to the composition root.
  *
+ * @param typeScriptNamingService - the writer's naming service, so the README cases names exactly as
+ *   the writer does.
+ * @param specPointerService - reads the pointers the mock spec file follows.
  * @returns the services that write the files beside an SDK's source. All are stateless, so one
  *   instance serves the whole run.
  * @remarks
- * Takes no collaborators: the artefacts read only the SDK model and the validated config they are
- * given at `build` time. The TypeScript naming service is constructed here because it is
- * stateless and the README must case names exactly as the writer does.
+ * The artefacts read only the SDK model and the validated config they are given at `build` time.
+ * The naming and pointer services are the composition root's single instances.
  */
-export function createArtefactsModule(): IArtefactsModule {
-  const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
+export function createArtefactsModule(
+  typeScriptNamingService: TypeScriptNamingService,
+  specPointerService: SpecPointerService,
+): IArtefactsModule {
   const readmeExampleCallService = new ReadmeExampleCallService(typeScriptNamingService);
   const typeScriptPackageFilesService = new TypeScriptPackageFilesService();
   return {
-    mockSpecFileService: new MockSpecFileService(new SpecPointerService()),
+    mockSpecFileService: new MockSpecFileService(specPointerService),
     readmeExampleCallService,
     readmeFileService: new ReadmeFileService(
       typeScriptNamingService,

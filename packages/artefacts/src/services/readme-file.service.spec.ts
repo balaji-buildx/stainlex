@@ -1,5 +1,7 @@
 import type { IJsonObject } from '@stainlex/config';
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { SpecPointerService } from '@stainlex/openapi';
+import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import { createTypescriptModule } from '@stainlex/target-typescript';
 import { describe, expect, it } from 'vitest';
 
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
@@ -10,7 +12,11 @@ const acmeFixture = await loadAcmeFixture();
 
 describe('ReadmeFileService', () => {
   const { model } = acmeFixture;
-  const { readmeFileService } = createArtefactsModule();
+  const { typeScriptNamingService } = createTypescriptModule(new ModelNamingService());
+  const { readmeFileService } = createArtefactsModule(
+    typeScriptNamingService,
+    new SpecPointerService(),
+  );
   const readme = readmeFileService.build(model);
 
   it('is README.md titled "Acme TypeScript API Library", with the docs link and install command', () => {

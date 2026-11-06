@@ -34,7 +34,10 @@ interface IRenderedValue {
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
 
 /**
  * Builds the SDK model of a spec and a config written inline, through the real pipeline.
@@ -364,7 +367,7 @@ describe('an object whose oneOf or anyOf lists untyped required-only entries (D2
 
   it('is written as its properties, and the writer refuses no shape', async () => {
     const model = await buildInlineModel(buildValueSpec(build, []), plainConfigYaml);
-    const { typeScriptWriter } = createTypescriptModule();
+    const { typeScriptWriter } = createTypescriptModule(modelNamingService);
     const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
     const things = files.find(({ path }) => path === 'src/resources/things.ts')?.content ?? '';
 
@@ -602,7 +605,7 @@ interface IWrittenThingsTests {
 /** Writes the SDK for a spec and returns the things test file, the warnings and the shapes. */
 async function writeThingsTests(specYaml: string): Promise<IWrittenThingsTests> {
   const model = await buildInlineModel(specYaml, omissionConfigYaml);
-  const { typeScriptWriter } = createTypescriptModule();
+  const { typeScriptWriter } = createTypescriptModule(modelNamingService);
   const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
   return {
     tests: files.find(({ path }) => path.endsWith('things.test.ts'))?.content ?? '',

@@ -1,4 +1,4 @@
-import { ModelNamingService } from '@stainlex/sdk-model';
+import type { ModelNamingService } from '@stainlex/sdk-model';
 
 import type { IResourceServices } from './interfaces/i-resource-services.js';
 import type { ITypeServices } from './interfaces/i-type-services.js';
@@ -40,14 +40,17 @@ import { createTypeServices } from './typescript-type.module.js';
  * Wires the target-typescript package: constructs its services and hands them to the composition
  * root.
  *
- * @returns the TypeScript writer and its formatter. Every service is stateless apart from the
+ * @param modelNamingService - the model naming service the writer's TypeScript naming service
+ *   wraps, so type names and the names the writer writes never disagree.
+ * @returns the TypeScript writer, its formatter and its naming service. Every service is stateless apart from the
  *   formatter's cached Prettier configuration, so one instance serves the whole run.
  * @remarks
- * Takes no collaborators: a target writer reads only the SDK model it is given at `write` time
- * (architecture v2, goal 2), and its runtime files and Prettier configuration ship in this package.
+ * A target writer reads only the SDK model it is given at `write` time (architecture v2, goal 2), and
+ * its runtime files and Prettier configuration ship in this package. The model naming service is the
+ * composition root's single instance.
  */
-export function createTypescriptModule(): ITypescriptModule {
-  const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
+export function createTypescriptModule(modelNamingService: ModelNamingService): ITypescriptModule {
+  const typeScriptNamingService = new TypeScriptNamingService(modelNamingService);
   const sourceFileRendererService = new SourceFileRendererService();
   const typeServices = createTypeServices(
     typeScriptNamingService,
@@ -59,7 +62,7 @@ export function createTypescriptModule(): ITypescriptModule {
     ...createWriterParts(typeScriptNamingService, sourceFileRendererService, typeServices),
     formatter: prettierFormatter,
   });
-  return { typeScriptWriter, prettierFormatter };
+  return { typeScriptWriter, prettierFormatter, typeScriptNamingService };
 }
 
 /**

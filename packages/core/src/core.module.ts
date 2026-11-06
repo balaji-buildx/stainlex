@@ -7,7 +7,7 @@ import { createMockServerModule, type IMockServer } from '@stainlex/mock-server'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { createTypescriptModule } from '@stainlex/target-typescript';
+import { createTypescriptModule, type TypeScriptNamingService } from '@stainlex/target-typescript';
 import {
   createWriterKitModule,
   type ITargetWriter,
@@ -63,8 +63,11 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const diagnosticsModule = createDiagnosticsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-  const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-  const { typeScriptWriter } = createTypescriptModule();
+  const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+    openapiModule,
+    configModule,
+  );
+  const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(modelNamingService);
   const writers = [typeScriptWriter];
   const writerKitModule = createWriterKitModule(writers, options.random);
   const version = readGeneratorVersion();
@@ -78,6 +81,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       generatorVersion: version,
       specPointerService: openapiModule.specPointerService,
     },
+    typeScriptNamingService,
     writerKitModule,
     childProcessService,
   );
@@ -109,6 +113,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
  * runs every check command through the one child-process service so `stop` can kill it.
  *
  * @param targetParts - the writers, the mock server, the version and the spec pointer service.
+ * @param typeScriptNamingService - the writer's naming service, which the README cases names with.
  * @param writerKitModule - the output file writer and the target writer registry the checks resolve
  *   a target through.
  * @param childProcessService - runs each check command.
@@ -119,12 +124,13 @@ function createTargetBuildService(
     ITargetBuildParts,
     'writers' | 'typeScriptWriter' | 'mockServer' | 'generatorVersion' | 'specPointerService'
   >,
+  typeScriptNamingService: TypeScriptNamingService,
   writerKitModule: IWriterKitModule,
   childProcessService: ChildProcessService,
 ): TargetBuildService {
   return new TargetBuildService({
     ...targetParts,
-    artefactsModule: createArtefactsModule(),
+    artefactsModule: createArtefactsModule(typeScriptNamingService, targetParts.specPointerService),
     outputFileWriterService: writerKitModule.outputFileWriterService,
     checkCommandRunnerService: new CheckCommandRunnerService(
       writerKitModule.targetWriterRegistryService,

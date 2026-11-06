@@ -7,6 +7,7 @@ import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import {
+  ModelNamingService,
   createSdkModelModule,
   type IMethodModel,
   type ISdkModel,
@@ -168,7 +169,7 @@ function mapOf(valueType: TypeReference): TypeReference {
 }
 
 describe('TypeScriptWriter', () => {
-  const { typeScriptWriter } = createTypescriptModule();
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   let model: ISdkModel;
   let files: readonly IOutputFile[];
 
