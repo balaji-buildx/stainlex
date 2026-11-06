@@ -11,7 +11,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * closest feature page's, UNCONFIRMED (D38).
  */
 const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
-  [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (M2)',
+  [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (phase 2)',
   [UnwritableShapeKind.httpMethod]: 'F21 (M2)',
   [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M2)',
   [UnwritableShapeKind.nonJsonResponse]: 'F14, F15 (M2)',
@@ -27,7 +27,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.hiddenModel]: 'F21 (M2)',
   [UnwritableShapeKind.excludedModelUsed]: 'F21 (M2)',
   [UnwritableShapeKind.contentSerialisedParameter]: 'F19 (M2)',
-  [UnwritableShapeKind.pathParameterType]: 'F19 (M2)',
+  [UnwritableShapeKind.pathParameterType]: 'F19 (phase 2)',
   [UnwritableShapeKind.headerParameterType]: 'F19 (M2)',
   [UnwritableShapeKind.customResource]: 'F37 (phase 2)',
   [UnwritableShapeKind.filePathCollision]: 'F21 (M2)',

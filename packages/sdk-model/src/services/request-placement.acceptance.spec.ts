@@ -271,15 +271,19 @@ describe('request placement in the SDK model (F6, F8, F19)', () => {
     });
   });
 
-  it('records a body with no schema, and properties beside additionalProperties, as unmodelled (F19, R34)', async () => {
+  it('makes a body with no schema one whole-body parameter typed unknown, and records properties beside additionalProperties as unmodelled (F19, R34, M2-Q46)', async () => {
     const { model } = await buildInlineSdkModel(itemsSpec, itemsConfig);
 
-    expect(findMethod(model, 'create_bare').unmodelledShapes).toEqual([
-      {
-        kind: UnmodelledShapeKind.jsonBodyWithoutFields,
-        specPointer: '/paths/~1items~1bare/post/requestBody',
-      },
-    ]);
+    const bare = findMethod(model, 'create_bare');
+    expect(bare).toMatchObject({ bodyParameterName: 'body', unmodelledShapes: [] });
+    expect(bare.parameters).toHaveLength(1);
+    expect(bare.parameters[0]).toMatchObject({
+      wireName: 'body',
+      isPositional: true,
+      isRequired: false,
+      location: ParameterLocation.body,
+      type: { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.unknown },
+    });
     expect(findMethod(model, 'create_extras').unmodelledShapes).toEqual([
       {
         kind: UnmodelledShapeKind.jsonBodyWithoutFields,

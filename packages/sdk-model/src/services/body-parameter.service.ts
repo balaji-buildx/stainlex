@@ -45,6 +45,8 @@ export const fallbackBodyParameterName = 'body';
  *   `additionalProperties: false`, is an empty object (`isEmptyObject`), which the method binding
  *   names (ruling T40-a, T40-b). How Stainless writes a whole body is UNCONFIRMED (D38, ruling
  *   M48: none was observed).
+ * - A JSON body with no schema (`content: application/json: {}`) is one positional parameter typed
+ *   `unknown`, sent whole (ruling M2-Q46, D79).
  * - A JSON object body that composes declared models through `allOf` yields its own properties as
  *   parameters and the models as `composedModels`, which the params type inherits (F7). One with
  *   properties or composed models beside `additionalProperties` yields no body parameter: no params
@@ -84,23 +86,18 @@ export class BodyParameterService {
   ): IMethodParameters {
     const requestContext = { ...context, direction: SchemaDirection.request };
     const { requestBody } = endpoint;
-    const bodySchema = requestBody?.jsonSchema ?? null;
-    if (requestBody === null || bodySchema === null) {
-      return {
-        parameters: [],
-        bodyParameterName: null,
-        composedModels: [],
-        objectConstraints: null,
-      };
+    if (requestBody === null) {
+      return this.buildNoBody();
+    }
+    const bodySchema = requestBody.jsonSchema;
+    if (bodySchema === null) {
+      return requestBody.isJson
+        ? this.buildSchemalessBody(requestBody, configuredName)
+        : this.buildNoBody();
     }
     const schema = this.typeReferenceService.resolveSchema(bodySchema, context);
     if (schema === null) {
-      return {
-        parameters: [],
-        bodyParameterName: null,
-        composedModels: [],
-        objectConstraints: null,
-      };
+      return this.buildNoBody();
     }
     const fields = isObjectSchema(schema)
       ? this.buildBodyFields(requestBody, schema, bodySchema, requestContext)
@@ -144,6 +141,49 @@ export class BodyParameterService {
         specPointer,
         context,
       ),
+    };
+    return {
+      parameters: [parameter],
+      bodyParameterName,
+      composedModels: [],
+      objectConstraints: null,
+    };
+  }
+
+  /** Builds the parameters of a method that sends no body, or one with no parameter to write. */
+  private buildNoBody(): IMethodParameters {
+    return {
+      parameters: [],
+      bodyParameterName: null,
+      composedModels: [],
+      objectConstraints: null,
+    };
+  }
+
+  /**
+   * Builds the one positional parameter that holds a JSON body with no schema, typed `unknown` and
+   * sent whole (ruling M2-Q46, D79). It is optional unless the request body is `required`.
+   */
+  private buildSchemalessBody(
+    requestBody: IEndpointBody,
+    configuredName: string | undefined,
+  ): IMethodParameters {
+    const bodyParameterName = configuredName ?? fallbackBodyParameterName;
+    const parameter: IParameterModel = {
+      wireName: bodyParameterName,
+      name: bodyParameterName,
+      specPointer: requestBody.specPointer,
+      location: ParameterLocation.body,
+      type: unknownValueType,
+      contentMediaType: null,
+      isRequired: requestBody.isRequired,
+      isPositional: true,
+      isSoftRequired: false,
+      defaultValue: null,
+      isDefaultSent: false,
+      paginationPurpose: null,
+      deprecation: null,
+      excludedTargets: [],
     };
     return {
       parameters: [parameter],

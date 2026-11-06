@@ -78,6 +78,9 @@ const contentSpecYaml = [
   "      responses: { '204': { description: ok } }",
 ].join('\n');
 
+/** A listing whose `filter` query parameter is serialised with `content: text/plain`. */
+const contentTextSpecYaml = contentSpecYaml.replace('application/json:', 'text/plain:');
+
 /** A spec whose one path parameter is serialised with `content` rather than `style`. */
 const contentPathSpecYaml = [
   'openapi: 3.0.3',
@@ -105,6 +108,7 @@ const contentPathConfigYaml = configYaml.replace(
 interface IListParams {
   metadata?: Record<string, string>;
   ids?: string[];
+  filter?: Record<string, string | number>;
 }
 
 /** The part of the generated `src/client.ts` the wire tests import. */
@@ -184,8 +188,32 @@ describe('query style in TypeScript (F19, D41)', () => {
     });
   });
 
-  it('refuses a query parameter serialised with content rather than sending it as brackets', async () => {
-    const model = await buildModel(contentSpecYaml);
+  it('a content: application/json query parameter sends filter=%7B%22a%22%3A1%7D', async () => {
+    const files = await typeScriptWriter.write(await buildModel(contentSpecYaml), context);
+    stubServer.reset(() => ({ body: {} }));
+    const generated = await importGeneratedClient<IGeneratedClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new generated.Acme({ baseURL: stubServer.baseUrl, maxRetries: 0 });
+
+    await client.items.list({ filter: { a: 1 } });
+    await client.items.list({});
+
+    const items = files.find(({ path }) => path === 'src/resources/items.ts')?.content ?? '';
+    expect(items).toContain('filter: filter === undefined ? undefined : JSON.stringify(filter)');
+    expect(stubServer.received.map(({ url }) => url)).toEqual([
+      '/items?filter=%7B%22a%22%3A1%7D',
+      '/items',
+    ]);
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('a content: text/plain query parameter stays refused', async () => {
+    const model = await buildModel(contentTextSpecYaml);
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([
       {
@@ -194,7 +222,7 @@ describe('query style in TypeScript (F19, D41)', () => {
         configKeyPath: null,
         owner: 'F19 (M2)',
         description:
-          'method items.list: query parameter filter is serialised with content (application/json), not style',
+          'method items.list: query parameter filter is serialised with content (text/plain), not style',
       },
     ]);
   });

@@ -15,7 +15,11 @@ import {
   mixedParamsArgument,
   queryArgument,
 } from '../constants/params-argument-names.constant.js';
-import { listBoundFields, listParamsLocations } from '../constants/params-argument.constant.js';
+import {
+  isJsonContentQuery,
+  listBoundFields,
+  listParamsLocations,
+} from '../constants/params-argument.constant.js';
 import type { IRequestEntries } from '../interfaces/i-request-entries.js';
 import type { IRequestEntryContext } from '../interfaces/i-request-entry-context.js';
 import type { IRequestFills } from '../interfaces/i-request-fills.js';
@@ -42,7 +46,10 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * - the `default` of a query field marked `x-stainless-useDefault`, written as
  *   `key: <caller's value> === undefined ? <default> : <caller's value>`. Only `undefined` is
  *   omitted: an explicit `null` is sent as `null`, as the runtime encodes it. How Stainless writes a
- *   sent default is UNCONFIRMED (D38).
+ *   sent default is UNCONFIRMED (D38);
+ * - a query parameter written with `content: application/json`, read as a local and sent as
+ *   `filter: filter === undefined ? undefined : JSON.stringify(filter)`, OpenAPI's meaning of
+ *   `content` (ruling M2-Q46, D79; the form is UNCONFIRMED).
  *
  * A header parameter is destructured into its local like a path field and sent through
  * `buildHeaders`, as the reference SDK writes it (AN, `typescript-output-observed.md`):
@@ -340,12 +347,16 @@ export class RequestEntryService {
 
   /**
    * Writes the `key: value` entries of parameters held in locals (bound from a destructured
-   * `params`, or positional): the wire name's key, then the local, or the local with its default.
+   * `params`, or positional): the wire name's key, then the local, the local with its default, or
+   * the local `JSON.stringify`d for a JSON-content query parameter.
    */
   private renderLocalEntries(fields: readonly IParameterModel[], casing: ICasingModel): string[] {
     return fields.map((parameter) => {
       const key = this.typeScriptNamingService.toPropertyKey(parameter.wireName);
       const local = this.toLocal(parameter, casing);
+      if (isJsonContentQuery(parameter)) {
+        return `${key}: ${local} === undefined ? undefined : JSON.stringify(${local})`;
+      }
       const [sentDefault] = this.renderDefaults([parameter], () => local);
       return sentDefault ?? (key === local ? key : `${key}: ${local}`);
     });

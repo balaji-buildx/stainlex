@@ -128,7 +128,7 @@ describe('path parameters that are an array or an object (F19)', () => {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1things~1{ids}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method things.by_ids: path parameter ids is a list, which no URL segment carries without a serialisation Stainless does not document',
       },
@@ -136,7 +136,7 @@ describe('path parameters that are an array or an object (F19)', () => {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1filters~1{filter}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method things.by_filter: path parameter filter is an object, which no URL segment carries without a serialisation Stainless does not document',
       },
@@ -144,7 +144,7 @@ describe('path parameters that are an array or an object (F19)', () => {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1records~1{record}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method things.by_record: path parameter record is an object, which no URL segment carries without a serialisation Stainless does not document',
       },
@@ -152,7 +152,7 @@ describe('path parameters that are an array or an object (F19)', () => {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1record-lists~1{records}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method things.by_records: path parameter records is a list, which no URL segment carries without a serialisation Stainless does not document',
       },
@@ -160,7 +160,7 @@ describe('path parameters that are an array or an object (F19)', () => {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1eithers~1{either}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method things.by_either: path parameter either is an object, which no URL segment carries without a serialisation Stainless does not document',
       },
@@ -168,7 +168,7 @@ describe('path parameters that are an array or an object (F19)', () => {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1choices~1{choice}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method things.by_choice: path parameter choice is an object, which no URL segment carries without a serialisation Stainless does not document',
       },
@@ -244,7 +244,7 @@ describe('a path parameter that is an allOf with no scalar value (F19)', () => {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1mixtures~1{mixture}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method things.by_mixture: path parameter mixture is a composition no one value satisfies (its scalar parts are of different types), which no URL segment carries without a serialisation Stainless does not document',
       },
@@ -260,7 +260,7 @@ describe('a path parameter that is an allOf with no scalar value (F19)', () => {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1hybrids~1{hybrid}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method things.by_hybrid: path parameter hybrid is a composition no one value satisfies (a scalar is composed with an object, array, union or model part), which no URL segment carries without a serialisation Stainless does not document',
       },
@@ -276,7 +276,7 @@ describe('a path parameter that is an allOf with no scalar value (F19)', () => {
         kind: UnwritableShapeKind.pathParameterType,
         specPointer: '/paths/~1sequences~1{sequence}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method things.by_sequence: path parameter sequence is a list, which no URL segment carries without a serialisation Stainless does not document',
       },

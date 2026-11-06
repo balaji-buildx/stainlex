@@ -31,8 +31,9 @@ const packageName = 'acme';
 
 /**
  * A spec whose methods send an array body whole, take a query or body field positionally, rename a
- * query parameter, and delete with a schemaless JSON response; and the shapes still refused: a body
- * with no schema, a response media type TypeScript is left out of, and an array body beside a query.
+ * query parameter, send a body with no schema whole, send a `+json` body under its own media type, and
+ * delete with a schemaless JSON response; and the shapes still refused: properties beside
+ * `additionalProperties`, a response media type TypeScript is left out of, and an array body beside a query.
  */
 const specYaml = [
   'openapi: 3.0.3',
@@ -77,6 +78,28 @@ const specYaml = [
   '  /items/bare:',
   '    post:',
   '      requestBody: { content: { application/json: {} } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/extras:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, properties: { id: { type: string } }, additionalProperties: true }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/amend:',
+  '    patch:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/merge-patch+json:',
+  '            schema: { type: object, properties: { name: { type: string } } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/{item_id}/{sub_id}/pair:',
+  '    delete:',
+  '      parameters:',
+  '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: sub_id, in: path, required: true, schema: { type: string } }',
+  '      requestBody: { required: true, content: { application/json: {} } }',
   "      responses: { '204': { description: ok } }",
   '  /items/report:',
   '    get:',
@@ -217,6 +240,9 @@ const configLines = [
   '      profile: get /items/{item_id}/profile',
   '      lookup: get /items/lookup',
   '      note: patch /items/note',
+  '      create_bare: post /items/bare',
+  '      amend: patch /items/amend',
+  '      delete_pair: delete /items/{item_id}/{sub_id}/pair',
 ];
 
 const stubServer = createStubServer();
@@ -235,7 +261,10 @@ interface IGeneratedClient {
     | 'dryBatch'
     | 'profile'
     | 'lookup'
-    | 'note',
+    | 'note'
+    | 'createBare'
+    | 'amend'
+    | 'deletePair',
     GeneratedMethod
   >;
 }
@@ -485,15 +514,66 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(stubServer.received).toEqual([{ method: 'PATCH', url: '/items/note', body: 'hello' }]);
   });
 
-  it('a body with no schema is refused, owner F19 (M2)', async () => {
-    const model = await buildModel(['      create_bare: post /items/bare']);
+  it('a requestBody with content application/json and no schema writes create(body?: unknown) and sends it whole', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const client = await startClient();
+
+    await client.items.createBare({ a: 1 });
+
+    expect(items).toContain(
+      'createBare(body?: unknown, options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(items).toContain("'/items/bare', { body, ...options }");
+    expect(stubServer.received).toEqual([{ method: 'POST', url: '/items/bare', body: { a: 1 } }]);
+  });
+
+  it('a schema-less body named body is sent whole beside a destructured params argument', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const client = await startClient();
+
+    await client.items.deletePair('s1', { a: 1 }, { item_id: 'i1' });
+
+    expect(items).toMatch(/deletePair\(\s*subID: string,\s*body: unknown,/);
+    expect(stubServer.received).toEqual([
+      { method: 'DELETE', url: '/items/i1/s1/pair', body: { a: 1 } },
+    ]);
+  });
+
+  it('properties beside additionalProperties stays jsonBodyWithoutFields, owner F19 (phase 2)', async () => {
+    const model = await buildModel(['      create_extras: post /items/extras']);
 
     expect(
       requireShape(
         typeScriptWriter.findUnwritableShapes(model),
         UnwritableShapeKind.jsonBodyWithoutFields,
       ),
-    ).toMatchObject({ owner: 'F19 (M2)', specPointer: '/paths/~1items~1bare/post/requestBody' });
+    ).toMatchObject({
+      owner: 'F19 (phase 2)',
+      specPointer: '/paths/~1items~1extras/post/requestBody',
+      description:
+        'method items.create_extras: JSON request body with properties or composed models beside additionalProperties; no params object carries it yet',
+    });
+  });
+
+  it('a merge-patch+json body sends Content-Type: application/merge-patch+json, under the caller headers', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const client = await startClient();
+
+    await client.items.amend({ name: 'n' }, { headers: { 'X-Trace': 't1' } });
+
+    expect(items).toContain(
+      "headers: buildHeaders([{ 'Content-Type': 'application/merge-patch+json' }, options?.headers])",
+    );
+    expect(stubServer.received).toEqual([
+      { method: 'PATCH', url: '/items/amend', body: { name: 'n' } },
+    ]);
+    expect(stubServer.receivedHeaders[0]).toMatchObject({
+      'content-type': 'application/merge-patch+json',
+      'x-trace': 't1',
+    });
   });
 
   it('a success media type x-stainless-only leaves TypeScript out of is refused, owner F15 (M2)', async () => {

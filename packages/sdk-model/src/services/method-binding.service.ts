@@ -201,9 +201,9 @@ export class MethodBindingService {
    * @param endpoint - the endpoint.
    * @param parameters - the parameters built for it.
    * @param composedModels - the declared models its object body composes.
-   * @returns a JSON body that yields no body parameter (no schema; properties or composed models
-   *   beside `additionalProperties`, ruling R34; an object with no property, or an empty object): a
-   *   writer must refuse it rather than drop it. A body sent whole is one parameter, so it is not
+   * @returns a JSON body that yields no body parameter (properties or composed models beside
+   *   `additionalProperties`, ruling R34): a writer must refuse it rather than drop it. A body with
+   *   no schema is one parameter typed `unknown` (ruling M2-Q46). A body sent whole is one parameter, so it is not
    *   listed. Every local `$ref` is followed, so none is listed (ruling S6, F1).
    */
   private listUnmodelledShapes(

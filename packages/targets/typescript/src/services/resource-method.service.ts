@@ -19,6 +19,7 @@ import {
   listParamsLocations,
 } from '../constants/params-argument.constant.js';
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
+import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IRequestEntries } from '../interfaces/i-request-entries.js';
@@ -145,7 +146,8 @@ export class ResourceMethodService {
    * Lists the entries of the options the HTTP helper is called with: the request options, the
    * spread options and, when there is a header to send, one `headers` entry that merges them under
    * the caller's own headers with `buildHeaders`, so `options.headers` overrides a header parameter.
-   * The headers are the header parameters' entries, then the `Accept` `resolveAcceptMediaType`
+   * The headers are the `Content-Type` `resolveContentTypeMediaType` names, if any (ruling M2-Q46,
+   * a `+json` body, F19), the header parameters' entries, then the `Accept` `resolveAcceptMediaType`
    * names, if any, in one object as the reference SDK writes them (AN, `beta/files.ts:87-91`,
    * `typescript-output-observed.md`; erratum 40-R2, evidence CF: two DELETEs checked against a
    * nearby spec).
@@ -156,7 +158,11 @@ export class ResourceMethodService {
    */
   private listOptionEntries(method: IMethodModel, entries: IRequestEntries): string[] {
     const acceptMediaType = resolveAcceptMediaType(method);
+    const contentTypeMediaType = resolveContentTypeMediaType(method);
     const headers = [
+      ...(contentTypeMediaType === null
+        ? []
+        : [`'Content-Type': ${this.parts.literalTypeService.renderLiteral(contentTypeMediaType)}`]),
       ...entries.headers,
       ...(acceptMediaType === null
         ? []

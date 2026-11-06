@@ -6,6 +6,7 @@ import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declarat
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
+import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
 import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceMethodService } from './resource-method.service.js';
@@ -200,7 +201,8 @@ export class ResourceFileService {
 
   /**
    * Imports `buildHeaders` from the runtime when a method of the file sends a header: an `Accept` of
-   * its own (`resolveAcceptMediaType`: erratum 40-R2, T12) or a header parameter (F19), which it
+   * its own (`resolveAcceptMediaType`: erratum 40-R2, T12), a `Content-Type` of its own
+   * (`resolveContentTypeMediaType`) or a header parameter (F19), which it
    * merges under the caller's headers; none otherwise.
    */
   private buildHeaderImports(
@@ -210,6 +212,7 @@ export class ResourceFileService {
     return methods.some(
       (method) =>
         resolveAcceptMediaType(method) !== null ||
+        resolveContentTypeMediaType(method) !== null ||
         method.parameters.some(({ location }) => location === ParameterLocation.header),
     )
       ? [this.importFrom(fromPath, 'src/internal/headers.ts', ['buildHeaders'])]

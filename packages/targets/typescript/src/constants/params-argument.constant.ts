@@ -3,7 +3,9 @@ import {
   type IModelTypeReference,
   type IParameterModel,
   isParamsField,
+  jsonMediaType,
   ParameterLocation,
+  toMediaTypeEssence,
 } from '@stainlex/sdk-model';
 
 import { paramsArgumentByLocation } from './params-argument-names.constant.js';
@@ -28,9 +30,23 @@ export const listParamsLocations = (
 ];
 
 /**
+ * Whether a parameter is a query parameter written with `content: application/json`, which OpenAPI
+ * sends as one JSON string (ruling M2-Q46, D79). It is read as a local, then sent
+ * `JSON.stringify`d, so a params argument holding one is destructured.
+ *
+ * @param parameter - the parameter.
+ * @returns `true` for a JSON-content query parameter.
+ */
+export const isJsonContentQuery = ({ location, contentMediaType }: IParameterModel): boolean =>
+  location === ParameterLocation.query &&
+  contentMediaType !== null &&
+  toMediaTypeEssence(contentMediaType) === jsonMediaType;
+
+/**
  * Whether the params argument is destructured in the method: its fields travel in more than one
  * place, one of them builds the path or is a header (read as a local, then sent through `toString()`),
- * or one is renamed (`IParameterModel.name`), so it is sent under its wire name.
+ * or one is renamed (`IParameterModel.name`), so it is sent under its wire name, or one is a
+ * JSON-content query parameter (`isJsonContentQuery`).
  *
  * @param locations - `listParamsLocations`.
  * @param fields - the params fields (`isParamsField`).
@@ -43,11 +59,12 @@ export const isParamsDestructured = (
   locations.length > 1 ||
   locations.includes(ParameterLocation.path) ||
   locations.includes(ParameterLocation.header) ||
-  fields.some(({ name, wireName }) => name !== wireName);
+  fields.some((field) => field.name !== field.wireName || isJsonContentQuery(field));
 
 /**
  * Lists the params fields a destructured `params` argument binds to locals: each path field, each
- * header field, each query field beside a body, and each renamed field. The one rule both the local-name refusal and
+ * header field, each query field beside a body, each JSON-content query field, and each renamed
+ * field. The one rule both the local-name refusal and
  * the request writer read, so the locals the refusal checks are the locals the method declares.
  *
  * @param method - the method.
@@ -61,11 +78,12 @@ export const listBoundFields = (method: IMethodModel): IParameterModel[] => {
   }
   const hasBody = locations.includes(ParameterLocation.body);
   return fields.filter(
-    ({ location, name, wireName }) =>
-      location === ParameterLocation.path ||
-      location === ParameterLocation.header ||
-      (hasBody && location === ParameterLocation.query) ||
-      name !== wireName,
+    (field) =>
+      field.location === ParameterLocation.path ||
+      field.location === ParameterLocation.header ||
+      (hasBody && field.location === ParameterLocation.query) ||
+      field.name !== field.wireName ||
+      isJsonContentQuery(field),
   );
 };
 

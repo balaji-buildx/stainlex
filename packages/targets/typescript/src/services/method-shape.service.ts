@@ -12,12 +12,16 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
 import {
+  isJsonContentQuery,
   isParamsDestructured,
   isParamsLocationWritten,
   listBoundFields,
   listParamsLocations,
 } from '../constants/params-argument.constant.js';
-import { paramsArgumentByLocation } from '../constants/params-argument-names.constant.js';
+import {
+  bodyArgument,
+  paramsArgumentByLocation,
+} from '../constants/params-argument-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import {
@@ -86,7 +90,7 @@ export class MethodShapeService {
       ...method.unmodelledShapes.map(({ kind, specPointer }) =>
         shape(
           unwritableKindByUnmodelledKind[kind],
-          'JSON request body with no schema, with properties or composed models beside additionalProperties, or with no property; no params object carries it yet',
+          'JSON request body with properties or composed models beside additionalProperties; no params object carries it yet',
           specPointer,
         ),
       ),
@@ -183,7 +187,8 @@ export class MethodShapeService {
    * sends as one string of that media type; the runtime writes a query object as bracketed keys
    * and a path parameter through `encodeURIComponent`, so sending one would be a silent
    * mis-encoding (P1, F19). A header parameter is sent through `toString()`, which would write an object as
-   * `[object Object]`, so it is refused the same way.
+   * `[object Object]`, so it is refused the same way. A query parameter with `application/json`
+   * content is written, sent `JSON.stringify`d (ruling M2-Q46, D79), so it is not listed.
    */
   private listContentParameterShapes(
     method: IMethodModel,
@@ -197,6 +202,7 @@ export class MethodShapeService {
             location === ParameterLocation.header) &&
           contentMediaType !== null,
       )
+      .filter((parameter) => !isJsonContentQuery(parameter))
       .map(({ location, wireName, contentMediaType, specPointer }) =>
         shape(
           UnwritableShapeKind.contentSerialisedParameter,
@@ -267,14 +273,18 @@ export class MethodShapeService {
 
   /**
    * Lists the names a method's own code would use that this method leaves free: `params`, `body`
-   * and `query` when the params argument is neither of them and is not destructured.
+   * and `query` when the params argument is neither of them and is not destructured. A destructured
+   * `params` argument declares `body` only when its fields travel in the body, so a body sent whole
+   * may be named `body` beside it (a schema-less JSON body, ruling M2-Q46).
    */
   private listFreeArgumentNames(method: IMethodModel): string[] {
     const fields = method.parameters.filter(isParamsField);
     const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
     const [location] = locations;
     if (isParamsDestructured(locations, fields)) {
-      return [];
+      const isBodySentWhole =
+        method.bodyParameterName !== null && !locations.includes(ParameterLocation.body);
+      return isBodySentWhole ? [bodyArgument] : [];
     }
     const argument = location === undefined ? null : paramsArgumentByLocation.get(location);
     return methodLocalNames.filter((name) => name !== argument && name !== 'options');
