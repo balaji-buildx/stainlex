@@ -52,15 +52,16 @@ export class TestValueFindingService {
    * Keeps a property's value, or gives a property that has no finite value (a model that contains
    * itself, cut at its second appearance) a value with no valid derivation (rulings D4-a, D4-b): an
    * optional one is left out with a `Test/ValueOmitted` warning, never silently, and a required one
-   * blocks its nearest optional holder or skips the test. A property whose render already recorded
-   * its own finding, and a required nullable one, are left out (`null`).
+   * blocks its nearest optional holder or skips the test. A required nullable one is written as
+   * `null`. A property whose render already recorded its own finding is left out (`null`).
    *
    * @param property - the property.
    * @param value - its value, or `null` when it has none.
    * @param shapeCount - how many findings were recorded before the value was rendered.
    * @param context - where the findings are collected, which names the subject; none on the writer
    *   pass.
-   * @returns the value, a value with no valid derivation, or `null` when the property is left out.
+   * @returns the value, `null` as a value, a value with no valid derivation, or `null` when the
+   *   property is left out.
    */
   toPropertyValue(
     property: IPropertyModel,
@@ -69,8 +70,11 @@ export class TestValueFindingService {
     context: ITestValueContext,
   ): TestValue | null {
     const isRecorded = (context.findings?.shapes.length ?? 0) > shapeCount;
-    if (value !== null || isRecorded || (property.isRequired && property.type.isNullable)) {
+    if (value !== null || isRecorded) {
       return value;
+    }
+    if (property.isRequired && property.type.isNullable) {
+      return { kind: TestValueKind.scalar, value: null };
     }
     const reason = 'a value with no finite value, such as a model that contains itself';
     return this.toOmittedValue(property.wireName, reason, context);

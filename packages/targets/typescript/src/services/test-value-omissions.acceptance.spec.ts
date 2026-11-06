@@ -497,3 +497,57 @@ describe('a recursion cut on a union variant or an allOf $ref (ruling D1-a, revi
     ]);
   });
 });
+
+describe('a required nullable property whose type has no finite value (D4b known gap)', () => {
+  /**
+   * `Node` and `Leaf` each require `parent`, a nullable union of `Node` and `Leaf`. Inside `Leaf`,
+   * both variants are models already being filled, so `parent` has no finite value.
+   */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [node]',
+    "              properties: { node: { $ref: '#/components/schemas/Node' } }",
+    "      responses: { '204': { description: Done. } }",
+    'components:',
+    '  schemas:',
+    '    Node:',
+    '      type: object',
+    '      required: [name, parent]',
+    '      properties:',
+    '        name: { type: string }',
+    '        parent:',
+    '          nullable: true',
+    "          anyOf: [{ $ref: '#/components/schemas/Node' }, { $ref: '#/components/schemas/Leaf' }]",
+    '    Leaf:',
+    '      type: object',
+    '      required: [kind, parent]',
+    '      properties:',
+    '        kind: { type: string, enum: [leaf] }',
+    '        parent:',
+    '          nullable: true',
+    "          anyOf: [{ $ref: '#/components/schemas/Node' }, { $ref: '#/components/schemas/Leaf' }]",
+  ].join('\n');
+
+  it('is written as null rather than dropped', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(
+      specYaml,
+      buildConfigYaml('    models: { node: Node, leaf: Leaf }'),
+    );
+
+    expect(shapes).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(tests).toContain(
+      "await client.tails.create({ node: { name: 'name', parent: { kind: 'leaf', parent: null } } });",
+    );
+  });
+});
