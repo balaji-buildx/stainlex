@@ -29,11 +29,18 @@ T38-a, the lone-`allOf` form of [Q33](../06-decisions/open-questions.md), the ki
 convention, the digest-only refusal and I1's fix shape. Still open from that page: the memory-heavy runs
 and the `.superpowers/sdd/` question, below.
 
+**Dated note, 2026-11-06.** The user closed the M1a items above ([D59](../06-decisions/decision-log-phase-1.md)):
+the `ISdkModel` review, the M1a names and the M1a rulings. The benchmark test-value fix landed in M1b
+([D58](../06-decisions/decision-log-phase-1.md)); its final acceptance run is postponed by the user (run 2 was
+stopped by the memory watchdog while other applications held the memory). `m1b-pipeline` is pushed up to
+`f237376`; later commits are local. Still open from §0: the benchmark acceptance run, pushing, and deleting
+`.superpowers/sdd/`.
+
 ### Waiting on the user
-- [ ] Review the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) and its open
+- [x] Review the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) and its open
   questions.
-- [ ] Confirm or rename everything on [M1a names to confirm](../07-implementation/phase-1/m1a-names-to-confirm-v1.md).
-- [ ] Accept or overturn the M1a rulings. The ones that cost most if wrong:
+- [x] Confirm or rename everything on [M1a names to confirm](../07-implementation/phase-1/m1a-names-to-confirm-v1.md).
+- [x] Accept or overturn the M1a rulings. The ones that cost most if wrong:
   - M43: models under sub-resources are refused.
   - M39: a method under `$shared` is an Error.
   - M46/M74: the status rule.

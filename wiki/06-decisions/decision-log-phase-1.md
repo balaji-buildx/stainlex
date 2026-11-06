@@ -263,3 +263,33 @@ Decided by the user on 2026-11-05 on the [M1b names page](../07-implementation/p
   `duplicateAuthHeader` takes two schemes that would write the same HTTP header (owner F11 (M2) each).
   `intersection` keeps an `allOf` whose parts declare one property with different types, and the new
   `indexSignatureConflict` takes the index-signature cases (owner F21 (M2) each).
+
+### D58 — Benchmark test-value fix (M1b): the user's rulings
+
+2026-11-05/06. The large-spec benchmark's 252 failing generated tests are fixed in M1b, not deferred to M2
+(plan: `.superpowers/sdd/test-values-diagnosis.md` T0–T18, batches D1–D5). The user ruled:
+- `readOnly` is honoured for requests only on the property's own node or an `allOf` entry beside its `$ref`,
+  never through a `$ref` target; the generated mock spec uses the same rule (one predicate).
+- A test value with no valid derivation is left out with its nearest optional holder, or its test is
+  generated as skipped, raising the stainlex-only Warning `Test/ValueOmitted`; never silently, and never a
+  whole-target refusal. A `required` name no part declares adds no property.
+- Only `not: {required}` is modelled; any other `not` raises `Unsupported/NotKeyword`.
+- A body on GET or HEAD is not sent, typed or tested, and raises Stainless's `Method/RequestBodyNotSupported`.
+- Optional-auth tests are skipped only when `{}` is an operation's sole security alternative; the runtime
+  still sends configured credentials.
+- `type: string` beside `properties` follows `type`, raising the stainlex-only `Schema/KeywordIgnoredForType`.
+- `stainlex build --skip-tests` skips the test step only and raises `Build/TestsSkipped`; the SDK test check
+  runs Jest with at most min(4, cores − 1) workers.
+- Every name the fix introduced is accepted (names page, "Test-value fix names").
+
+### D59 — M1a sign-off
+
+2026-11-06. The user kept the M1a rulings M39 (`$shared` method is an Error), M46/M74 (the feature status
+rule), M59/M63 (the narrow path-rewrite scope), M66 (`workspace status` prints its diagnostics) and M75
+(the four unpinned normalizer difference kinds stay v1 == v2, UNCONFIRMED). M43 and M76 were already settled
+in M1b (task 31; the `type_name` casing decision and R14). Every name on the
+[M1a names page](../07-implementation/phase-1/m1a-names-to-confirm-v1.md) is accepted. The open questions of
+the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) are closed: 2.2–2.6 and the
+"key cannot apply" code were resolved in M1b, and the user accepted the remaining recommendations (2.1 keep
+target-named fields until a third target needs an extension object; 2.7 a per-target `IDeprecationModel` for
+models once model deprecation is honoured, and confirm Stainless's `custom_casings.snake` file naming first).
