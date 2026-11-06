@@ -327,3 +327,14 @@ corrections record where M1 ended against this plan.
   Prism, `lint` and `build` agree, and two builds are byte-identical. The Anthropic 0.85.0 parity cases
   (task 45), the Atoa check outside the repository (task 46) and the
   [benchmark](phase-1/m1b-benchmark-v1.md) (task 47, numbers provisional) stand beside it.
+
+## Errata (M2a step 0, 2026-11-06)
+
+- **§5, M2 scope and build order.** M2 is three stacked milestones, M2a, M2b and M2c, not one (D60). The build
+  order above is realised across them: M2a is the quick wins, the minimal F20 harness, the runtime restructure,
+  then F10, F12, F16, F11, F19, F13 and F18; M2b is F15, F14, F17 and the F20 completion; M2c is F21, F34 and
+  F35 ([D60](../06-decisions/decision-log-phase-1-m2.md), [M2 design](phase-1/m2-design-v1.md) §4). The runtime
+  reference is Anthropic 0.85.0 (D61).
+- **§8 verification.** M2's proof gate is D64's: `stainlex conformance --target typescript` green on Node 24
+  with the matrix gaps recorded, and the Anthropic 0.85.0 `tests/api-resources` compile case. The Cloudflare
+  benchmark is reported, not a gate. This replaces the M2 acceptance in §5 above.

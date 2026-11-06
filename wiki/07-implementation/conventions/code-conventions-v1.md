@@ -236,3 +236,15 @@ not covered by this ruling. Compute the value once in the caller and pass it in.
 - [Naming conventions](naming-conventions-v1.md): what to call things, once you know where they go
 - [Phase 1 plan](../phase-1-plan-v1.md): §5, the engineering-standards table these conventions implement
 - [Architecture v2](../architecture-v2.md): the packages and their ports
+
+## Amendment, 2026-11-06 (M2a step 0, D61, D71)
+
+This amends §0 above; the text above stays as written.
+- The runtime reference is `@anthropic-ai/sdk` 0.85.0 (D61), not lithic-node v0.143.0.
+- "Copied into customers' SDKs, with only two placeholder class names renamed" now reads: **copied with three
+  placeholder names renamed** (`StainlexClient`, `StainlexError`, and `BaseStainlexClient` to `Base<Client>`),
+  **and one templated file**. The templated file is `client-base.ts`, whose named value slots the writer fills
+  from the SDK model and writes into the generated `src/client.ts`; it is never shipped as its own file.
+- The runtime ESLint block also covers `client-base.ts`.
+- The §1 rows for the new adapter suffixes, and their placement checks, are added by the M2a harness plan;
+  the sentence on several `*.module.ts` files a package is added by foundation task 3.

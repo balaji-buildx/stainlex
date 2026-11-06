@@ -195,3 +195,18 @@ cited as R*n* are in `.superpowers/sdd/m0-foundations-plan-v1/progress.md`, and 
 
   Adopting an existing SDK repository is [F37](../02-spec/f37-custom-code-preservation.md), in phase 2.
   The M0 contract this gives users is on [F42](../02-spec/f42-stainlex-cli.md).
+
+## Amendment, 2026-11-06 (M2a step 0, D61, D71)
+
+This amends **SDK runtime files** above; the text above stays as written.
+- The runtime reference is **`@anthropic-ai/sdk` 0.85.0** (D61), not lithic-node v0.143.0. The evidence read from
+  it is on [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2a-runtime-evidence-2026-11-06).
+- The writer copies the runtime files byte for byte with **three** placeholder renames: `StainlexClient` becomes
+  the client class, `StainlexError` becomes `<Client>Error`, and `BaseStainlexClient` becomes `Base<Client>`.
+- **`client-base.ts` is the exception: it is templated.** It is a typed code template whose named value slots the
+  writer fills from the SDK model (D71). The result is written at the top of the generated `src/client.ts`; it is
+  never shipped as its own file, because that would be a public path the reference does not have (P2).
+- Its correctness is checked twice: in the runtime tree, where it type-checks and lints with its stand-in
+  values, and at write time, where the slot check fails on a missing, duplicated or unfilled slot or a leftover
+  marker.
+- The runtime ESLint block covers `client-base.ts`, like the other runtime files.

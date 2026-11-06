@@ -205,3 +205,8 @@ Publishing mechanics shared by all targets: [repo and release](../repo-and-relea
   [TypeScript output observed](../typescript-output-observed.md). It covers enum widening, nested names,
   index signatures, empty objects, `allOf`, mixed-location requests, schemaless responses, page classes and
   auth headers, as researched on 2026-11-02.
+
+**Status note, 2026-11-06 (M2a step 0).** The open item "exact `defaultHeaders` / `defaultQuery` client options"
+is **resolved**: Anthropic's TypeScript SDK 0.85.0 has both as public client options
+([evidence row 10](../typescript-output-observed.md#m2a-runtime-evidence-2026-11-06)). The other items above
+stay open.

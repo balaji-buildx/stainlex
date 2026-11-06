@@ -254,3 +254,11 @@ mechanism but never phones home ([P8](../01-principles/principles.md)). Owner: F
 - Strict validation in Python.
 - Per-language default timeouts for PHP and C#.
 - The purpose of `client_settings.response_headers`.
+
+**Status note, 2026-11-06 (M2a step 0).**
+- The open item "TypeScript `defaultHeaders` and `defaultQuery` options" is **resolved**: Anthropic's TypeScript
+  SDK 0.85.0 has both as public client options
+  ([evidence rows 3 and 10](typescript-output-observed.md#m2a-runtime-evidence-2026-11-06)).
+- The idempotency row above records the docs' `stainless-retry-<uuid>`. The code form observed in the TypeScript
+  SDK is `stainless-node-retry-<uuid4>`, sent on non-GET requests only (evidence row 4; `client.ts:507`). The
+  docs' text stays as recorded.

@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-05 (M1b names page decisions)
+status: living list, updated 2026-11-06 (M2a step 0 ticks)
 ---
 
 # Pending work by phase
@@ -59,7 +59,7 @@ ticked off here as they land.
 - [ ] The go-ahead for the memory-heavy runs, both M1b sign-off conditions (final review I4): the
   final benchmark numbers (to be restarted, 2026-11-05; the controller runs it), and the Atoa check
   (D45) at the fix-wave HEAD.
-- [ ] Decide whether to push or merge `m1-pipeline`. It is local only.
+- [x] Decide whether to push or merge `m1-pipeline`. Stale: `m1-pipeline` was pushed and merged as PR #1 and #2 into `main` at `e73270d` (ticked 2026-11-06).
 - [ ] The M1b names page is now confirmed (2026-11-05): decide whether to delete `.superpowers/sdd/`.
 
 ### Engineering
@@ -83,7 +83,7 @@ records where each one went. Its whole-branch final review ran on 2026-11-04 and
 followed (§0 lists what waits on the user). What M1b left for
 later is in §2 and on each feature page's **M1b status** note.
 
-- [ ] The large-spec benchmark's final numbers, which the controller fills in on the
+- [x] The large-spec benchmark's final numbers (done at `8a64ded`, see the dated note in §0, 2026-11-06 later; ticked 2026-11-06), which the controller fills in on the
   [benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md) from a serial run. The fixes the
   run waited on are merged: the array and composition test values (rulings P9 and P9-a, F35), the path
   parameter typing and the lint diagnostic's head of the tsc output (P10 and P10-a, F19), both in
@@ -158,7 +158,8 @@ later is in §2 and on each feature page's **M1b status** note.
 - [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media
   type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`
-  alias (R17) and enum output beyond M0's primitive.
+  alias (R17). **Dated note, 2026-11-06:** "enum output beyond M0's primitive" is stale and ticked off; M1b
+  wrote enum output.
 - [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
   published body (task 19).
 - [ ] F34: an `api.md`/snippet writer that honours `IMethodModel.isDocumented` (M42).
@@ -166,7 +167,7 @@ later is in §2 and on each feature page's **M1b status** note.
 - [ ] G47-I6, process control.
 - [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
-- [ ] Watch the line caps (counted lines exclude blanks and comments; M1b final review M13, measured
+- [~] **Superseded 2026-11-06** by the measured table in the [M2a foundation plan](../07-implementation/phase-1/m2a-foundation-plan-v1.md) (Global Constraints), whose figures replace the ones below. Older text: watch the line caps (counted lines exclude blanks and comments; M1b final review M13, measured
   2026-11-04, then the fix wave). Within 5 of the 300-line cap: `sdk-model.module.ts` (296),
   `client-class.service.ts` (295), `type-reference.service.ts` (298 after the fix wave),
   `test-value.service.ts` (about 299 after the fix wave), `extension-scan.service.ts` (291) and
@@ -181,6 +182,11 @@ later is in §2 and on each feature page's **M1b status** note.
   `scheme_keyword` and `disable_base64`; name the key that is misplaced (Task 42).
 - [ ] F6/F7 (row 25): a parameter's own `x-stainless-skip` is reported `Config/NotYetHonoured` rather
   than honoured; reported, not silent (Task 35).
+  **Correction, 2026-11-06** (M2a foundation plan, Cross-plan assumption 1): none of the 60 lint Errors sits on a
+  parameter. They are 37 skips on component-schema roots (36 `["terraform"]`, 1 `true`), 3 skips `true` on
+  `allOf` entries, 1 skip `["terraform"]` on a request-body schema, and 19 deprecation messages on
+  component-schema roots (56 component-root sites, 54 schemas). A parameter's own schema is still honoured by
+  Task 9; the 11 `OAS/ExtensionMisplaced` Warnings are the parameter and operation placements.
 - [ ] F21 (row 44): the client methods `open`, `ping` and `close` are checked by text assertions only;
   add type-level or wire tests in a test-hardening pass (Task 40).
 - [ ] Composition root (M1b final review M17, predates M1b): `TransformTargetService` is built twice in

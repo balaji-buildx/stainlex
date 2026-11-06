@@ -134,3 +134,10 @@ and specified on each target page.
 **Depends on:** [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md),
 [F16](f16-errors.md)
 **Applies:** [P2, P4, P7, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-06 (M2a step 0).** TypeScript `defaultHeaders` and `defaultQuery` are confirmed:
+Anthropic's TypeScript SDK 0.85.0 declares both as public client options and merges them into every request
+([evidence rows 3 and 10](../03-stainless-reference/typescript-output-observed.md#m2a-runtime-evidence-2026-11-06)).
+The UNCONFIRMED label on them in [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md) and the
+[TypeScript target](../03-stainless-reference/targets/typescript.md) is struck, and the list in "Stainless
+behaviour honoured" above stands as written.

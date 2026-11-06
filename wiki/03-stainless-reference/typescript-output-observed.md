@@ -98,6 +98,31 @@ Retrieved 2026-11-02.
 - Whether `custom_casings.snake` changes file names. File names seen are kebab-case or single words.
 - How the names of inline union variants are derived from their titles.
 
+## M2a runtime evidence (2026-11-06)
+
+Read from `@anthropic-ai/sdk` 0.85.0 `src/` (the installed package) for the M2a runtime work. The four files cited
+(`client.ts`, `core/error.ts`, `core/api-promise.ts`, `internal/detect-platform.ts`) were also compared with the
+`sdk-v0.85.0` tag on GitHub and are identical to it. Every path is under `src/`. Line numbers are the true ones in
+0.85.0; where a plan quoted a different range it is noted. Behaviour is paraphrased; none of the code is copied. The
+plans cite a row as "AN-M2a row *n*".
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 1 | The client is two classes. `BaseAnthropic` holds all behaviour; `Anthropic extends BaseAnthropic` holds only the resource properties (`completions`, `messages`, `models`, `beta`). Modifiers: **public** `withOptions`, `buildURL`, the verb helpers (`get`, `post`, `patch`, `put`, `delete`), `request`, `getAPIList`, `requestAPIList`, `fetchWithTimeout`, `buildRequest`; **protected** `defaultQuery`, `validateHeaders`, `authHeaders` (with `apiKeyAuth` and `bearerAuth`, Anthropic's own credential helpers), `stringifyQuery`, `defaultIdempotencyKey`, `makeStatusError`, `prepareOptions`, `prepareRequest`, and the fields `idempotencyHeader` and `_options`; **private** `getUserAgent`, `makeRequest`, `shouldRetry`, `retryRequest`, `calculateDefaultRetryTimeoutMillis`, `buildHeaders`, and the field `fetch` | `client.ts:352` (base), `:1072` (subclass), `:1073-1076` (resources); members at `:425`, `:449`, `:453`, `:477`, `:498`, `:502`, `:506`, `:510`, `:519`, `:558`, `:566`, `:571-587`, `:603`, `:610`, `:771`, `:784`, `:795`, `:837`, `:860`, `:899`, `:928`, `:955`; fields `:363-366` |
+| 2 | `withOptions(options)` builds a new instance of the runtime class (`this.constructor`) from the current `_options`, overlaid with the already-resolved `baseURL`, `maxRetries`, `timeout`, `logger`, `logLevel`, `fetch`, `fetchOptions`, `apiKey` and `authToken`, then the caller's partial options on top. It returns that new client | `client.ts:425-439` |
+| 3 | Header merge order in `buildHeaders`, later wins: (1) the idempotency header, if any; (2) one group holding `Accept: application/json`, `User-Agent`, `X-Stainless-Retry-Count`, `X-Stainless-Timeout` (only if a timeout is set), the platform headers, then Anthropic's own two (`anthropic-dangerous-direct-browser-access`, only when `dangerouslyAllowBrowser` is set, and a fixed `anthropic-version`); (3) `authHeaders(options)`; (4) the client's `defaultHeaders`; (5) the body headers; (6) the per-request `options.headers`. `validateHeaders` runs on the merged result. The two Anthropic-only headers must not be copied into a template | `client.ts:955-991` (merge `:972-990`, validate `:991`) |
+| 4 | The idempotency key is `stainless-node-retry-` plus a uuid4, from the protected `defaultIdempotencyKey`. It is generated only when the client has an `idempotencyHeader` and the method is not `get`, and only if the call gave no `idempotencyKey`; the key is written back to the options so retries reuse it | `client.ts:506-508` (key), `:966-970` (use) |
+| 5 | `X-Stainless-Retry-Count` is the retry count as a string, on every request. `X-Stainless-Timeout` is the timeout truncated to whole seconds (milliseconds divided by 1000, then truncated), sent only when `options.timeout` is truthy | `client.ts:977-978` |
+| 6 | `APIError` stores `requestID` as the value of the `request-id` response header (or `null`/`undefined` with no headers) | `core/error.ts:20` (field), `:35` (assignment) |
+| 7 | `APIPromise._thenUnwrap(transform)` returns a new `APIPromise` over the same response promise whose parse step applies `transform` and then attaches the request ID to the result. `asResponse()` resolves the raw `Response` without parsing. `withResponse()` resolves `{ data, response, request_id }`, with `request_id` read from the `request-id` header | `core/api-promise.ts:38-42` (`_thenUnwrap`), `:55-57` (`asResponse`), `:71-74` (`withResponse`); a plan quoted 38-73, which stops one line short of the end of `withResponse` |
+| 8 | Six platform headers, in this order: `X-Stainless-Lang` (`js`), `X-Stainless-Package-Version`, `X-Stainless-OS`, `X-Stainless-Arch`, `X-Stainless-Runtime` (`node`, `deno`, `edge`, `browser:<name>` or `unknown`), `X-Stainless-Runtime-Version`. They are computed once and cached. (A plan quoted `:53-55`, which is only the first three keys of the type) | `internal/detect-platform.ts:52-58` (type), `:60-115` (per-runtime values), `:194-195` (`getPlatformHeaders`) |
+| 9 | The default log level is `warn`. It is set before options are parsed so that a warning about a bad level can itself be logged | `client.ts:404-407` |
+| 10 | `ClientOptions` holds, in order: `apiKey`, `authToken` (Anthropic's credentials), `baseURL`, `timeout`, `fetchOptions`, `fetch`, `maxRetries`, `defaultHeaders`, `defaultQuery`, `dangerouslyAllowBrowser`, `logLevel`, `logger`. `defaultHeaders` and `defaultQuery` are therefore both public options, which settles the TypeScript half of the open item in [SDK runtime features](sdk-runtime-features.md). The constructor throws `AnthropicError` when `dangerouslyAllowBrowser` is not true and the environment is browser-like | `client.ts:264-343` (options; `defaultHeaders` `:315`, `defaultQuery` `:323`, `dangerouslyAllowBrowser` `:329`), `:395-399` (guard) |
+
+Related facts the design cites: the `User-Agent` is the class's own name plus `/JS` and the package version
+(`client.ts:502-504`, a plan said `:502-503`); `defaultQuery` merges as path query, then default query, then call
+query (`client.ts:530-533`).
+
 ## Related
 
 - [OpenAPI extensions](openapi-extensions.md), [resources and models](config-reference-resources.md) and

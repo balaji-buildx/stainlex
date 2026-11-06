@@ -220,3 +220,9 @@ The v1 text above is kept. These changes came out of building M0:
   No in-scope `api.md` name is one of these. The generated M1 surface does write union variants as
   namespace members (`export namespace ContentBlock`). The acme `exported-type-names.json` that pins all
   three rules stays Task 33's (R17).
+
+## 12. Amendment, 2026-11-06 (M2a step 0)
+
+This amends §5 and §10. `dropBoundsExcludingZero`, listed in §10 as a third adaptation removed at M2, is already
+gone: M1b Task 44 removed it (§11), and `test/parity/anthropic-0.85.0/adaptations.ts` holds no such name. §5's
+M2 goal therefore has no adaptation left to remove for bounds.

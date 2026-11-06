@@ -241,3 +241,10 @@ UNCONFIRMED against Stainless.
 - **Empty JSON body (T13).** The runtime's `parseResponse` resolves a JSON response to `undefined` when
   its `content-length` is `0` or its body is empty, instead of failing in `response.json()`. The exact
   code of Stainless's published runtime is UNCONFIRMED.
+
+**Status note, 2026-11-06 (M2a step 0, D61).** The runtime reference is now **`@anthropic-ai/sdk` 0.85.0**,
+not lithic-node v0.143.0, at three places on this page: the package layout ("matching lithic-node at v0.143.0"),
+acceptance 3 (the structural checklist against lithic-node v0.143.0 and anthropic-sdk-typescript) and the M0
+status line ("written fresh to lithic-node v0.143.0's public surface"). The layout and the checklist are read
+against Anthropic 0.85.0; the M0 status line records what M0 did and stays as written. Evidence:
+[TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2a-runtime-evidence-2026-11-06).
