@@ -210,6 +210,7 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
     vi.stubEnv('ACME_CLOUD_BASE_URL', 'https://env.acme.example');
     const Acme = await importClientClass(files, 'Acme');
     expect(new Acme({ token: 't' }).baseURL).toBe('https://env.acme.example');
+    expectCompiles(files);
   });
 
   it('default v3 resolves argument, then env, then v3', async () => {
@@ -253,6 +254,9 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
     const client = readClientFile(files);
     expect(client).toContain("apiVersion = readEnv('ACME_VERSION') ?? 'v3',");
     expect(client).toContain('apiVersion: string | null;');
+    expect(client).toContain(
+      "@param {string | null | undefined} [opts.apiVersion=process.env['ACME_VERSION'] ?? v3]",
+    );
     expect(client).toContain('region: string;');
     expect(client).not.toContain('is missing');
     const Acme = await importClientClass(files, 'Acme');
@@ -260,6 +264,52 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
     expect(new Acme({ apiVersion: null }).apiVersion).toBeNull();
     expectCompiles(files);
   });
+
+  it('a nullable option documents the null it falls back to, as its binding does', async () => {
+    const { files } = await buildSdk([
+      '  opts:',
+      '    token: { type: string, read_env: ACME_TOKEN, nullable: true }',
+    ]);
+
+    const client = readClientFile(files);
+    expect(client).toContain("token = readEnv('ACME_TOKEN') ?? null,");
+    expect(client).toContain(
+      "@param {string | null | undefined} [opts.token=process.env['ACME_TOKEN'] ?? null]",
+    );
+  });
+
+  it('non-string defaults without read_env are written as literals and compile: integer 3, boolean false', async () => {
+    const { files } = await buildSdk([
+      '  opts:',
+      '    retries: { type: integer, default: 3 }',
+      '    verbose: { type: boolean, default: false }',
+    ]);
+
+    const client = readClientFile(files);
+    expect(client).toContain('retries = 3,');
+    expect(client).toContain('verbose = false,');
+    expect(client).toContain('retries: number;');
+    expectCompiles(files);
+  });
+
+  it.each(['number', 'integer', 'boolean'])(
+    'lists a %s option that reads an environment variable for F10 (M2) rather than writing a client that does not compile (OD-14)',
+    async (type) => {
+      const model = await buildModel([
+        '  opts:',
+        `    level: { type: ${type}, read_env: ACME_LEVEL }`,
+      ]);
+
+      const shape = requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.nonStringEnvironmentOption,
+      );
+      expect(shape.owner).toBe('F10 (M2)');
+      expect(shape.description).toBe(
+        `option level: a ${type} option cannot read ACME_LEVEL, because converting an environment string is not sourced (UNCONFIRMED)`,
+      );
+    },
+  );
 
   it('a required option still throws at construction, naming its variable', async () => {
     const { files } = await buildSdk([

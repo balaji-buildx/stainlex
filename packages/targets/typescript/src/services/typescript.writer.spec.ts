@@ -672,7 +672,7 @@ describe('TypeScriptWriter client base (D71)', () => {
     const client = contentOf(files, 'src/client.ts');
 
     expect(client).toContain(
-      "@param {string | undefined} [opts.apiKey=process.env['ACME_API_KEY'] ?? undefined]",
+      "@param {string | undefined} [opts.apiKey=process.env['ACME_API_KEY']]",
     );
     expect(client).toContain(
       "@param {string} [opts.baseURL=process.env['ACME_BASE_URL'] ?? https://api.acme.example]",

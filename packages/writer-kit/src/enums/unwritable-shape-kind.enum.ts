@@ -80,6 +80,12 @@ export enum UnwritableShapeKind {
   duplicateAuthHeader = 'duplicateAuthHeader',
   /** A client with no environment, so no default base URL. */
   noEnvironment = 'noEnvironment',
+  /**
+   * A `number`, `integer` or `boolean` client option that reads an environment variable. An
+   * environment variable is a string, and no source says how Stainless converts it, so a typed SDK
+   * could only write a binding that does not compile (ruling OD-14, UNCONFIRMED).
+   */
+  nonStringEnvironmentOption = 'nonStringEnvironmentOption',
   /** No package name for the target, which its own tests import. */
   noPackageName = 'noPackageName',
   /** Object types nested deeper than the writer's formatter can format. */

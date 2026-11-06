@@ -14,12 +14,15 @@ const primitiveKindByOptionType: Readonly<Record<IClientOptionConfig['type'], Pr
   integer: PrimitiveKind.integer,
 };
 
-/** Whether a config value is a value of each option `type`: an `integer` takes whole numbers only. */
+/**
+ * Whether a config value is a value of each option `type`: a `number` takes finite numbers only
+ * (YAML `.nan` and `.inf` would be written as `null`), an `integer` whole numbers only.
+ */
 const valueGuardByOptionType: Readonly<
   Record<IClientOptionConfig['type'], (value: JsonValue) => value is ClientOptionValue>
 > = {
   boolean: (value): value is boolean => typeof value === 'boolean',
-  number: (value): value is number => typeof value === 'number',
+  number: (value): value is number => typeof value === 'number' && Number.isFinite(value),
   string: (value): value is string => typeof value === 'string',
   integer: (value): value is number => Number.isInteger(value),
 };
@@ -70,7 +73,7 @@ export class ClientOptionModelService {
     option: IClientOptionConfig,
     context: ISdkModelBuildContext,
   ): IClientOptionModel {
-    const defaultValue = this.readOptionValue(name, option, 'default', context);
+    const defaultValue = this.resolveOptionValue(name, option, 'default', context);
     return {
       name,
       type: primitiveKindByOptionType[option.type],
@@ -80,13 +83,14 @@ export class ClientOptionModelService {
         option.auth === undefined ? null : credentialRoleByConfigRole[option.auth.role ?? 'value'],
       isRequired: option.nullable !== true,
       description: option.description ?? null,
-      example: this.readOptionValue(name, option, 'example', context),
+      example: this.resolveOptionValue(name, option, 'example', context),
       defaultValue,
     };
   }
 
   /**
-   * Reads an option's `default` or `example` when it is a value of the option's `type`.
+   * Resolves an option's `default` or `example` when it is a value of the option's `type`, and
+   * reports it when it is not.
    *
    * @remarks
    * The config schema accepts any value for both keys. A value of another type, such as `v3` for an
@@ -94,7 +98,7 @@ export class ClientOptionModelService {
    * `Config/NotYetHonoured` at its key and read as unset. Whether Stainless converts or rejects such a
    * value is UNCONFIRMED.
    */
-  private readOptionValue(
+  private resolveOptionValue(
     name: string,
     option: IClientOptionConfig,
     key: 'default' | 'example',

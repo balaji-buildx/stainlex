@@ -430,6 +430,7 @@ describe('ClientModelService', () => {
       '    retries: { type: integer, default: v3 }',
       '    ratio: { type: number, example: { a: 1 } }',
       '    count: { type: integer, default: 1.5 }',
+      '    level: { type: number, default: .nan }',
     ]);
 
     const client = await buildClient(configPath, null, findings);
@@ -442,6 +443,7 @@ describe('ClientModelService', () => {
       ['Config/NotYetHonoured', DiagnosticSeverity.error, 'client_settings.opts.retries.default'],
       ['Config/NotYetHonoured', DiagnosticSeverity.error, 'client_settings.opts.ratio.example'],
       ['Config/NotYetHonoured', DiagnosticSeverity.error, 'client_settings.opts.count.default'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'client_settings.opts.level.default'],
     ]);
     expect(
       client.options.map(({ isRequired, example, defaultValue }) => [
@@ -450,6 +452,7 @@ describe('ClientModelService', () => {
         defaultValue,
       ]),
     ).toEqual([
+      [true, null, null],
       [true, null, null],
       [true, null, null],
       [true, null, null],

@@ -127,7 +127,7 @@ export class BaseStainlexClient {
   /**
    * The StainlexClient API client. Each resource of the API is a property of the client.
    *
-   * @param {string | undefined} [opts.apiKey=process.env['STAINLEX_API_KEY'] ?? undefined]
+   * @param {string | undefined} [opts.apiKey=process.env['STAINLEX_API_KEY']]
    * @param {Environment} [opts.environment=production] - The named environment to send requests to.
    * @param {string} [opts.baseURL=process.env['STAINLEX_BASE_URL'] ?? https://api.example.invalid] - A base URL to use instead of the environment's.
    * @param {number} [opts.timeout=60000] - The time limit on each attempt, in milliseconds.

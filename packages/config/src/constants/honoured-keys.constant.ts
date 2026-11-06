@@ -54,7 +54,8 @@
  * environment-variable prefix, each falling back to `organization.name`; the option's doc comment;
  * a test and snippet value, read into the SDK model only until F34 and F35 write it; and the value
  * the option resolves to after its argument and its environment variable. The SDK model refuses an
- * `example` or `default` that is not a value of the option's `type` with `Config/NotYetHonoured`.
+ * `example` or `default` that is not a value of the option's `type` with `Config/NotYetHonoured`
+ * (stainlex's own refusal; whether Stainless converts or rejects such a value is UNCONFIRMED).
  *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38, ruling
  * R22): the default values, `comma` and `brackets`, are honoured; the SDK model refuses every other

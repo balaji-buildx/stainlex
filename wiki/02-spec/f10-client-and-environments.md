@@ -96,6 +96,17 @@ Every other runtime feature reads its settings from the client this feature buil
 - **UNCONFIRMED:** `client_settings.response_headers` is a string map with no documented purpose (S3).
   Stainlex parses it and raises a Warning that it is not yet honoured (P1) until its meaning is
   established.
+- **Note, 2026-11-07 (M2a task 24, ruling OD-14).** These three are stainlex's own and UNCONFIRMED
+  against Stainless:
+  - A `number`, `integer` or `boolean` option with `read_env` is refused for TypeScript as the
+    unwritable shape `nonStringEnvironmentOption` (owner F10, M2). An environment variable is a
+    string, and no source says how Stainless converts it.
+  - An option `default` or `example` that is not a value of the option's `type` is refused with
+    `Config/NotYetHonoured` (Error) at that key. Examples are an object, `v3` on an `integer`, or
+    `.nan` on a `number`. The config reference types both keys as any value.
+  - An explicit `default_env_prefix` is cased like the organization name: each run of
+    non-alphanumeric characters becomes `_`, then the result is upper-cased. Whether Stainless
+    re-cases an explicit prefix or uses it as written is not known.
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 

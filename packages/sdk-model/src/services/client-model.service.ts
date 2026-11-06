@@ -34,7 +34,9 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
  * built by `ClientOptionModelService`. Everything else is a default:
  * - the class name is `default_client_name` in PascalCase, `organization.name` when it is unset;
  * - the prefix is `default_env_prefix` in upper snake case, `organization.name` when it is unset. An
- *   option's `read_env` is never prefixed;
+ *   option's `read_env` is never prefixed. The prefix is cased by turning each run of other
+ *   characters into `_` and upper-casing, so `acmeCloud` gives `ACMECLOUD`; whether Stainless
+ *   re-cases an explicit prefix or uses it as written is UNCONFIRMED (F10);
  * - the retry policy and timeout are F12's defaults.
  *
  * Reading any other key here would contradict the `Config/NotYetHonoured` the report raises for it.

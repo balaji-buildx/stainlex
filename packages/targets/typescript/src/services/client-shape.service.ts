@@ -4,6 +4,7 @@ import {
   type ISdkModel,
   type ISecuritySchemeModel,
   ParameterLocation,
+  PrimitiveKind,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -37,7 +38,7 @@ export class ClientShapeService {
 
   /**
    * Lists what about the client the writer cannot write: no environment, so no default base URL
-   * (F10); more than one security scheme under per-endpoint security, which sends only the
+   * (F10); a non-string option that reads an environment variable (F10, ruling OD-14); more than one security scheme under per-endpoint security, which sends only the
    * credentials each operation's own `security` lists; written operations whose security no option
    * can satisfy, which would send no credential at all (F11); a scheme that is not a bearer token,
    * basic credentials or an API key in a header (F11); two schemes that write one header; and every
@@ -67,6 +68,7 @@ export class ClientShapeService {
             ),
           ]
         : []),
+      ...this.listEnvironmentOptionShapes(client),
       ...(client.isPerEndpointSecurity && client.securitySchemes.length > 1
         ? [
             toUnwritableShape(
@@ -81,6 +83,26 @@ export class ClientShapeService {
       ...this.listUnsatisfiedSecurityShapes(model),
       ...this.clientMemberShapeService.listMemberShapes(model),
     ];
+  }
+
+  /**
+   * Lists each `number`, `integer` or `boolean` option with a `read_env`: its binding would assign
+   * the environment string to a non-string field, which does not compile, and how Stainless converts
+   * the string is not sourced (ruling OD-14, UNCONFIRMED).
+   */
+  private listEnvironmentOptionShapes(client: IClientModel): IUnwritableShape[] {
+    return client.options.flatMap(({ name, type, environmentVariable }) =>
+      environmentVariable === null || type === PrimitiveKind.string
+        ? []
+        : [
+            toUnwritableShape(
+              UnwritableShapeKind.nonStringEnvironmentOption,
+              null,
+              `option ${name}: a ${type} option cannot read ${environmentVariable}, because converting an environment string is not sourced (UNCONFIRMED)`,
+              `client_settings.opts.${name}.read_env`,
+            ),
+          ],
+    );
   }
 
   /**

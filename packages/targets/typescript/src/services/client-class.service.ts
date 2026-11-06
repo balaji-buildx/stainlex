@@ -162,7 +162,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
     const parameterDocs = [
       ...client.options.map((option) => {
         const fallback = this.renderOptionDocDefault(option);
-        return `@param {${this.renderOptionType(option)} | undefined} [opts.${this.typeScriptNamingService.toOptionName(option, casing)}${fallback}]`;
+        return `@param {${this.renderOptionFieldType(option)} | undefined} [opts.${this.typeScriptNamingService.toOptionName(option, casing)}${fallback}]`;
       }),
       `@param {Environment} [opts.environment=${defaultEnvironment?.name ?? ''}] - The named environment to send requests to.`,
       `@param {string} [opts.baseURL=process.env['${prefix}_BASE_URL'] ?? ${defaultEnvironment?.baseUrl ?? ''}] - A base URL to use instead of the environment's.`,
@@ -232,16 +232,19 @@ export class ClientClassService implements IClientBaseSlotWriter {
   }
 
   /**
-   * Writes what an option's `@param` says it defaults to: its environment variable, then its
-   * `default`, as `=process.env['ACME_VERSION'] ?? v3`, or nothing when it has neither.
+   * Writes what an option's `@param` says it defaults to, the same chain its binding resolves: its
+   * environment variable, then its `default` or the `null` of an optional option, as
+   * `=process.env['ACME_VERSION'] ?? v3`, after the reference SDK's `?? null` (AN-M2a row 21). It
+   * is nothing when the option has none of them.
    */
   private renderOptionDocDefault(option: IClientOptionModel): string {
-    const environmentDefault =
-      option.environmentVariable === null ? [] : [`process.env['${option.environmentVariable}']`];
-    const valueDefault = option.defaultValue === null ? 'undefined' : String(option.defaultValue);
-    return environmentDefault.length === 0 && option.defaultValue === null
-      ? ''
-      : `=${[...environmentDefault, valueDefault].join(' ?? ')}`;
+    const fallbacks = [
+      ...(option.environmentVariable === null
+        ? []
+        : [`process.env['${option.environmentVariable}']`]),
+      ...this.listValueFallbacks(option).map((value) => String(value)),
+    ];
+    return fallbacks.length === 0 ? '' : `=${fallbacks.join(' ?? ')}`;
   }
 
   /**
