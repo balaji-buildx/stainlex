@@ -171,16 +171,8 @@ describe('test values that respect the spec (F35, D41)', () => {
           'parameter crossed_unions of method items.list: its parts are not all objects, lists or scalars, so no test value satisfies every part',
       },
       refused(
-        '/paths/~1items/get/parameters/6',
-        'parameter crossed_list_counts of method items.list: crossed_list_counts is a list of at least 3 items and at most 2',
-      ),
-      refused(
         '/paths/~1items/post/requestBody/content/application~1json/schema/properties/code',
         `parameter code of method items.create: code is ${patternReason}`,
-      ),
-      refused(
-        '/components/schemas/Node',
-        'model Node: children is a list of at least 1 items whose item has no finite value',
       ),
     ]);
     expect(files).toEqual([]);

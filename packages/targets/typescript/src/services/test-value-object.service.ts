@@ -204,10 +204,8 @@ export class TestValueObjectService {
    * are collected beside the entries, and `deriveObject` keeps the first on the object (D3 I1).
    *
    * @remarks
-   * A selection the object's keywords refuse is recorded as a `testValue` finding, which makes a
-   * union take its next variant (T2); an omittable one (a required name no property declares, a
-   * `minProperties` it cannot reach, more required properties than `maxProperties`) instead makes
-   * the object a value with no valid derivation (D4, ruling D2-c), which a union also skips.
+   * A selection the object's keywords refuse makes the object a value with no valid derivation
+   * (D4, rulings D2-c, D4-b), which a union skips for its next variant (T2).
    */
   private collectEntries(
     source: IComposedTypeSource,
@@ -232,13 +230,10 @@ export class TestValueObjectService {
       scope.includesOptional,
       discriminator === null ? presetNames : [discriminator.propertyName, ...presetNames],
     );
-    const { testValueFindingService } = this.parts;
-    if (selection.refusal !== null && selection.isOmittable) {
+    if (selection.refusal !== null) {
       collection.omissions.push(
-        testValueFindingService.toOmittedValue(name, selection.refusal, scope),
+        this.parts.testValueFindingService.toOmittedValue(name, selection.refusal, scope),
       );
-    } else if (selection.refusal !== null) {
-      testValueFindingService.recordValueRefusal(name, selection.refusal, scope);
     }
     this.parts.testValueEntryService.applyOwnEntries(
       entries,

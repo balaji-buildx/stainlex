@@ -141,16 +141,14 @@ export class TestValueService implements ITestValueRenderer {
 
   /**
    * Selects the body fields of a params object a test fills, by the body's object keywords
-   * (`FieldSelectionService`, T4), recording a body no selection satisfies.
+   * (`FieldSelectionService`, T4).
    *
    * @param fields - the params object's body fields, in spec order.
    * @param constraints - what the body says of its fields as a whole, `IMethodModel.paramsObjectConstraints`.
-   * @param context - whether optional fields are filled, and where a refusal is recorded.
+   * @param context - whether optional fields are filled, and where the findings are collected.
    * @returns the fields to fill, in the order given, a field the body's keywords need marked
-   *   `isRequired` (D4 review M2); when the refusal is omittable (ruling D2-c),
+   *   `isRequired` (D4 review M2); when no selection satisfies the body (rulings D2-c, D4-b),
    *   the body as the value with no valid derivation that blocks the test (D4).
-   * @throws UnwritableSdkModelException when no selection satisfies the body, the refusal is not
-   *   omittable, and no finding is being collected.
    */
   selectParamsFields(
     fields: readonly IParameterModel[],
@@ -168,20 +166,16 @@ export class TestValueService implements ITestValueRenderer {
       context.includesOptional,
       [],
     );
-    const { testValueFindingService } = this.parts;
     const result = fields.flatMap((parameter) => {
       const field = selection.fields.find(({ wireName }) => wireName === parameter.wireName);
       const isNeeded = field?.isRequired === true && !isParameterRequiredInSignature(parameter);
       return field === undefined ? [] : [isNeeded ? { ...parameter, isRequired: true } : parameter];
     });
-    if (selection.refusal !== null && selection.isOmittable) {
-      const body = testValueFindingService.toOmittedValue('params', selection.refusal, context);
-      return { result, leftOut: [], blocking: [body] };
-    }
-    if (selection.refusal !== null) {
-      testValueFindingService.recordValueRefusal('params', selection.refusal, context);
-    }
-    return { result, leftOut: [], blocking: [] };
+    const blocking =
+      selection.refusal === null
+        ? []
+        : [this.parts.testValueFindingService.toOmittedValue('params', selection.refusal, context)];
+    return { result, leftOut: [], blocking };
   }
 
   /**
@@ -250,10 +244,9 @@ export class TestValueService implements ITestValueRenderer {
    * Gives a list `max(minItems, 1)` elements, cut to `maxItems`, each the element's value, and none
    * for `maxItems` of `0`.
    *
-   * @returns the list, or `null` when the schema asks for elements that no value can be given: a
-   *   `minItems` above `maxItems`, or an element with no finite value. Either is recorded as a finding
-   *   for the finder (once, when the element already recorded its own).
-   * @throws UnwritableSdkModelException when such a list is met and no finding is being collected.
+   * @returns the list, or a value with no valid derivation (T11, D4; ruling D4-b) when the schema
+   *   asks for elements that no value can be given: a `minItems` above `maxItems`, or an element with
+   *   no finite value; `null` when the element already recorded its own finding.
    */
   private deriveArrayValue(
     type: IArrayTypeReference,
@@ -262,7 +255,7 @@ export class TestValueService implements ITestValueRenderer {
   ): TestValue | null {
     const { minItems, maxItems } = type;
     if (minItems !== null && maxItems !== null && minItems > maxItems) {
-      return this.parts.testValueFindingService.recordValueRefusal(
+      return this.parts.testValueFindingService.toOmittedValue(
         name,
         `a list of at least ${String(minItems)} items and at most ${String(maxItems)}`,
         context,
@@ -276,7 +269,7 @@ export class TestValueService implements ITestValueRenderer {
 
   /**
    * Gives a list `count` copies of the element's value. An element with no finite value gives an
-   * empty list when the list may be empty, else a refusal. An element with no valid value (one that
+   * empty list when the list may be empty, else no valid derivation. An element with no valid value (one that
    * pruning blocks, T11) also gives an empty list when the list may be empty; otherwise the list
    * holds it, and pruning blocks the list (D4 review I1).
    */
@@ -299,7 +292,8 @@ export class TestValueService implements ITestValueRenderer {
 
   /**
    * Handles a list whose element has no finite value: an empty list when the list may be empty, else
-   * a refusal, recorded here only when the element did not already record its own.
+   * a value with no valid derivation (ruling D4-b), or `null` when the element already recorded its
+   * own finding.
    */
   private refuseValuelessItems(
     type: IArrayTypeReference,
@@ -314,7 +308,7 @@ export class TestValueService implements ITestValueRenderer {
     const isItemRecorded = (context.findings?.shapes.length ?? 0) > shapeCount;
     return isItemRecorded
       ? null
-      : this.parts.testValueFindingService.recordValueRefusal(
+      : this.parts.testValueFindingService.toOmittedValue(
           name,
           `a list of at least ${String(minItems)} items whose item has no finite value`,
           context,

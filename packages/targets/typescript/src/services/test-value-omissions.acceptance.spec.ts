@@ -233,3 +233,73 @@ describe('an optional property whose type has no finite value (ruling D4-a)', ()
     ]);
   });
 });
+
+describe('object keywords no value satisfies, now omitted rather than refused (ruling D4-b)', () => {
+  /**
+   * `cfg` (optional, in `post`) needs `host` or `url`, which it does not declare (T5); `pair`
+   * (required, in `put`) requires `a` and `b`, which its `not` forbids together (T6).
+   */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [name]',
+    '              properties:',
+    '                name: { type: string }',
+    '                cfg:',
+    '                  type: object',
+    '                  properties: { mode: { type: string } }',
+    '                  anyOf: [{ required: [host] }, { required: [url] }]',
+    "      responses: { '204': { description: Done. } }",
+    '    put:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [pair]',
+    '              properties:',
+    '                pair:',
+    '                  type: object',
+    '                  required: [a, b]',
+    '                  properties: { a: { type: string }, b: { type: string } }',
+    '                  not: { required: [a, b] }',
+    "      responses: { '204': { description: Done. } }",
+  ].join('\n');
+
+  it('leaves out an optional object with no required alternative (T5) and skips a test whose required object completes a forbidden set (T6)', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain("await client.tails.create({ name: 'name' });");
+    expect(tests).toContain(
+      [
+        '  // skipped: pair is an object whose required a, b are forbidden together',
+        "  test.skip('update: only required params', async () => {});",
+      ].join('\n'),
+    );
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: bodyPointer('post', 'cfg'),
+        description:
+          'parameter cfg of method tails.create: cfg is left out of the test with optional params, because cfg is an object that needs host, or url, which no property gives',
+      },
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: bodyPointer('put', 'pair'),
+        description:
+          'parameter pair of method tails.update: the test is skipped, because pair is an object whose required a, b are forbidden together',
+      },
+    ]);
+  });
+});

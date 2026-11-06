@@ -17,7 +17,7 @@ import type { TestValueFindingService } from './test-value-finding.service.js';
  */
 export class TestValueEntryService {
   /**
-   * @param testValueFindingService - records a required property that has no value.
+   * @param testValueFindingService - gives a property that has no value one with no valid derivation.
    */
   constructor(private readonly testValueFindingService: TestValueFindingService) {}
 
@@ -70,12 +70,12 @@ export class TestValueEntryService {
   }
 
   /**
-   * Derives one property's value, recording a required one that has none
-   * (`TestValueFindingService.recordUnfilledRequired`).
+   * Derives one property's value, giving one that has none a value with no valid derivation
+   * (`TestValueFindingService.toPropertyValue`).
    */
   private derivePropertyValue(property: IPropertyModel, scope: ITestValueScope): TestValue | null {
     const shapeCount = scope.findings?.shapes.length ?? 0;
     const value = scope.renderer.deriveValue(property.type, property.wireName, scope);
-    return this.testValueFindingService.recordUnfilledRequired(property, value, shapeCount, scope);
+    return this.testValueFindingService.toPropertyValue(property, value, shapeCount, scope);
   }
 }

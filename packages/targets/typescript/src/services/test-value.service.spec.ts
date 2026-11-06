@@ -26,7 +26,9 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueFindings } from '../interfaces/i-test-value-findings.js';
 import {
@@ -643,7 +645,7 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
     expect(service.renderValue(composed, 'contact', context)).toBe("'user@example.com'");
   });
 
-  describe('refuses a list no value can satisfy (T44-a, T44-b)', () => {
+  describe('gives a list no value can satisfy no valid derivation (T44-a, T44-b, ruling D4-b)', () => {
     const findingsAt = (shapes: IUnwritableShape[]): ITestValueFindings => ({
       shapes,
       subject: 'parameter tags of method items.list',
@@ -657,26 +659,24 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
       isNullable: false,
       namingOverrides: [],
     };
-    const refused = (description: string): IUnwritableShape => ({
-      kind: UnwritableShapeKind.testValue,
+    const omitted = (reason: string): ITestOmittedValue => ({
+      kind: TestValueKind.omitted,
+      name: 'tags',
+      reason,
+      subject: 'parameter tags of method items.list',
       specPointer: '/paths/~1items/get/parameters/0',
-      configKeyPath: null,
-      owner: 'F35 (M2)',
-      description: `parameter tags of method items.list: ${description}, so no test value satisfies the spec`,
     });
 
-    it('records a list that needs items but whose item has no finite value, and leaves the list out', () => {
+    it('blocks a list that needs items but whose item has no finite value, and records nothing', () => {
       const shapes: IUnwritableShape[] = [];
 
       expect(
-        service.renderValue(listOf(valueless, 1, null), 'tags', {
+        service.renderPrunedValue(listOf(valueless, 1, null), 'tags', {
           ...context,
           findings: findingsAt(shapes),
-        }),
-      ).toBeNull();
-      expect(shapes).toEqual([
-        refused('tags is a list of at least 1 items whose item has no finite value'),
-      ]);
+        }).blocking,
+      ).toEqual([omitted('a list of at least 1 items whose item has no finite value')]);
+      expect(shapes).toEqual([]);
     });
 
     it('writes an empty list when the item has no value and the list may be empty', () => {
@@ -704,25 +704,21 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
       expect(shapes[0]?.description).toContain('tags is a string whose pattern');
     });
 
-    it('throws for such a list when a test is being written', () => {
-      expect(() => service.renderValue(listOf(valueless, 1, null), 'tags', context)).toThrow(
-        /a test value for tags yet: a list of at least 1 items whose item has no finite value; the unwritable-shape finder refuses this/,
-      );
+    it('gives such a list no value when a test is being written, rather than throwing', () => {
+      expect(service.renderValue(listOf(valueless, 1, null), 'tags', context)).toBeNull();
     });
 
-    it('records minItems above maxItems, and throws when a test is being written', () => {
+    it('blocks minItems above maxItems, records nothing, and does not throw when a test is being written', () => {
       const shapes: IUnwritableShape[] = [];
 
       expect(
-        service.renderValue(listOf(text, 3, 2), 'tags', {
+        service.renderPrunedValue(listOf(text, 3, 2), 'tags', {
           ...context,
           findings: findingsAt(shapes),
-        }),
-      ).toBeNull();
-      expect(shapes).toEqual([refused('tags is a list of at least 3 items and at most 2')]);
-      expect(() => service.renderValue(listOf(text, 3, 2), 'tags', context)).toThrow(
-        /a test value for tags yet: a list of at least 3 items and at most 2; the unwritable-shape finder refuses this/,
-      );
+        }).blocking,
+      ).toEqual([omitted('a list of at least 3 items and at most 2')]);
+      expect(shapes).toEqual([]);
+      expect(service.renderValue(listOf(text, 3, 2), 'tags', context)).toBeNull();
     });
   });
 
@@ -756,7 +752,7 @@ describe('TestValueService: required values with no finite value (T44)', () => {
     context = await buildContext();
   });
 
-  it('records a required non-nullable self-reference as a testValue shape rather than dropping it (T44)', () => {
+  it('blocks the holder of a required non-nullable self-reference rather than dropping it (T44, ruling D4-b)', () => {
     const shapes: IUnwritableShape[] = [];
     const findings: ITestValueFindings = {
       shapes,
@@ -804,20 +800,23 @@ describe('TestValueService: required values with no finite value (T44)', () => {
     };
     const inside = { ...context, findings, modelsInProgress: ['Node'] };
 
-    expect(service.renderValue(node, 'node', inside)).toBe('{ next: null }');
-    expect(shapes).toEqual([
-      {
-        kind: UnwritableShapeKind.testValue,
-        specPointer: '/components/schemas/Node',
-        configKeyPath: null,
-        owner: 'F35 (M2)',
-        description:
-          'model Node: parent is a required value with no finite value, such as a model that contains itself, so no test value satisfies the spec',
-      },
-    ]);
-    expect(() =>
+    expect(service.renderPrunedValue(node, 'node', inside)).toEqual({
+      result: null,
+      leftOut: [],
+      blocking: [
+        {
+          kind: TestValueKind.omitted,
+          name: 'parent',
+          reason: 'a value with no finite value, such as a model that contains itself',
+          subject: 'model Node',
+          specPointer: '/components/schemas/Node',
+        },
+      ],
+    });
+    expect(shapes).toEqual([]);
+    expect(
       service.renderValue(node, 'node', { ...context, modelsInProgress: ['Node'] }),
-    ).toThrow(/a test value for parent yet/);
+    ).toBeNull();
   });
 
   it('skips a union variant that needs a model already being filled, for the next variant, and records nothing (T10)', () => {
@@ -861,8 +860,8 @@ describe('TestValueService: required values with no finite value (T44)', () => {
         ...inside,
         findings,
       }),
-    ).toBe('{}');
-    expect(shapes).toHaveLength(1);
+    ).toBeNull();
+    expect(shapes).toEqual([]);
   });
 
   it('skips a union variant on any testValue refusal, not only recursion, and records nothing (T10)', () => {

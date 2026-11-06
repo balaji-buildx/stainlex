@@ -10,15 +10,9 @@ export interface ITestFieldSelection<TField extends ITestField> {
   fields: TField[];
   /**
    * Why no selection satisfies the object's keyword rules, worded to follow `is` (`a value whose
-   * required names …`), or `null` when the selection does.
+   * required names …`), or `null` when the selection does. A refusal makes the value one with no
+   * valid derivation, which is left out with its nearest optional holder or skips the test (T11,
+   * D4; rulings D2-c, D4-b).
    */
   refusal: string | null;
-  /**
-   * Whether the refusal makes the value one with no valid derivation, which is left out with its
-   * nearest optional holder or skips the test (T11, D4; ruling D2-c): a required name no property
-   * declares, a `minProperties` the object cannot reach, or more required properties than
-   * `maxProperties`. Any other refusal blocks the target as a `testValue` shape. `false` with no
-   * refusal.
-   */
-  isOmittable: boolean;
 }

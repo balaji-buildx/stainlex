@@ -21,40 +21,31 @@ function field(wireName: string, isRequired: boolean): ITestField {
 
 const fields = [field('name', true), field('tag', true), field('note', false)];
 
-describe('FieldSelectionService: which refusals are omittable (ruling D2-c)', () => {
+describe('FieldSelectionService: the refusals, each a value with no valid derivation (rulings D2-c, D4-b)', () => {
   const service = new FieldSelectionService();
 
   it.each([
-    ['a required name no property declares', { undeclaredRequired: ['ips'] }],
-    ['a minProperties the object cannot reach', { minProperties: 4 }],
-    ['more required properties than maxProperties', { maxProperties: 1 }],
-  ])('makes %s omittable', (_rule, constraints) => {
+    [{ undeclaredRequired: ['ips'] }, 'an object whose required ips no property declares'],
+    [{ minProperties: 4 }, 'an object of at least 4 properties, more than it can be given'],
+    [{ maxProperties: 1 }, 'an object of at most 1 properties with more required'],
+    [
+      { requiredAlternatives: [{ alternatives: [['host'], ['url']], isExclusive: true }] },
+      'an object that needs host, or url, which no property gives',
+    ],
+    [
+      { forbiddenSets: [['name', 'tag']] },
+      'an object whose required name, tag are forbidden together',
+    ],
+  ])('refuses %j as %s', (constraints, refusal) => {
     const selection = service.selectFields(fields, { ...noConstraints, ...constraints }, true, []);
 
-    expect(selection.refusal).not.toBeNull();
-    expect(selection.isOmittable).toBe(true);
+    expect(selection.refusal).toBe(refusal);
   });
 
-  it('keeps a set of alternative required names no property gives a refusal that blocks the target', () => {
-    const selection = service.selectFields(
-      fields,
-      {
-        ...noConstraints,
-        requiredAlternatives: [{ alternatives: [['host'], ['url']], isExclusive: true }],
-      },
-      true,
-      [],
-    );
-
-    expect(selection.refusal).toBe('an object that needs host, or url, which no property gives');
-    expect(selection.isOmittable).toBe(false);
-  });
-
-  it('is not omittable when nothing is refused', () => {
+  it('refuses nothing when the keywords are met', () => {
     expect(service.selectFields(fields, noConstraints, false, [])).toEqual({
       fields: [field('name', true), field('tag', true)],
       refusal: null,
-      isOmittable: false,
     });
   });
 });
