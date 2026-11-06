@@ -2,7 +2,9 @@ import { request as sendHttpRequest } from 'node:http';
 import { performance } from 'node:perf_hooks';
 
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Socket } from 'node:net';
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createConformanceModule } from '../conformance.module.js';
 import { gapToleranceAboveMs } from '../constants/gap-tolerance.constant.js';
@@ -18,6 +20,7 @@ const { scriptedServer } = createConformanceModule(createSourcePositionsModule()
 const runningHandles: IScriptedServerHandle[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(runningHandles.splice(0).map((handle) => handle.stop()));
 });
 
@@ -232,5 +235,56 @@ describe('NodeScriptedServer', () => {
     expect(recorded?.headers['x-custom']).toBe('Value');
     expect(recorded?.headers.authorization).toBe('first, second');
     expect(recorded?.headers).not.toHaveProperty('X-Custom');
+  });
+
+  it('hang: a fetch with AbortSignal.timeout(200) rejects with TimeoutError, and the request is recorded', async () => {
+    const handle = await startScripted([getRoute('/v1/hang', { action: ScriptedAction.hang })]);
+
+    const outcome = await fetch(`${handle.origin}/v1/hang`, {
+      signal: AbortSignal.timeout(200),
+    }).catch((error: Error) => error);
+
+    expect(outcome).toMatchObject({ name: 'TimeoutError' });
+    expect(handle.listRecordedRequests()).toMatchObject([{ path: '/v1/hang', isUnmatched: false }]);
+  });
+
+  it('stop resolves within 1000 ms with a hang socket open', async () => {
+    const handle = await startScripted([getRoute('/v1/hang', { action: ScriptedAction.hang })]);
+    void fetch(`${handle.origin}/v1/hang`).catch(() => undefined);
+    await vi.waitFor(() => expect(handle.listRecordedRequests()).toHaveLength(1));
+
+    const startedAtMs = performance.now();
+    await handle.stop();
+
+    expect(performance.now() - startedAtMs).toBeLessThan(1000);
+  });
+
+  it('resetSocket: the fetch rejects and resetAndDestroy was called', async () => {
+    const resetSpy = vi.spyOn(Socket.prototype, 'resetAndDestroy');
+    const handle = await startScripted([
+      getRoute('/v1/reset', { action: ScriptedAction.resetSocket }),
+    ]);
+
+    await expect(fetch(`${handle.origin}/v1/reset`)).rejects.toThrow();
+
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuse: the fetch rejects, and destroy was called but not resetAndDestroy', async () => {
+    const resetSpy = vi.spyOn(Socket.prototype, 'resetAndDestroy');
+    const destroySpy = vi.spyOn(Socket.prototype, 'destroy');
+    const handle = await startScripted([getRoute('/v1/refuse', { action: ScriptedAction.refuse })]);
+
+    await expect(fetch(`${handle.origin}/v1/refuse`)).rejects.toThrow();
+
+    expect(destroySpy).toHaveBeenCalled();
+    expect(resetSpy).not.toHaveBeenCalled();
+  });
+
+  it('stop twice resolves twice', async () => {
+    const handle = await startScripted([]);
+
+    await expect(handle.stop()).resolves.toBeUndefined();
+    await expect(handle.stop()).resolves.toBeUndefined();
   });
 });

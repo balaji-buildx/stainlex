@@ -29,12 +29,6 @@ const unmatchedResponse: IScriptedResponse = {
   body: unmatchedRequestBody,
 };
 
-/** The actions this adapter answers today; `hang`, `resetSocket` and `refuse` arrive in task 12. */
-const answeredActions: readonly ScriptedAction[] = [
-  ScriptedAction.respond,
-  ScriptedAction.delayHeaders,
-];
-
 /**
  * The `node:http` adapter of the `IScriptedServer` port: a deterministic recording server on
  * `127.0.0.1` (F20, design §5.2).
@@ -79,10 +73,11 @@ export class NodeScriptedServer implements IScriptedServer {
     });
     // A server listening on a TCP host always reports an `AddressInfo`, never a pipe name or null.
     const { port } = server.address() as AddressInfo;
+    let stopping: Promise<void> | undefined;
     return {
       origin: `http://${scriptedServerHost}:${port}`,
       listRecordedRequests: () => [...session.recordedRequests],
-      stop: () => this.closeServer(server),
+      stop: () => (stopping ??= this.closeServer(server)),
     };
   }
 
@@ -107,7 +102,7 @@ export class NodeScriptedServer implements IScriptedServer {
     void text(request).then(
       (body) => {
         session.recordedRequests[slot] = { ...recordedRequest, body };
-        this.answer(response, scriptedResponse ?? unmatchedResponse);
+        this.answer(request, response, scriptedResponse ?? unmatchedResponse);
       },
       () => undefined,
     );
@@ -118,8 +113,7 @@ export class NodeScriptedServer implements IScriptedServer {
    *
    * @param session - the server's state; the route's used count moves on when a response is taken.
    * @param request - the request to route.
-   * @returns the scripted response, or `undefined` when no route matches, its queue is spent, or its
-   *   action is one this adapter does not answer yet.
+   * @returns the scripted response, or `undefined` when no route matches or its queue is spent.
    */
   private takeScriptedResponse(
     session: IScriptedServerSession,
@@ -139,7 +133,7 @@ export class NodeScriptedServer implements IScriptedServer {
       return undefined;
     }
     session.usedResponseCounts[routeIndex] = usedCount + 1;
-    return answeredActions.includes(scriptedResponse.action) ? scriptedResponse : undefined;
+    return scriptedResponse;
   }
 
   /**
@@ -190,19 +184,37 @@ export class NodeScriptedServer implements IScriptedServer {
   }
 
   /**
-   * Answers with a scripted response, at once or, for `delayHeaders`, after `delayMs`.
+   * Carries out a scripted action: answers at once, answers after `delayMs`, writes nothing (`hang`),
+   * or ends the connection without an answer (`resetSocket`, `refuse`).
    *
+   * @param request - the request, whose socket `resetSocket` and `refuse` end.
    * @param response - where the answer goes.
-   * @param scriptedResponse - a `respond` or `delayHeaders` action.
+   * @param scriptedResponse - the action to carry out.
    */
-  private answer(response: ServerResponse, scriptedResponse: IScriptedResponse): void {
-    if (scriptedResponse.action === ScriptedAction.delayHeaders) {
-      setTimeout(() => {
+  private answer(
+    request: IncomingMessage,
+    response: ServerResponse,
+    scriptedResponse: IScriptedResponse,
+  ): void {
+    switch (scriptedResponse.action) {
+      case ScriptedAction.hang:
+        return;
+      case ScriptedAction.resetSocket:
+        // Sends an RST, so the client sees ECONNRESET.
+        request.socket.resetAndDestroy();
+        return;
+      case ScriptedAction.refuse:
+        // Closes after the request head with a FIN and no answer (builder's call H-3, D83).
+        request.socket.destroy();
+        return;
+      case ScriptedAction.delayHeaders:
+        setTimeout(() => {
+          this.writeResponse(response, scriptedResponse);
+        }, scriptedResponse.delayMs);
+        return;
+      case ScriptedAction.respond:
         this.writeResponse(response, scriptedResponse);
-      }, scriptedResponse.delayMs);
-      return;
     }
-    this.writeResponse(response, scriptedResponse);
   }
 
   /**
@@ -229,12 +241,13 @@ export class NodeScriptedServer implements IScriptedServer {
   }
 
   /**
-   * Closes the server.
+   * Drops every open connection, including a `hang` socket, then closes the server.
    *
    * @param server - the server to close.
    * @returns resolves once it has closed.
    */
   private closeServer(server: Server): Promise<void> {
+    server.closeAllConnections();
     return new Promise((resolve, reject) => {
       server.close((error) => {
         if (error === undefined) {
