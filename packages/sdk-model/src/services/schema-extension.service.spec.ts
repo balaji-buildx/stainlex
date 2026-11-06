@@ -555,4 +555,53 @@ components:
       ['error', '/components/schemas/Scalar/x-stainless-deprecation-message'],
     ]);
   });
+
+  it('reports only what the V1 merge drops, once per key, beside a response-root Error (fix round 3, N2, N3)', async () => {
+    const spec = `openapi: 3.0.3
+info: { title: Merge, version: 1.0.0 }
+paths:
+  /blocks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  anyOf:
+                    - { $ref: '#/components/schemas/Text' }
+                    - { $ref: '#/components/schemas/Shared' }
+                    - { $ref: '#/components/schemas/Quiet' }
+                    - { $ref: '#/components/schemas/NoFlag' }
+      responses:
+        '200':
+          description: OK.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Shared' } } }
+components:
+  schemas:
+    Text: { type: object, properties: { text: { type: string } } }
+    Shared:
+      oneOf: [{ type: integer }, { type: boolean }]
+      x-stainless-skip: [go]
+    Quiet:
+      oneOf: [{ type: number }, { type: 'null' }, { type: string }]
+      x-stainless-skip: false
+      deprecated: true
+    NoFlag:
+      oneOf: [{ type: array, items: { type: string } }, { type: object }]
+      x-stainless-skip: [go]
+      x-stainless-deprecation-message: No flag.
+`;
+    const { diagnostics } = await buildInlineSdkModel(spec, `edition: 2026-02-23\n${blocksConfig}`);
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual([
+      '/components/schemas/Shared/x-stainless-skip',
+      '/components/schemas/NoFlag/x-stainless-skip',
+    ]);
+  });
 });

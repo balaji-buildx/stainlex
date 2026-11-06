@@ -140,8 +140,9 @@ ruling R14). A `type_name` is PascalCased with the SDK's casing, so
 `custom_casings` and the initialisms win (UNCONFIRMED, M76).
 `x-stainless-deprecation-message` is read on an operation, a declared model's schema, a property, a
 union variant (M1b task 34, ruling R24) and a parameter's own schema other than a path parameter's
-(M2a task 9); on an array item, a path parameter's schema or a union entry the union collapses to it is
-`Config/NotYetHonoured`. At each placement a message beside no `deprecated: true` is
+(M2a task 9); on an array item, a path parameter's schema, or a union entry the union collapses to, it
+is `Config/NotYetHonoured`. A parameter written with `content` reads its first media type's schema as
+its own (fix round 3). At each placement a message beside no `deprecated: true` is
 `Schema/DeprecationMessageWithoutDeprecation` (Warning) and ignored. On an operation the method's
 `deprecated` config wins over the spec; an alias keeps only its own config's deprecation, because how
 Stainless treats an alias of a deprecated operation is UNCONFIRMED. The placement is honoured on every

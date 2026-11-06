@@ -14,4 +14,9 @@ export interface IExtensionScanContext extends IExtensionScanTargets {
   writtenEndpoints: readonly IEndpoint[];
   /** The `$ref` of every declared model, such as `#/components/schemas/Account`. */
   writtenModelReferences: readonly string[];
+  /**
+   * The findings this build has raised, as `"<code> <pointer>"`, shared with the SDK model's schema
+   * findings, so one key reported by both is raised once (fix round 3, N2). A lookup only.
+   */
+  reportedSchemaFindings: Set<string>;
 }

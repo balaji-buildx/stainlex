@@ -23,6 +23,7 @@ const noDeclaredModels: IExtensionScanContext = {
   generatedTargets: ['typescript'],
   writtenEndpoints: [],
   writtenModelReferences: [],
+  reportedSchemaFindings: new Set(),
 };
 
 /** A walk that has recorded nothing. */
@@ -36,6 +37,7 @@ const emptyWalk: IExtensionWalk = {
   allOfOwnerKinds: new Map(),
   pathParameterSchemaPointers: new Set(),
   collapsedVariantPointers: new Set(),
+  parameterContentSchemaPointers: new Set(),
 };
 
 /** Builds the site of `x-stainless-skip` on a node of the given kind and pointer. */
@@ -84,5 +86,39 @@ describe('ExtensionScopeService.isWithinScope', () => {
     expect(
       extensionScopeService.isWithinScope(scope, parameterSchema, emptyWalk, noDeclaredModels),
     ).toBe(true);
+  });
+
+  it("reads a deprecation on a parameter's content schema as on its own schema, except a path parameter's (fix round 3, N1)", () => {
+    const site = buildSite(SpecNodeKind.schema, [
+      'paths',
+      '/pets',
+      'get',
+      'parameters',
+      '0',
+      'content',
+      'application/json',
+      'schema',
+    ]);
+    const deprecation = { ...site, name: 'x-stainless-deprecation-message' };
+    const contentWalk = {
+      ...emptyWalk,
+      parameterContentSchemaPointers: new Set([site.nodePointer]),
+    };
+    const scope = HonouredExtensionScope.deprecationPlacement;
+
+    expect(
+      extensionScopeService.isWithinScope(scope, deprecation, emptyWalk, noDeclaredModels),
+    ).toBe(false);
+    expect(
+      extensionScopeService.isWithinScope(scope, deprecation, contentWalk, noDeclaredModels),
+    ).toBe(true);
+    expect(
+      extensionScopeService.isWithinScope(
+        scope,
+        deprecation,
+        { ...contentWalk, pathParameterSchemaPointers: new Set([site.nodePointer]) },
+        noDeclaredModels,
+      ),
+    ).toBe(false);
   });
 });

@@ -83,6 +83,7 @@ export class SdkModelBuilderService {
         writtenModelReferences: declaredModels.flatMap(({ reference }) =>
           reference === null ? [] : [reference],
         ),
+        reportedSchemaFindings: declarationContext.reportedSchemaFindings,
       },
       collector,
     );

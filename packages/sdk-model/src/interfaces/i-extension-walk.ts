@@ -45,4 +45,10 @@ export interface IExtensionWalk {
    * (fix round 1, C1). A lookup only.
    */
   collapsedVariantPointers: Set<string>;
+  /**
+   * The pointer of the first `content` media type's schema of every parameter written without a
+   * `schema`: the schema the SDK model types the parameter from, so it is read as the parameter's
+   * own schema (fix round 3, N1). A lookup only.
+   */
+  parameterContentSchemaPointers: Set<string>;
 }

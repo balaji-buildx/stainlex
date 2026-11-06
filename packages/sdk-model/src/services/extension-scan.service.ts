@@ -86,6 +86,7 @@ export class ExtensionScanService {
       parameterSchemaReferences: new Set(),
       successResponsePointers: new Set(),
       overriddenPointers: new Set(),
+      parameterContentSchemaPointers: new Set(),
       useReferences: new Map(),
       allOfOwnerKinds: new Map(),
       pathParameterSchemaPointers: new Set(),
@@ -102,7 +103,9 @@ export class ExtensionScanService {
         site.nodePointer,
       );
       const finding = this.judgeSite(site, walk, context, isWritten);
-      if (finding !== null) {
+      const key = `${finding?.code ?? ''} ${site.keyPointer}`;
+      if (finding !== null && !context.reportedSchemaFindings.has(key)) {
+        context.reportedSchemaFindings.add(key);
         collector.add({
           ...finding,
           location: this.parts.specPointerService.locateNode(spec.positions, site.keyPointer),

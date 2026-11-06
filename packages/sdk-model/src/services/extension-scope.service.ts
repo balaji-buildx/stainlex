@@ -81,6 +81,9 @@ export class ExtensionScopeService {
     walk: IExtensionWalk,
     context: IExtensionScanContext,
   ): boolean {
+    const readSite: IExtensionSite = walk.parameterContentSchemaPointers.has(site.nodePointer)
+      ? { ...site, kind: SpecNodeKind.parameterSchema }
+      : site;
     const schemaPointer = this.extensionValueService.toReplacedPointer(site.nodePointer);
     const isDeclaredModelSchema = context.writtenModelReferences.includes(`#${schemaPointer}`);
     const checkByScope: Readonly<Record<HonouredExtensionScope, () => boolean>> = {
@@ -89,12 +92,12 @@ export class ExtensionScopeService {
         componentSchemaPointerPattern.test(schemaPointer),
       [HonouredExtensionScope.declaredModelSchema]: () => isDeclaredModelSchema,
       [HonouredExtensionScope.deprecationPlacement]: () =>
-        this.isDeprecationSite(site, isDeclaredModelSchema, walk) ||
+        this.isDeprecationSite(readSite, isDeclaredModelSchema, walk) ||
         this.isComponentUse(schemaPointer, walk),
       [HonouredExtensionScope.targetInclusionPlacement]: () =>
         isDeclaredModelSchema ||
         (targetInclusionSiteKinds.includes(site.kind) && !this.isUnreadSite(site, walk)) ||
-        this.isReferencedInclusionSite(site, schemaPointer, walk, context),
+        this.isReferencedInclusionSite(readSite, schemaPointer, walk, context),
       [HonouredExtensionScope.paramName]: () => this.isParamName(site, walk),
       [HonouredExtensionScope.bodyMediaType]: () =>
         site.kind === SpecNodeKind.requestBodyMediaType || this.isSuccessMediaType(site, walk),
@@ -133,9 +136,11 @@ export class ExtensionScopeService {
 
   /**
    * Whether a target-inclusion extension sits where M2a task 9 reads it (F-3 to F-5): on a request
-   * body's own schema; on a parameter's own schema, unless a path parameter would be left out of
-   * typescript; as `x-stainless-skip: true` on an `allOf` entry of a schema that is no declared
-   * model; or on a component schema every use of which is a property or a union variant.
+   * body's own schema; on a parameter's own schema (its first `content` schema included), unless a
+   * path parameter would be left out of typescript; as `x-stainless-skip: true` on an `allOf` entry
+   * of a schema that is no declared model; or on a component schema every use of which is a
+   * property, a union variant the union keeps or a parameter schema that is not a path
+   * parameter's.
    */
   private isReferencedInclusionSite(
     site: IExtensionSite,
@@ -165,9 +170,10 @@ export class ExtensionScopeService {
 
   /**
    * Whether an `allOf` entry's extension is `x-stainless-skip: true` and the schema it skips is one
-   * the SDK model leaves out (ruling 9-a): a property or union variant written inline, or a component
-   * used only by them. A declared model's composition is not: its model is built from the merged
-   * entries, which no skip reaches. The list form is not read.
+   * the SDK model leaves out (ruling 9-a): a property, a kept union variant or a parameter schema
+   * that is not a path parameter's, written inline; or a component used only by them. A declared
+   * model's composition is not: its model is built from the merged entries, which no skip reaches.
+   * The list form is not read.
    */
   private isSkippedComposition(
     site: IExtensionSite,
@@ -186,9 +192,11 @@ export class ExtensionScopeService {
   }
 
   /**
-   * Whether a schema is a component every use of which is a property or a union variant (F-3), so
-   * the SDK model reads its extension at each use. A component used nowhere, or anywhere else (a
-   * response root, an array item, a request body, a parameter), is not (Review Focus 3).
+   * Whether a schema is a component every use of which is a property, a union variant the union
+   * keeps or a parameter schema that is not a path parameter's (F-3), so the SDK model reads its
+   * extension at each use. A component used nowhere, or anywhere else (a response root, an array
+   * item, a request body, a path parameter, a union entry the union collapses to), is not (Review
+   * Focus 3).
    */
   private isComponentUse(schemaPointer: string, walk: IExtensionWalk): boolean {
     const kinds = walk.useReferences.get(`#${schemaPointer}`) ?? [];

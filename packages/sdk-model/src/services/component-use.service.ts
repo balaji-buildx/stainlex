@@ -37,8 +37,8 @@ export class ComponentUseService {
   recordUses(owner: IExtensionNode, walk: IExtensionWalk): void {
     const { node, segments } = owner;
     const pointer = this.specPointerService.format(segments);
-    if (owner.kind === SpecNodeKind.parameter && node.in === 'path') {
-      walk.pathParameterSchemaPointers.add(`${pointer}/schema`);
+    if (owner.kind === SpecNodeKind.parameter) {
+      this.recordParameterSchema(owner, walk);
     }
     const kind = this.resolveUseKind(owner.kind, pointer, walk);
     this.recordCollapsedVariants(owner, walk);
@@ -74,11 +74,49 @@ export class ComponentUseService {
    * does not read, and for a path parameter's schema, which TypeScript neither leaves out nor tags.
    */
   private resolveUseKind(kind: SpecNodeKind, pointer: string, walk: IExtensionWalk): SpecNodeKind {
+    const isContentSchema =
+      kind === SpecNodeKind.schema && walk.parameterContentSchemaPointers.has(pointer);
+    const parameterKind = isContentSchema ? SpecNodeKind.parameterSchema : kind;
     const isCollapsed =
       kind === SpecNodeKind.unionVariant && walk.collapsedVariantPointers.has(pointer);
     const isPathSchema =
-      kind === SpecNodeKind.parameterSchema && walk.pathParameterSchemaPointers.has(pointer);
-    return isCollapsed || isPathSchema ? SpecNodeKind.schema : kind;
+      parameterKind === SpecNodeKind.parameterSchema &&
+      walk.pathParameterSchemaPointers.has(pointer);
+    return isCollapsed || isPathSchema ? SpecNodeKind.schema : parameterKind;
+  }
+
+  /**
+   * Records the schema a parameter is typed from, as `MethodParameterService` picks it: its own
+   * `schema`, else its first `content` media type's (fix round 3, N1); and, for a path parameter,
+   * that schema as a path parameter's.
+   */
+  private recordParameterSchema(owner: IExtensionNode, walk: IExtensionWalk): void {
+    const { node, segments } = owner;
+    const mediaType = this.findContentMediaType(node);
+    const schemaPointer = this.specPointerService.format(
+      mediaType === null ? [...segments, 'schema'] : [...segments, 'content', mediaType, 'schema'],
+    );
+    if (mediaType !== null) {
+      walk.parameterContentSchemaPointers.add(schemaPointer);
+    }
+    if (node.in === 'path') {
+      walk.pathParameterSchemaPointers.add(schemaPointer);
+    }
+  }
+
+  /**
+   * Finds the media type whose schema types a parameter written without a `schema`: its first
+   * `content` entry, when that has a schema; `null` otherwise.
+   */
+  private findContentMediaType(node: IJsonObject): string | null {
+    const { content } = node;
+    if (node.schema !== undefined || content === undefined || !isJsonObject(content)) {
+      return null;
+    }
+    const [mediaType, entry] = Object.entries(content)[0] ?? [];
+    return mediaType !== undefined && isJsonObject(entry) && entry.schema !== undefined
+      ? mediaType
+      : null;
   }
 
   /**
