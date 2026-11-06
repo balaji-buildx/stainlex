@@ -9,6 +9,6 @@ export interface IConformanceCommandOptions {
    * and audits the contract rows.
    */
   scenario: string[];
-  /** `--runtime <executable>`: the JS runtime that runs the drivers; absent for stainlex's own Node. */
+  /** `--runtime <executable>`: the path to the JS runtime executable file that runs the drivers, not a command name; absent for stainlex's own Node. */
   runtime?: string;
 }

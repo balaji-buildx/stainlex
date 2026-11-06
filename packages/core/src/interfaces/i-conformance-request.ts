@@ -10,7 +10,7 @@ export interface IConformanceRequest {
    */
   scenarioPatterns: readonly string[] | null;
   /**
-   * The JS runtime executable that runs the drivers (`--runtime`), or `null` for the Node that runs
+   * The path to the JS runtime executable file that runs the drivers (`--runtime`), relative paths resolved against the current directory and never a command name, or `null` for the Node that runs
    * stainlex. The driver compile always uses stainlex's own Node.
    */
   runtime: string | null;

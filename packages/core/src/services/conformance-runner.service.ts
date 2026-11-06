@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 
 import type { ContractRow, ILoadedScenario, IScenarioResult } from '@stainlex/conformance';
 import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
@@ -39,6 +39,9 @@ const cutOutputMarker = '\n…';
 
 /** The type package the TypeScript driver's `node:` imports, `process` and `__dirname` need. */
 const nodeTypesPackage = '@types/node';
+
+/** The Windows script extensions that cannot be spawned without a shell, so are refused as a runtime. */
+const shimExtensions: ReadonlySet<string> = new Set(['.cmd', '.bat']);
 
 /** Every character a regular expression gives a meaning to, which a scenario pattern escapes. */
 const regExpSyntaxCharacters = /[.*+?^${}()|[\]\\]/g;
@@ -87,7 +90,9 @@ export class ConformanceRunnerService {
   async run(request: IConformanceRequest): Promise<IConformanceReport> {
     const { target, scenarioPatterns } = request;
     const driver = this.requireDriver(target);
-    const runtime = request.runtime === null ? null : await this.describeRuntime(request.runtime);
+    // Resolved once: a relative command is looked up against the child's cwd, not stainlex's.
+    const executable = request.runtime === null ? null : resolve(request.runtime);
+    const runtime = executable === null ? null : await this.describeRuntime(executable);
     const scenarios = await this.parts.loadScenarios();
     const selectedScenarios =
       scenarioPatterns === null ? scenarios : this.selectScenarios(scenarios, scenarioPatterns);
@@ -98,7 +103,7 @@ export class ConformanceRunnerService {
     const results = await this.runScenarios(
       driver,
       selectedScenarios,
-      request.runtime ?? process.execPath,
+      executable ?? process.execPath,
     );
     const uncoveredRows = scenarioPatterns === null ? this.listUncoveredRows(results) : [];
     const isFailing = results.some((result) => !result.isPassed) || uncoveredRows.length > 0;
@@ -108,12 +113,19 @@ export class ConformanceRunnerService {
   /**
    * The runtime's name and version, from its `--version` (M2b task 84).
    *
-   * @param executable - the path given to `--runtime`.
-   * @returns `<file name without extension> <--version output>`, such as `bun 1.2.19`.
-   * @throws ConformanceRuntimeInvalidException when the file is missing, does not start, or prints
-   *   no version.
+   * @param executable - the absolute path `--runtime` resolved to.
+   * @returns `<file stem> <--version output>`, such as `bun 1.2.19`; the name is the file's name
+   *   without its extension, so `node22.exe` gives `node22`.
+   * @throws ConformanceRuntimeInvalidException when the file is a `.cmd` or `.bat` shim, is missing,
+   *   does not start, or prints no version.
    */
   private async describeRuntime(executable: string): Promise<string> {
+    if (shimExtensions.has(extname(executable).toLowerCase())) {
+      throw new ConformanceRuntimeInvalidException(
+        executable,
+        'a .cmd or .bat shim cannot be run without a shell; give the real executable',
+      );
+    }
     if (!existsSync(executable)) {
       throw new ConformanceRuntimeInvalidException(executable, 'no such file');
     }

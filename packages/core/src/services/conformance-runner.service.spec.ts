@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 
 import {
@@ -26,6 +26,7 @@ import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
+import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
@@ -122,6 +123,38 @@ interface IFakeParts {
   parts: IConformanceRunnerParts;
   /** What the fakes record. */
   recorded: IRecorded;
+}
+
+/**
+ * A stand-in runtime executable: a file named `<name>.exe` in a fresh folder.
+ *
+ * @param root - the folder the runtime's folder goes in.
+ * @param name - the runtime's name, which is the file's base name.
+ * @returns the file's path.
+ */
+function createRuntimeFile(root: string, name: string): string {
+  const directory = join(root, `runtime-${name}`);
+  mkdirSync(directory, { recursive: true });
+  const path = join(directory, `${name}.exe`);
+  writeFileSync(path, '');
+  return path;
+}
+
+/**
+ * An unfiltered run of the `fake` target on a runtime.
+ *
+ * @param parts - the service's collaborators.
+ * @param runtime - the `--runtime` path.
+ */
+function runOnRuntime(
+  parts: IConformanceRunnerParts,
+  runtime: string,
+): Promise<IConformanceReport> {
+  return new ConformanceRunnerService(parts).run({
+    target: 'fake',
+    scenarioPatterns: null,
+    runtime,
+  });
 }
 
 describe('ConformanceRunnerService', () => {
@@ -498,22 +531,8 @@ describe('ConformanceRunnerService', () => {
     expect(filtered).toMatchObject({ uncoveredRows: [], isFailing: false });
   });
 
-  /**
-   * A stand-in runtime executable: a file named `<name>.exe` in a fresh folder.
-   *
-   * @param name - the runtime's name, which is the file's base name.
-   * @returns the file's path.
-   */
-  function createRuntimeFile(name: string): string {
-    const directory = join(temporaryRoot, `runtime-${name}`);
-    mkdirSync(directory, { recursive: true });
-    const path = join(directory, `${name}.exe`);
-    writeFileSync(path, '');
-    return path;
-  }
-
   it('the report names runtime and version, and the scenarios run on that executable', async () => {
-    const executable = createRuntimeFile('bun');
+    const executable = createRuntimeFile(temporaryRoot, 'bun');
     const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')], {
       runChildProcess: (request) => {
         recorded.compiles.push(request);
@@ -540,11 +559,7 @@ describe('ConformanceRunnerService', () => {
     const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')]);
     const missing = join(temporaryRoot, 'no-such-runtime.exe');
 
-    const running = new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: null,
-      runtime: missing,
-    });
+    const running = runOnRuntime(parts, missing);
 
     await expect(running).rejects.toThrow(ConformanceRuntimeInvalidException);
     await expect(running).rejects.toThrow(`'${missing}'`);
@@ -552,17 +567,49 @@ describe('ConformanceRunnerService', () => {
   });
 
   it('a runtime whose --version fails throws ConformanceRuntimeInvalidException', async () => {
-    const executable = createRuntimeFile('broken');
+    const executable = createRuntimeFile(temporaryRoot, 'broken');
     const { parts } = createParts([createLoadedScenario('first', 'basic')], {
       runChildProcess: () => Promise.resolve({ ...passingChildOutcome, exitCode: 1 }),
     });
 
-    await expect(
-      new ConformanceRunnerService(parts).run({
-        target: 'fake',
-        scenarioPatterns: null,
-        runtime: executable,
-      }),
-    ).rejects.toThrow(ConformanceRuntimeInvalidException);
+    await expect(runOnRuntime(parts, executable)).rejects.toThrow(
+      ConformanceRuntimeInvalidException,
+    );
   });
+
+  it('a relative --runtime is resolved once, and the probe and the scenarios get the absolute path', async () => {
+    const executable = createRuntimeFile(temporaryRoot, 'relative');
+    const relativePath = relative(process.cwd(), executable);
+    const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')], {
+      runChildProcess: (request) => {
+        recorded.compiles.push(request);
+        return Promise.resolve({ ...passingChildOutcome, stdout: '3.0.0\n' });
+      },
+    });
+
+    const report = await new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: ['*'],
+      runtime: relativePath,
+    });
+
+    expect(isAbsolute(relativePath)).toBe(false);
+    expect(report.runtime).toBe('relative 3.0.0');
+    expect(recorded.compiles[0]?.command).toBe(executable);
+    expect(recorded.contexts.map((context) => context.executable)).toEqual([executable]);
+  });
+
+  it.each(['.cmd', '.bat', '.CMD'])(
+    'a %s shim is refused with ConformanceRuntimeInvalidException, not left to fail at spawn',
+    async (extension) => {
+      const shim = join(temporaryRoot, `shim${extension}`);
+      const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')]);
+
+      const running = runOnRuntime(parts, shim);
+
+      await expect(running).rejects.toThrow(ConformanceRuntimeInvalidException);
+      await expect(running).rejects.toThrow('a .cmd or .bat shim cannot be run without a shell');
+      expect(recorded.compiles).toEqual([]);
+    },
+  );
 });

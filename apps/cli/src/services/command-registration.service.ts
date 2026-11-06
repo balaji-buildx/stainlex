@@ -112,7 +112,7 @@ export class CommandRegistrationService {
       )
       .option(
         '--runtime <executable>',
-        "the JS runtime that runs the drivers (default: stainlex's own Node)",
+        "path to the JS runtime executable file that runs the drivers, not a command name (default: stainlex's own Node)",
       )
       .action(async (options: IConformanceCommandOptions, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();

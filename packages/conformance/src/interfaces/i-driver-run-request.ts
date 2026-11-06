@@ -14,8 +14,8 @@ export interface IDriverRunRequest {
    */
   runKey: string;
   /**
-   * The JS runtime that runs the driver script, as an absolute path or a command the operating
-   * system resolves; the runner defaults it to `process.execPath`.
+   * The JS runtime that runs the driver script, as an absolute path to an existing executable file,
+   * never a command name; the runner defaults it to `process.execPath`.
    */
   executable: string;
   /** The driver's run command, from `IConformanceDriver.runCommand`. */
