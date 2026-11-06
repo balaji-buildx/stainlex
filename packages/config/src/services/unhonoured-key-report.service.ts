@@ -5,6 +5,7 @@ import {
 } from '@stainlex/diagnostics';
 
 import { targetsSection } from '../constants/config-sections.constant.js';
+import { targetDependencies } from '../constants/target-dependencies.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
@@ -23,8 +24,10 @@ const unknownTargetSubject = 'a known Stainless target';
  * @remarks
  * Keys are inspected depth first in source order, and each decides whether its children are
  * inspected too:
- * 1. A name under `targets`: unknown is `Config/UndocumentedKey` at Error (D18, ruling R4); a target
- *    with no writer is one `Config/NotYetHonoured` Warning and its whole block is skipped.
+ * 1. A name under `targets`: unknown is `Config/UndocumentedKey` at Error (D18, ruling R4); an
+ *    enabled target whose dependency is not enabled is `Config/TargetDependencyMissing` at Error
+ *    (F20); a skipped target raises no target finding; a target with no writer is one
+ *    `Config/NotYetHonoured` Warning and its whole block is skipped.
  * 2. An honoured key, or a container above one (`client_settings`, `organization`), raises nothing;
  *    the walk continues where documented keys lie beneath it.
  * 3. A documented key that is not honoured raises `Config/NotYetHonoured`. F2's tiers set the
@@ -71,6 +74,7 @@ export class UnhonouredKeyReportService {
   ): void {
     const scope: IUnhonouredKeyReportScope = {
       document,
+      enabledTargets,
       shippedTargets,
       generatedTargets: this.listGeneratedTargets(enabledTargets, shippedTargets),
       collector,
@@ -146,11 +150,41 @@ export class UnhonouredKeyReportService {
       this.reportUndocumented(keyPath, DiagnosticSeverity.error, unknownTargetSubject, scope);
       return false;
     }
-    if (!scope.shippedTargets.includes(tokens[1] ?? '')) {
+    const targetName = tokens[1] ?? '';
+    const isShipped = scope.shippedTargets.includes(targetName);
+    if (!scope.enabledTargets.includes(targetName)) {
+      // `skip: true` lists the target without generating it, so there is nothing to warn about.
+      return isShipped;
+    }
+    this.reportMissingDependencies(keyPath, targetName, scope);
+    if (!isShipped) {
       this.reportNotYetHonoured(keyPath, tokens, owner, scope);
       return false;
     }
     return true;
+  }
+
+  /**
+   * Raises `Config/TargetDependencyMissing` for each target an enabled target is built on that is
+   * not enabled itself, whether it is absent or skipped (F20).
+   */
+  private reportMissingDependencies(
+    keyPath: string,
+    targetName: string,
+    scope: IUnhonouredKeyReportScope,
+  ): void {
+    for (const dependency of targetDependencies.get(targetName) ?? []) {
+      if (!scope.enabledTargets.includes(dependency)) {
+        scope.collector.add(
+          this.buildDiagnostic(scope.document, keyPath, {
+            code: 'Config/TargetDependencyMissing',
+            severity: DiagnosticSeverity.error,
+            message: `${keyPath} needs the ${dependency} target, which is not enabled.`,
+            fix: `Enable targets.${dependency} (remove skip: true), or skip ${keyPath}.`,
+          }),
+        );
+      }
+    }
   }
 
   private reportNotYetHonoured(

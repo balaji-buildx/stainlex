@@ -1,4 +1,12 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -305,5 +313,31 @@ describe('stainlex CLI acceptance', () => {
         ) as unknown,
       },
     });
+  });
+
+  it('f20-acceptance-6: targets typescript and kotlin builds TypeScript, warns that kotlin is not honoured yet and writes no Kotlin output', async () => {
+    const directory = prepareFixture((text) =>
+      replaceOnce(
+        text,
+        'typescript: { package_name: acme }',
+        ['typescript: { package_name: acme }', '  kotlin: { reverse_domain: com.acme.api }'].join(
+          '\n',
+        ),
+      ),
+    );
+
+    const run = await runCli(directory, ['build', '--format', 'json']);
+
+    expect(JSON.parse(run.stdout)).toMatchObject({
+      diagnostics: expect.arrayContaining([
+        expect.objectContaining({
+          code: 'Config/NotYetHonoured',
+          severity: 'warning',
+          message: expect.stringMatching(/F25.*phase 4/) as unknown,
+        }) as unknown,
+      ]) as unknown,
+    });
+    expect(existsSync(join(directory, 'out/typescript/package.json'))).toBe(true);
+    expect(existsSync(join(directory, 'out/kotlin'))).toBe(false);
   });
 });

@@ -179,6 +179,7 @@ export const honouredKeys: readonly string[] = [
   'targets.typescript.package_name',
   'edition',
   'targets.*.edition',
+  'targets.*.skip',
   'settings.per_endpoint_security',
   'settings.normalizer',
   'prefer_title_over_refnames',

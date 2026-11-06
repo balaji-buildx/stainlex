@@ -115,6 +115,32 @@ describe('UnhonouredKeyReportService', () => {
     expect(diagnostic?.message).toContain('phase 4');
   });
 
+  it('targets.python.skip true raises no target Warning', () => {
+    expect(reportFixture('python-skipped.yml', ['typescript'])).toEqual([]);
+  });
+
+  it('terraform without go raises TargetDependencyMissing at targets.terraform', () => {
+    const missing = reportFixture('terraform-without-go.yml', ['typescript', 'terraform']).filter(
+      (diagnostic) => diagnostic.code === 'Config/TargetDependencyMissing',
+    );
+
+    expect(summarise(missing)).toEqual([
+      ['Config/TargetDependencyMissing', DiagnosticSeverity.error, 'targets.terraform'],
+    ]);
+    expect(missing[0]?.message).toContain('go');
+    expect(missing[0]?.target).toBe('terraform');
+  });
+
+  it('terraform with go skipped raises it too', () => {
+    const missing = reportFixture('terraform-go-skipped.yml', ['typescript', 'terraform']).filter(
+      (diagnostic) => diagnostic.code === 'Config/TargetDependencyMissing',
+    );
+
+    expect(summarise(missing)).toEqual([
+      ['Config/TargetDependencyMissing', DiagnosticSeverity.error, 'targets.terraform'],
+    ]);
+  });
+
   it('client_settings.response_headers raises Config/NotYetHonoured warning', () => {
     expect(summarise(reportFixture('response-headers.yml'))).toEqual([
       ['Config/NotYetHonoured', DiagnosticSeverity.warning, 'client_settings.response_headers'],

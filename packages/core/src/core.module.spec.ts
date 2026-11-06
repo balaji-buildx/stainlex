@@ -180,7 +180,7 @@ ${text}`,
     expect(resolved?.message).toContain('perEndpointSecurity');
   });
 
-  it('lint reports a skipped target edition switch as a Note, like the skipped key, and passes', async () => {
+  it('lint reports a skipped target edition switch as a Note, and passes (skip itself is honoured)', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       replaceOnce(
         text,
@@ -195,10 +195,7 @@ ${text}`,
       outcome.diagnostics
         .filter((diagnostic) => diagnostic.code === 'Config/NotYetHonoured')
         .map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
-    ).toEqual([
-      ['note', 'targets.typescript.skip'],
-      ['note', 'targets.typescript.edition'],
-    ]);
+    ).toEqual([['note', 'targets.typescript.edition']]);
     expect(outcome.isFailing).toBe(false);
   });
 
