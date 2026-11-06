@@ -4,6 +4,7 @@ import type { ClientBaseTemplateService } from '../services/client-base-template
 import type { ClientFileService } from '../services/client-file.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
 import type { MemberExclusionService } from '../services/member-exclusion.service.js';
+import type { MultipartFormatFillService } from '../services/multipart-format-fill.service.js';
 import type { NamingOverrideService } from '../services/naming-override.service.js';
 import type { PaginationFileService } from '../services/pagination-file.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
@@ -44,6 +45,8 @@ export interface ITypeScriptWriterParts {
   webSocketFileService: WebSocketFileService;
   /** Fills the streaming template, `src/core/streaming.ts`, with the SDK's event handlers. */
   streamingHandlerFillService: StreamingHandlerFillService;
+  /** Fills the uploads template, `src/internal/uploads.ts`, with the SDK's multipart array format. */
+  multipartFormatFillService: MultipartFormatFillService;
   /** Renders the source model to text. */
   sourceFileRendererService: SourceFileRendererService;
   /** Formats every output file. */

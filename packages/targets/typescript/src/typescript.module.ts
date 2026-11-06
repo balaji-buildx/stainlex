@@ -31,6 +31,7 @@ import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
+import { MultipartFormatFillService } from './services/multipart-format-fill.service.js';
 import { StreamingHandlerFillService } from './services/streaming-handler-fill.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import type { TypeDeclarationService } from './services/type-declaration.service.js';
@@ -193,8 +194,8 @@ function createResourceFileParts(
  * @param sourceFileRendererService - renders the client file's declarations and doc comments.
  * @param typeDeclarationService - declares and writes the types the client names.
  * @param resourceServices - the layout, method, type declaration and resource file services.
- * @returns the client file service, the client base template service, the runtime files service and
- * the streaming handler fill service.
+ * @returns the client file service, the client base template service, the runtime files service, the
+ * streaming handler fill service and the multipart format fill service.
  */
 function createClientFileParts(
   typeScriptNamingService: TypeScriptNamingService,
@@ -207,6 +208,7 @@ function createClientFileParts(
   | 'clientBaseTemplateService'
   | 'runtimeFilesService'
   | 'streamingHandlerFillService'
+  | 'multipartFormatFillService'
 > {
   const { resourceLayoutService, resourceMethodService, resourceFileService } = resourceServices;
   const clientClassService = new ClientClassService(
@@ -235,6 +237,7 @@ function createClientFileParts(
     clientBaseTemplateService,
     runtimeFilesService,
     streamingHandlerFillService: new StreamingHandlerFillService(clientBaseTemplateService),
+    multipartFormatFillService: new MultipartFormatFillService(clientBaseTemplateService),
   };
 }
 

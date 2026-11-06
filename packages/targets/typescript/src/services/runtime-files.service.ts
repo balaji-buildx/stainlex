@@ -43,9 +43,9 @@ const runtimeSpecSuffix = '.spec.ts';
  * the root error class (F16). The runtime's specs, its client stand-in and the client base template
  * are left behind, and so is the WebSocket runtime in an SDK without a websocket method. `core/pagination.ts` ships in every SDK,
  * paginated or not, as the reference's does, because the client base's `getAPIList` and
- * `requestAPIList` use it (N1). A templated runtime file, such as `core/streaming.ts` (M2-Q23), is
- * read with its slot markers like any other; the writer fills it from its own slot set before it
- * ships (`StreamingHandlerFillService`).
+ * `requestAPIList` use it (N1). A templated runtime file, such as `core/streaming.ts` (M2-Q23) or
+ * `internal/uploads.ts` (M2-Q21), is read with its slot markers like any other; the writer fills it
+ * from its own slot set before it ships (`StreamingHandlerFillService`, `MultipartFormatFillService`).
  */
 export class RuntimeFilesService {
   /**

@@ -56,3 +56,24 @@ describe('defaultParseResponse with stream', () => {
     expect(items).toEqual([{ n: 1 }, { n: 2 }]);
   });
 });
+
+describe('defaultParseResponse with __binaryResponse (AN-M2b 7)', () => {
+  it('__binaryResponse returns the Response with bodyUsed false', async () => {
+    const props = buildProps({ method: 'get', path: '/x', __binaryResponse: true }, '%PDF');
+
+    const parsed = await defaultParseResponse<Response>(client, props);
+
+    expect(parsed).toBe(props.response);
+    expect(parsed.bodyUsed).toBe(false);
+  });
+
+  it('a text/plain body parses to a string', async () => {
+    const props: APIResponseProps = {
+      response: new Response('plain words', { headers: { 'content-type': 'text/plain' } }),
+      options: { method: 'get', path: '/x' },
+      controller: new AbortController(),
+    };
+
+    expect(await defaultParseResponse<string>(client, props)).toBe('plain words');
+  });
+});

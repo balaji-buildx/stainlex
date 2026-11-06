@@ -13,6 +13,8 @@ import type {
   PromiseOrValue,
   RequestTarget,
 } from './internal/types';
+import { toFile } from './internal/to-file';
+import { isAsyncIterable } from './internal/uploads';
 import { readEnv } from './internal/utils/env';
 import { queryFormat, stringifyQuery } from './internal/utils/query';
 import { sleep } from './internal/utils/sleep';
@@ -75,6 +77,31 @@ export interface ClientOptions {
 
 /** A function with the signature of the global `fetch`, which the client sends requests with. */
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+/**
+ * Whether a request body is one `fetch` sends as it is: a form, a `Blob` or `File`, raw bytes, or a
+ * stream. A string is decided separately, by the call's `Content-Type`.
+ */
+const isRawBody = (body: unknown): body is NonNullable<RequestInit['body']> =>
+  body instanceof FormData ||
+  body instanceof URLSearchParams ||
+  body instanceof Blob ||
+  body instanceof ArrayBuffer ||
+  ArrayBuffer.isView(body) ||
+  body instanceof ReadableStream;
+
+/**
+ * Reads a binary body that can be read only once (a `Response`, or an async iterable such as a Node
+ * read stream) into a `File` with `toFile`, so every attempt sends the same bytes (MB-3). A
+ * `ReadableStream` is left as it is. Any other body, and a body already read into a `File` by an
+ * earlier attempt, is returned unchanged.
+ */
+const bufferBinaryBody = async (options: FinalRequestOptions): Promise<FinalRequestOptions> => {
+  const { body } = options;
+  const isOneShotBody =
+    body instanceof Response || (isAsyncIterable(body) && !(body instanceof ReadableStream));
+  return isOneShotBody ? { ...options, body: await toFile(body) } : options;
+};
 
 /** The longest server-directed delay before a retry (`retry-after-ms` / `retry-after`) that is honoured. */
 const maxServerRetryDelayMs = 60 * 1000;
@@ -315,7 +342,7 @@ export class BaseStainlexClient {
     optionsInput: PromiseOrValue<FinalRequestOptions>,
     retriesRemaining: number | null,
   ): Promise<APIResponseProps> {
-    const options = await optionsInput;
+    const options = await bufferBinaryBody(await optionsInput);
     const retriesLeft = retriesRemaining ?? options.maxRetries ?? this.maxRetries;
     // A function, not a stored flag: the caller can abort while any of the awaits below is pending.
     const isAbortedByCaller = (): boolean => options.signal?.aborted === true;
@@ -481,6 +508,8 @@ export class BaseStainlexClient {
       headers: await this.buildHeaders(options, bodyHeaders),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(body === undefined ? {} : { body }),
+      // A stream body is sent while the response may already be arriving, which fetch must be told.
+      ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
     };
     return { req, url, timeout: options.timeout ?? this.timeout };
   }
@@ -511,14 +540,18 @@ export class BaseStainlexClient {
   }
 
   /**
-   * Encodes a request's body: JSON, unless it is a `URLSearchParams`, which is sent as it is.
+   * Encodes a request's body. A form, a `Blob`, raw bytes or a stream is sent as it is, and `fetch`
+   * sets its `Content-Type` unless the call does; so is a string when the call sets a `Content-Type`.
+   * Anything else is sent as JSON.
    */
   private buildBody(options: FinalRequestOptions): EncodedBody {
     const { body } = options;
     if (body === undefined) {
       return { bodyHeaders: undefined, body: undefined };
     }
-    if (body instanceof URLSearchParams) {
+    const isTypedText =
+      typeof body === 'string' && buildHeaders([options.headers]).values.has('content-type');
+    if (isRawBody(body) || isTypedText) {
       return { bodyHeaders: undefined, body };
     }
     return { bodyHeaders: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };

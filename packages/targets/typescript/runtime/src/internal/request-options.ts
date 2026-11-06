@@ -11,7 +11,10 @@ export type RequestOptions = {
   query?: object | undefined | null;
 
   /**
-   * The request body, sent as JSON. A `URLSearchParams` body is sent as it is, form-encoded.
+   * The request body, sent as JSON. A `FormData`, `URLSearchParams`, `Blob`, `ArrayBuffer`, typed
+   * array or `ReadableStream` body is sent as it is, and so is a string when the call sets a
+   * `Content-Type`. A `Response` or an async iterable, such as a Node read stream, is read into a
+   * `File` before the first attempt, so a retry sends the same bytes.
    */
   body?: unknown;
 
@@ -44,6 +47,12 @@ export type RequestOptions = {
    * response headers arrive, and the body is read as it is iterated.
    */
   stream?: boolean | undefined;
+
+  /**
+   * Gives the call's `Response` itself, its body unread, instead of a parsed value: the caller reads
+   * the bytes, streams them or writes them to a file.
+   */
+  __binaryResponse?: boolean | undefined;
 
   /** The `Stream` class a `stream` response is read with, in place of `Stream` itself. */
   __streamClass?: typeof Stream;

@@ -353,3 +353,92 @@ describe('BaseStainlexClient requests', () => {
     expect(requireRejection(outcome)).toBeInstanceOf(APIUserAbortError);
   });
 });
+
+/** An async iterable of the chunks given, readable once, like a Node read stream. */
+function oneShotBytes(...chunks: string[]): AsyncIterable<Uint8Array> {
+  let isRead = false;
+  return {
+    async *[Symbol.asyncIterator](): AsyncGenerator<Uint8Array> {
+      if (isRead) {
+        return;
+      }
+      isRead = true;
+      for (const chunk of chunks) {
+        await Promise.resolve();
+        yield new TextEncoder().encode(chunk);
+      }
+    },
+  };
+}
+
+describe('BaseStainlexClient raw bodies (F15, AN-M2b 8)', () => {
+  it.each([
+    ['a FormData', (): RequestInit['body'] => new FormData(), 'multipart/form-data'],
+    ['a Blob', (): RequestInit['body'] => new Blob(['raw']), null],
+    ['an ArrayBuffer', (): RequestInit['body'] => new TextEncoder().encode('raw').buffer, null],
+    ['a typed array', (): RequestInit['body'] => new TextEncoder().encode('raw'), null],
+  ])('sends %s body as it is, with no JSON Content-Type', async (_kind, makeBody, contentTypePrefix) => {
+    const server = scriptServer();
+
+    await settle(buildClient(server.fetch).post('/x', { body: makeBody() }));
+
+    const contentType = server.requests[0]?.headers.get('content-type') ?? null;
+    expect(contentType === null ? null : contentType.split(';')[0]).toBe(contentTypePrefix);
+  });
+
+  it('sends a ReadableStream body as it is, half duplex', async () => {
+    const server = scriptServer();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller): void {
+        controller.enqueue(new TextEncoder().encode('streamed'));
+        controller.close();
+      },
+    });
+
+    const outcome = await settle(buildClient(server.fetch).post('/x', { body }));
+
+    expect(outcome.status).toBe('fulfilled');
+    expect(await server.requests[0]?.text()).toBe('streamed');
+  });
+
+  it('sends a string body as it is when the call sets a Content-Type, else as JSON', async () => {
+    const server = scriptServer();
+    const textClient = buildClient(server.fetch);
+
+    await settle(textClient.post('/x', { body: 'a,b', headers: { 'Content-Type': 'text/csv' } }));
+    await settle(textClient.post('/x', { body: 'a,b' }));
+
+    const [text, json] = server.requests;
+    expect([text?.headers.get('content-type'), await text?.text()]).toEqual(['text/csv', 'a,b']);
+    expect([json?.headers.get('content-type'), await json?.text()]).toEqual(['application/json', '"a,b"']);
+  });
+
+  it('an async-iterable binary body retried after 503 sends equal bytes twice, with its Content-Type (MB-3)', async () => {
+    const server = scriptServer({ status: 503 });
+
+    const outcome = await settle(
+      buildClient(server.fetch).post('/upload', {
+        body: oneShotBytes('one ', 'shot'),
+        headers: { 'Content-Type': 'application/octet-stream' },
+      }),
+    );
+
+    expect(outcome.status).toBe('fulfilled');
+    expect(server.requests).toHaveLength(2);
+    const sent = await Promise.all(server.requests.map((request) => request.text()));
+    expect(sent).toEqual(['one shot', 'one shot']);
+    expect(server.requests.map((request) => request.headers.get('content-type'))).toEqual([
+      'application/octet-stream',
+      'application/octet-stream',
+    ]);
+  });
+
+  it('a Response binary body is buffered once and replayed', async () => {
+    const server = scriptServer({ status: 503 });
+
+    await settle(buildClient(server.fetch).post('/upload', { body: new Response('bytes') }));
+
+    const sent = await Promise.all(server.requests.map((request) => request.text()));
+    expect(sent).toEqual(['bytes', 'bytes']);
+  });
+});

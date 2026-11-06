@@ -133,9 +133,12 @@ export class TypeScriptWriter implements ITargetWriter {
         hasWrittenWebSocketMethod(model),
       ),
     ]);
-    const runtimeFiles = this.parts.streamingHandlerFillService.fillStreamingTemplate(
+    const runtimeFiles = this.parts.multipartFormatFillService.fillUploadsTemplate(
       model,
-      this.parts.clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
+      this.parts.streamingHandlerFillService.fillStreamingTemplate(
+        model,
+        this.parts.clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
+      ),
     );
     const clientFile = clientFileService.buildClientFile(
       model,

@@ -251,6 +251,7 @@ describe('TypeScriptWriter', () => {
       'src/core/pagination.ts',
       'src/core/resource.ts',
       'src/core/streaming.ts',
+      'src/core/uploads.ts',
       'src/index.ts',
       'src/internal/decoders/jsonl.ts',
       'src/internal/decoders/line.ts',
@@ -259,7 +260,9 @@ describe('TypeScriptWriter', () => {
       'src/internal/parse.ts',
       'src/internal/request-options.ts',
       'src/internal/shims.ts',
+      'src/internal/to-file.ts',
       'src/internal/types.ts',
+      'src/internal/uploads.ts',
       'src/internal/utils/base64.ts',
       'src/internal/utils/env.ts',
       'src/internal/utils/query.ts',
@@ -694,6 +697,12 @@ describe('TypeScriptWriter client base (D71)', () => {
 
     expect(streaming).toContain('yield parseEventItem<Item>(sse.data, response.headers);');
     expect(streaming).toContain('yield parseEventItem<Item>(line, undefined);');
+  });
+
+  it('ships src/internal/uploads.ts with the multipart array format filled as brackets (F15 contract 4)', () => {
+    expect(contentOf(files, 'src/internal/uploads.ts')).toMatch(
+      /export const multipartArrayFormat: MultipartArrayFormat =\s+'brackets';/,
+    );
   });
 
   it('BaseStainlexClient becomes BaseAcme in every copied file', () => {
