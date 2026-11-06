@@ -760,3 +760,20 @@ describe('a list whose items have no valid value (D4 review I1)', () => {
     expect(refusals).toEqual([]);
   });
 });
+
+describe('a oneOf value judged exclusive only by an entry pruning removes (D4 review M1)', () => {
+  it('is judged again without that entry, so `{}`, which both variants take, is not sent as exclusive', async () => {
+    const { text, refusals } = await renderBodyValue(
+      [
+        'oneOf:',
+        '  - type: object',
+        '    additionalProperties: { type: object, minProperties: 2, properties: { m: { type: string } } }',
+        '  - { type: object, additionalProperties: false, properties: {} }',
+      ],
+      true,
+    );
+
+    expect(text).toBeNull();
+    expect(refusals).toEqual([]);
+  });
+});

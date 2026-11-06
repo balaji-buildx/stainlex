@@ -113,7 +113,9 @@ export class TestValueVariantService {
 
   /**
    * Takes the first candidate of a clean option that matches its variant alone, recording that
-   * option's shapes, or `null` when no candidate does.
+   * option's shapes, or `null` when no candidate does. A candidate is judged as it is sent: with
+   * what has no valid derivation pruned out, so an entry pruning removes never makes it exclusive
+   * (D4 review M1).
    */
   private chooseExclusive(
     choice: IVariantChoice,
@@ -132,9 +134,10 @@ export class TestValueVariantService {
               choice.union,
               scope,
             );
-      const exclusive = candidates.find((candidate) =>
-        this.isExclusiveMatch(candidate, option.variantIndex, choice, scope),
-      );
+      const exclusive = candidates.find((candidate) => {
+        const sent = this.testValueOmissionService.pruneValue(candidate).result;
+        return sent !== null && this.isExclusiveMatch(sent, option.variantIndex, choice, scope);
+      });
       if (exclusive !== undefined) {
         this.settle(option, probe, scope);
         return exclusive;
