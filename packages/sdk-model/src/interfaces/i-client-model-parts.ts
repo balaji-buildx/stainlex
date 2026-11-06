@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { SecurityRequirementService } from '../services/security-requirement.service.js';
 import type { SecurityRoleCheckService } from '../services/security-role-check.service.js';
 import type { SecuritySchemeAuthService } from '../services/security-scheme-auth.service.js';
 import type { SecuritySchemeSourceService } from '../services/security-scheme-source.service.js';
@@ -21,6 +22,8 @@ export interface IClientModelParts {
   securitySchemeSourceService: SecuritySchemeSourceService;
   /** Checks that the options supplying a scheme's credentials fill its roles (F11). */
   securityRoleCheckService: SecurityRoleCheckService;
+  /** Reports an option the alternatives do not all need and names the test credential options (F11). */
+  securityRequirementService: SecurityRequirementService;
   /** Writes each scheme's pointer, which locates findings about it. */
   specPointerService: SpecPointerService;
 }

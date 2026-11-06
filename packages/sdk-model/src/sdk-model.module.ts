@@ -37,6 +37,7 @@ import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResponseEnvelopeService } from './services/response-envelope.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
+import { SecurityRequirementService } from './services/security-requirement.service.js';
 import { SecurityRoleCheckService } from './services/security-role-check.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
@@ -262,6 +263,7 @@ function createSpecBindingParts(
       ),
       securitySchemeSourceService: shared.securitySchemeSourceService,
       securityRoleCheckService: new SecurityRoleCheckService(keyPathService),
+      securityRequirementService: new SecurityRequirementService(keyPathService),
       specPointerService,
     }),
   };

@@ -19,6 +19,12 @@ export interface IClientModel {
    * them, each once. A scheme the spec does not define, or of a kind not modelled, has no entry.
    */
   securitySchemes: readonly ISecuritySchemeModel[];
+  /**
+   * The options of the first security alternative every scheme of which an option supplies,
+   * nullable or not: the root list's alternatives first, then each written operation's in source
+   * order, skipping `{}`. Empty when there is none. Generated tests read it from F35 (M2c).
+   */
+  testCredentialOptionNames: readonly string[];
   /** The environments, in the config's source order. The first is the default. */
   environments: readonly IEnvironmentModel[];
   /** The default retry policy. */

@@ -28,6 +28,7 @@ import { ClientModelService } from './client-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import { SecurityRequirementService } from './security-requirement.service.js';
 import { SecurityRoleCheckService } from './security-role-check.service.js';
 import { SecuritySchemeAuthService } from './security-scheme-auth.service.js';
 import { SecuritySchemeCheckService } from './security-scheme-check.service.js';
@@ -61,6 +62,7 @@ const clientModelService = new ClientModelService({
   ),
   securitySchemeSourceService,
   securityRoleCheckService: new SecurityRoleCheckService(keyPathService),
+  securityRequirementService: new SecurityRequirementService(keyPathService),
   specPointerService: openapiModule.specPointerService,
 });
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-model-'));
@@ -149,6 +151,7 @@ async function buildClient(
       specMethodDeclarations: [],
     },
     [],
+    [],
     false,
   );
 }
@@ -181,7 +184,18 @@ async function reportClientFindings(
   writeFileSync(configPath, edit(readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')));
   const findings = new DiagnosticCollector(diagnosticCatalogue);
   await buildClient(configPath, await loadSpec(), findings);
-  return findings.list();
+  return listSchemeFindings(findings);
+}
+
+/**
+ * Lists what a build reported, except `ClientOpt/UnnecessarilyRequired`, which these cases do not
+ * test: they bind options to schemes the fixture's root list does not name.
+ *
+ * @param findings - the collector a build reported to.
+ * @returns the other findings.
+ */
+function listSchemeFindings(findings: DiagnosticCollector): readonly IDiagnostic[] {
+  return findings.list().filter(({ code }) => code !== 'ClientOpt/UnnecessarilyRequired');
 }
 
 describe('ClientModelService', () => {
@@ -211,6 +225,7 @@ describe('ClientModelService', () => {
           tokenUrl: null,
         },
       ],
+      testCredentialOptionNames: ['api_key'],
       isPerEndpointSecurity: false,
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
@@ -263,7 +278,11 @@ describe('ClientModelService', () => {
     );
 
     expect(
-      findings.list().map(({ code, severity, message }) => ({ code, severity, message })),
+      listSchemeFindings(findings).map(({ code, severity, message }) => ({
+        code,
+        severity,
+        message,
+      })),
     ).toEqual([
       {
         code: 'Security/SchemeNotFound',
@@ -374,7 +393,7 @@ describe('ClientModelService', () => {
       CredentialRole.username,
       CredentialRole.password,
     ]);
-    expect(findings.list()).toEqual([]);
+    expect(listSchemeFindings(findings)).toEqual([]);
   });
 
   it('raises one Security/InvalidSchemeRole for a basic option without a role, and no count error beside it', async () => {
@@ -391,7 +410,11 @@ describe('ClientModelService', () => {
     );
 
     expect(
-      findings.list().map(({ code, severity, message }) => ({ code, severity, message })),
+      listSchemeFindings(findings).map(({ code, severity, message }) => ({
+        code,
+        severity,
+        message,
+      })),
     ).toEqual([
       {
         code: 'Security/InvalidSchemeRole',
@@ -435,7 +458,7 @@ describe('ClientModelService', () => {
       findings,
     );
 
-    expect(findings.list().map((finding) => [finding.code, finding.message])).toEqual([
+    expect(listSchemeFindings(findings).map((finding) => [finding.code, finding.message])).toEqual([
       ['Security/InvalidSchemeRole', message],
     ]);
   });
@@ -449,7 +472,7 @@ describe('ClientModelService', () => {
 
     await buildClient(configPath, null, findings);
 
-    expect(findings.list()).toEqual([]);
+    expect(listSchemeFindings(findings)).toEqual([]);
   });
 
   it('raises Security/InvalidSchemeRole at auth.role when a bearer option says username', async () => {

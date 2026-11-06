@@ -87,7 +87,7 @@ export class SdkModelBuilderService {
       },
       collector,
     );
-    const client = this.buildClientModel(source, context, tree.clientMethods);
+    const client = this.buildClientModel(source, context, tree);
     const declaredDefinitions = this.parts.modelDefinitionService.buildModelDefinitions(
       declaredModels,
       context,
@@ -285,12 +285,13 @@ export class SdkModelBuilderService {
   private buildClientModel(
     source: ISdkModelSource,
     context: ISdkModelBuildContext,
-    clientMethods: readonly IMethodModel[],
+    tree: IResourceTree,
   ): IClientModel {
     this.parts.parameterSerialisationService.reportRefusedQuerySettings(context);
     return this.parts.clientModelService.buildClient(
       context,
-      clientMethods,
+      tree.clientMethods,
+      this.listWrittenMethods(tree.resources, tree.clientMethods),
       this.parts.editionService.isSwitchOn(
         EditionSwitch.perEndpointSecurity,
         source.editions,
@@ -304,6 +305,22 @@ export class SdkModelBuilderService {
    * Collects the `"<verb> <path>"` of every endpoint a method is bound to: the client's and every
    * resource's, at any depth. An alias adds its target's endpoint again, which the set keeps once.
    */
+  /**
+   * Lists every method of the tree in source order: the given methods, then each resource's own and
+   * its sub-resources'.
+   */
+  private listWrittenMethods(
+    resources: readonly IResourceModel[],
+    methods: readonly IMethodModel[],
+  ): IMethodModel[] {
+    return [
+      ...methods,
+      ...resources.flatMap((resource) =>
+        this.listWrittenMethods(resource.subresources, resource.methods),
+      ),
+    ];
+  }
+
   private collectBoundEndpointKeys(
     resources: readonly IResourceModel[],
     methods: readonly IMethodModel[],

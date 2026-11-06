@@ -66,12 +66,15 @@ export class ClientModelService {
    * @param context - the validated config, its key order and positions, the spec whose security
    *   schemes the options name, and the collector.
    * @param methods - the methods of `resources.$client`, built with the resource tree (F6).
+   * @param writtenMethods - every method of the SDK, in source order: the client's, then each
+   *   resource's with its sub-resources', whose security alternatives the options are read against.
    * @param isPerEndpointSecurity - whether edition `2026-01-30`'s per-endpoint security is on.
    * @returns the client model. The retry policy is a fresh copy, so no two models share it.
    */
   buildClient(
     context: ISdkModelBuildContext,
     methods: readonly IMethodModel[],
+    writtenMethods: readonly IMethodModel[],
     isPerEndpointSecurity: boolean,
   ): IClientModel {
     const { config, keyOrder } = context;
@@ -87,6 +90,15 @@ export class ClientModelService {
       options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
       context,
     );
+    const alternatives = [
+      ...(this.parts.securitySchemeSourceService.resolveRootSecurity(context) ?? []),
+      ...writtenMethods.flatMap((method) => method.securityAlternatives),
+    ];
+    this.parts.securityRequirementService.reportUnnecessarilyRequired(
+      options,
+      alternatives,
+      context,
+    );
     return {
       className: this.parts.modelNamingService.resolveTypeName(organizationName, context.casing),
       environmentVariablePrefix: organizationName
@@ -94,6 +106,10 @@ export class ClientModelService {
         .toUpperCase(),
       options,
       securitySchemes,
+      testCredentialOptionNames: this.parts.securityRequirementService.selectTestCredentialOptions(
+        options,
+        alternatives,
+      ),
       isPerEndpointSecurity,
       environments: this.buildEnvironments(config, keyOrder),
       retryPolicy: { ...retryDefaults },

@@ -47,6 +47,7 @@ function buildClient(
     environmentVariablePrefix: 'ACME',
     options,
     securitySchemes,
+    testCredentialOptionNames: [],
     environments: [],
     retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
     isPerEndpointSecurity: false,
