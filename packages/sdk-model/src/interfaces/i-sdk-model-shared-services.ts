@@ -13,6 +13,7 @@ import type { SchemaDiagnosticService } from '../services/schema-diagnostic.serv
 import type { SecuritySchemeSourceService } from '../services/security-scheme-source.service.js';
 import type { TargetAttributeService } from '../services/target-attribute.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
+import type { UnionModelService } from '../services/union-model.service.js';
 
 /**
  * The stateless services the sdk-model module builds once and hands to every part that needs them.
@@ -49,4 +50,6 @@ export interface ISdkModelSharedServices {
   carriedExtensionService: CarriedExtensionService;
   /** Resolves each query parameter's encoding and refuses non-default `query_settings`. */
   parameterSerialisationService: ParameterSerialisationService;
+  /** Types unions and lists where each variant is written. */
+  unionModelService: UnionModelService;
 }

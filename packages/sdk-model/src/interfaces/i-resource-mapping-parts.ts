@@ -4,6 +4,7 @@ import type { AliasMethodMappingService } from '../services/alias-method-mapping
 import type { EndpointAccountingService } from '../services/endpoint-accounting.service.js';
 import type { MethodBindingService } from '../services/method-binding.service.js';
 import type { MethodConfigReadService } from '../services/method-config-read.service.js';
+import type { WebSocketMethodService } from '../services/web-socket-method.service.js';
 
 /**
  * The services the resource-mapping service runs.
@@ -23,4 +24,6 @@ export interface IResourceMappingParts {
   methodConfigReadService: MethodConfigReadService;
   /** Maps each alias method onto its target. */
   aliasMethodMappingService: AliasMethodMappingService;
+  /** Maps each resource's websocket method (F14). */
+  webSocketMethodService: WebSocketMethodService;
 }

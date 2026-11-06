@@ -183,6 +183,7 @@ function buildThingsModel(
     name: 'thing_items',
     description: null,
     methods,
+    webSocketMethod: null,
     subresources: [],
     excludedTargets: [],
     deprecation: null,

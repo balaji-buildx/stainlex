@@ -1,6 +1,7 @@
 import {
   type IMethodModel,
   type IModelDefinition,
+  type IResourceModel,
   type ISdkModel,
   isParamsField,
   isPositionalArgument,
@@ -27,7 +28,8 @@ import type { IUnwritableShapeFinderParts } from '../interfaces/i-unwritable-sha
  * @remarks
  * Walks exactly what `TypeScriptWriter.write` writes: the package, the client, the resource layout,
  * every written method with its parameter and response types, every written model, the models
- * those types use, and the README examples. Each check lives beside the code that writes the
+ * those types use, and the README examples; and each written resource's websocket method, refused
+ * whole until its writer lands (F14, M2b task 77). Each check lives beside the code that writes the
  * shape (`list…Shapes` on the client, layout, method and type writers), so writing and refusing
  * read one rule.
  */
@@ -65,6 +67,7 @@ export class UnwritableShapeFinderService {
       ...this.listPackageShapes(model),
       ...clientShapeService.listClientShapes(model),
       ...resourceLayoutService.listLayoutShapes(locations, model),
+      ...locations.flatMap(({ names, resource }) => this.listWebSocketShapes(names, resource)),
       ...methods.flatMap(({ shapes }) => shapes),
       ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
       ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
@@ -112,6 +115,27 @@ export class UnwritableShapeFinderService {
       ...resourceLayoutService
         .listWrittenMethods(model.client.methods)
         .flatMap((method) => list('client', method)),
+    ];
+  }
+
+  /**
+   * Lists a written resource's websocket method, which the writer does not write until M2b task 77
+   * (F14), unless the method is skipped for TypeScript.
+   */
+  private listWebSocketShapes(
+    names: readonly string[],
+    { webSocketMethod }: IResourceModel,
+  ): IUnwritableShape[] {
+    if (webSocketMethod === null || webSocketMethod.excludedTargets.includes(typescriptTarget)) {
+      return [];
+    }
+    return [
+      toUnwritableShape(
+        UnwritableShapeKind.webSocketMethod,
+        null,
+        `websocket method ${[...names, webSocketMethod.name].join('.')}: the TypeScript WebSocket classes are not written yet`,
+        webSocketMethod.configPointer,
+      ),
     ];
   }
 

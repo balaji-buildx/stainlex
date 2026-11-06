@@ -108,4 +108,6 @@ export enum UnwritableShapeKind {
    * for, a list whose bounds or items allow none, or a required property with no finite value.
    */
   testValue = 'testValue',
+  /** A resource's WebSocket method (F14), whose classes the writer does not write yet. */
+  webSocketMethod = 'webSocketMethod',
 }

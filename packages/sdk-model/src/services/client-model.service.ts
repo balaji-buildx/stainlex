@@ -104,6 +104,7 @@ export class ClientModelService {
         alternatives,
       ),
       isPerEndpointSecurity,
+      requiresWebSocketDependencies: config.settings?.require_websocket_dependencies === true,
       environments: this.parts.environmentModelService.buildEnvironments(context, options),
       retryPolicy: { ...retryDefaults },
       timeoutMs: timeoutDefaultMs,

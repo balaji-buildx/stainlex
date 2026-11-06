@@ -1,11 +1,16 @@
 import type { IMethodConfig } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
-import { aliasMethodType, httpMethodType } from '../constants/method-type.constant.js';
+import {
+  aliasMethodType,
+  httpMethodType,
+  webSocketMethodType,
+} from '../constants/method-type.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodDeclaration } from '../interfaces/i-method-declaration.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IResourceMappingParts } from '../interfaces/i-resource-mapping-parts.js';
+import type { IResourceMethods } from '../interfaces/i-resource-methods.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 
@@ -16,10 +21,12 @@ import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-cont
  * - A method is the shorthand `"<verb> <path>"` or an object. An object's `type` defaults to `http`,
  *   which binds its `endpoint`; an `http` object without one is `Endpoint/NotHttp` (UNCONFIRMED, D38:
  *   F6 says only that `endpoint` is needed).
- * - `websocket` (F14) and `webhook_unwrap` (F17) methods are `Config/NotYetHonoured` (Error) and left
- *   out, so no target writes a method it cannot.
+ * - A `websocket` method (F14) is mapped by `WebSocketMethodService`, beside the bound methods.
+ * - A `webhook_unwrap` method (F17) is `Config/NotYetHonoured` (Error) and left out, so no target
+ *   writes a method it cannot.
  * - An `alias` method (`to`) is resolved after every other method, by `AliasMethodMappingService`.
- * - `to` on an `http` method can never apply: `Config/KeyNotApplicable` (Error, D49).
+ * - `to` on an `http` method can never apply: `Config/KeyNotApplicable` (Error, D49); nor can a
+ *   websocket key, and its `description` and `summary` are not honoured yet (MB-13).
  * - Each method's own `skip`, `only`, `deprecated` and `document` are read here; its excluded targets
  *   include its resource's.
  * - The methods operations declare with `x-stainless-method` (F8) follow the configured ones, in
@@ -36,9 +43,10 @@ export class ResourceMappingService {
    *
    * @param scope - the resource: its key tokens, config, type prefix and excluded targets.
    * @param context - the build context.
-   * @returns the methods that could be bound, in the config's source order.
+   * @returns the methods that could be bound, in the config's source order, and its websocket
+   *   method.
    */
-  mapMethods(scope: IResourceScope, context: ISdkModelBuildContext): IMethodModel[] {
+  mapMethods(scope: IResourceScope, context: ISdkModelBuildContext): IResourceMethods {
     const methods = this.listDeclarations(scope, context);
     const boundMethods = new Map<string, IMethodModel>();
     for (const method of methods) {
@@ -47,12 +55,19 @@ export class ResourceMappingService {
         boundMethods.set(method.name, boundMethod);
       }
     }
-    return methods.flatMap((method) => {
-      const boundMethod =
-        boundMethods.get(method.name) ??
-        this.parts.aliasMethodMappingService.mapAliasMethod(scope, method, boundMethods, context);
-      return boundMethod === null ? [] : [boundMethod];
-    });
+    return {
+      methods: methods.flatMap((method) => {
+        const boundMethod =
+          boundMethods.get(method.name) ??
+          this.parts.aliasMethodMappingService.mapAliasMethod(scope, method, boundMethods, context);
+        return boundMethod === null ? [] : [boundMethod];
+      }),
+      webSocketMethod: this.parts.webSocketMethodService.mapWebSocketMethod(
+        scope,
+        methods,
+        context,
+      ),
+    };
   }
 
   /**
@@ -86,8 +101,9 @@ export class ResourceMappingService {
   }
 
   /**
-   * Maps one method that is not an alias: binds an `http` method, refuses a `websocket` or
-   * `webhook_unwrap` one, and returns `null` for an alias, which is mapped second.
+   * Maps one method that is not an alias: binds an `http` method, refuses a `webhook_unwrap` one,
+   * and returns `null` for an alias, which is mapped second, and for a `websocket` one, which
+   * `WebSocketMethodService` maps.
    */
   private mapNonAliasMethod(
     scope: IResourceScope,
@@ -97,19 +113,14 @@ export class ResourceMappingService {
     const { declaration, location } = method;
     const methodTokens = [...scope.keyTokens, 'methods', method.name];
     const type = declaration.type ?? httpMethodType;
-    if (type === aliasMethodType) {
+    if (type === aliasMethodType || type === webSocketMethodType) {
       return null;
     }
     if (type !== httpMethodType) {
       this.reportUnhonouredType(type, location, context);
       return null;
     }
-    this.parts.methodConfigReadService.reportIgnoredKey(
-      [...methodTokens, 'to'],
-      declaration.to === undefined ? null : 'Config/KeyNotApplicable',
-      'an http method is not an alias, so to does not apply',
-      context,
-    );
+    this.reportIgnoredKeys(methodTokens, declaration, context);
     const endpoint = this.resolveEndpoint(declaration, location, context);
     if (endpoint === null) {
       return null;
@@ -135,6 +146,30 @@ export class ResourceMappingService {
       ...attributes,
       deprecation: attributes.deprecation ?? boundMethod.deprecation,
     };
+  }
+
+  /**
+   * Reports the keys an `http` method cannot apply: `to` and the websocket keys can never apply
+   * (`Config/KeyNotApplicable`, D49), and `description` and `summary` are not honoured on it yet.
+   */
+  private reportIgnoredKeys(
+    methodTokens: readonly string[],
+    declaration: IMethodConfig,
+    context: ISdkModelBuildContext,
+  ): void {
+    const { methodConfigReadService } = this.parts;
+    methodConfigReadService.reportIgnoredKey(
+      [...methodTokens, 'to'],
+      declaration.to === undefined ? null : 'Config/KeyNotApplicable',
+      'an http method is not an alias, so to does not apply',
+      context,
+    );
+    methodConfigReadService.reportForeignVariantKeys(
+      methodTokens,
+      declaration,
+      httpMethodType,
+      context,
+    );
   }
 
   /**
@@ -167,18 +202,17 @@ export class ResourceMappingService {
   }
 
   /**
-   * Reports a `websocket` (F14) or `webhook_unwrap` (F17) method, which is not generated yet.
+   * Reports a `webhook_unwrap` (F17) method, which is not generated yet.
    */
   private reportUnhonouredType(
     type: string,
     location: IDiagnosticLocation,
     context: ISdkModelBuildContext,
   ): void {
-    const feature = type === 'websocket' ? 'F14' : 'F17';
     context.collector.add({
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
-      message: `${location.config?.keyPath ?? 'The method'} is a ${type} method, which is not honoured yet (${feature}), so it is not generated.`,
+      message: `${location.config?.keyPath ?? 'The method'} is a ${type} method, which is not honoured yet (F17), so it is not generated.`,
       location,
       target: null,
       fix: null,

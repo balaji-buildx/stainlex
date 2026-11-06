@@ -60,6 +60,7 @@ function buildModel(
     environments: [],
     retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
     isPerEndpointSecurity: false,
+    requiresWebSocketDependencies: false,
     timeoutMs: 60000,
     methods: [],
   };

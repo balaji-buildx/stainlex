@@ -2,6 +2,7 @@ import type { IConfigModule } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
 
 import { honouredExtensions } from './constants/honoured-extensions.constant.js';
+import type { IMethodMappingServices } from './interfaces/i-method-mapping-services.js';
 import type { IModelBuilderParts } from './interfaces/i-model-builder-parts.js';
 import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-parts.js';
 import type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
@@ -48,6 +49,8 @@ import { SecuritySchemeAuthService } from './services/security-scheme-auth.servi
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
 import { SpecBindingService } from './services/spec-binding.service.js';
 import { SpecReachabilityService } from './services/spec-reachability.service.js';
+import { WebSocketEventService } from './services/web-socket-event.service.js';
+import { WebSocketMethodService } from './services/web-socket-method.service.js';
 
 /**
  * Wires the sdk-model package: constructs its services and hands them to the composition root.
@@ -82,6 +85,7 @@ export function createSdkModelModule(
       schemaDiagnosticService,
     ),
   );
+  const mapping = createMethodMappingServices(openapiModule, shared);
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
     endpointAccountingService,
@@ -97,9 +101,9 @@ export function createSdkModelModule(
       },
       honouredExtensions,
     ),
-    ...createModelParts(openapiModule, shared, specReachabilityService),
+    ...createModelParts(shared, specReachabilityService, mapping.modelReferenceService),
     modelNamingService,
-    resourceTreeService: createResourceTreeService(shared, endpointAccountingService),
+    resourceTreeService: createResourceTreeService(shared, endpointAccountingService, mapping),
     ...createSpecBindingParts(configModule, shared),
     inputHashService: openapiModule.inputHashService,
     readmeExampleService: new ReadmeExampleService(keyPathService),
@@ -116,8 +120,47 @@ export function createSdkModelModule(
       keyPathService,
     ),
     parameterSerialisationService: shared.parameterSerialisationService,
+    webSocketMethodService: mapping.webSocketMethodService,
   });
   return { sdkModelBuilderService, modelNamingService };
+}
+
+/**
+ * Wires the services more than one part shares an instance of: a method's config reading, a schema
+ * URI's resolution and the websocket mapping (F6, F7, F14).
+ *
+ * @param openapiModule - the openapi services: the JSONPath service and the reference resolver.
+ * @param shared - the shared services.
+ * @returns the method-mapping services.
+ */
+function createMethodMappingServices(
+  openapiModule: IOpenapiModule,
+  shared: ISdkModelSharedServices,
+): IMethodMappingServices {
+  const { keyPathService, specPointerService } = shared;
+  const modelReferenceService = new ModelReferenceService(
+    specPointerService,
+    openapiModule.transformTargetService,
+    openapiModule.referenceResolverService,
+    shared.modelNamingService,
+  );
+  const methodConfigReadService = new MethodConfigReadService(
+    keyPathService,
+    shared.targetAttributeService,
+  );
+  const webSocketMethodService = new WebSocketMethodService(
+    keyPathService,
+    methodConfigReadService,
+    new WebSocketEventService({
+      keyPathService,
+      modelReferenceService,
+      typeReferenceService: shared.typeReferenceService,
+      schemaDiagnosticService: shared.schemaDiagnosticService,
+      specPointerService,
+      unionModelService: shared.unionModelService,
+    }),
+  );
+  return { modelReferenceService, methodConfigReadService, webSocketMethodService };
 }
 
 /**
@@ -126,11 +169,13 @@ export function createSdkModelModule(
  *
  * @param shared - the shared services.
  * @param endpointAccountingService - the endpoint accounting the builder also runs.
+ * @param mapping - each method's config reading and the websocket mapping.
  * @returns the resource-tree service.
  */
 function createResourceTreeService(
   shared: ISdkModelSharedServices,
   endpointAccountingService: EndpointAccountingService,
+  { methodConfigReadService, webSocketMethodService }: IMethodMappingServices,
 ): ResourceTreeService {
   const { keyPathService, modelNamingService, specPointerService, typeReferenceService } = shared;
   const methodBindingService = new MethodBindingService({
@@ -171,10 +216,6 @@ function createResourceTreeService(
       shared.schemaDiagnosticService,
     ),
   });
-  const methodConfigReadService = new MethodConfigReadService(
-    keyPathService,
-    shared.targetAttributeService,
-  );
   return new ResourceTreeService(
     new ResourceTreeReportService(keyPathService),
     modelNamingService,
@@ -185,6 +226,7 @@ function createResourceTreeService(
       endpointAccountingService,
       methodConfigReadService,
       aliasMethodMappingService: new AliasMethodMappingService(methodConfigReadService),
+      webSocketMethodService,
     }),
   );
 }
@@ -192,25 +234,21 @@ function createResourceTreeService(
 /**
  * Wires the services that declare, define and recommend models (F7).
  *
- * @param openapiModule - the openapi services: the JSONPath service.
  * @param shared - the shared services.
  * @param specReachabilityService - tells which schemas configured methods reach, for recommendations.
+ * @param modelReferenceService - reads each model's `openapi_uri`, as the websocket mapping reads its
+ *   schema URIs.
  * @returns the builder's model parts.
  */
 function createModelParts(
-  openapiModule: IOpenapiModule,
   shared: ISdkModelSharedServices,
   specReachabilityService: SpecReachabilityService,
+  modelReferenceService: ModelReferenceService,
 ): IModelBuilderParts {
   const { specPointerService, schemaDiagnosticService, targetAttributeService } = shared;
   return {
     modelDeclarationService: new ModelDeclarationService({
-      modelReferenceService: new ModelReferenceService(
-        specPointerService,
-        openapiModule.transformTargetService,
-        openapiModule.referenceResolverService,
-        shared.modelNamingService,
-      ),
+      modelReferenceService,
       typeReferenceService: shared.typeReferenceService,
       modelAttributeService: new ModelAttributeService(
         targetAttributeService,

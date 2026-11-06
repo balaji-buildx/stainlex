@@ -10,6 +10,8 @@ import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
 import type { IDuplicateEntryRefusal } from '../interfaces/i-duplicate-entry-refusal.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
+import type { ISchemaUriResolution } from '../interfaces/i-schema-uri-resolution.js';
+import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { ISpecNodeChildren } from '../interfaces/i-spec-node-children.js';
 import type { ModelNamingService } from './model-naming.service.js';
 
@@ -98,11 +100,36 @@ export class ModelReferenceService {
       this.reportNotFound(source, 'gives no openapi_uri', context);
       return null;
     }
+    const resolution = this.resolveSchemaUri(value, context);
+    if (resolution.isQuery) {
+      this.reportQuery(source, value, context);
+    } else if (resolution.reference === null) {
+      this.reportNotFound(source, `${value} ${resolution.problem ?? ''}`, context);
+    }
+    return resolution.reference;
+  }
+
+  /**
+   * Turns a schema value, in any form `openapi_uri` takes, into a canonical reference without
+   * reporting anything, so a model and a WebSocket method's schema URIs (F14) read one rule.
+   *
+   * @param value - the value: a reference, a bare schema name, a JSONPath or a JMESPath query.
+   * @param context - the spec.
+   * @returns the reference; or none, with why, for a JSONPath that does not match exactly one schema;
+   *   or none for a JMESPath query. A reference is returned as written, unchecked.
+   */
+  resolveSchemaUri(value: string, context: ISpecContext): ISchemaUriResolution {
     if (value.startsWith('#')) {
-      return value;
+      return { reference: value, problem: null, isQuery: false };
     }
     if (!value.startsWith(jsonPathRoot)) {
-      return this.resolveBareName(source, value, context);
+      return this.isJmesPathQuery(value, context)
+        ? { reference: null, problem: null, isQuery: true }
+        : {
+            reference: `#${this.specPointerService.format([...componentSchemasSegments, value])}`,
+            problem: null,
+            isQuery: false,
+          };
     }
     const pointers = this.transformTargetService.selectPointers(
       context.spec.bundledDocument,
@@ -111,10 +138,9 @@ export class ModelReferenceService {
     if (pointers?.length !== 1) {
       const matched =
         pointers === null ? 'cannot be evaluated' : `matches ${String(pointers.length)} schemas`;
-      this.reportNotFound(source, `${value} ${matched}, and must match exactly one`, context);
-      return null;
+      return { reference: null, problem: `${matched}, and must match exactly one`, isQuery: false };
     }
-    return `#${pointers[0] ?? ''}`;
+    return { reference: `#${pointers[0] ?? ''}`, problem: null, isQuery: false };
   }
 
   /**
@@ -181,19 +207,14 @@ export class ModelReferenceService {
   }
 
   /**
-   * Turns a bare schema name into its component schema reference, refusing a JMESPath query.
-   *
-   * @returns the reference, or `null` for a value that names no component schema and holds
-   *   JMESPath syntax (`Config/NotYetHonoured`, Error).
+   * Reports a model that names its schema with a JMESPath query, which is not honoured yet
+   * (`Config/NotYetHonoured`, Error), so the model is left out.
    */
-  private resolveBareName(
+  private reportQuery(
     source: IModelDeclarationSource,
     value: string,
     context: IModelDeclarationContext,
-  ): string | null {
-    if (!this.isJmesPathQuery(value, context)) {
-      return `#${this.specPointerService.format([...componentSchemasSegments, value])}`;
-    }
+  ): void {
     context.collector.add({
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
@@ -202,7 +223,6 @@ export class ModelReferenceService {
       target: null,
       fix: 'Name the schema with a #/components/schemas reference, a bare schema name or a JSONPath.',
     });
-    return null;
   }
 
   /**
@@ -316,7 +336,7 @@ export class ModelReferenceService {
    * syntax (`.`, `[` or `|`). How Stainless tells a query from a bare name is UNCONFIRMED (erratum
    * 33-R3).
    */
-  private isJmesPathQuery(value: string, context: IModelDeclarationContext): boolean {
+  private isJmesPathQuery(value: string, context: ISpecContext): boolean {
     const isComponentName = context.spec.document.components?.schemas?.[value] !== undefined;
     return !isComponentName && jmesPathSyntaxPattern.test(value);
   }

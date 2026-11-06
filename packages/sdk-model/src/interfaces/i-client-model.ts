@@ -35,6 +35,12 @@ export interface IClientModel {
    * every supplied credential is sent on every request.
    */
   isPerEndpointSecurity: boolean;
+  /**
+   * Whether `settings.require_websocket_dependencies` is `true`: the WebSocket dependencies are
+   * listed as required rather than optional. In TypeScript that is `ws` as a peer dependency that is
+   * not optional (F14, MB-6).
+   */
+  requiresWebSocketDependencies: boolean;
   /** The default timeout of one attempt. */
   timeoutMs: number;
   /**

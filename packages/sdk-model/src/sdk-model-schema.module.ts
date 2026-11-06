@@ -87,6 +87,7 @@ export function createSchemaModelServices(
     schemaExtensionService,
     namingOverrideExtensionService,
     nestedTypeNamingService: new NestedTypeNamingService(modelNamingService),
+    unionModelService: readers.unionModelService,
     parameterSerialisationService: new ParameterSerialisationService(
       schemaDiagnosticService,
       typeReferenceService,

@@ -42,6 +42,19 @@ export class SchemaDiagnosticService {
   }
 
   /**
+   * Records a finding as already raised at a pointer, so `report` does not raise it there, when a
+   * more specific finding has said the same thing about that node (a WebSocket event without its
+   * discriminator, F14).
+   *
+   * @param context - the build's raised findings.
+   * @param code - the code not to raise again.
+   * @param jsonPointer - the node.
+   */
+  markReported(context: ISpecContext, code: string, jsonPointer: string): void {
+    context.reportedSchemaFindings.add(`${code} ${jsonPointer}`);
+  }
+
+  /**
    * Turns a local `$ref` into the JSON pointer of the schema it names.
    *
    * @param reference - a reference such as `#/components/schemas/Account`.

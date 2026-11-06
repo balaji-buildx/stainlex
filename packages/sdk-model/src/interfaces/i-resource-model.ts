@@ -1,5 +1,6 @@
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IMethodModel } from './i-method-model.js';
+import type { IWebSocketMethodModel } from './i-web-socket-method-model.js';
 
 /**
  * One resource of the SDK, such as `client.accounts` or the sub-resource `client.accounts.cards`
@@ -12,6 +13,11 @@ export interface IResourceModel {
   description: string | null;
   /** The methods, in the config's source order. */
   methods: readonly IMethodModel[];
+  /**
+   * Its one WebSocket method (`type: websocket`, F14), or `null` when it declares none or none could
+   * be built. A writer leaves it out for the targets in its `excludedTargets`.
+   */
+  webSocketMethod: IWebSocketMethodModel | null;
   /** Nested resources, in the config's source order, nested to any depth. */
   subresources: readonly IResourceModel[];
   /**

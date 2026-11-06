@@ -75,6 +75,7 @@ export type { IUnionTypeReference } from './interfaces/i-union-type-reference.js
 export type { IUnionVariantModel } from './interfaces/i-union-variant-model.js';
 export type { IValueConstraintsModel } from './interfaces/i-value-constraints-model.js';
 export type { IUnmodelledShape } from './interfaces/i-unmodelled-shape.js';
+export type { IWebSocketMethodModel } from './interfaces/i-web-socket-method-model.js';
 export { createSdkModelModule } from './sdk-model.module.js';
 export { ModelNamingService } from './services/model-naming.service.js';
 export { SdkModelBuilderService } from './services/sdk-model-builder.service.js';

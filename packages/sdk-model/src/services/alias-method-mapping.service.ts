@@ -17,7 +17,8 @@ import type { MethodConfigReadService } from './method-config-read.service.js';
  * source order. It takes its target's endpoint, parameters, unwrapped response and type names
  * unchanged and claims no type name of its own. Its own `endpoint` can never apply
  * (`Config/KeyNotApplicable`, Error, D49); its `positional_params`, `unwrap_response` and
- * `body_param_name` are `Config/NotYetHonoured` (Error). A `to` that names no method of the same
+ * `body_param_name` are `Config/NotYetHonoured` (Error), as are its `description` and `summary`;
+ * a websocket key is `Config/KeyNotApplicable` (MB-13). A `to` that names no method of the same
  * resource, or a method that is not `http`, is `Method/AliasTargetInvalid` (Error). An alias of an
  * `http` method whose endpoint did not bind is left out without a second finding.
  */
@@ -49,6 +50,12 @@ export class AliasMethodMappingService {
     }
     const methodTokens = [...scope.keyTokens, 'methods', method.name];
     this.reportIgnoredAliasKeys(methodTokens, declaration, context);
+    this.methodConfigReadService.reportForeignVariantKeys(
+      methodTokens,
+      declaration,
+      aliasMethodType,
+      context,
+    );
     const target = declaration.to ?? null;
     const targetMethod = target === null ? undefined : boundMethods.get(target);
     if (targetMethod !== undefined) {

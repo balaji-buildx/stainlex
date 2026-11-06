@@ -95,6 +95,7 @@ export class SdkModelBuilderService {
     const configuredEndpointCount = this.countConfiguredEndpoints(
       endpoints,
       boundEndpointKeys,
+      tree,
       context,
     );
     const paged = this.buildPagedModels(tree, client, declaredDefinitions, context);
@@ -246,14 +247,16 @@ export class SdkModelBuilderService {
    * Reports every `unspecified_endpoints` entry and every other endpoint no method is bound to, and
    * stops the run when no endpoint is bound (§9 of
    * the M1 design: `NoHTTPMethodFound` means no endpoints are configured, and the SDK model raises
-   * it).
+   * it). A websocket method that was built counts as a bound endpoint (OD-17, UNCONFIRMED); one left
+   * out does not, so an SDK with nothing to generate still stops.
    *
-   * @returns how many endpoints are bound.
+   * @returns how many HTTP endpoints are bound.
    * @throws PipelineStoppedException carrying the `NoHTTPMethodFound` Fatal.
    */
   private countConfiguredEndpoints(
     endpoints: readonly IEndpoint[],
     boundEndpointKeys: ReadonlySet<string>,
+    tree: IResourceTree,
     context: ISdkModelBuildContext,
   ): number {
     const { endpointAccountingService } = this.parts;
@@ -264,7 +267,8 @@ export class SdkModelBuilderService {
       boundEndpointKeys,
       context.collector,
     );
-    if (configuredEndpointCount > 0) {
+    const hasWebSocketMethod = this.parts.webSocketMethodService.hasWebSocketMethod(tree.resources);
+    if (configuredEndpointCount > 0 || hasWebSocketMethod) {
       return configuredEndpointCount;
     }
     const diagnostic = {
@@ -281,14 +285,15 @@ export class SdkModelBuilderService {
 
   /**
    * Builds the client model, with whether the config's edition turns per-endpoint security on
-   * (F11 target contract 5).
+   * (F11 target contract 5); and warns when the WebSocket dependencies are required with no websocket
+   * method (F14, MB-6).
    */
   private buildClientModel(
     source: ISdkModelSource,
     context: ISdkModelBuildContext,
     tree: IResourceTree,
   ): IClientModel {
-    return this.parts.clientModelService.buildClient(
+    const client = this.parts.clientModelService.buildClient(
       context,
       tree.clientMethods,
       this.listWrittenMethods(tree.resources, tree.clientMethods),
@@ -299,6 +304,8 @@ export class SdkModelBuilderService {
         null,
       ),
     );
+    this.parts.webSocketMethodService.reportUnusedDependencies(client, tree.resources, context);
+    return client;
   }
 
   /**

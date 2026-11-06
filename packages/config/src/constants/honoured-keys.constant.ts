@@ -27,8 +27,16 @@
  * every `resources.*` pattern also matches a sub-resource), a resource's `description`, `custom`,
  * `skip`, `only` and `deprecated`, and a method's object form: `type`, `endpoint`, `to` (an alias),
  * `skip`, `only`, `deprecated` and `document`. The SDK model itself refuses what it reads but cannot
- * build yet: a `websocket` or `webhook_unwrap` method. `models` under a sub-resource are read like a
- * top-level resource's (F7, M1b task 31).
+ * build yet: a `webhook_unwrap` method. `models` under a sub-resource are read like a top-level
+ * resource's (F7, M1b task 31).
+ *
+ * The `websocket` method keys are F14's (M2b task 75): `path`, the three schema URIs,
+ * `description` and `summary` (MB-13), and `settings.require_websocket_dependencies` (MB-6). Each
+ * variant reports the keys it cannot apply: an `http` or `alias` method's `path` and schema URIs are
+ * `Config/KeyNotApplicable` and its `description` and `summary` `Config/NotYetHonoured`; a
+ * `websocket` method's `endpoint`, `to` and HTTP keys are `Config/KeyNotApplicable` and its
+ * `deprecated` and `document` `Config/NotYetHonoured`. `event_name_separator` stays unhonoured: it
+ * has no TypeScript meaning (MB-7).
  * `resources.*.document` stays unhonoured.
  *
  * The parameter, envelope and accounting keys are F6's (M1a task 19): a method's
@@ -137,6 +145,13 @@ export const honouredKeys: readonly string[] = [
   'resources.*.methods.*.unwrap_response',
   'resources.*.methods.*.body_param_name',
   'resources.*.methods.*.paginated',
+  'resources.*.methods.*.path',
+  'resources.*.methods.*.client_event_schema_uri',
+  'resources.*.methods.*.server_event_schema_uri',
+  'resources.*.methods.*.query_params_schema_uri',
+  'resources.*.methods.*.description',
+  'resources.*.methods.*.summary',
+  'settings.require_websocket_dependencies',
   'pagination',
   'pagination[].name',
   'pagination[].type',

@@ -1,6 +1,7 @@
 import type { IMethodConfig, KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
+import { documentationKeys, variantOnlyKeys } from '../constants/variant-only-keys.constant.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -60,6 +61,47 @@ export class MethodConfigReadService {
       deprecation: this.targetAttributeService.resolveDeprecation(declaration.deprecated),
       isDocumented: declaration.document !== false,
     };
+  }
+
+  /**
+   * Reports the keys of another method variant that a method sets, each once (F6, F14, F17; OD-17):
+   * a key only another variant applies can never apply (`Config/KeyNotApplicable`, D49), and on an
+   * `http` or `alias` method `description` and `summary` are not honoured yet
+   * (`Config/NotYetHonoured`, MB-13). Every variant calls it, so no key is reported twice.
+   *
+   * @param methodTokens - the method's key tokens.
+   * @param declaration - the method's declaration.
+   * @param methodType - the method's own type: `http`, `alias`, `websocket` or `webhook_unwrap`.
+   * @param context - the build context.
+   */
+  reportForeignVariantKeys(
+    methodTokens: readonly string[],
+    declaration: IMethodConfig,
+    methodType: string,
+    context: ISdkModelBuildContext,
+  ): void {
+    const foreignVariants = Object.entries(variantOnlyKeys).filter(
+      ([variant]) => variant !== methodType,
+    );
+    for (const [variant, keys] of foreignVariants) {
+      for (const key of keys) {
+        this.reportIgnoredKey(
+          [...methodTokens, key],
+          declaration[key] === undefined ? null : 'Config/KeyNotApplicable',
+          `only a ${variant} method applies it`,
+          context,
+        );
+      }
+    }
+    const isDocumented = Object.hasOwn(variantOnlyKeys, methodType);
+    for (const key of isDocumented ? [] : documentationKeys) {
+      this.reportIgnoredKey(
+        [...methodTokens, key],
+        declaration[key] === undefined ? null : 'Config/NotYetHonoured',
+        `it documents a websocket or webhook_unwrap method, and is not honoured on an ${methodType} method yet`,
+        context,
+      );
+    }
   }
 
   /**

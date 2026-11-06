@@ -280,7 +280,7 @@ describe('ResourceTreeService', () => {
     );
   });
 
-  it('a malformed endpoint is Endpoint/NotHttp, a path without / is Method/PathNotValid, websocket is Config/NotYetHonoured', async () => {
+  it('a malformed endpoint is Endpoint/NotHttp, a path without / is Method/PathNotValid, a websocket event URI naming nothing is Reference/NotFound', async () => {
     const { model, diagnostics } = await buildWithResources([
       '  accounts:',
       '    methods:',
@@ -294,7 +294,8 @@ describe('ResourceTreeService', () => {
     expect(listTreeFindings(diagnostics).map(({ code, severity }) => [code, severity])).toEqual([
       ['Endpoint/NotHttp', 'error'],
       ['Endpoint/NotHttp', 'error'],
-      ['Config/NotYetHonoured', 'error'],
+      ['Reference/NotFound', 'error'],
+      ['Reference/NotFound', 'error'],
       ['Method/PathNotValid', 'warning'],
     ]);
     expect(findResource(model.resources, 'accounts').methods.map(({ name }) => name)).toEqual([

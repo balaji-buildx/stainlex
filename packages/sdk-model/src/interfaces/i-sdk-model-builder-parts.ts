@@ -14,6 +14,7 @@ import type { ParameterSerialisationService } from '../services/parameter-serial
 import type { ReadmeExampleService } from '../services/readme-example.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
 import type { SpecBindingService } from '../services/spec-binding.service.js';
+import type { WebSocketMethodService } from '../services/web-socket-method.service.js';
 
 /**
  * The services the builder runs, one per part of the SDK model.
@@ -51,4 +52,6 @@ export interface ISdkModelBuilderParts extends IModelBuilderParts {
   paginationService: PaginationService;
   /** Refuses the `query_settings` values that are not Stainless's defaults (F19). */
   parameterSerialisationService: ParameterSerialisationService;
+  /** Warns when the WebSocket dependencies are required with no websocket method (F14, MB-6). */
+  webSocketMethodService: WebSocketMethodService;
 }

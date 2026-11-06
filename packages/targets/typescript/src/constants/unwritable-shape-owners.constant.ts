@@ -44,6 +44,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.unsatisfiableComposition]: 'F35 (M2)',
   [UnwritableShapeKind.emptyUnion]: 'F7 (M2)',
   [UnwritableShapeKind.testValue]: 'F35 (M2)',
+  [UnwritableShapeKind.webSocketMethod]: 'F14 (M2)',
 };
 
 /**

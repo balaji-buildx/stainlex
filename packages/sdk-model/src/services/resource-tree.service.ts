@@ -111,7 +111,7 @@ export class ResourceTreeService {
       subresourceTokens,
       context,
     );
-    const methods = this.resourceMappingService.mapMethods(
+    const { methods, webSocketMethod } = this.resourceMappingService.mapMethods(
       {
         keyTokens,
         config,
@@ -125,6 +125,7 @@ export class ResourceTreeService {
       name: keyTokens.at(-1) ?? '',
       description: config?.description ?? null,
       methods,
+      webSocketMethod,
       subresources: context.keyOrder
         .listChildNames(subresourceTokens)
         .filter((name) => !conflictingNames.includes(name))
@@ -167,7 +168,7 @@ export class ResourceTreeService {
         ),
       },
       context,
-    );
+    ).methods;
   }
 
   /** Whether an operation declares a client method with `x-stainless-method` (F8). */
