@@ -1,12 +1,9 @@
 import {
   type IMethodModel,
   type IModelDefinition,
-  type IResourceModel,
   type ISdkModel,
   isParamsField,
   isPositionalArgument,
-  type TypeReference,
-  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import {
   type ITargetInspection,
@@ -18,6 +15,7 @@ import { keepFirst } from '../constants/keep-first.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { IUnwritableShapeFinderParts } from '../interfaces/i-unwritable-shape-finder-parts.js';
 
@@ -29,8 +27,8 @@ import type { IUnwritableShapeFinderParts } from '../interfaces/i-unwritable-sha
  * @remarks
  * Walks exactly what `TypeScriptWriter.write` writes: the package, the client, the resource layout,
  * every written method with its parameter and response types, every written model, the models
- * those types use, and the README examples; and each written resource's websocket method, refused
- * whole until its writer lands (F14, M2b task 77). Each check lives beside the code that writes the
+ * those types use, and the README examples; and each written resource's websocket method, its path
+ * and its event and query types (F14). Each check lives beside the code that writes the
  * shape (`list…Shapes` on the client, layout, method and type writers), so writing and refusing
  * read one rule.
  */
@@ -68,7 +66,7 @@ export class UnwritableShapeFinderService {
       ...this.listPackageShapes(model),
       ...clientShapeService.listClientShapes(model),
       ...resourceLayoutService.listLayoutShapes(locations, model),
-      ...locations.flatMap(({ names, resource }) => this.listWebSocketShapes(names, resource)),
+      ...locations.flatMap((location) => this.listWebSocketShapes(location, model)),
       ...methods.flatMap(({ shapes }) => shapes),
       ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
       ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
@@ -109,23 +107,29 @@ export class UnwritableShapeFinderService {
   }
 
   /**
-   * Lists a written resource's websocket method, which the writer does not write until M2b task 77
-   * (F14), unless the method is skipped for TypeScript.
+   * Lists what a written resource's websocket method cannot be written with (F14): a path with path
+   * parameters, then what each event union and the query, declared as a response type is, cannot
+   * hold.
    */
-  private listWebSocketShapes(
-    names: readonly string[],
-    { webSocketMethod }: IResourceModel,
-  ): IUnwritableShape[] {
-    if (webSocketMethod === null || webSocketMethod.excludedTargets.includes(typescriptTarget)) {
-      return [];
-    }
+  private listWebSocketShapes(location: IResourceLocation, model: ISdkModel): IUnwritableShape[] {
+    const { resourceTypeDeclarationService, typePositionService, webSocketFileService } =
+      this.parts;
     return [
-      toUnwritableShape(
-        UnwritableShapeKind.webSocketMethod,
-        null,
-        `websocket method ${[...names, webSocketMethod.name].join('.')}: the TypeScript WebSocket classes are not written yet`,
-        webSocketMethod.configKeyPath,
-      ),
+      ...webSocketFileService.listWebSocketShapes(location),
+      ...resourceTypeDeclarationService
+        .listWebSocketTypes(location, model)
+        .flatMap(({ name, type, position }) =>
+          this.parts.typeShapeService.listDeclaredTypeShapes(
+            {
+              name,
+              type,
+              subject: `websocket type ${name}`,
+              declaredSubject: `websocket type ${name}`,
+              specPointer: null,
+            },
+            typePositionService.buildScope(position, model.models),
+          ),
+        ),
     ];
   }
 
@@ -255,50 +259,19 @@ export class UnwritableShapeFinderService {
     subject: string,
     responseScope: ITypeScope,
   ): IUnwritableShape[] {
-    const { typeDeclarationService, typeShapeService } = this.parts;
     const { responseType, responseTypeName, specPointer } = method;
-    if (responseType === null) {
-      return [];
-    }
-    const nestedShapes = [
-      ...typeShapeService.listNestingShapes(
-        `the response of ${subject}`,
-        this.listResponseMemberTypes(responseType),
-        specPointer,
-      ),
-      ...(responseTypeName === null
-        ? []
-        : typeShapeService.listNestedShapes(
-            responseTypeName,
-            typeDeclarationService.toResponseHolders(responseType, specPointer),
-            responseScope,
-          )),
-    ];
-    if (responseTypeName === null || !typeDeclarationService.isInterfaceResponse(responseType)) {
-      return [
-        ...typeShapeService.listTypeShapes(responseType, `the response of ${subject}`, specPointer),
-        ...nestedShapes,
-      ];
-    }
-    const declared = `response type ${responseTypeName}`;
-    return [
-      ...typeShapeService.listMemberTypeShapes(declared, responseType, specPointer),
-      ...nestedShapes,
-    ];
-  }
-
-  /**
-   * Lists the types a response is made of, as its nesting is measured: an object's property types
-   * and its extra-properties type (a map is written in place, its values nested inside it), or the
-   * one type any other response is.
-   */
-  private listResponseMemberTypes(responseType: TypeReference): TypeReference[] {
-    if (responseType.kind !== TypeReferenceKind.object) {
-      return [responseType];
-    }
-    const { additionalProperties, properties } = responseType;
-    const propertyTypes = properties.map(({ type }) => type);
-    return additionalProperties === null ? propertyTypes : [...propertyTypes, additionalProperties];
+    return responseType === null
+      ? []
+      : this.parts.typeShapeService.listDeclaredTypeShapes(
+          {
+            name: responseTypeName,
+            type: responseType,
+            subject: `the response of ${subject}`,
+            declaredSubject: `response type ${responseTypeName ?? ''}`,
+            specPointer,
+          },
+          responseScope,
+        );
   }
 
   /**

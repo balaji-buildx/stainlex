@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { typescriptTarget } from '@stainlex/target-typescript';
+import { hasWrittenWebSocketMethod, typescriptTarget } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.js';
@@ -10,6 +10,10 @@ import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-con
 import { sdkMockScript } from '../constants/sdk-mock-script.constant.js';
 import { defaultSdkLicense, initialSdkVersion } from '../constants/sdk-package.constant.js';
 import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
+import {
+  sdkWebSocketDependencies,
+  webSocketPeerPackageName,
+} from '../constants/sdk-web-socket-dependencies.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
 
@@ -37,7 +41,11 @@ const typesScope = '@types/';
  *
  * @remarks
  * Shaped like a lithic-node v0.143.0 repository (F34). The package has no `dependencies`: the SDK
- * runs on native `fetch` alone (P4). The test scripts are run through `bash` by `package.json`
+ * runs on native `fetch` alone (P4). An SDK with a written websocket method also declares `ws` as a
+ * peer dependency, optional unless `settings.require_websocket_dependencies` (D23, MB-6), and `ws`
+ * and `@types/ws` as devDependencies, so its own lint and tests resolve them (F21; OA `package.json`,
+ * WS-M2b 7). Whether it has one is the target's own rule, `hasWrittenWebSocketMethod`, so the
+ * dependency is declared exactly when the WebSocket classes and runtime are written. The test scripts are run through `bash` by `package.json`
  * because `IOutputFile` cannot carry an executable bit, so they work from a fresh clone either way.
  */
 export class TypeScriptPackageFilesService {
@@ -138,8 +146,38 @@ export class TypeScriptPackageFilesService {
         mock: 'bash ./scripts/mock',
         test: 'bash ./scripts/test',
       },
-      devDependencies: sdkDevDependencies,
+      ...this.buildDependencyFields(model),
     });
+  }
+
+  /**
+   * Writes the dependency fields of `package.json`: the devDependencies, and for an SDK with a
+   * written websocket method the `ws` peer.
+   *
+   * @param model - the SDK model, which says whether the SDK has a websocket method and whether
+   *   `settings.require_websocket_dependencies` makes `ws` required.
+   * @returns `devDependencies`, sorted by name as npm writes them, then `peerDependencies` and,
+   *   unless `ws` is required, `peerDependenciesMeta` marking it optional.
+   */
+  private buildDependencyFields(model: ISdkModel): object {
+    if (!hasWrittenWebSocketMethod(model)) {
+      return { devDependencies: sdkDevDependencies };
+    }
+    const devDependencies = Object.fromEntries(
+      Object.entries({ ...sdkDevDependencies, ...sdkWebSocketDependencies }).sort(
+        ([first], [second]) => (first < second ? -1 : 1),
+      ),
+    );
+    const peerDependencies = {
+      [webSocketPeerPackageName]: sdkWebSocketDependencies[webSocketPeerPackageName],
+    };
+    return model.client.requiresWebSocketDependencies
+      ? { devDependencies, peerDependencies }
+      : {
+          devDependencies,
+          peerDependencies,
+          peerDependenciesMeta: { [webSocketPeerPackageName]: { optional: true } },
+        };
   }
 
   /**

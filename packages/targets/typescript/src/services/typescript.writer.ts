@@ -19,7 +19,9 @@ import {
   typescriptCompilerCommand,
   typescriptTarget,
 } from '../constants/typescript-target.constant.js';
+import { hasWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
+import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
 /**
@@ -27,8 +29,8 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * model alone (F21).
  *
  * @remarks
- * Only the client, the entry point, the resource files and the page classes are generated in
- * `src/`; everything else there is a runtime file copied from `runtime/src/`. The client file starts
+ * Only the client, the entry point, the resource files, the WebSocket classes (F14) and the page
+ * classes are generated in `src/`; everything else there is a runtime file copied from `runtime/src/`. The client file starts
  * with the client base template, `runtime/src/client-base.ts`, filled from the SDK model (D71). Each resource also gets an endpoint test file
  * under `tests/api-resources/` (F35). Every file is stamped with the generator version and
  * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
@@ -126,7 +128,10 @@ export class TypeScriptWriter implements ITargetWriter {
     const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
     const [clientBaseTemplate, runtimeTemplates] = await Promise.all([
       runtimeFilesService.readClientBaseTemplate(),
-      runtimeFilesService.readRuntimeFiles(model.client.className),
+      runtimeFilesService.readRuntimeFiles(
+        model.client.className,
+        hasWrittenWebSocketMethod(model),
+      ),
     ]);
     const runtimeFiles = this.parts.streamingHandlerFillService.fillStreamingTemplate(
       model,
@@ -142,6 +147,7 @@ export class TypeScriptWriter implements ITargetWriter {
         resourceFileService.buildResourceFile(location, locations, model),
       ),
       ...resourceIndexFileService.buildSubresourceIndexFiles(locations, model),
+      ...this.buildWebSocketFiles(locations, model),
       ...resourceFileService.buildModelOnlyFiles(model),
       ...(topLevelFile === null ? [] : [topLevelFile]),
       ...(pagesFile === null ? [] : [pagesFile]),
@@ -157,6 +163,16 @@ export class TypeScriptWriter implements ITargetWriter {
       ].map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),
       ),
+    );
+  }
+
+  /** Builds every written resource's WebSocket class files (F14), in resource order. */
+  private buildWebSocketFiles(
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): ITypeScriptSourceFile[] {
+    return locations.flatMap((location) =>
+      this.parts.webSocketFileService.buildWebSocketFiles(location, model),
     );
   }
 

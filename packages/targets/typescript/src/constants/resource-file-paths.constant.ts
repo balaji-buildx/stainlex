@@ -15,3 +15,15 @@ export const resourceIndexFilePath = 'src/resources/index.ts';
  * and `<pkg>/core/pagination` lacks the classes.
  */
 export const paginationFilePath = 'src/pagination.ts';
+
+/**
+ * The file of a resource's Node WebSocket class, `<Resource>WS`, in the resource's directory
+ * (`src/resources/<resource>/ws.ts`, MB-8; OA `resources/beta/responses/ws.ts`, WS-M2b 2).
+ */
+export const nodeWebSocketFileName = 'ws.ts';
+
+/**
+ * The file of a resource's browser WebSocket class, `<Resource>WebSocket`, beside the Node one
+ * (`src/resources/<resource>/websocket.ts`, MB-8).
+ */
+export const browserWebSocketFileName = 'websocket.ts';

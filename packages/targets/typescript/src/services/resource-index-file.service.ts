@@ -135,6 +135,9 @@ export class ResourceIndexFileService {
         this.resourceLayoutService.listWrittenMethods(resource.methods),
         model,
       ),
+      ...this.resourceTypeDeclarationService
+        .listWebSocketTypes(location, model)
+        .map(({ name }) => name),
     ];
     return this.buildReExport(fromPath, location.filePath, [
       location.className,

@@ -40,6 +40,7 @@ import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
+import { WebSocketFileService } from './services/web-socket-file.service.js';
 import { createTypeServices } from './typescript-type.module.js';
 
 /**
@@ -113,7 +114,8 @@ function createWriterParts(
     typeDeclarationService,
     typePositionService,
   );
-  const { resourceLayoutService, resourceTypeDeclarationService } = resourceServices;
+  const { resourceLayoutService, resourceTypeDeclarationService, webSocketFileService } =
+    resourceServices;
   return {
     ...createClientFileParts(
       typeScriptNamingService,
@@ -135,6 +137,7 @@ function createWriterParts(
         resourceTypeDeclarationService,
         typeDeclarationService,
         typePositionService,
+        webSocketFileService,
       },
       typeScriptNamingService,
       typeShapeService,
@@ -150,19 +153,27 @@ function createWriterParts(
  *
  * @param sourceFileRendererService - renders the index file's declarations.
  * @param resourceServices - the layout, method, type declaration and resource file services.
- * @returns the resource file, resource index file and resource layout services.
+ * @returns the resource file, resource index file, resource layout and WebSocket file services.
  */
 function createResourceFileParts(
   sourceFileRendererService: SourceFileRendererService,
   resourceServices: IResourceServices,
 ): Pick<
   ITypeScriptWriterParts,
-  'resourceFileService' | 'resourceIndexFileService' | 'resourceLayoutService'
+  | 'resourceFileService'
+  | 'resourceIndexFileService'
+  | 'resourceLayoutService'
+  | 'webSocketFileService'
 > {
-  const { resourceLayoutService, resourceTypeDeclarationService, resourceFileService } =
-    resourceServices;
+  const {
+    resourceLayoutService,
+    resourceTypeDeclarationService,
+    resourceFileService,
+    webSocketFileService,
+  } = resourceServices;
   return {
     resourceFileService,
+    webSocketFileService,
     resourceIndexFileService: new ResourceIndexFileService(
       resourceLayoutService,
       resourceTypeDeclarationService,
@@ -255,7 +266,8 @@ function createPaginationFileService(
  * @param sourceFileRendererService - renders the file's declarations.
  * @param typeDeclarationService - declares and writes the types.
  * @param typePositionService - builds the scope each type is written in.
- * @returns the layout, the method, the type declaration and the resource file services.
+ * @returns the layout, the method, the type declaration, the resource file and the WebSocket file
+ *   services.
  */
 function createResourceServices(
   typeScriptNamingService: TypeScriptNamingService,
@@ -288,14 +300,19 @@ function createResourceServices(
       resourceMethodService,
       sourceFileRendererService,
     ),
+    webSocketFileService: new WebSocketFileService(
+      resourceLayoutService,
+      typeScriptNamingService,
+      sourceFileRendererService,
+    ),
   };
 }
 
 /**
  * Wires the unwritable-shape finder with a shape lister beside each writer it shares rules with.
  *
- * @param writers - the layout, the resource type declarations, the type writer and the type position
- *   service.
+ * @param writers - the layout, the resource type declarations, the type writer, the type position
+ *   service and the WebSocket file writer.
  * @param typeScriptNamingService - cases option and method names as the client class does.
  * @param typeShapeService - lists what a type, an object or a namespace of nested types cannot hold.
  * @param composedTypeService - decides what a composed path parameter is.
@@ -309,6 +326,7 @@ function createUnwritableShapeFinderService(
     | 'resourceTypeDeclarationService'
     | 'typeDeclarationService'
     | 'typePositionService'
+    | 'webSocketFileService'
   >,
   typeScriptNamingService: TypeScriptNamingService,
   typeShapeService: TypeShapeService,

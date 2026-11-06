@@ -22,7 +22,8 @@ const clientFilePath = 'src/client.ts';
  *
  * @remarks
  * A resource file holds the resource class, then the models the resource declares, then its methods'
- * response types, then their params types, then a `declare namespace` re-exporting those types under
+ * response types, then their params types, then its websocket method's event and query types (F14),
+ * then a `declare namespace` re-exporting those types under
  * the class name. The class carries one property per written sub-resource
  * (`cards: CardsAPI.Cards = new CardsAPI.Cards(this._client)`) before its methods, and the
  * resource's description and deprecation as its doc comment. An alias method reuses its target's
@@ -67,6 +68,7 @@ export class ResourceFileService {
     const typeDeclarations = [
       ...this.resourceTypeDeclarationService.buildModelDeclarations(location.names, model),
       ...this.resourceTypeDeclarationService.buildMethodTypeDeclarations(methods, model),
+      ...this.resourceTypeDeclarationService.buildWebSocketTypeDeclarations(location, model),
     ];
     return {
       path: filePath,
@@ -84,7 +86,14 @@ export class ResourceFileService {
         ),
         ...this.buildModelImports(
           filePath,
-          this.resourceTypeDeclarationService.listUsedModelNames(location.names, methods, model),
+          [
+            ...this.resourceTypeDeclarationService.listUsedModelNames(
+              location.names,
+              methods,
+              model,
+            ),
+            ...this.resourceTypeDeclarationService.listWebSocketModelNames(location, model),
+          ],
           model,
         ),
       ],

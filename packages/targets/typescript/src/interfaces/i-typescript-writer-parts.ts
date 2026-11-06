@@ -13,6 +13,7 @@ import type { RuntimeFilesService } from '../services/runtime-files.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
 import type { StreamingHandlerFillService } from '../services/streaming-handler-fill.service.js';
 import type { UnwritableShapeFinderService } from '../services/unwritable-shape-finder.service.js';
+import type { WebSocketFileService } from '../services/web-socket-file.service.js';
 
 /**
  * The services the TypeScript writer runs, one per kind of output file, plus the renderer and the
@@ -39,6 +40,8 @@ export interface ITypeScriptWriterParts {
   resourceLayoutService: ResourceLayoutService;
   /** Copies the SDK runtime files and reads the client base template. */
   runtimeFilesService: RuntimeFilesService;
+  /** Builds each resource's WebSocket class files (F14). */
+  webSocketFileService: WebSocketFileService;
   /** Fills the streaming template, `src/core/streaming.ts`, with the SDK's event handlers. */
   streamingHandlerFillService: StreamingHandlerFillService;
   /** Renders the source model to text. */

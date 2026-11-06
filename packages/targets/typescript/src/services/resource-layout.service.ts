@@ -9,12 +9,18 @@ import type {
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import {
+  browserWebSocketFileName,
+  nodeWebSocketFileName,
   resourceIndexFilePath,
   topLevelFilePath,
   topLevelTestFilePath,
 } from '../constants/resource-file-paths.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import {
+  findWrittenWebSocketMethod,
+  isBrowserWebSocketWritten,
+} from '../constants/web-socket-method.constant.js';
 import type { IFilePathClaim } from '../interfaces/i-file-path-claim.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -110,8 +116,9 @@ export class ResourceLayoutService {
 
   /**
    * Lists every path the SDK writes for its resources: the resource index, the client methods'
-   * types and tests when there are written client methods, and each resource's file, test file and,
-   * with sub-resources, its directory's index and the re-export beside it.
+   * types and tests when there are written client methods, and each resource's file, test file,
+   * with sub-resources its directory's index and the re-export beside it, and with a written
+   * websocket method its WebSocket class files.
    *
    * @param locations - every written resource.
    * @param model - the SDK model.
@@ -140,9 +147,54 @@ export class ResourceLayoutService {
                 { path: `${directory}.ts`, owner: `the re-export of ${owner}` },
               ]
             : []),
+          ...this.listWebSocketClaims(location, model, owner),
         ];
       }),
     ];
+  }
+
+  /**
+   * Lists the WebSocket class files of a resource with a written websocket method: `ws.ts`, then
+   * `websocket.ts` when the browser class is written (F14 contract 4).
+   */
+  private listWebSocketClaims(
+    location: IResourceLocation,
+    model: ISdkModel,
+    owner: string,
+  ): IFilePathClaim[] {
+    if (findWrittenWebSocketMethod(location.resource) === null) {
+      return [];
+    }
+    return [
+      {
+        path: this.toWebSocketFilePath(location, nodeWebSocketFileName),
+        owner: `the Node WebSocket class of ${owner}`,
+      },
+      ...(isBrowserWebSocketWritten(model.client)
+        ? [
+            {
+              path: this.toWebSocketFilePath(location, browserWebSocketFileName),
+              owner: `the browser WebSocket class of ${owner}`,
+            },
+          ]
+        : []),
+    ];
+  }
+
+  /**
+   * The path of one of a resource's WebSocket class files, in the directory of the resource's name:
+   * the one its sub-resources share, or, for a resource without them, one beside its file
+   * (`src/resources/realtime.ts` and `src/resources/realtime/ws.ts`).
+   *
+   * @param location - the resource.
+   * @param fileName - `ws.ts` or `websocket.ts`.
+   * @returns the path, for example `src/resources/realtime/ws.ts`.
+   */
+  toWebSocketFilePath(location: IResourceLocation, fileName: string): string {
+    const directory = location.hasSubresources
+      ? posix.dirname(location.filePath)
+      : location.filePath.replace(/\.ts$/, '');
+    return `${directory}/${fileName}`;
   }
 
   /**

@@ -1,4 +1,11 @@
-import type { ICasingModel, IClientOptionModel, ModelNamingService } from '@stainlex/sdk-model';
+import type {
+  ICasingModel,
+  IClientOptionModel,
+  IWebSocketMethodModel,
+  ModelNamingService,
+} from '@stainlex/sdk-model';
+
+import type { IWebSocketNames } from '../interfaces/i-web-socket-names.js';
 
 /** The suffix of every security scheme's credential helper on the client base (ruling OD-5). */
 const authHelperSuffix = 'Auth';
@@ -82,6 +89,33 @@ export class TypeScriptNamingService {
    */
   toPageAliasName(itemModelName: string, casing: ICasingModel): string {
     return this.modelNamingService.resolvePageAliasName(itemModelName, casing);
+  }
+
+  /**
+   * Names one resource's WebSocket classes and the event and query types they use (F14).
+   *
+   * @param resourceClassName - the resource's class name, for example `Realtime`.
+   * @param method - its websocket method, which names the query type and says whether it has one.
+   * @param casing - the SDK model's casing.
+   * @returns the names: `RealtimeWS` and `RealtimeWebSocket` as MB-8 pins them; `RealtimeClientEvent`,
+   *   `RealtimeServerEvent` and `RealtimeConnectParams`, which no Stainless output was found to
+   *   show (UNCONFIRMED, D38).
+   */
+  toWebSocketNames(
+    resourceClassName: string,
+    method: IWebSocketMethodModel,
+    casing: ICasingModel,
+  ): IWebSocketNames {
+    return {
+      nodeClassName: `${resourceClassName}WS`,
+      browserClassName: `${resourceClassName}WebSocket`,
+      clientEventTypeName: `${resourceClassName}ClientEvent`,
+      serverEventTypeName: `${resourceClassName}ServerEvent`,
+      queryTypeName:
+        method.query === null
+          ? null
+          : `${resourceClassName}${this.toPascalCase(method.name, casing)}Params`,
+    };
   }
 
   /**

@@ -22,8 +22,9 @@ const clientStandInPath = 'client.d.ts';
 const clientBaseTemplatePath = 'client-base.ts';
 
 /**
- * The WebSocket runtime (F14): the connection and the `internal/ws/` files under it. It is held back
- * from every SDK for now; task 77 ships it only to an SDK with a websocket method.
+ * The WebSocket runtime (F14): the connection and the `internal/ws/` files under it. It ships only to
+ * an SDK with a written websocket method, so no other SDK carries code for a peer it never declares
+ * (D23, Review Focus 4).
  */
 const webSocketRuntimePath = 'core/websocket.ts';
 const webSocketRuntimeDirectory = 'internal/ws/';
@@ -40,7 +41,7 @@ const runtimeSpecSuffix = '.spec.ts';
  * placeholder names they are copied byte for byte: `BaseStainlexClient` becomes `Base<Client>`, which
  * the runtime types its client as; `StainlexClient` becomes the client class; `StainlexError` becomes
  * the root error class (F16). The runtime's specs, its client stand-in and the client base template
- * are left behind, and so, for now, is the WebSocket runtime. `core/pagination.ts` ships in every SDK,
+ * are left behind, and so is the WebSocket runtime in an SDK without a websocket method. `core/pagination.ts` ships in every SDK,
  * paginated or not, as the reference's does, because the client base's `getAPIList` and
  * `requestAPIList` use it (N1). A templated runtime file, such as `core/streaming.ts` (M2-Q23), is
  * read with its slot markers like any other; the writer fills it from its own slot set before it
@@ -56,11 +57,16 @@ export class RuntimeFilesService {
    * Reads every runtime file that ships, renamed for one SDK.
    *
    * @param clientClassName - the SDK's client class, for example `Acme`.
+   * @param shipsWebSocketRuntime - whether the SDK has a written websocket method
+   *   (`hasWrittenWebSocketMethod`), so `core/websocket.ts` and `internal/ws/` ship too.
    * @returns the files at `src/<path inside runtime/src>`, sorted by path so output order never
    *   depends on the file system (P3).
    */
-  async readRuntimeFiles(clientClassName: string): Promise<IOutputFile[]> {
-    const relativePaths = (await this.listShippedPaths()).sort();
+  async readRuntimeFiles(
+    clientClassName: string,
+    shipsWebSocketRuntime: boolean,
+  ): Promise<IOutputFile[]> {
+    const relativePaths = (await this.listShippedPaths(shipsWebSocketRuntime)).sort();
     return Promise.all(
       relativePaths.map(async (relativePath) => {
         const content = await readFile(join(this.runtimeSourceDirectory, relativePath), 'utf8');
@@ -100,8 +106,10 @@ export class RuntimeFilesService {
 
   /**
    * Lists the runtime files that ship, as POSIX paths relative to `runtime/src/`.
+   *
+   * @param shipsWebSocketRuntime - whether the WebSocket runtime ships.
    */
-  private async listShippedPaths(): Promise<string[]> {
+  private async listShippedPaths(shipsWebSocketRuntime: boolean): Promise<string[]> {
     const entries = await readdir(this.runtimeSourceDirectory, {
       recursive: true,
       withFileTypes: true,
@@ -117,9 +125,13 @@ export class RuntimeFilesService {
         (path) =>
           path !== clientStandInPath &&
           path !== clientBaseTemplatePath &&
-          path !== webSocketRuntimePath &&
-          !path.startsWith(webSocketRuntimeDirectory) &&
+          (shipsWebSocketRuntime || !this.isWebSocketRuntimePath(path)) &&
           !path.endsWith(runtimeSpecSuffix),
       );
+  }
+
+  /** Whether a runtime path is part of the WebSocket runtime. */
+  private isWebSocketRuntimePath(path: string): boolean {
+    return path === webSocketRuntimePath || path.startsWith(webSocketRuntimeDirectory);
   }
 }

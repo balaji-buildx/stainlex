@@ -6,7 +6,9 @@ describe('RuntimeFilesService', () => {
   const runtimeFilesService = new RuntimeFilesService();
 
   it('ships core/pagination.ts in every SDK, and neither the template, the client stand-in nor a spec', async () => {
-    const paths = (await runtimeFilesService.readRuntimeFiles('Acme')).map(({ path }) => path);
+    const paths = (await runtimeFilesService.readRuntimeFiles('Acme', false)).map(
+      ({ path }) => path,
+    );
 
     expect(paths).toContain('src/core/pagination.ts');
     expect(paths).not.toContain('src/client-base.ts');
@@ -15,8 +17,10 @@ describe('RuntimeFilesService', () => {
     expect(paths).toEqual([...paths].sort());
   });
 
-  it('ships no WebSocket runtime file: core/websocket.ts and internal/ws/ stay behind', async () => {
-    const paths = (await runtimeFilesService.readRuntimeFiles('Acme')).map(({ path }) => path);
+  it('ships no WebSocket runtime file to an SDK without a websocket method', async () => {
+    const paths = (await runtimeFilesService.readRuntimeFiles('Acme', false)).map(
+      ({ path }) => path,
+    );
 
     expect(
       paths.filter(
@@ -25,8 +29,27 @@ describe('RuntimeFilesService', () => {
     ).toEqual([]);
   });
 
+  it('ships core/websocket.ts and every internal/ws/ file, and no spec, to an SDK with a websocket method', async () => {
+    const files = await runtimeFilesService.readRuntimeFiles('Acme', true);
+    const webSocketPaths = files
+      .map(({ path }) => path)
+      .filter((path) => path === 'src/core/websocket.ts' || path.startsWith('src/internal/ws/'));
+
+    expect(webSocketPaths).toEqual([
+      'src/core/websocket.ts',
+      'src/internal/ws/browser-socket.ts',
+      'src/internal/ws/close-codes.ts',
+      'src/internal/ws/node-socket.ts',
+      'src/internal/ws/send-queue.ts',
+      'src/internal/ws/socket.ts',
+    ]);
+    expect(files.find(({ path }) => path === 'src/core/websocket.ts')?.content).toContain(
+      'import type { BaseAcme } from',
+    );
+  });
+
   it('renames all three placeholders in every copied file', async () => {
-    const files = await runtimeFilesService.readRuntimeFiles('Acme');
+    const files = await runtimeFilesService.readRuntimeFiles('Acme', false);
     const contentOf = (path: string): string =>
       files.find((file) => file.path === path)?.content ?? '';
 

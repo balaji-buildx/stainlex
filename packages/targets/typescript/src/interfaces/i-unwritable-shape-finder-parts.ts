@@ -7,6 +7,7 @@ import type { ResourceTypeDeclarationService } from '../services/resource-type-d
 import type { TypeDeclarationService } from '../services/type-declaration.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
 import type { TypeShapeService } from '../services/type-shape.service.js';
+import type { WebSocketFileService } from '../services/web-socket-file.service.js';
 
 /**
  * The shape listers the unwritable-shape finder runs, one per part of the SDK, and the writers
@@ -21,6 +22,8 @@ export interface IUnwritableShapeFinderParts {
   clientShapeService: ClientShapeService;
   /** Lists the written resources and what the layout cannot write. */
   resourceLayoutService: ResourceLayoutService;
+  /** Lists what a resource's websocket method cannot be written with (F14). */
+  webSocketFileService: WebSocketFileService;
   /** Writes the tests, and lists the test values it cannot derive by running the same render. */
   endpointTestFileService: EndpointTestFileService;
   /** Lists what a method cannot be written with. */

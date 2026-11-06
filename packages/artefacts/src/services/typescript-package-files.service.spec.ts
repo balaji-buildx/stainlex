@@ -3,11 +3,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  type ISdkModel,
+  type IWebSocketMethodModel,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { createDefaultEsmPreset } from 'ts-jest';
 import { describe, expect, it } from 'vitest';
 
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
+import { sdkWebSocketDependencies } from '../constants/sdk-web-socket-dependencies.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
@@ -17,6 +25,8 @@ interface IParsedPackageJson {
   version: string;
   scripts: Record<string, string>;
   devDependencies: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, Record<string, boolean>>;
 }
 
 interface IParsedTsconfig {
@@ -24,6 +34,36 @@ interface IParsedTsconfig {
 }
 
 const rootPackageJsonPath = fileURLToPath(new URL('../../../../package.json', import.meta.url));
+
+/** `@stainlex/conformance`'s package.json, which pins `ws` and `@types/ws` for the fixtures (D78, OD-23). */
+const conformancePackageJsonPath = fileURLToPath(
+  new URL('../../../conformance/package.json', import.meta.url),
+);
+
+/** A stand-in event type: the package files never read it. */
+const eventType: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+
+/** A realtime websocket method, written for every target unless `excludedTargets` says otherwise. */
+const connectMethod: IWebSocketMethodModel = {
+  name: 'connect',
+  path: '/realtime',
+  clientEvent: eventType,
+  serverEvent: eventType,
+  clientDiscriminator: 'type',
+  serverDiscriminator: 'type',
+  query: null,
+  description: null,
+  summary: null,
+  excludedTargets: [],
+  configKeyPath: 'resources.realtime.methods.connect',
+};
 
 const acmeFixture = await loadAcmeFixture();
 
@@ -75,6 +115,88 @@ describe('TypeScriptPackageFilesService', () => {
     for (const [name, version] of Object.entries(packageJson.devDependencies)) {
       expect(rootPackageJson.devDependencies[name], name).toBe(version);
     }
+  });
+
+  describe('the ws peer (D23, MB-6)', () => {
+    /**
+     * Gives the acme model's first resource a websocket method.
+     *
+     * @param method - the method.
+     * @param requiresWebSocketDependencies - `settings.require_websocket_dependencies`.
+     */
+    function withWebSocketMethod(
+      method: IWebSocketMethodModel | null,
+      requiresWebSocketDependencies: boolean,
+    ): ISdkModel {
+      const [first, ...rest] = model.resources;
+      if (first === undefined) {
+        throw new Error('the acme fixture has no resource');
+      }
+      return {
+        ...model,
+        client: { ...model.client, requiresWebSocketDependencies },
+        resources: [{ ...first, webSocketMethod: method }, ...rest],
+      };
+    }
+
+    /**
+     * Writes and parses the package.json of a model.
+     *
+     * @param sdkModel - the SDK model.
+     */
+    function parsePackageJson(sdkModel: ISdkModel): IParsedPackageJson {
+      const packageJson = new TypeScriptPackageFilesService()
+        .build(sdkModel)
+        .find(({ path }) => path === 'package.json')?.content;
+      return JSON.parse(packageJson ?? '{}') as IParsedPackageJson;
+    }
+
+    it('an SDK with a websocket method declares ws as an optional peer and ws and @types/ws as devDependencies', () => {
+      const packageJson = parsePackageJson(withWebSocketMethod(connectMethod, false));
+
+      expect(packageJson.peerDependencies).toEqual({ ws: '8.22.0' });
+      expect(packageJson.peerDependenciesMeta).toEqual({ ws: { optional: true } });
+      expect(packageJson.devDependencies).toEqual({
+        ...sdkDevDependencies,
+        '@types/ws': '8.18.2',
+        ws: '8.22.0',
+      });
+      expect(packageJson).not.toHaveProperty('dependencies');
+    });
+
+    it('with require_websocket_dependencies ws is a non-optional peer', () => {
+      const packageJson = parsePackageJson(withWebSocketMethod(connectMethod, true));
+
+      expect(packageJson.peerDependencies).toEqual({ ws: '8.22.0' });
+      expect(packageJson).not.toHaveProperty('peerDependenciesMeta');
+    });
+
+    it('an SDK without websocket methods has no ws in package.json, even with require_websocket_dependencies', () => {
+      const packageJson = parsePackageJson(withWebSocketMethod(null, true));
+
+      expect(packageJson).not.toHaveProperty('peerDependencies');
+      expect(packageJson).not.toHaveProperty('peerDependenciesMeta');
+      expect(packageJson.devDependencies).toEqual(sdkDevDependencies);
+    });
+
+    it('a websocket method skipped for TypeScript adds no ws', () => {
+      const packageJson = parsePackageJson(
+        withWebSocketMethod({ ...connectMethod, excludedTargets: ['typescript'] }, false),
+      );
+
+      expect(packageJson).not.toHaveProperty('peerDependencies');
+      expect(packageJson.devDependencies).toEqual(sdkDevDependencies);
+    });
+
+    it('pins ws and @types/ws exactly as @stainlex/conformance does (OD-23)', () => {
+      const conformancePackageJson = JSON.parse(
+        readFileSync(conformancePackageJsonPath, 'utf8'),
+      ) as IParsedPackageJson;
+
+      for (const [name, version] of Object.entries(sdkWebSocketDependencies)) {
+        expect(conformancePackageJson.devDependencies[name], name).toBe(version);
+      }
+    });
   });
 
   it('runs the test scripts through bash, because the file writer cannot set an executable bit', () => {

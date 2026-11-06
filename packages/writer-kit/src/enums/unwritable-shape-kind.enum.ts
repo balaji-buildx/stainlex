@@ -113,8 +113,11 @@ export enum UnwritableShapeKind {
    * for, a list whose bounds or items allow none, or a required property with no finite value.
    */
   testValue = 'testValue',
-  /** A resource's WebSocket method (F14), whose classes the writer does not write yet. */
-  webSocketMethod = 'webSocketMethod',
+  /**
+   * A WebSocket method (F14) whose path has path parameters: its classes take the client and the
+   * connection options only, so no value could fill them.
+   */
+  webSocketPathParameter = 'webSocketPathParameter',
   /** A `type: webhook_unwrap` method (F17), written from task 80. */
   webhookUnwrapMethod = 'webhookUnwrapMethod',
 }
