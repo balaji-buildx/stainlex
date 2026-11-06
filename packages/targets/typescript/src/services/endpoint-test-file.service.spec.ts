@@ -163,6 +163,7 @@ function buildMethod(
     deprecation: null,
     isDocumented: true,
     snippets: [],
+    responseStatuses: ['200'],
     securityAlternatives: [],
     examples: [],
     requestMediaTypes: [],

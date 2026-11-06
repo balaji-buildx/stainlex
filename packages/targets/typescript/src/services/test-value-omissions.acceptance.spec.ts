@@ -354,3 +354,49 @@ describe('a query parameter whose value lists objects, which the runtime cannot 
     ]);
   });
 });
+
+describe('an operation no mock answers with success (T16)', () => {
+  /** `post` declares only errors; `put` is a `101` WebSocket upgrade. */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    "      responses: { '410': { description: Gone. }, '4XX': { description: Failed. } }",
+    '    put:',
+    "      responses: { '101': { description: Upgraded. }, '400': { description: Bad. } }",
+  ].join('\n');
+
+  it('generates both of its tests as skipped, with a reason, and warns once per operation', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+    const errorsOnly = 'the operation is declared with no success response, so no mock answers it';
+    const upgrade = 'the operation is a WebSocket upgrade (101), which no mock answers';
+
+    expect(shapes).toEqual([]);
+    for (const [method, reason] of [
+      ['create', errorsOnly],
+      ['update', upgrade],
+    ]) {
+      for (const title of ['only required params', 'required and optional params']) {
+        expect(tests).toContain(
+          [`  // skipped: ${reason}`, `  test.skip('${method}: ${title}', async () => {});`].join(
+            '\n',
+          ),
+        );
+      }
+    }
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1tails/post',
+        description: `method tails.create: the test is skipped, because ${errorsOnly}`,
+      },
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1tails/put',
+        description: `method tails.update: the test is skipped, because ${upgrade}`,
+      },
+    ]);
+  });
+});

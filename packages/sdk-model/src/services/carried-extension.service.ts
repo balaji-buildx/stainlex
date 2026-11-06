@@ -50,15 +50,20 @@ export class CarriedExtensionService {
    *
    * @param endpoint - the endpoint a method is bound to.
    * @param context - the spec and the collector.
-   * @returns the method's snippets, examples, request and success response media types, and
-   *   effective security alternatives.
+   * @returns the method's snippets, examples, request and success response media types, declared
+   *   response statuses, and effective security alternatives.
    */
   readOperationExtensions(
     endpoint: IEndpoint,
     context: ISpecContext,
   ): Pick<
     IMethodModel,
-    'snippets' | 'examples' | 'requestMediaTypes' | 'responseMediaTypes' | 'securityAlternatives'
+    | 'snippets'
+    | 'examples'
+    | 'requestMediaTypes'
+    | 'responseMediaTypes'
+    | 'responseStatuses'
+    | 'securityAlternatives'
   > {
     const { operation } = endpoint;
     const pointerOf = (name: string): string =>
@@ -76,6 +81,7 @@ export class CarriedExtensionService {
       ),
       requestMediaTypes: this.listMediaTypes(endpoint.requestBody?.content ?? null),
       responseMediaTypes: this.listMediaTypes(endpoint.successResponse?.content ?? null),
+      responseStatuses: Object.keys(operation.responses ?? {}),
       securityAlternatives: this.listSecurityAlternatives(endpoint, context),
     };
   }

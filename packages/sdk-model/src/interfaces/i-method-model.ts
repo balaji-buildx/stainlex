@@ -146,6 +146,12 @@ export interface IMethodModel {
    */
   responseMediaTypes: readonly IMediaTypeModel[];
   /**
+   * Every status key of the operation's `responses`, in spec order: codes such as `200` or `101`,
+   * ranges such as `4XX`, and `default`. Empty when it declares none. A target's tests read it to
+   * tell an operation no mock answers with success (only errors, or a `101` upgrade; T16).
+   */
+  responseStatuses: readonly string[];
+  /**
    * The alternatives of the operation's effective security, each the scheme names it requires
    * together (an AND set): the operation's own `security`, else the document's. An empty
    * alternative is `{}`, no authentication. Empty when no security applies. A scheme name the spec's

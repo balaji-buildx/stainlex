@@ -1,4 +1,5 @@
 import {
+  findSuccessStatus,
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
@@ -19,6 +20,7 @@ import {
 
 import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
@@ -238,12 +240,17 @@ export class EndpointTestFileService {
    * field to send. A params object with no required or soft-required field is left out of the first
    * test, as a caller would leave it out. Its body fields are the ones the body's object keywords
    * allow (`TestValueService.selectParamsFields`, T4). An optional params field whose value has no
-   * valid derivation is left out; any other such value blocks the test (T11, D4).
+   * valid derivation is left out; any other such value blocks the test (T11, D4). An operation no
+   * test can pass against a mock blocks it alone, and no value is derived (`findOperationSkip`).
    */
   private buildArguments(
     method: IMethodModel,
     context: ITestValueContext,
   ): ITestValueOutcome<string[]> {
+    const skip = this.findOperationSkip(method, context);
+    if (skip !== null) {
+      return { result: [], leftOut: [], blocking: [skip] };
+    }
     const outcome: ITestValueOutcome<string[]> = { result: [], leftOut: [], blocking: [] };
     const positional = method.parameters
       .filter(isPositionalArgument)
@@ -280,6 +287,54 @@ export class EndpointTestFileService {
       ...outcome,
       result: entries.length === 0 ? positional : [...positional, `{ ${entries.join(', ')} }`],
     };
+  }
+
+  /**
+   * Finds why no test of an operation can pass against a mock, whatever values it sends, as a value
+   * with no valid derivation that skips both its tests and is named `the operation`
+   * (`describeOperationSkip`).
+   *
+   * @returns the value, located where the findings are collected (none on the writer pass), or
+   *   `null` when the operation's tests can run.
+   */
+  private findOperationSkip(
+    method: IMethodModel,
+    context: ITestValueContext,
+  ): ITestOmittedValue | null {
+    const reason = this.describeOperationSkip(method);
+    return reason === null
+      ? null
+      : {
+          kind: TestValueKind.omitted,
+          name: 'the operation',
+          reason,
+          subject: context.findings?.subject ?? null,
+          specPointer: context.findings?.specPointer ?? null,
+        };
+  }
+
+  /**
+   * Says why no test of an operation can pass against a mock, worded to follow `is`.
+   *
+   * @remarks
+   * An operation that declares responses, none of them a success (`2xx`, `2XX` or `default`), is
+   * one no mock answers with success: only errors, or a `101` WebSocket upgrade (T16). Whether
+   * Stainless skips such tests is UNCONFIRMED.
+   *
+   * @returns the reason, or `null` when the operation's tests can run.
+   */
+  private describeOperationSkip(method: IMethodModel): string | null {
+    const { responseStatuses } = method;
+    const isAnswerable =
+      responseStatuses.length === 0 ||
+      responseStatuses.includes('default') ||
+      findSuccessStatus(responseStatuses) !== undefined;
+    if (isAnswerable) {
+      return null;
+    }
+    return responseStatuses.includes('101')
+      ? 'a WebSocket upgrade (101), which no mock answers'
+      : 'declared with no success response, so no mock answers it';
   }
 
   /**
