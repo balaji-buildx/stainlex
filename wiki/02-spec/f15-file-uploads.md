@@ -164,6 +164,21 @@ Anthropic SDK sets no media type of its own here (`AN-M2b 1`), so what Stainless
 UNCONFIRMED. A binary request body with an untyped file is unaffected on the wire, because the method's
 `Content-Type` header wins over the file's own type (MB-3).
 
+**Contract 5 amendment** (2026-11-07, M2b task 68 fix round 1). This narrows contract 5's second
+bullet; that text stays as written above. In the TypeScript runtime, a raw non-multipart body that can
+be read only once is no longer sent as a stream. That covers a `Response` or anything response-shaped,
+a blob-shaped value that is not a real `Blob`, and an async iterable such as a Node read stream. Each
+is read into a `File` with `toFile` once, before the first attempt, and every retry sends the same
+bytes (MB-3). Only a `ReadableStream` body is still sent as a stream, half duplex, and it is never
+buffered. Whether such a body can be re-sent is UNCONFIRMED, and stainlex does not re-send it: a
+retried attempt finds the stream already read, `fetch` rejects it, and once the retries are spent the
+call fails with a connection error rather than the status that caused the retry. The Anthropic SDK
+behaves the same way (`AN-M2b 8`).
+- **FormData support is not checked.** The Anthropic SDK checks that the client's `fetch` can send the
+  global `FormData` before it builds a form (`AN-M2b 1`). The stainlex runtime does not, so a custom
+  `fetch` that cannot (node-fetch v2, for example) sends a form it cannot encode. This is out of scope
+  for M2b; whether Stainless needs the check is UNCONFIRMED.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),
