@@ -286,3 +286,31 @@ UNCONFIRMED against Stainless (ruling T11, 2026-11-05).
   alternative, or one that reaches `minProperties`) counts as required, so it blocks its object
   rather than being left out of it. A `oneOf` value is judged exclusive as it is sent, after what has
   no derivation is taken out. (D4a review, 2026-11-06.)
+
+**2026-11-06 (D4b; rulings D1-a, D4-a, D4-b; T15, T16, T17): more values with no valid derivation.**
+Each rule is stainlex's own, UNCONFIRMED against Stainless. All use the D4a omit/skip mechanism and
+the Warning `Test/ValueOmitted`; no new code was added.
+- **Recursion cut (D1-a).** A recursive schema that is not a model is cut to `unknown` where it
+  recurs (`Schema/RecursiveMustBeModel`, F7). The SDK model now marks that `unknown`
+  (`isRecursionCut`), and its test value has no valid derivation. In a union, the variant holding it is
+  skipped for the next one, so the live-tail filters get a leaf filter and no warning. A schema that is
+  its own `$ref` (`Schema/DirectlyReferencesSelf`) and a dangling `$ref` are not marked. The generated
+  types do not change.
+- **Never silent (D4-a).** An optional property whose type has no finite value (a declared model that
+  contains itself, cut at its second appearance) was left out with no warning. It now raises the
+  warning. A recursive model with an optional property of its own type therefore warns once.
+- **No more whole-target refusals (D4-b).** A set of required alternatives that no property gives
+  (T5), required properties that a `not` forbids together (T6), `minItems` above `maxItems`, a list
+  that needs items whose item has no finite value, and a required property with no finite value now
+  have no valid derivation instead of blocking the target. A pattern or lengths that no value is
+  derived for still block it: that is a limit of the generator, not proof that no value exists.
+- **Query lists of objects (T15).** The runtime refuses an object inside an array in a query string,
+  and that refusal stays. A query parameter whose value lists objects, at any depth, has no valid
+  derivation. An optional one is left out; a required one skips the test.
+- **Operations no mock answers with success (T16).** An operation that declares responses, none of
+  them a `2xx`, `2XX` or `default`, has both its tests generated as skipped: only error responses, or
+  a `101` WebSocket upgrade. The SDK model carries the declared statuses (`responseStatuses`).
+- **Optional authentication (T17, F11).** An operation with `{}` among its security alternatives
+  has both its tests generated as skipped. The runtime still sends the configured credentials.
+- **Skips name the operation.** An operation-level skip reads
+  `// skipped: the operation is <reason>`. It warns once, at the operation's pointer.

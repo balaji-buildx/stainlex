@@ -181,6 +181,12 @@ and its message's three-operation example cut and its once-per-scheme list are t
 here. The non-Latin-1 note under `disable_base64` keeps its UNCONFIRMED label on this page only: a
 label must not ship into a customer's SDK runtime file.
 
+**Note 2026-11-06** (D4b, T17, ruling 2026-11-05). This applies to an operation with `{}` among its
+security alternatives, which is optional authentication. The runtime is unchanged: it still sends the
+configured credentials, as the rules above say. Only the operation's generated endpoint tests are
+written as skipped, with the reason and the stainlex-only Warning `Test/ValueOmitted`
+([F35](f35-tests-and-mock-server.md)). Stainless's behaviour here is UNCONFIRMED.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
