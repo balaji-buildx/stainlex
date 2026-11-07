@@ -2,6 +2,7 @@ import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import type { ISchemaContext } from './i-schema-context.js';
 import type { ISchemaWalk } from './i-schema-walk.js';
+import type { ISpecContext } from './i-spec-context.js';
 import type { TypeReference } from './i-type-reference.js';
 
 /**
@@ -27,6 +28,16 @@ export interface ISchemaTypeBuilder {
     context: ISchemaContext,
     walk: ISchemaWalk,
   ): TypeReference;
+
+  /**
+   * Follows a schema's bare `$ref` chain without reporting, as `TypeReferenceService.findSchema`
+   * does: for a second read of a schema whose type build reports a dangling or looping reference.
+   *
+   * @param schema - a schema that may be a bare reference.
+   * @param context - the spec.
+   * @returns the first schema in the chain that is not a reference, or `null`.
+   */
+  findSchema(schema: IOpenApiSchema, context: ISpecContext): IOpenApiSchema | null;
 
   /**
    * Takes one hop along an undeclared reference, stopping a cycle.

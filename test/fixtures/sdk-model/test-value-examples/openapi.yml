@@ -41,7 +41,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name, settings, size]
+              required: [name, settings, size, target, bucket]
               properties:
                 name: { type: string }
                 settings:
@@ -49,6 +49,8 @@ paths:
                   required: [owner]
                   properties:
                     owner: { type: string, example: data-team }
+                target: { $ref: '#/components/schemas/BucketName' }
+                bucket: { $ref: '#/components/schemas/Bucket' }
                 size:
                   oneOf:
                     - { type: string, pattern: '^a' }
@@ -62,6 +64,7 @@ paths:
               schema: { $ref: '#/components/schemas/Bucket' }
 components:
   schemas:
+    BucketName: { type: string, example: ref-bucket }
     Bucket:
       type: object
       properties:

@@ -69,7 +69,10 @@ export class TestValueMatchService {
   /**
    * Takes a spec example as a test value when it is valid for the type (M2c task 123): it must match
    * as the mock validates it, with a `oneOf` matched by exactly one variant, so a value the mock
-   * would refuse never reaches a test.
+   * would refuse never reaches a test. Exclusivity is only as strict as `matches`: a variant it
+   * cannot judge (a model not found, a cut recursion, `unknown`) counts as a match, which usually
+   * refuses an example that is valid but can accept one that matches no variant when exactly one
+   * unjudgeable variant stands in for it.
    *
    * @param example - the spec example, `IParameterModel.example` or `IPropertyModel.example`.
    * @param type - the type of the parameter or property it documents.

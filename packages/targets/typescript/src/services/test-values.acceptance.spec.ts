@@ -273,3 +273,13 @@ describe('test values taken from valid spec examples first (F35, M2c task 123, G
     expect(resource).not.toContain('data-team');
   });
 });
+
+describe('test values taken from examples through a $ref (M2c task 123, OD-57)', () => {
+  it('uses the example of a $ref property’s component, and of a declared model’s property', async () => {
+    const { files } = await buildFixture('test-value-examples');
+    const test = files.find((file) => file.path === 'tests/api-resources/buckets.test.ts')?.content;
+
+    expect(test).toContain("target: 'ref-bucket'");
+    expect(test).toContain("bucket: { name: 'my-data-bucket' }");
+  });
+});

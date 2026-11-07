@@ -33,7 +33,12 @@ paths:
               properties:
                 bucket: { type: string, example: my-data-bucket }
                 plain: { type: string }
+                ref: { $ref: '#/components/schemas/BucketName' }
+                own: { $ref: '#/components/schemas/BucketName', example: own-wins }
       responses: { '204': { description: ok } }
+components:
+  schemas:
+    BucketName: { type: string, example: ref-bucket }
 `;
 
 describe('the example a parameter and a property carry (M2c task 123)', () => {
@@ -51,7 +56,7 @@ describe('the example a parameter and a property carry (M2c task 123)', () => {
     ]);
   });
 
-  it('gives a body field its property’s example', async () => {
+  it('gives a body field its property’s example, through a $ref when it has none of its own', async () => {
     const { model } = await buildInlineSdkModel(thingsSpec, thingsConfig);
     const examples = model.resources[0]?.methods
       .find(({ name }) => name === 'create')
@@ -60,6 +65,8 @@ describe('the example a parameter and a property carry (M2c task 123)', () => {
     expect(examples).toEqual([
       ['bucket', 'my-data-bucket'],
       ['plain', null],
+      ['ref', 'ref-bucket'],
+      ['own', 'own-wins'],
     ]);
   });
 });

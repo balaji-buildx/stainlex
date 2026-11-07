@@ -337,7 +337,7 @@ describe('EndpointTestFileService', () => {
       );
     });
 
-    it('required_in_tests on a nullable non-string option sets its type’s unconstrained value, not its example or default', () => {
+    it('required_in_tests on a nullable non-string option sets the unconstrained value of its type, not its example or default', () => {
       const retryBudget = {
         ...nullableKey,
         name: 'retry_budget',

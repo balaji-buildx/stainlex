@@ -36,9 +36,11 @@ export interface IPropertyModel {
   /** The schema's `description`, or `null` when it has none. */
   description: string | null;
   /**
-   * The schema's own `example`, else the first of its OpenAPI 3.1 `examples`, or `null` when it has
-   * none (M2c task 123); never read through a `$ref`. A target writer's test value takes it first
-   * when it is valid for the type; it never reaches a mock spec or a generated type.
+   * The schema's own `example`, else the first of its OpenAPI 3.1 `examples`, else the same of the
+   * schema its bare `$ref` chain ends at (M2c task 123, OD-57); `null` when there is none. A literal
+   * `null` example reads as none, which is harmless: `null` is valid only for a nullable type, where
+   * the derived value is too. A target writer's test value takes it first when it is valid for the
+   * type; it never reaches a mock spec or a generated type.
    */
   example: JsonValue | null;
   /**

@@ -6978,11 +6978,15 @@ below is stainlex's own, UNCONFIRMED against Stainless.
 - **2026-11-07 (M2c task 123, M2-Q43, D3):** a test value takes a valid spec example first.
   `IParameterModel.example` and `IPropertyModel.example` are the Parameter Object's `example`, else the
   schema's `example`, else the first of a 3.1 schema's `examples` (a parameter also reads the schema its
-  `$ref` chain ends at; a property reads only its own schema). The example is the value when the
+  `$ref` chain ends at; a property reads its own schema, else the schema its bare `$ref` chain ends at, OD-57:
+  for a property naming a declared model that is the model's own example, a whole-model value the match check still
+  guards). A literal `null` example reads as none. The example is the value when the
   exclusive-match check accepts it for the type (bounds, lengths, format, pattern, enum), a `oneOf` accepting
   it only when exactly one variant matches; else the value is derived from the type as before. A `oneOf`
-  nested inside an example's object is judged the same way. A Parameter Object's `examples` map is not read
-  yet. Examples never reach the mock spec or a generated type. That Stainless takes examples into its tests
+  nested inside an example's object is judged the same way, as strictly as the match check can judge (a variant it cannot
+  judge counts as a match). A Parameter Object's `examples` map is not read yet (follow-up). The match check does not
+  model `multipleOf`, `uniqueItems` or a format missing from `formatShapePatterns`, so an example that breaks one of
+  them is still taken; whether Prism rejects it is UNCONFIRMED. Examples never reach the mock spec or a generated type. That Stainless takes examples into its tests
   at all, and this precedence, stay UNCONFIRMED (D38).
 
 <!-- source: 02-spec/f36-code-samples.md -->

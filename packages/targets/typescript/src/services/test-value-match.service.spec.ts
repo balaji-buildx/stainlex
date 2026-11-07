@@ -354,6 +354,7 @@ describe('TestValueMatchService (T8b)', () => {
     expect(service.matches(objectValue('id'), reference('Thing'), thingScope)).toBe(true);
     expect(service.matches(objectValue(), reference('Missing'), thingScope)).toBe(true);
   });
+
   describe('toValidExample (M2c task 123)', () => {
     const bucket = primitive(PrimitiveKind.string, null, { maxLength: 20 });
     const oneOf = (...variants: TypeReference[]): TypeReference => ({
@@ -362,6 +363,10 @@ describe('TestValueMatchService (T8b)', () => {
         type,
         name: `Variant${index}`,
         discriminatorValue: null,
+        reference: null,
+        deprecation: null,
+        excludedTargets: [],
+        namingOverrides: [],
       })),
       isExclusive: true,
       discriminatorProperty: null,
@@ -375,7 +380,7 @@ describe('TestValueMatchService (T8b)', () => {
       );
     });
 
-    it('refuses an example outside the type�s length, and an absent one', () => {
+    it('refuses an example outside the length its type allows, and an absent one', () => {
       expect(service.toValidExample('x'.repeat(21), bucket, scope)).toBeNull();
       expect(service.toValidExample(null, bucket, scope)).toBeNull();
     });

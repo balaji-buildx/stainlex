@@ -338,6 +338,9 @@ export class ObjectModelService {
             node,
             propertyWalk.jsonPointer,
             context,
+            typeof node === 'object' && node.$ref !== undefined
+              ? builder.findSchema(node, context)
+              : null,
           ),
         };
       });

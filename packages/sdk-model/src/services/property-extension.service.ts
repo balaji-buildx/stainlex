@@ -70,18 +70,23 @@ export class PropertyExtensionService {
    * @param node - the property's schema.
    * @param jsonPointer - the schema's pointer, where its findings are located.
    * @param context - the schema context, whose declared models stop a `$ref`.
+   * @param referenced - the schema the property's bare `$ref` chain ends at, or `null` when it is
+   *   not a `$ref` or the chain dangles or loops; its example is read when the property's own schema
+   *   has none (OD-57). The chain does not stop at a declared model, so for a property that names one
+   *   it is the model's own example, a whole-model value, which the match check still guards.
    * @returns its example, pagination purpose, deprecation, excluded targets and Terraform attribute.
    */
   readPropertyExtensions(
     node: OpenApiSchemaNode,
     jsonPointer: string,
     context: ISchemaContext,
+    referenced: IOpenApiSchema | null,
   ): Pick<
     IPropertyModel,
     'example' | 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'
   > {
     return {
-      example: this.readExample(node),
+      example: this.readExample(node) ?? this.readExample(referenced ?? undefined),
       paginationPurpose: this.readPaginationPurpose(node, jsonPointer, context),
       ...this.schemaExtensionService.readUseExtensions(node, jsonPointer, context),
       terraform: typeof node === 'boolean' ? null : this.readTerraform(node, jsonPointer, context),
@@ -90,11 +95,14 @@ export class PropertyExtensionService {
 
   /**
    * Reads the example a schema documents: its `example`, else the first of its OpenAPI 3.1
-   * `examples` (M2c task 123). Never resolved through a `$ref`, and never checked against the
-   * schema here: a test value takes it only when it matches the type.
+   * `examples` (M2c task 123). Reads the schema it is given and never follows a `$ref` itself (a
+   * property's caller passes the schema its bare `$ref` chain ends at as a second read, OD-57), and
+   * never checks the example against the schema: a test value takes it only when it matches the
+   * type.
    *
    * @param node - the schema, if there is one.
-   * @returns the example, or `null` when the schema has none (a literal `null` example reads as none).
+   * @returns the example, or `null` when the schema has none. A literal `null` example reads as none,
+   *   which is harmless: `null` is valid only for a nullable type, where the derived value is too.
    */
   readExample(node: OpenApiSchemaNode | undefined): JsonValue | null {
     if (typeof node !== 'object') {
