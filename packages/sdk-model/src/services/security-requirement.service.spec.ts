@@ -158,7 +158,7 @@ async function buildClient(
     },
     [],
     [],
-    false,
+    { isPerEndpointSecurity: false, isPnpmDefault: false },
   );
 }
 

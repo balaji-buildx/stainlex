@@ -342,8 +342,8 @@ export class SdkModelBuilderService {
   }
 
   /**
-   * Builds the client model, with whether the config's edition turns per-endpoint security on
-   * (F11 target contract 5); and warns when the WebSocket dependencies are required with no websocket
+   * Builds the client model, with the edition switches it reads: per-endpoint security (F11 target
+   * contract 5) and the default package manager (F21); and warns when the WebSocket dependencies are required with no websocket
    * method (F14, MB-6).
    */
   private buildClientModel(
@@ -351,16 +351,16 @@ export class SdkModelBuilderService {
     context: ISdkModelBuildContext,
     tree: IResourceTree,
   ): IClientModel {
+    const isSwitchOn = (editionSwitch: EditionSwitch): boolean =>
+      this.parts.editionService.isSwitchOn(editionSwitch, source.editions, source.config, null);
     const client = this.parts.clientModelService.buildClient(
       context,
       tree.clientMethods,
       this.listWrittenMethods(tree.resources, tree.clientMethods),
-      this.parts.editionService.isSwitchOn(
-        EditionSwitch.perEndpointSecurity,
-        source.editions,
-        source.config,
-        null,
-      ),
+      {
+        isPerEndpointSecurity: isSwitchOn(EditionSwitch.perEndpointSecurity),
+        isPnpmDefault: isSwitchOn(EditionSwitch.typescriptPnpm),
+      },
     );
     this.parts.webSocketMethodService.reportUnusedDependencies(client, tree.resources, context);
     return client;

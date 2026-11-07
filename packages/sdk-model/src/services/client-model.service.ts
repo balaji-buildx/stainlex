@@ -2,6 +2,7 @@ import {
   type IBrowserConfig,
   type ICustomLicenseConfig,
   type IDefaultRetriesConfig,
+  type ITypeScriptOptions,
   nodeTargetSynonyms,
   typescriptTarget,
 } from '@stainlex/config';
@@ -16,8 +17,10 @@ import {
   timeoutDefaultMs,
 } from '../constants/retry-defaults.constant.js';
 import { BrowserState } from '../enums/browser-state.enum.js';
+import { PackageManager } from '../enums/package-manager.enum.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IBrowserModel } from '../interfaces/i-browser-model.js';
+import type { IClientEditionSwitches } from '../interfaces/i-client-edition-switches.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientModelParts } from '../interfaces/i-client-model-parts.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
@@ -54,6 +57,15 @@ const browserStateByConfig: Readonly<Record<NonNullable<IBrowserConfig['state']>
   allow: BrowserState.allow,
   disallow: BrowserState.disallow,
   dangerous_allow: BrowserState.dangerousAllow,
+};
+
+/** The package manager each `package_manager` value stands for. */
+const packageManagerByConfig: Readonly<
+  Record<NonNullable<ITypeScriptOptions['package_manager']>, PackageManager>
+> = {
+  pnpm: PackageManager.pnpm,
+  yarn: PackageManager.yarn,
+  npm: PackageManager.npm,
 };
 
 /** The key tokens of the client's timeout of one attempt (F12 contract 1). */
@@ -102,14 +114,15 @@ export class ClientModelService {
    * @param methods - the methods of `resources.$client`, built with the resource tree (F6).
    * @param writtenMethods - every method of the SDK, in source order: the client's, then each
    *   resource's with its sub-resources', whose security alternatives the options are read against.
-   * @param isPerEndpointSecurity - whether edition `2026-01-30`'s per-endpoint security is on.
+   * @param editionSwitches - the edition switches the client model reads: per-endpoint security and
+   *   the default package manager.
    * @returns the client model. The retry policy is built fresh, so no two models share it.
    */
   buildClient(
     context: ISdkModelBuildContext,
     methods: readonly IMethodModel[],
     writtenMethods: readonly IMethodModel[],
-    isPerEndpointSecurity: boolean,
+    editionSwitches: IClientEditionSwitches,
   ): IClientModel {
     const { config } = context;
     const clientSettings = config.client_settings;
@@ -142,7 +155,7 @@ export class ClientModelService {
         options,
         alternatives,
       ),
-      isPerEndpointSecurity,
+      isPerEndpointSecurity: editionSwitches.isPerEndpointSecurity,
       requiresWebSocketDependencies: config.settings?.require_websocket_dependencies === true,
       license: this.resolveLicense(config.settings?.license),
       fileHeader: config.settings?.file_header ?? null,
@@ -156,6 +169,7 @@ export class ClientModelService {
       idempotencyHeader: this.resolveIdempotencyHeader(context),
       isStainlessHeadersOmitted: clientSettings?.omit_stainless_headers === true,
       browser: this.buildBrowser(context),
+      packageManager: this.resolvePackageManager(context, editionSwitches.isPnpmDefault),
       methods,
     };
   }
@@ -257,6 +271,24 @@ export class ClientModelService {
         context,
       ),
     };
+  }
+
+  /**
+   * Resolves the package manager of the SDK's repository scripts and CI workflow.
+   *
+   * @param context - the validated config.
+   * @param isPnpmDefault - whether the edition makes pnpm the default (F3).
+   * @returns `targets.typescript.options.package_manager` when set, else `pnpm` or `yarn` by edition.
+   */
+  private resolvePackageManager(
+    context: ISdkModelBuildContext,
+    isPnpmDefault: boolean,
+  ): PackageManager {
+    const configured = context.config.targets?.typescript?.options?.package_manager;
+    if (configured !== undefined) {
+      return packageManagerByConfig[configured];
+    }
+    return isPnpmDefault ? PackageManager.pnpm : PackageManager.yarn;
   }
 
   /**

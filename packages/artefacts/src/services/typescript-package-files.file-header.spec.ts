@@ -96,8 +96,11 @@ describe('TypeScriptPackageFilesService file_header and license (F34)', () => {
     );
 
     expect(scripts.map(({ path }) => path)).toEqual([
+      'scripts/bootstrap',
       'scripts/build',
       'scripts/build-all',
+      'scripts/format',
+      'scripts/lint',
       'scripts/mock',
       'scripts/test',
     ]);

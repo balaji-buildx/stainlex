@@ -1,5 +1,6 @@
 import {
   BrowserState,
+  PackageManager,
   type ICasingModel,
   type IClientModel,
   type IMethodModel,
@@ -35,6 +36,7 @@ function buildClient(isPerEndpointSecurity: boolean): IClientModel {
     fileHeader: null,
     isStainlessHeadersOmitted: false,
     browser: { state: BrowserState.allow, message: null, headers: [] },
+    packageManager: PackageManager.pnpm,
     timeoutMs: 60000,
     methods: [],
   };

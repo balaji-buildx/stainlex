@@ -11,6 +11,12 @@ import {
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { sdkBuildAllScript, sdkBuildScript } from '../constants/sdk-build-script.constant.js';
+import {
+  buildBootstrapScript,
+  buildCiWorkflow,
+  buildFormatScript,
+  buildLintScript,
+} from '../constants/sdk-repository-files.constant.js';
 import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.js';
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
@@ -59,7 +65,8 @@ const typesScope = '@types/';
 
 /**
  * Writes the files that turn a generated TypeScript source tree into an npm package that builds,
- * type-checks and tests: `package.json`, the tsconfigs, `jest.config.ts`, and the build and test scripts.
+ * type-checks and tests: `package.json`, the tsconfigs, `jest.config.ts`, the bootstrap, build, format,
+ * lint and test scripts, and the CI workflow (`.github/workflows/ci.yml`, F34, M2c task 107).
  *
  * @remarks
  * Shaped like a lithic-node v0.143.0 repository (F34). The package has no `dependencies`: the SDK
@@ -102,7 +109,9 @@ export class TypeScriptPackageFilesService {
    */
   build(model: ISdkModel, sourcePaths: readonly string[]): readonly IOutputFile[] {
     const packageName = this.requirePackageName(model);
+    const { packageManager } = model.client;
     const files = [
+      { path: '.github/workflows/ci.yml', content: buildCiWorkflow(packageManager) },
       { path: 'jest.config.ts', content: this.buildJestConfig(packageName) },
       {
         path: 'package.json',
@@ -112,8 +121,11 @@ export class TypeScriptPackageFilesService {
           this.exportsMapService.build(sourcePaths),
         ),
       },
+      { path: 'scripts/bootstrap', content: buildBootstrapScript(packageManager) },
       { path: 'scripts/build', content: sdkBuildScript },
       { path: 'scripts/build-all', content: sdkBuildAllScript },
+      { path: 'scripts/format', content: buildFormatScript(packageManager) },
+      { path: 'scripts/lint', content: buildLintScript(packageManager) },
       { path: 'scripts/mock', content: sdkMockScript },
       { path: 'scripts/test', content: sdkTestScript },
       { path: 'scripts/utils/postprocess-files.cjs', content: sdkPostprocessScript },
@@ -268,7 +280,9 @@ export class TypeScriptPackageFilesService {
       files: ['dist'],
       scripts: {
         build: 'bash ./scripts/build-all',
-        lint: 'tsc --noEmit -p tsconfig.json',
+        fix: 'bash ./scripts/format',
+        format: 'bash ./scripts/format',
+        lint: 'bash ./scripts/lint',
         mock: 'bash ./scripts/mock',
         test: 'bash ./scripts/test',
       },

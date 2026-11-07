@@ -1,3 +1,4 @@
+import type { PackageManager } from '../enums/package-manager.enum.js';
 import type { IBrowserModel } from './i-browser-model.js';
 import type { IClientOptionModel } from './i-client-option-model.js';
 import type { IEnvironmentModel } from './i-environment-model.js';
@@ -74,6 +75,12 @@ export interface IClientModel {
    * acceptance 6, M2c task 117).
    */
   browser: IBrowserModel;
+  /**
+   * The package manager the SDK's `scripts/bootstrap`, `scripts/format`, `scripts/lint` and CI
+   * workflow use, from `targets.typescript.options.package_manager`; when unset, `pnpm` from
+   * edition `typescript.2025-10-10` and `yarn` before it (F21, F34, M2c task 107).
+   */
+  packageManager: PackageManager;
   /** The default timeout of one attempt. */
   timeoutMs: number;
   /**

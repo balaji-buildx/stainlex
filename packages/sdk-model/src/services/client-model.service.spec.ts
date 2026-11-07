@@ -23,6 +23,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { ArrayFormat } from '../enums/array-format.enum.js';
 import { BrowserState } from '../enums/browser-state.enum.js';
 import { NestedFormat } from '../enums/nested-format.enum.js';
+import { PackageManager } from '../enums/package-manager.enum.js';
 import { CredentialRole } from '../enums/credential-role.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
@@ -123,12 +124,14 @@ async function withSecuritySchemes(
  * @param configPath - the config to load; the acme M0 fixture's by default.
  * @param spec - the spec whose security schemes the options name; the acme M0 spec by default.
  * @param findings - receives the build's diagnostics; a fresh collector by default.
+ * @param isPnpmDefault - whether the edition makes pnpm the default package manager.
  * @returns the client model.
  */
 async function buildClient(
   configPath = join(fixtureDirectory, 'stainless.yml'),
   spec: ISpecDocument | null = null,
   findings = new DiagnosticCollector(diagnosticCatalogue),
+  isPnpmDefault = false,
 ): Promise<IClientModel> {
   const document = configModule.configLoaderService.load(configPath, findings);
   const config: IStainlessConfig | null = configModule.configValidationService.validate(
@@ -166,7 +169,7 @@ async function buildClient(
     },
     [],
     [],
-    false,
+    { isPerEndpointSecurity: false, isPnpmDefault },
   );
 }
 
@@ -245,9 +248,39 @@ describe('ClientModelService', () => {
       idempotencyHeader: null,
       isStainlessHeadersOmitted: false,
       browser: { state: BrowserState.disallow, message: null, headers: [] },
+      packageManager: PackageManager.yarn,
       timeoutMs: 60000,
       methods: [],
     });
+  });
+
+  it('packageManager is options.package_manager when set, else pnpm under the pnpm edition and yarn before it (F21, M2c task 107)', async () => {
+    const writePackageManagerConfig = (name: string, lines: readonly string[]): string => {
+      const configPath = join(temporaryDirectory, `${name}.yml`);
+      writeFileSync(
+        configPath,
+        [
+          'organization: { name: acme }',
+          'targets:',
+          '  typescript:',
+          '    package_name: acme',
+          ...lines,
+          '',
+        ].join('\n'),
+      );
+      return configPath;
+    };
+    const unset = writePackageManagerConfig('unset', []);
+    const npm = writePackageManagerConfig('npm', ['    options:', '      package_manager: npm']);
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+
+    expect((await buildClient(unset, null, findings, false)).packageManager).toBe(
+      PackageManager.yarn,
+    );
+    expect((await buildClient(unset, null, findings, true)).packageManager).toBe(
+      PackageManager.pnpm,
+    );
+    expect((await buildClient(npm, null, findings, true)).packageManager).toBe(PackageManager.npm);
   });
 
   it('targets.typescript.options.browser is read into browser; unset is disallow with no message or headers (F21, M2c task 117)', async () => {

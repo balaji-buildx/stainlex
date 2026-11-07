@@ -167,10 +167,14 @@ function contentOf(path: string): string {
 describe('TypeScriptPackageFilesService', () => {
   it('writes the package files in path order', () => {
     expect(files.map((file) => file.path)).toEqual([
+      '.github/workflows/ci.yml',
       'jest.config.ts',
       'package.json',
+      'scripts/bootstrap',
       'scripts/build',
       'scripts/build-all',
+      'scripts/format',
+      'scripts/lint',
       'scripts/mock',
       'scripts/test',
       'scripts/utils/postprocess-files.cjs',
@@ -396,7 +400,7 @@ describe('TypeScriptPackageFilesService', () => {
 
     expect(scripts.test).toBe('bash ./scripts/test');
     expect(scripts.mock).toBe('bash ./scripts/mock');
-    expect(scripts.lint).toBe('tsc --noEmit -p tsconfig.json');
+    expect(scripts.lint).toBe('bash ./scripts/lint');
   });
 
   it('tsconfig.json suits the writer output: not ES5, no isolatedModules, no verbatimModuleSyntax', () => {

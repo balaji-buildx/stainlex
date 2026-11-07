@@ -1,5 +1,6 @@
 import {
   BrowserState,
+  PackageManager,
   type ICasingModel,
   type IClientModel,
   type IClientOptionModel,
@@ -115,6 +116,7 @@ function buildModel(
     idempotencyHeader: null,
     isStainlessHeadersOmitted: false,
     browser: { state: BrowserState.allow, message: null, headers: [] },
+    packageManager: PackageManager.pnpm,
     timeoutMs: 60000,
     methods: [],
   };
