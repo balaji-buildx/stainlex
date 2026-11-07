@@ -276,9 +276,9 @@ export class BaseStainlexClient {
   protected async authHeaders(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
     const helpers = this.#selectHelpers(opts);
     return buildHeaders([
-      helpers.includes('apiKeyAuth') ? await this.apiKeyAuth(opts) : undefined,
-      helpers.includes('bearerAuth') ? await this.bearerAuth(opts) : undefined,
-      helpers.includes('oAuth') ? await this.oAuth(opts) : undefined,
+      helpers.has('apiKeyAuth') ? await this.apiKeyAuth(opts) : undefined,
+      helpers.has('bearerAuth') ? await this.bearerAuth(opts) : undefined,
+      helpers.has('oAuth') ? await this.oAuth(opts) : undefined,
     ]);
   }
 
@@ -308,16 +308,16 @@ export class BaseStainlexClient {
 
   /**
    * The headers the `OAuth` security scheme sends: `Authorization: Bearer <token>`, with a token for the
-   * scopes the request's `__security` asks of the scheme. Nothing when the client id or secret is unset.
+   * scopes the alternative `#selectHelpers` picks asks of the scheme, or the root security list's
+   * scopes for a request without `__security`. Nothing when the client id or secret is unset.
    * The token sent is recorded, so a 401 can discard it before the request is replayed.
    */
   protected async oAuth(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
     if (this.clientId === null || this.clientSecret === null) {
       return undefined;
     }
-    const requested = [opts.__security ?? []].flat().map((alternative) => alternative['oAuth']);
-    const scopes = requested.find((entry): entry is readonly string[] => typeof entry === 'object') ?? [];
-    const token = await this.#oAuthTokens.getToken(scopes);
+    const requirement = opts.__security === undefined ? [] : this.#selectHelpers(opts).get('oAuth');
+    const token = await this.#oAuthTokens.getToken(typeof requirement === 'object' ? requirement : []);
     this.#tokenInvalidators.set(opts, () => {
       this.#oAuthTokens.invalidate(token);
     });
@@ -353,14 +353,15 @@ export class BaseStainlexClient {
   }
 
   /**
-   * The helpers of the security schemes whose credentials a request carries. Without `__security`,
-   * every scheme's. With it, the first alternative, in listed order, whose client options are all
-   * set; `{}` picks none. A scheme the client does not have is never set.
+   * The helpers of the security schemes whose credentials a request carries, each with what the
+   * request asks of its scheme (`true`, or the scopes). Without `__security`, every scheme's, each
+   * `true`. With it, the first alternative, in listed order, whose client options are all set; `{}`
+   * picks none. A scheme the client does not have is never set.
    *
    * @throws {StainlexError} when no alternative's options are all set, naming the options that
    * would satisfy each, before anything is sent.
    */
-  #selectHelpers(opts: FinalRequestOptions): readonly string[] {
+  #selectHelpers(opts: FinalRequestOptions): ReadonlyMap<string, true | readonly string[]> {
     const schemes: Record<string, { helper: string; options: Record<string, boolean> } | undefined> = {
       apiKeyAuth: { helper: 'apiKeyAuth', options: { apiKey: this.apiKey !== null } },
       bearerAuth: { helper: 'bearerAuth', options: { bearerToken: this.bearerToken !== null } },
@@ -371,19 +372,24 @@ export class BaseStainlexClient {
     };
     const security = opts.__security;
     if (security === undefined) {
-      return Object.values(schemes).flatMap((scheme) => (scheme === undefined ? [] : [scheme.helper]));
+      return new Map(
+        Object.values(schemes).flatMap((scheme) =>
+          scheme === undefined ? [] : [[scheme.helper, true] as const],
+        ),
+      );
     }
     const choices: string[] = [];
     for (const alternative of [security].flat()) {
-      const keys = Object.keys(alternative);
-      const picked = keys.flatMap(
-        (key) => (Object.prototype.hasOwnProperty.call(schemes, key) ? schemes[key] : undefined) ?? [],
-      );
-      if (picked.length < keys.length) {
+      const entries = Object.entries(alternative);
+      const picked = entries.flatMap(([key, requirement]) => {
+        const scheme = Object.prototype.hasOwnProperty.call(schemes, key) ? schemes[key] : undefined;
+        return scheme === undefined ? [] : [{ ...scheme, requirement }];
+      });
+      if (picked.length < entries.length) {
         continue;
       }
       if (picked.every(({ options }) => Object.values(options).every(Boolean))) {
-        return picked.map(({ helper }) => helper);
+        return new Map(picked.map(({ helper, requirement }) => [helper, requirement] as const));
       }
       choices.push(picked.flatMap(({ options }) => Object.keys(options)).join(' and '));
     }

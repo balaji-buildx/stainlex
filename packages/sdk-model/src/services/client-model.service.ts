@@ -243,13 +243,17 @@ export class ClientModelService {
   }
 
   /**
-   * Describes each scheme the options name, once, in the order the options first name it.
+   * Describes each scheme the options name, once, in the order the options first name it, with the
+   * scopes the first root alternative that names it asks for.
    */
   private buildSecuritySchemes(
     options: readonly IClientOptionModel[],
     schemes: ReadonlyMap<string, IOpenApiSecurityScheme>,
     context: ISdkModelBuildContext,
   ): ISecuritySchemeModel[] {
+    const rootRequirements = (
+      this.parts.securitySchemeSourceService.resolveRootSecurity(context) ?? []
+    ).flat();
     const names = [...new Set(options.flatMap((option) => option.securitySchemeName ?? []))];
     return names.flatMap((name) => {
       const scheme = schemes.get(name);
@@ -257,6 +261,7 @@ export class ClientModelService {
       return kind.map((schemeKind) => ({
         ...schemeKind,
         specPointer: this.parts.specPointerService.format(['components', 'securitySchemes', name]),
+        rootScopes: rootRequirements.find(({ schemeName }) => schemeName === name)?.scopes ?? [],
         ...this.parts.securitySchemeAuthService.resolveAuth(
           name,
           scheme?.['x-stainless-auth'],
@@ -272,7 +277,9 @@ export class ClientModelService {
   private toSchemeKind(
     name: string,
     scheme: IOpenApiSecurityScheme,
-  ): Array<Omit<ISecuritySchemeModel, 'authKeyword' | 'isBase64Disabled' | 'specPointer'>> {
+  ): Array<
+    Omit<ISecuritySchemeModel, 'authKeyword' | 'isBase64Disabled' | 'specPointer' | 'rootScopes'>
+  > {
     const apiKeyLocation = parameterLocationByIn.get(scheme.in ?? '');
     if (scheme.type === 'apiKey' && scheme.name !== undefined && apiKeyLocation !== undefined) {
       return [

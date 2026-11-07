@@ -13,12 +13,14 @@ import { ClientFileService } from './services/client-file.service.js';
 import { ClientMemberShapeService } from './services/client-member-shape.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
 import type { ComposedTypeService } from './services/composed-type.service.js';
+import { CredentialReferenceService } from './services/credential-reference.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { NamingOverrideService } from './services/naming-override.service.js';
 import { NamingOverrideShapeService } from './services/naming-override-shape.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
+import { OAuthClientCredentialsService } from './services/oauth-client-credentials.service.js';
 import { OptionTransportService } from './services/option-transport.service.js';
 import { PageFieldService } from './services/page-field.service.js';
 import { PageNavigationService } from './services/page-navigation.service.js';
@@ -213,6 +215,7 @@ function createClientFileParts(
     resourceFileService,
   );
   const runtimeFilesService = new RuntimeFilesService();
+  const credentialReferenceService = new CredentialReferenceService(typeScriptNamingService);
   return {
     clientFileService,
     clientBaseTemplateService: new ClientBaseTemplateService(
@@ -220,7 +223,16 @@ function createClientFileParts(
         clientFileService,
         clientClassService,
         new ClientBaseUrlService(typeScriptNamingService),
-        new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
+        new ClientAuthHeaderService(
+          typeScriptNamingService,
+          sourceFileRendererService,
+          credentialReferenceService,
+          new OAuthClientCredentialsService(
+            typeScriptNamingService,
+            credentialReferenceService,
+            sourceFileRendererService,
+          ),
+        ),
         optionTransportService,
       ],
       runtimeFilesService,

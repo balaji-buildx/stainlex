@@ -516,31 +516,26 @@ describe('authentication in TypeScript (F11, F10)', () => {
     ]);
   });
 
-  it.each([
-    [
-      'an oauth2 client-credentials scheme',
-      [
+  it('unsupportedSecurityScheme is raised only for a cookie key', async () => {
+    const oAuthModel = await buildModel({
+      schemes: [
         '    OAuth:',
         '      type: oauth2',
         '      flows: { clientCredentials: { tokenUrl: https://auth.acme.example/token, scopes: {} } }',
       ],
-      [
+      options: [
         '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
         '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
       ],
-      [[UnwritableShapeKind.oauth2ClientCredentials, 'F11 (M2)']],
-    ],
-    [
-      'an apiKey scheme sent in a cookie',
-      ['    KeyAuth:', '      type: apiKey', '      in: cookie', '      name: session'],
-      [apiKeyOption],
-      [[UnwritableShapeKind.unsupportedSecurityScheme, 'F11 (phase 2)']],
-    ],
-  ])('lists %s until its target writes it', async (_label, schemes, options, expectedShapes) => {
-    const model = await buildModel({ schemes, options });
+    });
+    const cookieModel = await buildModel({
+      schemes: ['    KeyAuth:', '      type: apiKey', '      in: cookie', '      name: session'],
+      options: [apiKeyOption],
+    });
 
+    expect(typeScriptWriter.findUnwritableShapes(oAuthModel)).toEqual([]);
     expect(
-      typeScriptWriter.findUnwritableShapes(model).map(({ kind, owner }) => [kind, owner]),
-    ).toEqual(expectedShapes);
+      typeScriptWriter.findUnwritableShapes(cookieModel).map(({ kind, owner }) => [kind, owner]),
+    ).toEqual([[UnwritableShapeKind.unsupportedSecurityScheme, 'F11 (phase 2)']]);
   });
 });

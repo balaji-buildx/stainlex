@@ -443,25 +443,27 @@ describe('TypeScriptWriter', () => {
   });
 
   it('lists a security scheme it cannot write rather than dropping the credential', () => {
-    const oauth2Model: ISdkModel = {
+    const cookieKeyModel: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.oauth2,
-          tokenUrl: 'https://auth.acme.example/token',
+          kind: SecuritySchemeKind.apiKey,
+          apiKeyName: 'session',
+          apiKeyLocation: ParameterLocation.cookie,
         })),
       },
     };
 
-    expect(findShapes(oauth2Model)).toEqual([
+    expect(findShapes(cookieKeyModel)).toEqual([
       {
-        kind: UnwritableShapeKind.oauth2ClientCredentials,
+        kind: UnwritableShapeKind.unsupportedSecurityScheme,
         specPointer: '/components/securitySchemes/BearerAuth',
         configKeyPath: null,
-        owner: 'F11 (M2)',
-        description: 'security scheme BearerAuth: OAuth2 client credentials are not written yet',
+        owner: 'F11 (phase 2)',
+        description:
+          'security scheme BearerAuth: apiKey credentials in a cookie are not written yet',
       },
     ]);
   });
@@ -568,26 +570,29 @@ describe('TypeScriptWriter', () => {
   });
 
   it('refuses to write a model with an unwritable shape: an internal guard that exits 1', async () => {
-    const oauth2Model: ISdkModel = {
+    const cookieKeyModel: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.oauth2,
-          tokenUrl: 'https://auth.acme.example/token',
+          kind: SecuritySchemeKind.apiKey,
+          apiKeyName: 'session',
+          apiKeyLocation: ParameterLocation.cookie,
         })),
       },
     };
 
-    const writing = typeScriptWriter.write(oauth2Model, context);
+    const writing = typeScriptWriter.write(cookieKeyModel, context);
 
     await expect(writing).rejects.toMatchObject({
       code: 'unwritableSdkModel',
       exitCode: 1,
       target: 'typescript',
     });
-    await expect(writing).rejects.toThrow('security scheme BearerAuth: OAuth2 client credentials');
+    await expect(writing).rejects.toThrow(
+      'security scheme BearerAuth: apiKey credentials in a cookie',
+    );
   });
 
   it('lists nothing for two security schemes under per-endpoint security, which each method selects from (protocol task 43)', () => {

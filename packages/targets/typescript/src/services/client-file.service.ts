@@ -145,11 +145,15 @@ export class ClientFileService implements IClientBaseSlotWriter {
   /**
    * Writes the client's own imports, after the template's: the resources, `toBase64` when a basic
    * scheme encodes its credentials, `getPlatformHeaders` unless `omit_stainless_headers` drops the
-   * platform headers (F18 contract 10), and the types the client's own methods use.
+   * platform headers (F18 contract 10), `ClientCredentialsTokenManager` when an OAuth2 scheme has a
+   * token URL (protocol task 45), and the types the client's own methods use.
    */
   private renderClientImports(model: ISdkModel): string {
     const isBase64Written = model.client.securitySchemes.some(
       ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && !isBase64Disabled,
+    );
+    const isTokenManagerUsed = model.client.securitySchemes.some(
+      ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
     );
     const imports: ITypeScriptImport[] = [
       this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
@@ -163,6 +167,13 @@ export class ClientFileService implements IClientBaseSlotWriter {
               'getPlatformHeaders',
             ]),
           ]),
+      ...(isTokenManagerUsed
+        ? [
+            this.sourceFileRendererService.buildNamedImport('./internal/oauth', [
+              'ClientCredentialsTokenManager',
+            ]),
+          ]
+        : []),
       ...this.resourceFileService
         .buildClientMethodImports(model)
         .filter(({ moduleSpecifier }) => !runtimeModuleSpecifierPattern.test(moduleSpecifier)),

@@ -378,7 +378,7 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
 
   /** Reads the query template as it ships, before its slots are filled. */
   async function readQueryTemplate(): Promise<IOutputFile> {
-    const files = await new RuntimeFilesService().readRuntimeFiles('Acme');
+    const files = await new RuntimeFilesService().readRuntimeFiles('Acme', []);
     const template = files.find(({ path }) => path === queryTemplatePath);
     if (template === undefined) {
       throw new Error(`${queryTemplatePath} is not a runtime file`);

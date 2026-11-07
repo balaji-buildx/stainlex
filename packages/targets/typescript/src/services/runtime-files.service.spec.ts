@@ -1,12 +1,33 @@
+import { type ISecuritySchemeModel, SecuritySchemeKind } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { RuntimeFilesService } from './runtime-files.service.js';
+
+const bearerScheme: ISecuritySchemeModel = {
+  name: 'BearerAuth',
+  specPointer: '/components/securitySchemes/BearerAuth',
+  kind: SecuritySchemeKind.bearer,
+  apiKeyName: null,
+  apiKeyLocation: null,
+  tokenUrl: null,
+  rootScopes: [],
+  authKeyword: null,
+  isBase64Disabled: false,
+};
+
+const oAuthScheme: ISecuritySchemeModel = {
+  ...bearerScheme,
+  name: 'OAuth',
+  specPointer: '/components/securitySchemes/OAuth',
+  kind: SecuritySchemeKind.oauth2,
+  tokenUrl: 'https://auth.acme.example/token',
+};
 
 describe('RuntimeFilesService', () => {
   const runtimeFilesService = new RuntimeFilesService();
 
   it('ships core/pagination.ts in every SDK, and neither the template, the client stand-in nor a spec', async () => {
-    const paths = (await runtimeFilesService.readRuntimeFiles('Acme')).map(({ path }) => path);
+    const paths = (await runtimeFilesService.readRuntimeFiles('Acme', [])).map(({ path }) => path);
 
     expect(paths).toContain('src/core/pagination.ts');
     expect(paths).not.toContain('src/client-base.ts');
@@ -15,15 +36,32 @@ describe('RuntimeFilesService', () => {
     expect(paths).toEqual([...paths].sort());
   });
 
-  it('ships no internal/oauth.ts while no SDK writes OAuth2 client credentials (protocol task 45 adds it)', async () => {
-    const paths = (await runtimeFilesService.readRuntimeFiles('Acme')).map(({ path }) => path);
+  it('an SDK with no OAuth2 scheme ships no internal/oauth.ts', async () => {
+    const paths = (await runtimeFilesService.readRuntimeFiles('Acme', [bearerScheme])).map(
+      ({ path }) => path,
+    );
 
     expect(paths).toContain('src/internal/headers.ts');
     expect(paths).not.toContain('src/internal/oauth.ts');
   });
 
+  it('an SDK whose OAuth2 scheme has a tokenUrl ships internal/oauth.ts, renamed (task 45)', async () => {
+    const files = await runtimeFilesService.readRuntimeFiles('Acme', [bearerScheme, oAuthScheme]);
+    const oauth = files.find(({ path }) => path === 'src/internal/oauth.ts');
+
+    expect(oauth?.content).toContain("import type { BaseAcme } from '../client';");
+  });
+
+  it('an SDK whose OAuth2 scheme has no tokenUrl ships no internal/oauth.ts', async () => {
+    const files = await runtimeFilesService.readRuntimeFiles('Acme', [
+      { ...oAuthScheme, tokenUrl: null },
+    ]);
+
+    expect(files.map(({ path }) => path)).not.toContain('src/internal/oauth.ts');
+  });
+
   it('renames all three placeholders in every copied file', async () => {
-    const files = await runtimeFilesService.readRuntimeFiles('Acme');
+    const files = await runtimeFilesService.readRuntimeFiles('Acme', []);
     const contentOf = (path: string): string =>
       files.find((file) => file.path === path)?.content ?? '';
 

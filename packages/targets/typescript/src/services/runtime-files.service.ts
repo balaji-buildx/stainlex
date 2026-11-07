@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { type ISecuritySchemeModel, SecuritySchemeKind } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { runtimePlaceholders } from '../constants/runtime-placeholders.constant.js';
@@ -22,8 +23,9 @@ const clientStandInPath = 'client.d.ts';
 const clientBaseTemplatePath = 'client-base.ts';
 
 /**
- * The OAuth2 client-credentials token manager (F11 contract 6, protocol task 44). It is left behind
- * while no SDK writes an OAuth2 client-credentials scheme; protocol task 45 ships it with one.
+ * The OAuth2 client-credentials token manager (F11 contract 6, protocol task 44). It ships only in
+ * an SDK with an OAuth2 scheme that has a token URL (protocol task 45): every other SDK would carry
+ * it as dead code, and its `__security: {}` would move an older edition's output (Review Focus 4).
  */
 const oauthTokenManagerPath = 'internal/oauth.ts';
 
@@ -38,8 +40,8 @@ const runtimeSpecSuffix = '.spec.ts';
  * The runtime files are hand-written SDK code shaped like the reference SDK, so apart from the three
  * placeholder names they are copied byte for byte: `BaseStainlexClient` becomes `Base<Client>`, which
  * the runtime types its client as; `StainlexClient` becomes the client class; `StainlexError` becomes
- * the root error class (F16). The runtime's specs, its client stand-in, the client base template and,
- * until protocol task 45, the OAuth2 token manager are left behind. `core/pagination.ts` ships in
+ * the root error class (F16). The runtime's specs, its client stand-in and the client base template
+ * are left behind, and so is the OAuth2 token manager unless a scheme has a token URL. `core/pagination.ts` ships in
  * every SDK, paginated or not, as the reference's does, because the client base's `getAPIList` and
  * `requestAPIList` use it (N1).
  */
@@ -53,11 +55,21 @@ export class RuntimeFilesService {
    * Reads every runtime file that ships, renamed for one SDK.
    *
    * @param clientClassName - the SDK's client class, for example `Acme`.
+   * @param securitySchemes - the client's security schemes: an OAuth2 one with a token URL ships
+   *   `internal/oauth.ts`.
    * @returns the files at `src/<path inside runtime/src>`, sorted by path so output order never
    *   depends on the file system (P3).
    */
-  async readRuntimeFiles(clientClassName: string): Promise<IOutputFile[]> {
-    const relativePaths = (await this.listShippedPaths()).sort();
+  async readRuntimeFiles(
+    clientClassName: string,
+    securitySchemes: readonly ISecuritySchemeModel[],
+  ): Promise<IOutputFile[]> {
+    const isTokenManagerShipped = securitySchemes.some(
+      ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
+    );
+    const relativePaths = (await this.listShippedPaths())
+      .filter((path) => isTokenManagerShipped || path !== oauthTokenManagerPath)
+      .sort();
     return Promise.all(
       relativePaths.map(async (relativePath) => {
         const content = await readFile(join(this.runtimeSourceDirectory, relativePath), 'utf8');
@@ -114,7 +126,6 @@ export class RuntimeFilesService {
         (path) =>
           path !== clientStandInPath &&
           path !== clientBaseTemplatePath &&
-          path !== oauthTokenManagerPath &&
           !path.endsWith(runtimeSpecSuffix),
       );
   }

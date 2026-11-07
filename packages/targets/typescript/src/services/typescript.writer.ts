@@ -126,7 +126,7 @@ export class TypeScriptWriter implements ITargetWriter {
     const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
     const [clientBaseTemplate, runtimeTemplates] = await Promise.all([
       runtimeFilesService.readClientBaseTemplate(),
-      runtimeFilesService.readRuntimeFiles(model.client.className),
+      runtimeFilesService.readRuntimeFiles(model.client.className, model.client.securitySchemes),
     ]);
     const runtimeFiles = this.parts.clientBaseTemplateService.fillQueryFormat(
       model.querySettings,

@@ -345,4 +345,15 @@ describe('the OAuth2 token replay after a 401 (F11 contract 6)', () => {
 
     expect(await server.tokenRequests[0]?.text()).toBe('grant_type=client_credentials&scope=read');
   });
+
+  it('the scopes come from the alternative #selectHelpers picks, not an earlier one it skips (task 45)', async () => {
+    const server = routeServer();
+
+    await buildClient(server.fetch).get('/x', {
+      __security: [{ apiKeyAuth: true, oAuth: ['admin'] }, { oAuth: ['read'] }],
+    });
+
+    expect(await server.tokenRequests[0]?.text()).toBe('grant_type=client_credentials&scope=read');
+    expect(server.apiRequests[0]?.headers.get('x-api-key')).toBeNull();
+  });
 });

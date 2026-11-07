@@ -1,7 +1,8 @@
 /**
  * The fixed part of the `#selectHelpers` member `ClientAuthHeaderService` writes, after its table
- * of schemes: the first satisfiable alternative, or the pre-send error (protocol task 42; the
- * selection order and the wording are UNCONFIRMED, D38). `buildSelectHelpersMember` adds the error,
+ * of schemes: the first satisfiable alternative, each picked helper with what the alternative asks
+ * of its scheme (protocol task 45, so an OAuth2 helper reads its scopes from the alternative picked),
+ * or the pre-send error (protocol task 42; the selection order and the wording are UNCONFIRMED, D38). `buildSelectHelpersMember` adds the error,
  * which names the client's error class.
  *
  * @remarks
@@ -12,17 +13,20 @@
 export const selectHelpersBody = [
   'const security = opts.__security;',
   'if (security === undefined) {',
-  'return Object.values(schemes).flatMap((scheme) => (scheme === undefined ? [] : [scheme.helper]));',
+  'return new Map(Object.values(schemes).flatMap((scheme) => scheme === undefined ? [] : [[scheme.helper, true] as const]));',
   '}',
   'const choices: string[] = [];',
   'for (const alternative of [security].flat()) {',
-  'const keys = Object.keys(alternative);',
-  'const picked = keys.flatMap((key) => (Object.prototype.hasOwnProperty.call(schemes, key) ? schemes[key] : undefined) ?? []);',
-  'if (picked.length < keys.length) {',
+  'const entries = Object.entries(alternative);',
+  'const picked = entries.flatMap(([key, requirement]) => {',
+  'const scheme = Object.prototype.hasOwnProperty.call(schemes, key) ? schemes[key] : undefined;',
+  'return scheme === undefined ? [] : [{ ...scheme, requirement }];',
+  '});',
+  'if (picked.length < entries.length) {',
   'continue;',
   '}',
   'if (picked.every(({ options }) => Object.values(options).every(Boolean))) {',
-  'return picked.map(({ helper }) => helper);',
+  'return new Map(picked.map(({ helper, requirement }) => [helper, requirement] as const));',
   '}',
   "choices.push(picked.flatMap(({ options }) => Object.keys(options)).join(' and '));",
   '}',

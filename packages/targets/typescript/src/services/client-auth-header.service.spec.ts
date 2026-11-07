@@ -17,6 +17,8 @@ import { describe, expect, it } from 'vitest';
 
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { ClientAuthHeaderService } from './client-auth-header.service.js';
+import { CredentialReferenceService } from './credential-reference.service.js';
+import { OAuthClientCredentialsService } from './oauth-client-credentials.service.js';
 import { SourceFileRendererService } from './source-file-renderer.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -32,6 +34,7 @@ const bearerScheme: ISecuritySchemeModel = {
   authKeyword: null,
   isBase64Disabled: false,
   tokenUrl: null,
+  rootScopes: [],
 };
 
 const tokenOption: IClientOptionModel = {
@@ -63,6 +66,31 @@ const nullableKeyOption: IClientOptionModel = {
   environmentVariable: 'ACME_API_KEY',
   securitySchemeName: 'ApiKeyAuth',
   isRequired: false,
+};
+
+const oAuthScheme: ISecuritySchemeModel = {
+  ...bearerScheme,
+  name: 'OAuth',
+  specPointer: '#/components/securitySchemes/OAuth',
+  kind: SecuritySchemeKind.oauth2,
+  tokenUrl: 'https://auth.acme.example/token',
+  rootScopes: ['read'],
+};
+
+const clientIdOption: IClientOptionModel = {
+  ...tokenOption,
+  name: 'client_id',
+  environmentVariable: 'ACME_CLIENT_ID',
+  securitySchemeName: 'OAuth',
+  credentialRole: CredentialRole.clientId,
+  isRequired: false,
+};
+
+const clientSecretOption: IClientOptionModel = {
+  ...clientIdOption,
+  name: 'client_secret',
+  environmentVariable: 'ACME_CLIENT_SECRET',
+  credentialRole: CredentialRole.clientSecret,
 };
 
 /** Builds an SDK model whose client has the schemes and options given, and nothing else. */
@@ -103,9 +131,18 @@ function buildModel(
 }
 
 describe('ClientAuthHeaderService', () => {
+  const sourceFileRendererService = new SourceFileRendererService();
+  const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
+  const credentialReferenceService = new CredentialReferenceService(typeScriptNamingService);
   const service = new ClientAuthHeaderService(
-    new TypeScriptNamingService(new ModelNamingService()),
-    new SourceFileRendererService(),
+    typeScriptNamingService,
+    sourceFileRendererService,
+    credentialReferenceService,
+    new OAuthClientCredentialsService(
+      typeScriptNamingService,
+      credentialReferenceService,
+      sourceFileRendererService,
+    ),
   );
 
   it('fills authMembers with validateHeaders, authHeaders and a protected async helper per scheme', () => {
@@ -151,10 +188,10 @@ describe('ClientAuthHeaderService', () => {
     const members = service.renderAuthMembers(client, casing);
 
     expect(members).toContain(
-      "const helpers = this.#selectHelpers(opts);\nreturn buildHeaders([helpers.includes('bearerAuth') ? await this.bearerAuth(opts) : undefined]);",
+      "const helpers = this.#selectHelpers(opts);\nreturn buildHeaders([helpers.has('bearerAuth') ? await this.bearerAuth(opts) : undefined]);",
     );
     expect(members).toContain(
-      "return { ...(helpers.includes('apiKeyAuth') && this.apiKey !== null ? { api_key: this.apiKey } : {}) };",
+      "return { ...(helpers.has('apiKeyAuth') && this.apiKey !== null ? { api_key: this.apiKey } : {}) };",
     );
     expect(members).toContain(
       "bearerAuth: { helper: 'bearerAuth', options: { token: true } },\napiKeyAuth: { helper: 'apiKeyAuth', options: { apiKey: this.apiKey !== null } },",
@@ -172,5 +209,70 @@ describe('ClientAuthHeaderService', () => {
 
     expect(members).not.toContain('#selectHelpers');
     expect(members).not.toContain('authQuery');
+  });
+
+  it('fills authFields, authReplay and the OAuth2 helper of a client-credentials scheme, with the root scopes as a constant (task 45)', () => {
+    const [fill, , fieldsFill, replayFill] = service.listSlotFills(
+      buildModel([bearerScheme, oAuthScheme], [tokenOption, clientIdOption, clientSecretOption]),
+    );
+
+    expect(fieldsFill?.slot).toBe(ClientBaseSlot.authFields);
+    expect(fieldsFill?.code).toContain(
+      '#tokenInvalidators = new WeakMap<FinalRequestOptions, () => void>();',
+    );
+    expect(fieldsFill?.code).toContain('#replayedCalls = new WeakSet<FinalRequestOptions>();');
+    expect(fieldsFill?.code).toContain(
+      '#oAuthTokens = new ClientCredentialsTokenManager(this, () =>\nthis.clientID === null || this.clientSecret === null ? null : { tokenURL: "https://auth.acme.example/token", clientID: this.clientID, clientSecret: this.clientSecret },\n);',
+    );
+    expect(replayFill).toEqual({
+      slot: ClientBaseSlot.authReplay,
+      code: 'if (response.status === 401) {\nconst replayed = await this.replayWithFreshToken(options, retriesLeft, response);\nif (replayed !== undefined) {\nreturn replayed;\n}\n}',
+    });
+    expect(fill?.code).toContain(
+      'protected async oAuth(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {\nif (this.clientID === null || this.clientSecret === null) {\nreturn undefined;\n}\nconst token = await this.#oAuthTokens.getToken(["read"]);',
+    );
+    expect(fill?.code).toContain(`return buildHeaders([{ Authorization: \`Bearer \${token}\` }]);`);
+    expect(fill?.code).toContain('private async replayWithFreshToken(');
+  });
+
+  it('routes an older-edition OAuth2 client through #selectHelpers, so a token request with __security: {} sends no other credential (task 44 concern 2)', () => {
+    const members = service.renderAuthMembers(
+      buildModel([bearerScheme, oAuthScheme], [tokenOption, clientIdOption, clientSecretOption])
+        .client,
+      casing,
+    );
+
+    expect(members).toContain(
+      "const helpers = this.#selectHelpers(opts);\nreturn buildHeaders([helpers.has('bearerAuth') ? await this.bearerAuth(opts) : undefined, helpers.has('oAuth') ? await this.oAuth(opts) : undefined]);",
+    );
+    expect(members).toContain(
+      "oAuth: { helper: 'oAuth', options: { clientID: this.clientID !== null, clientSecret: this.clientSecret !== null } },",
+    );
+  });
+
+  it('checks no required client credential for null, in the helper or the token manager (task 45)', () => {
+    const required = [
+      { ...clientIdOption, isRequired: true },
+      { ...clientSecretOption, isRequired: true },
+    ];
+    const [fill, , fieldsFill] = service.listSlotFills(buildModel([oAuthScheme], required));
+
+    expect(fieldsFill?.code).toContain(
+      '#oAuthTokens = new ClientCredentialsTokenManager(this, () => ({ tokenURL: "https://auth.acme.example/token", clientID: this.clientID, clientSecret: this.clientSecret }));',
+    );
+    expect(fill?.code).not.toContain('=== null');
+  });
+
+  it('reads the OAuth2 scopes from the alternative #selectHelpers picks under per-endpoint security (task 45)', () => {
+    const client = {
+      ...buildModel([oAuthScheme], [clientIdOption, clientSecretOption]).client,
+      isPerEndpointSecurity: true,
+    };
+
+    const members = service.renderAuthMembers(client, casing);
+
+    expect(members).toContain(
+      "const requirement = opts.__security === undefined ? [\"read\"] : this.#selectHelpers(opts).get('oAuth');\nconst token = await this.#oAuthTokens.getToken(typeof requirement === 'object' ? requirement : []);",
+    );
   });
 });
