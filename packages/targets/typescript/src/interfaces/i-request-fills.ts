@@ -11,8 +11,8 @@ export interface IRequestFills {
   /** The local of the positional argument holding a body sent whole, or `null` when there is none. */
   wholeBodyLocal: string | null;
   /**
-   * Whether the body travels form-urlencoded, so it is sent as `URLSearchParams` built with the
-   * runtime's `stringifyQuery` rather than as JSON (F15).
+   * Whether the body travels form-urlencoded, so it is sent as the string the runtime's
+   * `stringifyQuery` builds rather than as JSON (F15).
    */
   isFormBody: boolean;
   /** Whether a params argument sent as the body may be `null`, because the caller need not pass it. */

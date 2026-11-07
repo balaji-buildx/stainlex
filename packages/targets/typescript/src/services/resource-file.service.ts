@@ -14,7 +14,7 @@ import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-fi
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
 import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
-import { isFileSent } from '../constants/upload-writing.constant.js';
+import { isFileArgumentSent, isFileSent } from '../constants/upload-writing.constant.js';
 
 /** The client file, which imports the types of the methods that sit on the client. */
 const clientFilePath = 'src/client.ts';
@@ -75,7 +75,7 @@ export class ResourceFileService {
         this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
         ...this.buildHeaderImports(filePath, methods),
         this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
-        ...this.buildUploadImports(filePath, methods),
+        ...this.buildUploadImports(filePath, methods, isFileSent(methods)),
         ...this.buildPageImports(filePath, methods, model),
         ...children.map((child) =>
           this.parts.sourceFileRendererService.buildNamespaceImport(
@@ -186,7 +186,7 @@ export class ResourceFileService {
     const typeNames = this.parts.resourceTypeDeclarationService.listMethodTypeNames(methods, model);
     return [
       ...this.buildHeaderImports(clientFilePath, methods),
-      ...this.buildUploadImports(clientFilePath, methods),
+      ...this.buildUploadImports(clientFilePath, methods, isFileArgumentSent(methods)),
       ...this.buildPageImports(clientFilePath, methods, model),
       ...(typeNames.length === 0
         ? []
@@ -256,18 +256,26 @@ export class ResourceFileService {
   }
 
   /**
-   * Imports what the file's methods need to send a non-JSON body (F15): `Uploadable` when a
-   * parameter holds a file, `multipartFormRequestOptions` for a multipart body, and `stringifyQuery`
-   * with the SDK's `queryFormat` for a form-urlencoded body; none otherwise.
+   * Imports what the file's methods need to send a non-JSON body (F15): `Uploadable` when the file
+   * names it, `multipartFormRequestOptions` for a multipart body, and `stringifyQuery` with the SDK's
+   * `queryFormat` for a form-urlencoded body; none otherwise.
+   *
+   * @param fromPath - the importing file.
+   * @param methods - the file's written methods.
+   * @param isUploadableNamed - whether the file writes a file type: any file parameter for a resource
+   *   file, which declares its params types too (`isFileSent`); only a positional one for
+   *   `src/client.ts`, whose params types live in `top-level.ts` (`isFileArgumentSent`).
+   * @returns the import statements.
    */
   private buildUploadImports(
     fromPath: string,
     methods: readonly IMethodModel[],
+    isUploadableNamed: boolean,
   ): ITypeScriptImport[] {
     const isEncodedAs = (encoding: RequestEncoding): boolean =>
       methods.some(({ requestEncoding }) => requestEncoding === encoding);
     return [
-      ...(isFileSent(methods) ? [this.importUploadable(fromPath)] : []),
+      ...(isUploadableNamed ? [this.importUploadable(fromPath)] : []),
       ...(isEncodedAs(RequestEncoding.multipart)
         ? [this.importFrom(fromPath, 'src/internal/uploads.ts', ['multipartFormRequestOptions'])]
         : []),

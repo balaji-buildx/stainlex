@@ -1,5 +1,6 @@
 import {
   type IMethodModel,
+  isPositionalArgument,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -61,3 +62,19 @@ export const holdsFile = (type: TypeReference): boolean =>
  */
 export const isFileSent = (methods: readonly IMethodModel[]): boolean =>
   methods.some((method) => method.parameters.some((parameter) => holdsFile(parameter.type)));
+
+/**
+ * Tells whether any of some methods takes a positional argument that holds a file, so a file that
+ * writes only their signatures, not their params types, names `Uploadable` (F15). `src/client.ts` is
+ * such a file: a `$client` method's params type lives in `top-level.ts`, so a file inside the params
+ * is typed there, and only a positional file, such as a binary body, is typed in the signature.
+ *
+ * @param methods - the methods.
+ * @returns `true` when one does.
+ */
+export const isFileArgumentSent = (methods: readonly IMethodModel[]): boolean =>
+  methods.some((method) =>
+    method.parameters.some(
+      (parameter) => isPositionalArgument(parameter) && holdsFile(parameter.type),
+    ),
+  );

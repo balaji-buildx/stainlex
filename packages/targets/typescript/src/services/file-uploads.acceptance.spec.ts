@@ -103,6 +103,11 @@ paths:
           multipart/form-data:
             schema: { type: object, required: [image], properties: { image: { type: string, format: binary } } }
       responses: { '204': { description: ok } }
+    put:
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses: { '204': { description: ok } }
   /files/search:
     post:
       parameters:
@@ -139,13 +144,20 @@ const uploadsMethods = [
   '      submit_form: post /forms',
 ];
 
+/** The `$client` methods every build binds unless a test names its own. */
+const clientMethods = ['      upload_avatar: post /avatar'];
+
 /**
  * Builds the upload fixture's SDK model through the real pipeline.
  *
  * @param extraConfigLines - lines appended to the config, ending without a newline; none by default.
+ * @param boundClientMethods - the `$client` method lines; `clientMethods` by default.
  * @returns the SDK model.
  */
-async function buildModel(extraConfigLines: readonly string[] = []): Promise<ISdkModel> {
+async function buildModel(
+  extraConfigLines: readonly string[] = [],
+  boundClientMethods: readonly string[] = clientMethods,
+): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
@@ -163,7 +175,7 @@ async function buildModel(extraConfigLines: readonly string[] = []): Promise<ISd
       'resources:',
       '  $client:',
       '    methods:',
-      '      upload_avatar: post /avatar',
+      ...boundClientMethods,
       '  files:',
       '    methods:',
       ...uploadsMethods,
@@ -223,13 +235,12 @@ function squash(text: string): string {
 }
 
 /**
- * Builds the SDK as CommonJS with tsc, as a consumer's bundler or `require` loads it, and reads what
- * a CommonJS `import()` of its root index finds, in a separate Node process.
+ * Builds the SDK as CommonJS with tsc, as a consumer's bundler or `require` loads it.
  *
  * @param files - the writer's output.
- * @returns the `typeof` of the root index's `toFile` export.
+ * @returns the file URL of the built root index, `dist/index.js`.
  */
-function readCommonJsToFile(files: readonly IOutputFile[]): string {
+function buildCommonJs(files: readonly IOutputFile[]): string {
   const directory = mkdtempSync(join(temporaryDirectory, 'cjs-'));
   for (const file of files.filter(({ path }) => path.startsWith('src/'))) {
     const target = join(directory, file.path);
@@ -264,13 +275,23 @@ function readCommonJsToFile(files: readonly IOutputFile[]): string {
   if (compile.status !== 0) {
     throw new Error(`the CommonJS build failed: ${compile.stdout}${compile.stderr}`);
   }
-  const indexUrl = pathToFileURL(join(directory, 'dist/index.js')).href;
+  return pathToFileURL(join(directory, 'dist/index.js')).href;
+}
+
+/**
+ * Runs an ES module script in a separate Node process with the built SDK imported as `sdk`.
+ *
+ * @param indexUrl - the file URL of the built root index.
+ * @param script - the script, which may `await` and writes what it reads to stdout.
+ * @returns what the process wrote, stdout then stderr.
+ */
+function runWithSdk(indexUrl: string, script: string): string {
   const probe = spawnSync(
     process.execPath,
     [
       '--input-type=module',
       '-e',
-      `const sdk = await import(${JSON.stringify(indexUrl)}); process.stdout.write(typeof sdk.toFile);`,
+      `const sdk = await import(${JSON.stringify(indexUrl)}); ${script}`,
     ],
     { encoding: 'utf8' },
   );
@@ -334,11 +355,11 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     );
   });
 
-  it('a form-urlencoded body is sent as URLSearchParams built with stringifyQuery', async () => {
+  it('a form-urlencoded body is sent as the stringifyQuery string, as the reference SDK sends it', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const resource = squash(contentOf(files, 'src/resources/files.ts'));
 
-    expect(resource).toContain('body: new URLSearchParams(stringifyQuery(body, queryFormat))');
+    expect(resource).toContain('body: stringifyQuery(body, queryFormat)');
     expect(resource).toContain(
       "buildHeaders([{ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers])",
     );
@@ -427,7 +448,41 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     expect(contentOf(files, 'src/index.ts')).toContain(
       "export { type Uploadable, toFile } from './core/uploads';",
     );
-    expect(readCommonJsToFile(files)).toBe('function');
+    expect(runWithSdk(buildCommonJs(files), 'process.stdout.write(typeof sdk.toFile);')).toBe(
+      'function',
+    );
+  });
+
+  it('a form-urlencoded body goes on the wire with a space as %20, as the reference SDK sends it', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const script = [
+      'let sent;',
+      'const fetch = async (url, init) => {',
+      "  sent = new Headers(init.headers).get('content-type') + ' ' + init.body;",
+      '  return new Response(null, { status: 204 });',
+      '};',
+      'const Client = sdk.default.default ?? sdk.default;',
+      "const client = new Client({ token: 't', fetch, maxRetries: 0 });",
+      "await client.files.submitForm({ name: 'a b~', count: 2 });",
+      'process.stdout.write(sent);',
+    ].join(' ');
+
+    expect(runWithSdk(buildCommonJs(files), script)).toBe(
+      'application/x-www-form-urlencoded name=a%20b~&count=2',
+    );
+  });
+
+  it('a $client method with a positional file imports Uploadable into client.ts, and compiles', async () => {
+    const model = await buildModel([], [...clientMethods, '      replace_avatar: put /avatar']);
+    const files = await typeScriptWriter.write(model, context);
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "import { type Uploadable } from './core/uploads';",
+    );
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('the acme upload fixture compiles under the SDK flags, its tests and a $client upload included', async () => {
@@ -435,6 +490,11 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
 
     expect(squash(contentOf(files, 'src/client.ts'))).toContain(
       'multipartFormRequestOptions({ body, ...options }, this)',
+    );
+    // `upload_avatar`'s file sits inside its params, whose type is in `top-level.ts`.
+    expect(contentOf(files, 'src/client.ts')).not.toContain('type Uploadable');
+    expect(contentOf(files, 'src/resources/top-level.ts')).toContain(
+      "import { type Uploadable } from '../core/uploads';",
     );
     expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
       status: 0,

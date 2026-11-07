@@ -271,9 +271,11 @@ export class RequestEntryService {
 
   /**
    * Writes the `body` option, as `renderEntry` does, except that a form-urlencoded body is sent as
-   * `URLSearchParams` built with the runtime's `stringifyQuery` and the SDK's query format, the
-   * query rules F15 names for a form (M2a X3 passthrough; how Stainless encodes a form is
-   * UNCONFIRMED). A params argument the caller may leave `null` is read as `body ?? {}`.
+   * the string the runtime's `stringifyQuery` builds with the SDK's query format, the query rules F15
+   * names for a form (M2a X3 passthrough; how Stainless encodes a form is UNCONFIRMED). The string
+   * goes on the wire as it is, because the call sets a `Content-Type`, so a space is `%20`, as the
+   * reference SDK sends its `stringifyQuery` string (AN-M2b 8). A params argument the caller may
+   * leave `null` is read as `body ?? {}`.
    *
    * @param base - the expression of the object the caller's fields are in, or `null` when none is.
    * @param fills - the entries the SDK adds to the body, and how the body is encoded.
@@ -290,7 +292,7 @@ export class RequestEntryService {
       return this.renderEntry(bodyArgument, base, fills.body);
     }
     const source = isNullable && value === base ? `${value} ?? {}` : value;
-    return [`${bodyArgument}: new URLSearchParams(stringifyQuery(${source}, queryFormat))`];
+    return [`${bodyArgument}: stringifyQuery(${source}, queryFormat)`];
   }
 
   /**
