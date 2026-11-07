@@ -53,7 +53,8 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.webSocketEventShape]: 'F14 (M2)',
   [UnwritableShapeKind.webSocketTypeNameClash]: 'F14 (M2)',
   [UnwritableShapeKind.streamingMethod]: 'F14 (M2)',
-  [UnwritableShapeKind.webhookUnwrapMethod]: 'F17 (M2)',
+  [UnwritableShapeKind.webhookKeyOptionType]: 'F17 (M2)',
+  [UnwritableShapeKind.webhookEventTypeNameClash]: 'F17 (M2)',
 };
 
 /**

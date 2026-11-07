@@ -153,6 +153,14 @@ export enum UnwritableShapeKind {
    * method is never written as a plain JSON method in the meantime (P1).
    */
   streamingMethod = 'streamingMethod',
-  /** A `type: webhook_unwrap` method (F17), written from task 80. */
-  webhookUnwrapMethod = 'webhookUnwrapMethod',
+  /**
+   * A webhook-unwrap method (F17) whose key option is not a string: `standardwebhooks` builds its
+   * verifier from a string key.
+   */
+  webhookKeyOptionType = 'webhookKeyOptionType',
+  /**
+   * A webhook-unwrap method (F17) whose event type name another written type already has, which
+   * would declare or export one name twice.
+   */
+  webhookEventTypeNameClash = 'webhookEventTypeNameClash',
 }

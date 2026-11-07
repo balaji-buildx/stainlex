@@ -164,6 +164,7 @@ describe('WebhookUnwrapMethodService', () => {
       deprecation: null,
       excludedTargets: [],
       configKeyPath: 'resources.webhooks.methods.unwrap',
+      eventSpecPointers: ['/webhooks/cardCreated/post'],
     });
   });
 
@@ -521,5 +522,33 @@ describe('WebhookUnwrapMethodService', () => {
     );
 
     await expect(build).rejects.toBeInstanceOf(PipelineStoppedException);
+  });
+
+  it('an unhonoured extension inside an unwrapped webhook body is judged as written, not a Note (task 80)', async () => {
+    const build = await buildInlineSdkModel(
+      toSpecYaml([
+        'webhooks:',
+        '  cardTagged:',
+        '    post:',
+        '      requestBody:',
+        '        content:',
+        '          application/json:',
+        '            schema:',
+        '              type: object',
+        '              properties:',
+        '                type: { type: string, const: card.tagged }',
+        '              x-stainless-param: false',
+      ]),
+      toConfigYaml(['      unwrap:', '        type: webhook_unwrap']),
+    );
+
+    expect(findWebhookMethod(build, 'unwrap').eventSpecPointers).toEqual([
+      '/webhooks/cardTagged/post',
+    ]);
+    expect(
+      build.diagnostics
+        .filter(({ location }) => location.spec?.jsonPointer.includes('x-stainless-param') === true)
+        .map(({ code, severity }) => `${code} ${severity}`),
+    ).toEqual(['Config/NotYetHonoured error']);
   });
 });

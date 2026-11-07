@@ -23,6 +23,7 @@ const noDeclaredModels: IExtensionScanContext = {
   generatedTargets: ['typescript'],
   writtenEndpoints: [],
   writtenModelReferences: [],
+  writtenWebhookOperations: [],
   reportedSchemaFindings: new Set(),
 };
 

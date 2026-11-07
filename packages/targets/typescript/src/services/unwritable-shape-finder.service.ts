@@ -28,7 +28,8 @@ import type { IUnwritableShapeFinderParts } from '../interfaces/i-unwritable-sha
  * Walks exactly what `TypeScriptWriter.write` writes: the package, the client, the resource layout,
  * every written method with its parameter and response types, every written model, the models
  * those types use, and the README examples; and each written resource's websocket method, its path
- * and its event and query types (F14). Each check lives beside the code that writes the
+ * and its event and query types (F14), and its webhook-unwrap methods' key options and event
+ * unions (F17). Each check lives beside the code that writes the
  * shape (`list…Shapes` on the client, layout, method and type writers), so writing and refusing
  * read one rule.
  */
@@ -67,10 +68,17 @@ export class UnwritableShapeFinderService {
       ...clientShapeService.listClientShapes(model),
       ...resourceLayoutService.listLayoutShapes(locations, model),
       ...this.listWebSocketShapes(locations, model),
+      ...this.parts.webhookMethodService.listWebhookShapes(locations, model),
       ...methods.flatMap(({ shapes }) => shapes),
       ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
       ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
-      ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(locations, model),
+      ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(
+        locations,
+        model,
+        locations.flatMap((location) =>
+          this.parts.methodOwnedTypeService.listMethodOwnedModelNames(location, model),
+        ),
+      ),
     ];
     return {
       shapes: keepFirst(shapes, ({ kind, specPointer, description }) =>
@@ -115,19 +123,19 @@ export class UnwritableShapeFinderService {
     locations: readonly IResourceLocation[],
     model: ISdkModel,
   ): IUnwritableShape[] {
-    const { resourceTypeDeclarationService, typePositionService, typeShapeService } = this.parts;
+    const { methodOwnedTypeService, typePositionService, typeShapeService } = this.parts;
     return [
       ...this.parts.webSocketFileService.listWebSocketShapes(locations, model),
       ...locations.flatMap((location) =>
-        resourceTypeDeclarationService
-          .listWebSocketTypes(location, model)
-          .flatMap(({ name, type, position, configKeyPath }) =>
+        methodOwnedTypeService
+          .listMethodOwnedTypes(location, model)
+          .flatMap(({ name, type, position, declaredKind, configKeyPath }) =>
             typeShapeService.listDeclaredTypeShapes(
               {
                 name,
                 type,
-                subject: `websocket type ${name}`,
-                declaredKind: 'websocket type',
+                subject: `${declaredKind} ${name}`,
+                declaredKind,
                 specPointer: null,
                 configKeyPath,
               },

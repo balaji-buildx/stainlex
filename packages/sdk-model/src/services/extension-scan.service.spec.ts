@@ -142,6 +142,7 @@ async function scan(
       ...(options.targets ?? typescriptOnly),
       writtenEndpoints,
       writtenModelReferences: writtenModels.map((name) => `#/components/schemas/${name}`),
+      writtenWebhookOperations: [],
       reportedSchemaFindings: new Set(),
     },
     collector,

@@ -9,13 +9,11 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
-import { findWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
-import type { IWebSocketType } from '../interfaces/i-web-socket-type.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypePositionService } from './type-position.service.js';
@@ -37,9 +35,7 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * file imports the params model there; a declared model, a response type and a nested response type
  * name the models their spec names (F7, F21).
  *
- * A resource with a written websocket method also declares its event unions and its handshake query
- * (F14), each as a response type is declared: the client's events and the query in the request
- * position, the server's events in the response position.
+ * The types of a resource's websocket and webhook-unwrap methods are `MethodOwnedTypeService`'s.
  */
 export class ResourceTypeDeclarationService {
   /**
@@ -134,87 +130,27 @@ export class ResourceTypeDeclarationService {
   }
 
   /**
-   * Lists the types a resource's websocket method needs declared: its two event unions, then its
-   * handshake query when it has one.
+   * Lists the names the SDK's HTTP-side types have: every written model's, and every inferred type
+   * name of the written methods (their response and params types and page aliases). A websocket or
+   * webhook type name must not repeat one of them.
    *
-   * @param location - a written resource.
-   * @param model - the SDK model, whose casing names the types.
-   * @returns the types in declaration order; none when the resource has no written websocket
-   *   method.
+   * @param locations - every written resource.
+   * @param model - the SDK model.
+   * @returns the names, possibly repeated.
    */
-  listWebSocketTypes(location: IResourceLocation, model: ISdkModel): IWebSocketType[] {
-    const method = findWrittenWebSocketMethod(location.resource);
-    if (method === null) {
-      return [];
-    }
-    const { clientEventTypeName, serverEventTypeName, queryTypeName } =
-      this.typeScriptNamingService.toWebSocketNames(location.className, method, model.casing);
-    const { configKeyPath } = method;
-    return [
-      {
-        name: clientEventTypeName,
-        type: method.clientEvent,
-        position: TypePosition.request,
-        configKeyPath,
-      },
-      {
-        name: serverEventTypeName,
-        type: method.serverEvent,
-        position: TypePosition.response,
-        configKeyPath,
-      },
-      ...(method.query === null || queryTypeName === null
-        ? []
-        : [
-            {
-              name: queryTypeName,
-              type: method.query,
-              position: TypePosition.request,
-              configKeyPath,
-            },
-          ]),
+  listWrittenTypeNames(locations: readonly IResourceLocation[], model: ISdkModel): string[] {
+    const methodLists = [
+      model.client.methods,
+      ...locations.map(({ resource }) => resource.methods),
     ];
-  }
-
-  /**
-   * Declares a resource's websocket types, each with its nested types, as a response type is
-   * declared: an interface for a plain object, else a type alias.
-   *
-   * @param location - a written resource.
-   * @param model - the SDK model.
-   * @returns the declarations; none when the resource has no written websocket method.
-   */
-  buildWebSocketTypeDeclarations(
-    location: IResourceLocation,
-    model: ISdkModel,
-  ): ITypeScriptDeclaration[] {
-    return this.listWebSocketTypes(location, model).flatMap(({ name, type, position }) => {
-      const scope = this.typePositionService.buildScope(position, model.models);
-      return [
-        this.typeDeclarationService.buildResponseDeclaration(name, type, scope),
-        ...this.typeDeclarationService.buildNestedNamespaces(
-          name,
-          this.typeDeclarationService.toResponseHolders(type, null),
-          scope,
-        ),
-      ];
-    });
-  }
-
-  /**
-   * Lists the declared models a resource's websocket types use.
-   *
-   * @param location - a written resource.
-   * @param model - the SDK model.
-   * @returns the model names, with repeats, in use order.
-   */
-  listWebSocketModelNames(location: IResourceLocation, model: ISdkModel): string[] {
-    return this.listWebSocketTypes(location, model).flatMap(({ type, position }) =>
-      this.typePositionService.listModelNames(
-        type,
-        this.typePositionService.buildScope(position, model.models),
+    return [
+      ...model.models
+        .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
+        .map(({ name }) => name),
+      ...methodLists.flatMap((methods) =>
+        this.listMethodTypeNames(this.resourceLayoutService.listWrittenMethods(methods), model),
       ),
-    );
+    ];
   }
 
   /**
@@ -302,11 +238,14 @@ export class ResourceTypeDeclarationService {
    *
    * @param locations - every written resource.
    * @param model - the SDK model.
+   * @param methodOwnedModelNames - the models the written websocket and webhook types use
+   *   (`MethodOwnedTypeService.listMethodOwnedModelNames`).
    * @returns one shape per such model, in the order its first use comes.
    */
   listExcludedModelShapes(
     locations: readonly IResourceLocation[],
     model: ISdkModel,
+    methodOwnedModelNames: readonly string[],
   ): IUnwritableShape[] {
     const { resourceLayoutService } = this;
     const methods = [
@@ -320,7 +259,7 @@ export class ResourceTypeDeclarationService {
         .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
         .flatMap((definition) => this.listDefinitionModelNames(definition, model)),
       ...this.listUsedModelNames(null, methods, model),
-      ...locations.flatMap((location) => this.listWebSocketModelNames(location, model)),
+      ...methodOwnedModelNames,
     ];
     return model.models
       .filter(

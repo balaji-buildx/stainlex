@@ -9,6 +9,11 @@ export interface ISdkPeerDependencyMeta {
  * written (F34; D23, MB-6).
  */
 export interface ISdkPackageDependencyFields {
+  /**
+   * The runtime dependencies: `standardwebhooks` for an SDK with a written verified webhook-unwrap
+   * method (F17); absent otherwise, since the SDK runs on native `fetch` alone (P4).
+   */
+  dependencies?: Readonly<Record<string, string>>;
   /** Every devDependency, sorted by name. */
   devDependencies: Readonly<Record<string, string>>;
   /** The peer dependencies: `ws` for an SDK with a websocket method; absent otherwise. */

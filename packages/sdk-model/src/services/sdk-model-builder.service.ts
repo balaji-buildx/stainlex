@@ -80,6 +80,9 @@ export class SdkModelBuilderService {
         writtenModelReferences: declaredModels.flatMap(({ reference }) =>
           reference === null ? [] : [reference],
         ),
+        writtenWebhookOperations: this.parts.webhookUnwrapMethodService.listEventSpecPointers(
+          tree.resources,
+        ),
         reportedSchemaFindings: declarationContext.reportedSchemaFindings,
       },
       collector,

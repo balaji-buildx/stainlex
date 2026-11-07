@@ -58,15 +58,13 @@ export class ResourceLayoutService {
   }
 
   /**
-   * Lists what the layout cannot write: a written `custom: true` resource, a written resource's
-   * `webhook_unwrap` methods (F17, until task 80 writes them), and anything that would
+   * Lists what the layout cannot write: a written `custom: true` resource, and anything that would
    * write a path something before it already writes, such as a resource named `index`, a
    * sub-resource named like its parent, or a resource named like `$shared`'s models-only file.
    *
    * @param locations - every written resource, as `listWrittenResources` lists them.
    * @param model - the SDK model.
-   * @returns the shapes, the custom resources first, then the webhook-unwrap methods, then the
-   *   collisions in claim order.
+   * @returns the shapes, the custom resources first, then the collisions in claim order.
    */
   listLayoutShapes(locations: readonly IResourceLocation[], model: ISdkModel): IUnwritableShape[] {
     const customShapes = locations
@@ -79,18 +77,6 @@ export class ResourceLayoutService {
           ['resources', names.join('.subresources.'), 'custom'].join('.'),
         ),
       );
-    const webhookShapes = locations.flatMap(({ names, resource }) =>
-      resource.webhookUnwrapMethods
-        .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
-        .map(({ name, configKeyPath }) =>
-          toUnwritableShape(
-            UnwritableShapeKind.webhookUnwrapMethod,
-            null,
-            `method ${[...names, name].join('.')}: a webhook_unwrap method is not written yet`,
-            configKeyPath,
-          ),
-        ),
-    );
     const claims: IFilePathClaim[] = [];
     const collisionShapes = [
       ...this.listPathClaims(locations, model),
@@ -111,7 +97,7 @@ export class ResourceLayoutService {
             ),
           ];
     });
-    return [...customShapes, ...webhookShapes, ...collisionShapes];
+    return [...customShapes, ...collisionShapes];
   }
 
   /**

@@ -11,6 +11,7 @@ import type { IMethodDeclaration } from '../interfaces/i-method-declaration.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { IWebhookEventBodies } from '../interfaces/i-webhook-event-bodies.js';
 import type { IWebhookEventSource } from '../interfaces/i-webhook-event-source.js';
 import type { IWebhookKeyModel } from '../interfaces/i-webhook-key-model.js';
 import type { IWebhookUnwrapMethodModel } from '../interfaces/i-webhook-unwrap-method-model.js';
@@ -80,8 +81,8 @@ export class WebhookUnwrapMethodService {
     const { declaration, location } = method;
     const methodTokens = [...scope.keyTokens, 'methods', method.name];
     this.reportIgnoredKeys(methodTokens, declaration, context);
-    const entries = this.listEvents(methodTokens, declaration, location, context);
-    if (entries === null) {
+    const events = this.listEvents(methodTokens, declaration, location, context);
+    if (events === null) {
       return null;
     }
     const discriminator = this.resolveDiscriminator(
@@ -97,7 +98,7 @@ export class WebhookUnwrapMethodService {
     );
     return {
       name: method.name,
-      event: this.parts.typeReferenceService.buildLocatedUnion(entries, discriminator, {
+      event: this.parts.typeReferenceService.buildLocatedUnion(events.bodies, discriminator, {
         ...context,
         direction: SchemaDirection.response,
       }),
@@ -108,6 +109,7 @@ export class WebhookUnwrapMethodService {
       deprecation: attributes.deprecation,
       excludedTargets: attributes.excludedTargets,
       configKeyPath: this.parts.keyPathService.format(methodTokens),
+      eventSpecPointers: events.operationPointers,
     };
   }
 
@@ -126,16 +128,32 @@ export class WebhookUnwrapMethodService {
   }
 
   /**
-   * Lists the request body schema of each event, reporting what cannot be one.
+   * Lists the webhook operations the built webhook-unwrap methods of a resource tree unwrap, which
+   * the extension scan judges as written (F17).
    *
-   * @returns the schemas in event order, or `null` after at least one Error.
+   * @param resources - the resource tree.
+   * @returns each method's `eventSpecPointers`, depth first in config order, each once.
+   */
+  listEventSpecPointers(resources: readonly IResourceModel[]): string[] {
+    const pointers = resources.flatMap(({ webhookUnwrapMethods, subresources }) => [
+      ...webhookUnwrapMethods.flatMap(({ eventSpecPointers }) => eventSpecPointers),
+      ...this.listEventSpecPointers(subresources),
+    ]);
+    return [...new Set(pointers)];
+  }
+
+  /**
+   * Lists the request body schema of each event, reporting what cannot be one, and the pointer of
+   * each event operation.
+   *
+   * @returns the schemas and operation pointers in event order, or `null` after at least one Error.
    */
   private listEvents(
     methodTokens: readonly string[],
     declaration: IMethodConfig,
     location: IDiagnosticLocation,
     context: ISdkModelBuildContext,
-  ): ILocatedSchemaNode[] | null {
+  ): IWebhookEventBodies | null {
     const webhooks = context.spec.document.webhooks ?? {};
     const webhookNames = Object.keys(webhooks);
     if (webhookNames.length === 0) {
@@ -154,7 +172,18 @@ export class WebhookUnwrapMethodService {
       this.listBodies(event, webhooks[event.webhookName], context),
     );
     const hasError = entries === undefined || entries.length === 0 || entries.includes(null);
-    return hasError ? null : entries.flatMap((entry) => entry ?? []);
+    return hasError
+      ? null
+      : {
+          bodies: entries.flatMap((entry) => entry ?? []),
+          operationPointers: (events ?? []).flatMap(({ webhookName }) =>
+            Object.values(HttpMethod)
+              .filter((httpMethod) => webhooks[webhookName]?.[httpMethod] !== undefined)
+              .map((httpMethod) =>
+                this.parts.specPointerService.format([webhooksKey, webhookName, httpMethod]),
+              ),
+          ),
+        };
   }
 
   /**

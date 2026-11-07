@@ -41,6 +41,8 @@ import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
+import { MethodOwnedTypeService } from './services/method-owned-type.service.js';
+import { WebhookMethodService } from './services/webhook-method.service.js';
 import { WebSocketFileService } from './services/web-socket-file.service.js';
 import { createTypeServices } from './typescript-type.module.js';
 
@@ -115,8 +117,13 @@ function createWriterParts(
     typeDeclarationService,
     typePositionService,
   );
-  const { resourceLayoutService, resourceTypeDeclarationService, webSocketFileService } =
-    resourceServices;
+  const {
+    resourceLayoutService,
+    resourceTypeDeclarationService,
+    methodOwnedTypeService,
+    webSocketFileService,
+    webhookMethodService,
+  } = resourceServices;
   return {
     ...createClientFileParts(
       typeScriptNamingService,
@@ -136,9 +143,11 @@ function createWriterParts(
         endpointTestFileService,
         resourceLayoutService,
         resourceTypeDeclarationService,
+        methodOwnedTypeService,
         typeDeclarationService,
         typePositionService,
         webSocketFileService,
+        webhookMethodService,
       },
       typeScriptNamingService,
       typeShapeService,
@@ -166,19 +175,15 @@ function createResourceFileParts(
   | 'resourceLayoutService'
   | 'webSocketFileService'
 > {
-  const {
-    resourceLayoutService,
-    resourceTypeDeclarationService,
-    resourceFileService,
-    webSocketFileService,
-  } = resourceServices;
+  const { resourceLayoutService, resourceFileService, webSocketFileService } = resourceServices;
   return {
     resourceFileService,
     webSocketFileService,
     resourceIndexFileService: new ResourceIndexFileService(
       resourceLayoutService,
-      resourceTypeDeclarationService,
+      resourceServices.resourceTypeDeclarationService,
       sourceFileRendererService,
+      resourceServices.methodOwnedTypeService,
     ),
     resourceLayoutService,
   };
@@ -293,21 +298,36 @@ function createResourceServices(
     typePositionService,
     typeScriptNamingService,
   );
+  const methodOwnedTypeService = new MethodOwnedTypeService(
+    resourceTypeDeclarationService,
+    typeDeclarationService,
+    typePositionService,
+    typeScriptNamingService,
+  );
+  const webhookMethodService = new WebhookMethodService(
+    typeScriptNamingService,
+    sourceFileRendererService,
+    methodOwnedTypeService,
+  );
   return {
     resourceLayoutService,
     resourceMethodService,
+    webhookMethodService,
     resourceTypeDeclarationService,
-    resourceFileService: new ResourceFileService(
+    methodOwnedTypeService,
+    resourceFileService: new ResourceFileService({
       resourceLayoutService,
       resourceTypeDeclarationService,
+      methodOwnedTypeService,
       resourceMethodService,
       sourceFileRendererService,
-    ),
+      webhookMethodService,
+    }),
     webSocketFileService: new WebSocketFileService(
       resourceLayoutService,
       typeScriptNamingService,
       sourceFileRendererService,
-      resourceTypeDeclarationService,
+      methodOwnedTypeService,
     ),
   };
 }
@@ -328,9 +348,11 @@ function createUnwritableShapeFinderService(
     | 'endpointTestFileService'
     | 'resourceLayoutService'
     | 'resourceTypeDeclarationService'
+    | 'methodOwnedTypeService'
     | 'typeDeclarationService'
     | 'typePositionService'
     | 'webSocketFileService'
+    | 'webhookMethodService'
   >,
   typeScriptNamingService: TypeScriptNamingService,
   typeShapeService: TypeShapeService,

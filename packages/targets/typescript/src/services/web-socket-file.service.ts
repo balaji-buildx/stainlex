@@ -5,7 +5,6 @@ import {
   browserWebSocketFileName,
   nodeWebSocketFileName,
 } from '../constants/resource-file-paths.constant.js';
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import {
   declaresEventProperty,
@@ -22,8 +21,8 @@ import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { IWebSocketClassFile } from '../interfaces/i-web-socket-class-file.js';
 import type { IWebSocketClassScope } from '../interfaces/i-web-socket-class-scope.js';
+import type { MethodOwnedTypeService } from './method-owned-type.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
-import type { ResourceTypeDeclarationService } from './resource-type-declaration.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -69,14 +68,14 @@ export class WebSocketFileService {
    * @param resourceLayoutService - places the class files and writes import specifiers.
    * @param typeScriptNamingService - names the classes and the types they use.
    * @param sourceFileRendererService - describes the imports and doc comments.
-   * @param resourceTypeDeclarationService - names the event and query types the resource file
-   *   declares, and the other types the SDK declares.
+   * @param methodOwnedTypeService - names the event and query types the resource file declares,
+   *   and finds those whose name another type already has.
    */
   constructor(
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly sourceFileRendererService: SourceFileRendererService,
-    private readonly resourceTypeDeclarationService: ResourceTypeDeclarationService,
+    private readonly methodOwnedTypeService: MethodOwnedTypeService,
   ) {}
 
   /**
@@ -158,15 +157,7 @@ export class WebSocketFileService {
     locations: readonly IResourceLocation[],
     model: ISdkModel,
   ): IUnwritableShape[] {
-    const typeNames = locations.flatMap((location) =>
-      this.resourceTypeDeclarationService
-        .listWebSocketTypes(location, model)
-        .map(({ name }) => name),
-    );
-    const takenNames = new Set([
-      ...this.listOtherTypeNames(locations, model),
-      ...typeNames.filter((name, index) => typeNames.indexOf(name) !== index),
-    ]);
+    const clashingTypes = this.methodOwnedTypeService.listClashingTypes(locations, model);
     return locations.flatMap((location) => {
       const method = findWrittenWebSocketMethod(location.resource);
       if (method === null) {
@@ -175,9 +166,9 @@ export class WebSocketFileService {
       const subject = `websocket method ${[...location.names, method.name].join('.')}`;
       const toShape = (kind: UnwritableShapeKind, problem: string): IUnwritableShape =>
         toUnwritableShape(kind, null, `${subject}: ${problem}`, method.configKeyPath);
-      const clashingNames = this.resourceTypeDeclarationService
-        .listWebSocketTypes(location, model)
-        .filter(({ name }) => takenNames.has(name));
+      const clashingNames = clashingTypes.filter(
+        ({ configKeyPath }) => configKeyPath === method.configKeyPath,
+      );
       return [
         ...(pathParameterPattern.test(method.path)
           ? [
@@ -223,33 +214,6 @@ export class WebSocketFileService {
       ...(query === null || isObjectEventType(query, model.models)
         ? []
         : ['its query is not an object, which the WebSocket classes need']),
-    ];
-  }
-
-  /**
-   * Lists the names the SDK's other types have: every written model's, and every inferred type name
-   * of the written methods (their response and params types and page aliases).
-   *
-   * @param locations - every written resource.
-   * @param model - the SDK model.
-   * @returns the names, possibly repeated.
-   */
-  private listOtherTypeNames(locations: readonly IResourceLocation[], model: ISdkModel): string[] {
-    const { resourceLayoutService, resourceTypeDeclarationService } = this;
-    const methodLists = [
-      model.client.methods,
-      ...locations.map(({ resource }) => resource.methods),
-    ];
-    return [
-      ...model.models
-        .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
-        .map(({ name }) => name),
-      ...methodLists.flatMap((methods) =>
-        resourceTypeDeclarationService.listMethodTypeNames(
-          resourceLayoutService.listWrittenMethods(methods),
-          model,
-        ),
-      ),
     ];
   }
 

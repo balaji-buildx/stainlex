@@ -1,7 +1,11 @@
 import { dirname, join } from 'node:path';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { hasWrittenWebSocketMethod, typescriptTarget } from '@stainlex/target-typescript';
+import {
+  hasWrittenVerifiedWebhookMethod,
+  hasWrittenWebSocketMethod,
+  typescriptTarget,
+} from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.js';
@@ -15,6 +19,7 @@ import {
   webSocketPeerPackageName,
   webSocketPeerRange,
 } from '../constants/sdk-web-socket-dependencies.constant.js';
+import { sdkWebhookDependencies } from '../constants/sdk-webhook-dependencies.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
 import type { ISdkPackageDependencyFields } from '../interfaces/i-sdk-package-dependency-fields.js';
@@ -43,7 +48,10 @@ const typesScope = '@types/';
  *
  * @remarks
  * Shaped like a lithic-node v0.143.0 repository (F34). The package has no `dependencies`: the SDK
- * runs on native `fetch` alone (P4). An SDK with a written websocket method also declares `ws` as a
+ * runs on native `fetch` alone (P4). The one exception is an SDK with a written verified
+ * webhook-unwrap method, which depends on `standardwebhooks` at the reference's range (F17, F21;
+ * `hasWrittenVerifiedWebhookMethod`, the same rule the writer imports it by). An SDK with a written
+ * websocket method also declares `ws` as a
  * peer dependency at the reference's range (OD-27), optional unless
  * `settings.require_websocket_dependencies` (D23, MB-6), and `ws`
  * and `@types/ws` as devDependencies, so its own lint and tests resolve them (F21; OA `package.json`,
@@ -85,6 +93,9 @@ export class TypeScriptPackageFilesService {
    * - The tsconfig extends the SDK's own, so it checks exactly the SDK's files with its options,
    *   and adds only where the SDK's `@types` devDependencies are installed: the same set its
    *   `package.json` declares, so a websocket SDK's `@types/ws` is found with the rest (OD-28).
+   * - A runtime dependency, such as a webhook SDK's `standardwebhooks`, ships its own types, so
+   *   it is mapped by `paths` to the toolchain's copy for tsc, and by `moduleNameMapper` for Jest.
+   *   `paths` replaces the SDK's own, so its package-name mapping is repeated, absolute.
    * - The Jest config is the SDK's `jest.config.ts` with its preset written out, because the preset
    *   names its transformer `ts-jest`, which Jest would look for above the SDK. Its `rootDir` is
    *   the SDK, and ts-jest type-checks with the check-only tsconfig.
@@ -98,6 +109,9 @@ export class TypeScriptPackageFilesService {
     const typeRoots = typePackageNames.map((name) =>
       dirname(context.resolvePackageDirectory(name)),
     );
+    const runtimeDirectories = Object.keys(
+      this.buildDependencyFields(model).dependencies ?? {},
+    ).map((name): [string, string] => [name, context.resolvePackageDirectory(name)]);
     const checkJestConfig = {
       rootDir: context.sdkPath,
       testEnvironment: sdkJestConfig.testEnvironment,
@@ -111,7 +125,12 @@ export class TypeScriptPackageFilesService {
           },
         ],
       },
-      moduleNameMapper: this.buildModuleNameMapper(packageName),
+      moduleNameMapper: {
+        ...this.buildModuleNameMapper(packageName),
+        ...Object.fromEntries(
+          runtimeDirectories.map(([name, directory]) => [`^${escapeName(name)}$`, directory]),
+        ),
+      },
       modulePathIgnorePatterns: sdkJestConfig.modulePathIgnorePatterns,
       testPathIgnorePatterns: sdkJestConfig.testPathIgnorePatterns,
     };
@@ -120,6 +139,17 @@ export class TypeScriptPackageFilesService {
       compilerOptions: {
         typeRoots: [...new Set(typeRoots)],
         types: typePackageNames.map((name) => name.slice(typesScope.length)),
+        ...(runtimeDirectories.length === 0
+          ? {}
+          : {
+              paths: {
+                [`${packageName}/*`]: [join(context.sdkPath, 'src', '*')],
+                [packageName]: [join(context.sdkPath, 'src', 'index.ts')],
+                ...Object.fromEntries(
+                  runtimeDirectories.map(([name, directory]) => [name, [directory]]),
+                ),
+              },
+            }),
       },
     };
     return [
@@ -155,8 +185,23 @@ export class TypeScriptPackageFilesService {
   }
 
   /**
-   * Writes the dependency fields of `package.json`: the devDependencies, and for an SDK with a
-   * written websocket method the `ws` peer.
+   * Writes the dependency fields of `package.json`: `standardwebhooks` for an SDK with a written
+   * verified webhook-unwrap method, the devDependencies, and for an SDK with a written websocket
+   * method the `ws` peer.
+   *
+   * @param model - the SDK model.
+   * @returns `dependencies` when there is one, then the fields `buildDevAndPeerFields` writes, in
+   *   the order npm writes them.
+   */
+  private buildDependencyFields(model: ISdkModel): ISdkPackageDependencyFields {
+    return {
+      ...(hasWrittenVerifiedWebhookMethod(model) ? { dependencies: sdkWebhookDependencies } : {}),
+      ...this.buildDevAndPeerFields(model),
+    };
+  }
+
+  /**
+   * Writes the devDependencies, and for an SDK with a written websocket method the `ws` peer.
    *
    * @param model - the SDK model, which says whether the SDK has a websocket method and whether
    *   `settings.require_websocket_dependencies` makes `ws` required.
@@ -164,7 +209,7 @@ export class TypeScriptPackageFilesService {
    *   the reference's range, OD-27) and, unless `ws` is required, `peerDependenciesMeta` marking it
    *   optional.
    */
-  private buildDependencyFields(model: ISdkModel): ISdkPackageDependencyFields {
+  private buildDevAndPeerFields(model: ISdkModel): ISdkPackageDependencyFields {
     if (!hasWrittenWebSocketMethod(model)) {
       return { devDependencies: sdkDevDependencies };
     }
@@ -243,7 +288,7 @@ export default config;
    * @returns the Jest `moduleNameMapper`: the bare name first, then its subpaths.
    */
   private buildModuleNameMapper(packageName: string): Record<string, string> {
-    const escapedName = packageName.replace(regularExpressionSpecials, '\\$&');
+    const escapedName = escapeName(packageName);
     return {
       [`^${escapedName}$`]: '<rootDir>/src/index.ts',
       [`^${escapedName}/(.*)$`]: '<rootDir>/src/$1',
@@ -275,6 +320,16 @@ export default config;
  */
 function toJson(value: object): string {
   return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+/**
+ * Escapes a package name for a regular expression, such as a Jest `moduleNameMapper` key.
+ *
+ * @param packageName - the package name, which may hold `.`.
+ * @returns the name with each special character escaped.
+ */
+function escapeName(packageName: string): string {
+  return packageName.replace(regularExpressionSpecials, '\\$&');
 }
 
 /**

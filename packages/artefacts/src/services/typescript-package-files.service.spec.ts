@@ -5,10 +5,12 @@ import { fileURLToPath } from 'node:url';
 
 import {
   type ISdkModel,
+  type IWebhookUnwrapMethodModel,
   type IWebSocketMethodModel,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
+  WebhookKeyEncoding,
 } from '@stainlex/sdk-model';
 import { createDefaultEsmPreset } from 'ts-jest';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { sdkWebSocketDependencies } from '../constants/sdk-web-socket-dependencies.constant.js';
+import { sdkWebhookDependencies } from '../constants/sdk-webhook-dependencies.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
@@ -24,6 +27,7 @@ interface IParsedPackageJson {
   name: string;
   version: string;
   scripts: Record<string, string>;
+  dependencies?: Record<string, string>;
   devDependencies: Record<string, string>;
   peerDependencies?: Record<string, string>;
   peerDependenciesMeta?: Record<string, Record<string, boolean>>;
@@ -65,7 +69,33 @@ const connectMethod: IWebSocketMethodModel = {
   configKeyPath: 'resources.realtime.methods.connect',
 };
 
+/** A webhook-unwrap method; `key` decides whether it verifies. */
+const unwrapMethod: IWebhookUnwrapMethodModel = {
+  name: 'unwrap',
+  event: eventType,
+  discriminator: null,
+  key: { optionName: 'webhook_secret', encoding: WebhookKeyEncoding.base64 },
+  description: null,
+  summary: null,
+  deprecation: null,
+  excludedTargets: [],
+  configKeyPath: 'resources.webhooks.methods.unwrap',
+  eventSpecPointers: ['/webhooks/cardCreated/post'],
+};
+
 const acmeFixture = await loadAcmeFixture();
+
+/**
+ * Writes and parses the package.json of a model.
+ *
+ * @param sdkModel - the SDK model.
+ */
+function parsePackageJson(sdkModel: ISdkModel): IParsedPackageJson {
+  const packageJson = new TypeScriptPackageFilesService()
+    .build(sdkModel)
+    .find(({ path }) => path === 'package.json')?.content;
+  return JSON.parse(packageJson ?? '{}') as IParsedPackageJson;
+}
 
 describe('TypeScriptPackageFilesService', () => {
   const { model } = acmeFixture;
@@ -139,18 +169,6 @@ describe('TypeScriptPackageFilesService', () => {
       };
     }
 
-    /**
-     * Writes and parses the package.json of a model.
-     *
-     * @param sdkModel - the SDK model.
-     */
-    function parsePackageJson(sdkModel: ISdkModel): IParsedPackageJson {
-      const packageJson = new TypeScriptPackageFilesService()
-        .build(sdkModel)
-        .find(({ path }) => path === 'package.json')?.content;
-      return JSON.parse(packageJson ?? '{}') as IParsedPackageJson;
-    }
-
     it('an SDK with a websocket method declares ws as an optional peer and ws and @types/ws as devDependencies', () => {
       const packageJson = parsePackageJson(withWebSocketMethod(connectMethod, false));
 
@@ -214,6 +232,82 @@ describe('TypeScriptPackageFilesService', () => {
           typeRoots: [join(tmpdir(), 'toolchain', '@types')],
           types: ['jest', 'node', 'ws'],
         },
+      });
+    });
+  });
+
+  describe('the standardwebhooks dependency (F17, F21)', () => {
+    /**
+     * Gives the acme model's first resource some webhook-unwrap methods.
+     *
+     * @param methods - the methods.
+     */
+    function withWebhookMethods(methods: readonly IWebhookUnwrapMethodModel[]): ISdkModel {
+      const [first, ...rest] = model.resources;
+      if (first === undefined) {
+        throw new Error('the acme fixture has no resource');
+      }
+      return { ...model, resources: [{ ...first, webhookUnwrapMethods: methods }, ...rest] };
+    }
+
+    it('an SDK without a verified method has no dependencies', () => {
+      const unverified = parsePackageJson(withWebhookMethods([{ ...unwrapMethod, key: null }]));
+      const skipped = parsePackageJson(
+        withWebhookMethods([{ ...unwrapMethod, excludedTargets: ['typescript'] }]),
+      );
+
+      expect(unverified).not.toHaveProperty('dependencies');
+      expect(skipped).not.toHaveProperty('dependencies');
+      expect(new TypeScriptPackageFilesService().build(withWebhookMethods([]))).toEqual(files);
+    });
+
+    it("with one, dependencies is {standardwebhooks: '^1.0.0'}, before devDependencies", () => {
+      const packageJson = parsePackageJson(withWebhookMethods([unwrapMethod]));
+
+      expect(packageJson.dependencies).toEqual({ standardwebhooks: '^1.0.0' });
+      expect(packageJson.devDependencies).toEqual(sdkDevDependencies);
+      expect(Object.keys(packageJson).indexOf('dependencies')).toBe(
+        Object.keys(packageJson).indexOf('devDependencies') - 1,
+      );
+    });
+
+    it('the exact pins @stainlex/conformance and the check toolchain install satisfy the range (OD-23, OD-28)', () => {
+      for (const path of [conformancePackageJsonPath, rootPackageJsonPath]) {
+        const installingPackageJson = JSON.parse(readFileSync(path, 'utf8')) as IParsedPackageJson;
+
+        for (const [name, range] of Object.entries(sdkWebhookDependencies)) {
+          const [major] = range.replace('^', '').split('.');
+          expect(installingPackageJson.devDependencies[name], `${name} in ${path}`).toBe('1.1.1');
+          expect(installingPackageJson.devDependencies[name]?.split('.')[0]).toBe(major);
+        }
+      }
+    });
+
+    it('the check configs map standardwebhooks to the toolchain for tsc and Jest', () => {
+      const sdkPath = join(tmpdir(), 'acme sdk');
+      const toolchain = join(tmpdir(), 'toolchain');
+      const checkFiles = new TypeScriptPackageFilesService().buildCheckConfigFiles(
+        withWebhookMethods([unwrapMethod]),
+        {
+          sdkPath,
+          configDirectory: join(tmpdir(), 'acme check'),
+          resolvePackageDirectory: (packageName) => join(toolchain, packageName),
+        },
+      );
+      const readCheckFile = (path: string): unknown =>
+        JSON.parse(checkFiles.find((file) => file.path === path)?.content ?? '{}');
+
+      expect(readCheckFile('tsconfig.json')).toMatchObject({
+        compilerOptions: {
+          paths: {
+            'acme/*': [join(sdkPath, 'src/*')],
+            acme: [join(sdkPath, 'src/index.ts')],
+            standardwebhooks: [join(toolchain, 'standardwebhooks')],
+          },
+        },
+      });
+      expect(readCheckFile('jest.config.json')).toMatchObject({
+        moduleNameMapper: { '^standardwebhooks$': join(toolchain, 'standardwebhooks') },
       });
     });
   });

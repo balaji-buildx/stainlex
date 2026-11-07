@@ -1,5 +1,6 @@
 import type { ClientShapeService } from '../services/client-shape.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
+import type { MethodOwnedTypeService } from '../services/method-owned-type.service.js';
 import type { MethodShapeService } from '../services/method-shape.service.js';
 import type { NamingOverrideShapeService } from '../services/naming-override-shape.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
@@ -7,6 +8,7 @@ import type { ResourceTypeDeclarationService } from '../services/resource-type-d
 import type { TypeDeclarationService } from '../services/type-declaration.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
 import type { TypeShapeService } from '../services/type-shape.service.js';
+import type { WebhookMethodService } from '../services/webhook-method.service.js';
 import type { WebSocketFileService } from '../services/web-socket-file.service.js';
 
 /**
@@ -24,10 +26,14 @@ export interface IUnwritableShapeFinderParts {
   resourceLayoutService: ResourceLayoutService;
   /** Lists what a resource's websocket method cannot be written with (F14). */
   webSocketFileService: WebSocketFileService;
+  /** Lists what a resource's webhook-unwrap methods cannot be written with (F17). */
+  webhookMethodService: WebhookMethodService;
   /** Writes the tests, and lists the test values it cannot derive by running the same render. */
   endpointTestFileService: EndpointTestFileService;
   /** Lists what a method cannot be written with. */
   methodShapeService: MethodShapeService;
+  /** Lists the websocket and webhook types and the models they use (F14, F17). */
+  methodOwnedTypeService: MethodOwnedTypeService;
   /** Lists the models a written type uses that TypeScript leaves out. */
   resourceTypeDeclarationService: ResourceTypeDeclarationService;
   /** Says how a response type and a params type are declared. */

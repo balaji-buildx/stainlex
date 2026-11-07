@@ -349,7 +349,7 @@ describe('the resource tree in TypeScript (F6)', () => {
     ]);
   });
 
-  it('lists a webhook-unwrap method until F17 writes it (task 80), unless TypeScript excludes it', async () => {
+  it('no longer refuses a webhook-unwrap method, now F17 writes it (task 80)', async () => {
     const { model } = await buildModel();
     const webhookMethod: IWebhookUnwrapMethodModel = {
       name: 'unwrap',
@@ -368,6 +368,7 @@ describe('the resource tree in TypeScript (F6)', () => {
       deprecation: null,
       excludedTargets: [],
       configKeyPath: 'resources.accounts.methods.unwrap',
+      eventSpecPointers: [],
     };
     const withWebhooks = (excludedTargets: readonly string[]): ISdkModel => ({
       ...model,
@@ -378,15 +379,7 @@ describe('the resource tree in TypeScript (F6)', () => {
       ),
     });
 
-    expect(typeScriptWriter.findUnwritableShapes(withWebhooks([]))).toEqual([
-      {
-        kind: UnwritableShapeKind.webhookUnwrapMethod,
-        specPointer: null,
-        configKeyPath: 'resources.accounts.methods.unwrap',
-        owner: 'F17 (M2)',
-        description: 'method accounts.unwrap: a webhook_unwrap method is not written yet',
-      },
-    ]);
+    expect(typeScriptWriter.findUnwritableShapes(withWebhooks([]))).toEqual([]);
     expect(typeScriptWriter.findUnwritableShapes(withWebhooks(['typescript']))).toEqual([]);
   });
 });

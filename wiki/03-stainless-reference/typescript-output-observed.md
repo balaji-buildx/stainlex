@@ -271,6 +271,20 @@ stainlex choices, UNCONFIRMED against Stainless:
 | AN-M2b 11 | The root index re-exports `type Uploadable` and `toFile` from `core/uploads` | AN `src/index.ts:5`, read in the installed package |
 | AN-M2b 12 | A generated test sends a file as `await toFile(Buffer.from('# my file contents'), 'README.md')` | M2b plan, task 69, which names it as AN's test form. AN's `tests/` is not in the installed package and was not fetched (no network in task 69), so the row is UNCONFIRMED until read at tag `sdk-v0.85.0` |
 
+**Appended 2026-11-07 (M2b task 80): how the generated webhook methods use LI-M2b.** Each config `webhook_unwrap`
+method writes one method. A verified one takes `(body, { headers, secret })` like lithic's `parse`, with `secret`
+defaulting to the key's client option and verification skipped when `headers` is left out (F17 M2b amendment, items
+1, 2 and 4). A missing key throws a plain `Error` naming the option and its environment variable (item 3). An
+unverified one takes `(body)` like `parseUnsafe`. The SDK declares `standardwebhooks` in `dependencies` at lithic's
+`^1.0.0` (LI-M2b 2), only when it writes a verified method. These are stainlex choices, UNCONFIRMED against Stainless:
+1. **No sibling members.** Lithic's positional `unwrap` (untyped) and `verifySignature` are not written beside the
+   declared method. They are not config methods, and one resource may hold verified methods with different keys.
+2. **Missing header.** `verify(body, headers)` reads the headers itself, so a missing header is the library's
+   `WebhookVerificationError`, not lithic's own plain `Could not find <header> header` error.
+3. **`encoding: utf-8`.** The key is passed as `new Webhook(secret, { format: 'raw' })`; lithic never uses it.
+4. **The event type name** is `<Resource><Method>Event` (`WebhooksUnwrapEvent`), in the websocket types' family;
+   lithic's is `ParsedWebhookEvent`.
+
 ## Related
 
 - [OpenAPI extensions](openapi-extensions.md), [resources and models](config-reference-resources.md) and

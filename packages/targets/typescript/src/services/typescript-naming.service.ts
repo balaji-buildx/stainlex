@@ -1,6 +1,7 @@
 import type {
   ICasingModel,
   IClientOptionModel,
+  IWebhookUnwrapMethodModel,
   IWebSocketMethodModel,
   ModelNamingService,
 } from '@stainlex/sdk-model';
@@ -116,6 +117,24 @@ export class TypeScriptNamingService {
           ? null
           : `${resourceClassName}${this.toPascalCase(method.name, casing)}Params`,
     };
+  }
+
+  /**
+   * Names the event union a webhook-unwrap method returns (F17).
+   *
+   * @param resourceClassName - the resource's class name, for example `Webhooks`.
+   * @param method - the webhook-unwrap method, whose name the type carries.
+   * @param casing - the SDK model's casing.
+   * @returns `<Resource><Method>Event`, for example `WebhooksUnwrapEvent`. The reference SDKs name
+   *   theirs differently (lithic's `ParsedWebhookEvent`), and no rule for it was found, so this is
+   *   a stainlex choice in the websocket types' family (UNCONFIRMED, D38).
+   */
+  toWebhookEventTypeName(
+    resourceClassName: string,
+    method: IWebhookUnwrapMethodModel,
+    casing: ICasingModel,
+  ): string {
+    return `${resourceClassName}${this.toPascalCase(method.name, casing)}Event`;
   }
 
   /**

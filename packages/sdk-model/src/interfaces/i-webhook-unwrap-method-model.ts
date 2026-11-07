@@ -45,4 +45,10 @@ export interface IWebhookUnwrapMethodModel {
    * writer's findings about it (it has no spec node of its own).
    */
   configKeyPath: string;
+  /**
+   * The JSON pointer of each webhook operation its events come from, `/webhooks/<name>/<verb>`, in
+   * event order. A generated target writes their bodies, so the extension scan judges what sits
+   * under them as written.
+   */
+  eventSpecPointers: readonly string[];
 }

@@ -11,6 +11,7 @@ import {
 } from '../constants/resource-file-paths.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceTypeDeclarationService } from './resource-type-declaration.service.js';
+import type { MethodOwnedTypeService } from './method-owned-type.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 
 /**
@@ -23,11 +24,13 @@ export class ResourceIndexFileService {
    * @param resourceLayoutService - says what is written and where, and writes import specifiers.
    * @param resourceTypeDeclarationService - names the types each resource's methods declare.
    * @param sourceFileRendererService - describes the re-export statements.
+   * @param methodOwnedTypeService - names each resource's websocket and webhook types.
    */
   constructor(
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly resourceTypeDeclarationService: ResourceTypeDeclarationService,
     private readonly sourceFileRendererService: SourceFileRendererService,
+    private readonly methodOwnedTypeService: MethodOwnedTypeService,
   ) {}
 
   /**
@@ -135,9 +138,7 @@ export class ResourceIndexFileService {
         this.resourceLayoutService.listWrittenMethods(resource.methods),
         model,
       ),
-      ...this.resourceTypeDeclarationService
-        .listWebSocketTypes(location, model)
-        .map(({ name }) => name),
+      ...this.methodOwnedTypeService.listMethodOwnedTypes(location, model).map(({ name }) => name),
     ];
     return this.buildReExport(fromPath, location.filePath, [
       location.className,
