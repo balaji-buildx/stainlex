@@ -1,8 +1,7 @@
-import { isJsonObject, languageNames } from '@stainlex/config';
+import { isJsonObject, languageNames, nodeTargetSynonyms } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { OpenApiSchemaNode } from '@stainlex/openapi';
 
-import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
 import type { IEnumTypeReference } from '../interfaces/i-enum-type-reference.js';

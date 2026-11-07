@@ -1,8 +1,7 @@
-import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
+import { type IJsonObject, isJsonObject, type JsonValue, typescriptTarget } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
-import { typescriptTarget } from '../constants/node-target-synonyms.constant.js';
 import { paginationPurposes } from '../constants/pagination-purposes.constant.js';
 import type { IExtensionChoiceRule } from '../interfaces/i-extension-choice-rule.js';
 import type { IPaginationPropertyModel } from '../interfaces/i-pagination-property-model.js';

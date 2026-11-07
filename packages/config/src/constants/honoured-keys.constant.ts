@@ -38,6 +38,11 @@
  * `deprecated` and `document` `Config/NotYetHonoured`. `event_name_separator` stays unhonoured: it
  * has no TypeScript meaning (MB-7).
  *
+ * `targets.node` and `targets.node.package_name` are F21's (M2c task 103): the deprecated `node`
+ * target is read as `typescript` (`Migration/DeprecatedTarget`), so its `package_name` names the
+ * TypeScript package. Its other keys keep their owners' findings, judged as their `targets.typescript`
+ * twins'; `targets.node.options.browser.state` joins with the browser guard (task 117).
+ *
  * The streaming keys are F14's (M2b task 71, M2-Q41): the top-level `streaming.on_event` handlers,
  * read into the SDK model's `streamingHandlers` and checked there, and a method's `streaming` block,
  * read into its `streaming`. Its `method_name` stays unhonoured, because it names a separate method
@@ -281,6 +286,8 @@ export const honouredKeys: readonly string[] = [
   'readme.example_requests.default.endpoint',
   'readme.example_requests.default.params',
   'targets.typescript.package_name',
+  'targets.node',
+  'targets.node.package_name',
   'edition',
   'targets.*.edition',
   'targets.*.skip',

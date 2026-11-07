@@ -6,20 +6,26 @@ import {
 } from '@stainlex/diagnostics';
 import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 
+import { targetsSection } from '../constants/config-sections.constant.js';
 import { defaultSections } from '../constants/default-sections.constant.js';
 import { deprecatedKeys } from '../constants/deprecated-keys.constant.js';
+import { typescriptTarget } from '../constants/node-target-synonyms.constant.js';
 import {
   emptyValueMessage,
   schemaErrorMessages,
 } from '../constants/schema-error-messages.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
+import type { ITargetsConfig } from '../interfaces/i-targets-config.js';
 import { stainlessConfigSchema } from '../schemas/stainless-config.schema.js';
 import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
 import type { KeyPathService } from './key-path.service.js';
 
 /** Where a finding goes when neither the key nor any ancestor of it is in the file. */
 const documentStart = { line: 1, column: 1 };
+
+/** The deprecated spelling of the TypeScript target, read as `typescript` (F21). */
+const nodeTarget: keyof ITargetsConfig = 'node';
 
 /**
  * Ajv errors that only restate a finding already reported, so they are dropped:
@@ -67,6 +73,8 @@ export class ConfigValidationService {
    * - The returned config is a copy: a deprecated key's value is also written under its
    *   replacement unless the replacement is set (both spellings are read, the new one winning), and
    *   an absent `environments`, `resources` or `readme` is filled from `defaultSections`.
+   * - `targets.node` alone is renamed `targets.typescript` with a `Migration/DeprecatedTarget`
+   *   Warning; beside `targets.typescript` it is that code's Fatal and nothing is renamed (F21).
    */
   validate(document: IConfigDocument, collector: DiagnosticCollector): IStainlessConfig | null {
     for (const duplicateKey of document.duplicateKeys) {
@@ -123,6 +131,7 @@ export class ConfigValidationService {
     for (const { keyPath, replacement } of deprecatedKeys) {
       this.copyDeprecatedValue(config, keyPath, replacement);
     }
+    this.renameNodeTarget(document, config, collector);
     for (const [section, emptyValue] of Object.entries(defaultSections)) {
       if (!Object.hasOwn(config, section)) {
         Reflect.set(config, section, structuredClone(emptyValue));
@@ -144,6 +153,50 @@ export class ConfigValidationService {
     if (typeof parent === 'object' && parent !== null && value !== undefined) {
       Reflect.set(parent, names.at(-1) ?? '', this.readNested(config, names) ?? value);
     }
+  }
+
+  /**
+   * Reads the deprecated `targets.node` as `targets.typescript` (F21 acceptance 5), on the copy.
+   *
+   * @remarks
+   * - A rename, not a copy: a `node` left in the config would be an enabled target with no writer.
+   * - Beside `targets.typescript` it is Fatal and the config is left as written; the run stops
+   *   before anything is built, so neither block is read.
+   * - The block's `edition` is not carried over. `node.2025-10-08`, the only `node` edition, is no
+   *   `typescript` edition, so the target resolves to the oldest `typescript` edition, as an unset
+   *   one does. Whether Stainless's `node` target built anything different from that edition is
+   *   UNCONFIRMED (compatibility mode §5); output parity settles it for each customer.
+   */
+  private renameNodeTarget(
+    document: IConfigDocument,
+    config: IStainlessConfig,
+    collector: DiagnosticCollector,
+  ): void {
+    const targets = config.targets;
+    if (targets?.node === undefined) {
+      return;
+    }
+    const keyPath = this.keyPathService.format([targetsSection, nodeTarget]);
+    const isTypescriptSet = targets.typescript !== undefined;
+    this.configDiagnosticService.reportDeprecatedTarget(
+      collector,
+      this.locateKey(document, keyPath),
+      isTypescriptSet,
+    );
+    if (isTypescriptSet) {
+      return;
+    }
+    const typescriptBlock = { ...targets.node };
+    Reflect.deleteProperty(typescriptBlock, 'edition');
+    Reflect.set(targets, typescriptTarget, typescriptBlock);
+    Reflect.deleteProperty(targets, nodeTarget);
+  }
+
+  /** Places a finding at a key, or at the start of the file when the key is not in it. */
+  private locateKey(document: IConfigDocument, keyPath: string): IConfigLocation {
+    return (
+      document.positions.positionOf(keyPath) ?? { file: document.path, ...documentStart, keyPath }
+    );
   }
 
   private readNested(root: unknown, names: readonly string[]): unknown {

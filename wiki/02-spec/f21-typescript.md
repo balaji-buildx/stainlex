@@ -254,3 +254,19 @@ against Anthropic 0.85.0; the M0 status line records what M0 did and stays as wr
 failure and so no runtime fix needed. Node 18 and Deno are gaps until M3 (D72). The runtime-by-scenario record
 is on [F20](f20-target-contract.md); the matrix covers only the scenarios that exist now (`escapeHatches`,
 `harness`, `serialisation`), and it widens as the M2b feature tasks add the other rows.
+
+**Status note, 2026-11-07 (M2c task 103, acceptance 5).** `targets.node` is read as `targets.typescript`.
+Config validation renames the block after the schema passes and raises `Migration/DeprecatedTarget`
+(Warning) at `targets.node`. When `targets.typescript` is also set, the same code is raised as a Fatal at
+`targets.node`, nothing is renamed, and the run stops before the SDK model. `targets.node` and
+`targets.node.package_name` are honoured. The block's other keys keep their owners' findings, judged as
+their `targets.typescript` twins': `publish.npm` stays F39's and `options.mcp_server` stays F31's. The
+unhonoured-key report reads the `node` name as `typescript` through `nodeTargetSynonyms`, which moved from
+sdk-model into config. `targets.node.options.browser.state` moves to task 117 with the browser guard
+(controller amendment 2).
+
+The block's `edition` is not carried over. `node.2025-10-08` is not a `typescript` edition, so the target
+resolves to the oldest `typescript` edition. Whether Stainless's `node` target built anything different is
+UNCONFIRMED ([compatibility mode §5](../04-migration/compatibility-mode.md)). `test/e2e/m2-typescript-target.e2e.spec.ts`
+builds the acme M1 fixture under each name. Every file is byte-identical except one line: the `.stats.yml`
+`config_hash`, which hashes the config file's own bytes (D24).

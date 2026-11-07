@@ -1,11 +1,10 @@
-import { isJsonObject, type JsonValue, languageNames } from '@stainlex/config';
+import { isJsonObject, type JsonValue, languageNames, nodeTargetSynonyms } from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
   type IDiagnosticLocation,
 } from '@stainlex/diagnostics';
 
-import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import type { IDeprecationModel } from '../interfaces/i-deprecation-model.js';
 import type { ITargetInclusion } from '../interfaces/i-target-inclusion.js';
 

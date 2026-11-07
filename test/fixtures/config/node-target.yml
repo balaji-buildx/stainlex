@@ -1,0 +1,11 @@
+organization:
+  name: acme
+environments: {}
+resources: {}
+readme: {}
+targets:
+  node:
+    package_name: acme
+    edition: node.2025-10-08
+    publish:
+      npm: true

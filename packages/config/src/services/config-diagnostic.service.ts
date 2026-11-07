@@ -155,6 +155,38 @@ export class ConfigDiagnosticService {
   }
 
   /**
+   * Records the deprecated `targets.node` target (F21, compatibility mode §5).
+   *
+   * @param collector - the run's collector.
+   * @param location - the `targets.node` key.
+   * @param isTypescriptSet - whether the file also sets `targets.typescript`.
+   * @remarks
+   * Alone, `targets.node` is a Warning: it is read as `targets.typescript`. Beside
+   * `targets.typescript` it is a Fatal, because stainlex cannot tell which block is meant, and
+   * unlike a deprecated key neither may silently win. The Fatal is only recorded here: the build
+   * stops on it before the SDK model (stage 7), after every other config finding is collected.
+   */
+  reportDeprecatedTarget(
+    collector: DiagnosticCollector,
+    location: IConfigLocation,
+    isTypescriptSet: boolean,
+  ): void {
+    collector.add({
+      ...this.build(
+        'Migration/DeprecatedTarget',
+        isTypescriptSet ? DiagnosticSeverity.fatal : DiagnosticSeverity.warning,
+        location,
+        isTypescriptSet
+          ? 'targets.node and targets.typescript are both set, so stainlex cannot tell which one is meant.'
+          : 'targets.node is deprecated; it is read as targets.typescript.',
+      ),
+      fix: isTypescriptSet
+        ? 'Move what targets.node still needs into targets.typescript, then delete targets.node.'
+        : 'Rename targets.node to targets.typescript.',
+    });
+  }
+
+  /**
    * Records that a section the Stainless schema requires was left out and an empty one is used.
    *
    * @param collector - the run's collector.

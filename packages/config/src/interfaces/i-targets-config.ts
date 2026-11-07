@@ -15,8 +15,11 @@ export interface ITargetsConfig {
   readonly typescript?: ITypeScriptTargetConfig;
   /** The Python target. Modelled only as far as its edition and `skip`. */
   readonly python?: IPythonTargetConfig;
-  /** The Node target. */
-  readonly node?: ISkippableTargetConfig;
+  /**
+   * The deprecated Node target. Typed as TypeScript's, because it is read as `targets.typescript`
+   * (F21): config validation renames it before anything else reads the config.
+   */
+  readonly node?: ITypeScriptTargetConfig;
   /** The Go target. */
   readonly go?: ISkippableTargetConfig;
   /** The Java target. */

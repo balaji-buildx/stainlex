@@ -651,3 +651,64 @@ describe('ConfigValidationService default header names (F10, M2a task 30, carrie
     expect(config?.client_settings?.default_headers).toEqual({ 'X-Trace': '1', 'X.Trace': '1' });
   });
 });
+
+describe('ConfigValidationService targets.node (F21, M2c task 103)', () => {
+  it('targets.node alone raises Migration/DeprecatedTarget (Warning)', () => {
+    const fixtureName = 'node-target.yml';
+    const { config, diagnostics } = validateFixture(fixtureName);
+
+    expect(diagnostics).toEqual([
+      {
+        code: 'Migration/DeprecatedTarget',
+        severity: DiagnosticSeverity.warning,
+        message: 'targets.node is deprecated; it is read as targets.typescript.',
+        location: {
+          spec: null,
+          config: {
+            file: join(fixtureDirectory, fixtureName),
+            line: 7,
+            column: 3,
+            keyPath: 'targets.node',
+          },
+        },
+        target: null,
+        fix: 'Rename targets.node to targets.typescript.',
+      },
+    ]);
+    expect(config?.targets?.node).toBeUndefined();
+    expect(config?.targets?.typescript?.package_name).toBe('acme');
+    expect(Object.isFrozen(config?.targets?.typescript)).toBe(true);
+  });
+
+  it('does not carry the node edition to targets.typescript, which then resolves to its oldest', () => {
+    const { config } = validateFixture('node-target.yml');
+
+    expect(config?.targets?.typescript).toEqual({ package_name: 'acme', publish: { npm: true } });
+  });
+
+  it('targets.node and targets.typescript together are Fatal', () => {
+    const fixtureName = 'node-and-typescript-targets.yml';
+    const { config, diagnostics } = validateFixture(fixtureName);
+
+    expect(diagnostics).toEqual([
+      {
+        code: 'Migration/DeprecatedTarget',
+        severity: DiagnosticSeverity.fatal,
+        message:
+          'targets.node and targets.typescript are both set, so stainlex cannot tell which one is meant.',
+        location: {
+          spec: null,
+          config: {
+            file: join(fixtureDirectory, fixtureName),
+            line: 9,
+            column: 3,
+            keyPath: 'targets.node',
+          },
+        },
+        target: null,
+        fix: 'Move what targets.node still needs into targets.typescript, then delete targets.node.',
+      },
+    ]);
+    expect(config?.targets?.typescript?.package_name).toBe('acme');
+  });
+});

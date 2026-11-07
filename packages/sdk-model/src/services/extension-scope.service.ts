@@ -1,10 +1,11 @@
-import { isJsonArray, type JsonValue } from '@stainlex/config';
-import type { SpecPointerService } from '@stainlex/openapi';
-
 import {
+  isJsonArray,
+  type JsonValue,
   nodeTargetSynonyms,
   typescriptTarget,
-} from '../constants/node-target-synonyms.constant.js';
+} from '@stainlex/config';
+import type { SpecPointerService } from '@stainlex/openapi';
+
 import {
   onlyExtensionName,
   skipExtensionName,

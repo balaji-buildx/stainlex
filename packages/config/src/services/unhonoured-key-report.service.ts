@@ -5,6 +5,7 @@ import {
 } from '@stainlex/diagnostics';
 
 import { targetsSection } from '../constants/config-sections.constant.js';
+import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import { targetDependencies } from '../constants/target-dependencies.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
@@ -42,6 +43,11 @@ const unknownTargetSubject = 'a known Stainless target';
  * 4. An undocumented container of documented keys raises nothing; any other undocumented key is a
  *    `Config/UndocumentedKey` Warning naming the nearest documented key.
  *
+ * A `node` target name is read as `typescript` (`nodeTargetSynonyms`, F21), in the key paths and in
+ * the enabled targets alike, so a `targets.node` key gets exactly the finding its
+ * `targets.typescript` twin gets: `targets.node.publish.npm` keeps F39's and
+ * `targets.node.options.mcp_server` F31's (M2c task 103).
+ *
  * Shipped targets come from the caller (core's writer registry), because config sits below the
  * writer kit and must not import it.
  */
@@ -63,7 +69,7 @@ export class UnhonouredKeyReportService {
    * Reports every unhonoured and undocumented key of one config.
    *
    * @param document - the loaded config.
-   * @param enabledTargets - the targets the config enables.
+   * @param enabledTargets - the targets the config enables; `node` is read as `typescript`.
    * @param shippedTargets - the targets with a registered writer.
    * @param collector - receives the findings.
    */
@@ -73,11 +79,12 @@ export class UnhonouredKeyReportService {
     shippedTargets: readonly string[],
     collector: DiagnosticCollector,
   ): void {
+    const targets = enabledTargets.map((target) => this.resolveTargetName(target));
     const scope: IUnhonouredKeyReportScope = {
       document,
-      enabledTargets,
+      enabledTargets: targets,
       shippedTargets,
-      generatedTargets: this.listGeneratedTargets(enabledTargets, shippedTargets),
+      generatedTargets: this.listGeneratedTargets(targets, shippedTargets),
       collector,
       reportedBlocks: [],
     };
@@ -151,7 +158,7 @@ export class UnhonouredKeyReportService {
       this.reportUndocumented(keyPath, DiagnosticSeverity.error, unknownTargetSubject, scope);
       return false;
     }
-    const targetName = tokens[1] ?? '';
+    const targetName = this.resolveTargetName(tokens[1] ?? '');
     const isShipped = scope.shippedTargets.includes(targetName);
     if (!scope.enabledTargets.includes(targetName)) {
       // `skip: true` lists the target without generating it, so there is nothing to warn about;
@@ -197,12 +204,17 @@ export class UnhonouredKeyReportService {
     tokens: readonly string[],
     scope: IUnhonouredKeyReportScope,
   ): boolean {
-    const targetName = tokens[1] ?? '';
+    const targetName = this.resolveTargetName(tokens[1] ?? '');
     return (
       tokens[0] === targetsSection &&
       !scope.enabledTargets.includes(targetName) &&
       !scope.shippedTargets.includes(targetName)
     );
+  }
+
+  /** Reads a target name as the target it spells: `node` is `typescript` (F21). */
+  private resolveTargetName(targetName: string): string {
+    return nodeTargetSynonyms[targetName] ?? targetName;
   }
 
   private reportNotYetHonoured(

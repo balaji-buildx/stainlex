@@ -1,0 +1,10 @@
+organization:
+  name: acme
+environments: {}
+resources: {}
+readme: {}
+targets:
+  typescript:
+    package_name: acme
+  node:
+    package_name: acme-node

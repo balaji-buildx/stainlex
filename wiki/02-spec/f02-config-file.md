@@ -166,3 +166,8 @@ below is kept as history.
 
 **Depends on:** none · **Used by:** every feature that reads config
 **Applies:** [P1, P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-07 (M2c task 103).** The M0 treatment of `targets.node` above has been replaced:
+`targets.node` is no longer an unshipped target that is skipped with a Warning. It is now read as
+`targets.typescript` with `Migration/DeprecatedTarget`, as the [F21](f21-typescript.md) status note of
+the same date describes.
