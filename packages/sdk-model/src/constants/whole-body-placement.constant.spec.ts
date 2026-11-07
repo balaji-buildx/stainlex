@@ -39,6 +39,7 @@ const accountId: IParameterModel = {
   paginationPurpose: null,
   deprecation: null,
   excludedTargets: [],
+  example: null,
 };
 
 /** A required string body property of this name. */
@@ -55,6 +56,7 @@ function property(wireName: string): IPropertyModel {
     deprecation: null,
     excludedTargets: [],
     terraform: null,
+    example: null,
   };
 }
 
