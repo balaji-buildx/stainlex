@@ -369,6 +369,24 @@ describe('the TypeScript webhook-unwrap methods (F17, MB-12, OD-12)', () => {
     expect(outcome.output).toBe('');
     expect(outcome.status).toBe(0);
   });
+
+  it('a model named Webhook does not collide with the library class: the import is a namespace then', async () => {
+    const files = await writeSdk({
+      webhooksLines: ['    models:', "      webhook: '#/components/schemas/cardCreatedEvent'"],
+    });
+    const resourceFile = contentOf(files, 'src/resources/webhooks.ts');
+    const outcome = compileStrictly(
+      files,
+      mkdtempSync(join(temporaryDirectory, 'compile-')),
+      'acme',
+    );
+
+    expect(resourceFile).toContain("import * as standardwebhooks from 'standardwebhooks';");
+    expect(resourceFile).toContain('new standardwebhooks.Webhook(secret).verify(body, headers);');
+    expect(resourceFile).toContain('export interface Webhook');
+    expect(outcome.output).toBe('');
+    expect(outcome.status).toBe(0);
+  });
 });
 
 describe('what TypeScript refuses about a webhook-unwrap method (F17, P1 writer rule)', () => {

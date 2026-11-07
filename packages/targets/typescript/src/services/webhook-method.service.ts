@@ -28,6 +28,9 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
 /** The package a verified method delegates the Standard Webhooks check to (F17, M2-Q25). */
 const standardWebhooksPackageName = 'standardwebhooks';
 
+/** The library's verifier class, imported by name unless the file already has the name. */
+const webhookClassName = 'Webhook';
+
 /** The `@param` line of every webhook-unwrap method's body. */
 const bodyParameterDoc = "@param body - the webhook's raw body, exactly as it was received.";
 
@@ -50,6 +53,11 @@ const bodyParameterDoc = "@param body - the webhook's raw body, exactly as it wa
  * - an unverified method (`webhook_key_opt: null`) takes `(body)` alone and only parses (contract 8);
  * - the result is the method's event union, `<Resource><Method>Event`. The body is parsed, not
  *   validated, so an unknown discriminator value still comes back (F19).
+ *
+ * The library's `Webhook` is imported by name, as lithic does. When the name is taken in the file (a
+ * written model named `Webhook`, or the resource class itself) the package is imported as the
+ * namespace `standardwebhooks` instead, which no PascalCase type or class name can be (UNCONFIRMED,
+ * D38: a stainlex choice).
  *
  * The missing-header error is the library's (`verify` reads the headers itself), not lithic's own
  * `Could not find <header> header` check, which the brief's `verify(body, headers)` leaves out
@@ -77,9 +85,7 @@ export class WebhookMethodService {
    * @returns one method member per written webhook-unwrap method, in config order.
    */
   buildMethodMembers(location: IResourceLocation, model: ISdkModel): ITypeScriptMember[] {
-    const eventTypes = this.methodOwnedTypeService.listWebhookEventTypes(location, model);
-    return listWrittenWebhookMethods(location.resource).map((method, index) => {
-      const eventTypeName = eventTypes[index]?.name ?? '';
+    return listWrittenWebhookMethods(location.resource).map((method) => {
       const description = method.description ?? method.summary;
       const option = method.key === null ? null : this.requireKeyOption(method, model.client);
       const usage =
@@ -91,8 +97,8 @@ export class WebhookMethodService {
         ),
         code:
           option === null
-            ? this.renderUnverified(method, eventTypeName, model)
-            : this.renderVerified(method, option, eventTypeName, model),
+            ? this.renderUnverified(method, location, model)
+            : this.renderVerified(method, option, location, model),
       };
     });
   }
@@ -102,12 +108,42 @@ export class WebhookMethodService {
    * verified method; an unverified method needs nothing.
    *
    * @param location - a written resource.
+   * @param model - the SDK model, whose written models may take the name `Webhook`.
    * @returns the import, or none.
    */
-  buildImports(location: IResourceLocation): ITypeScriptImport[] {
-    return listWrittenWebhookMethods(location.resource).some(({ key }) => key !== null)
-      ? [this.sourceFileRendererService.buildNamedImport(standardWebhooksPackageName, ['Webhook'])]
-      : [];
+  buildImports(location: IResourceLocation, model: ISdkModel): ITypeScriptImport[] {
+    const { sourceFileRendererService } = this;
+    if (!listWrittenWebhookMethods(location.resource).some(({ key }) => key !== null)) {
+      return [];
+    }
+    return [
+      this.isWebhookClassNameTaken(location, model)
+        ? sourceFileRendererService.buildNamespaceImport(
+            standardWebhooksPackageName,
+            standardWebhooksPackageName,
+          )
+        : sourceFileRendererService.buildNamedImport(standardWebhooksPackageName, [
+            webhookClassName,
+          ]),
+    ];
+  }
+
+  /**
+   * Whether the name `Webhook` is already taken in a resource's file: by the resource class
+   * itself, or by a written model, which the file may declare or import.
+   *
+   * @param location - a written resource.
+   * @param model - the SDK model.
+   * @returns `true` when the library's class must be reached through a namespace import.
+   */
+  private isWebhookClassNameTaken(location: IResourceLocation, model: ISdkModel): boolean {
+    return (
+      location.className === webhookClassName ||
+      model.models.some(
+        ({ name, excludedTargets }) =>
+          name === webhookClassName && !excludedTargets.includes(typescriptTarget),
+      )
+    );
   }
 
   /**
@@ -169,14 +205,18 @@ export class WebhookMethodService {
   private renderVerified(
     method: IWebhookUnwrapMethodModel,
     option: IClientOptionModel,
-    eventTypeName: string,
+    location: IResourceLocation,
     model: ISdkModel,
   ): string {
     const optionName = this.typeScriptNamingService.toOptionName(option, model.casing);
+    const eventTypeName = this.toEventTypeName(method, location, model);
+    const webhookClass = this.isWebhookClassNameTaken(location, model)
+      ? `${standardWebhooksPackageName}.${webhookClassName}`
+      : webhookClassName;
     const webhook =
       method.key?.encoding === WebhookKeyEncoding.utf8
-        ? "new Webhook(secret, { format: 'raw' })"
-        : 'new Webhook(secret)';
+        ? `new ${webhookClass}(secret, { format: 'raw' })`
+        : `new ${webhookClass}(secret)`;
     return [
       `${this.typeScriptNamingService.toCamelCase(method.name, model.casing)}(`,
       'body: string,',
@@ -196,14 +236,28 @@ export class WebhookMethodService {
   /** Writes an unverified method, which takes the body alone and only parses it. */
   private renderUnverified(
     method: IWebhookUnwrapMethodModel,
-    eventTypeName: string,
+    location: IResourceLocation,
     model: ISdkModel,
   ): string {
+    const eventTypeName = this.toEventTypeName(method, location, model);
     return [
       `${this.typeScriptNamingService.toCamelCase(method.name, model.casing)}(body: string): ${eventTypeName} {`,
       `return JSON.parse(body) as ${eventTypeName};`,
       '}',
     ].join('\n');
+  }
+
+  /** Names the event union a method returns, as `MethodOwnedTypeService` declares it. */
+  private toEventTypeName(
+    method: IWebhookUnwrapMethodModel,
+    location: IResourceLocation,
+    model: ISdkModel,
+  ): string {
+    return this.typeScriptNamingService.toWebhookEventTypeName(
+      location.className,
+      method,
+      model.casing,
+    );
   }
 
   /** Says, in a verified method's doc comment, how it checks the webhook. */

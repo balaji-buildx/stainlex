@@ -34,13 +34,39 @@ const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
 );
 const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 
-/** What the check's lint step printed, and how it exited. */
-interface ILintOutcome {
-  /** tsc's output, empty on success. */
+/** What a check step printed, and how it exited. */
+interface ICheckOutcome {
+  /** The step's output; empty on a successful lint. */
   output: string;
-  /** tsc's exit status. */
+  /** The step's exit status. */
   status: number | null;
 }
+
+/** Where one check runs: the SDK's tree and the directory of its check-only configs. */
+interface ICheckDirectories {
+  /** The written SDK. */
+  sdkPath: string;
+  /** The check configs, where the steps run. */
+  configDirectory: string;
+}
+
+/**
+ * A test of the webhook SDK's own, run by the check's Jest config: it loads the client, so the
+ * resource file's `standardwebhooks` import, and builds a verifier from a `whsec_` key.
+ */
+const webhookUnwrapTest: IOutputFile = {
+  path: 'tests/webhook-unwrap.test.ts',
+  content: [
+    "import { Acme } from '../src/client';",
+    '',
+    "test('the webhook methods load standardwebhooks', () => {",
+    "  const client = new Acme({ webhookSecret: 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw' });",
+    '  expect(client.webhooks.unsafeUnwrap(\'{"type":"card.created"}\')).toEqual({ type: \'card.created\' });',
+    "  expect(() => client.webhooks.unwrap('{}', { headers: {} })).toThrow('Missing required headers');",
+    '});',
+    '',
+  ].join('\n'),
+};
 
 /** A scratch directory outside the repository, so nothing resolves from the workspace's packages. */
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-dependency-check-'));
@@ -199,19 +225,23 @@ afterAll(() => {
 });
 
 /**
- * Writes an SDK and its check configs outside the repository, then runs the check's lint step,
- * `tsc --noEmit -p tsconfig.json`, from the config directory.
+ * Writes an SDK and its check configs outside the repository.
  *
  * @param model - the SDK model.
- * @returns tsc's output and exit status.
+ * @param extraFiles - files added to the SDK's tree, such as a test of its own.
+ * @returns the SDK directory and the config directory the check steps run in.
  */
-async function runLintStep(model: ISdkModel): Promise<ILintOutcome> {
+async function prepareCheck(
+  model: ISdkModel,
+  extraFiles: readonly IOutputFile[] = [],
+): Promise<ICheckDirectories> {
   const packageFilesService = new TypeScriptPackageFilesService();
   const sdkPath = mkdtempSync(join(temporaryDirectory, 'sdk-'));
   const configDirectory = mkdtempSync(join(temporaryDirectory, 'check-'));
   writeFiles(sdkPath, [
     ...(await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' })),
     ...packageFilesService.build(model),
+    ...extraFiles,
   ]);
   writeFiles(
     configDirectory,
@@ -221,12 +251,50 @@ async function runLintStep(model: ISdkModel): Promise<ILintOutcome> {
       resolvePackageDirectory: resolveToolchainPackage,
     }),
   );
-  const lint = spawnSync(
-    process.execPath,
-    [join(resolveToolchainPackage('typescript'), 'bin/tsc'), '--noEmit', '-p', 'tsconfig.json'],
-    { cwd: configDirectory, encoding: 'utf8' },
-  );
-  return { output: `${lint.stdout}${lint.stderr}`, status: lint.status };
+  return { sdkPath, configDirectory };
+}
+
+/**
+ * Writes a `node -e` script that runs a script without the `NODE_PATH` this test's own launcher
+ * set. A pnpm or npx launcher points `NODE_PATH` at the store's hoisted packages, which would let
+ * the SDK resolve its dependencies without the check configs; `stainlex build` cannot rely on it.
+ * The variable is dropped before the script loads, so its module resolver never sees it. Jest
+ * runs in band: a worker forked from a `node -e` process would re-run the script.
+ *
+ * @param scriptPath - the script, such as Jest's bin.
+ * @returns the code for `node -e`, which passes its own arguments on to the script.
+ */
+function withoutLauncherNodePath(scriptPath: string): string {
+  const script = JSON.stringify(scriptPath);
+  return `delete process.env.NODE_PATH; process.argv.splice(1, 0, ${script}); require(${script});`;
+}
+
+/**
+ * Runs one of the toolchain's commands from the check's config directory, as core does.
+ *
+ * @param configDirectory - where the check configs are.
+ * @param args - the script to run and its arguments.
+ * @returns what it printed and how it exited.
+ */
+function runCheckStep(configDirectory: string, args: readonly string[]): ICheckOutcome {
+  const run = spawnSync(process.execPath, args, { cwd: configDirectory, encoding: 'utf8' });
+  return { output: `${run.stdout}${run.stderr}`, status: run.status };
+}
+
+/**
+ * Runs the check's lint step, `tsc --noEmit -p tsconfig.json`, on a freshly written SDK.
+ *
+ * @param model - the SDK model.
+ * @returns tsc's output and exit status.
+ */
+async function runLintStep(model: ISdkModel): Promise<ICheckOutcome> {
+  const { configDirectory } = await prepareCheck(model);
+  return runCheckStep(configDirectory, [
+    join(resolveToolchainPackage('typescript'), 'bin/tsc'),
+    '--noEmit',
+    '-p',
+    'tsconfig.json',
+  ]);
 }
 
 describe("an SDK's third-party dependencies and stainlex build's check step (OD-28)", () => {
@@ -242,5 +310,25 @@ describe("an SDK's third-party dependencies and stainlex build's check step (OD-
 
     expect(lint.output).toBe('');
     expect(lint.status).toBe(0);
+  });
+
+  it("a webhook SDK's test step loads standardwebhooks and its dependencies through the check Jest config", async () => {
+    const { sdkPath, configDirectory } = await prepareCheck(
+      await buildModel(webhooksSpecYaml, webhooksConfigYaml),
+      [webhookUnwrapTest],
+    );
+
+    const jest = runCheckStep(configDirectory, [
+      '-e',
+      withoutLauncherNodePath(join(resolveToolchainPackage('jest'), 'bin/jest.js')),
+      '--',
+      '--ci',
+      '--runInBand',
+      '--runTestsByPath',
+      join(sdkPath, webhookUnwrapTest.path),
+    ]);
+
+    expect(jest.output).toContain('1 passed');
+    expect(jest.status).toBe(0);
   });
 });

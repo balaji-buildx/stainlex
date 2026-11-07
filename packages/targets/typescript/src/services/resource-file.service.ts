@@ -70,7 +70,7 @@ export class ResourceFileService {
     return {
       path: filePath,
       imports: [
-        ...this.parts.webhookMethodService.buildImports(location),
+        ...this.parts.webhookMethodService.buildImports(location, model),
         this.importFrom(filePath, 'src/core/resource.ts', ['APIResource']),
         this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
         ...this.buildHeaderImports(filePath, methods),
