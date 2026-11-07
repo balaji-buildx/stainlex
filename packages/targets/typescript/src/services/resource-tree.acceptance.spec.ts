@@ -385,12 +385,13 @@ describe('the resource tree in TypeScript (F6)', () => {
     expect(indexNames).toEqual(expect.arrayContaining(['Accounts', 'Account', 'HealthResponse']));
   });
 
-  it('src/index.ts exports BaseAcme, and type Logger and type LogLevel beside type ClientOptions', async () => {
+  it('src/index.ts exports BaseAcme beside type ClientOptions; Logger and LogLevel come from src/client.ts alone, as in AN (OD-56)', async () => {
     const files = await typeScriptWriter.write((await buildModel()).model, context);
 
     expect(contentOf(files, 'src/index.ts')).toContain(
-      "export { Acme, BaseAcme, type ClientOptions, type Logger, type LogLevel } from './client';",
+      "export { Acme, BaseAcme, type ClientOptions } from './client';",
     );
+    expect(contentOf(files, 'src/index.ts')).not.toContain('Logger');
     expect(contentOf(files, 'src/client.ts')).toContain(
       "export type { Logger, LogLevel } from './internal/utils/log';",
     );
@@ -401,7 +402,8 @@ describe('the resource tree in TypeScript (F6)', () => {
     const consumer: IOutputFile = {
       path: 'src/namespace-consumer.ts',
       content: [
-        "import { Acme, type Logger, type LogLevel } from './index';",
+        "import { Acme } from './index';",
+        "import type { Logger, LogLevel } from './client';",
         '',
         "const x: Acme.Account = { id: 'acc_1' };",
         'const accounts: Acme.Accounts = new Acme.Accounts(new Acme());',
@@ -430,6 +432,28 @@ describe('the resource tree in TypeScript (F6)', () => {
     expect(contentOf(files, 'src/resources.ts')).toMatch(
       /\n\nexport \* from '\.\/resources\/index';\n$/,
     );
+  });
+
+  it('lists a model the root index re-exports named like a fixed member of the client namespace, such as RequestOptions (OD-56)', async () => {
+    const { model } = await buildModel();
+    const renamed: ISdkModel = {
+      ...model,
+      models: model.models.map((definition) =>
+        definition.name === 'Account' ? { ...definition, name: 'RequestOptions' } : definition,
+      ),
+    };
+
+    expect(typeScriptWriter.findUnwritableShapes(renamed)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: UnwritableShapeKind.clientMemberCollision,
+          owner: 'F21 (M2)',
+          description:
+            'model RequestOptions: RequestOptions is already a member of the client namespace',
+        }),
+      ]),
+    );
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
   });
 
   it('no longer refuses a webhook-unwrap method, now F17 writes it (task 80)', async () => {

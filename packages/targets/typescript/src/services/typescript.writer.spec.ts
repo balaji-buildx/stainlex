@@ -723,7 +723,7 @@ describe('TypeScriptWriter client base (D71)', () => {
 
   it('src/index.ts exports BaseAcme beside Acme, as the reference exports BaseAnthropic', () => {
     expect(contentOf(files, 'src/index.ts')).toContain(
-      "export { Acme, BaseAcme, type ClientOptions, type Logger, type LogLevel } from './client';",
+      "export { Acme, BaseAcme, type ClientOptions } from './client';",
     );
   });
 

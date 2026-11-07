@@ -22,7 +22,7 @@ import {
   type IReceivedRequest,
   type StubHandler,
 } from './stub-server.spec-support.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly, compileWithIsolatedModules } from './typescript-compile.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
@@ -705,11 +705,11 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     expect(client).toContain(
       [
         '  export import CursorIDPage = Pagination.CursorIDPage;',
-        '  export import CursorIDPageParams = Pagination.CursorIDPageParams;',
-        '  export import CursorIDPageResponse = Pagination.CursorIDPageResponse;',
+        '  export type CursorIDPageParams = Pagination.CursorIDPageParams;',
+        '  export type CursorIDPageResponse<Item> = Pagination.CursorIDPageResponse<Item>;',
         '',
         '  export import LinkPage = Pagination.LinkPage;',
-        '  export import LinkPageResponse = Pagination.LinkPageResponse;',
+        '  export type LinkPageResponse<Item> = Pagination.LinkPageResponse<Item>;',
         '',
         '  export import SinglePage = Pagination.SinglePage;',
         '',
@@ -719,6 +719,22 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     expect(files.find(({ path }) => path === 'src/pagination.ts')?.content).not.toContain(
       '@deprecated',
     );
+  });
+
+  it('the client namespace compiles under isolatedModules, and names no type with export import (OD-56)', async () => {
+    const { files } = await buildSdk(
+      [...cursorIdScheme, ...linkScheme, ...topLevelArrayScheme],
+      ['list_cards: { endpoint: get /cards, paginated: cursor_id_page }'],
+    );
+    const client = files.find(({ path }) => path === 'src/client.ts')?.content ?? '';
+    const aliasedNames = [...client.matchAll(/export import (\w+) =/g)].map(([, name]) => name);
+
+    expect(aliasedNames).toEqual(['CursorIDPage', 'LinkPage', 'SinglePage', 'Cards']);
+
+    expect(compileWithIsolatedModules(files, temporaryDirectory)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('writes no hasNextPage override for continue_on_empty_items without a stop field, and one with', async () => {

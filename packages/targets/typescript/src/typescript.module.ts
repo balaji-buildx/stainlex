@@ -10,6 +10,7 @@ import { ClientBaseUrlService } from './services/client-base-url.service.js';
 import { ClientBaseTemplateService } from './services/client-base-template.service.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
+import { ClientNamespaceService } from './services/client-namespace.service.js';
 import { ClientMemberShapeService } from './services/client-member-shape.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
 import type { ComposedTypeService } from './services/composed-type.service.js';
@@ -128,6 +129,7 @@ function createWriterParts(
       resourceServices,
     ),
     endpointTestFileService,
+    clientNamespaceService: new ClientNamespaceService(sourceFileRendererService),
     paginationFileService: createPaginationFileService(
       typeScriptNamingService,
       sourceFileRendererService,

@@ -2,6 +2,7 @@ import type { IFormatter } from '@stainlex/writer-kit';
 
 import type { ClientBaseTemplateService } from '../services/client-base-template.service.js';
 import type { ClientFileService } from '../services/client-file.service.js';
+import type { ClientNamespaceService } from '../services/client-namespace.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
 import type { FileHeaderService } from '../services/file-header.service.js';
 import type { MemberExclusionService } from '../services/member-exclusion.service.js';
@@ -30,6 +31,8 @@ export interface ITypeScriptWriterParts {
   clientBaseTemplateService: ClientBaseTemplateService;
   /** Builds `src/client.ts` and `src/index.ts`. */
   clientFileService: ClientFileService;
+  /** Writes the resource statics and the namespace merged with the client class (M2c task 118). */
+  clientNamespaceService: ClientNamespaceService;
   /** Builds `tests/api-resources/*.test.ts`. */
   endpointTestFileService: EndpointTestFileService;
   /** Builds `src/pagination.ts`, the page class of each pagination scheme (F13). */

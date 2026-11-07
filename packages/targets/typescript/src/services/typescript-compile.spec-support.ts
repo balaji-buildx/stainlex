@@ -38,6 +38,8 @@ interface ITsconfigCompilerOptions {
   noImplicitOverride?: boolean;
   /** `false` for the plain consumer, which type-checks the SDK's declarations too. */
   skipLibCheck?: boolean;
+  /** `true` for a consumer that compiles each file on its own (M2c task 118 fix round 1). */
+  isolatedModules?: boolean;
   /** The base of `paths`. */
   baseUrl?: string;
   /**
@@ -60,6 +62,16 @@ interface ITsconfig {
 /** Starts the output of a failed plain-`strict` compile, to tell it from a failed SDK-flags one. */
 export const plainStrictOutputPrefix = '[plain strict consumer]';
 
+/** The flags of a consumer whose tsconfig sets only `strict`: none of the SDK's extra ones. */
+const plainStrictFlags: ITsconfigCompilerOptions = {
+  exactOptionalPropertyTypes: false,
+  noUncheckedIndexedAccess: false,
+  noPropertyAccessFromIndexSignature: false,
+  noImplicitReturns: false,
+  noImplicitOverride: false,
+  skipLibCheck: false,
+};
+
 /** The outcome of one compile of a generated SDK. */
 export interface ICompileOutcome {
   /** tsc's exit status: `0` when the SDK compiles. */
@@ -69,24 +81,17 @@ export interface ICompileOutcome {
 }
 
 /**
- * Builds the tsconfig of one strict compile: the runtime's own options, or a plain-`strict`
- * consumer's, with the generated tests and the package-name mapping when tests are checked.
+ * Builds the tsconfig of one strict compile: the runtime's own options with `flags` over them, with
+ * the generated tests and the package-name mapping when tests are checked.
  */
-function buildTsconfig(testedPackageName: string | null, isPlainStrict: boolean): ITsconfig {
+function buildTsconfig(
+  testedPackageName: string | null,
+  flags: ITsconfigCompilerOptions,
+): ITsconfig {
   const runtimeConfig = JSON.parse(
     readFileSync(join(repositoryRoot, 'packages/targets/typescript/runtime/tsconfig.json'), 'utf8'),
   ) as ITsconfig;
   const typeRoots = [join(repositoryRoot, 'node_modules/@types')];
-  const flags: ITsconfigCompilerOptions = isPlainStrict
-    ? {
-        exactOptionalPropertyTypes: false,
-        noUncheckedIndexedAccess: false,
-        noPropertyAccessFromIndexSignature: false,
-        noImplicitReturns: false,
-        noImplicitOverride: false,
-        skipLibCheck: false,
-      }
-    : {};
   const compilerOptions = { ...runtimeConfig.compilerOptions, ...flags, typeRoots };
   return testedPackageName === null
     ? { ...runtimeConfig, compilerOptions }
@@ -105,15 +110,15 @@ function buildTsconfig(testedPackageName: string | null, isPlainStrict: boolean)
 
 /**
  * Writes a generated SDK's `src/` to a fresh directory and type-checks it with `tsc` under one set
- * of flags: the runtime's own (`strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`,
- * ...), or, with `isPlainStrict`, a consumer's whose tsconfig sets only `strict`: none of those
- * extra flags, and `skipLibCheck` off.
+ * of flags over the runtime's own (`strict`, `exactOptionalPropertyTypes`,
+ * `noUncheckedIndexedAccess`, ...): none, or {@link plainStrictFlags} for a consumer whose tsconfig
+ * sets only `strict`, or `isolatedModules`.
  */
 function compileUnderFlags(
   files: readonly IOutputFile[],
   parentDirectory: string,
   testedPackageName: string | null,
-  isPlainStrict: boolean,
+  flags: ITsconfigCompilerOptions,
 ): ICompileOutcome {
   const directory = mkdtempSync(join(parentDirectory, 'sdk-'));
   const writtenRoots = testedPackageName === null ? ['src/'] : ['src/', 'tests/'];
@@ -130,7 +135,7 @@ function compileUnderFlags(
   }
   writeFileSync(
     join(directory, 'tsconfig.json'),
-    JSON.stringify(buildTsconfig(testedPackageName, isPlainStrict)),
+    JSON.stringify(buildTsconfig(testedPackageName, flags)),
   );
   const run = spawnSync(
     process.execPath,
@@ -159,11 +164,16 @@ export function compileStrictly(
   parentDirectory: string,
   testedPackageName: string | null = null,
 ): ICompileOutcome {
-  const sdkFlagsOutcome = compileUnderFlags(files, parentDirectory, testedPackageName, false);
+  const sdkFlagsOutcome = compileUnderFlags(files, parentDirectory, testedPackageName, {});
   if (sdkFlagsOutcome.status !== 0) {
     return sdkFlagsOutcome;
   }
-  const plainOutcome = compileUnderFlags(files, parentDirectory, testedPackageName, true);
+  const plainOutcome = compileUnderFlags(
+    files,
+    parentDirectory,
+    testedPackageName,
+    plainStrictFlags,
+  );
   return plainOutcome.status === 0
     ? plainOutcome
     : {
@@ -171,4 +181,20 @@ export function compileStrictly(
         output: `${plainStrictOutputPrefix}
 ${plainOutcome.output}`,
       };
+}
+
+/**
+ * Type-checks a generated SDK's `src/` as a consumer that sets `isolatedModules`, under which a
+ * type-only entity cannot be re-exported with `export import` (TS1269), so the client's namespace
+ * must name each type with `export type` (M2c task 118 fix round 1, ruling OD-56).
+ *
+ * @param files - the writer's output.
+ * @param parentDirectory - the directory to create the SDK's directory in.
+ * @returns tsc's outcome.
+ */
+export function compileWithIsolatedModules(
+  files: readonly IOutputFile[],
+  parentDirectory: string,
+): ICompileOutcome {
+  return compileUnderFlags(files, parentDirectory, null, { isolatedModules: true });
 }

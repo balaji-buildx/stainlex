@@ -14,6 +14,9 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
 /** The end of every collision's description. */
 const collisionText = 'is already a member of the client class';
 
+/** The end of the description of a model or resource named like a fixed member of the namespace. */
+const namespaceCollisionText = 'is already a member of the client namespace';
+
 /** The end of the description of an option named like one the constructor already takes. */
 const constructorCollisionText = 'is already taken by the client constructor';
 
@@ -43,7 +46,7 @@ export class ClientMemberShapeService {
    *
    * @param model - the SDK model.
    * @returns the shapes: scheme helpers, then options, then top-level resources, then `$client`
-   *   methods, each in model order.
+   *   methods, then names the client's namespace already holds, each in model order.
    */
   listMemberShapes(model: ISdkModel): IUnwritableShape[] {
     const helperNames = this.listHelperNames(model);
@@ -53,7 +56,52 @@ export class ClientMemberShapeService {
       ...this.listOptionShapes(model, baseMemberNames),
       ...this.listResourceShapes(model, baseMemberNames),
       ...this.listMethodShapes(model, baseMemberNames),
+      ...this.listNamespaceShapes(model),
     ];
+  }
+
+  /**
+   * Lists each top-level resource class, and each model the root index re-exports (a top-level
+   * resource's or a models-only file's), named like a fixed member of the client's namespace
+   * (`ClientNamespaceService`): `RequestOptions`, a page class, or its `…Params` or `…Response`
+   * type, which the namespace would declare twice (M2c task 118 fix round 1, ruling OD-56). A method
+   * type named like one is not listed (recorded in the task 118 report).
+   */
+  private listNamespaceShapes(model: ISdkModel): IUnwritableShape[] {
+    const fixedNames = [
+      'RequestOptions',
+      ...model.paginationSchemes.flatMap(({ name }) => {
+        const className = this.typeScriptNamingService.toPascalCase(name, model.casing);
+        return [className, `${className}Params`, `${className}Response`];
+      }),
+    ];
+    const topLevelResources = this.resourceLayoutService
+      .listWrittenResources(model)
+      .filter(({ names }) => names.length === 1);
+    const resourceShapes = topLevelResources
+      .filter(({ className }) => fixedNames.includes(className))
+      .map(({ names, className }) =>
+        toUnwritableShape(
+          UnwritableShapeKind.clientMemberCollision,
+          null,
+          `resource ${names.join('.')}: ${className} ${namespaceCollisionText}`,
+          `resources.${names.join('.')}`,
+        ),
+      );
+    const modelShapes = [
+      ...topLevelResources.map(({ names }) => names),
+      ...this.resourceLayoutService.listModelOnlyResourcePaths(model),
+    ]
+      .flatMap((resourcePath) => this.resourceLayoutService.listWrittenModels(resourcePath, model))
+      .filter(({ name }) => fixedNames.includes(name))
+      .map(({ name, specPointer }) =>
+        toUnwritableShape(
+          UnwritableShapeKind.clientMemberCollision,
+          specPointer,
+          `model ${name}: ${name} ${namespaceCollisionText}`,
+        ),
+      );
+    return [...resourceShapes, ...modelShapes];
   }
 
   /**

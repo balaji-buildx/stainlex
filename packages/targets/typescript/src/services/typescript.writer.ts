@@ -20,6 +20,7 @@ import {
   typescriptTarget,
 } from '../constants/typescript-target.constant.js';
 import { hasWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
+import type { IClientNamespaceSource } from '../interfaces/i-client-namespace-source.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
@@ -131,11 +132,10 @@ export class TypeScriptWriter implements ITargetWriter {
       this.buildRuntimeFiles(model),
     ]);
     const resourceIndexFile = resourceIndexFileService.buildResourceIndexFile(locations, model);
-    const clientFile = clientFileService.buildClientFile(
-      model,
-      this.parts.clientBaseTemplateService.buildClientBase(model, clientBaseTemplate),
-      { resourceIndexFile, pagesFile },
-    );
+    const clientFile = this.buildClientFile(model, clientBaseTemplate, {
+      resourceIndexFile,
+      pagesFile,
+    });
     const generatedFiles = [
       clientFileService.buildIndexFile(model),
       ...locations.map((location) =>
@@ -162,6 +162,27 @@ export class TypeScriptWriter implements ITargetWriter {
       ].map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),
       ),
+    );
+  }
+
+  /**
+   * Builds `src/client.ts`: the filled client base, the client class, then the resource statics and
+   * the namespace merged with the class (M2c task 118).
+   *
+   * @param model - the SDK model, as the writer writes it.
+   * @param clientBaseTemplate - the client base template, as read.
+   * @param namespaceSource - the written resource index and pages files the namespace names.
+   * @returns the client file, unformatted.
+   */
+  private buildClientFile(
+    model: ISdkModel,
+    clientBaseTemplate: string,
+    namespaceSource: IClientNamespaceSource,
+  ): IOutputFile {
+    return this.parts.clientFileService.buildClientFile(
+      model,
+      this.parts.clientBaseTemplateService.buildClientBase(model, clientBaseTemplate),
+      this.parts.clientNamespaceService.renderClientNamespace(model, namespaceSource),
     );
   }
 
