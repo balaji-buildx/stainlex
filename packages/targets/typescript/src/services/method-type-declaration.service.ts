@@ -1,8 +1,10 @@
 import {
   type IMethodModel,
+  type IModelTypeReference,
   type IParameterModel,
   type IPrimitiveTypeReference,
   type IPropertyModel,
+  isParameterRequiredInSignature,
   isParamsField,
   type IUnionTypeReference,
   ParameterLocation,
@@ -12,7 +14,11 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import { findSpreadBodyUnion, findWholeBodyField } from '../constants/params-argument.constant.js';
+import {
+  findSpreadBodyUnion,
+  findWholeBodyField,
+  listParamsLocations,
+} from '../constants/params-argument.constant.js';
 import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
 import {
   findWrittenDiscriminator,
@@ -157,16 +163,11 @@ export class MethodTypeDeclarationService {
       );
     const nested = this.typeDeclarationService.buildNestedNamespaces(
       paramsTypeName,
-      this.typeDeclarationService.toParamsProperties(fields),
+      this.toParamsProperties(fields),
       requestScope,
     );
     const declare = (name: string): ITypeScriptDeclaration =>
-      this.typeDeclarationService.buildParamsDeclaration(
-        name,
-        fields,
-        paramsComposedModels,
-        requestScope,
-      );
+      this.buildParamsDeclaration(name, fields, paramsComposedModels, requestScope);
     if (base === null || discriminator === undefined) {
       return [declare(paramsTypeName), ...nested];
     }
@@ -186,6 +187,66 @@ export class MethodTypeDeclarationService {
       },
       ...nested,
     ];
+  }
+
+  /**
+   * Declares a method's params type as an exported interface, extending the models its body
+   * composes, or as a type alias of the intersection when an interface cannot extend them.
+   *
+   * @param name - the params type's name, for example `AccountCreateParams`.
+   * @param parameters - the parameters it holds: every non-positional one, in SDK model order. A
+   *   soft-required one is a required field (F6).
+   * @param composedModels - the models the body composes, `IMethodModel.paramsComposedModels`.
+   * @param scope - a request scope: a model with a params model is written as it, and a model used
+   *   on both sides as its Param form (TS-2). Holds every declared model of the SDK model, which says
+   *   what an interface can extend.
+   * @returns the declaration.
+   */
+  buildParamsDeclaration(
+    name: string,
+    parameters: readonly IParameterModel[],
+    composedModels: readonly IModelTypeReference[],
+    scope: ITypeScope,
+  ): ITypeScriptDeclaration {
+    const source = {
+      properties: this.toParamsProperties(
+        parameters,
+        listParamsLocations(parameters, composedModels).length > 1,
+      ),
+      additionalProperties: null,
+      isClosed: false,
+      composedModels,
+      unmergedTypes: [],
+      objectConstraints: null,
+    };
+    return this.typeDeclarationService.buildObjectDeclaration(name, null, source, scope);
+  }
+
+  /**
+   * Reads a params type's fields as the properties of its interface: each keyed by the name the SDK
+   * gives it, required when the signature requires it (`isParameterRequiredInSignature`),
+   * undocumented but for its deprecation, with no Terraform data.
+   *
+   * @param parameters - the non-positional parameters, in SDK model order.
+   * @param isMixed - whether the params object mixes locations (`listParamsLocations`), so each
+   *   field's doc comment says where it travels.
+   * @returns one property per parameter, in the same order.
+   */
+  toParamsProperties(parameters: readonly IParameterModel[], isMixed = false): IPropertyModel[] {
+    return parameters.map((parameter) => ({
+      wireName: parameter.name,
+      specPointer: parameter.specPointer,
+      type: parameter.type,
+      isRequired: isParameterRequiredInSignature(parameter),
+      isReadOnly: false,
+      isWriteOnly: false,
+      description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
+      example: null,
+      paginationPurpose: parameter.paginationPurpose,
+      deprecation: parameter.deprecation,
+      excludedTargets: parameter.excludedTargets,
+      terraform: null,
+    }));
   }
 
   /**
@@ -263,7 +324,7 @@ export class MethodTypeDeclarationService {
     union: IUnionTypeReference,
     others: readonly IParameterModel[],
   ): IUnionTypeReference {
-    const otherProperties = this.typeDeclarationService.toParamsProperties(others, true);
+    const otherProperties = this.toParamsProperties(others, true);
     const prefix = paramDocPrefixByLocation.get(ParameterLocation.body) ?? '';
     const toBodyField = (property: IPropertyModel): IPropertyModel => ({
       ...property,

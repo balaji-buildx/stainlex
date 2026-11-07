@@ -1,4 +1,5 @@
 import type { MethodOwnedTypeService } from '../services/method-owned-type.service.js';
+import type { MethodTypeDeclarationService } from '../services/method-type-declaration.service.js';
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
 
 /** The type declaration services `createResourceServices` shares among the resource writers. */
@@ -7,4 +8,6 @@ export interface IDeclarationServices {
   resourceTypeDeclarationService: ResourceTypeDeclarationService;
   /** Declares the types a websocket or webhook method owns. */
   methodOwnedTypeService: MethodOwnedTypeService;
+  /** Declares each method's own types, its params types among them. */
+  methodTypeDeclarationService: MethodTypeDeclarationService;
 }

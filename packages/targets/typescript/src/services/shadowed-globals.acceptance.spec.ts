@@ -118,9 +118,9 @@ describe('declared models named like a reserved global (D46, ruling R11)', () =>
     const { files } = await buildFixture();
     const notes = contentOf(files, 'src/resources/notes.ts');
 
-    expect(notes).toContain("import type { Record } from './records';");
+    expect(notes).toContain("import type { Record, RecordParam } from './records';");
     expect(notes).toContain('labels?: globalThis.Record<string, string>;');
-    expect(notes).toContain('record?: Record;');
+    expect(notes).toContain('record?: RecordParam;');
     expect(notes).toContain('tags?: globalThis.Array<string>;');
     expect(notes).not.toMatch(/[^.]Record<string/);
     expect(notes).not.toMatch(/[^.]Array<string/);

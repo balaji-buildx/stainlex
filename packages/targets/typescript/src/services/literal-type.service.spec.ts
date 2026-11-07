@@ -21,7 +21,9 @@ import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const service = new LiteralTypeService();
-const typePositionService = new TypePositionService();
+const typePositionService = new TypePositionService(
+  new TypeScriptNamingService(new ModelNamingService()),
+);
 const responseTypeScope = typePositionService.buildScope(TypePosition.response, []);
 const renderer = new TypeDeclarationService({
   sourceFileRendererService: new SourceFileRendererService(),

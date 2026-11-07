@@ -25,8 +25,9 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * @remarks
  * - A websocket method's client events and query are in the request position, its server events in
  *   the response position. A webhook event is in the response position, since the SDK receives it.
- * - The names must not repeat a written model's, a written method's inferred type name, or each
- *   other: `listClashingTypes` finds those, for the websocket and webhook writers to refuse.
+ * - The names must not repeat a written model's, a written model's Param form (TS-2), a written
+ *   method's inferred type name, or each other: `listClashingTypes` finds those, for the websocket
+ *   and webhook writers to refuse.
  */
 export class MethodOwnedTypeService {
   /**

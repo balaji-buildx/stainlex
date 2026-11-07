@@ -114,13 +114,6 @@ function createWriterParts(
     typeDeclarationService,
     typePositionService,
   );
-  const {
-    resourceLayoutService,
-    resourceTypeDeclarationService,
-    methodOwnedTypeService,
-    webSocketFileService,
-    webhookMethodService,
-  } = resourceServices;
   return {
     ...createClientFileParts(
       typeScriptNamingService,
@@ -140,13 +133,14 @@ function createWriterParts(
     unwritableShapeFinderService: createUnwritableShapeFinderService(
       {
         endpointTestFileService,
-        resourceLayoutService,
-        resourceTypeDeclarationService,
-        methodOwnedTypeService,
+        resourceLayoutService: resourceServices.resourceLayoutService,
+        resourceTypeDeclarationService: resourceServices.resourceTypeDeclarationService,
+        methodOwnedTypeService: resourceServices.methodOwnedTypeService,
+        methodTypeDeclarationService: resourceServices.methodTypeDeclarationService,
         typeDeclarationService,
         typePositionService,
-        webSocketFileService,
-        webhookMethodService,
+        webSocketFileService: resourceServices.webSocketFileService,
+        webhookMethodService: resourceServices.webhookMethodService,
       },
       typeScriptNamingService,
       typeShapeService,
@@ -312,8 +306,8 @@ function createPaginationFileService(
 /**
  * Wires the unwritable-shape finder with a shape lister beside each writer it shares rules with.
  *
- * @param writers - the layout, the resource type declarations, the type writer, the type position
- *   service and the WebSocket file writer.
+ * @param writers - the layout, the resource and method type declarations, the type writer, the type
+ *   position service and the WebSocket file writer.
  * @param typeScriptNamingService - cases option and method names as the client class does.
  * @param typeShapeService - lists what a type, an object or a namespace of nested types cannot hold.
  * @param composedTypeService - decides what a composed path parameter is.
@@ -326,6 +320,7 @@ function createUnwritableShapeFinderService(
     | 'resourceLayoutService'
     | 'resourceTypeDeclarationService'
     | 'methodOwnedTypeService'
+    | 'methodTypeDeclarationService'
     | 'typeDeclarationService'
     | 'typePositionService'
     | 'webSocketFileService'

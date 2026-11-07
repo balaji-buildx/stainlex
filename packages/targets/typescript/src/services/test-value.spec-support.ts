@@ -26,7 +26,9 @@ import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The type-position service the test-value services and the contexts share. */
-export const testTypePositionService = new TypePositionService();
+export const testTypePositionService = new TypePositionService(
+  new TypeScriptNamingService(new ModelNamingService()),
+);
 
 const patternValueService = new PatternValueService(new PatternCharacterService());
 const scalarValueService = new ScalarValueService(new LiteralTypeService(), patternValueService);

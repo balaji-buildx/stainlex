@@ -5,6 +5,7 @@ import {
   type IPrimitiveTypeReference,
   type IPropertyModel,
   type IValueConstraintsModel,
+  ModelNamingService,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -22,8 +23,11 @@ import { PatternValueService } from './pattern-value.service.js';
 import { ScalarMatchService } from './scalar-match.service.js';
 import { TestValueMatchService } from './test-value-match.service.js';
 import { TypePositionService } from './type-position.service.js';
+import { TypeScriptNamingService } from './typescript-naming.service.js';
 
-const typePositionService = new TypePositionService();
+const typePositionService = new TypePositionService(
+  new TypeScriptNamingService(new ModelNamingService()),
+);
 const service = new TestValueMatchService(
   typePositionService,
   new ScalarMatchService(new PatternValueService(new PatternCharacterService())),

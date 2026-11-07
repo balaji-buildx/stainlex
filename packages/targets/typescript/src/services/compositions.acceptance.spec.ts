@@ -136,13 +136,13 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     );
   });
 
-  it('a body composing Base extends Base in its params and sends Base fields in the test', async () => {
+  it('a body composing Base, which Account also composes, extends BaseParam in its params (TS-2) and sends Base fields in the test', async () => {
     const { files } = await buildCompositionFixture('stainless.yml');
     const accounts = readWritten(files, 'src/resources/accounts.ts');
     const test = readWritten(files, 'tests/api-resources/accounts.test.ts');
 
     expect(accounts).toContain(
-      'export interface AccountCreateParams extends Base {\n  nickname?: string;\n}',
+      'export interface AccountCreateParams extends BaseParam {\n  nickname?: string;\n}',
     );
     expect(accounts).toContain(
       'create(body: AccountCreateParams, options?: RequestOptions): APIPromise<Account> {',

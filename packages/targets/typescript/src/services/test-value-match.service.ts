@@ -10,7 +10,6 @@ import {
 } from '@stainlex/sdk-model';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITestObjectValue } from '../interfaces/i-test-object-value.js';
 import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
@@ -282,8 +281,9 @@ export class TestValueMatchService {
   }
 
   /**
-   * Checks a value against a declared model, as the test value fills it: the params model in a
-   * request scope, then the model as its spec authors it.
+   * Checks a value against a declared model, as the test value fills it: the params model or the
+   * Param form in a request scope, then the model's fields in the scope its declaration writes them
+   * in (`TypePositionService.resolveFieldScope`).
    */
   private matchesModel(
     value: TestValue,
@@ -298,7 +298,7 @@ export class TestValueMatchService {
     }
     const inside: ITestValueMatchScope = {
       ...matchScope,
-      typeScope: this.typePositionService.changePosition(typeScope, TypePosition.response),
+      typeScope: this.typePositionService.resolveFieldScope(reference.name, typeScope),
       enteredModels: [...enteredModels, name],
     };
     if (definition.aliasOf !== null) {

@@ -2,6 +2,8 @@ import {
   type IModelDefinition,
   type IModelTypeReference,
   type IObjectTypeReference,
+  type IPropertyModel,
+  ModelWireUse,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -10,6 +12,7 @@ import { reservedTypeNames } from '../constants/reserved-type-names.constant.js'
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
  * Decides which declared model a reference names in a position (F7, F21): a model with a
@@ -32,12 +35,25 @@ import type { ITypeScope } from '../interfaces/i-type-scope.js';
  * A property whose type is a `$ref` carries the referenced model's description (the SDK model's
  * rule), so a swapped reference is documented with the original model's description. UNCONFIRMED
  * (D38): whether Stainless documents it with the params model's description.
+ *
+ * A declared model used on both sides of the wire (`ModelWireUse.both`) and with no params model
+ * is written twice (TS-2, M2-Q40 as changed by OD-6): as itself, and as its Param form
+ * (`EveryoneRuleParam`), which a request position names instead. Every scope's `definitions` holds
+ * the model without its `writeOnly` fields, as it is declared, and the Param form as a request-only
+ * model without the `readOnly` fields, so what reads a resolved name (an `extends`, a required
+ * params argument, a test value) reads the fields the declaration writes. A model with a params
+ * model keeps it: its params model is its request form.
  */
 export class TypePositionService {
   private readonly builtScopes = new WeakMap<
     readonly IModelDefinition[],
     Map<TypePosition, ITypeScope>
   >();
+
+  /**
+   * @param typeScriptNamingService - names a both-sided model's Param form.
+   */
+  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
 
   /**
    * Builds the scope a type is written in, once per SDK model and position.
@@ -52,7 +68,12 @@ export class TypePositionService {
     const built = scopes.get(position) ?? {
       position,
       isSharedType: false,
-      definitions: new Map(models.map((definition) => [definition.name, definition])),
+      definitions: new Map(
+        [
+          ...models.flatMap((definition) => this.toParamVariant(definition) ?? []),
+          ...models.map((definition) => this.toResponseForm(definition)),
+        ].map((definition) => [definition.name, definition]),
+      ),
       shadowedGlobalNames: new Set(
         reservedTypeNames.filter((name) => models.some((model) => model.name === name)),
       ),
@@ -110,9 +131,90 @@ export class TypePositionService {
    * @returns the name to write.
    */
   resolveModelName(name: string, scope: ITypeScope): string {
-    return scope.position === TypePosition.request
-      ? (scope.definitions.get(name)?.paramsModelName ?? name)
+    const definition = scope.definitions.get(name);
+    if (scope.position !== TypePosition.request || definition === undefined) {
+      return name;
+    }
+    if (definition.paramsModelName !== null) {
+      return definition.paramsModelName;
+    }
+    return this.hasParamVariant(definition)
+      ? this.typeScriptNamingService.toParamVariantName(name)
       : name;
+  }
+
+  /** Whether a declared model is also written as its Param form, as `toParamVariant` decides it. */
+  private hasParamVariant(definition: IModelDefinition): boolean {
+    return definition.wireUse === ModelWireUse.both && definition.paramsModelName === null;
+  }
+
+  /**
+   * Builds a declared model's Param form (TS-2, M2-Q40 as changed by OD-6): the model under its
+   * Param name, without its `readOnly` fields, used in requests only. The fields keep their types,
+   * which a request scope names in their Param forms in turn.
+   *
+   * @param definition - the declared model.
+   * @returns the Param form, or `null` when the model is not used on both sides of the wire, or
+   *   has a params model, which is its request form instead.
+   */
+  toParamVariant(definition: IModelDefinition): IModelDefinition | null {
+    if (!this.hasParamVariant(definition)) {
+      return null;
+    }
+    return {
+      ...definition,
+      name: this.typeScriptNamingService.toParamVariantName(definition.name),
+      properties: definition.properties.filter(({ isReadOnly }) => !isReadOnly),
+      wireUse: ModelWireUse.request,
+    };
+  }
+
+  /**
+   * Reads a declared model as its declaration writes it: a model used on both sides of the wire
+   * without its `writeOnly` fields, which only its Param form holds; any other model unchanged.
+   */
+  private toResponseForm(definition: IModelDefinition): IModelDefinition {
+    return this.hasParamVariant(definition)
+      ? {
+          ...definition,
+          properties: definition.properties.filter(({ isWriteOnly }) => !isWriteOnly),
+        }
+      : definition;
+  }
+
+  /**
+   * Whether a property is written in a scope: a type for one side of the wire leaves out the
+   * other side's fields, `readOnly` ones from a request and `writeOnly` ones from a response (F19;
+   * OD-6); a shared type keeps both, written optional.
+   *
+   * @param property - the property.
+   * @param scope - where it is written.
+   * @returns `true` when the property is written.
+   */
+  isPropertyWritten(property: IPropertyModel, scope: ITypeScope): boolean {
+    if (scope.isSharedType) {
+      return true;
+    }
+    return scope.position === TypePosition.request ? !property.isReadOnly : !property.isWriteOnly;
+  }
+
+  /**
+   * Builds the scope a declared model's own fields are written in, as its declaration writes them:
+   * the request scope for a both-sided model named in a request position, whose Param form names
+   * the Param forms of the models it holds, else the response scope (the model as its spec authors
+   * it).
+   *
+   * @param name - the referenced model's name, before `resolveModelName`.
+   * @param scope - where the reference is written.
+   * @returns the scope of the model's fields.
+   */
+  resolveFieldScope(name: string, scope: ITypeScope): ITypeScope {
+    const definition = scope.definitions.get(name);
+    const isParamVariant =
+      scope.position === TypePosition.request &&
+      definition !== undefined &&
+      this.hasParamVariant(definition);
+    return isParamVariant ? scope : this.changePosition(scope, TypePosition.response);
   }
 
   /**

@@ -5,7 +5,6 @@ import {
 } from '@stainlex/sdk-model';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import { TypePosition } from '../enums/type-position.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
 import type { ITestEntryCollection } from '../interfaces/i-test-entry-collection.js';
@@ -114,7 +113,8 @@ export class TestValueObjectService {
   }
 
   /**
-   * Derives a declared model, or its params model in a request scope: an object of its properties,
+   * Derives a declared model, or its params model or Param form (TS-2) in a request scope, whose
+   * fields are filled in the scope its declaration writes them in: an object of its properties,
    * or the value of the enum, constant, primitive or array it is a type alias of
    * (`deriveDefinition`). A model already being filled further out
    * cannot be written again, so it is `null` (the value) when the reference allows that, else left
@@ -137,10 +137,7 @@ export class TestValueObjectService {
     const definition: IModelDefinition | undefined = scope.typeScope.definitions.get(name);
     const authored = {
       ...scope,
-      typeScope: this.parts.typePositionService.changePosition(
-        scope.typeScope,
-        TypePosition.response,
-      ),
+      typeScope: this.parts.typePositionService.resolveFieldScope(reference.name, scope.typeScope),
     };
     const aliasOf = definition?.aliasOf ?? null;
     if (aliasOf !== null) {
@@ -343,19 +340,14 @@ export class TestValueObjectService {
     requiredNames: readonly string[],
   ): ITestEntryCollection {
     const collection: ITestEntryCollection = { entries: new Map(), marks: [], omissions: [] };
-    const authoredScope = this.parts.typePositionService.changePosition(
-      scope.typeScope,
-      TypePosition.response,
-    );
-    for (const { name } of this.parts.typePositionService.resolveComposedModels(
-      composedModels,
-      scope.typeScope,
-    )) {
+    const { typePositionService } = this.parts;
+    for (const reference of composedModels) {
+      const name = typePositionService.resolveModelName(reference.name, scope.typeScope);
       const definition = scope.typeScope.definitions.get(name);
       if (definition !== undefined && !scope.modelsInProgress.includes(name)) {
         const insideModel = {
           ...scope,
-          typeScope: authoredScope,
+          typeScope: typePositionService.resolveFieldScope(reference.name, scope.typeScope),
           modelsInProgress: [...scope.modelsInProgress, name],
           findings: this.locateFindings(scope.findings, definition),
         };

@@ -45,12 +45,13 @@ export function createResourceServices(
       typeDeclarationService,
       typePositionService,
     );
-  const { resourceTypeDeclarationService, methodOwnedTypeService } = createDeclarationServices(
-    resourceLayoutService,
-    typeDeclarationService,
-    typePositionService,
-    typeScriptNamingService,
-  );
+  const { resourceTypeDeclarationService, methodOwnedTypeService, methodTypeDeclarationService } =
+    createDeclarationServices(
+      resourceLayoutService,
+      typeDeclarationService,
+      typePositionService,
+      typeScriptNamingService,
+    );
   const webhookMethodService = new WebhookMethodService(
     typeScriptNamingService,
     sourceFileRendererService,
@@ -62,6 +63,7 @@ export function createResourceServices(
     webhookMethodService,
     resourceTypeDeclarationService,
     methodOwnedTypeService,
+    methodTypeDeclarationService,
     resourceFileService: new ResourceFileService({
       resourceLayoutService,
       resourceTypeDeclarationService,
@@ -134,7 +136,7 @@ function createMethodWriters(
  * @param typeDeclarationService - declares and writes each type.
  * @param typePositionService - builds each type's scope and lists the models a type uses.
  * @param typeScriptNamingService - names page aliases, websocket types and split params keys.
- * @returns the resource type declaration and method-owned type services.
+ * @returns the resource type declaration, method-owned type and method type declaration services.
  */
 function createDeclarationServices(
   resourceLayoutService: ResourceLayoutService,
@@ -142,19 +144,21 @@ function createDeclarationServices(
   typePositionService: TypePositionService,
   typeScriptNamingService: TypeScriptNamingService,
 ): IDeclarationServices {
+  const methodTypeDeclarationService = new MethodTypeDeclarationService(
+    typeDeclarationService,
+    typePositionService,
+    typeScriptNamingService,
+  );
   const resourceTypeDeclarationService = new ResourceTypeDeclarationService({
     resourceLayoutService,
     typeDeclarationService,
     typePositionService,
     typeScriptNamingService,
-    methodTypeDeclarationService: new MethodTypeDeclarationService(
-      typeDeclarationService,
-      typePositionService,
-      typeScriptNamingService,
-    ),
+    methodTypeDeclarationService,
   });
   return {
     resourceTypeDeclarationService,
+    methodTypeDeclarationService,
     methodOwnedTypeService: new MethodOwnedTypeService(
       resourceTypeDeclarationService,
       typeDeclarationService,

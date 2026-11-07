@@ -1,4 +1,5 @@
 import type { MethodOwnedTypeService } from '../services/method-owned-type.service.js';
+import type { MethodTypeDeclarationService } from '../services/method-type-declaration.service.js';
 import type { OptionTransportService } from '../services/option-transport.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
@@ -17,6 +18,8 @@ export interface IResourceServices {
   resourceTypeDeclarationService: ResourceTypeDeclarationService;
   /** Names and declares a resource's websocket and webhook types. */
   methodOwnedTypeService: MethodOwnedTypeService;
+  /** Declares each method's own types, its params types among them. */
+  methodTypeDeclarationService: MethodTypeDeclarationService;
   /** Writes a resource's file. */
   resourceFileService: ResourceFileService;
   /** Writes a resource's WebSocket class files, and lists what they cannot be written with. */

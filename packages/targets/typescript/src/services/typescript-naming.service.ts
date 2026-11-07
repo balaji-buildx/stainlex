@@ -11,6 +11,9 @@ import type { IWebSocketNames } from '../interfaces/i-web-socket-names.js';
 /** The suffix of every security scheme's credential helper on the client base (ruling OD-5). */
 const authHelperSuffix = 'Auth';
 
+/** The suffix of a declared model's request form, as CF writes it (`EveryoneRuleParam`; TS-2). */
+const paramVariantSuffix = 'Param';
+
 /** Splits a config or wire name into words: snake_case, kebab-case, dots or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
 
@@ -104,6 +107,18 @@ export class TypeScriptNamingService {
    */
   toPageAliasName(itemModelName: string, casing: ICasingModel): string {
     return this.modelNamingService.resolvePageAliasName(itemModelName, casing);
+  }
+
+  /**
+   * Names the request form of a declared model used on both sides of the wire (TS-2, M2-Q40 as
+   * changed by OD-6): the model's name and `Param`, as the published Cloudflare SDK pairs them
+   * (`EveryoneRule` and `EveryoneRuleParam`, CF `zero-trust/access/applications/policies.ts`).
+   *
+   * @param modelName - the declared model's PascalCase name, for example `EveryoneRule`.
+   * @returns the Param name: `EveryoneRuleParam`.
+   */
+  toParamVariantName(modelName: string): string {
+    return `${modelName}${paramVariantSuffix}`;
   }
 
   /**

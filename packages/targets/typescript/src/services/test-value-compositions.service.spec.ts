@@ -39,7 +39,9 @@ import { TypeScriptNamingService } from './typescript-naming.service.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/test-values/', import.meta.url),
 );
-const typePositionService = new TypePositionService();
+const typePositionService = new TypePositionService(
+  new TypeScriptNamingService(new ModelNamingService()),
+);
 const composedTypeService = new ComposedTypeService(
   typePositionService,
   new IndexSignatureService(),

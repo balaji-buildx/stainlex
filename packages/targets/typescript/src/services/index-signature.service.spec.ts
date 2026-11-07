@@ -24,7 +24,9 @@ import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const indexSignatureService = new IndexSignatureService();
-const typePositionService = new TypePositionService();
+const typePositionService = new TypePositionService(
+  new TypeScriptNamingService(new ModelNamingService()),
+);
 const scope = typePositionService.buildScope(TypePosition.response, []);
 const renderer = new TypeDeclarationService({
   sourceFileRendererService: new SourceFileRendererService(),

@@ -367,7 +367,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
       'createMap(body: Record<string, string>, options?: RequestOptions): APIPromise<void> {',
     );
     expect(items).toMatch(
-      /createUnion\(\s*body: \{ note\?: string \} & \(Item \| \{ code\?: string \}\),/,
+      /createUnion\(\s*body: \{ note\?: string \} & \(ItemParam \| \{ code\?: string \}\),/,
     );
     expect(items).toMatch(
       /listNotes\(\s*since: string \| undefined,\s*query: ItemListNotesParams,/,
@@ -378,7 +378,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(client).toContain('purge(key: string, options?: RequestOptions): APIPromise<void> {');
   });
 
-  it('an array body writes createBatch(items: Array<Item>) and sends the array', async () => {
+  it('an array body writes createBatch(items: Array<ItemParam>), Item being a response too (TS-2), and sends the array', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const items = contentOf(files, 'src/resources/items.ts');
     const client = await startClient();
@@ -386,7 +386,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     await client.items.createBatch([{ id: 'i1' }, { id: 'i2' }]);
 
     expect(items).toContain(
-      'createBatch(items: Array<Item>, options?: RequestOptions): APIPromise<void> {',
+      'createBatch(items: Array<ItemParam>, options?: RequestOptions): APIPromise<void> {',
     );
     expect(items).toContain(
       "return this._client.post('/items/batch', { body: items, ...options });",

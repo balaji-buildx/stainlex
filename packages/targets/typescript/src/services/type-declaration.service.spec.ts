@@ -45,7 +45,7 @@ const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingServi
 const nestedTypeDeclarationService = new NestedTypeDeclarationService(
   new SourceFileRendererService(),
 );
-const typePositionService = new TypePositionService();
+const typePositionService = new TypePositionService(typeScriptNamingService);
 const typeDeclarationService = new TypeDeclarationService({
   sourceFileRendererService: new SourceFileRendererService(),
   typeScriptNamingService,
@@ -554,6 +554,43 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     expect(shape.specPointer).toBe('/components/schemas/Card/properties/merchant');
     expect(shape.description).toMatch(
       /nested type Card\.Merchant: inside namespace Card it would hide the model Merchant/,
+    );
+  });
+
+  it("a one-sided scope leaves out the other side's members: readOnly from a request, writeOnly from a response (OD-6)", () => {
+    const account: IObjectTypeReference = {
+      ...emptyObject,
+      properties: [
+        {
+          wireName: 'id',
+          type: text,
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+          isReadOnly: true,
+        },
+        { wireName: 'name', type: text, isRequired: true, description: null, ...carriedNone },
+        {
+          wireName: 'secret',
+          type: text,
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+          isWriteOnly: true,
+        },
+      ],
+    };
+    const requestScope = typePositionService.buildScope(TypePosition.request, []);
+    const sharedScope = typePositionService.buildSharedTypeScope([]);
+
+    expect(typeDeclarationService.renderType(account, requestScope)).toBe(
+      '{ name: string; secret: string; }',
+    );
+    expect(typeDeclarationService.renderType(account, noModelsScope)).toBe(
+      '{ id: string; name: string; }',
+    );
+    expect(typeDeclarationService.renderType(account, sharedScope)).toBe(
+      '{ id?: string; name: string; secret?: string; }',
     );
   });
 });

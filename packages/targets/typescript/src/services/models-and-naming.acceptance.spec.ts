@@ -426,7 +426,10 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(sharedFile).toContain('geo?: PostalAddress.Geo;');
     expect(sharedFile).toMatch(/export namespace PostalAddress \{\s+export interface Geo \{/);
     expect(sharedFile).not.toMatch(/\bAddress\b/);
-    expect(cardsFile).toContain("import type { PostalAddress } from './shared';");
+    expect(cardsFile).toContain(
+      "import type { PostalAddress, PostalAddressParam } from './shared';",
+    );
+    expect(cardsFile).toContain('billing_address?: PostalAddressParam;');
     expect(cardsFile).toContain('billing_address?: PostalAddress;');
     expect(cardsFile).toContain('export type CardAddress = PostalAddress;');
     expect(cardsFile).not.toMatch(/\bAddress\b/);

@@ -47,7 +47,7 @@ export function createTypeServices(
   sourceFileRendererService: SourceFileRendererService,
 ): ITypeServices {
   const literalTypeService = new LiteralTypeService();
-  const typePositionService = new TypePositionService();
+  const typePositionService = new TypePositionService(typeScriptNamingService);
   const indexSignatureService = new IndexSignatureService();
   const composedTypeService = new ComposedTypeService(
     typePositionService,

@@ -158,8 +158,12 @@ export class UnwritableShapeFinderService {
     model: ISdkModel,
     responseScope: ITypeScope,
   ): ITargetInspection {
-    const { methodShapeService, typeShapeService, typeDeclarationService, typePositionService } =
-      this.parts;
+    const {
+      methodShapeService,
+      typeShapeService,
+      methodTypeDeclarationService,
+      typePositionService,
+    } = this.parts;
     const requestScope = typePositionService.changePosition(responseScope, TypePosition.request);
     const subject = `method ${ownerPath}.${method.name}`;
     const methodShapes = methodShapeService.listMethodShapes(
@@ -190,7 +194,7 @@ export class UnwritableShapeFinderService {
         ? []
         : typeShapeService.listNestedShapes(
             method.paramsTypeName,
-            typeDeclarationService.toParamsProperties(fields),
+            methodTypeDeclarationService.toParamsProperties(fields),
             requestScope,
           )),
       ...this.listResponseShapes(method, subject, responseScope),
@@ -211,12 +215,12 @@ export class UnwritableShapeFinderService {
     subject: string,
     requestScope: ITypeScope,
   ): IUnwritableShape[] {
-    const { typeDeclarationService, typeShapeService, typePositionService } = this.parts;
+    const { methodTypeDeclarationService, typeShapeService, typePositionService } = this.parts;
     const responseScope = typePositionService.changePosition(requestScope, TypePosition.response);
     const { specPointer, responseType, paramsTypeName, paramsComposedModels } = method;
     const fields = method.parameters.filter(isParamsField);
     const paramsSource = {
-      properties: typeDeclarationService.toParamsProperties(fields),
+      properties: methodTypeDeclarationService.toParamsProperties(fields),
       additionalProperties: null,
       isClosed: false,
       composedModels: paramsComposedModels,

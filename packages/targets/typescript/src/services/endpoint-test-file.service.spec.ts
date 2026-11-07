@@ -235,7 +235,7 @@ function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTe
 }
 
 describe('EndpointTestFileService', () => {
-  const typePositionService = new TypePositionService();
+  const typePositionService = new TypePositionService(typeScriptNamingService);
   const composedTypeService = new ComposedTypeService(
     typePositionService,
     new IndexSignatureService(),
