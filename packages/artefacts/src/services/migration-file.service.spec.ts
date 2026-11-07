@@ -62,8 +62,22 @@ describe('MigrationFileService', () => {
     expect(migratedOnly?.content).not.toContain('3.1.0');
   });
 
+  it('a blank migrated_version names only the previous version, never "null"', () => {
+    const file = service.build(
+      model,
+      configWith({ previous_version: '3.1.0', migrated_version: ' ' }),
+    );
+
+    expect(file?.content).toContain('from version 3.1.0.');
+    expect(file?.content).not.toContain('null');
+  });
+
   it('no node_migration writes no MIGRATION.md', () => {
     expect(service.build(model, configWith(undefined))).toBeNull();
+    expect(service.build(model, configWith({ migrated_version: '  ' }))).toBeNull();
+    expect(
+      service.build(model, configWith({ previous_version: '', migrated_version: ' ' })),
+    ).toBeNull();
     expect(service.build(model, configWith({ previous_version: '  ' }))).toBeNull();
   });
 

@@ -61,13 +61,9 @@ export class MigrationFileService {
     previousVersion: string | null,
     migratedVersion: string | null,
   ): string {
-    if (previousVersion !== null && migratedVersion !== null) {
-      return `This guide covers upgrading \`${packageName}\` from version ${previousVersion} to version ${migratedVersion}.`;
-    }
-    if (previousVersion !== null) {
-      return `This guide covers upgrading \`${packageName}\` from version ${previousVersion}.`;
-    }
-    return `This guide covers upgrading \`${packageName}\` to version ${migratedVersion}.`;
+    const fromClause = previousVersion === null ? '' : ` from version ${previousVersion}`;
+    const toClause = migratedVersion === null ? '' : ` to version ${migratedVersion}`;
+    return `This guide covers upgrading \`${packageName}\`${fromClause}${toClause}.`;
   }
 
   /**
