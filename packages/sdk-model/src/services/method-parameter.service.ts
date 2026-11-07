@@ -2,7 +2,9 @@ import type { JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema } from '@stainlex/openapi';
 
+import { toRequestEncoding } from '../constants/media-type-encoding.constant.js';
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
+import { placeWholeBody } from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
@@ -31,7 +33,8 @@ const missingParameterSchema: IOpenApiSchema = { type: 'string' };
  *   the default list. A method's own list wins over the setting (UNCONFIRMED, D38). A name matches
  *   the first parameter of that wire name in spec order (UNCONFIRMED, D38).
  * - The request body's parameters come from `BodyParameterService`. A body sent whole is one
- *   positional parameter, after the listed positional ones. One with no `body_param_name` is
+ *   positional parameter, after the listed positional ones, unless `placeWholeBody` moves a JSON
+ *   one into the params object beside a path or header field (CF-M2c 1). One with no `body_param_name` is
  *   `Method/BodyRootParamUnnamed`, and `body_param_name` on a method without such a body is
  *   `Config/NotYetHonoured`, not ignored.
  * - A string `x-stainless-param` on a parameter, or on its own schema (Anthropic writes it in the
@@ -89,9 +92,15 @@ export class MethodParameterService {
       ...body.parameters,
     ];
     this.reportBodyParameterName(source, body.bodyParameterName, context);
+    const placed = placeWholeBody(
+      this.applyPositionalNames(parameters, source, endpoint, context),
+      body.bodyParameterName,
+      toRequestEncoding(endpoint.requestBody?.mediaType ?? null),
+      source.declaration.positional_params,
+    );
     return {
       parameters: this.parts.parameterSerialisationService.mapToBracketFreeParameters(
-        this.applyPositionalNames(parameters, source, endpoint, context),
+        placed,
         endpoint.parameters,
         context,
       ),

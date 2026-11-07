@@ -21,6 +21,11 @@ import {
   isStreamRead,
   resolveSplitParamsBase,
 } from '../constants/streaming-method.constant.js';
+import {
+  findSpreadBodyUnion,
+  findWholeBodyField,
+  renderSpreadBodyEntries,
+} from '../constants/params-argument.constant.js';
 import { isFileSent } from '../constants/upload-writing.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
@@ -292,14 +297,19 @@ export class EndpointTestFileService {
     );
     outcome.leftOut.push(...composed.leftOut);
     outcome.blocking.push(...bodySelection.blocking, ...composed.blocking);
+    const spreadBody =
+      findSpreadBodyUnion(method) === null ? undefined : findWholeBodyField(method);
     const fieldEntries = fields.flatMap((parameter) => {
       const isOmittable = !isParameterRequiredInSignature(parameter);
       const text =
         parameter === discriminator
           ? 'false'
           : this.renderParameter(parameter, isOmittable, context, outcome);
+      if (text === null) {
+        return [];
+      }
       const key = this.parts.typeScriptNamingService.toPropertyKey(parameter.name);
-      return text === null ? [] : [`${key}: ${text}`];
+      return parameter === spreadBody ? renderSpreadBodyEntries(text) : [`${key}: ${text}`];
     });
     return {
       ...outcome,

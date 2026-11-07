@@ -538,14 +538,15 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(stubServer.receivedHeaders[0]).toMatchObject({ 'content-type': 'application/json' });
   });
 
-  it('a schema-less body named body is sent whole beside a destructured params argument', async () => {
+  it('a schema-less body beside a path params field is the params field body, sent whole (CF-M2c 1)', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const items = contentOf(files, 'src/resources/items.ts');
     const client = await startClient();
 
-    await client.items.deletePair('s1', { a: 1 }, { item_id: 'i1' });
+    await client.items.deletePair('s1', { item_id: 'i1', body: { a: 1 } });
 
-    expect(items).toMatch(/deletePair\(\s*subID: string,\s*body: unknown,/);
+    expect(items).toMatch(/deletePair\(\s*subID: string,\s*params: ItemDeletePairParams,/);
+    expect(items).toContain('const { item_id: itemID, body } = params;');
     expect(stubServer.received).toEqual([
       { method: 'DELETE', url: '/items/i1/s1/pair', body: { a: 1 } },
     ]);

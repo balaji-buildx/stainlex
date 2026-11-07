@@ -17,6 +17,7 @@ import {
   queryArgument,
 } from '../constants/params-argument-names.constant.js';
 import {
+  findSentWholeBody,
   isJsonContentQuery,
   listBoundFields,
   listParamsLocations,
@@ -43,8 +44,9 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * and the rest is the `body`, as the reference SDK writes it (`const { include, ...body } = params`).
  * Three things the params argument does not hold are added to the request here (F6, F19):
  * - a positional query or body argument, as `key: local` beside the params argument's fields
- *   (`query: { ...query, cursor }`), and a body sent whole as the `body` itself (`body: items`). How
- *   Stainless writes either is UNCONFIRMED (D38, ruling M48);
+ *   (`query: { ...query, cursor }`), and a body sent whole as the `body` itself (`body: items`),
+ *   positional or bound from its params field beside a path field, as Cloudflare's SDK writes it
+ *   (`const { account_id, body } = params`, CF-M2c 1). The positional forms are UNCONFIRMED (D38);
  * - a required or soft-required `x-stainless-const` constant, written as its literal in the `query`,
  *   the `body` or the path it belongs to (`isParameterFilledBySdk`);
  * - the `default` of a query field marked `x-stainless-useDefault`, written as
@@ -104,12 +106,7 @@ export class RequestEntryService {
   ): [string[], IRequestEntries] {
     const fields = method.parameters.filter(isParamsField);
     const { casing, requestScope } = context;
-    const wholeBody = method.parameters.find(
-      ({ isPositional, location, wireName }) =>
-        isPositional &&
-        location === ParameterLocation.body &&
-        wireName === method.bodyParameterName,
-    );
+    const wholeBody = findSentWholeBody(method);
     const positional = method.parameters.filter(
       (parameter) => isPositionalArgument(parameter) && parameter !== wholeBody,
     );
@@ -222,7 +219,8 @@ export class RequestEntryService {
   /**
    * Writes the destructuring and the options of a `params` argument. The fields bound to locals
    * are `listBoundFields`, the rule the local-name refusal reads: with a body the query fields are
-   * bound and go in `query`, and the rest is the `body`; without one the renamed query fields are
+   * bound and go in `query`, and the rest is the `body`, unless a params field holds the body sent
+   * whole (CF-M2c 1): its local is the `body`; without one the renamed query fields are
    * bound and the rest is the `query`.
    */
   private renderMixedEntries(
@@ -247,13 +245,20 @@ export class RequestEntryService {
     ];
     if (hasBody) {
       return [
-        destructure([...pathBindings, ...queryBindings, ...headerBindings, '...body']),
+        destructure([
+          ...pathBindings,
+          ...queryBindings,
+          ...headerBindings,
+          ...(fills.wholeBodyLocal === null
+            ? ['...body']
+            : this.renderBindings(boundFields, ParameterLocation.body, casing)),
+        ]),
         [
           ...renderPlaceEntry(queryArgument, null, [
             ...this.renderLocalEntries(boundQueryFields, casing),
             ...fills.query,
           ]),
-          ...this.renderBodyEntry(bodyArgument, fills, false),
+          ...this.renderBodyEntry(fills.wholeBodyLocal ?? bodyArgument, fills, false),
         ],
       ];
     }

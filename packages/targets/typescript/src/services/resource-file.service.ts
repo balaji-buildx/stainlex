@@ -93,7 +93,11 @@ export class ResourceFileService {
         this.buildNamespaceDeclaration(
           location.className,
           typeDeclarations
-            .filter(({ kind }) => kind !== TypeScriptDeclarationKind.typeNamespace)
+            .filter(
+              ({ kind }) =>
+                kind !== TypeScriptDeclarationKind.typeNamespace &&
+                kind !== TypeScriptDeclarationKind.namespace,
+            )
             .map((declaration) => declaration.name),
         ),
       ],

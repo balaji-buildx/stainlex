@@ -106,6 +106,26 @@ paths:
   /items/report:
     get:
       responses: { '200': { $ref: '#/components/responses/Report' } }
+  /groups/{group_id}/items/{item_id}/batch:
+    put:
+      parameters:
+        - { name: group_id, in: path, required: true, schema: { type: string } }
+        - { name: item_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { $ref: '#/components/schemas/Item' } }
+      responses: { '204': { description: ok } }
+  /groups/{group_id}/items/{item_id}/upload:
+    put:
+      parameters:
+        - { name: group_id, in: path, required: true, schema: { type: string } }
+        - { name: item_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses: { '204': { description: ok } }
 `;
 
 /** The config binding every operation of the spec to an `items` method. */
@@ -127,6 +147,8 @@ resources:
       ping: post /items/ping
       close: post /items/closed
       report: get /items/report
+      replace_batch: put /groups/{group_id}/items/{item_id}/batch
+      upload: put /groups/{group_id}/items/{item_id}/upload
 `;
 
 /** The `items` method of this name. */
@@ -269,6 +291,32 @@ describe('request placement in the SDK model (F6, F8, F19)', () => {
       kind: TypeReferenceKind.array,
       items: { kind: TypeReferenceKind.model, name: 'Item' },
     });
+  });
+
+  it('makes a whole JSON body beside a path params field a params field named body, after the path field (CF-M2c 1)', async () => {
+    const { model } = await buildInlineSdkModel(itemsSpec, itemsConfig);
+
+    const method = findMethod(model, 'replace_batch');
+    expect(method.bodyParameterName).toBe('body');
+    expect(
+      method.parameters.map(({ wireName, location, isPositional }) => [
+        wireName,
+        location,
+        isPositional,
+      ]),
+    ).toEqual([
+      ['item_id', ParameterLocation.path, true],
+      ['group_id', ParameterLocation.path, false],
+      ['body', ParameterLocation.body, false],
+    ]);
+  });
+
+  it('keeps a binary body beside a path params field positional: only a JSON body moves into params', async () => {
+    const { model } = await buildInlineSdkModel(itemsSpec, itemsConfig);
+
+    expect(
+      findMethod(model, 'upload').parameters.find(({ wireName }) => wireName === 'body'),
+    ).toMatchObject({ location: ParameterLocation.body, isPositional: true });
   });
 
   it('makes a body with no schema one whole-body parameter typed unknown, and records properties beside additionalProperties as unmodelled (F19, R34, M2-Q46)', async () => {

@@ -14,7 +14,10 @@ export interface IRequestFills {
    * as a body property (F10 contract 6). Never added to a body sent whole.
    */
   bodyDefaults: readonly string[];
-  /** The local of the positional argument holding a body sent whole, or `null` when there is none. */
+  /**
+   * The local holding a body sent whole: its positional argument's, or its params field's beside a
+   * path field (CF-M2c 1); `null` when there is none, or when it spreads into its variants.
+   */
   wholeBodyLocal: string | null;
   /**
    * Whether the body travels form-urlencoded, so it is sent as the string the runtime's

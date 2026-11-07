@@ -2,10 +2,13 @@ import {
   type IMethodModel,
   type IModelTypeReference,
   type IParameterModel,
+  isParameterRequiredInSignature,
   isParamsField,
+  type IUnionTypeReference,
   jsonMediaType,
   ParameterLocation,
   toMediaTypeEssence,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -65,9 +68,104 @@ export const isParamsDestructured = (
   fields.some((field) => field.name !== field.wireName || isJsonContentQuery(field));
 
 /**
+ * Finds the params field that holds a JSON body sent whole: the body the SDK model moved into the
+ * params object beside a path or header field (`placeWholeBody`, CF-M2c 1). It is bound to its own
+ * local and sent as the body itself, never spread into a `...body` rest, which would send the
+ * array wrapped as `{ body: [...] }`.
+ *
+ * @param method - the method.
+ * @returns the field, or `undefined` when the body is not sent whole from the params object.
+ */
+export const findWholeBodyField = (method: IMethodModel): IParameterModel | undefined =>
+  method.parameters.find(
+    (parameter) =>
+      isParamsField(parameter) &&
+      parameter.location === ParameterLocation.body &&
+      parameter.wireName === method.bodyParameterName,
+  );
+
+/**
+ * Finds the union a whole body spreads into per-variant params types, as Cloudflare's SDK writes
+ * `ApplicationCreateParams` (CF-M2c 2, read at `cloudflare-typescript@6dbe1fc4`,
+ * `zero-trust/access/applications/applications.ts`): a union of `<Params>.<Variant>` interfaces,
+ * each holding its variant's fields and the other params fields, sent as the `...body` rest.
+ *
+ * @remarks
+ * Spread only when every variant's fields can be listed and none can clash, else the body stays
+ * one `body: A | B` field: the body field is required and its union is not nullable; every variant
+ * is an inline object with no composed model, unmerged part or extra keys; every other params
+ * field travels in the path or a header, as CF-M2c 2's `account_id` and `zone_id` do; and no variant
+ * field shares a name with one of them. CF-M2c 2 is an `anyOf`; a `oneOf` is spread alike
+ * (UNCONFIRMED: CF-M2c 3's `oneOf` body was written flat from an older spec).
+ *
+ * @param method - the method.
+ * @returns the union, or `null` when the body is not spread.
+ */
+export const findSpreadBodyUnion = (method: IMethodModel): IUnionTypeReference | null => {
+  const wholeBody = findWholeBodyField(method);
+  if (wholeBody?.type.kind !== TypeReferenceKind.union) {
+    return null;
+  }
+  const others = method.parameters.filter(
+    (parameter) => isParamsField(parameter) && parameter !== wholeBody,
+  );
+  const otherNames = new Set(others.map(({ name }) => name));
+  const isSpread =
+    isParameterRequiredInSignature(wholeBody) &&
+    !wholeBody.type.isNullable &&
+    others.every(
+      ({ location }) =>
+        location === ParameterLocation.path || location === ParameterLocation.header,
+    ) &&
+    wholeBody.type.variants.every(
+      ({ type }) =>
+        type.kind === TypeReferenceKind.object &&
+        type.composedModels.length === 0 &&
+        type.unmergedTypes.length === 0 &&
+        type.additionalProperties === null &&
+        type.properties.every(({ wireName }) => !otherNames.has(wireName)),
+    );
+  return isSpread ? wholeBody.type : null;
+};
+
+/**
+ * Finds the parameter whose local the request sends as the body itself: the positional argument
+ * holding a body sent whole, or the params field holding one (`findWholeBodyField`) unless it
+ * spreads into its variants (`findSpreadBodyUnion`), which is sent as the `...body` rest instead.
+ *
+ * @param method - the method.
+ * @returns the parameter, or `undefined` when no local is sent as the body.
+ */
+export const findSentWholeBody = (method: IMethodModel): IParameterModel | undefined =>
+  method.parameters.find(
+    ({ isPositional, location, wireName }) =>
+      (isPositional || findSpreadBodyUnion(method) === null) &&
+      location === ParameterLocation.body &&
+      wireName === method.bodyParameterName,
+  );
+
+/**
+ * Writes a spread body's value as entries of the params object (`findSpreadBodyUnion`): the chosen
+ * variant's object literal without its braces, beside the other fields, as Cloudflare's tests pass
+ * them (`tests/api-resources/zero-trust/access/applications/applications.test.ts`, `create`).
+ *
+ * @param value - the body's test value, as TypeScript: an object literal for an object variant.
+ * @returns the entries; none for an empty object, and the value spread for any other text.
+ */
+export const renderSpreadBodyEntries = (value: string): string[] => {
+  if (!value.startsWith('{') || !value.endsWith('}')) {
+    return [`...${value}`];
+  }
+  const entries = value.slice(1, -1).trim();
+  return entries === '' ? [] : [entries];
+};
+
+/**
  * Lists the params fields a destructured `params` argument binds to locals: each path field, each
- * header field, each query field beside a body, each JSON-content query field, and each renamed
- * field. The one rule both the local-name refusal and
+ * header field, each query field beside a body, each JSON-content query field, each renamed
+ * field, and the field holding a body sent whole (`findWholeBodyField`), unless it spreads
+ * (`findSpreadBodyUnion`) into the `...body` rest. The one rule both the
+ * local-name refusal and
  * the request writer read, so the locals the refusal checks are the locals the method declares.
  *
  * @param method - the method.
@@ -80,8 +178,10 @@ export const listBoundFields = (method: IMethodModel): IParameterModel[] => {
     return [];
   }
   const hasBody = locations.includes(ParameterLocation.body);
+  const wholeBody = findSpreadBodyUnion(method) === null ? findWholeBodyField(method) : undefined;
   return fields.filter(
     (field) =>
+      field === wholeBody ||
       field.location === ParameterLocation.path ||
       field.location === ParameterLocation.header ||
       (hasBody && field.location === ParameterLocation.query) ||

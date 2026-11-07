@@ -40,8 +40,9 @@ export interface IParameterModel {
    * Whether it is a positional argument rather than a field of the params object. By default only
    * the last parameter of the path template is; `positional_params` replaces that list, and
    * `settings.positional_params: false` empties it (F6). The one parameter that holds a whole body
-   * (`IMethodModel.bodyParameterName`) is always positional, after the listed ones: it has no params
-   * object to be a field of (UNCONFIRMED, D38, ruling M48: no whole body was observed).
+   * (`IMethodModel.bodyParameterName`) is positional, after the listed ones, unless it is a JSON body
+   * beside a path or header params field: then it is the last params field, as Cloudflare's SDK
+   * writes it (`placeWholeBody`, CF-M2c 1). Its other positional forms are UNCONFIRMED (D38).
    */
   isPositional: boolean;
   /**

@@ -1,13 +1,19 @@
 import {
   type IMethodModel,
+  type IParameterModel,
   type IPrimitiveTypeReference,
+  type IPropertyModel,
   isParamsField,
+  type IUnionTypeReference,
+  ParameterLocation,
   PrimitiveKind,
   ResponseKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
+import { findSpreadBodyUnion, findWholeBodyField } from '../constants/params-argument.constant.js';
+import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
 import {
   findWrittenDiscriminator,
   findWrittenStreaming,
@@ -136,6 +142,10 @@ export class MethodTypeDeclarationService {
     if (paramsTypeName === null) {
       return [];
     }
+    const spreadUnion = findSpreadBodyUnion(method);
+    if (spreadUnion !== null) {
+      return this.buildSpreadParams(paramsTypeName, method, spreadUnion, requestScope);
+    }
     const base = resolveSplitParamsBase(method);
     const discriminator = base === null ? undefined : findWrittenDiscriminator(method);
     const fields = parameters
@@ -190,6 +200,89 @@ export class MethodTypeDeclarationService {
     return streaming === null
       ? []
       : this.typePositionService.listModelNames(streaming.eventType, responseScope);
+  }
+
+  /**
+   * Declares the params type of a whole union body spread into its variants
+   * (`findSpreadBodyUnion`, CF-M2c 2): `export type <Params> = <Params>.<Variant> | …`, and in
+   * `export declare namespace <Params>` one interface per variant holding its required fields, then
+   * the other params fields, then its optional fields, each doc comment saying where it travels.
+   *
+   * @param paramsTypeName - the params type's name.
+   * @param method - the method; its other params fields travel in the path or a header.
+   * @param union - the body's union, whose variants are inline objects.
+   * @param requestScope - a request scope.
+   * @returns the type alias, then the namespace of the variants and their nested types.
+   */
+  private buildSpreadParams(
+    paramsTypeName: string,
+    method: IMethodModel,
+    union: IUnionTypeReference,
+    requestScope: ITypeScope,
+  ): ITypeScriptDeclaration[] {
+    const wholeBody = findWholeBodyField(method);
+    const others = method.parameters.filter(
+      (parameter) => isParamsField(parameter) && parameter !== wholeBody,
+    );
+    const spread = this.toSpreadUnion(union, others);
+    const nested = this.typeDeclarationService.buildNestedNamespaces(
+      paramsTypeName,
+      [{ type: spread, specPointer: wholeBody?.specPointer ?? method.specPointer }],
+      requestScope,
+    );
+    return [
+      {
+        kind: TypeScriptDeclarationKind.typeAlias,
+        name: paramsTypeName,
+        isExported: true,
+        docComment: null,
+        heritage: null,
+        members: [],
+        initializer: this.typeDeclarationService.renderType(spread, requestScope),
+      },
+      ...nested.map((declaration) =>
+        declaration.name === paramsTypeName
+          ? { ...declaration, kind: TypeScriptDeclarationKind.namespace }
+          : declaration,
+      ),
+    ];
+  }
+
+  /**
+   * Adds the other params fields to each variant of a spread body union, between the variant's
+   * required and optional fields, and starts each variant field's doc comment with `Body param:`.
+   *
+   * @param union - the body's union.
+   * @param others - the other params fields, in SDK model order.
+   * @returns the union with every object variant completed.
+   */
+  private toSpreadUnion(
+    union: IUnionTypeReference,
+    others: readonly IParameterModel[],
+  ): IUnionTypeReference {
+    const otherProperties = this.typeDeclarationService.toParamsProperties(others, true);
+    const prefix = paramDocPrefixByLocation.get(ParameterLocation.body) ?? '';
+    const toBodyField = (property: IPropertyModel): IPropertyModel => ({
+      ...property,
+      description: property.description === null ? prefix : `${prefix} ${property.description}`,
+    });
+    return {
+      ...union,
+      variants: union.variants.map((variant) => {
+        const { type } = variant;
+        if (type.kind !== TypeReferenceKind.object) {
+          return variant;
+        }
+        const required = type.properties.filter(({ isRequired }) => isRequired);
+        const optional = type.properties.filter(({ isRequired }) => !isRequired);
+        const properties = [
+          ...required.map(toBodyField),
+          ...otherProperties,
+          ...optional.map(toBodyField),
+        ];
+        return { ...variant, type: { ...type, properties } };
+      }),
+    };
   }
 
   /** Whether a method's response is typed by its schema: it is not read as a stream. */
