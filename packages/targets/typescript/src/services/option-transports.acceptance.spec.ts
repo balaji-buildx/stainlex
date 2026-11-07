@@ -554,7 +554,7 @@ describe('option transports the TypeScript writer refuses (F10, UNCONFIRMED)', (
         .findUnwritableShapes(model)
         .filter(({ kind }) => kind === UnwritableShapeKind.pathTransportTypeMismatch);
       expect(shapes.map(({ owner, configKeyPath }) => [owner, configKeyPath])).toEqual([
-        ['F10 (M2)', 'client_settings.opts.account_id.send_as_path_param'],
+        ['F10 (phase 2)', 'client_settings.opts.account_id.send_as_path_param'],
       ]);
       expect(shapes[0]?.description).toContain(phrase);
     },

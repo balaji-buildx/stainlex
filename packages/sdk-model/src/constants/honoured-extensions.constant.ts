@@ -63,7 +63,7 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   {
     name: 'x-stainless-param',
     scope: HonouredExtensionScope.paramName,
-    remainingOwner: 'F8 (M2)',
+    remainingOwner: 'F8 (phase 2)',
   },
   { name: 'x-stainless-soft-required', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-method', scope: HonouredExtensionScope.anywhere },

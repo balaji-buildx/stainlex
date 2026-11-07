@@ -401,7 +401,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
         UnwritableShapeKind.paginatedMultipartBody,
       ),
     ).toMatchObject({
-      owner: 'F15 (M2)',
+      owner: 'F15 (M3)',
       description:
         'method files.search: paginated request body sent as multipart/form-data, which the page request does not encode',
     });

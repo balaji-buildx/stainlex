@@ -130,7 +130,7 @@ describe('test values that respect the spec (F35, D41)', () => {
       kind: UnwritableShapeKind.testValue,
       specPointer,
       configKeyPath: null,
-      owner: 'F35 (M2)',
+      owner: 'F35 (phase 2)',
       description: `${description}, so no test value satisfies the spec`,
     });
     const patternReason =

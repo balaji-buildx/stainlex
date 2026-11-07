@@ -479,19 +479,19 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
         .map(({ owner, description }) => [owner, description]),
     ).toEqual([
       [
-        'F19 (M2)',
+        'F19 (phase 2)',
         'method client.blob: header parameter x-blob has no type, which toString() cannot send',
       ],
       [
-        'F19 (M2)',
+        'F19 (phase 2)',
         'method client.blob: header parameter x-meta is an object, which toString() would send as [object Object]',
       ],
       [
-        'F19 (M2)',
+        'F19 (phase 2)',
         'method client.blob: header parameter x-list is an object, which toString() would send as [object Object]',
       ],
       [
-        'F19 (M2)',
+        'F19 (phase 2)',
         'method client.blob: header parameter x-union is an object, which toString() would send as [object Object]',
       ],
     ]);

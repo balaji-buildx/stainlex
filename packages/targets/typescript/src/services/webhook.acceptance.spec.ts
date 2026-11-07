@@ -513,7 +513,7 @@ describe('what TypeScript refuses about a webhook-unwrap method (F17, P1 writer 
       kind: UnwritableShapeKind.webhookKeyOptionType,
       specPointer: null,
       configKeyPath: 'resources.webhooks.methods.unwrap',
-      owner: 'F17 (M2)',
+      owner: 'F17 (phase 2)',
       description:
         'webhook method webhooks.unwrap: its key option retries_hint is not a string, which standardwebhooks needs',
     });
@@ -536,7 +536,7 @@ describe('what TypeScript refuses about a webhook-unwrap method (F17, P1 writer 
       kind: UnwritableShapeKind.webhookEventTypeNameClash,
       specPointer: null,
       configKeyPath: 'resources.webhooks.methods.unwrap',
-      owner: 'F17 (M2)',
+      owner: 'F17 (phase 2)',
       description:
         'webhook method webhooks.unwrap: its event type name WebhooksUnwrapEvent is a name another type already has',
     });

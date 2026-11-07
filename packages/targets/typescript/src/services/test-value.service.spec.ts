@@ -610,7 +610,7 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
         kind: UnwritableShapeKind.testValue,
         specPointer: '/paths/~1items/get/parameters/0',
         configKeyPath: null,
-        owner: 'F35 (M2)',
+        owner: 'F35 (phase 2)',
         description:
           'parameter code of method items.list: code is a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for, so no test value satisfies the spec',
       },

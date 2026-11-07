@@ -455,12 +455,12 @@ describe('authentication in TypeScript (F11, F10)', () => {
       ],
       [apiKeyOption, '    other_key: { type: string, auth: { security_scheme: OtherKey } }'],
     ],
-  ])('lists %s for F11 (M2), whatever the edition', async (_label, schemes, options) => {
+  ])('lists %s for F11 (phase 2), whatever the edition', async (_label, schemes, options) => {
     const model = await buildModel({ schemes, options });
 
     const shapes = typeScriptWriter.findUnwritableShapes(model);
     const shape = requireShape(shapes, UnwritableShapeKind.duplicateAuthHeader);
-    expect(shape.owner).toBe('F11 (M2)');
+    expect(shape.owner).toBe('F11 (phase 2)');
     expect(shape.description).toContain('same header');
   });
 

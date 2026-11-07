@@ -175,7 +175,7 @@ function findingsOf(
 }
 
 describe('request placement in the SDK model (F6, F8, F19)', () => {
-  it('names F8 (M2) as the owner of x-stainless-param: false (T40-d)', async () => {
+  it('names F8 (phase 2) as the owner of x-stainless-param: false (T40-d)', async () => {
     const { diagnostics } = await buildInlineSdkModel(itemsSpec, itemsConfig);
 
     const finding = diagnostics.find(
@@ -183,7 +183,7 @@ describe('request placement in the SDK model (F6, F8, F19)', () => {
         location.spec?.jsonPointer === '/paths/~1items/get/parameters/2/x-stainless-param',
     );
     expect(finding?.code).toBe('Config/NotYetHonoured');
-    expect(finding?.message).toMatch(/^x-stainless-param is not honoured yet \(F8 \(M2\)\); /);
+    expect(finding?.message).toMatch(/^x-stainless-param is not honoured yet \(F8 \(phase 2\)\); /);
   });
 
   it('makes a bare object body a free-form map, and an empty or closed one its named empty interface (T40-a, T40-b)', async () => {

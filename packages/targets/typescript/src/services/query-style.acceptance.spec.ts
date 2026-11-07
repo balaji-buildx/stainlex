@@ -399,7 +399,7 @@ describe('query style in TypeScript (F19, D41)', () => {
         kind: UnwritableShapeKind.contentSerialisedParameter,
         specPointer: '/paths/~1items/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method items.list: query parameter filter is serialised with content (text/plain), not style',
       },
@@ -414,7 +414,7 @@ describe('query style in TypeScript (F19, D41)', () => {
         kind: UnwritableShapeKind.contentSerialisedParameter,
         specPointer: '/paths/~1items~1{filter}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
         description:
           'method items.retrieve: path parameter filter is serialised with content (application/json), not style',
       },

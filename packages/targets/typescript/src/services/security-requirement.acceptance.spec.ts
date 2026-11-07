@@ -191,7 +191,7 @@ describe('a client that supplies no credential an operation requires (F11)', () 
     const [shape, ...others] = listSecurityShapes(model);
 
     expect(others).toEqual([]);
-    expect(shape?.owner).toBe('F11 (M2)');
+    expect(shape?.owner).toBe('F11 (phase 2)');
     expect(shape?.description).toContain('pings.list');
     expect(shape?.description).toContain('BearerAuth');
     expect(shape?.description).toContain('security_scheme');
@@ -367,7 +367,7 @@ describe('a client that supplies no credential an operation requires (F11)', () 
     const [shape, ...others] = listSecurityShapes(model);
 
     expect(others).toEqual([]);
-    expect(shape?.owner).toBe('F11 (M2)');
+    expect(shape?.owner).toBe('F11 (phase 2)');
     expect(shape?.description).toContain('pings.list (one of: DigestAuth)');
     expect(shape?.description).toContain(
       'Digest authentication is not written for TypeScript, so a client option bound to DigestAuth does not supply it',
@@ -749,7 +749,7 @@ describe('an option bound to a security scheme that also has a send_* transport 
       .findUnwritableShapes(model)
       .filter(({ kind }) => kind === UnwritableShapeKind.authBoundTransport);
     expect(shapes.map(({ owner, configKeyPath }) => [owner, configKeyPath])).toEqual([
-      ['F11 (M2)', 'client_settings.opts.token.send_in_header'],
+      ['F11 (phase 2)', 'client_settings.opts.token.send_in_header'],
     ]);
   });
 });

@@ -310,7 +310,7 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
   });
 
   it.each(['number', 'integer', 'boolean'])(
-    'lists a %s option that reads an environment variable for F10 (M2) rather than writing a client that does not compile (OD-14)',
+    'lists a %s option that reads an environment variable for F10 (phase 2) rather than writing a client that does not compile (OD-14)',
     async (type) => {
       const model = await buildModel([
         '  opts:',
@@ -321,7 +321,7 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
         typeScriptWriter.findUnwritableShapes(model),
         UnwritableShapeKind.nonStringEnvironmentOption,
       );
-      expect(shape.owner).toBe('F10 (M2)');
+      expect(shape.owner).toBe('F10 (phase 2)');
       expect(shape.description).toBe(
         `option level: a ${type} option cannot read ACME_LEVEL, because converting an environment string is not sourced (UNCONFIRMED)`,
       );
@@ -629,7 +629,7 @@ describe('environments, server variables and withOptions in TypeScript (F10 cont
         kind: UnwritableShapeKind.protocolRelativeEnvironment,
         specPointer: null,
         configKeyPath: 'environments.edge',
-        owner: 'F10 (M2)',
+        owner: 'F10 (phase 2)',
         description:
           'environment edge: //edge.acme.example is protocol-relative, and a request URL cannot be built from it without a base (UNCONFIRMED)',
       },

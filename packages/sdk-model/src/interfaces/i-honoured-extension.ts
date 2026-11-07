@@ -10,7 +10,7 @@ export interface IHonouredExtension {
   scope: HonouredExtensionScope;
   /**
    * The feature and milestone that own its placements and values outside {@link scope}, named in
-   * that `Config/NotYetHonoured`, when they are not its catalogue owner; for example `F8 (M2)`.
+   * that `Config/NotYetHonoured`, when they are not its catalogue owner; for example `F8 (phase 2)`.
    */
   remainingOwner?: string;
 }
