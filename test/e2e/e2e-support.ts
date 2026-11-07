@@ -88,6 +88,17 @@ export interface ICliRun {
   result: IJsonReport;
 }
 
+/**
+ * One item a feature spec documents, such as an error status or a pagination kind, and the scenario
+ * that proves it (F20 acceptance 1, M2b task 85).
+ */
+export interface IDocumentedItemScenario {
+  /** The item, as a failure names it: `status 418`, `handler break`. */
+  item: string;
+  /** The id of the scenario that must pass for it. */
+  scenarioId: string;
+}
+
 /** The codes only `build` can raise: its target's check commands, which `lint` never runs. */
 export const checkCommandCodes: readonly string[] = ['LinterCommandError', 'TestCommandError'];
 

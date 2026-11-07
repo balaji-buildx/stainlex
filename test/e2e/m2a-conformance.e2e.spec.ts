@@ -10,7 +10,7 @@ import {
 } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { testTimeoutMs } from './e2e-support.js';
+import { type IDocumentedItemScenario, testTimeoutMs } from './e2e-support.js';
 import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 
 /**
@@ -75,6 +75,33 @@ function listM2aAcceptanceIds(): string[] {
 /** The suffix of one part of a split criterion, `-a` or `-b` (X7). */
 const splitPartPattern = /^-[a-z]$/;
 
+/**
+ * Every documented item and the scenario that proves it, declared once (M2b task 85): F16's ten
+ * statuses, F14's five handler actions, F19's query formats and F15's multipart array formats. A
+ * missing scenario fails the run naming its item.
+ *
+ * @remarks
+ * The query formats are those protocol task 52 proves by scenario: `indices` and array `brackets`
+ * are proved by runtime tests only (X12), so they have no scenario to name here.
+ */
+const documentedItemScenarios: readonly IDocumentedItemScenario[] = [
+  ...['400', '401', '403', '404', '409', '422', '429', '500', '503', '418'].map((status) => ({
+    item: `status ${status}`,
+    scenarioId: 'f16-acceptance-1',
+  })),
+  { item: 'handler yield', scenarioId: 'f14-acceptance-1' },
+  { item: 'handler done', scenarioId: 'f14-acceptance-1' },
+  { item: 'handler error', scenarioId: 'f14-acceptance-2' },
+  { item: 'handler break', scenarioId: 'f14-acceptance-3' },
+  { item: 'handler continue', scenarioId: 'f14-handler-continue' },
+  { item: 'query array comma', scenarioId: 'f19-acceptance-1-a' },
+  { item: 'query nested brackets', scenarioId: 'f19-acceptance-1-a' },
+  { item: 'query array repeat', scenarioId: 'f19-acceptance-1-b' },
+  { item: 'query nested dots', scenarioId: 'f19-acceptance-1-b' },
+  { item: 'multipart array repeat', scenarioId: 'f15-acceptance-2' },
+  { item: 'multipart array brackets', scenarioId: 'f15-acceptance-3' },
+];
+
 describe('M2a conformance: every scenario against the TypeScript target', () => {
   const core: IStainlexCore = createStainlexCore({
     clock: new SystemClock(),
@@ -135,6 +162,20 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
         return requiredIds.filter((id) => !isPassed(id));
       });
       expect(missingIds).toEqual([]);
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    'every documented item has its scenario',
+    () => {
+      const passingIds = new Set(
+        report.results.filter(({ isPassed }) => isPassed).map(({ id }) => id),
+      );
+      const unprovedItems = documentedItemScenarios
+        .filter(({ scenarioId }) => !passingIds.has(scenarioId))
+        .map(({ item, scenarioId }) => `${item} (${scenarioId})`);
+      expect(unprovedItems).toEqual([]);
     },
     testTimeoutMs,
   );
