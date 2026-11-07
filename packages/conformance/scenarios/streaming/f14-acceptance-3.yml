@@ -1,0 +1,42 @@
+fixture: streaming-handlers
+description: 'F14 acceptance 3: a break handler closes the connection at once, while a done handler reads the body to its end first.'
+client: {}
+routes:
+  - method: GET
+    path: /events
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunkDelayMs: 100
+        chunks:
+          - "event: message\ndata: {\"n\":1}\n\n"
+          - "event: stop\ndata: {}\n\n"
+          - "event: message\ndata: {\"n\":2}\n\n"
+          - "event: message\ndata: {\"n\":3}\n\n"
+          - "event: message\ndata: {\"n\":4}\n\n"
+          - "event: message\ndata: {\"n\":5}\n\n"
+          - "event: message\ndata: {\"n\":6}\n\n"
+          - "event: message\ndata: {\"n\":7}\n\n"
+          - "event: message\ndata: {\"n\":8}\n\n"
+          - "event: message\ndata: {\"n\":9}\n\n"
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunkDelayMs: 100
+        chunks:
+          - "event: message\ndata: {\"n\":1}\n\n"
+          - "data: [DONE]\n\n"
+          - "event: message\ndata: {\"n\":2}\n\n"
+          - "event: message\ndata: {\"n\":3}\n\n"
+          - "event: message\ndata: {\"n\":4}\n\n"
+calls:
+  - { target: events.stream, mode: consumeStream }
+  - { target: events.stream, mode: consumeStream }
+expect:
+  requests:
+    - { method: GET, path: /events, rawQuery: '', responseEnd: closedByClient }
+    - { method: GET, path: /events, rawQuery: '', responseEnd: finished }
+  outcomes: [{ result: [{ n: 1 }] }, { result: [{ n: 1 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

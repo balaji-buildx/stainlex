@@ -1,0 +1,33 @@
+fixture: streaming
+description: 'F14 contract 7: a retryable status before the stream starts is retried, and the retried request streams its items.'
+client: {}
+routes:
+  - method: POST
+    path: /messages
+    responses:
+      - { action: respond, status: 503, body: { error: unavailable } }
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunks:
+          - "data: {\"n\":1}\n\n"
+          - "data: {\"n\":2}\n\n"
+          - "data: [DONE]\n\n"
+calls:
+  - target: messages.create
+    args: { model: m1, stream: true }
+    mode: consumeStream
+expect:
+  requests:
+    - method: POST
+      path: /messages
+      rawQuery: ''
+      body: { json: { model: m1, stream: true } }
+    - method: POST
+      path: /messages
+      rawQuery: ''
+      body: { json: { model: m1, stream: true } }
+      responseEnd: finished
+  outcomes: [{ result: [{ n: 1 }, { n: 2 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

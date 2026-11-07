@@ -1,0 +1,29 @@
+fixture: streaming
+description: 'F14 contract 1: multi-line data is joined with a line feed, comment lines are ignored, and id and retry fields do not disturb the event.'
+client: {}
+routes:
+  - method: POST
+    path: /messages
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunks:
+          - ": a comment line\n\n"
+          - "id: evt_1\nretry: 1000\ndata: {\"n\":\ndata: 1}\n\n"
+          - ": another comment\nid: evt_2\ndata: {\"n\":2}\n\n"
+          - "data: [DONE]\n\n"
+calls:
+  - target: messages.create
+    args: { model: m1, stream: true }
+    mode: consumeStream
+expect:
+  requests:
+    - method: POST
+      path: /messages
+      rawQuery: ''
+      body: { json: { model: m1, stream: true } }
+      responseEnd: finished
+  outcomes: [{ result: [{ n: 1 }, { n: 2 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

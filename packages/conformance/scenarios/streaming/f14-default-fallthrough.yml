@@ -1,0 +1,20 @@
+fixture: streaming-default
+description: 'F14 contract 5: with no on_event config, every event is yielded, whatever its name.'
+client: {}
+routes:
+  - method: GET
+    path: /events/tail
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunks:
+          - "data: {\"n\":1}\n\n"
+          - "event: update\ndata: {\"n\":2}\n\n"
+          - "event: unknown\ndata: {\"n\":3}\n\n"
+calls: [{ target: events.tail, mode: consumeStream }]
+expect:
+  requests: [{ method: GET, path: /events/tail, rawQuery: '', responseEnd: finished }]
+  outcomes: [{ result: [{ n: 1 }, { n: 2 }, { n: 3 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

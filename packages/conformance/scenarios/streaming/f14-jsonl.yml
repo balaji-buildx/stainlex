@@ -1,0 +1,19 @@
+fixture: streaming
+description: 'F14 contract 6: a JSON Lines stream with a streaming block yields each non-empty line as one item, also when a line spans two chunks.'
+client: {}
+routes:
+  - method: GET
+    path: /batches/batch_1/results
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: application/x-jsonl }
+        chunks:
+          - "{\"id\":1}\n{\"id\""
+          - ":2}\n\n{\"id\":3}\n"
+calls: [{ target: batches.results, args: { batch_id: batch_1 }, mode: consumeStream }]
+expect:
+  requests: [{ method: GET, path: /batches/batch_1/results, rawQuery: '', responseEnd: finished }]
+  outcomes: [{ result: [{ id: 1 }, { id: 2 }, { id: 3 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

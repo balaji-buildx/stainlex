@@ -1,0 +1,21 @@
+fixture: streaming-handlers
+description: 'F14 contract 3: an event a continue handler matches is skipped, and the stream goes on.'
+client: {}
+routes:
+  - method: GET
+    path: /events
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunks:
+          - "event: message\ndata: {\"n\":1}\n\n"
+          - "event: ping\ndata: {\"n\":0}\n\n"
+          - "event: message\ndata: {\"n\":2}\n\n"
+          - "data: [DONE]\n\n"
+calls: [{ target: events.stream, mode: consumeStream }]
+expect:
+  requests: [{ method: GET, path: /events, rawQuery: '', responseEnd: finished }]
+  outcomes: [{ result: [{ n: 1 }, { n: 2 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

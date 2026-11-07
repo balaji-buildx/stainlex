@@ -1,0 +1,16 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+resources:
+  events:
+    models: { event: Event }
+    methods:
+      tail:
+        endpoint: get /events/tail
+        streaming: { param_discriminator: null }
+  batches:
+    models: { batch_record: BatchRecord }
+    methods:
+      export: get /batches/{batch_id}/export
+targets:
+  typescript: { package_name: conformance-streaming-default }

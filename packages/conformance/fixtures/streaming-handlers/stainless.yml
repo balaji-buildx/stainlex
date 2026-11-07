@@ -1,0 +1,20 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+streaming:
+  on_event:
+    - { data_starts_with: '[DONE]', handle: done }
+    - { event_type: error, handle: error }
+    - { event_type: stop, handle: break }
+    - { event_type: ping, handle: continue }
+    - { event_type: message, handle: yield, error_property: error }
+    - { event_type: null, handle: yield, error_property: error }
+resources:
+  events:
+    models: { event: Event }
+    methods:
+      stream:
+        endpoint: get /events
+        streaming: { param_discriminator: null }
+targets:
+  typescript: { package_name: conformance-streaming-handlers }

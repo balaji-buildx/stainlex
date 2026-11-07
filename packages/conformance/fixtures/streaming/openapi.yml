@@ -1,0 +1,68 @@
+openapi: 3.0.3
+info:
+  title: Conformance Streaming API
+  version: 1.0.0
+paths:
+  /messages:
+    post:
+      operationId: createMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - model
+              properties:
+                model:
+                  type: string
+                stream:
+                  type: boolean
+      responses:
+        '200':
+          description: The message, or a stream of its events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/MessageEvent'
+  /batches/{batch_id}/results:
+    get:
+      operationId: listBatchResults
+      parameters:
+        - name: batch_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One result per line.
+          content:
+            application/x-jsonl:
+              schema:
+                $ref: '#/components/schemas/BatchResult'
+components:
+  schemas:
+    Message:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+    MessageEvent:
+      type: object
+      properties:
+        n:
+          type: integer
+    BatchResult:
+      type: object
+      properties:
+        id:
+          type: integer
