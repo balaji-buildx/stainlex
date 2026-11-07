@@ -366,6 +366,16 @@ class QueryKeyClient extends BaseStainlexClient {
   }
 }
 
+/**
+ * A stand-in client whose `authQuery` selects no key, as a generated `authQuery` returns `{}` when
+ * its key is `null` or its scheme is not picked.
+ */
+class EmptyQueryKeyClient extends BaseStainlexClient {
+  protected override authQuery(_opts: FinalRequestOptions): Promise<Record<string, string> | undefined> {
+    return Promise.resolve({});
+  }
+}
+
 /** Sends one `GET /x` with the options given and returns the request `fetch` received. */
 async function sendOne(
   client: BaseStainlexClient,
@@ -472,6 +482,15 @@ describe('per-endpoint security', () => {
 
     expect(keySent.url).toBe('https://api.example.invalid/x?api_key=k');
     expect(ownSent.url).toBe('https://api.example.invalid/x?api_key=own');
+  });
+
+  it('an authQuery that selects no key, as a generated one returns {}, leaves the URL without a query', async () => {
+    const server = scriptServer();
+    const client = new EmptyQueryKeyClient({ baseURL: 'https://api.example.invalid', fetch: server.fetch });
+
+    const sent = await sendOne(client, server);
+
+    expect(sent.url).toBe('https://api.example.invalid/x');
   });
 
   it("a query key replaces the path's own and gives way to the default query (UNCONFIRMED)", async () => {
