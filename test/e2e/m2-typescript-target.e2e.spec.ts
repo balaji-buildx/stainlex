@@ -238,7 +238,12 @@ describe('M2c task 120: the runtime matrix on the dual ESM/CJS build (F21 accept
     );
   }, testTimeoutMs * 8);
 
-  it('f21-acceptance-1 records a result for every runtime found and a gap for each one missing', () => {
+  it('f21-acceptance-1 records a result for every runtime found and a gap for each one missing', async ({
+    annotate,
+  }) => {
+    // The record directory is kept, not cleaned: matrix.json is the run's evidence, and `.tmp` is
+    // git-ignored scratch. Its path is random, so it is announced here.
+    await annotate(`matrix record: ${join(recordDirectory, 'matrix.json')}`);
     expect(matrix.map(({ name }) => name)).toEqual(candidates.map(({ name }) => name));
     for (const entry of matrix) {
       if (entry.executable === null) {
@@ -247,6 +252,8 @@ describe('M2c task 120: the runtime matrix on the dual ESM/CJS build (F21 accept
       } else {
         expect(entry.gap, entry.name).toBe('');
         expect(entry.passed + entry.failed, entry.name).toBe(entry.total);
+        // A run that gave no report has an error; one that gave a report ran something.
+        expect(entry.error !== '' || entry.total > 0, `${entry.name} ran no scenario`).toBe(true);
       }
     }
   });

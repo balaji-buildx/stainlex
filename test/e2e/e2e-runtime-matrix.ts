@@ -227,6 +227,41 @@ function describeFailures(scenarios: readonly IScenarioFailure[]): string[] {
   return scenarios.map(({ id, failures }) => `${id}: ${failures.join('; ')}`);
 }
 
+/** The gating runtime's failed scenarios after their one rerun each. */
+interface IRerunOutcome {
+  /** The scenarios that failed again, each with its rerun's own error when it had one. */
+  stillFailed: IScenarioFailure[];
+  /** The scenarios that passed the rerun, as `<id>: <first failure's text>`. */
+  flaky: string[];
+}
+
+/**
+ * Reruns each failed scenario once on its own through `--scenario`.
+ *
+ * @param invoke - runs the CLI.
+ * @param runtimeArgs - the `--runtime` arguments of the first pass.
+ * @param failedScenarios - the scenarios that failed the first pass.
+ * @returns which passed (flaky) and which failed again.
+ */
+async function rerunFailedScenarios(
+  invoke: ConformanceInvoker,
+  runtimeArgs: readonly string[],
+  failedScenarios: readonly IScenarioFailure[],
+): Promise<IRerunOutcome> {
+  const stillFailed: IScenarioFailure[] = [];
+  const flaky: string[] = [];
+  for (const scenario of failedScenarios) {
+    const rerun = await attemptConformance(invoke, [...runtimeArgs, '--scenario', scenario.id]);
+    if (rerun.error === '' && !rerun.isFailing) {
+      flaky.push(`${scenario.id}: ${scenario.failures[0] ?? ''}`);
+    } else {
+      const rerunCause = rerun.error === '' ? [] : [`rerun: ${rerun.error}`];
+      stillFailed.push({ id: scenario.id, failures: [...scenario.failures, ...rerunCause] });
+    }
+  }
+  return { stillFailed, flaky };
+}
+
 /**
  * Runs the whole conformance suite on one runtime, or records its absence.
  *
@@ -263,20 +298,10 @@ export async function runConformanceOnRuntime(
   if (first.error !== '') {
     return { ...emptyEntry, isFailing: true, error: first.error };
   }
-  let failedScenarios = first.failedScenarios;
-  const flaky: string[] = [];
-  if (isGating) {
-    const stillFailed: IScenarioFailure[] = [];
-    for (const scenario of first.failedScenarios) {
-      const rerun = await attemptConformance(invoke, [...runtimeArgs, '--scenario', scenario.id]);
-      if (rerun.error === '' && !rerun.isFailing) {
-        flaky.push(`${scenario.id}: ${scenario.failures[0] ?? ''}`);
-      } else {
-        stillFailed.push(scenario);
-      }
-    }
-    failedScenarios = stillFailed;
-  }
+  const { stillFailed, flaky } = isGating
+    ? await rerunFailedScenarios(invoke, runtimeArgs, first.failedScenarios)
+    : { stillFailed: first.failedScenarios, flaky: [] };
+  const failedScenarios = stillFailed;
   return {
     ...emptyEntry,
     runtime: first.runtime,

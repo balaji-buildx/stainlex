@@ -344,7 +344,7 @@ cause is load, not the dual build. The failure text was not captured on that run
   in the message. A Node scenario that fails the first pass is rerun once on its own through `--scenario`. If it
   then passes, it is recorded as `flaky` with the first failure's text and does not fail the gate. If it fails
   again, the gate fails.
-- Each run writes its record to its own `mkdtemp` directory under `test/e2e/.tmp/m2-typescript-target/`.
-- Node 22 is found only through nvm-windows (`NVM_HOME` or `%LOCALAPPDATA%
-vm`), so on Linux it is a recorded
-  gap until M3 gives it a lookup.
+- Each run writes `matrix.json` to its own `mkdtemp` directory, `test/e2e/.tmp/m2-typescript-target/f21-acceptance-1-<random>/`,
+  and the test prints the path. The directory is kept (git-ignored scratch) because the record is the run's evidence.
+- Node 22 is found only through nvm-windows (`NVM_HOME` or `%LOCALAPPDATA%` + a backslash + `nvm`), so on Linux it
+  is a recorded gap until M3 gives it a lookup.
