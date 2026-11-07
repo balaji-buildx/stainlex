@@ -226,3 +226,36 @@ The v1 text above is kept. These changes came out of building M0:
 This amends §5 and §10. `dropBoundsExcludingZero`, listed in §10 as a third adaptation removed at M2, is already
 gone: M1b Task 44 removed it (§11), and `test/parity/anthropic-0.85.0/adaptations.ts` holds no such name. §5's
 M2 goal therefore has no adaptation left to remove for bounds.
+
+## 13. Amendments during M2a (2026-11-07)
+
+This amends §5, §10 and §11. It supersedes the "42 / 3" tally that the M2a plans quote as the end-of-M2a
+count (OD-9, OD-44). M2b's amendments are §14.
+
+- **`stripHeaderParameters` is removed** (M2a protocol task 49). Header parameters are written as optional
+  params, so `adaptations.ts` names no adaptation, and `adaptations.spec.ts` asserts that list is empty. §11's
+  "stays until M2" and §5's M2 goal for it are met.
+- **`Milestone.m2a` exists and `currentMilestone` is `m2a`** (client task 23, rule X6). Four cases name it:
+
+  | Case | How it came to `m2a` |
+  |---|---|
+  | `wire.models.retrieve.raw-response` | Client task 23, promoted from planned work (F18). Both SDKs call `.withResponse()` and the `result` aspect compares `{ status, data }`. |
+  | `wire.models.retrieve.request-id` | Client task 23, new. `needsRealConfig`, so it is skipped: the real SDK reads `request-id` and the generated runtime reads `x-request-id` (M2-Q15, UNCONFIRMED). |
+  | `wire.models.retrieve.stainless-headers` | Client task 32, promoted from M2. It passes after OD-42: `X-Stainless-Timeout` is sent only for a call or method timeout, as in the recorded real request. |
+  | `wire.models.retrieve.user-agent` | Client task 32, promoted from M2. `<client class>/JS ` exactly, the version by presence (N4). |
+
+  Task 55 promotes no case. `wire.models.list.page-result` stays at `m2` as an expected failure: the derived
+  config has no `pagination` block (owner: the parity gate's M2 widening, in pending work).
+- **Final M2a tally: 43 passed, 3 skipped (OD-9, OD-44).** This is the run on the `m2a-runtime` tip `51741e2`
+  after `pnpm build`: `npx vitest run --project parity`, 3 files, 46 tests, 43 passed and 3 skipped. Case by
+  case, from the 42 passed and 2 skipped at the M1b close (§11):
+  - **+1 passed:** `adaptations.spec.ts` (task 49) is a new test beside `parity-workspace.spec.ts`, which
+    already counted.
+  - **+1 skipped:** `request-id`, as above. Of the 3 skips, two are the M2 `needsRealConfig` cases
+    `auth-headers` and `api-headers`.
+  - **No change from promotions.** An expected failure also counts as passed, so the four `m2a` cases did not
+    move the count (CP6).
+  - So the plan's "42 / 3" was stale: it omitted `adaptations.spec.ts`. The M2a plan pages carry a dated note
+    that points here.
+- **Not final for the branch.** The tally is whatever the branch shows after the M2a to M2b integration
+  (OD-38) and the OD-42 fix. M2b's retired refusal cases take it to 39 / 3 (OD-44); §14 explains that change.

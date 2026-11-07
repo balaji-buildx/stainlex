@@ -1,7 +1,7 @@
 ---
 id: F18
 title: "Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers"
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F10, F12, F16]

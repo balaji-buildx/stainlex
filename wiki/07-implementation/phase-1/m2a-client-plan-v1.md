@@ -323,3 +323,7 @@ is never renamed.
   - Promotion does not move the vitest count (CP6). From task 23 on, the count is 42 passed and 3
     skipped: the new skip is `request-id`. The final M2a tally, also 42 / 3, is protocol task 57's (CP7).
 - **Names to confirm.** These are on [tasks, part 2](m2a-client-plan-tasks-2-v1.md#names-to-confirm).
+
+**Dated note, 2026-11-07 (OD-9, protocol task 56).** The final M2a parity tally is 43 passed and 3 skipped, not
+42 / 3: `adaptations.spec.ts` (task 49) added one passed test. The case-by-case account is
+[parity gate plan §13](parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07).

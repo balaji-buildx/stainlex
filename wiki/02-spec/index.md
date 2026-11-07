@@ -43,6 +43,11 @@ At the M1b close (2026-11-04), F6, F7, F8, F11, F13, F19, F21 and F35 end with a
 what M1b built and what holds the page at `in-progress`, with its owner. No status changed: under
 ruling M74 each of them still owns an item for M2 or a later phase.
 
+At the M2a close (2026-11-07), F10, F11, F12, F13, F16, F18 and F19 end with an M2a status note (F10, F12, F16 and
+F18 carry several, one per task). F18 moves from `specified` to `in-progress`: M2a built its raw responses,
+platform headers, `fetchOptions` and undocumented requests. None of the seven is `built`: under ruling M74 each
+still owns an open item, which its own status note names, and F18's logging (client task 34) is not on this branch.
+
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
 documented key at exactly one owning feature.
@@ -70,7 +75,7 @@ documented key at exactly one owning feature.
 | **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | specified |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | specified |
-| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | specified |
+| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | in-progress |
 | **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | in-progress |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | specified |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |

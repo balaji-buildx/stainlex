@@ -289,3 +289,7 @@ Pinned:
 Tasks 42–49 (the rest of F11, and F19 to header parameters) are on the [tasks page](m2a-protocol-plan-tasks-v1.md).
 Tasks 50–58 (the rest of F19, F13 and the M2a close), the names to confirm and the self-review are on
 the [second tasks page](m2a-protocol-plan-tasks-2-v1.md).
+
+**Dated note, 2026-11-07 (OD-9, protocol task 56).** The final M2a parity tally is 43 passed and 3 skipped, not
+42 / 3: `adaptations.spec.ts` (task 49) added one passed test. The case-by-case account is
+[parity gate plan §13](parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07).

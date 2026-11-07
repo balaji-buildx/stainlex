@@ -359,3 +359,7 @@ Names are suggest-and-confirm; none is used until confirmed.
 - `ClientAuthHeaderService` (foundation task 2) is grown in task 43 and again in task 45.
 - `query.ts` takes `QueryFormat` in task 48, and the two value slots fill its two members.
 - `ArrayFormat` (task 47) is the one vocabulary that F15 reuses for multipart in M2b.
+
+**Dated note, 2026-11-07 (OD-9, protocol task 56).** The final M2a parity tally is 43 passed and 3 skipped, not
+42 / 3: `adaptations.spec.ts` (task 49) added one passed test. The case-by-case account is
+[parity gate plan §13](parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07).

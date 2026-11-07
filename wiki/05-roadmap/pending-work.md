@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-06 (M2a step 0 ticks)
+status: living list, updated 2026-11-07 (M2a close)
 ---
 
 # Pending work by phase
@@ -167,6 +167,9 @@ later is in §2 and on each feature page's **M1b status** note.
   wrote enum output.
 - [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
   published body (task 19).
+  **Dated note, 2026-11-07 (M2a close, task 56):** `.withResponse()` is proven against the reference SDK by
+  parity case `wire.models.retrieve.raw-response` (client task 23). `.asResponse()` and `_thenUnwrap` have no
+  recorded proof in this task, so the row stays open. Owner: F18, M2b with F14's streaming responses.
 - [ ] F34: an `api.md`/snippet writer that honours `IMethodModel.isDocumented` (M42).
 - [ ] F35 completed. Make generated test values type-derived from examples, enums and formats.
 - [x] G47-I6, process control. **Done 2026-11-06 (M2a foundation task 6):** Prism is launched through
@@ -239,6 +242,14 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
   two more differences are expected to surface: the reference fills an absent `has_more` with `false`
   where the generated page keeps `null`, and the page's `options` object may not match key for key. Owner:
   the parity gate's M2 widening, not F13.
+- [ ] F6, F21 (added 2026-11-07 by M2a task 56, from M1b Task 40 review minor 4): a renamed path field is
+  untested in `request-entry.service.ts`'s
+  `renderPath` value map. A positional path rename in the existing fixture would cover it. Not re-checked
+  since the M1b review. Owner: the M3 test-hardening pass, with the F21 `open`, `ping` and `close` row.
+- [ ] Parity gate (added 2026-11-07 by M2a task 56, OD-9): the M2a plan pages said the final tally was
+  42 / 3. The run shows 43 passed and 3 skipped, and the pages now carry a dated note
+  ([parity gate plan §13](../07-implementation/phase-1/parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07)).
+  The tally for the M2a to M2b integration is M2b task 86's (§14). Owner: M2b.
 
 ---
 
