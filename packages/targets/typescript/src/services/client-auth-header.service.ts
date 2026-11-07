@@ -66,9 +66,10 @@ const authMemberSignature = '(opts: FinalRequestOptions): Promise<NullableHeader
  * Writes the client's authentication into the client base template (F11, N9, protocol X2): the
  * `authMembers` slot's `validateHeaders`, `authHeaders`, `authQuery`, one helper per scheme that
  * sends a header and, under per-endpoint security, `#selectHelpers`; the `authQuery` slot, which
- * lays the query credentials into the request's query; the `authFields` slot, the fields the
- * credentials need, and the `authReplay` slot, the 401 replay, both written only for an OAuth2
- * client-credentials scheme (protocol task 45, by `OAuthClientCredentialsService`).
+ * lays the query credentials into the request's query; the `authFields` slot, `#redactedLogNames` in
+ * every SDK (M2a task 34), then the fields an OAuth2 client-credentials scheme needs; and the
+ * `authReplay` slot, the 401 replay. The OAuth2 fields and the replay are written only for such a
+ * scheme (protocol task 45, by `OAuthClientCredentialsService`).
  * `SecurityRequirementService` writes each method's `__security`.
  *
  * @remarks

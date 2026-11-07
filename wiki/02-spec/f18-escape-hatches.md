@@ -209,3 +209,8 @@ credentials redacted.
   is covered by a generated-SDK test, because no conformance fixture has basic auth. The harness adds
   `client.captureLogs`, `expect.logs` with `present` and `absent`, the report's `logs`, and the
   neutral option `log_level`.
+- **`fetchOptions` from JavaScript (task 33 review minor 1).** Leaving out `headers`, `body`, `method` and
+  `signal` from `MergedRequestInit` holds at compile time only. A JavaScript caller's `headers` or `body`
+  replaces the built value, as in the reference SDK.
+- **Constructor names.** An option named `log_env_name`, `default_log_level`, `parse_log_level` or
+  `console` would shadow a name the constructor reads. It is refused as `clientMemberCollision`.
