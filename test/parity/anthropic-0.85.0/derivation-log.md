@@ -260,7 +260,8 @@ lists exactly, so the rules were applied as written. The script is not committed
   sent when the option is set, is the SDK's custom code, not a Stainless config value, and is not written
   (client plan constraints).
 - The default error text the real SDK throws is not compared and not copied; stainlex writes its own.
-- **Tally.** No case is added, removed or promoted, so the count does not move. The parity run was not made
-  for this task, so whether every case still passes is UNCONFIRMED.
-- `compile.stainless.yml` does not exist yet (task 101 has not landed). The same line goes there when it does
-  (preflight scan rows 14 and 52).
+- **Tally.** No case is added, removed or promoted. The run after the rebase onto `2d15160d` gave 49 passed and 3
+  skipped, the same as before. `compile.real-api-resources-tests` is still an expected failure, at `m2`.
+- `compile.stainless.yml` gets the same line (preflight scan rows 14 and 52), added after the rebase onto task
+  101. The compile case compiles Anthropic's pinned `tests/` against the generated SDK. A grep of the pinned files
+  finds no `dangerouslyAllowBrowser`, so the extra `ClientOptions` member changes nothing those tests compile.

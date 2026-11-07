@@ -194,6 +194,13 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('browser-guard.yml')).toEqual([]);
   });
 
+  it('targets.node.options.browser.state raises nothing; message and headers, which the machine schema does not document under node, are each one Config/UndocumentedKey warning (F21, M2c tasks 103 and 117)', () => {
+    expect(summarise(reportFixture('browser-guard-node.yml', ['node']))).toEqual([
+      ['Config/UndocumentedKey', 'warning', 'targets.node.options.browser.message'],
+      ['Config/UndocumentedKey', 'warning', 'targets.node.options.browser.headers'],
+    ]);
+  });
+
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });

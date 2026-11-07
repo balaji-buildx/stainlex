@@ -1,7 +1,9 @@
-import type {
-  IBrowserConfig,
-  ICustomLicenseConfig,
-  IDefaultRetriesConfig,
+import {
+  type IBrowserConfig,
+  type ICustomLicenseConfig,
+  type IDefaultRetriesConfig,
+  nodeTargetSynonyms,
+  typescriptTarget,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
@@ -38,8 +40,14 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
 /** The key tokens of the client's own default headers (F10 contract 7). */
 const defaultHeadersKeyTokens = ['client_settings', 'default_headers'];
 
-/** The key tokens of the headers sent from a browser-like runtime (F21, M2c task 117). */
-const browserHeadersKeyTokens = ['targets', 'typescript', 'options', 'browser', 'headers'];
+/**
+ * The key tokens of the headers sent from a browser-like runtime under a target's block, after the
+ * target name (F21, M2c task 117).
+ */
+const browserHeadersKeyTokens = ['options', 'browser', 'headers'];
+
+/** The top-level key the targets sit under. */
+const targetsKey = 'targets';
 
 /** The browser state each `browser.state` value stands for. */
 const browserStateByConfig: Readonly<Record<NonNullable<IBrowserConfig['state']>, BrowserState>> = {
@@ -234,8 +242,9 @@ export class ClientModelService {
    *   headers, built as the default headers are, so a value that is not a string is reported.
    *
    * @remarks
-   * Only `targets.typescript` is read. A config that writes `targets.node` reaches this read through
-   * the rename that config validation makes (task 103).
+   * The values are read from `targets.typescript`, which a config that writes `targets.node` reaches
+   * through the rename config validation makes (task 103). The header order, and the key a finding
+   * names, come from the file as written, so they are read under whichever spelling it used.
    */
   private buildBrowser(context: ISdkModelBuildContext): IBrowserModel {
     const browser: IBrowserConfig = context.config.targets?.typescript?.options?.browser ?? {};
@@ -243,11 +252,27 @@ export class ClientModelService {
       state: browserStateByConfig[browser.state ?? 'disallow'],
       message: browser.message ?? null,
       headers: this.parts.clientOptionModelService.buildDefaultHeaders(
-        browserHeadersKeyTokens,
+        [targetsKey, this.resolveSourceTypescriptTarget(context), ...browserHeadersKeyTokens],
         browser.headers,
         context,
       ),
     };
+  }
+
+  /**
+   * Names the TypeScript target as the file spells it: `node` when it writes the deprecated name
+   * (task 103's synonym), else `typescript`. Config validation refuses both together, so at most one
+   * is in the file.
+   *
+   * @param context - the config's key order.
+   * @returns the target key the file uses, `typescript` when it uses neither.
+   */
+  private resolveSourceTypescriptTarget(context: ISdkModelBuildContext): string {
+    return (
+      context.keyOrder
+        .listChildNames([targetsKey])
+        .find((name) => (nodeTargetSynonyms[name] ?? name) === typescriptTarget) ?? typescriptTarget
+    );
   }
 
   /**

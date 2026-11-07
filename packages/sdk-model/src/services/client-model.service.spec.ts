@@ -297,6 +297,49 @@ describe('ClientModelService', () => {
     expect((await buildClient(writeOmitConfig([]))).isStainlessHeadersOmitted).toBe(false);
   });
 
+  it('targets.node.options.browser builds the browser exactly as the targets.typescript spelling does, header order included (F21, M2c task 117 with task 103)', async () => {
+    const writeBrowserConfig = (targetName: string): string => {
+      const configPath = join(temporaryDirectory, `browser-${targetName}.yml`);
+      writeFileSync(
+        configPath,
+        [
+          'organization: { name: acme }',
+          'targets:',
+          `  ${targetName}:`,
+          '    package_name: acme',
+          '    options:',
+          '      browser:',
+          '        state: dangerous_allow',
+          '        message: Use Acme from your server.',
+          "        headers: { X-Zeta: '1', X-Alpha: '2', X-Count: 3 }",
+          '',
+        ].join('\n'),
+      );
+      return configPath;
+    };
+    const nodeFindings = new DiagnosticCollector(diagnosticCatalogue);
+    const typescriptFindings = new DiagnosticCollector(diagnosticCatalogue);
+
+    const nodeBrowser = (await buildClient(writeBrowserConfig('node'), undefined, nodeFindings))
+      .browser;
+    const typescriptBrowser = (
+      await buildClient(writeBrowserConfig('typescript'), undefined, typescriptFindings)
+    ).browser;
+
+    expect(nodeBrowser).toEqual({
+      state: BrowserState.dangerousAllow,
+      message: 'Use Acme from your server.',
+      headers: [
+        { name: 'X-Zeta', value: '1' },
+        { name: 'X-Alpha', value: '2' },
+      ],
+    });
+    expect(nodeBrowser).toEqual(typescriptBrowser);
+    expect(
+      nodeFindings.list().map(({ code, location }) => [code, location.config?.keyPath]),
+    ).toEqual([['Config/NotYetHonoured', 'targets.node.options.browser.headers.X-Count']]);
+  });
+
   it('keeps environments in source order even when a name is integer-like', async () => {
     const configText = [
       'organization: { name: acme-corp }',

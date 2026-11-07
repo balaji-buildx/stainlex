@@ -226,4 +226,6 @@ resources:
               list: get /v1/skills/{skill_id}/versions?beta=true
               delete: delete /v1/skills/{skill_id}/versions/{version}?beta=true
 targets:
-  typescript: { package_name: '@anthropic-ai/sdk' }
+  typescript:
+    package_name: '@anthropic-ai/sdk'
+    options: { browser: { state: dangerous_allow } }
