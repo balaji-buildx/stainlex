@@ -55,7 +55,7 @@ describe('toDriverError', () => {
     });
   });
 
-  it('standardwebhooks WebhookVerificationError, as a missing header raises it, is client (task 66)', () => {
+  it('standardwebhooks WebhookVerificationError, as a missing header raises it, is client with the key webhook_verification (tasks 66, 81)', () => {
     let caught: unknown = null;
     try {
       new Webhook('whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw').verify('{}', {});
@@ -69,7 +69,7 @@ describe('toDriverError', () => {
       message: 'Missing required headers',
       status: null,
       requestID: null,
-      errorClass: null,
+      errorClass: 'webhook_verification',
     });
   });
 

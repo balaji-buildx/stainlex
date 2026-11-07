@@ -37,9 +37,13 @@ const errorKindRules: readonly IErrorKindRule[] = [
 const statusErrorClassName = 'APIError';
 
 /**
- * The neutral key of each status error class (M2a task 31, F16 contract 1), which the harness compares
- * in place of the class name. `APIError` itself is `api`, the key of a status with no class of its own
- * (418, say); a status class is found first because the prototype chain is read nearest first.
+ * The neutral key of each keyed error class, which the harness compares in place of the class name.
+ * The status classes come from M2a task 31 (F16 contract 1). `APIError` itself is `api`, the key of a
+ * status with no class of its own (418, say); a status class is found first because the prototype
+ * chain is read nearest first. standardwebhooks' `WebhookVerificationError` is `webhook_verification`
+ * (F17, M2b task 81): a generated webhook-unwrap method raises it for a missing header, a bad
+ * signature or a stale timestamp, so a scenario can tell it from the plain `Error` a missing key
+ * throws. It extends `Error` only, so it is always kind `client` and never shadows a status class.
  */
 const errorClassKeys: ReadonlyMap<string, string> = new Map([
   ['BadRequestError', 'bad_request'],
@@ -51,6 +55,7 @@ const errorClassKeys: ReadonlyMap<string, string> = new Map([
   ['RateLimitError', 'rate_limit'],
   ['InternalServerError', 'internal_server'],
   [statusErrorClassName, 'api'],
+  ['WebhookVerificationError', 'webhook_verification'],
 ]);
 
 /**
@@ -106,7 +111,8 @@ function classifyError(classNames: readonly string[], status: number | null): Er
  * that has one. A `connection`, `timeout` or `abort` error has no key, because those classes also
  * extend `APIError`, and `api` would misname them. A `client` error keeps one: an `APIError` with no
  * status, which an SSE `error` event raises (F14 acceptance 2), is `api`, while a `<Client>Error` or a
- * `TypeError` has no keyed class in its chain and stays `null`.
+ * `TypeError` has no keyed class in its chain and stays `null`, and a standardwebhooks
+ * `WebhookVerificationError` is `webhook_verification` (F17, M2b task 81).
  *
  * @param classNames - the error's prototype chain, nearest first.
  * @param kind - the kind already decided for it.
