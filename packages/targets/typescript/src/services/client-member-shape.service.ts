@@ -1,6 +1,7 @@
 import { type ISdkModel, type ISecuritySchemeModel, SecuritySchemeKind } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import {
   clientMemberNames,
   constructorOptionNames,
@@ -61,9 +62,7 @@ export class ClientMemberShapeService {
    * client that writes it (task 44 review I1).
    */
   private listBaseMemberNames(model: ISdkModel): readonly string[] {
-    const hasClientCredentialsScheme = model.client.securitySchemes.some(
-      ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
-    );
+    const hasClientCredentialsScheme = model.client.securitySchemes.some(isClientCredentialsScheme);
     return hasClientCredentialsScheme
       ? [...clientMemberNames, ...tokenReplayMemberNames]
       : clientMemberNames;

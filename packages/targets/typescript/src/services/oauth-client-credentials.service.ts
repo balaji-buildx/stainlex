@@ -1,12 +1,14 @@
-import {
-  type ICasingModel,
-  type IClientModel,
-  type ISecuritySchemeModel,
-  CredentialRole,
-  SecuritySchemeKind,
-} from '@stainlex/sdk-model';
+import { type ICasingModel, type IClientModel, CredentialRole } from '@stainlex/sdk-model';
 
+import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
+import {
+  replayedCallsField,
+  replayWithFreshTokenCode,
+  tokenInvalidatorsField,
+  tokenReplayBranch,
+} from '../constants/token-replay-code.constant.js';
 import type { IClientCredentialsScheme } from '../interfaces/i-client-credentials-scheme.js';
+import type { IClientCredentialsSchemeModel } from '../interfaces/i-client-credentials-scheme-model.js';
 import type { ICredentialReference } from '../interfaces/i-credential-reference.js';
 import type { CredentialReferenceService } from './credential-reference.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -26,35 +28,6 @@ const replayedCallsDocComment =
  */
 const replayDocComment =
   "Sends a call again at once after a 401 rejected the OAuth2 token it sent: the token is discarded,\nif it is still the cached one, so the replay is sent with a fresh one.\n\nThe replay is not a retry: it waits for nothing and leaves the retries remaining as they were, so\nit sends the same idempotency key and `X-Stainless-Retry-Count` as the rejected attempt. A call is\nreplayed once, so a second 401 is thrown as `AuthenticationError`. Whether a failure of the replay\nis then retried under the remaining retries, as here, is UNCONFIRMED.\n\n@returns the replay's outcome, or `undefined` when the call sent no OAuth2 token or was replayed\n  already.";
-
-/** `replayWithFreshToken`'s code, after its doc comment: the same in every OAuth2 SDK. */
-const replayMemberCode = [
-  'private async replayWithFreshToken(',
-  'options: FinalRequestOptions,',
-  'retriesRemaining: number,',
-  'response: Response,',
-  '): Promise<APIResponseProps | undefined> {',
-  'const invalidateToken = this.#tokenInvalidators.get(options);',
-  'if (invalidateToken === undefined || this.#replayedCalls.has(options)) {',
-  'return undefined;',
-  '}',
-  'this.#replayedCalls.add(options);',
-  'invalidateToken();',
-  '// Nothing is read from a response that is replayed.',
-  'await response.body?.cancel().catch(() => undefined);',
-  'return this.makeRequest(options, retriesRemaining);',
-  '}',
-].join('\n');
-
-/** The `authReplay` fill: `makeRequest`'s branch that replays a call after a 401. */
-const replayBranch = [
-  'if (response.status === 401) {',
-  'const replayed = await this.replayWithFreshToken(options, retriesLeft, response);',
-  'if (replayed !== undefined) {',
-  'return replayed;',
-  '}',
-  '}',
-].join('\n');
 
 /**
  * Writes what an OAuth2 client-credentials scheme adds to the client (F11 contract 6, protocol task
@@ -94,8 +67,8 @@ export class OAuthClientCredentialsService {
       return '';
     }
     return [
-      `${this.sourceFileRendererService.renderDocComment(tokenInvalidatorsDocComment)}#tokenInvalidators = new WeakMap<FinalRequestOptions, () => void>();`,
-      `${this.sourceFileRendererService.renderDocComment(replayedCallsDocComment)}#replayedCalls = new WeakSet<FinalRequestOptions>();`,
+      `${this.sourceFileRendererService.renderDocComment(tokenInvalidatorsDocComment)}${tokenInvalidatorsField}`,
+      `${this.sourceFileRendererService.renderDocComment(replayedCallsDocComment)}${replayedCallsField}`,
       ...schemes.map((scheme) => this.buildTokenManagerField(scheme)),
     ].join('\n');
   }
@@ -107,9 +80,7 @@ export class OAuthClientCredentialsService {
    * @returns the branch, or `''` when no scheme has a token URL.
    */
   renderReplay(client: IClientModel): string {
-    return client.securitySchemes.some((scheme) => this.isClientCredentialsScheme(scheme))
-      ? replayBranch
-      : '';
+    return client.securitySchemes.some(isClientCredentialsScheme) ? tokenReplayBranch : '';
   }
 
   /**
@@ -127,13 +98,8 @@ export class OAuthClientCredentialsService {
     }
     return [
       ...schemes.map((scheme) => this.renderHelper(scheme, client.isPerEndpointSecurity)),
-      `${this.sourceFileRendererService.renderDocComment(replayDocComment)}${replayMemberCode}`,
+      `${this.sourceFileRendererService.renderDocComment(replayDocComment)}${replayWithFreshTokenCode}`,
     ];
-  }
-
-  /** Whether a scheme is OAuth2 with a client-credentials token URL. */
-  private isClientCredentialsScheme(scheme: ISecuritySchemeModel): boolean {
-    return scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl !== null;
   }
 
   /**
@@ -141,24 +107,21 @@ export class OAuthClientCredentialsService {
    * `Authorization` keyword and the options its credentials are read from.
    */
   private listSchemes(client: IClientModel, casing: ICasingModel): IClientCredentialsScheme[] {
-    return client.securitySchemes.flatMap((scheme) =>
-      scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl !== null
-        ? [this.resolveScheme(client, scheme, scheme.tokenUrl, casing)]
-        : [],
-    );
+    return client.securitySchemes
+      .filter(isClientCredentialsScheme)
+      .map((scheme) => this.resolveScheme(client, scheme, casing));
   }
 
-  /** Resolves one OAuth2 scheme whose token URL is `tokenUrl`. */
+  /** Resolves one OAuth2 client-credentials scheme. */
   private resolveScheme(
     client: IClientModel,
-    scheme: ISecuritySchemeModel,
-    tokenUrl: string,
+    scheme: IClientCredentialsSchemeModel,
     casing: ICasingModel,
   ): IClientCredentialsScheme {
     const { credentialReferenceService, typeScriptNamingService } = this;
     return {
       schemeName: scheme.name,
-      tokenUrl,
+      tokenUrl: scheme.tokenUrl,
       helperName: typeScriptNamingService.toAuthHelperName(scheme.name, casing),
       requirementKey: typeScriptNamingService.toSecurityRequirementKey(scheme.name, casing),
       authorizationKeyword: credentialReferenceService.resolveKeyword(scheme, 'Bearer'),

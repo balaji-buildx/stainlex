@@ -7,6 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ICredentialReference } from '../interfaces/i-credential-reference.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -20,8 +21,9 @@ const templateSpecialPattern = /[\\`]|\$\{/g;
  *
  * @remarks
  * Split out of `ClientAuthHeaderService` (protocol task 45), which would pass 300 counted lines
- * once it writes OAuth2 client credentials. That service and `OAuthClientCredentialsService` write
- * the auth slots; this one only answers which option holds which credential, and how it is sent.
+ * once it writes OAuth2 client credentials. `ClientAuthHeaderService` fills the auth slots, with
+ * text from `OAuthClientCredentialsService` (CP2); this one only answers which option holds which
+ * credential, and how it is sent.
  */
 export class CredentialReferenceService {
   /**
@@ -97,7 +99,7 @@ export class CredentialReferenceService {
     if (scheme.kind === SecuritySchemeKind.basic) {
       return [CredentialRole.username, CredentialRole.password];
     }
-    return scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl !== null
+    return isClientCredentialsScheme(scheme)
       ? [CredentialRole.clientId, CredentialRole.clientSecret]
       : [CredentialRole.value];
   }

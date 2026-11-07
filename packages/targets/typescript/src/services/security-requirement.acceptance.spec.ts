@@ -713,8 +713,11 @@ describe('OAuth2 client credentials in TypeScript (F11 contract 6, task 45)', ()
     expect(client).toContain("helpers.has('keyAuth') ? await this.keyAuth(opts) : undefined");
     expect(client).not.toContain('await this.keyAuth(opts),');
     expect(contentOf(files, 'src/resources/pings.ts')).not.toContain('__security');
+    // The guard is the structural proof; oauth.spec.ts proves on the runtime stand-in that the
+    // token request's `__security: {}` sends no other credential.
     const outcome = compileStrictly(files, temporaryDirectory, 'acme');
     expect(outcome.output).toBe('');
+    expect(outcome.status).toBe(0);
   });
 });
 

@@ -244,7 +244,7 @@ export class ClientModelService {
 
   /**
    * Describes each scheme the options name, once, in the order the options first name it, with the
-   * scopes the first root alternative that names it asks for.
+   * scopes the first root alternative that names it asks for (choosing the first is UNCONFIRMED).
    */
   private buildSecuritySchemes(
     options: readonly IClientOptionModel[],

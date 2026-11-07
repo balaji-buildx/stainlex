@@ -8,6 +8,7 @@ import {
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
+import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
@@ -152,9 +153,7 @@ export class ClientFileService implements IClientBaseSlotWriter {
     const isBase64Written = model.client.securitySchemes.some(
       ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && !isBase64Disabled,
     );
-    const isTokenManagerUsed = model.client.securitySchemes.some(
-      ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
-    );
+    const isTokenManagerUsed = model.client.securitySchemes.some(isClientCredentialsScheme);
     const imports: ITypeScriptImport[] = [
       this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
       ...(isBase64Written

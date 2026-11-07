@@ -9,6 +9,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { selectHelpersBody } from '../constants/select-helpers-body.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
@@ -140,7 +141,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
         ? []
         : [this.buildAuthQueryMember(client, querySchemes, casing)]),
       ...headerSchemes
-        .filter(({ kind, tokenUrl }) => kind !== SecuritySchemeKind.oauth2 || tokenUrl === null)
+        .filter((scheme) => !isClientCredentialsScheme(scheme))
         .map((scheme) => this.buildSchemeMember(client, scheme, casing)),
       ...this.oAuthClientCredentialsService.renderMembers(client, casing),
       ...(this.isSelectionWritten(client)
@@ -162,9 +163,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
 
   /** Whether the client has an OAuth2 scheme with a client-credentials token URL. */
   private hasClientCredentialsScheme(client: IClientModel): boolean {
-    return client.securitySchemes.some(
-      ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
-    );
+    return client.securitySchemes.some(isClientCredentialsScheme);
   }
 
   /** Whether a scheme sends its credential in the query: an API key `in: query`. */

@@ -2,9 +2,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type ISecuritySchemeModel, SecuritySchemeKind } from '@stainlex/sdk-model';
+import type { ISecuritySchemeModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { runtimePlaceholders } from '../constants/runtime-placeholders.constant.js';
 
 /** `runtime/src/`, resolved the same way from `src/services/` and from `dist/services/`. */
@@ -64,9 +65,7 @@ export class RuntimeFilesService {
     clientClassName: string,
     securitySchemes: readonly ISecuritySchemeModel[],
   ): Promise<IOutputFile[]> {
-    const isTokenManagerShipped = securitySchemes.some(
-      ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
-    );
+    const isTokenManagerShipped = securitySchemes.some(isClientCredentialsScheme);
     const relativePaths = (await this.listShippedPaths())
       .filter((path) => isTokenManagerShipped || path !== oauthTokenManagerPath)
       .sort();

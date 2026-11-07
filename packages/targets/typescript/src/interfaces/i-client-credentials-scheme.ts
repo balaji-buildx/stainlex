@@ -19,7 +19,7 @@ export interface IClientCredentialsScheme {
   requirementKey: string;
   /** The `Authorization` prefix, `Bearer` unless `scheme_keyword` replaces it, escaped for a template literal. */
   authorizationKeyword: string;
-  /** The scopes the root security list asks of the scheme, sent when no `__security` says otherwise. */
+  /** The scopes the root security list asks of the scheme, sent when no `__security` says otherwise (UNCONFIRMED). */
   rootScopes: readonly string[];
   /** The option that holds the client id. */
   clientId: ICredentialReference;

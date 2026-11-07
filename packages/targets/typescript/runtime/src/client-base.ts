@@ -308,8 +308,9 @@ export class BaseStainlexClient {
 
   /**
    * The headers the `OAuth` security scheme sends: `Authorization: Bearer <token>`, with a token for the
-   * scopes the alternative `#selectHelpers` picks asks of the scheme, or the root security list's
-   * scopes for a request without `__security`. Nothing when the client id or secret is unset.
+   * scopes the alternative `#selectHelpers` picks asks of the scheme. The stand-in has no root
+   * security list, so a request without `__security` asks for no scopes here; the generated helper
+   * asks for the scheme's root scopes. Nothing when the client id or secret is unset.
    * The token sent is recorded, so a 401 can discard it before the request is replayed.
    */
   protected async oAuth(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
