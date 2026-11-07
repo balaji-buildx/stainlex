@@ -24,4 +24,8 @@ describe('toUnwritableShape owners (ruling R29)', () => {
   it('names no owner in M1b, which is closed (task 48)', () => {
     expect(ownerByKind.filter(({ owner }) => owner.includes('(M1b)'))).toEqual([]);
   });
+
+  it('UnwritableShapeKind has no noPackageName: a missing package_name is Config/SchemaViolation (M2-Q34)', () => {
+    expect(Object.values(UnwritableShapeKind)).not.toContain('noPackageName');
+  });
 });

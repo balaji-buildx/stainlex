@@ -712,3 +712,40 @@ describe('ConfigValidationService targets.node (F21, M2c task 103)', () => {
     expect(config?.targets?.typescript?.package_name).toBe('acme');
   });
 });
+
+describe('ConfigValidationService targets.node package_name (M2-Q34, M2c task 104)', () => {
+  it('targets.node without package_name is Config/SchemaViolation (Error) at targets.node', () => {
+    const fixtureName = 'node-target-without-package-name.yml';
+    const { config, diagnostics } = validateFixture(fixtureName);
+
+    expect(config).toBeNull();
+    expect(diagnostics).toEqual([
+      {
+        code: 'Config/SchemaViolation',
+        severity: DiagnosticSeverity.error,
+        message: "targets.node.package_name: must have required property 'package_name'.",
+        location: {
+          spec: null,
+          config: {
+            file: join(fixtureDirectory, fixtureName),
+            line: 7,
+            column: 3,
+            keyPath: 'targets.node.package_name',
+          },
+        },
+        target: null,
+        fix: null,
+      },
+    ]);
+  });
+
+  it('a skipped targets.node needs no package_name', () => {
+    const { diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      targets: { node: { skip: true } },
+    });
+
+    expect(summarise(diagnostics)).toEqual([['Migration/DeprecatedTarget', 'targets.node']]);
+  });
+});

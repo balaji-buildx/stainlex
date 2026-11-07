@@ -120,8 +120,6 @@ export enum UnwritableShapeKind {
    * not compile, and no source says how Stainless converts it (F10, UNCONFIRMED). Unconfirmed name.
    */
   pathTransportTypeMismatch = 'pathTransportTypeMismatch',
-  /** No package name for the target, which its own tests import. */
-  noPackageName = 'noPackageName',
   /** Object types nested deeper than the writer's formatter can format. */
   nestingDepth = 'nestingDepth',
   /**

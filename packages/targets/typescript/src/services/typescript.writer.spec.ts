@@ -642,12 +642,6 @@ describe('TypeScriptWriter', () => {
   it('lists nothing for a client with no environments, which requires a base URL (M2-Q13)', () => {
     expect(findShapes({ ...model, client: { ...model.client, environments: [] } })).toEqual([]);
   });
-
-  it('lists a missing package name, which the tests import', () => {
-    expect(findShapes({ ...model, targetPackages: [] })).toEqual([
-      expect.objectContaining({ kind: UnwritableShapeKind.noPackageName, specPointer: null }),
-    ]);
-  });
 });
 
 describe('TypeScriptWriter client base (D71)', () => {

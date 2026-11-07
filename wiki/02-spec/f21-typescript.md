@@ -270,3 +270,12 @@ resolves to the oldest `typescript` edition. Whether Stainless's `node` target b
 UNCONFIRMED ([compatibility mode §5](../04-migration/compatibility-mode.md)). `test/e2e/m2-typescript-target.e2e.spec.ts`
 builds the acme M1 fixture under each name. Every file is byte-identical except one line: the `.stats.yml`
 `config_hash`, which hashes the config file's own bytes (D24).
+
+**Status note, 2026-11-07 (M2c task 104, M2-Q34).** A missing `package_name` is now a config error, not a
+shape the target cannot write. The schema requires `targets.node.package_name` unless the target is
+skipped, as it already did for `targets.typescript`. The finding is `Config/SchemaViolation` (Error) with
+key path `targets.node.package_name`, located at the `targets.node` line. The `noPackageName` unwritable-shape
+kind and its F34 owner entry are deleted. Writers are picked only from the config's enabled targets, so no
+config without `targets.typescript` or `targets.node` writes TypeScript (conformance builds from its own
+`stainless.yml` too). Two guards stay as internal faults: the artefacts' `MissingPackageNameException`
+and the endpoint test file's `UnwritableSdkModelException`, because no user input reaches either one.

@@ -13,7 +13,6 @@ import {
 
 import { keepFirst } from '../constants/keep-first.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
@@ -64,7 +63,6 @@ export class UnwritableShapeFinderService {
       ({ excludedTargets }) => !excludedTargets.includes(typescriptTarget),
     );
     const shapes = [
-      ...this.listPackageShapes(model),
       ...clientShapeService.listClientShapes(model),
       ...resourceLayoutService.listLayoutShapes(locations, model),
       ...this.listWebSocketShapes(locations, model),
@@ -144,20 +142,6 @@ export class UnwritableShapeFinderService {
           ),
       ),
     ];
-  }
-
-  /** Lists a missing package name, which the generated tests import (G47-I3). */
-  private listPackageShapes(model: ISdkModel): IUnwritableShape[] {
-    const hasPackage = model.targetPackages.some(({ target }) => target === typescriptTarget);
-    return hasPackage
-      ? []
-      : [
-          toUnwritableShape(
-            UnwritableShapeKind.noPackageName,
-            null,
-            'the package: targets.typescript.package_name is not set',
-          ),
-        ];
   }
 
   /**

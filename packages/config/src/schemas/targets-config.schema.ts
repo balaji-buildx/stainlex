@@ -92,11 +92,20 @@ const typescriptTarget: SchemaObject = {
   else: { required: ['package_name'] },
 };
 
-const nodeTarget: SchemaObject = target('The deprecated node target; use typescript.', {
-  package_name: text('The npm package name.'),
-  publish: publish({ npm: flag('Publishes to npm.') }),
-  options: group('Node options.', { browser: browserSchema, mcp_server: mcpServerSchema }),
-});
+/**
+ * The deprecated `node` target, read as `typescript` (F21). Its `package_name` is required unless it
+ * is skipped, as `typescript`'s is, so a missing one is `Config/SchemaViolation` rather than a
+ * target that cannot be written (M2-Q34; the reference marks it required).
+ */
+const nodeTarget: SchemaObject = {
+  ...target('The deprecated node target; use typescript.', {
+    package_name: text('The npm package name.'),
+    publish: publish({ npm: flag('Publishes to npm.') }),
+    options: group('Node options.', { browser: browserSchema, mcp_server: mcpServerSchema }),
+  }),
+  if: { properties: { skip: { const: true } }, required: ['skip'] },
+  else: { required: ['package_name'] },
+};
 
 const pythonTarget: SchemaObject = target('The Python SDK.', {
   package_name: text('The import name.'),
